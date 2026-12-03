@@ -161,25 +161,39 @@ def generate_batched(backend, rows, config, depth, task):
     results = [""] * len(rows)
     cache_bytes = backend.cache_bytes_per_token(depth)
     capacity = int(config.eval_cache_gib * 2**30 / cache_bytes) if cache_bytes else 0
+    batch_limit = config.eval_batch
+
+    def generate(indices):
+        length = max(len(encoded[i]) for i in indices)
+        ids = [[tokenizer.pad_token_id] * (length - len(encoded[i])) + encoded[i] for i in indices]
+        mask = [[0] * (length - len(encoded[i])) + [1] * len(encoded[i]) for i in indices]
+        ids, mask = [torch.tensor(x, device=config.device) for x in (ids, mask)]
+        if config.model != "huginn":
+            return backend.generate(ids, mask, depth, maximum)
+        seeds = [int.from_bytes(hashlib.sha256(
+            f'{config.eval_seed}:{rows[index]["id"]}'.encode()).digest()[:4], "little")
+                 for index in indices]
+        return backend.generate(ids, mask, depth, maximum, sample_seeds=seeds)
+
     for bucket in by_length:
         start = 0
         while start < len(bucket):
-            candidates = bucket[start:start + config.eval_batch]
+            candidates = bucket[start:start + batch_limit]
             largest = max(len(encoded[j]) for j in candidates) + maximum
             size = max(1, capacity // largest) if capacity else len(candidates)
             indices = candidates[:size]
+            try:
+                generated = generate(indices)
+            except torch.OutOfMemoryError:
+                if len(indices) == 1 or torch.device(config.device).type != "cuda":
+                    raise
+                batch_limit = len(indices) // 2
+                event("reduced_evaluation_batch", depth=depth, task=task, batch=batch_limit)
+                generated = None
+            if generated is None:
+                torch.cuda.empty_cache()
+                continue
             start += len(indices)
-            length = max(len(encoded[i]) for i in indices)
-            ids = [[tokenizer.pad_token_id] * (length - len(encoded[i])) + encoded[i] for i in indices]
-            mask = [[0] * (length - len(encoded[i])) + [1] * len(encoded[i]) for i in indices]
-            ids, mask = [torch.tensor(x, device=config.device) for x in (ids, mask)]
-            if config.model == "huginn":
-                seeds = [int.from_bytes(hashlib.sha256(
-                    f'{config.eval_seed}:{rows[index]["id"]}'.encode()).digest()[:4], "little")
-                         for index in indices]
-                generated = backend.generate(ids, mask, depth, maximum, sample_seeds=seeds)
-            else:
-                generated = backend.generate(ids, mask, depth, maximum)
             for index, tokens in zip(indices, generated.tolist(), strict=True):
                 results[index] = backend.tokenizer.decode(tokens, skip_special_tokens=True,
                                                           clean_up_tokenization_spaces=False)
@@ -400,6 +414,7 @@ def run_locked(config: Config, rundir: Path):
                                   stage=i, report=lambda row: event("training", stage=i, task=task, **row))
             bank.finish_task()
             details["task"] = task
+            details["relative_transient_norm"] = bank.temporal_ratio()
             if bank.requires_calibration():
                 calibration = encode_split(backend, path, task, "calibration", config.calibration_cap,
                                            config.max_length)

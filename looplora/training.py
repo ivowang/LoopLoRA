@@ -142,6 +142,21 @@ class AdapterBank:
         for part in self.parts():
             part.finish_task()
 
+    @torch.no_grad()
+    def temporal_ratio(self):
+        if self.basis.kind != "exponential":
+            return None
+        parts = self.parts()
+        values = parts[0].history.new_zeros(2)
+        for part in parts:
+            endpoints = part.coefficients().double()
+            center = endpoints[:, 1]
+            difference = endpoints[:, 0] - center
+            gram = part.direction_gram()
+            values += torch.stack((difference @ gram @ difference, center @ gram @ center))
+        drift, steady = values.clamp_min(0).tolist()
+        return math.sqrt(drift / steady) if steady > 0 else None
+
     def penalty(self):
         mode = self.method.regularizer
         if mode == "orthogonality":
