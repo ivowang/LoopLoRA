@@ -339,6 +339,9 @@ class AdaptedLinear(nn.Module):
 
     def forward(self, x):
         step = self.read_step()
+        if self._merged_base is None and all(not part.branches and part.probe is None and part._folded is None
+                                             for part in self.parts.values()):
+            return self.base(x)
         if self._merged_base is None:
             base = self.base(x)
         else:

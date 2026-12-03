@@ -40,18 +40,23 @@ python -m looplora.queue --preset pilot --manifest data/pilot/manifest.json \
 python -m looplora.sweep --config-dir queues/pilot --gpus 0,1,2,3
 ~~~
 
-Run a shared frozen Ouro evaluation before the TRACE grid so all arms use the same baseline.
+Run a shared frozen Ouro evaluation so all arms use the same baseline. Each depth can run on a separate GPU.
 
 ~~~bash
 python -m looplora.queue --preset trace --manifest data/trace/manifest.json \
-  --queue queues/trace-frozen --runs runs/trace-frozen --methods frozen --orders order1 --seeds 11
-python -m looplora.sweep --config-dir queues/trace-frozen --gpus 0
+  --queue queues/trace-frozen --runs runs/trace-frozen --methods frozen --orders order1 --seeds 11 --eval-batch 64
+python -m looplora.frozen prepare --config queues/trace-frozen/0000-trace-order1-0011-frozen.json \
+  --queue queues/trace-frozen-shards
+python -m looplora.sweep --config-dir queues/trace-frozen-shards --gpus 0,1,2,3
+python -m looplora.frozen merge --config queues/trace-frozen/0000-trace-order1-0011-frozen.json \
+  --output runs/trace-frozen/results.json
 python -m looplora.queue --preset trace --manifest data/trace/manifest.json \
   --queue queues/trace --runs runs/trace \
-  --frozen-reference runs/trace-frozen/trace-order1-0011-frozen/results.json
-python -m looplora.sweep --config-dir queues/trace --gpus 0,1,2,3
+  --frozen-reference runs/trace-frozen/results.json --eval-batch 64 --micro-batch 8 \
+  --activation-checkpointing
+python -m looplora.sweep --config-dir queues/trace --gpus 0,1,2,3 --wait-free
 ~~~
 
 Resume with the same configuration and output directory. The atomic checkpoint stores the completed stage, adapter state and all preceding metrics. `worker.log` records task-level progress and `results.json` records evaluation sizes, scores, paired-depth comparisons and resource usage. Use the current protocol's split and depth settings when comparing runs. Main results at primary depths use the full test splits. Adjusted comparisons at secondary depths use the matching panel evaluated at training depth.
 
-Run checks with `python -m pytest -q`. See [docs/experiments.md](docs/experiments.md) for dated experiment records.
+Generate a paired report from completed run directories with `python -m looplora.report --scope main 'runs/trace/*'`. Run checks with `python -m pytest -q`. See [docs/experiments.md](docs/experiments.md) for dated experiment records.

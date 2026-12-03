@@ -45,6 +45,9 @@ class Backend:
         if self.calls != list(range(1, depth + 1)):
             raise RuntimeError(f"Expected {depth} recurrent calls, got {self.calls}.")
 
+    def cache_bytes_per_token(self, depth: int) -> int:
+        return 0
+
 
 class OuroBackend(Backend):
     def __init__(self, model, tokenizer):
@@ -74,6 +77,11 @@ class OuroBackend(Backend):
         for i, layer in enumerate(self.model.model.layers):
             for attribute in ("q_proj", "v_proj"):
                 yield Target(f"core.{i}.{attribute}", layer.self_attn, attribute)
+
+    def cache_bytes_per_token(self, depth: int) -> int:
+        cfg = self.model.config
+        width = cfg.num_key_value_heads * (cfg.head_dim or cfg.hidden_size // cfg.num_attention_heads)
+        return 2 * width * cfg.num_hidden_layers * depth * next(self.model.parameters()).element_size()
 
     def hidden(self, input_ids, attention_mask, depth: int):
         with self.depth_config(depth):
@@ -145,6 +153,12 @@ class HuginnBackend(Backend):
         for i, layer in enumerate(self.model.transformer.core_block):
             q, k, v = layer.attn.chunks
             yield Target(f"core.{i}.Wqkv", layer.attn, "Wqkv", (("q", 0, q), ("v", q + k, q + k + v)))
+
+    def cache_bytes_per_token(self, depth: int) -> int:
+        transformer = self.model.transformer
+        _, k, v = transformer.core_block[0].attn.chunks
+        layers = len(transformer.prelude) + depth * len(transformer.core_block) + len(transformer.coda)
+        return (k + v) * layers * next(self.model.parameters()).element_size()
 
     def hidden(self, input_ids, attention_mask, depth: int):
         self.begin(depth)

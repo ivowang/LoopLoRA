@@ -16,6 +16,8 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--config-dir", required=True, type=Path)
     parser.add_argument("--gpus", default="0,1,2,3")
+    parser.add_argument("--wait-free", action="store_true",
+                        help="Wait for each physical card's memory use to drop below 256 MiB.")
     args = parser.parse_args()
     gpus = [int(x) for x in args.gpus.split(",")]
     if not gpus or len(gpus) != len(set(gpus)) or not set(gpus).issubset({0, 1, 2, 3}):
@@ -45,8 +47,14 @@ def main():
                     print(f"GPU {index} finished {path.name}, exit {status}.", flush=True)
                     log.close()
                     del active[index]
+                idle = set(gpus)
+                if args.wait_free and pending:
+                    query = subprocess.check_output(["nvidia-smi", "--query-gpu=index,memory.used",
+                                                     "--format=csv,noheader,nounits"], text=True)
+                    idle = {index for index, used in (map(int, line.split(",")) for line in query.splitlines())
+                            if used < 256}
                 for index in gpus:
-                    if index in active or not pending:
+                    if index in active or index not in idle or not pending:
                         continue
                     config, path = pending.popleft()
                     path.mkdir(parents=True, exist_ok=True)
@@ -60,7 +68,7 @@ def main():
                                                env=env, stdout=log, stderr=subprocess.STDOUT)
                     print(f"GPU {index} started {path.name} (PID {process.pid}).", flush=True)
                     active[index] = (process, path, log)
-                if active:
+                if pending or active:
                     time.sleep(3)
         finally:
             for process, _, _ in active.values():

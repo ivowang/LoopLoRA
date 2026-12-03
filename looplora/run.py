@@ -43,6 +43,7 @@ class Config:
     micro_batch: int = 4
     effective_batch: int = 16
     eval_batch: int = 16
+    eval_cache_gib: float = 12.
     calibration_batch: int = 4
     probe_width: int = 8
     epochs: int = 1
@@ -70,7 +71,7 @@ class Config:
             raise ValueError("Depths must be positive and include the training depth.")
         if not set(self.primary_depths).issubset(self.depths):
             raise ValueError("Primary depths must be listed among the evaluated depths.")
-        if self.eval_batch < 1 or self.calibration_batch < 1:
+        if self.eval_batch < 1 or self.eval_cache_gib <= 0 or self.calibration_batch < 1:
             raise ValueError("Evaluation and calibration batch sizes must be positive.")
         if self.max_length < 16:
             raise ValueError("Maximum length must be at least 16 tokens.")
@@ -150,9 +151,16 @@ def generate_batched(backend, rows, config, depth, task):
             buckets[len(tokens)].append(i)
         by_length = list(buckets.values())
     results = [""] * len(rows)
+    cache_bytes = backend.cache_bytes_per_token(depth)
+    capacity = int(config.eval_cache_gib * 2**30 / cache_bytes) if cache_bytes else 0
     for bucket in by_length:
-        for start in range(0, len(bucket), config.eval_batch):
-            indices = bucket[start:start + config.eval_batch]
+        start = 0
+        while start < len(bucket):
+            candidates = bucket[start:start + config.eval_batch]
+            largest = max(len(encoded[j]) for j in candidates) + maximum
+            size = max(1, capacity // largest) if capacity else len(candidates)
+            indices = candidates[:size]
+            start += len(indices)
             length = max(len(encoded[i]) for i in indices)
             ids = [[tokenizer.pad_token_id] * (length - len(encoded[i])) + encoded[i] for i in indices]
             mask = [[0] * (length - len(encoded[i])) + [1] * len(encoded[i]) for i in indices]
@@ -219,11 +227,21 @@ def eval_plan(config, order, stage):
 
 def signature_for_evaluation(config, digest):
     keys = ("model", "eval_seed", "eval_split", "max_length", "max_new_tokens",
-            "eval_cap", "panel_cap", "primary_depths", "depths", "eval_batch", "dtype")
+            "eval_cap", "panel_cap", "primary_depths", "depths", "eval_batch", "eval_cache_gib", "dtype")
     values = {key: getattr(config, key) for key in keys}
     values["model_revision"] = list(MODEL_REVISIONS.get(config.model, (None, None)))
     values["manifest_sha256"] = digest
     return json.loads(json.dumps(values))
+
+
+def read_frozen_reference(path, expected):
+    reference_path = Path(path)
+    if not reference_path.is_file():
+        return None
+    reference = json.loads(reference_path.read_text(encoding="utf-8"))
+    if reference["meta"]["evaluation"] != expected:
+        raise ValueError("Frozen reference does not match this evaluation protocol.")
+    return reference["scores"]["0"]
 
 
 def run(config: Config):
@@ -276,13 +294,15 @@ def run(config: Config):
 
     if "0" not in scores:
         if config.frozen_reference:
-            reference = json.loads(Path(config.frozen_reference).read_text(encoding="utf-8"))
-            if reference["meta"]["evaluation"] != eval_signature:
-                raise ValueError("Frozen reference does not match this evaluation protocol.")
-            scores["0"] = reference["scores"]["0"]
+            reference = read_frozen_reference(config.frozen_reference, eval_signature)
+            if reference is not None:
+                scores["0"] = reference
+                commit_stage(done)
+            else:
+                event("frozen_reference_pending", reference=config.frozen_reference)
         else:
             scores["0"] = evaluate(bank, config, path, eval_plan(config, order, 0), fold=False)
-        commit_stage(0)
+            commit_stage(done)
     if config.method == "frozen":
         result = {"meta": meta, "scores": scores, "steps": steps}
         write_json(result_path, result)
@@ -314,6 +334,12 @@ def run(config: Config):
         commit_stage(i)
         event("stage_committed", stage=i, task=task)
 
+    if "0" not in scores:
+        event("awaiting_frozen_reference_after_training", reference=config.frozen_reference)
+        while (reference := read_frozen_reference(config.frozen_reference, eval_signature)) is None:
+            time.sleep(15)
+        scores["0"] = reference
+        commit_stage(len(order))
     summary = summarize_run(scores, order, config.depths, config.train_depth)
     result = {"meta": meta, "scores": scores, "steps": steps, "summary": summary}
     write_json(result_path, result)
