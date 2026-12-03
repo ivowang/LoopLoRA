@@ -1,4 +1,7 @@
 # Experiment records
+- The tokenizer audit at 2,048 tokens found no omitted TRACE training or calibration targets. MeetingBank truncated 373 of 1,000 training prompts, 48 of 128 calibration prompts and 290 of 692 test prompts. Py150 truncated 102 of 1,000 training prompts, 11 of 128 calibration prompts and 220 of 2,000 test prompts. The generation caps of 192 and 128 tokens are below the reference length in 52 MeetingBank and 52 20Minuten test rows, respectively.
+- Append-only KV storage matched the original growable cache bit-for-bit on the scores and tokens of a mixed-length, left-padded BF16 batch on the real Ouro checkpoint on A800, at depths 2, 4 and 8. The change avoids copying the accumulated KV prefix at every step. The short check does not establish end-to-end speedup on TRACE.
+- The first TRACE worker resumes from its completed C-STANCE checkpoint under the updated runner. This protects full-BPTT Fisher calibration on long examples and writes a trained-stage checkpoint before generation, with a separate evaluation journal for retrying individual task/depth cells.
 
 ## 2026-12-03
 

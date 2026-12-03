@@ -1,4 +1,4 @@
-from contextlib import contextmanager
+from contextlib import contextmanager, nullcontext
 from dataclasses import dataclass
 import os
 from pathlib import Path
@@ -48,6 +48,9 @@ class Backend:
     def cache_bytes_per_token(self, depth: int) -> int:
         return 0
 
+    def calibration_context(self):
+        return nullcontext()
+
 
 class OuroBackend(Backend):
     def __init__(self, model, tokenizer):
@@ -83,6 +86,20 @@ class OuroBackend(Backend):
         width = cfg.num_key_value_heads * (cfg.head_dim or cfg.hidden_size // cfg.num_attention_heads)
         return 2 * width * cfg.num_hidden_layers * depth * next(self.model.parameters()).element_size()
 
+    @contextmanager
+    def calibration_context(self):
+        # HF's individual decoder layers only checkpoint in training mode.
+        # Leave their children in evaluation mode while collecting model scores.
+        blocks = [layer for layer in self.model.model.layers if layer.gradient_checkpointing]
+        states = [layer.training for layer in blocks]
+        try:
+            for layer in blocks:
+                layer.training = True
+            yield
+        finally:
+            for layer, state in zip(blocks, states, strict=True):
+                layer.training = state
+
     def hidden(self, input_ids, attention_mask, depth: int):
         with self.depth_config(depth):
             result, _, _ = self.model.model(input_ids=input_ids, attention_mask=attention_mask,
@@ -100,11 +117,11 @@ class OuroBackend(Backend):
 
     @torch.inference_mode()
     def generate(self, input_ids, attention_mask, depth: int, max_new_tokens: int, *, use_cache=True):
-        from transformers.cache_utils import DynamicCache
+        from looplora.fast_cache import AppendOnlyCache
 
-        # The native Ouro cache does not expose past-token mask sizes to HF SDPA.
-        # An initially empty DynamicCache grows across all recurrent layer indices.
-        cache = {"past_key_values": DynamicCache()} if use_cache else {}
+        # The active-prefix cache exposes the actual mask sizes and grows across
+        # recurrent layer indices, without copying the existing prefix on append.
+        cache = {"past_key_values": AppendOnlyCache(input_ids.shape[-1] + max_new_tokens)} if use_cache else {}
         with self.depth_config(depth):
             sequence = self.model.generate(input_ids, attention_mask=attention_mask, exit_at_step=depth - 1,
                                            pad_token_id=self.tokenizer.pad_token_id,

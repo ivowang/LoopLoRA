@@ -1,6 +1,7 @@
 import argparse
 from collections import defaultdict
 from dataclasses import asdict, dataclass
+import fcntl
 import hashlib
 import json
 import os
@@ -110,6 +111,13 @@ def dataset_hash(path, chunksize=1024 * 1024):
     return digest.hexdigest()
 
 
+def source_hash():
+    digest = hashlib.sha256()
+    for path in sorted(Path(__file__).resolve().parent.glob("*.py")):
+        digest.update(path.name.encode() + b"\0" + bytes.fromhex(dataset_hash(path)))
+    return digest.hexdigest()
+
+
 def load_rows(manifest_path, task, split, cap=0):
     path = manifest_path.parent / task / (split + ".jsonl")
     result = []
@@ -185,14 +193,16 @@ def measured_score(task, rows, predictions):
 
 
 @torch.inference_mode()
-def evaluate(bank, config, manifest, tasks_by_depth, *, fold=True):
+def evaluate(bank, config, manifest, tasks_by_depth, *, fold=True, journal=None):
     bank.backend.model.eval()
-    output = {}
+    output = json.loads(journal.read_text(encoding="utf-8")) if journal and journal.is_file() else {}
     bank.set_folded(fold)
     try:
         for depth, tasks in tasks_by_depth.items():
-            result = {}
+            result = output.setdefault(str(depth), {})
             for task in dict.fromkeys(tasks):
+                if task in result:
+                    continue
                 rows = evaluation_records(config, manifest, task, depth)
                 start = time.monotonic()
                 predictions = generate_batched(bank.backend, rows, config, depth, task)
@@ -203,9 +213,12 @@ def evaluate(bank, config, manifest, tasks_by_depth, *, fold=True):
                                                            [predictions[j] for j in panel])
                 result[task]["seconds"] = time.monotonic() - start
                 event("evaluation", depth=depth, task=task, **result[task])
-            output[str(depth)] = result
+                if journal:
+                    write_json(journal, output)
     finally:
         bank.set_folded(False)
+        if torch.device(config.device).type == "cuda":
+            torch.cuda.empty_cache()
     return output
 
 
@@ -244,28 +257,86 @@ def read_frozen_reference(path, expected):
     return reference["scores"]["0"]
 
 
+def read_pending_stage(path, done, *, config, evaluation):
+    if not path.is_file():
+        return None
+    checkpoint = torch.load(path, map_location="cpu", weights_only=True)
+    if checkpoint["config"] != config or checkpoint["evaluation"] != evaluation:
+        raise ValueError("Incompatible configuration or manifest in the pending stage.")
+    if checkpoint["done"] <= done:
+        return None
+    if checkpoint["done"] != done + 1:
+        raise ValueError("Pending stage must follow the completed stage.")
+    return checkpoint
+
+
+def finalize_pending_result(rundir: Path):
+    path = rundir / "awaiting_reference.json"
+    if not path.is_file():
+        return None
+    result = json.loads(path.read_text(encoding="utf-8"))
+    meta = result["meta"]
+    settings = meta["config"]
+    reference = read_frozen_reference(settings["frozen_reference"], meta["evaluation"])
+    if reference is None:
+        return None
+    result["scores"]["0"] = reference
+    result["summary"] = summarize_run(result["scores"], meta["order"],
+                                      settings["depths"], settings["train_depth"])
+    write_json(rundir / "results.json", result)
+    path.unlink()
+    return result
+
+
 def run(config: Config):
+    rundir = Path(config.run_dir)
+    rundir.mkdir(parents=True, exist_ok=True)
+    with (rundir / "worker.lock").open("a") as lock:
+        try:
+            fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except BlockingIOError as error:
+            raise RuntimeError(f"Another worker owns {rundir}.") from error
+        return run_locked(config, rundir)
+
+
+def run_locked(config: Config, rundir: Path):
     config.validate()
     path = Path(config.manifest).resolve()
     data = json.loads(path.read_text(encoding="utf-8"))
     order = data["orders"][config.order]
     manifest_sha = dataset_hash(path)
     eval_signature = signature_for_evaluation(config, manifest_sha)
-    rundir = Path(config.run_dir)
-    rundir.mkdir(parents=True, exist_ok=True)
     resume_path = rundir / "checkpoint.pt"
+    pending_path = rundir / "trained.pt"
     result_path = rundir / "results.json"
     settings = json.loads(json.dumps(asdict(config)))
     meta = {"config": settings, "evaluation": eval_signature, "order": order,
             "train_model_revision": MODEL_REVISIONS.get(config.model),
             "git": subprocess.run(["git", "rev-parse", "HEAD"], capture_output=True, text=True).stdout.strip(),
+            "source_sha256": source_hash(),
             "cuda_visible_devices": os.environ.get("CUDA_VISIBLE_DEVICES"), "torch": str(torch.__version__)}
+    started = rundir / "started.json"
+    if started.is_file():
+        first = json.loads(started.read_text(encoding="utf-8"))
+        if first["config"] != settings or first["evaluation"] != eval_signature:
+            raise ValueError("Run directory already holds progress for different data or settings.")
+        if first.get("source_sha256") != meta["source_sha256"]:
+            meta["initial_source_sha256"] = first.get("source_sha256")
+    else:
+        write_json(started, meta)
     if result_path.is_file():
         previous = json.loads(result_path.read_text(encoding="utf-8"))
         if previous["meta"]["config"] != settings or previous["meta"]["evaluation"] != eval_signature:
             raise ValueError("Run directory already holds results for different data or settings.")
         event("already_complete", run=str(rundir))
         return previous
+    if (rundir / "awaiting_reference.json").is_file():
+        previous = json.loads((rundir / "awaiting_reference.json").read_text(encoding="utf-8"))
+        if previous["meta"]["config"] != settings or previous["meta"]["evaluation"] != eval_signature:
+            raise ValueError("Incompatible configuration for deferred result.")
+        result = finalize_pending_result(rundir)
+        event("complete" if result else "frozen_reference_pending", run=str(rundir))
+        return result
     torch.manual_seed(config.seed)
     if torch.device(config.device).type == "cuda":
         torch.cuda.reset_peak_memory_stats()
@@ -284,9 +355,12 @@ def run(config: Config):
         bank.restore(checkpoint["bank"])
         event("resumed", stage=done)
 
+    def stage_state(stage):
+        return dict(config=settings, evaluation=eval_signature, done=stage, bank=bank.export(),
+                    scores=scores, steps=steps)
+
     def commit_stage(stage):
-        payload = dict(config=settings, evaluation=eval_signature, done=stage, bank=bank.export(),
-                       scores=scores, steps=steps)
+        payload = stage_state(stage)
         write_weights(resume_path, payload)
         if stage and config.keep_stages:
             write_weights(rundir / f"stage-{stage}.pt", payload)
@@ -301,7 +375,8 @@ def run(config: Config):
             else:
                 event("frozen_reference_pending", reference=config.frozen_reference)
         else:
-            scores["0"] = evaluate(bank, config, path, eval_plan(config, order, 0), fold=False)
+            scores["0"] = evaluate(bank, config, path, eval_plan(config, order, 0), fold=False,
+                                   journal=rundir / "evaluation-0.json")
             commit_stage(done)
     if config.method == "frozen":
         result = {"meta": meta, "scores": scores, "steps": steps}
@@ -313,33 +388,47 @@ def run(config: Config):
         seed = config.seed * 1009 + i
         torch.manual_seed(seed)
         event("stage", stage=i, task=task)
-        train = encode_split(backend, path, task, "train", config.train_cap, config.max_length)
-        bank.start_task(config.rank)
-        details = train_stage(bank, train, device=config.device, depth=config.train_depth,
-                              seed=seed, micro_batch=config.micro_batch, effective_batch=config.effective_batch,
-                              epochs=config.epochs, learning_rate=config.learning_rate, strength=config.strength,
-                              stage=i, report=lambda row: event("training", stage=i, task=task, **row))
-        bank.finish_task()
-        details["task"] = task
-        if bank.requires_calibration():
-            calibration = encode_split(backend, path, task, "calibration", config.calibration_cap, config.max_length)
-            details["calibration"] = calibrate(bank, calibration, device=config.device, depth=config.train_depth,
-                                               seed=seed + 7, micro_batch=config.calibration_batch,
-                                               width=config.probe_width)
-        steps[str(i)] = details
-        if torch.device(config.device).type == "cuda":
-            details["peak_bytes"] = torch.cuda.max_memory_allocated()
-        event("stage_trained", stage=i, **details)
-        scores[str(i)] = evaluate(bank, config, path, eval_plan(config, order, i))
+        pending = read_pending_stage(pending_path, i - 1, config=settings, evaluation=eval_signature)
+        if pending is None:
+            if torch.device(config.device).type == "cuda":
+                torch.cuda.reset_peak_memory_stats()
+            train = encode_split(backend, path, task, "train", config.train_cap, config.max_length)
+            bank.start_task(config.rank)
+            details = train_stage(bank, train, device=config.device, depth=config.train_depth,
+                                  seed=seed, micro_batch=config.micro_batch, effective_batch=config.effective_batch,
+                                  epochs=config.epochs, learning_rate=config.learning_rate, strength=config.strength,
+                                  stage=i, report=lambda row: event("training", stage=i, task=task, **row))
+            bank.finish_task()
+            details["task"] = task
+            if bank.requires_calibration():
+                calibration = encode_split(backend, path, task, "calibration", config.calibration_cap,
+                                           config.max_length)
+                details["calibration"] = calibrate(bank, calibration, device=config.device,
+                                                   depth=config.train_depth, seed=seed + 7,
+                                                   micro_batch=config.calibration_batch, width=config.probe_width)
+            steps[str(i)] = details
+            if torch.device(config.device).type == "cuda":
+                details["peak_bytes"] = torch.cuda.max_memory_allocated()
+            write_weights(pending_path, stage_state(i))
+            event("stage_trained", stage=i, **details)
+        else:
+            bank.restore(pending["bank"])
+            steps[str(i)] = pending["steps"][str(i)]
+            event("resuming_stage_evaluation", stage=i, task=task)
+        scores[str(i)] = evaluate(bank, config, path, eval_plan(config, order, i),
+                                  journal=rundir / f"evaluation-{i}.json")
         commit_stage(i)
+        pending_path.unlink(missing_ok=True)
         event("stage_committed", stage=i, task=task)
 
     if "0" not in scores:
-        event("awaiting_frozen_reference_after_training", reference=config.frozen_reference)
-        while (reference := read_frozen_reference(config.frozen_reference, eval_signature)) is None:
-            time.sleep(15)
+        reference = read_frozen_reference(config.frozen_reference, eval_signature)
+        if reference is None:
+            pending = {"meta": meta, "scores": scores, "steps": steps}
+            write_json(rundir / "awaiting_reference.json", pending)
+            event("awaiting_frozen_reference_after_training", reference=config.frozen_reference)
+            return pending
         scores["0"] = reference
-        commit_stage(len(order))
     summary = summarize_run(scores, order, config.depths, config.train_depth)
     result = {"meta": meta, "scores": scores, "steps": steps, "summary": summary}
     write_json(result_path, result)
@@ -349,8 +438,14 @@ def run(config: Config):
 
 def main():
     parser = argparse.ArgumentParser(description="Train and evaluate one continual LoopLoRA run.")
-    parser.add_argument("--config", required=True, type=Path)
+    action = parser.add_mutually_exclusive_group(required=True)
+    action.add_argument("--config", type=Path)
+    action.add_argument("--finalize-dir", type=Path)
     args = parser.parse_args()
+    if args.finalize_dir:
+        result = finalize_pending_result(args.finalize_dir)
+        event("complete" if result else "no_ready_pending_results", run=str(args.finalize_dir))
+        return
     config = Config(**json.loads(args.config.read_text(encoding="utf-8")))
     run(config)
 

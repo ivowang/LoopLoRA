@@ -263,12 +263,13 @@ def calibrate(bank, examples, *, device, depth, seed, micro_batch, width):
         for part in parts:
             part.prepare_probe(width, per_step=per_step, generator=generator)
         try:
-            with _autocast(bank, device):
-                logits, gold = target_logits(bank.backend, batch, depth)
-            log_probs = F.log_softmax(logits.float(), dim=-1)
-            sampled = torch.multinomial(log_probs.detach().exp(), 1, generator=generator)
-            score = log_probs.gather(1, sampled).sum()
-            grads = torch.autograd.grad(score, [part.probe for part in parts])
+            with bank.backend.calibration_context():
+                with _autocast(bank, device):
+                    logits, gold = target_logits(bank.backend, batch, depth)
+                log_probs = F.log_softmax(logits.float(), dim=-1)
+                sampled = torch.multinomial(log_probs.detach().exp(), 1, generator=generator)
+                score = log_probs.gather(1, sampled).sum()
+                grads = torch.autograd.grad(score, [part.probe for part in parts])
             flat = torch.stack([grad.float().flatten(1) for grad in grads]) if (
                 all(grad.shape == grads[0].shape for grad in grads)
             ) else None
