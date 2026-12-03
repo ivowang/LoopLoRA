@@ -2,6 +2,7 @@
 
 ## Spectral LoopLoRA and SD-LoRA
 
+- The formal comparison completed all eight TRACE tasks and both evaluation depths on 2026-12-04. [Results and paired audit](results/spectral-trace-order1-seed11.md)
 - The active comparison is spectral LoopLoRA and SD-LoRA on Ouro-1.4B, TRACE order 1, seed 11. The earlier endpoint-method run is paused. [Method](spectral-method.md) · [Protocol](spectral-experiments.md)
 - Real Ouro engineering checks completed two stages for joint spectral protection, diagonal spectral protection, and independent per-loop weights. They used 32 training examples per stage, 12 optimizer updates, and capped development generation. These checks exercised checkpoints, non-reentrant activation checkpointing, and the two Fisher depths. Model selection uses the subsequent full-training development runs of the two active methods.
 - The initial development wave uses all 1,000 selected examples from each of C-STANCE and FOMC and three epochs. Each method tests direction learning rates 0.0001 and 0.0003, with two task readouts in the loss. For spectral LoopLoRA the singular-value learning-rate multiplier is 20 and the history strength is 0.1. SD-LoRA's shared task magnitudes use an independent 0.008 learning rate.

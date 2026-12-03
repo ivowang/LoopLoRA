@@ -1,6 +1,6 @@
 # LoopLoRA: Continual Low-Rank Adaptation for Looped Models
 
-> 当前实验采用[有序谱分段方案](docs/spectral-method.md)，在 Ouro-1.4B 上沿 TRACE 官方顺序 1 与 SD-LoRA 比较。方法、开发选择和评测口径见[当前实验方案](docs/spectral-experiments.md)。下文记录此前的双端点方案及其诊断。
+> 当前实验采用[有序谱分段方案](docs/spectral-method.md)，在 Ouro-1.4B 上沿 TRACE 官方顺序 1 与 SD-LoRA 比较。参见[实验方案](docs/spectral-experiments.md)和[八任务正式结果](docs/results/spectral-trace-order1-seed11.md)。下文记录此前的双端点方案及其诊断。
 
 > **研究定位**　研究预训练循环语言模型中的无回放持续适配。给定相同的共享循环核和低秩方向预算，循环步调制能否改善新任务学习与旧任务保持之间的权衡？训练深度以外是否仍有收益？
 
