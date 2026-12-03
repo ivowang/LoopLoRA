@@ -1,6 +1,6 @@
 # LoopLoRA
 
-LoopLoRA studies rehearsal-free continual fine-tuning of recurrent-depth language models. The adapter shares low-rank directions across loop steps, learns the amplitudes at two endpoints, and regularizes the drift of the combined update using each task's reference distribution. See [paper.md](paper.md) for the method and experiment protocol.
+LoopLoRA studies rehearsal-free continual fine-tuning of recurrent-depth language models. The current adapter distributes a task's ordered singular components across Ouro loops and regularizes the joint effect of later updates on old tasks. See the [method](docs/spectral-method.md) and [two-arm TRACE protocol](docs/spectral-experiments.md). [paper.md](paper.md) preserves the earlier endpoint design.
 
 ## Environment and data
 
@@ -31,6 +31,22 @@ PY
 The loader also accepts a local copy of the pinned snapshot via `LOOPLORA_OURO_SNAPSHOT`.
 
 ## Run
+
+Prepare the development comparison on TRACE order 1 and seed 11. Both methods train on C-STANCE and FOMC and evaluate their development splits.
+
+~~~bash
+python -m looplora.spectral_experiments dev --manifest data/trace/manifest.json \
+  --queue queues/spectral-dev --runs runs/spectral-dev \
+  --learning-rate 0.0001 0.0003 --relative-strength 0.1 \
+  --sd-amplitude-lr 0.008 --epochs 3 --eval-cap 512 --inline-reference
+python -m looplora.sweep --config-dir queues/spectral-dev --gpus 0,1,2,3 --wait-free
+~~~
+
+Use the selected development recipe and an evaluation-matched frozen reference for the full comparison. The full queue produced by `looplora.spectral_experiments trace` contains spectral LoopLoRA and SD-LoRA. Depth 4 uses the full test split. Depth 2 uses the same fixed panel as the corresponding depth-4 subset.
+
+Pass `--defer-evaluation` when preparing TRACE to let training publish one checkpoint per task while independent workers evaluate their assigned depths. Run `python -m looplora.run --config CONFIG` to train, then run `python -m looplora.deferred evaluate --config CONFIG --depth 4` and the corresponding depth-2 command on separate devices. An evaluator can start before the checkpoint exists. Use `--first-stage` and `--last-stage` to assign disjoint stage ranges to different workers. `python -m looplora.deferred finalize --config CONFIG` verifies coverage and assembles the final result.
+
+### Endpoint experiments
 
 Prepare independent jobs and schedule one worker per physical GPU. Each worker uses its assigned card for training, Fisher calibration, and generation. The presets select the protocol from the paper. A cap passed at preparation or run time changes the experiment and is recorded in the result metadata.
 

@@ -4,7 +4,10 @@ import pytest
 import torch
 
 from looplora.backends import load_backend
-from looplora.run import Config, configuration_settings, evaluation_records, eval_plan, read_spectral_reference
+from looplora.run import (
+    Config, configuration_settings, dataset_hash, evaluation_records, eval_plan, read_spectral_reference,
+    run, signature_for_evaluation,
+)
 from looplora.training import AdapterBank, METHODS, encode_pair, microbatches, train_stage
 
 
@@ -88,7 +91,8 @@ def test_spectral_protection_fork_requires_a_compatible_calibrated_stage(tmp_pat
                          strength=10., stage_limit=2, initial_stage_checkpoint=str(tmp_path / "stage.pt"))
     evaluation = {"protocol": "fixed"}
     state = {"config": configuration_settings(source), "evaluation": evaluation,
-             "done": 1, "steps": {"1": {"calibration": {"rank": 8}}}, "scores": {"1": {}}, "bank": {}}
+             "done": 1, "steps": {"1": {"calibration": {"rank": 8}}},
+             "scores": {"1": {str(depth): {} for depth in source.depths}}, "bank": {}}
     torch.save(state, destination.initial_stage_checkpoint)
     assert read_spectral_reference(destination, evaluation)["done"] == 1
     torch.save(state | {"scores": {}}, destination.initial_stage_checkpoint)
@@ -111,3 +115,28 @@ def test_sd_lora_updates_shared_amplitude_at_its_own_learning_rate():
     assert amplitude.abs().item() == pytest.approx(.008, rel=.001)
     assert all(part.branches[-1].c is amplitude for part in bank.parts())
     assert info["sd_lora"]["amplitude_learning_rate"] == .008
+
+
+def test_deferred_training_publishes_stage_archives_before_test_evaluation(tmp_path):
+    manifest = tmp_path / "manifest.json"
+    manifest.write_text(json.dumps({"orders": {"order1": ["snli", "trec"]}}))
+    for name in ("snli", "trec"):
+        task = tmp_path / name
+        task.mkdir()
+        (task / "train.jsonl").write_text(json.dumps({"id": name, "prompt": "x", "target": "yes"}) + "\n")
+    reference = tmp_path / "reference.json"
+    target = tmp_path / "run"
+    config = Config(str(manifest), str(target), "order1", model="toy", method="sd_lora",
+                    depths=(2, 4), primary_depths=(4,), device="cpu", dtype="float32",
+                    deferred_evaluation=True, frozen_reference=str(reference), max_length=32,
+                    effective_batch=1, micro_batch=1)
+    evaluation = signature_for_evaluation(config, dataset_hash(manifest))
+    reference.write_text(json.dumps({"meta": {"evaluation": evaluation}, "scores": {"0": {}}}))
+    training = run(config)
+    assert training["done"] == 2
+    assert "2" in training["steps"]
+    assert (target / "stage-1.pt").is_file()
+    assert (target / "stage-2.pt").is_file()
+    assert (target / "training.json").is_file()
+    assert not (target / "results.json").exists()
+    assert not list(target.glob("evaluation-*"))

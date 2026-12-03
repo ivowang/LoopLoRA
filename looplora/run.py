@@ -75,6 +75,7 @@ class Config:
     microbatch_tokens: int = 0
     initial_stage_checkpoint: str | None = None
     sd_amplitude_lr: float = 0.
+    deferred_evaluation: bool = False
 
     def validate(self):
         if self.method not in METHODS:
@@ -114,6 +115,8 @@ class Config:
         if (not math.isfinite(self.sd_amplitude_lr) or self.sd_amplitude_lr < 0
                 or (self.sd_amplitude_lr and self.method != "sd_lora")):
             raise ValueError("SD-LoRA amplitude learning rate must be finite and only applies to SD-LoRA.")
+        if self.deferred_evaluation and (self.method == "frozen" or not self.frozen_reference):
+            raise ValueError("Deferred evaluation requires a trained method and a frozen reference.")
 
 
 def configuration_settings(config):
@@ -121,7 +124,7 @@ def configuration_settings(config):
     # Preserve the persisted configuration of pre-spectral runs when the new options are inactive.
     for key in ("stage_limit", "auxiliary_depth_weight", "spectral_sigma_lr_scale", "spectral_warmup",
                 "spectral_ramp", "spectral_history_rank", "eval_all_stages", "exclude_test_prompt_duplicates",
-                "microbatch_tokens", "initial_stage_checkpoint", "sd_amplitude_lr"):
+                "microbatch_tokens", "initial_stage_checkpoint", "sd_amplitude_lr", "deferred_evaluation"):
         if payload[key] == Config.__dataclass_fields__[key].default:
             del payload[key]
     return payload
@@ -370,7 +373,8 @@ def read_spectral_reference(config, evaluation):
     if (checkpoint["done"] != 1 or source["method"] not in {"looplora_spectral", "spectral_diag"}
             or "calibration" not in checkpoint["steps"].get("1", {})):
         raise ValueError("Spectral stage seeding requires a calibrated stage-one checkpoint.")
-    if "1" not in checkpoint["scores"]:
+    if ("1" not in checkpoint["scores"]
+            or {str(depth) for depth in config.depths} != checkpoint["scores"]["1"].keys()):
         raise ValueError("Spectral stage seeding requires the first stage to be evaluated.")
     differences = {"method", "strength", "run_dir", "initial_stage_checkpoint"}
     expected = json.loads(json.dumps(configuration_settings(config)))
@@ -425,6 +429,7 @@ def run_locked(config: Config, rundir: Path):
     resume_path = rundir / "checkpoint.pt"
     pending_path = rundir / "trained.pt"
     result_path = rundir / "results.json"
+    training_path = rundir / "training.json"
     settings = json.loads(json.dumps(configuration_settings(config)))
     meta = {"config": settings, "evaluation": eval_signature, "order": order,
             "train_model_revision": MODEL_REVISIONS.get(config.model),
@@ -455,6 +460,12 @@ def run_locked(config: Config, rundir: Path):
             raise ValueError("Run directory already holds results for different data or settings.")
         event("already_complete", run=str(rundir))
         return previous
+    if config.deferred_evaluation and training_path.is_file():
+        training = json.loads(training_path.read_text(encoding="utf-8"))
+        if training["meta"]["config"] != settings or training["meta"]["evaluation"] != eval_signature:
+            raise ValueError("Incompatible configuration for completed training.")
+        event("training_already_complete", run=str(rundir), stage=training["done"])
+        return training
     if (rundir / "awaiting_reference.json").is_file():
         previous = json.loads((rundir / "awaiting_reference.json").read_text(encoding="utf-8"))
         if previous["meta"]["config"] != settings or previous["meta"]["evaluation"] != eval_signature:
@@ -478,6 +489,8 @@ def run_locked(config: Config, rundir: Path):
             raise ValueError("Incompatible run configuration or manifest on resume.")
         scores, steps, done = checkpoint["scores"], checkpoint["steps"], checkpoint["done"]
         bank.restore(checkpoint["bank"])
+        if config.deferred_evaluation and done and not (rundir / f"stage-{done}.pt").is_file():
+            write_weights(rundir / f"stage-{done}.pt", checkpoint)
         event("resumed", stage=done)
     elif config.initial_stage_checkpoint:
         checkpoint = read_spectral_reference(config, eval_signature)
@@ -492,7 +505,7 @@ def run_locked(config: Config, rundir: Path):
     def commit_stage(stage):
         payload = stage_state(stage)
         write_weights(resume_path, payload)
-        if stage and config.keep_stages:
+        if stage and (config.keep_stages or config.deferred_evaluation):
             write_weights(rundir / f"stage-{stage}.pt", payload)
         write_json(rundir / "progress.json", {"meta": meta, "done": stage, "scores": scores, "steps": steps})
 
@@ -505,6 +518,8 @@ def run_locked(config: Config, rundir: Path):
                 scores["0"] = reference
                 commit_stage(done)
             else:
+                if config.deferred_evaluation:
+                    raise FileNotFoundError(f"Missing frozen reference {config.frozen_reference}.")
                 event("frozen_reference_pending", reference=config.frozen_reference)
         else:
             scores["0"] = evaluate(bank, config, path, eval_plan(config, order, 0), fold=False,
@@ -580,18 +595,25 @@ def run_locked(config: Config, rundir: Path):
                 details["peak_bytes"] = torch.cuda.max_memory_allocated()
             trained = stage_state(i)
             details["adapter_state_tensor_bytes"] = tensor_bytes(trained["bank"])
-            write_weights(pending_path, trained)
+            if not config.deferred_evaluation:
+                write_weights(pending_path, trained)
             event("stage_trained", stage=i, **details)
         else:
             bank.restore(pending["bank"])
             steps[str(i)] = pending["steps"][str(i)]
             event("resuming_stage_evaluation", stage=i, task=task)
-        scores[str(i)] = evaluate(bank, config, path, eval_plan(config, order, i),
-                                  journal=rundir / f"evaluation-{i}.json")
+        if not config.deferred_evaluation:
+            scores[str(i)] = evaluate(bank, config, path, eval_plan(config, order, i),
+                                      journal=rundir / f"evaluation-{i}.json")
         commit_stage(i)
         pending_path.unlink(missing_ok=True)
         event("stage_committed", stage=i, task=task)
 
+    if config.deferred_evaluation:
+        training = {"meta": meta, "scores": scores, "steps": steps, "done": len(order)}
+        write_json(training_path, training)
+        event("training_complete", run=str(rundir), stage=len(order))
+        return training
     if "0" not in scores:
         reference = read_frozen_reference(config.frozen_reference, eval_signature)
         if reference is None:

@@ -1,5 +1,12 @@
 # Experiment records
 
+## Spectral LoopLoRA and SD-LoRA
+
+- The active comparison is spectral LoopLoRA and SD-LoRA on Ouro-1.4B, TRACE order 1, seed 11. The earlier endpoint-method run is paused. [Method](spectral-method.md) · [Protocol](spectral-experiments.md)
+- Real Ouro engineering checks completed two stages for joint spectral protection, diagonal spectral protection, and independent per-loop weights. They used 32 training examples per stage, 12 optimizer updates, and capped development generation. These checks exercised checkpoints, non-reentrant activation checkpointing, and the two Fisher depths. Model selection uses the subsequent full-training development runs of the two active methods.
+- The initial development wave uses all 1,000 selected examples from each of C-STANCE and FOMC and three epochs. Each method tests direction learning rates 0.0001 and 0.0003, with two task readouts in the loss. For spectral LoopLoRA the singular-value learning-rate multiplier is 20 and the history strength is 0.1. SD-LoRA's shared task magnitudes use an independent 0.008 learning rate.
+- The formal frozen reference reuses the audited depth-2 and depth-4 evaluations from the earlier frozen run. The merged reference SHA-256 is `e10a803686658b96d7d360066ba7ebec33d6f2538c8854fd3d9b0c17ce2b5371`. It covers 1,817 depth-2 panel items and 7,794 depth-4 items. Each task/depth count and ID hash was revalidated. The redundant full depth-2 reference evaluation was stopped after the scope changed.
+
 ## 2026-12-03
 
 - Hardware is four NVIDIA A800-SXM4-40GB GPUs with physical indices 0–3. Software for the local runs is PyTorch 2.10.0+cu128 and Transformers 4.57.6 in the existing `sea` environment.

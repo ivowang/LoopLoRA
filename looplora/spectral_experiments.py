@@ -88,6 +88,8 @@ def make_configs(args, tasks, manifest_sha):
         raise ValueError("TRACE test evaluation requires one selected learning rate and strength per method.")
     if args.initial_stage_checkpoint and (not development or not set(methods).issubset(PROTECTED_METHODS)):
         raise ValueError("A shared stage-one checkpoint is for the protected development arms.")
+    if args.defer_evaluation and (development or args.frozen_reference is None):
+        raise ValueError("Deferred TRACE evaluation requires an existing explicit frozen reference.")
     learning_rates = method_overrides(args.method_learning_rate, methods, "--method-learning-rate")
     baseline_strengths = method_overrides(args.baseline_strength, set(methods) & {"o_lora"}, "--baseline-strength",
                                           allow_zero=True)
@@ -95,6 +97,8 @@ def make_configs(args, tasks, manifest_sha):
         raise ValueError("Inline reference is for development runs without an external reference.")
     reference = None if args.inline_reference else args.frozen_reference or frozen_dir / "results.json"
     scores = read_frozen_reference(reference, evaluation) if reference else None
+    if args.defer_evaluation and scores is None:
+        raise ValueError("Publish the evaluation-matched frozen result before deferred TRACE training.")
     if scores is not None and any(set(tasks).difference(scores.get(str(depth), {})) for depth in base.depths):
         raise ValueError("Frozen reference does not cover every requested task and depth.")
     common = replace(
@@ -107,6 +111,7 @@ def make_configs(args, tasks, manifest_sha):
         spectral_ramp=args.spectral_ramp, spectral_history_rank=args.spectral_history_rank,
         microbatch_tokens=args.microbatch_tokens,
         initial_stage_checkpoint=str(args.initial_stage_checkpoint) if args.initial_stage_checkpoint else None,
+        deferred_evaluation=args.defer_evaluation,
     )
     configs = []
     for method in methods:
@@ -195,6 +200,7 @@ def main(argv=None):
     parser.add_argument("--eval-cap", type=int, default=0)
     parser.add_argument("--eval-all-stages", action="store_true")
     parser.add_argument("--keep-stages", action="store_true")
+    parser.add_argument("--defer-evaluation", action="store_true")
     parser.add_argument("--auxiliary-depth-weight", type=float, default=0.2)
     parser.add_argument("--spectral-sigma-lr-scale", type=float, default=20.)
     parser.add_argument("--sd-amplitude-lr", type=float, default=.008)
