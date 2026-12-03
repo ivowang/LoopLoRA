@@ -1,5 +1,6 @@
 from collections.abc import Sequence
 from dataclasses import dataclass
+from functools import partial
 import math
 import random
 import time
@@ -26,6 +27,7 @@ class Method:
     equal_step_rank: bool = False
     adapter: str = "dictionary"
     recipe: str | None = None
+    spectral_order: str = "descending"
 
 
 METHODS = {
@@ -50,6 +52,13 @@ METHODS = {
                      recipe="released input-factor L1, lambda2=0, alpha=32, dropout=0.1"),
     "sd_lora": Method("static", adapter="sd_lora", recipe="paper-form Frobenius-normalized directions"),
     "inflora": Method("static", adapter="inflora", recipe="paper-form projected activation SVD with DualGPM"),
+    "looplora_spectral": Method("independent", "spectral_joint", adapter="spectral", train_old=False,
+                                recipe="descending singular bands and joint historical Fisher"),
+    "spectral_diag": Method("independent", "spectral_diagonal", adapter="spectral", train_old=False,
+                            recipe="descending singular bands and per-loop historical Fisher"),
+    "spectral_unprotected": Method("independent", adapter="spectral", train_old=False),
+    "spectral_reverse": Method("independent", adapter="spectral", train_old=False, spectral_order="ascending"),
+    "spectral_independent": Method("independent", adapter="spectral", train_old=False, spectral_order="free"),
     "frozen": Method("static"),
 }
 
@@ -113,16 +122,34 @@ def target_logits(backend, batch: CausalBatch, depth: int):
     return backend.project(states[:, :-1][valid]), targets[valid]
 
 
+def readout_losses(backend, batch, depth, auxiliary_depth_weight):
+    if auxiliary_depth_weight:
+        shallow, deep = backend.hidden_at_depths(batch.ids, batch.attention, (2, depth))
+        targets = batch.labels[:, 1:]
+        valid = targets != -100
+        gold = targets[valid]
+        main = F.cross_entropy(backend.project(deep[:, :-1][valid]).float(), gold, reduction="sum")
+        auxiliary = F.cross_entropy(backend.project(shallow[:, :-1][valid]).float(), gold, reduction="sum")
+        return main, auxiliary
+    logits, gold = target_logits(backend, batch, depth)
+    return F.cross_entropy(logits.float(), gold, reduction="sum"), None
+
+
 class AdapterBank:
     def __init__(self, backend, method: Method, train_depth: int, half_life: float,
                  continuation="last", survival=0.5):
         if not 0 < survival <= 1:
             raise ValueError("Dropout survival must be in (0, 1].")
         self.backend, self.method, self.survival = backend, method, survival
-        self.basis = Basis(method.basis, train_depth, half_life, continuation)
+        self.basis = Basis(method.basis, train_depth, half_life,
+                           "zero" if method.adapter == "spectral" else continuation)
         self.layers = {}
         self.mask = None
         projection = {"sd_lora": SDLoRAAdapter, "o_lora": OLoRAAdapter}.get(method.adapter, ProjectionAdapter)
+        if method.adapter == "spectral":
+            from looplora.spectral import SpectralAdapter
+
+            projection = partial(SpectralAdapter, order=method.spectral_order)
         for target in list(backend.targets()):
             original = getattr(target.parent, target.attribute)
             if method.adapter == "inflora":
@@ -143,9 +170,14 @@ class AdapterBank:
         return [part for layer in self.layers.values() for part in layer.parts.values()]
 
     def requires_calibration(self):
-        return self.method.regularizer in {"fisher", "uniform", "step", "latest", "own"}
+        return self.method.regularizer in {"fisher", "uniform", "step", "latest", "own",
+                                           "spectral_joint", "spectral_diagonal"}
 
     def start_task(self, rank, *, covariances=None):
+        if self.method.adapter == "spectral":
+            for layer in self.layers.values():
+                layer.start_task(rank)
+            return
         if self.method.adapter == "sd_lora":
             parts = self.parts()
             amplitude = nn.Parameter(parts[0].history.new_zeros(1, dtype=torch.float32))
@@ -192,6 +224,10 @@ class AdapterBank:
 
     def penalty(self):
         mode = self.method.regularizer
+        if mode in {"spectral_joint", "spectral_diagonal"}:
+            from looplora.spectral_fisher import penalty
+
+            return penalty(self.parts(), diagonal=mode == "spectral_diagonal")
         if mode == "orthogonality":
             rows = []
             for part in self.parts():
@@ -293,12 +329,31 @@ def batch_groups(examples, effective_batch, rng):
         yield from groups
 
 
+def microbatches(examples, batch_size, token_budget):
+    start = 0
+    while start < len(examples):
+        end = start + 1
+        longest = len(examples[start].ids)
+        while end < len(examples) and end - start < batch_size:
+            length = max(longest, len(examples[end].ids))
+            if token_budget and length * (end - start + 1) > token_budget:
+                break
+            longest = length
+            end += 1
+        yield examples[start:end]
+        start = end
+
+
 def train_stage(bank, examples, *, device, depth, seed, micro_batch, effective_batch, epochs,
-                learning_rate, strength, stage, report=None):
+                learning_rate, strength, stage, report=None, auxiliary_depth_weight=0.,
+                spectral_warmup=.10, spectral_ramp=.10, spectral_sigma_lr_scale=20., microbatch_tokens=0,
+                sd_amplitude_lr=0.):
     if not examples:
         raise ValueError("No viable training examples in this stage.")
     if micro_batch < 1 or effective_batch < micro_batch or epochs < 1:
         raise ValueError("Invalid microbatch, effective batch, or epoch count.")
+    if auxiliary_depth_weight and depth <= 2:
+        raise ValueError("The shallow loss requires a terminal depth greater than 2.")
     model = bank.backend.model
     model.train()
     params = [p for p in model.parameters() if p.requires_grad]
@@ -307,46 +362,123 @@ def train_stage(bank, examples, *, device, depth, seed, micro_batch, effective_b
         model.eval()
         return {"updates": 0, "tokens": 0, "padded_tokens": 0, "loss": None, "seconds": 0.,
                 "trainable_parameters": 0}
-    optimizer = torch.optim.AdamW(params, lr=learning_rate, weight_decay=0, fused=torch.device(device).type == "cuda")
+    spectral_parts = bank.parts() if bank.method.adapter == "spectral" else []
+    optimizer_groups = params
+    schedule = None
+    amplitudes = []
+    if spectral_parts:
+        total = epochs * math.ceil(len(examples) / effective_batch)
+        if total < 2:
+            raise ValueError("Spectral training requires at least two updates for warm-up and hard routing.")
+        warm = max(1, min(total - 1, round(total * spectral_warmup)))
+        requested_ramp = max(1, round(total * spectral_ramp)) if spectral_ramp else 0
+        ramp = min(total - warm - 1, requested_ramp)
+        schedule = {"warmup_updates": warm, "ramp_updates": ramp, "hard_updates": total - warm - ramp,
+                    "sigma_learning_rate": learning_rate * spectral_sigma_lr_scale}
+        amplitudes = [part.active.sigma for part in spectral_parts]
+        amplitude_lr = schedule["sigma_learning_rate"]
+    elif bank.method.adapter == "sd_lora":
+        amplitudes = [branch.c for branch in bank.parts()[0].branches if branch.c.requires_grad]
+        amplitude_lr = sd_amplitude_lr or learning_rate
+    if amplitudes:
+        ids = {id(parameter) for parameter in amplitudes}
+        optimizer_groups = [
+            {"params": [parameter for parameter in params if id(parameter) not in ids]},
+            {"params": amplitudes, "lr": amplitude_lr},
+        ]
+    optimizer = torch.optim.AdamW(optimizer_groups, lr=learning_rate, weight_decay=0,
+                                  fused=torch.device(device).type == "cuda")
     rng = random.Random(seed)
     sampler = torch.Generator(device=device).manual_seed(seed + 8891)
     pad_id = bank.backend.tokenizer.pad_token_id
-    sum_loss, tokens, processed_tokens, updates = 0., 0, 0, 0
+    sum_loss, sum_auxiliary, sum_regularizer = 0., 0., 0.
+    tokens, processed_tokens, updates, clipped = 0, 0, 0, 0
+    epoch_metrics = []
     start = time.monotonic()
-    for _ in range(epochs):
+    for epoch in range(1, epochs + 1):
+        prior_loss, prior_auxiliary, prior_tokens = sum_loss, sum_auxiliary, tokens
         for group in batch_groups(examples, effective_batch, rng):
+            if schedule and updates == warm:
+                for part in spectral_parts:
+                    part.begin_spectral()
+                optimizer.state.clear()
+            if schedule and warm <= updates <= warm + ramp:
+                gamma = (updates - warm + 1) / (ramp + 1)
+                for part in spectral_parts:
+                    part.set_transition(gamma)
             n_tgt = sum(len(x.target_ids) for x in group)
             optimizer.zero_grad(set_to_none=True)
-            loss_device = torch.zeros((), device=device)
-            for i in range(0, len(group), micro_batch):
-                batch = pack_examples(group[i:i + micro_batch], pad_id, device)
+            losses = torch.zeros(3, device=device)
+            for subset in microbatches(group, micro_batch, microbatch_tokens):
+                batch = pack_examples(subset, pad_id, device)
                 if bank.method.dropout:
                     keep = torch.rand((depth, batch.ids.shape[0]), device=device, generator=sampler) < bank.survival
                     bank.mask = keep.to(torch.float32) / bank.survival
                 with _autocast(bank, device):
-                    logits, gold = target_logits(bank.backend, batch, depth)
-                    loss = F.cross_entropy(logits.float(), gold, reduction="sum") / n_tgt
-                loss.backward()
-                loss_device += loss.detach()
+                    main, auxiliary = readout_losses(bank.backend, batch, depth, auxiliary_depth_weight)
+                    loss = main if auxiliary is None else main + auxiliary_depth_weight * auxiliary
+                (loss / n_tgt).backward()
+                losses[0] += main.detach()
+                if auxiliary is not None:
+                    losses[1] += auxiliary.detach()
                 processed_tokens += batch.ids.numel()
             bank.mask = None
             if strength and stage > 1 and bank.method.regularizer != "none":
                 regularizer = bank.penalty()
                 if regularizer.requires_grad:
                     history_scale = 1 if bank.method.regularizer == "orthogonality" else stage - 1
-                    (strength * regularizer / history_scale).backward()
+                    regularizer = strength * regularizer / history_scale
+                    regularizer.backward()
+                    losses[2] = regularizer.detach()
             grad_norm = torch.nn.utils.clip_grad_norm_(params, 1.0, error_if_nonfinite=True)
             optimizer.step()
-            sum_loss += float(loss_device) * n_tgt
+            if schedule and updates >= warm:
+                for part in spectral_parts:
+                    part.project_parameters()
+            main_value, auxiliary_value, regularizer_value = losses.tolist()
+            sum_loss += main_value
+            sum_auxiliary += auxiliary_value
+            sum_regularizer += regularizer_value
+            clipped += int(float(grad_norm) > 1)
             tokens += n_tgt
             updates += 1
-            if report and (updates == 1 or updates % 10 == 0):
-                report({"update": updates, "target_tokens": tokens,
-                        "loss": sum_loss / tokens, "grad_norm": float(grad_norm),
-                        "seconds": round(time.monotonic() - start, 2)})
+            boundary = schedule and updates in {warm, warm + 1, warm + ramp + 1}
+            if report and (boundary or updates == 1 or updates % 10 == 0):
+                row = {"update": updates, "target_tokens": tokens, "loss": sum_loss / tokens,
+                       "batch_loss": main_value / n_tgt, "regularizer": regularizer_value,
+                       "grad_norm": float(grad_norm), "epoch": epoch, "seconds": round(time.monotonic() - start, 2)}
+                if auxiliary_depth_weight:
+                    row["auxiliary_loss"] = sum_auxiliary / tokens
+                if schedule:
+                    row["routing"] = "warmup" if updates <= warm else "ramp" if updates <= warm + ramp else "hard"
+                    if row["routing"] == "hard" and boundary:
+                        gradients = torch.stack([
+                            part.active.b.grad.T.reshape(depth, -1).norm(dim=1)
+                            for part in spectral_parts
+                        ])
+                        row["band_grad_norms"] = gradients.norm(dim=0).tolist()
+                report(row)
+        epoch_values = {"epoch": epoch, "target_tokens": tokens - prior_tokens,
+                        "loss": (sum_loss - prior_loss) / (tokens - prior_tokens)}
+        if auxiliary_depth_weight:
+            epoch_values["auxiliary_loss"] = (sum_auxiliary - prior_auxiliary) / (tokens - prior_tokens)
+        epoch_metrics.append(epoch_values)
+        if report:
+            report({"update": updates, **epoch_values, "epoch_end": True})
     model.eval()
-    return {"updates": updates, "tokens": tokens, "padded_tokens": processed_tokens,
-            "loss": sum_loss / tokens, "seconds": time.monotonic() - start, "trainable_parameters": trainable}
+    result = {"updates": updates, "tokens": tokens, "padded_tokens": processed_tokens, "loss": sum_loss / tokens,
+              "seconds": time.monotonic() - start, "trainable_parameters": trainable, "epochs": epoch_metrics,
+              "clip_fraction": clipped / updates, "mean_weighted_regularizer": sum_regularizer / updates}
+    if schedule:
+        per_projection = torch.stack([torch.as_tensor(part.phase_norms(), device=device) for part in spectral_parts])
+        schedule["phase_norms"] = per_projection.norm(dim=0).tolist()
+        result["spectral"] = schedule
+    if bank.method.adapter == "sd_lora":
+        result["sd_lora"] = {"amplitude_learning_rate": amplitude_lr,
+                             "amplitudes": [float(branch.c.detach()) for branch in bank.parts()[0].branches]}
+    if auxiliary_depth_weight:
+        result["auxiliary_loss"] = sum_auxiliary / tokens
+    return result
 
 
 def calibrate(bank, examples, *, device, depth, seed, micro_batch, width):

@@ -41,6 +41,9 @@ class Backend:
     def project(self, hidden: Tensor) -> Tensor:
         return self.model.lm_head(hidden)
 
+    def hidden_at_depths(self, input_ids, attention_mask, depths):
+        return tuple(self.hidden(input_ids, attention_mask, depth) for depth in depths)
+
     def verify_calls(self, depth: int):
         if self.calls != list(range(1, depth + 1)):
             raise RuntimeError(f"Expected {depth} recurrent calls, got {self.calls}.")
@@ -101,11 +104,18 @@ class OuroBackend(Backend):
                 layer.training = state
 
     def hidden(self, input_ids, attention_mask, depth: int):
+        return self.hidden_at_depths(input_ids, attention_mask, (depth,))[0]
+
+    def hidden_at_depths(self, input_ids, attention_mask, depths):
+        depth = max(depths)
+        if min(depths) < 1:
+            raise ValueError("Readout depths must be positive.")
         with self.depth_config(depth):
-            result, _, _ = self.model.model(input_ids=input_ids, attention_mask=attention_mask,
-                                            use_cache=False)
+            _, states, _ = self.model.model(input_ids=input_ids, attention_mask=attention_mask, use_cache=False)
             self.verify_calls(depth)
-            return result.last_hidden_state
+            if len(states) != depth:
+                raise RuntimeError("Ouro did not return each loop's normalized state.")
+            return tuple(states[d - 1] for d in depths)
 
     def gate_probabilities(self, input_ids, attention_mask, depth: int):
         with self.depth_config(depth):
@@ -265,19 +275,28 @@ class ToyBackend(Backend):
                 yield Target(f"core.{i}.{name}", block, name)
 
     def hidden(self, input_ids, attention_mask, depth: int):
+        return self.hidden_at_depths(input_ids, attention_mask, (depth,))[0]
+
+    def hidden_at_depths(self, input_ids, attention_mask, depths):
+        depth = max(depths)
+        if min(depths) < 1:
+            raise ValueError("Readout depths must be positive.")
         self.begin(depth)
         size = input_ids.shape[1]
         indices = torch.arange(size, device=input_ids.device)
         pos = (attention_mask.cumsum(-1) - 1).clamp_min(0)
         x = embeds = self.model.embed(input_ids) + self.model.pos(pos)
         mask = (indices[:, None] >= indices)[None, None] & attention_mask[:, None, None, :].bool()
+        states = {}
         for step in range(1, depth + 1):
             self.step = step
             self.calls.append(step)
             x = 0.8 * x + 0.2 * embeds
             for block in self.model.core:
                 x = block(x, mask)
-        return self.model.norm(x)
+            if step in depths:
+                states[step] = self.model.norm(x)
+        return tuple(states[d] for d in depths)
 
     @torch.inference_mode()
     def generate(self, input_ids, attention_mask, depth: int, max_new_tokens: int, *, use_cache=True):

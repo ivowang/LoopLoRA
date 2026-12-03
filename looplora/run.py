@@ -4,11 +4,13 @@ from dataclasses import asdict, dataclass
 import fcntl
 import hashlib
 import json
+import math
 import os
 from pathlib import Path
 import subprocess
 import tempfile
 import time
+import unicodedata
 
 import torch
 
@@ -62,6 +64,17 @@ class Config:
     cache_dir: str = str(Path.home() / ".cache/looplora/hf/hub")
     panel_all_stages: bool = False
     keep_stages: bool = False
+    stage_limit: int = 0
+    auxiliary_depth_weight: float = 0.
+    spectral_sigma_lr_scale: float = 20.
+    spectral_warmup: float = .10
+    spectral_ramp: float = .10
+    spectral_history_rank: int = 24
+    eval_all_stages: bool = False
+    exclude_test_prompt_duplicates: bool = False
+    microbatch_tokens: int = 0
+    initial_stage_checkpoint: str | None = None
+    sd_amplitude_lr: float = 0.
 
     def validate(self):
         if self.method not in METHODS:
@@ -76,6 +89,42 @@ class Config:
             raise ValueError("Evaluation and calibration batch sizes must be positive.")
         if self.max_length < 16:
             raise ValueError("Maximum length must be at least 16 tokens.")
+        if self.stage_limit < 0:
+            raise ValueError("Stage limit must be nonnegative.")
+        if self.microbatch_tokens and self.microbatch_tokens < self.max_length:
+            raise ValueError("Microbatch token budget must fit one maximum-length example.")
+        if not math.isfinite(self.auxiliary_depth_weight) or self.auxiliary_depth_weight < 0:
+            raise ValueError("Auxiliary loss weight must be finite and nonnegative.")
+        if self.auxiliary_depth_weight and self.train_depth <= 2 and self.method != "frozen":
+            raise ValueError("Auxiliary depth-2 loss requires a deeper terminal readout.")
+        if METHODS[self.method].adapter == "spectral":
+            if self.model not in {"ouro", "toy"} or self.train_depth != 4 or self.continuation != "zero":
+                raise ValueError("Spectral adapters require Ouro, four training loops and zero continuation.")
+            if self.rank < 4 or self.rank % 4:
+                raise ValueError("Spectral rank must be a positive multiple of four.")
+            if not (0 < self.spectral_warmup and 0 <= self.spectral_ramp
+                    and self.spectral_warmup + self.spectral_ramp < 1):
+                raise ValueError("Spectral warm-up and ramp must leave a positive hard-routing budget.")
+            if not math.isfinite(self.spectral_sigma_lr_scale) or self.spectral_sigma_lr_scale <= 0:
+                raise ValueError("Spectral amplitude learning-rate scale must be finite and positive.")
+            if self.spectral_history_rank < 1 or self.probe_width < 1:
+                raise ValueError("Spectral history rank and probe width must be positive.")
+        if self.initial_stage_checkpoint and self.method not in {"looplora_spectral", "spectral_diag"}:
+            raise ValueError("Stage seeding is for the joint and diagonal spectral protection comparison.")
+        if (not math.isfinite(self.sd_amplitude_lr) or self.sd_amplitude_lr < 0
+                or (self.sd_amplitude_lr and self.method != "sd_lora")):
+            raise ValueError("SD-LoRA amplitude learning rate must be finite and only applies to SD-LoRA.")
+
+
+def configuration_settings(config):
+    payload = asdict(config)
+    # Preserve the persisted configuration of pre-spectral runs when the new options are inactive.
+    for key in ("stage_limit", "auxiliary_depth_weight", "spectral_sigma_lr_scale", "spectral_warmup",
+                "spectral_ramp", "spectral_history_rank", "eval_all_stages", "exclude_test_prompt_duplicates",
+                "microbatch_tokens", "initial_stage_checkpoint", "sd_amplitude_lr"):
+        if payload[key] == Config.__dataclass_fields__[key].default:
+            del payload[key]
+    return payload
 
 
 def write_json(path: Path, payload):
@@ -143,6 +192,14 @@ def load_rows(manifest_path, task, split, cap=0):
 
 def evaluation_records(config, manifest, task, depth):
     rows = load_rows(manifest, task, config.eval_split)
+    if config.eval_split == "dev" and config.exclude_test_prompt_duplicates:
+        def normalized_prompt(row):
+            return " ".join(unicodedata.normalize("NFKC", row["prompt"]).split())
+
+        excluded = {normalized_prompt(row) for row in load_rows(manifest, task, "test")}
+        rows = [row for row in rows if normalized_prompt(row) not in excluded]
+        if not rows:
+            raise ValueError(f"No development prompts remain after duplicate filtering for {task}.")
     cap = config.eval_cap
     if depth not in config.primary_depths and config.panel_cap:
         cap = min(cap, config.panel_cap) if cap else config.panel_cap
@@ -266,7 +323,8 @@ def eval_plan(config, order, stage):
     if stage in (0, len(order)):
         return {depth: order for depth in config.depths}
     acquire_and_next = order[stage - 1:stage + 1]
-    return {d: order[:stage + 1] if config.panel_all_stages and d not in config.primary_depths else acquire_and_next
+    return {d: order[:stage + 1] if config.eval_all_stages
+            or (config.panel_all_stages and d not in config.primary_depths) else acquire_and_next
             for d in config.depths}
 
 
@@ -276,6 +334,10 @@ def signature_for_evaluation(config, digest):
     values = {key: getattr(config, key) for key in keys}
     values["model_revision"] = list(MODEL_REVISIONS.get(config.model, (None, None)))
     values["manifest_sha256"] = digest
+    if config.stage_limit:
+        values["stage_limit"] = config.stage_limit
+    if config.exclude_test_prompt_duplicates and config.eval_split == "dev":
+        values["exclude_test_prompt_duplicates"] = True
     return json.loads(json.dumps(values))
 
 
@@ -299,6 +361,24 @@ def read_pending_stage(path, done, *, config, evaluation):
         return None
     if checkpoint["done"] != done + 1:
         raise ValueError("Pending stage must follow the completed stage.")
+    return checkpoint
+
+
+def read_spectral_reference(config, evaluation):
+    checkpoint = torch.load(config.initial_stage_checkpoint, map_location="cpu", weights_only=True)
+    source = checkpoint["config"]
+    if (checkpoint["done"] != 1 or source["method"] not in {"looplora_spectral", "spectral_diag"}
+            or "calibration" not in checkpoint["steps"].get("1", {})):
+        raise ValueError("Spectral stage seeding requires a calibrated stage-one checkpoint.")
+    if "1" not in checkpoint["scores"]:
+        raise ValueError("Spectral stage seeding requires the first stage to be evaluated.")
+    differences = {"method", "strength", "run_dir", "initial_stage_checkpoint"}
+    expected = json.loads(json.dumps(configuration_settings(config)))
+    source = json.loads(json.dumps(source))
+    if ({key: value for key, value in source.items() if key not in differences}
+            != {key: value for key, value in expected.items() if key not in differences}
+            or checkpoint["evaluation"] != evaluation):
+        raise ValueError("Incompatible configuration or evaluation protocol for spectral stage seeding.")
     return checkpoint
 
 
@@ -336,12 +416,16 @@ def run_locked(config: Config, rundir: Path):
     path = Path(config.manifest).resolve()
     data = json.loads(path.read_text(encoding="utf-8"))
     order = data["orders"][config.order]
+    if config.stage_limit:
+        if config.stage_limit > len(order):
+            raise ValueError("Stage limit exceeds the length of the task order.")
+        order = order[:config.stage_limit]
     manifest_sha = dataset_hash(path)
     eval_signature = signature_for_evaluation(config, manifest_sha)
     resume_path = rundir / "checkpoint.pt"
     pending_path = rundir / "trained.pt"
     result_path = rundir / "results.json"
-    settings = json.loads(json.dumps(asdict(config)))
+    settings = json.loads(json.dumps(configuration_settings(config)))
     meta = {"config": settings, "evaluation": eval_signature, "order": order,
             "train_model_revision": MODEL_REVISIONS.get(config.model),
             "git": subprocess.run(["git", "rev-parse", "HEAD"], capture_output=True, text=True).stdout.strip(),
@@ -350,6 +434,8 @@ def run_locked(config: Config, rundir: Path):
     method = METHODS[config.method]
     if method.recipe is not None:
         meta["method_recipe"] = method.recipe
+    if config.initial_stage_checkpoint:
+        meta["initial_stage_sha256"] = dataset_hash(Path(config.initial_stage_checkpoint))
     started = rundir / "started.json"
     if started.is_file():
         first = json.loads(started.read_text(encoding="utf-8"))
@@ -357,6 +443,8 @@ def run_locked(config: Config, rundir: Path):
             raise ValueError("Run directory already holds progress for different data or settings.")
         if first.get("method_recipe") != method.recipe:
             raise ValueError("Run directory already uses a different baseline recipe.")
+        if first.get("initial_stage_sha256") != meta.get("initial_stage_sha256"):
+            raise ValueError("Run directory uses a different initial stage checkpoint.")
         if first.get("source_sha256") != meta["source_sha256"]:
             meta["initial_source_sha256"] = first.get("source_sha256")
     else:
@@ -391,6 +479,11 @@ def run_locked(config: Config, rundir: Path):
         scores, steps, done = checkpoint["scores"], checkpoint["steps"], checkpoint["done"]
         bank.restore(checkpoint["bank"])
         event("resumed", stage=done)
+    elif config.initial_stage_checkpoint:
+        checkpoint = read_spectral_reference(config, eval_signature)
+        scores, steps, done = checkpoint["scores"], checkpoint["steps"], checkpoint["done"]
+        bank.restore(checkpoint["bank"])
+        event("seeded_spectral_stage", stage=done, sha256=meta["initial_stage_sha256"])
 
     def stage_state(stage):
         return dict(config=settings, evaluation=eval_signature, done=stage, bank=bank.export(),
@@ -403,6 +496,8 @@ def run_locked(config: Config, rundir: Path):
             write_weights(rundir / f"stage-{stage}.pt", payload)
         write_json(rundir / "progress.json", {"meta": meta, "done": stage, "scores": scores, "steps": steps})
 
+    if done and not resume_path.is_file():
+        commit_stage(done)
     if "0" not in scores:
         if config.frozen_reference:
             reference = read_frozen_reference(config.frozen_reference, eval_signature)
@@ -447,7 +542,11 @@ def run_locked(config: Config, rundir: Path):
             details = train_stage(bank, train, device=config.device, depth=config.train_depth,
                                   seed=seed, micro_batch=config.micro_batch, effective_batch=config.effective_batch,
                                   epochs=config.epochs, learning_rate=config.learning_rate, strength=config.strength,
-                                  stage=i, report=lambda row: event("training", stage=i, task=task, **row))
+                                  stage=i, report=lambda row: event("training", stage=i, task=task, **row),
+                                  auxiliary_depth_weight=config.auxiliary_depth_weight,
+                                  spectral_warmup=config.spectral_warmup, spectral_ramp=config.spectral_ramp,
+                                  spectral_sigma_lr_scale=config.spectral_sigma_lr_scale,
+                                  microbatch_tokens=config.microbatch_tokens, sd_amplitude_lr=config.sd_amplitude_lr)
             bank.finish_task()
             details["task"] = task
             details["relative_transient_norm"] = bank.temporal_ratio()
@@ -467,9 +566,15 @@ def run_locked(config: Config, rundir: Path):
             elif bank.requires_calibration():
                 calibration = encode_split(backend, path, task, "calibration", config.calibration_cap,
                                            config.max_length)
-                details["calibration"] = calibrate(bank, calibration, device=config.device,
-                                                   depth=config.train_depth, seed=seed + 7,
-                                                   micro_batch=config.calibration_batch, width=config.probe_width)
+                settings_calibration = dict(device=config.device, depth=config.train_depth, seed=seed + 7,
+                                            micro_batch=config.calibration_batch, width=config.probe_width)
+                if method.adapter == "spectral":
+                    from looplora.spectral_fisher import calibrate_spectral
+
+                    details["calibration"] = calibrate_spectral(
+                        bank, calibration, sketch_rank=config.spectral_history_rank, **settings_calibration)
+                else:
+                    details["calibration"] = calibrate(bank, calibration, **settings_calibration)
             steps[str(i)] = details
             if torch.device(config.device).type == "cuda":
                 details["peak_bytes"] = torch.cuda.max_memory_allocated()
