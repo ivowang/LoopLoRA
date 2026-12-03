@@ -1,246 +1,287 @@
 # LoopLoRA: Continual Low-Rank Adaptation for Looped Models
 
-> **研究定位**：面向 **Looped Models（循环深度模型 / Looped Transformers / LoopLMs）** 的首个系统性持续学习（Continual Learning, CL）参数高效微调框架。本文从第一性原理出发回答一个基础问题：**当模型的前向计算不再是一次静态的逐层映射，而是一个共享权重的离散时间动力学迭代系统时，持续学习的 LoRA 应该如何重新建模？**
-
----
+> **研究定位**　研究预训练循环语言模型中的无回放持续适配。给定相同的共享循环核和低秩方向预算，循环步调制能否改善新任务学习与旧任务保持之间的权衡？训练深度以外是否仍有收益？
 
 ## 核心摘要（TL;DR）
 
-现有持续学习 LoRA 方法（如 **O-LoRA**、**InfLoRA**、**SD-LoRA** 等）均建立在**“单次前向（single-pass）静态层映射”**的隐含假设之上。当直接迁移至 **Looped Models**（同一权重块 $W$ 在单次前向中循环迭代 $T$ 步）时，会触发三类结构性失效：
-1. **子空间拥挤与零空间坍缩**：共享权重需同时接纳 $T$ 个循环步的隐状态分布，基于子空间正交/零空间投影的方法（O-LoRA、InfLoRA）容量迅速耗尽；
-2. **扰动沿轨迹的动力学级联放大**：静态 LoRA 增量在 $T$ 步循环中被反复作用并经 Jacobian 链式放大，导致多任务**重叠低损区（overlapping low-loss region）**随循环步数 $T$ 急剧收窄，早期步的微小偏移引发非线性雪球式遗忘；
-3. **跨步功能冲突与深度外推失稳**：单一静态增量无法兼顾早/中/晚循环步的功能异质性，而朴素的每步独立 LoRA 又破坏了参数共享以及测试时步数外推（Test-Time Scaling, $T' > T$）的核心优势。
+LoopLoRA 为每项任务学习低秩更新方向，并用两个共享的阻尼时间基调节每个方向在循环步上的强度。训练时以旧任务刚学完时的模型为参考，用循环基系数空间的 Fisher 迹 Gram 正则约束**合并权重的总变化**，覆盖新增方向和旧系数调整。参考统计在任务结束时用当期数据估计，后续训练只读取模型和统计量。部署时可精确合并为一个稳态权重和一个瞬态矩阵。增量存储和逐步开销与任务数及训练深度无关，整次推理的循环计算随实际步数增长。
 
-为此，我们提出 **LoopLoRA**：将循环层的任务增量建模为**跨步共享的归一化空间方向**与**由低维连续/阻尼时间基张成的轨迹调制函数**的乘积：
-$$\Delta W(t) = \sum_{i=1}^{K} \left(\sum_{m=1}^{M} c_{i,m}\,\psi_m(t)\right) \frac{B_i A_i}{\|B_i A_i\|_F}$$
-并配合**零回放的步灵敏度信赖域正则**，防止旧任务高敏感早期步发生轨迹漂移。得益于线性可交换性，LoopLoRA 在持续学习任意数量任务 $K$ 后，推理期可**精确折叠为仅 $M$ 个（$M \in \{2, 3\}$）静态基矩阵**（对任务数 $K$ 和循环步数 $T$ 均为 $O(1)$ 复杂度），同时实现 **Rehearsal-Free、Task-ID-Free，并原生保持 $T' > T$ 测试时循环深度外推稳定性**。
-
----
+经验主张需要满足两个可检验条件。两基调制应当在相近的新任务表现下减少旧任务遗忘。Fisher 加权应当相对于同强度的等步正则降低旧分布漂移，并在实测训练深度以外保持收益。
 
 ## 1. 研究动机与问题定义（Motivation & Problem Formulation）
 
-### 1.1 Looped Model 的动力学形式化
+### 1.1 设定
 
-不同于标准 $L$ 层前馈 Transformer，Looped Model 将核心参数块 $\theta$（共享权重矩阵 $W$）在隐状态空间中循环迭代 $T$ 步：
-$$h^{(t)} = f_{W}\!\left(h^{(t-1)},\, x_{\text{inj}}\right), \quad t = 1, 2, \dots, T$$
-其中 $h^{(0)} = \text{Prelude}(x)$，最终输出由 $y = \text{Coda}(h^{(T)})$（或带自适应早停门 $p_{\text{exit}}(t \mid h^{(t)})$）给出。代表开源架构包括 **Ouro**（LoopLM）、**Huginn**（Recurrent-Depth LM）、**ARLoop** 与 **MoR** 等。
+任务按 $\mathcal D_1,\ldots,\mathcal D_K$ 顺序到达，训练时知道任务边界。任务 $k$ 的训练与标定只访问当期数据，可读取以前的低秩因子和统计量。独立评测器保留各任务的测试集。所有任务用同一个模型生成，模型根据文本指令预测，无需任务 ID 或按任务选适配器。
 
-其核心优势在于：**以固定物理参数量换取可变有效深度，并在测试时通过增加循环步数（$T' > T$）实现 Latent Reasoning 的 Test-Time Scaling**。
+冻结底座和循环核外的参数。记循环核中被适配的线性投影为 $\ell\in\{1,\ldots,L\}$，底座权重为 $W_{\ell,0}$。一次前向在训练时执行固定 $T$ 步，在评测时执行指定的 $d$ 步。
 
-### 1.2 单次前向 CL-LoRA 的共同假设
+$$
+h^{(t)}=f_t\big(h^{(t-1)},x_{\rm inj};\{W_{\ell,0}+\Delta W_\ell(t)\}_{\ell=1}^L\big),
+\qquad
+z^{(d)}=\operatorname{Head}(h^{(d)}).
+$$
 
-现有基于 LoRA 的持续学习方法虽然技术路线各异，但均默认每个参数矩阵在单次前向中仅被调用一次：
-- **子空间正交 / 零空间类（O-LoRA、InfLoRA）**：假设第 $\ell$ 层只接收单一任务输入分布 $H_{k,\ell}$，因此约束新任务更新 $\Delta W_k$ 正交于历史任务的子空间或输入协方差主方向；
-- **参数解耦 / 合并类（SD-LoRA 等）**：假设单个静态权重合并 $W_0 + \sum_{i=1}^K \alpha_i \tilde{\Delta W}_i$ 对各层输出的作用是局部平滑的，通过固定旧方向、调节静态标量 $\alpha_i$ 即可落入多任务重叠低损区。
+下标 $t$ 允许底座自身具有步相关操作。$h^{(0)}$ 和 $x_{\rm inj}$ 由底座给定。主实验使用固定深度和最终步输出，可以在同一检查点上显式改变 $d$。自适应退出另行评估。
 
-### 1.3 直接迁移到 Looped Model 时的三重结构性失效
+### 1.2 三个可检验的机制假设
 
-当同一共享权重 $W$ 在前向中被迭代调用 $T$ 次时，上述单次前向假设全面失效：
+- **跨步输入子空间。** 令 $X_{i,\ell,t}$ 为旧任务 $i$ 在第 $t$ 步送入目标投影的实际输入。静态更新在这些输入上逐步零响应的充分条件是 $\Delta W_\ell X_{i,\ell,t}=0$ 对所有 $i,t$ 成立。合并各步的样本张成空间只会增大，谱能量有效秩和实际可用的近似零空间由样本与谱决定。InfLoRA 的激活统计与 O-LoRA 的适配器方向正交约束需要分别解释。
+- **扰动沿循环传播。** 在固定深度 $d$ 的同一参考轨迹上，记 $J_t=D_h f_t$、$B_{\ell,t}=D_{W_\ell}f_t$。对各步小扰动 $E_\ell(t)$，一阶响应是
 
-#### 失效 1：子空间拥挤与零空间坍缩（Subspace Crowding）
-在标准网络中，第 $\ell$ 层只面对单一分布 $H_{k,\ell}$；而在 Looped Model 中，共享权重 $W$ 每次前向必须接纳 $T$ 个统计分布显著不同的隐状态 $\{H_k^{(0)}, \dots, H_k^{(T-1)}\}$。
-- 若要求静态增量 $\Delta W$ 对所有旧任务的所有循环步零干扰，必须满足 $\Delta W \perp \bigcup_{j<k}\bigcup_{t=0}^{T-1}\text{span}(H_j^{(t)})$。
-- 输入子空间的有效秩随 $T$ 迅速逼近特征维度 $d$，导致 O-LoRA / InfLoRA 的可用零空间极快枯竭（丧失新任务可塑性）；若仅保护均值或首步，其余循环步则完全暴露在灾难性遗忘之下。
+  $$
+  \delta h^{(d)}
+  =
+  \sum_{t=1}^{d} J_d\cdots J_{t+1}\sum_\ell B_{\ell,t}[E_\ell(t)]
+  + o(\|E\|).
+  $$
 
-#### 失效 2：干扰沿轨迹的动力学级联放大与低损区坍缩（Compounding Perturbation）
-对循环映射 $h^{(t)} = f_{W + \Delta W}(h^{(t-1)})$ 沿旧任务轨迹做一阶扰动展开，若在第 $t$ 步引入局部干扰 $\epsilon^{(t)} = \Delta W \, h_{\text{old}}^{(t-1)}$，则终端表示偏移为：
-$$\delta h^{(T)} \approx \sum_{t=1}^{T} \Psi_{t \to T}\, \Delta W \, h_{\text{old}}^{(t-1)}, \quad \text{其中 } \Psi_{t \to T} = \prod_{s=t+1}^{T} J_s, \quad J_s = \frac{\partial f_W(h^{(s-1)})}{\partial h^{(s-1)}}$$
-这一动力学机制带来两个在单次前向中不存在的严重后果：
-1. **循环深度放大与重叠低损区坍缩**：静态合并增量（如 $W_0 + \sum_i \alpha_i \tilde{\Delta W}_i$）在循环中反复作用 $T$ 次，近似多项式/指数级联。早期步（$t$ 较小）的微小偏移会被 $\Psi_{t \to T}$ 链式放大，使旧任务在参数/幅度空间中的低损盆地随 $T$ 急剧变窄、变陡，多任务**重叠低损区迅速坍缩**。
-2. **非线性雪球漂移**：即使 $t=1$ 的泄漏极小，一旦 $h^{(1)} + \delta h^{(1)}$ 被推离旧任务流形，后续步的输入即脱离原有保护区域，误差呈非线性雪球放大。
+  末步的空乘积取恒等算子。$B_{\ell,t}$ 包含目标投影在循环块内部的后续运算。同一个静态 $E_\ell$ 可在不同步产生方向不同的响应。各项可能累积、衰减或抵消。逐步敏感性及其与 $d$ 的关系由干预实验决定。递归梯度传播和共享 LoRA 的步级展开已有分析。 [Pascanu 等](https://proceedings.mlr.press/v28/pascanu13.html) · [Loop Dropout 附录 B](https://arxiv.org/html/2609.34218v3#A2)
+- **跨步适配需求。** 不同任务可能需要同一方向在不同阶段发挥作用。静态幅度给所有步施加相同的更新，逐步独立 LoRA 为每步学习单独方向。LoopLoRA 在固定方向预算下学习步调制，训练范围外按同一个绝对步号公式计算。各任务的更新收益、旧任务扰动灵敏度和外推表现均需要测量。
 
-#### 失效 3：跨步功能异质性冲突与外推失稳（Step-Heterogeneity & Extrapolation Failure）
-- **跨步冲突**：Looped Model 的早/中/晚循环步承担不同功能（表征编码 $\to$ 迭代推理 $\to$ 精修对齐）。步不变的静态 LoRA 强迫所有循环步以相同强度叠加每个任务的增量，导致旧任务在后期步依赖的特征方向在早期步干扰新任务（反之亦然）。
-- **朴素逐层解耦的死胡同**：如果暴力为每一步分配独立 LoRA $\{\Delta W^{(t)}\}_{t=1}^T$（如 Relaxed Recursive Transformers 在预训练中的做法），虽可缓解跨步冲突，但会破坏 Looped Model 最核心的两大优势：**参数效率**（参数量随 $T$ 膨胀）与 **Test-Time 深度外推能力（$T' > T$ 时不存在新增步的适配器）**。
+### 1.3 与相关工作的关系
 
----
+SD-LoRA 使用冻结的历史低秩方向与可更新的静态幅度。Relaxed Recursive Transformers 使用逐步独立的低秩更新，TimeLoRA 在扩散时间维度上学习低秩基的组合。Loop Dropout 已在 Ouro 上测量各循环步的 LoRA 适配收益，并通过训练期随机屏蔽和逆存活率缩放改善深度迁移。循环模型的持续学习也已有共享权重和参数正则研究。SPACE-LoRA 使用历史有效权重 Fisher 选择要保护的输入子空间。LoopLoRA 的迹运算保留的是时间基维度，并对合并增量施加软约束。本文研究的是**有效权重的时间基调制及其历史约束如何改变循环语言模型的持续学习权衡**。 [SD-LoRA](https://openreview.net/forum?id=5U1rlpX68A) · [Relaxed Recursive Transformers](https://arxiv.org/abs/2410.20672) · [TimeLoRA](https://openreview.net/forum?id=38P40gJPrI) · [Loop Dropout](https://arxiv.org/abs/2609.34218) · [Ehret 等](https://openreview.net/forum?id=8xeBUgD8u9) · [SPACE-LoRA](https://arxiv.org/html/2609.34453#A2)
 
-## 2. 核心方法：LoopLoRA
+## 2. 核心方法（LoopLoRA）
 
-### 2.1 第一性原理设计：空间方向共享 + 轨迹幅度调制
+### 2.1 跨步共享方向与端点幅度
 
-在循环动力学系统中，一个任务对共享权重 $W$ 的适配本质上包含两个正交问题：
-1. **“改什么方向”（What）**：任务所需的低秩参数更新方向，可跨循环步共享以维持参数效率；
-2. **“在哪些循环阶段以多大强度介入”（When & How Much）**：沿迭代轨迹 $t = 1 \dots T$ 的动态调节曲线，用来规避早期高敏感步的级联干扰并匹配循环步的功能分工。
+用绝对循环步定义两个基函数。令 $q_t=2^{-(t-1)/\tau}$，$\psi(t)=(q_t,1-q_t)^\top$，其中半衰期 $\tau>0$ 在开发序列上确定后固定。权重增量为
 
-因此，LoopLoRA 将第 $t$ 步的等效低秩增量建模为：
-$$\Delta W(t) = \sum_{i=1}^{K} \alpha_i(t) \, \tilde{\Delta W}_i, \qquad \tilde{\Delta W}_i = \frac{B_i A_i}{\|B_i A_i\|_F}$$
-其中每个任务的归一化方向 $\tilde{\Delta W}_i$ **跨所有循环步共享，且在任务 $i$ 训练完成后冻结**；而标量函数 $\alpha_i(t)$ 刻画任务 $i$ 沿循环轨迹的动态作用强度，并在后续任务中保持可微调，以动态协调多任务的重叠低损区。
+$$
+D_{\ell,j}=\frac{B_{\ell,j}A_{\ell,j}}{\|B_{\ell,j}A_{\ell,j}\|_F},
+\qquad
+\Delta W_\ell(t)
+=\sum_{j\le k}
+\big[q_t c_{\ell,j,E}+(1-q_t)c_{\ell,j,\infty}\big]D_{\ell,j}.
+$$
 
-### 2.2 低维连续时间基展开与 $O(M)$ 常数级折叠合并
+$c_{\ell,j,E}$ 与 $c_{\ell,j,\infty}$ 是第 1 步和极限步的幅度。它们按任务、投影学习，历史方向冻结而幅度可更新。共享基在所有任务和评测深度中使用相同的 $\tau$。当两个幅度绑定为同一个标量时，模型回到静态形式。原草稿的 $\{1,q_t,1-q_t\}$ 张成相同的二维空间。
 
-直接为每个离散步存储 $\alpha_{i,t}$ 既无法外推到 $T' > T$，又会使推理存储随 $T$ 增长。LoopLoRA 采用一组共享的、极低维的**连续/阻尼基函数** $\{\psi_m(t)\}_{m=1}^{M}$（通常 $M = 2$ 或 $3$）来参数化任意任务的轨迹幅度：
-$$\alpha_i(t) = \sum_{m=1}^{M} c_{i,m} \, \psi_m(t), \qquad c_i = (c_{i,1}, \dots, c_{i,M})^\top \in \mathbb{R}^M$$
+学习新任务 $k$ 时暂用未归一化的 $B_{\ell,k}A_{\ell,k}$。初始化 $A$ 为随机低秩因子、$B=0$、两个端点幅度均为 1，初始函数沿用上一个模型，$B$ 可从任务梯度开始更新。任务结束时用 $\nu=\|BA\|_F$ 归一化方向，并把两个幅度同时乘 $\nu$。若 $\nu=0$，省略该零方向。因子分解和线性相关方向的系数可能有多种表示。正则定义在合并有效权重上，这次重标定严格保持函数和正则值。
 
-#### 核心代数性质：$O(M)$ 常数级推理折叠
-利用求和的线性交换性，持续学习 $K$ 个任务后的等效增量矩阵在任意循环步 $t$ 可精确重写为：
-$$\Delta W(t) = \sum_{i=1}^{K} \left(\sum_{m=1}^{M} c_{i,m} \psi_m(t)\right) \tilde{\Delta W}_i = \sum_{m=1}^{M} \psi_m(t) \underbrace{\left(\sum_{i=1}^{K} c_{i,m} \tilde{\Delta W}_i\right)}_{\Delta W^{(m)}}$$
+### 2.2 精确折叠与推理成本
 
-这一设计同时满足持续学习与循环模型的全部核心诉求：
-1. **推理期严格 $O(1)$ 可扩展性**：无论持续学习了 $K=5$ 还是 $K=100$ 个任务，推理期全部任务适配器折叠为**仅 $M$ 个（2~3 个）静态基矩阵** $\{\Delta W^{(1)}, \dots, \Delta W^{(M)}\}$，复杂度既不随任务数 $K$ 增长，也不随循环步数 $T$ 增长，且完全 **Rehearsal-Free、Task-ID-Free**。
-2. **统一的参数谱系**：
-   - $M = 1, \psi_1(t) \equiv 1$ 对应静态步不变的幅度-方向解耦（单次前向特例）；
-   - $M = T, \psi_m(t) = \mathbb{I}[t=m]$ 对应离散逐步标量（无外推能力的上界对照）。
-3. **原生支持循环深度外推（$T' > T$）**：基函数 $\psi_m(t)$ 在 $t \in [1, \infty)$ 上平滑有界且具动力学阻尼：
-   - **方案 A（阻尼指数时间基，最简默认版，$M=3$）**：
-     $$\psi_1(t) = 1 \text{（稳态基）}, \quad \psi_2(t) = e^{-\gamma (t-1)} \text{（早期衰减基）}, \quad \psi_3(t) = 1 - e^{-\gamma (t-1)} \text{（后期饱和基）}$$
-     其中 $\gamma > 0$（如 $\gamma = \ln 2 / (T_{\text{train}}/2)$）。外推至 $T' \gg T_{\text{train}}$ 时，$\psi_2(t) \to 0, \psi_3(t) \to 1$，轨迹幅值平滑收敛至有界稳态，避免多步过冲发散。
-   - **方案 B（收敛态感知基，面向自适应退出/变深度模型）**：
-     以归一化步间残差 $\rho_t = \frac{\|h^{(t-1)} - h^{(t-2)}\|_2}{\|h^{(t-1)}\|_2 + \varepsilon}$ 衡量当前迭代收敛进度，构造 $\psi_m(\rho_t)$（如 $\exp(-\beta \rho_t)$），按**动力学收敛态**而非固定步号调节增量强度，天然适配 Ouro 等带有 Early-Exit 机制的模型。
+令 $m\in\{E,\infty\}$，$M=2$，并定义合并端点 $Z_{\ell,m}=\sum_{j\le k}c_{\ell,j,m}D_{\ell,j}$。训练与推理都满足
 
-> **可选扩展（消融项）**：可将 $c_{i,m}$ 推广为逐秩向量 $c_{i,m} \in \mathbb{R}^r$，即 $\Delta W_i(t) = \frac{B_i \operatorname{diag}(\vec{\alpha}_i(t)) A_i}{\|B_i A_i\|_F}$，推理期依然严格保持相同的 $O(M)$ 折叠形式：$\Delta W^{(m)} = \sum_{i=1}^K \frac{B_i \operatorname{diag}(c_{i,m}) A_i}{\|B_i A_i\|_F}$。
+$$
+W_\ell(t)
+=
+W_{\ell,0}+\sum_m\psi_m(t)Z_{\ell,m}
+=
+\underbrace{W_{\ell,0}+Z_{\ell,\infty}}_{W_{\ell,\infty}}
++
+q_t\underbrace{(Z_{\ell,E}-Z_{\ell,\infty})}_{R_\ell}.
+$$
 
-### 2.3 零回放的步灵敏度信赖域正则（Sensitivity-Weighted Trajectory Trust Region）
+折叠在实数算术下是等式。推理只需存 $W_{\ell,\infty}$ 与 $R_\ell$，按步计算 $W_{\ell,\infty}x+q_t R_\ell x$。$R_\ell$ 作为低秩更新之和可以变成稠密矩阵。相对于同等精度的底座，每个目标投影额外存一张 $d_{\ell,\rm out}\times d_{\ell,\rm in}$ 矩阵，朴素实现每次调用增加一次相应的矩阵乘法。训练阶段保留历史低秩字典和系数，成本随任务数增长。以真实投影尺寸、精度、训练显存和端到端推理延迟报告代价。
 
-在学习新任务 $k$ 时，允许旧任务基系数 $\{c_i\}_{i<k}$ 继续微调有助于在多任务间重新寻优重叠低损区；但由第 1.3 节的一阶扰动公式可知，早期高敏感步的系数漂移会被 $\Psi_{t \to T}$ 剧烈放大。
+### 2.3 以历史任务为锚的 Fisher 迹正则
 
-我们在**每个任务 $i$ 训练结束时**，统计该任务在各循环步的经验梯度灵敏度（作为 $\|\Psi_{t \to T}\|^2$ 的低成本代理）：
-$$w_{i,t} = \mathbb{E}_{x \sim \mathcal{D}_i}\!\left[\left\|\nabla_{h^{(t)}} \mathcal{L}_i(x)\right\|_2^2\right], \qquad \tilde{w}_{i,t} = \frac{w_{i,t}}{\sum_{s=1}^{T} w_{i,s}}$$
-并将其压缩为一个极小的 $M \times M$ 对称加权 Gram 矩阵（$M=3$ 时每任务仅需存储 **6 个浮点数**，无需保存任何旧数据）：
-$$G_i = \sum_{t=1}^{T} \tilde{w}_{i,t} \, \psi(t)\psi(t)^\top \in \mathbb{R}^{M \times M}, \qquad \psi(t) = (\psi_1(t), \dots, \psi_M(t))^\top$$
+**约束对象。** 任务 $i$ 结束时记合并端点为 $Z^{[i]}_{\ell,m}$。学习后续任务时令 $E^{[i]}_{\ell,m}=Z_{\ell,m}-Z^{[i]}_{\ell,m}$。这是当下模型相对于参考模型的总位移，包含历史幅度的改动以及任务 $i$ 之后新增的方向。每个历史任务以它刚学完时的模型为参考，避免将已累积的漂移重置到最近一轮。
 
-学习任务 $k$ 时的总损失函数为：
-$$\mathcal{L}_{\text{total}}^{(k)} = \mathcal{L}_{\text{task}}^{(k)} + \lambda \sum_{i=1}^{k-1} \left(c_i - c_i^{(k-1)}\right)^\top G_i \left(c_i - c_i^{(k-1)}\right)$$
+**度量。** 在任务 $i$ 的标定集上取 teacher-forced 目标前缀 $u$，让 token $y$ 从参考模型的 $p_i(\cdot\mid u)$ 抽样。两个合并端点的 score 通过全深度 $T$ 的反传获得。
 
-**物理意义**：
-- 二次惩罚项精确等价于 $\lambda \sum_{i<k} \sum_{t=1}^T \tilde{w}_{i,t} \big(\alpha_i(t) - \alpha_i^{(k-1)}(t)\big)^2$；
-- 在旧任务高敏感的早期步（$\tilde{w}_{i,t}$ 大），严格限制旧任务轨迹幅度偏移，阻断级联遗忘；
-- 在低敏感/后期步（$\tilde{w}_{i,t}$ 小），保留足够自由度让多任务系数协同收敛至重叠低损区。
+$$
+S^{[i]}_{\ell,m}(u,y)=\nabla_{Z_{\ell,m}}\log p_i(y\mid u),
+\qquad
+G_{i,\ell,mn}=\mathbb E_{u\sim\mathcal C_i,\;y\sim p_i(\cdot\mid u)}
+\big[\langle S^{[i]}_{\ell,m},S^{[i]}_{\ell,n}\rangle_F\big].
+$$
 
-### 2.4 算法流程（伪代码）
+这里 $\mathcal C_i$ 是标定集中有效目标 token 前缀的经验分布。若把每次投影调用临时视作独立权重，记其 score 为 $g^{[i]}_{\ell,t}$，则 $S^{[i]}_{\ell,m}=\sum_t\psi_m(t)g^{[i]}_{\ell,t}$。$G_{i,\ell}$ 是该投影的 Fisher 块沿空间维取迹所得的 $M\times M$ Gram，含有不同步贡献的内积。$M=2$ 时每个任务、每个投影的原始 Gram 有 3 个独立数。该近似对投影内部的空间方向采用同一度量，主实验检验此近似保留的时间信息是否足够。 [EWC](https://www.pnas.org/doi/10.1073/pnas.1611835114) · [递归网络的曲率近似](https://openreview.net/forum?id=HyMTkQZAb)
 
-```text
-Algorithm 1: LoopLoRA Training & Inference
---------------------------------------------------------------------
-Input: Pretrained looped model f_{W_0}, task sequence {D_1, ..., D_K},
-       temporal basis functions psi(t) = [psi_1(t), ..., psi_M(t)]^T.
+**标定实现。** 在参考模型每个目标投影加入值为零的探针 $\sum_m \psi_m(t)U_{\ell,m}V_\ell^\top$，其中 $U_{\ell,m}=0$，$V_\ell\in\mathbb R^{d_{\ell,\rm in}\times p}$ 的元素独立且等概率取 $\pm1$，初始取 $p=8$ 个探针。同一投影的基共享 $V_\ell$，与 token 抽样独立。反传得到 $\nabla_{U_{\ell,m}}\log p_i=S^{[i]}_{\ell,m}V_\ell$。用探针梯度的内积除以 $p$ 估计 Frobenius 内积。每个 minibatch 可以独立抽样各有效位置的 token，再求 sampled log-prob 之和后反传。给定前缀的 score 均值为零，独立抽样使跨位置交叉项的期望为零。对各 batch 的 Gram 求和后除以有效目标 token 总数。标定使用参考模型的 eval 模式、全 BPTT 和 FP32 统计，之后移除探针。以小规模稠密计算验证实现和估计方差。
 
-// Continual Training
-For task k = 1, ..., K:
-  1. Initialize new LoRA matrices (A_k, B_k) and basis coefficients c_k in R^M.
-  2. Freeze all previous directions {tilde_dW_i}_{i < k};
-     Keep {c_i}_{i < k} and (A_k, B_k, c_k) trainable.
-  3. For each mini-batch (x, y) in D_k:
-       - Compute merged basis matrices:
-           dW^(m) = sum_{i=1}^{k} c_{i,m} * tilde_dW_i   for m = 1..M
-       - Unroll loop t = 1..T:
-           dW(t) = sum_{m=1}^{M} psi_m(t) * dW^(m)
-           h^(t) = f_{W_0 + dW(t)}(h^(t-1), x_inj)
-       - Compute L_total = L_task(h^(T), y)
-                         + lambda * sum_{i<k} (c_i - c_i_old)^T G_i (c_i - c_i_old)
-       - Update (A_k, B_k, c_k) and {c_i}_{i<k}.
-  4. Freeze normalized direction tilde_dW_k = (B_k A_k) / ||B_k A_k||_F.
-  5. Snapshot c_i_old <- c_i (for all i <= k).
-  6. Estimate step sensitivities w_{k,t} on D_k (one pass) and store M x M matrix G_k.
+**训练目标。** 定义单任务正则和第 $k$ 阶段的目标为
 
-// Task-ID-Free Inference (for any test-time loop depth T' >= 1)
-Precompute M merged matrices: dW^(m) = sum_{i=1}^{K} c_{i,m} * tilde_dW_i  (m = 1..M).
-For loop step t = 1, ..., T':
-  h^(t) = f_{W_0 + sum_{m=1}^M psi_m(t) * dW^(m)}(h^(t-1), x_inj)
-```
+$$
+\begin{aligned}
+\mathcal R_i(Z)
+&=\sum_{\ell,m,n}G_{i,\ell,mn}\langle E^{[i]}_{\ell,m},E^{[i]}_{\ell,n}\rangle_F,\\
+\mathcal L^{(k)}
+&=\mathcal L_{\rm SFT}(\mathcal D_k;Z)
++\frac{\lambda}{\max(1,k-1)}\sum_{i<k}\mathcal R_i(Z).
+\end{aligned}
+$$
 
-### 2.5 与现有持续学习 LoRA 方法的结构对比
+$\mathcal R_i$ 同时作用于新方向和历史幅度，选择 $\lambda$ 时同时看新任务拟合与保留。基于同样的权重空间范数，“只约束旧任务自己的系数”“所有步等权”“仅重视单步，不保留跨步项”均可作为对照。
 
-| 方法 | Rehearsal-Free | Task-ID-Free | 推理期参数复杂度 | 跨循环步解耦 | $T' > T$ 深度外推 |
-| :--- | :---: | :---: | :---: | :---: | :---: |
-| **O-LoRA** | Yes | Yes | $O(1)$ | No | 易失稳 |
-| **InfLoRA** | Yes | Yes | $O(1)$ | No（零空间随 $T$ 坍缩） | 易失稳 |
-| **SD-LoRA** | Yes | Yes | $O(1)$ | No（静态标量级联放大） | 易过冲 |
-| **Per-Step LoRA** | Yes | Yes | $O(T)$ | Yes | **不支持** |
-| **LoopLoRA（Ours）** | **Yes** | **Yes** | **$O(M)$（$M=2\sim 3$）** | **Yes（连续时间基）** | **原生支持且稳定** |
+### 2.4 历史正则的增量压缩
 
----
+每个投影只需对历史任务累积
 
-## 3. 理论分析框架
+$$
+H_{\ell,mn}=\sum_{i<k}G_{i,\ell,mn},
+\qquad
+C_{\ell,m}=\sum_{i<k}\sum_n G_{i,\ell,mn}Z^{[i]}_{\ell,n}.
+$$
 
-围绕循环系统的扰动传播与低损区几何结构，构建三条递进理论结果：
+于是除去与当前参数无关的常数，有
 
-1. **Proposition 1（静态微调下的低损区随循环深度坍缩）**：
-   在 $T$ 步局部线性化循环系统中，若采用步不变标量 $\alpha_i$，则任务 $i$ 的损失对 $\alpha_i$ 的有效曲率上界随循环深度 $T$ 满足 $\mathcal{H}_{\alpha_i} \propto \big(\sum_{t=1}^T \|\Psi_{t \to T}\|\big)^2$。随着 $T$ 增大，各任务的 $\epsilon$-低损盆地宽度收窄，导致多任务重叠低损区体积急剧萎缩。
-2. **Proposition 2（时间基调制下的跨任务干涉解耦与低损区扩张）**：
-   当静态幅度扩展至 $M$ 维时间基 $\alpha_i(t) = c_i^\top \psi(t)$ 时，任务间的有效梯度冲突由全步耦合内积分解为按基投影的分量内积。只要任务在不同循环步相上具备灵敏度差异，存在基系数解使多任务重叠低损区的可行体积严格大于静态标量情形（静态情形为 $M=1$ 的严格子空间）。
-3. **Proposition 3（阻尼基函数下的深度外推有界稳定性）**：
-   若时间基 $\{\psi_m(t)\}_{m=1}^M$ 在 $t \to \infty$ 时一致有界且早期瞬态项指数衰减，在基础循环算子局部收缩的条件下，外推至任意 $T' > T$ 步时 LoopLoRA 引入的终端轨迹偏移具有一致上界，不会破坏旧任务吸引盆的稳定性。
+$$
+\sum_{i<k}\mathcal R_i(Z)
+=
+\sum_{\ell,m,n}H_{\ell,mn}\langle Z_{\ell,m},Z_{\ell,n}\rangle_F
+-
+2\sum_{\ell,m}\langle C_{\ell,m},Z_{\ell,m}\rangle_F
++\text{const}.
+$$
 
----
+保存 $C_{\ell,m}$ 在冻结低秩字典里的系数即可。新阶段在已累积的系数上加入当前参考端点的加权贡献。低秩方向的内积可由 $\operatorname{tr}[(B_a^\top B_b)(A_b A_a^\top)]$ 得到。训练用低秩因子前向与计算正则，部署时才合并成稠密矩阵。若缓存所有历史方向的两两内积，将这项随 $K^2$ 增长的可选缓存计入训练开销。用最新权重代替各历史参考的版本作为同度量的锚点消融。 [Online EWC](https://proceedings.mlr.press/v80/schwarz18a.html)
+
+### 2.5 算法流程
+
+~~~text
+Input: frozen looped LM, fixed T and temporal basis ψ, task stream.
+Initialize the low-rank dictionary and the history moments H, C as empty.
+
+For each stage k:
+  Initialize a new low-rank branch per target projection with B = 0.
+  Train its factors and all amplitudes on the current task.
+  Keep the history moments fixed and apply the total weight drift penalty.
+  Normalize and freeze each new nonzero direction, rescaling its amplitudes.
+  Estimate the Fisher trace Gram at this checkpoint on current calibration data.
+  Add the Gram and its product with the current endpoints to H and C.
+  Export the checkpoint to the evaluator.
+
+Inference:
+  Fold all task directions into W∞ and R per target projection.
+  At loop t, apply W∞ x + q(t) R x.
+~~~
+
+## 3. 理论分析（Theory）
+
+### 3.1 固定深度的局部输出漂移上界
+
+对旧任务 $i$ 的固定深度 $T$，考虑参考模型与端点扰动模型在相同前缀上的 token 分布。以 $\mathbf S_\ell,\mathbf E_\ell$ 表示把各基方向的 score 与扰动矩阵展平后按列堆起来的矩阵。若参考点附近的输出分布光滑，则
+
+$$
+\begin{aligned}
+\mathbb E_u\,D_{\rm KL}(p_i(\cdot\mid u)\Vert p_Z(\cdot\mid u))
+&=\tfrac12\mathbb E_{u,y}\Big(\sum_\ell \operatorname{tr}(\mathbf S_\ell\mathbf E_\ell^\top)\Big)^2+o(\|E\|^2)\\
+&\le \tfrac{LM}{2}\mathcal R_i(Z)+o(\|E\|^2).
+\end{aligned}
+$$
+
+第一行来自模型 Fisher 的二阶展开。对每个投影，$\mathbf S_\ell\mathbf E_\ell^\top$ 的秩至多为 $M$，所以迹的平方至多为 $M\|\mathbf S_\ell\mathbf E_\ell^\top\|_F^2$。再对各投影用 Cauchy–Schwarz 不等式，并展开 Frobenius 内积，即得到第二行。上界基于总体 Gram 和局部扰动，使用低秩探针得到的经验统计、远距离权重变化与离散任务得分都需要单独检验。
+
+### 3.2 时间调制何时增加局部可塑性
+
+在一个固定方向的端点坐标中，令新任务局部梯度为 $g$，旧任务扰动度量为 $F\succ0$，例如旧输出 Fisher 的端点拉回加小的恒等项。固定同一预算 $v^\top Fv\le\epsilon^2$。把线性目标写到度量 $F$ 的白化坐标，应用 Cauchy–Schwarz 不等式。两基模型的最优首阶下降量为 $\epsilon\sqrt{g^\top F^{-1}g}$，静态模型限制 $v\in\operatorname{span}(\mathbf 1)$，得到 $\epsilon\,|g^\top\mathbf 1|/\sqrt{\mathbf 1^\top F\mathbf 1}$。前者至少同样大，严格增益的条件是 $F^{-1}g$ 有静态子空间之外的分量。这给出可测试的两任务干预。保持空间方向和旧任务扰动预算一致，比较可以达到的新任务下降量。
+
+静态情形的曲率随深度变化可以用标量递推说明。对 $h^{(t)}=a h^{(t-1)}+\alpha$、$h^{(0)}=0$ 与末步平方损失，$\alpha$ 的曲率为 $(\sum_{s=0}^{T-1}a^s)^2$。$|a|<1$ 时曲率有界，$a=1$ 时为 $T^2$，$a>1$ 时指数增长。低损区域是否随深度缩窄取决于实测的响应和曲率。
+
+### 3.3 深度外推的条件性轨迹界
+
+用 $d$ 表示超过训练深度的评测步数。端点形式保证 $\sup_t\|W_\ell(t)-W_\ell^{[i]}(t)\|_F$ 受端点位移最大范数控制。若参考与当前轨迹处于共同不变邻域，循环映射在状态上均匀 $\rho$-收缩（$\rho<1$），对权重在同一邻域内具备一致 Lipschitz 常数 $L_W$，且初始状态一致，则
+
+$$
+\sup_{d\ge1}\|h^{(d)}-h_{[i]}^{(d)}\|
+\le \frac{L_W}{1-\rho}\sup_t\|\{W_\ell(t)-W_\ell^{[i]}(t)\}_{\ell=1}^L\|.
+$$
+
+这是对循环状态扰动的条件性结论。原生模型是否满足局部条件、超过 $T$ 时的任务表现，以及学习的退出门何时改变决策，由深度扫参与早停实验测量。
 
 ## 4. 模型选型与实验蓝图（Model Selection & Experimental Plan）
 
-### 4.1 为什么选择原生预训练 Looped LLM 作为主战场？
+### 4.1 模型、循环深度和输出
 
-- 视觉领域目前缺乏类似 ImageNet-21K ViT-B/16 那样公认的通用预训练 Looped ViT（如 `LoopViT` 主要面向 ARC-AGI 抽象视觉推理），人工绑权重蒸馏出的 Looped ViT 容易被审稿人质疑底座代表性不足。
-- 反观 **Looped LLM**，已有多个大规模原生预训练、社区认可度高且开源生态完善的代表模型，并且 **LLM 持续学习 + Latent Reasoning + Test-Time Scaling** 能够最大化展现 LoopLoRA 在动态深度与外推场景下的独特价值。
+| 角色 | 检查点 | 适配深度 $T$ | 固定评测深度 $d$ |
+| :--- | :--- | :---: | :--- |
+| 受控诊断 | 小型共享循环 Transformer 及标量递推 | $2,4,8$ | $2,4,8,16$ |
+| 主实验 | [ByteDance/Ouro-1.4B](https://huggingface.co/ByteDance/Ouro-1.4B) 基础版 | $4$ | $2,4,6,8$ |
+| 跨架构复验 | [tomg-group-umd/huginn-0125](https://huggingface.co/tomg-group-umd/huginn-0125) | $8$ | $4,8,16,32$ |
 
-### 4.2 推荐的模型组合
+- **Ouro。** 固定模型修订版，同步设置模型的实际循环数与缓存所读的 `total_ut_steps`，记录真实循环核调用次数。各环节都显式从末步读取 logits。SFT 在外部计算移位后的真实目标 token 交叉熵，Fisher 标定使用从参考分布抽样的 token，主评测用末步模型生成并按任务评分。发布代码在传入标签时会优先使用门控加权 logits，单独设置读出步参数也只会选择已计算的状态。开跑前用小样本校验全深度梯度及有缓存、无缓存的推理输出。Ouro 论文中基础版在第 4 步以后随任务出现退化，故保留冻结模型的完整深度曲线。 [Ouro 论文 §5.3](https://arxiv.org/html/2510.25741v1#S5.SS3) · [固定版本模型实现](https://huggingface.co/ByteDance/Ouro-1.4B/blob/574fa66cb8bf5abdc979642d01cf2b79b16bfab1/modeling_ouro.py#L762)
+- **Huginn。** 使用全 BPTT 的深度参数 $(0,T)$，校验每步梯度。标量深度在发布实现里用于无梯度迭代。对融合 QKV 中的 Q/V 行切片加适配器。固定同一样本的初始循环状态采样种子，配对比较方法和评测深度。Huginn 的原始预训练使用随机递归深度，16/32 步检验的是超出本次**适配**深度的迁移。 [固定版本模型配置](https://huggingface.co/tomg-group-umd/huginn-0125/blob/bb6621b65e90b6a4b9b29ef88dc83866d450470c/config.json) · [模型实现](https://huggingface.co/tomg-group-umd/huginn-0125/blob/bb6621b65e90b6a4b9b29ef88dc83866d450470c/raven_modeling_minimal.py#L725)
+- **对齐训练。** 在同一底座上冻结相同部分，仅适配循环核 Q/V。主对照匹配每项任务的低秩方向预算 $r=8$、数据顺序、目标 token mask、优化步数和调参次数，报告端点标量及历史统计的额外成本。原方法有专属秩或特定参数更新规则时，保留规则并列出实际可训练参数、训练态总占用和部署开销。不同训练深度固定训练 token 与优化步数，单列循环 FLOPs 和时间。截断 BPTT 作为额外消融，标定仍用全 BPTT。
 
-| 角色 | 推荐模型 | 核心特点 | 承担的实验职责 |
-| :--- | :--- | :--- | :--- |
-| **主力模型** | **Ouro-1.4B**（可选补 Ouro-2.6B） | ByteDance Seed 7.7T tokens 原生预训练 LoopLM；默认 $T=4$，支持 $T=6, 8$ 外推，带 **learned early-exit gate**；显存极其友好 | 全套 LLM CL 主实验 + $T=4 \to 6, 8$ 外推实验 + **Early-Exit 退出分布稳定性分析** |
-| **深循环搭档** | **Huginn-3.5B** | 标准 `Prelude(2) → Core(4×T) → Coda(2)` + input injection；**原生支持 $T=4, 8, 16, 32$** | **核心深度曲线实验**：绘制 $T \in \{4, 8, 16, 32\}$ 的遗忘/性能 Scaling Curve + Prelude/Core/Coda 模块位置消融 |
-| **跨架构验证** | **ARLoop-1.2B**（可选） | 带 Attention Residuals 的开源预训练 Looped LLM，数学/代码能力强 | 验证 LoopLoRA 跨循环架构族的普适性 |
-| **理论可视化** | **小型合成 Looped Transformer** | 1~2 层可控循环（$T=2 \dots 32$），跑序列多跳/算法任务 | 精确计算 Jacobian 谱半径，直接可视化 **不同 $T$ 下静态 LoRA vs. LoopLoRA 的重叠低损区演变** |
+ARLoop 保留为范围内的可选复验。其深度注意力依赖各有效子层的查询参数，新增循环步时须明确查询初始化与评测协议。 [ARLoop](https://arxiv.org/html/2611.05234#A4.SS2)
 
-### 4.3 Benchmark 与评测指标
+### 4.2 数据与执行矩阵
 
-1. **标准 LLM 持续学习基准**：
-   - **Standard CL Benchmark**（5-task / 15-task NLP 序列分类与理解）；
-   - **TRACE Benchmark**（8 个跨领域生成与理解任务：多语言 QA、代码、摘要、推理等）。
-2. **Reasoning Continual Learning（凸显 Looped Model 主场优势）**：
-   - 构造多领域推理任务序列（如 GSM8K/Math $\to$ Code $\to$ Logical/Multi-Hop QA $\to$ Science QA），重点考察**推理能力持续叠加时的抗遗忘表现与 Test-Time Scaling 收益保持**。
-3. **评测指标**：
-   - **经典 CL 指标**：Average Performance ($A_K$)、Backward Transfer / Forgetting ($F_K$)、Forward Transfer；
-   - **Looped 专属指标 1 — 外推保持率（Extrapolation Retention, $T' > T_{\text{train}}$）**：在 $T_{\text{train}}$ 下完成持续学习后，推理时加大循环步数至 $1.5\times, 2\times, 4\times$，评估旧任务遗忘率与新任务推理增益；
-   - **Looped 专属指标 2 — 早停分布漂移（Halting Drift，Ouro 专属）**：衡量持续学习前后，旧任务在 Ouro 上的平均退出步数及退出概率分布的 KL 散度。
+| 实验 | 任务序列和规模 | 主要比较 |
+| :--- | :--- | :--- |
+| 两任务开发与机制诊断 | SNLI → TREC-coarse 及反序。每任务固定 512 条训练样本、128 条独立标定样本，从训练源确定性抽取。开发评分用官方验证或从训练源另切 256 条。 | Ouro 按 $T\in\{2,4\}$ 分开训练，各自测 $d\in\{2,4\}$，同一比较固定绝对步半衰期。锁定配置后，$T=4$ 的同一检查点另测 $d=6,8$。 |
+| TRACE 主实验 | 两个已发布的顺序，每任务先从官方训练集预留 128 条标定数据，再选至多 1,000 条训练样本。 | Ouro 上的静态加 Fisher、两基加等步正则、两基加 Fisher 及 SeqLoRA 加 Loop Dropout 做两顺序的配对比较。其他核心基线和完整消融覆盖首个顺序。 |
+| 跨架构复验 | Huginn 上复用 TRACE 第一顺序和数据清单。 | 静态加 Fisher、两基加等步正则、两基加 Fisher，在固定 $T=8$ 下完整扫深度。 |
+| 其他标准基准 | Standard CL Long Sequence 15-task 使用 O-LoRA 公布的长序列顺序 4。在 GLUE/SuperGLUE 官方 test 标签不可用时，使用官方验证集作最终评测，从训练集留当期开发集。 | 每任务至多使用 1,000 条训练样本。Ouro 上用三个配对种子确认核心效应在分类持续学习上是否复现。 |
 
-### 4.4 对比基线（Baselines）
+TRACE 第一顺序为 C-STANCE → FOMC → MeetingBank → Py150 → ScienceQA → NumGLUE-cm → NumGLUE-ds → 20Minuten。第二顺序为 NumGLUE-cm → NumGLUE-ds → FOMC → 20Minuten → C-STANCE → Py150 → MeetingBank → ScienceQA。按官方任务模板与脚本计算 Accuracy、ROUGE-L、代码编辑相似度和 SARI，不引入额外回放。报告本文使用的受限训练集大小。分类机制诊断的两项数据在上述主套件以外。 [TRACE 原稿及顺序](https://arxiv.org/html/2310.06762) · [TRACE 脚本与数据](https://github.com/BeyonderXX/TRACE) · [O-LoRA 的序列](https://aclanthology.org/2023.findings-emnlp.715.pdf#page=13) · [SNLI](https://nlp.stanford.edu/projects/snli/) · [TREC](https://cogcomp.seas.upenn.edu/Data/QA/QC/)
 
-- **SeqLoRA**：顺序微调共享 LoRA（下界）；
-- **O-LoRA**（EMNLP 2023）：共享循环层上的正交子空间 LoRA；
-- **InfLoRA**（CVPR 2024）：在循环层累加各步输入协方差构造零空间（附按步平均变体）；
-- **SD-LoRA**（ICLR 2025）：共享循环层上使用静态标量幅度与冻结方向（对应 $M=1$ 静态特例）；
-- **Per-Step LoRA（Full Rank $r$ & Budget-Matched Rank $r/T$）**：每步独立 LoRA，用于对比参数效率与 $T' > T$ 外推能力；
-- **Multi-Task LoRA / Joint Training**：多任务联合训练（上界）。
+每个模型内固定 tokenizer、最大输入及生成长度、解码策略和评分脚本。主实验从 2,048 token 的总训练长度预算起步，固定输入的截断位置并保留目标内容。记录超过总预算且无法完整保留目标的样本及处理方式。记录各任务的截断率和保留的目标 token 数，尤其是 MeetingBank，在核实长输入影响时对所有比较方法使用同一个更长长度预算。发布数据版本、切分清单、随机种子、提示、训练和评分配置。当前阶段可用当期开发集，主评测的历史得分只供独立评测器，超参在两任务开发序列上确定。标定集在当前任务完成时用一次。记录各方法所有额外数据遍历和训练时间。
 
-### 4.5 第 0 步诊断实验（立住 Section 1 动机）
+默认开发网格保留学习率 $\{5\cdot10^{-5},10^{-4},2\cdot10^{-4}\}$，候选半衰期 $\tau\in\{1,2,4\}$ 步，正则系数从 $\lambda\in\{0,10^{-4},10^{-3},10^{-2},10^{-1},1,10\}$ 开始，观察新任务拟合和保持之间的曲线。各臂在相同 AdamW 预算下比较，在开发集上从 1 或 3 遍训练中确定共同预算。锁定配置后报告实际的优化步数和有效目标 token 数。关键对比每个 TRACE 顺序预设 5 个配对种子，完整消融和跨架构复验各 3 个。逐顺序报告种子配对差值及 95% 区间，样本数以独立训练轨迹计。根据开发集上的配对方差说明可辨识的效应大小。
 
-在全面刷点前，先在 **Ouro-1.4B + Huginn-3.5B + 小合成模型** 上产出 3 张核心动机图：
-1. **图 1（子空间秩膨胀与零空间耗尽）**：循环步 $t = 1 \to T$ 累加时输入协方差 $95\%/99\%$ 能量有效秩的飙升曲线，以及连续学 $K$ 任务后 InfLoRA 剩余零空间维度的坍缩曲线；
-2. **图 2（逐循环步扰动灵敏度剖面）**：固定旧任务，仅在第 $t$ 步注入等范数扰动 $\Delta W$，绘制旧任务损失增量 $\Delta \mathcal{L}_{\text{old}}(t)$ 随 $t$ 的非均匀分布（验证早期步高敏感的级联放大效应）；
-3. **图 3（$T$ 增大时的性能退化与低损区坍缩）**：在 Huginn（$T=4, 8, 16, 32$）与合成模型上，展示静态 CL-LoRA 的遗忘率随 $T$ 恶化以及低损区收窄的 2D 可视化。
+### 4.3 对比基线与机制消融
 
-### 4.6 关键消融实验（Ablation Studies）
+| 对比 | 实现与用途 |
+| :--- | :--- |
+| 冻结底座、SeqLoRA | 冻结底座在每个 $d$ 上评测。SeqLoRA 顺序更新一个共享低秩适配器。 |
+| 单任务 LoRA、Joint LoRA | 各任务独立训练秩 $r$ 的适配器，给出当期可学性参照。联合训练访问所有任务训练数据，主设定匹配 $K$ 个任务方向的总秩预算。 |
+| 同字典静态模型、SD-LoRA | 同字典静态模型绑住两个端点，保留相同空间更新和合并方式。SD-LoRA 的文本适配版跨投影共享任务幅度并冻结历史方向，明确采用论文描述的 Frobenius 归一化。 [SD-LoRA 论文](https://openreview.net/forum?id=5U1rlpX68A) · [发布实现](https://github.com/WuYichen-97/SD-Lora-CL/blob/main/backbone/lora.py#L181-L191) |
+| O-LoRA、InfLoRA | O-LoRA 使用论文的平方重叠项，约束历史与新适配器的输入因子。InfLoRA 在循环核收集各步输入统计，按原 DualGPM 和投影规则冻结输入方向并训练输出因子。在相同因果 SFT 目标下实现。用仅首步统计和全步统计检验子空间假设。 [O-LoRA](https://aclanthology.org/2023.findings-emnlp.715/) · [InfLoRA](https://arxiv.org/abs/2404.00228) |
+| 顺序 Loop Dropout | 主基线在 SeqLoRA 的共享适配器上使用原法的循环级随机屏蔽和逆存活率缩放。进一步做同字典对照，对静态字典的新增方向使用 Loop Dropout，历史方向照常应用。两种实现都执行每个主干循环，评测时所有步使用适配器。 [Loop Dropout](https://arxiv.org/html/2609.34218v3) · [参考实现](https://github.com/NUS-HPC-AI-Lab/loop-dropout) |
+| 独立 Per-Step LoRA | 按步、按任务分配独立低秩因子，主对照各步秩总和为 $r$。另报每步秩皆为 $r$ 的容量对照。外推主规则沿用最后一个已训练步的增量，同时报告训练范围外增量取零的固定策略。 [逐步 LoRA](https://arxiv.org/abs/2410.20672) |
+| ELLA、SPACE-LoRA | ELLA 是文本持续学习的近期对照。SPACE-LoRA 是使用历史 Fisher 保护输入方向的机制对照，按其空间保护规则在相同循环核采集输入统计。两者均将文本生成目标和投影预算对齐。 [ELLA](https://aclanthology.org/2026.eacl-long.84/) · [SPACE-LoRA](https://arxiv.org/html/2609.34453) |
 
-- **基函数维度 $M$**：$M \in \{1 \text{ (Static)},\, 2,\, 3,\, 4,\, T \text{ (Discrete)}\}$；
-- **基函数形式**：离散查表 vs. 多项式/傅里叶基 vs. 阻尼指数基 vs. 残差收敛感知基（重点考察 $T' > T$ 外推）；
-- **灵敏度信赖域 $G_i$**：无正则 vs. 等权 L2 正则（$\tilde{w}_{i,t} = 1/T$）vs. 灵敏度加权 $G_i$；
-- **调制粒度**：标量轨迹 $\alpha_i(t)$ vs. 逐秩向量轨迹 $\vec{\alpha}_i(t)$；
-- **LoRA 插入位置（Huginn）**：仅 Prelude / 仅 Loop Core / 仅 Coda / Prelude+Core+Coda；
-- **梯度截断兼容性**：Full BPTT vs. Truncated BPTT（验证大 $T$ 低显存训练场景）。
+**两项主对比。** 在相同低秩方向预算下比较静态与两基版本，同时用静态无正则和静态全量 Fisher 区分时间自由度与一般权重保护。固定两基形式，比较无正则、等步正则与完整 Fisher Gram。令 $Q=T^{-1}\sum_t\psi(t)\psi(t)^\top$，则 $\delta^\top Q\delta$ 是一个端点扰动在训练步上的平均平方。对 $T\ge2$，取
 
----
+$$
+G^{\rm uniform}_{i,\ell}=\frac{\operatorname{tr}(Q^{-1}G_{i,\ell})}{M}Q.
+$$
 
-## 5. 审稿人潜在问题与应对策略
+该对照在步均方归一化的坐标中匹配每层的总惩罚强度，保留相同的历史参考和正则作用范围。可在同一坐标做等谱旋转对照，检验各向异性的方向信息。用 $G^{\rm step}_{i,\ell}=\sum_t\mathbb E\|g^{[i]}_{\ell,t}\|_F^2\psi(t)\psi(t)^\top$ 比较是否需要跨步相关项，并把它重标到相同的迹尺度。该消融在标定时给每个循环步单独放置零值探针，沿用相同的 $V_\ell$、抽样 token 和参考轨迹，以估计各 $g^{[i]}_{\ell,t}$ 的范数。
 
-1. **Q：推理期维护 $M=3$ 个合并基矩阵 $\Delta W^{(m)}$，相比单矩阵合并是否增加了过多显存与计算开销？**
-   - **A**：第一，$O(M)$ 对任务数 $K$ 和循环步数 $T$ 均为**严格常数**（$M=2\sim 3$），远优于 $O(K)$ 任务池或 $O(T)$ 逐步适配器；第二，Looped Model 的共享循环核本身物理层数极少（例如 Huginn 的 Core 仅 4 层），且仅作用于 $Q/V$ 投影层并可在合并前维持低秩形式，额外存储与推理延迟极低（$< 2\%$）。
-2. **Q：为什么不直接把 LoRA 加在非循环的 Prelude / Coda 层，而一定要微调循环核？**
-   - **A**：在 Huginn 上的模块消融可直接证明：仅微调 Prelude/Coda 只能做浅层输入输出重映射，在复杂推理或跨领域持续学习任务中可塑性严重不足；必须适配循环核才能真正利用模型的迭代计算深度。
-3. **Q：大循环步数（如 Huginn $T=16, 32$）训练时采用 Truncated BPTT，步灵敏度 $w_{i,t}$ 如何计算？**
-   - **A**：训练阶段完全兼容 Truncated BPTT；仅在每个任务结束时，用极少量样本（128~256 条）跑一次梯度检查点（gradient checkpointing）或前向有限差分，即可在数秒内一次性估出 $G_i$，不增加训练期峰值显存。
-4. **Q：外推到远大于训练步数的 $T' \gg T$ 时，阻尼基函数会不会让新任务知识完全衰减消失？**
-   - **A**：不会。默认基组包含**稳态基 $\psi_1(t) = 1$** 和**后期饱和基 $\psi_3(t) = 1 - e^{-\gamma(t-1)}$**，二者在 $t \to \infty$ 时收敛到有限非零常数；衰减为零的仅是负责早期瞬态调节的 $\psi_2(t) = e^{-\gamma(t-1)}$，从而兼顾长期知识保持与动力学有界稳定。
+**作用范围与锚点。** 从同一个任务 A 的检查点分叉训练任务 B。可把一个静态检查点的两端设为相同值，以相同起点比较静态与两基更新。固定基、统计和优化设置，比较冻结与更新旧幅度、仅约束旧任务自己的方向与约束合并总增量。后一个对照用相同的 Gram 和参考时刻，仅更换对哪个权重位移施加正则。从第三阶段起比较各历史任务的原始参考与最近阶段参考，使用同一累计 Gram。用同一组开发 $\lambda$ 扫描画保留与可塑性曲线。
 
----
+**时间形状。** 同样的两个幅度采用早晚分段常数作为形状对照，分界在训练前固定为 $\lfloor T/2\rfloor$，训练范围后延用晚段幅度。记录 $Q$ 的条件数和实测端点曲线，检验短训练深度是否导致稳态幅度难以辨识。在时间参数预算允许时，加入具有两个不同半衰期的三基 $\{1,q_{\tau_1},q_{\tau_2}\}$。逐秩幅度与以归一化步差为输入的收敛态基保留为扩展，需用相同任务协议重新测量成本与轨迹效应。
 
-## 6. 推进节奏（Next Steps）
+### 4.4 机制诊断
 
-- **Phase 1（第 1–2 周｜动机诊断与最小原型）**：
-  - 搭通 `Ouro-1.4B` 与 `Huginn-3.5B` 的 LoRA 训练与评测管线；
-  - 产出 **Section 1 的 3 张核心诊断图**（验证子空间秩膨胀、早期步灵敏度差异、静态 CL-LoRA 随 $T$ 退化）；
-  - 在 5-task CL 上验证最简版 LoopLoRA（$M=3$ 阻尼基 + $G_i$）在标准步数与 $T' > T$ 外推下的优势。
-- **Phase 2（第 3–4 周｜全量基准与深度消融）**：
-  - 完成 Ouro-1.4B 上的 Standard CL (15-task) / TRACE / Reasoning CL 全套基线对比、外推实验与 Early-Exit 稳定性分析；
-  - 完成 Huginn-3.5B 上的 $T \in \{4, 8, 16, 32\}$ Scaling Curve 及模块位置消融。
-- **Phase 3（第 5–6 周｜理论完善与论文成稿）**：
-  - 补全 Proposition 1–3 的严格证明及合成 Looped Transformer 低损区可视化；
-  - 统稿并打磨图表与叙事结构。
+用标量递推复现可累积与可抵消的响应。合成 Transformer 使用固定参数量的两层共享循环核和键值查询序列，比较一跳查找与两跳组合两项任务。以固定生成种子构造相同长度的训练和评测输入，并加入两个任务循环响应相近的对照。Ouro 和 Huginn 复用真实任务上的输入谱和扰动诊断。
+
+1. **共享核的输入秩。** 对同一旧任务的各步采集等数目的非 padding token，报告逐步输入谱和累积输入谱。用等总 token 数的首步、多步及随机采样对照控制样本数。画 95% 与 99% 能量有效秩、剩余子空间维度，并直接测 InfLoRA 约束下的当期拟合。零响应条件的实测代理是方向作用到旧激活的能量。
+2. **逐步与跨步扰动。** 固定旧任务参考检查点和末步读出深度，让所有主干循环运行。比较单步、两步和静态扰动时匹配总注入能量 $\sum_{\ell,t}\|E_\ell(t)\|_F^2$，在旧任务的评测前缀上测输出 KL、隐藏漂移，以及对称 $\pm\varepsilon$ 的 NLL 曲率。用随机方向和学得的更新方向，扫扰动大小以识别局部范围。比较稠密与探针估计的 Gram，并检验完整 Gram 和逐步 Gram 对小扰动 KL 的相对排序预测。
+3. **深度和可塑性。** 在固定空间方向的二维端点平面中，对相同旧任务 KL 预算画出静态直线与两基模型可达到的新任务损失下降。比较真实有限扰动与 §3.2 的局部预测。主模型固定训练检查点扫 $d$，开发序列额外做训练深度和评测深度的交叉试验。用冻结底座曲线、同阶段即时成绩和最终成绩判断退化来源。
+
+### 4.5 持续学习、外推与成本指标
+
+在训练至阶段 $k$ 后，以相同模型在任务 $i$、固定评测深度 $d$ 得到 $P_{k,i}(d)$。$P_{0,i}(d)$ 是冻结底座分数。主表对各任务的发布指标统一至 $[0,1]$，并给出原指标。报告
+
+$$
+A_K(d)=\frac1K\sum_{i=1}^K P_{K,i}(d),\qquad
+\operatorname{BWT}(d)=\frac1{K-1}\sum_{i<K}\big(P_{K,i}(d)-P_{i,i}(d)\big).
+$$
+
+忘却量取 $-\operatorname{BWT}$。与 TRACE 论文数值直接比较时，同时给出以 $K$ 为分母的版本。可塑性同时看即时成绩 $P_{i,i}(d)$ 与习得增益 $P_{i,i}(d)-P_{i-1,i}(d)$。前向迁移按 $P_{i-1,i}(d)-P_{0,i}(d)$ 记录。所有差值使用相同样本。主表在主深度对冻结、习得前、习得后及最终检查点使用完整测试集。绘制各阶段和深度的额外曲线时，在所有检查点使用相同的每任务至多 256 条样本。Ouro 主深度是 $4,8$，Huginn 是 $8,32$。
+
+以冻结底座在相同深度的变化作调整，报告
+
+$$
+\begin{aligned}
+\Delta_{\rm depth}(d)
+&=[A_K(d)-A_0(d)]-[A_K(T)-A_0(T)],\\
+\Delta\operatorname{BWT}(d)&=\operatorname{BWT}(d)-\operatorname{BWT}(T),
+\qquad A_0(d)=K^{-1}\sum_iP_{0,i}(d).
+\end{aligned}
+$$
+
+同时展示原始深度曲线及模型之间的配对差值。重点检验两基能否在新任务习得接近时改善旧任务 BWT，以及 Fisher 正则相对等步正则的增益是否在较深评测点保留。分开报告输出 KL 和任务指标。若估计到的局部 KL 更小而任务表现没有提升，两种结果都进入主分析。
+
+Ouro 的早停作为补充实验。在共同旧任务前缀上保持原门控参数，比较早停概率分布的 Jensen–Shannon 散度及平均退出步。若运行后端实际按门控提前终止，再测质量、执行步数和耗时。成本表在相同硬件、精度、提示长度和批大小下报告训练峰值显存、标定耗时、训练持久状态、部署权重与 KV 缓存字节数、预填充和解码速度。验证逐方向和折叠实现的 logits 一致性并给出数值容差。
+
+## 5. 审稿人可能追问的证据
+
+- **增益是否只是减小步长或更新范数？** 用同强度等步正则、静态加 Fisher、相同检查点的正则分叉及同等新任务性能下的旧任务对比回答。附上合并更新范数和开发集上的超参曲线。
+- **Fisher 近似会不会压制对旧任务无影响的方向？** 空间取迹会让这些方向也受到惩罚。用早期阶段的精确小模型或稠密标定验证局部预测。如果时间信息有效但可塑性受限，可以对固定低秩输入子空间及其正交余量各估一个 Gram，评估方向精度与训练开销的取舍。
+- **何处需要适配循环核？** 在 Huginn 用同总参数预算对比仅 Prelude/Coda、仅循环核和全位置。按在循环深度上实际共享的投影解释结果。
+- **更深循环如何影响结论？** 给出冻结底座、同检查点外推和重新训练到该深度的对照。主张以观察到的固定深度任务保持和实际推理代价为准。
+
+## 6. 推进节奏
+
+- **原型与诊断。** 以小模型验证零初始化、折叠等价、探针 Gram、历史矩聚合和局部 KL。搭通 Ouro 固定步前向与两任务分叉，对照新任务习得、旧任务忘却和循环扰动。
+- **主实验与复验。** 锁定开发配置，按两条 TRACE 顺序跑主要对比和消融，复验 Huginn 与 Standard CL，并记录真实部署成本。
+- **论文成稿。** 根据数据确定三项机制假设的适用范围，给出端点调制何时有效、历史正则的独立增益与外推失效案例。
