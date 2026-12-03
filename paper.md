@@ -1,4 +1,4 @@
-# Trajectory-Decoupled SD-LoRA: Continual Learning for Looped Models via Low-Dimensional Temporal Basis Adaptation
+# LoopLoRA: Trajectory-Decoupled Low-Rank Adaptation for Continual Learning in Looped Models
 
 > **研究定位与合作背景**：本文是 **SD-LoRA**（*Scalable Decoupled Low-Rank Adaptation for Class Incremental Learning*, ICLR 2025）在 **Looped Models（循环深度模型 / Looped Transformers / LoopLMs）** 范式下的理论与方法演进。核心目标是回答一个尚未被探索的基础问题：**当模型的单次前向不再是静态的逐层映射，而是一个共享权重的离散时间动力学迭代系统时，面向持续学习（Continual Learning, CL）的 LoRA 应该如何重新设计？**
 
@@ -11,7 +11,7 @@
 2. **幅度的幂次放大与低损区坍缩**：在 SD-LoRA 中，步不变的标量幅度 $\alpha_i$ 经过 $T$ 步迭代产生链式 Jacobian 放大，导致多任务**重叠低损区（overlapping low-loss region）**随 $T$ 急剧收窄，且早期步微小漂移引发非线性雪球式遗忘；
 3. **跨步幅度冲突与深度外推失稳**：单一标量无法兼顾不同循环步的功能异质性（早期编码 vs. 中期推理 vs. 后期精修），且在测试时循环步数外推（Test-Time Scaling, $T' > T$）时容易发散。
 
-为此，我们提出 **Trajectory-Decoupled SD-LoRA（TD-SD-LoRA）**：保留 SD-LoRA **方向跨步共享并冻结、幅度持续可调**的极简哲学，将静态标量幅度 $\alpha_i$ 推广为由 $M$ 个连续/阻尼基函数张成的**低维轨迹幅度函数** $\alpha_i(t) = \sum_{m=1}^{M} c_{i,m}\psi_m(t)$（$M \in \{2, 3\}$），并引入**零回放的步敏感度信赖域正则**。得益于线性展开，TD-SD-LoRA 在持续学习任意数量任务 $K$ 后，推理期可**折叠合并为仅 $M$ 个静态基矩阵**（对任务数 $K$ 与循环步数 $T$ 均为 $O(1)$ 复杂度），同时做到 **Rehearsal-Free、Task-ID-Free，并原生支持 $T' > T$ 循环外推**。
+为此，我们提出 **LoopLoRA**：保留 SD-LoRA **方向跨步共享并冻结、幅度持续可调**的极简哲学，将静态标量幅度 $\alpha_i$ 推广为由 $M$ 个连续/阻尼基函数张成的**低维轨迹幅度函数** $\alpha_i(t) = \sum_{m=1}^{M} c_{i,m}\psi_m(t)$（$M \in \{2, 3\}$），并引入**零回放的步敏感度信赖域正则**。得益于线性展开，LoopLoRA 在持续学习任意数量任务 $K$ 后，推理期可**折叠合并为仅 $M$ 个静态基矩阵**（对任务数 $K$ 与循环步数 $T$ 均为 $O(1)$ 复杂度），同时做到 **Rehearsal-Free、Task-ID-Free，并原生支持 $T' > T$ 循环外推**。
 
 ---
 
@@ -52,7 +52,7 @@ $$\delta h^{(T)} \approx \sum_{t=1}^{T} \Psi_{t \to T}\, \Delta W \, h_{\text{ol
 
 ---
 
-## 2. 核心方法：Trajectory-Decoupled SD-LoRA（TD-SD-LoRA）
+## 2. 核心方法：LoopLoRA
 
 ### 2.1 时空解耦：从标量幅度到轨迹幅度函数
 
@@ -103,7 +103,7 @@ $$\mathcal{L}_{\text{total}}^{(k)} = \mathcal{L}_{\text{task}}^{(k)} + \lambda \
 ### 2.4 算法流程（伪代码）
 
 ```text
-Algorithm 1: TD-SD-LoRA Training & Inference
+Algorithm 1: LoopLoRA Training & Inference
 --------------------------------------------------------------------
 Input: Pretrained looped model f_{W_0}, task sequence {D_1, ..., D_K},
        temporal basis functions psi(t) = [psi_1(t), ..., psi_M(t)]^T.
@@ -140,7 +140,7 @@ For loop step t = 1, ..., T':
 | **InfLoRA** | Yes | Yes | $O(1)$ | No（零空间随 $T$ 坍缩） | 易失稳 |
 | **Vanilla SD-LoRA** | Yes | Yes | $O(1)$ | No（标量幂次放大） | 易过冲 |
 | **Per-Step LoRA / SD-LoRA** | Yes | Yes | $O(T)$ | Yes | **不支持** |
-| **TD-SD-LoRA（Ours）** | **Yes** | **Yes** | **$O(M)$（$M=2\sim 3$）** | **Yes（连续时间基）** | **原生支持且稳定** |
+| **LoopLoRA（Ours）** | **Yes** | **Yes** | **$O(M)$（$M=2\sim 3$）** | **Yes（连续时间基）** | **原生支持且稳定** |
 
 ---
 
@@ -230,7 +230,7 @@ For loop step t = 1, ..., T':
 - **Phase 1（第 1–2 周｜验证动机与最小原型）**：
   - 跑通 `Ouro-1.4B` 与 `Huginn-3.5B` 的 LoRA 微调管线；
   - 产出 **Section 2 的 3 张核心诊断图**（确认早期步灵敏度差异、子空间秩膨胀、静态 SD-LoRA 随 $T$ 退化）；
-  - 在 5-task CL 上验证最简版 TD-SD-LoRA（$M=3$ 阻尼基 + $G_i$）是否显著超越 Vanilla SD-LoRA 和 O-LoRA，且在 $T' > T$ 下保持优势。
+  - 在 5-task CL 上验证最简版 LoopLoRA（$M=3$ 阻尼基 + $G_i$）是否显著超越 Vanilla SD-LoRA 和 O-LoRA，且在 $T' > T$ 下保持优势。
 - **Phase 2（第 3–4 周｜全量基准与深度消融）**：
   - 跑完 Ouro-1.4B 上的 Standard CL (15-task) / TRACE / Reasoning CL 全套基线与外推、Early-Exit 实验；
   - 跑完 Huginn-3.5B 上的 $T \in \{4, 8, 16, 32\}$ Scaling Curve 及模块位置消融。
