@@ -162,6 +162,8 @@ def generate_batched(backend, rows, config, depth, task):
     cache_bytes = backend.cache_bytes_per_token(depth)
     capacity = int(config.eval_cache_gib * 2**30 / cache_bytes) if cache_bytes else 0
     batch_limit = config.eval_batch
+    finished = 0
+    started = last_update = time.monotonic()
 
     def generate(indices):
         length = max(len(encoded[i]) for i in indices)
@@ -197,6 +199,12 @@ def generate_batched(backend, rows, config, depth, task):
             for index, tokens in zip(indices, generated.tolist(), strict=True):
                 results[index] = backend.tokenizer.decode(tokens, skip_special_tokens=True,
                                                           clean_up_tokenization_spaces=False)
+            finished += len(indices)
+            now = time.monotonic()
+            if finished < len(rows) and now - last_update >= 60:
+                event("generating", task=task, depth=depth, rows=finished, total=len(rows),
+                      seconds=round(now - started, 1))
+                last_update = now
     return results
 
 
