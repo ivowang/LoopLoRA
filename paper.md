@@ -192,28 +192,23 @@ $$
 | :--- | :--- | :---: | :--- |
 | 受控诊断 | 小型共享循环 Transformer 及标量递推 | $2,4,8$ | $2,4,8,16$ |
 | 主实验 | [ByteDance/Ouro-1.4B](https://huggingface.co/ByteDance/Ouro-1.4B) 基础版 | $4$ | $2,4,6,8$ |
-| 跨架构复验 | [tomg-group-umd/huginn-0125](https://huggingface.co/tomg-group-umd/huginn-0125) | $8$ | $4,8,16,32$ |
 
 - **Ouro。** 固定模型修订版，同步设置模型的实际循环数与缓存所读的 `total_ut_steps`，记录真实循环核调用次数。各环节都显式从末步读取 logits。SFT 在外部计算移位后的真实目标 token 交叉熵，Fisher 标定使用从参考分布抽样的 token，主评测用末步模型生成并按任务评分。发布代码在传入标签时会优先使用门控加权 logits，单独设置读出步参数也只会选择已计算的状态。开跑前用小样本校验全深度梯度及有缓存、无缓存的推理输出。Ouro 论文中基础版在第 4 步以后随任务出现退化，故保留冻结模型的完整深度曲线。 [Ouro 论文 §5.3](https://arxiv.org/html/2510.25741v1#S5.SS3) · [固定版本模型实现](https://huggingface.co/ByteDance/Ouro-1.4B/blob/574fa66cb8bf5abdc979642d01cf2b79b16bfab1/modeling_ouro.py#L762)
-- **Huginn。** 使用全 BPTT 的深度参数 $(0,T)$，校验每步梯度。标量深度在发布实现里用于无梯度迭代。对融合 QKV 中的 Q/V 行切片加适配器。固定同一样本的初始循环状态采样种子，配对比较方法和评测深度。Huginn 的原始预训练使用随机递归深度，16/32 步检验的是超出本次**适配**深度的迁移。 [固定版本模型配置](https://huggingface.co/tomg-group-umd/huginn-0125/blob/bb6621b65e90b6a4b9b29ef88dc83866d450470c/config.json) · [模型实现](https://huggingface.co/tomg-group-umd/huginn-0125/blob/bb6621b65e90b6a4b9b29ef88dc83866d450470c/raven_modeling_minimal.py#L725)
 - **对齐训练。** 在同一底座上冻结相同部分，仅适配循环核 Q/V。主对照匹配每项任务的低秩方向预算 $r=8$、数据顺序、目标 token mask、优化步数和调参次数，报告端点标量及历史统计的额外成本。原方法有专属秩或特定参数更新规则时，保留规则并列出实际可训练参数、训练态总占用和部署开销。不同训练深度固定训练 token 与优化步数，单列循环 FLOPs 和时间。截断 BPTT 作为额外消融，标定仍用全 BPTT。
-
-ARLoop 保留为范围内的可选复验。其深度注意力依赖各有效子层的查询参数，新增循环步时须明确查询初始化与评测协议。 [ARLoop](https://arxiv.org/html/2611.05234#A4.SS2)
 
 ### 4.2 数据与执行矩阵
 
 | 实验 | 任务序列和规模 | 主要比较 |
 | :--- | :--- | :--- |
 | 两任务开发与机制诊断 | SNLI → TREC-coarse 及反序。每任务固定 512 条训练样本、128 条独立标定样本，从训练源确定性抽取。开发评分用官方验证或从训练源另切 256 条。 | Ouro 按 $T\in\{2,4\}$ 分开训练，各自测 $d\in\{2,4\}$，同一比较固定绝对步半衰期。锁定配置后，$T=4$ 的同一检查点另测 $d=6,8$。 |
-| TRACE 主实验 | 两个已发布的顺序，每任务先从官方训练集预留 128 条标定数据，再选至多 1,000 条训练样本。 | Ouro 上的静态加 Fisher、两基加等步正则、两基加 Fisher 及 SeqLoRA 加 Loop Dropout 做两顺序的配对比较。其他核心基线和完整消融覆盖首个顺序。 |
-| 跨架构复验 | Huginn 上复用 TRACE 第一顺序和数据清单。 | 静态加 Fisher、两基加等步正则、两基加 Fisher，在固定 $T=8$ 下完整扫深度。 |
+| TRACE 首轮主实验 | 官方顺序 1、配对种子 11。每任务从训练源预留 128 条标定样本，再选至多 1,000 条训练样本。 | 在同一 Ouro 底座上比较完整 LoopLoRA、SD-LoRA、O-LoRA 和 InfLoRA。冻结底座提供各深度的共同参照。 |
 | 其他标准基准 | Standard CL Long Sequence 15-task 使用 O-LoRA 公布的长序列顺序 4。在 GLUE/SuperGLUE 官方 test 标签不可用时，使用官方验证集作最终评测，从训练集留当期开发集。 | 每任务至多使用 1,000 条训练样本。Ouro 上用三个配对种子确认核心效应在分类持续学习上是否复现。 |
 
-TRACE 第一顺序为 C-STANCE → FOMC → MeetingBank → Py150 → ScienceQA → NumGLUE-cm → NumGLUE-ds → 20Minuten。第二顺序为 NumGLUE-cm → NumGLUE-ds → FOMC → 20Minuten → C-STANCE → Py150 → MeetingBank → ScienceQA。按官方任务模板与脚本计算 Accuracy、ROUGE-L、代码编辑相似度和 SARI，不引入额外回放。报告本文使用的受限训练集大小。分类机制诊断的两项数据在上述主套件以外。 [TRACE 原稿及顺序](https://arxiv.org/html/2310.06762) · [TRACE 脚本与数据](https://github.com/BeyonderXX/TRACE) · [O-LoRA 的序列](https://aclanthology.org/2023.findings-emnlp.715.pdf#page=13) · [SNLI](https://nlp.stanford.edu/projects/snli/) · [TREC](https://cogcomp.seas.upenn.edu/Data/QA/QC/)
+TRACE 首轮使用 C-STANCE → FOMC → MeetingBank → Py150 → ScienceQA → NumGLUE-cm → NumGLUE-ds → 20Minuten。按官方任务模板与脚本计算 Accuracy、ROUGE-L、代码编辑相似度和 SARI，采用无数据回放的持续学习协议。报告本文使用的受限训练集大小。分类机制诊断的两项数据在上述主套件以外。 [TRACE 原稿及顺序](https://arxiv.org/html/2310.06762) · [TRACE 脚本与数据](https://github.com/BeyonderXX/TRACE) · [O-LoRA 的序列](https://aclanthology.org/2023.findings-emnlp.715.pdf#page=13) · [SNLI](https://nlp.stanford.edu/projects/snli/) · [TREC](https://cogcomp.seas.upenn.edu/Data/QA/QC/)
 
-每个模型内固定 tokenizer、最大输入及生成长度、解码策略和评分脚本。主实验从 2,048 token 的总训练长度预算起步，固定输入的截断位置并保留目标内容。记录超过总预算且无法完整保留目标的样本及处理方式。记录各任务的截断率和保留的目标 token 数，尤其是 MeetingBank，在核实长输入影响时对所有比较方法使用同一个更长长度预算。发布数据版本、切分清单、随机种子、提示、训练和评分配置。当前阶段可用当期开发集，主评测的历史得分只供独立评测器，超参在两任务开发序列上确定。标定集在当前任务完成时用一次。记录各方法所有额外数据遍历和训练时间。
+固定 tokenizer、最大输入及生成长度、解码策略和评分脚本。主实验采用 2,048 token 的总训练长度预算，固定输入的截断位置并保留目标内容。记录超过总预算且无法完整保留目标的样本及处理方式。记录各任务的截断率和保留的目标 token 数，尤其是 MeetingBank，在核实长输入影响时对所有比较方法使用同一个更长长度预算。发布数据版本、切分清单、随机种子、提示、训练和评分配置。当前阶段可用当期开发集，主评测的历史得分只供独立评测器。LoopLoRA 在学习当前任务后标定 Fisher。InfLoRA 在学习当前任务前后各遍历一次同一标定集。记录各方法所有额外数据遍历和训练时间。
 
-默认开发网格保留学习率 $\{5\cdot10^{-5},10^{-4},2\cdot10^{-4}\}$，候选半衰期 $\tau\in\{1,2,4\}$ 步，正则系数从 $\lambda\in\{0,10^{-4},10^{-3},10^{-2},10^{-1},1,10\}$ 开始，观察新任务拟合和保持之间的曲线。各臂在相同 AdamW 预算下比较，在开发集上从 1 或 3 遍训练中确定共同预算。锁定配置后报告实际的优化步数和有效目标 token 数。关键对比每个 TRACE 顺序预设 5 个配对种子，完整消融和跨架构复验各 3 个。逐顺序报告种子配对差值及 95% 区间，样本数以独立训练轨迹计。根据开发集上的配对方差说明可辨识的效应大小。
+开发集用于选择学习率、半衰期和正则系数。首轮沿用 1 遍训练和 $10^{-4}$ 的共同学习率，O-LoRA 的正则系数使用发布短序列配方。报告各组实际的优化步数、有效目标 token 数和可训练参数量。TRACE 首轮按固定任务顺序和种子报告各方法的配对差值以及逐任务分数，作为单训练轨迹的结果。
 
 ### 4.3 对比基线与机制消融
 
@@ -221,13 +216,15 @@ TRACE 第一顺序为 C-STANCE → FOMC → MeetingBank → Py150 → ScienceQA 
 | :--- | :--- |
 | 冻结底座、SeqLoRA | 冻结底座在每个 $d$ 上评测。SeqLoRA 顺序更新一个共享低秩适配器。 |
 | 单任务 LoRA、Joint LoRA | 各任务独立训练秩 $r$ 的适配器，给出当期可学性参照。联合训练访问所有任务训练数据，主设定匹配 $K$ 个任务方向的总秩预算。 |
-| 同字典静态模型、SD-LoRA | 同字典静态模型绑住两个端点，保留相同空间更新和合并方式。SD-LoRA 的文本适配版跨投影共享任务幅度并冻结历史方向，明确采用论文描述的 Frobenius 归一化。 [SD-LoRA 论文](https://openreview.net/forum?id=5U1rlpX68A) · [发布实现](https://github.com/WuYichen-97/SD-Lora-CL/blob/main/backbone/lora.py#L181-L191) |
-| O-LoRA、InfLoRA | O-LoRA 使用论文的平方重叠项，约束历史与新适配器的输入因子。InfLoRA 在循环核收集各步输入统计，按原 DualGPM 和投影规则冻结输入方向并训练输出因子。在相同因果 SFT 目标下实现。用仅首步统计和全步统计检验子空间假设。 [O-LoRA](https://aclanthology.org/2023.findings-emnlp.715/) · [InfLoRA](https://arxiv.org/abs/2404.00228) |
-| 顺序 Loop Dropout | 主基线在 SeqLoRA 的共享适配器上使用原法的循环级随机屏蔽和逆存活率缩放。进一步做同字典对照，对静态字典的新增方向使用 Loop Dropout，历史方向照常应用。两种实现都执行每个主干循环，评测时所有步使用适配器。 [Loop Dropout](https://arxiv.org/html/2609.34218v3) · [参考实现](https://github.com/NUS-HPC-AI-Lab/loop-dropout) |
+| SD-LoRA | Ouro 文本适配版采用论文的方向 Frobenius 归一化。每任务在所有 Q/V 投影共享一个幅度，学习当前方向和新旧幅度，固定历史方向。初始化当前方向为非零，初始幅度为零以保留上一阶段的权重。 [SD-LoRA 论文](https://proceedings.iclr.cc/paper_files/paper/2025/file/92f43b1d33fae4aa1958f75317f0cec1-Paper-Conference.pdf#page=3) |
+| O-LoRA | 冻结旧任务的两个低秩因子，新增一支 LoRA。采用作者发布实现的输入因子重叠逐元素 L1 惩罚，首轮取短序列配方 $\lambda_1=0.5$、$\lambda_2=0$。保留发布实现的 LoRA $\alpha=32$ 和输入 dropout 0.1。 [O-LoRA 论文](https://aclanthology.org/2023.findings-emnlp.715/) · [发布实现](https://github.com/cmnfriend/O-LoRA/blob/07117e1fc4a5f5ad9308a815a42cee8f46502dc8/src/uie_trainer_lora.py#L81-L98) · [适配器配置](https://github.com/cmnfriend/O-LoRA/blob/07117e1fc4a5f5ad9308a815a42cee8f46502dc8/src/run_uie_lora.py#L2009-L2013) |
+| InfLoRA | Ouro 文本适配版在共享 Q/V 收集每个循环步的非 padding 输入，把当期激活投影到 DualGPM 的可用空间后取主方向。固定输入因子，仅训练输出因子，阶段结束时合并权重并更新子空间。保护阈值从 0.95 开始，按任务顺序递增。 [InfLoRA 论文](https://arxiv.org/html/2404.00228) |
+| 同字典静态模型、两基等步正则 | 静态模型绑住两个端点。等步正则保留两端点并在可比较的尺度上匹配正则强度。 |
+| 顺序 Loop Dropout | 在 SeqLoRA 的共享适配器上使用循环级随机屏蔽和逆存活率缩放。额外的同字典对照只屏蔽静态字典的新增方向。两种实现都执行每个主干循环，评测时所有步使用适配器。 [Loop Dropout](https://arxiv.org/html/2609.34218v3) · [参考实现](https://github.com/NUS-HPC-AI-Lab/loop-dropout) |
 | 独立 Per-Step LoRA | 按步、按任务分配独立低秩因子，主对照各步秩总和为 $r$。另报每步秩皆为 $r$ 的容量对照。外推主规则沿用最后一个已训练步的增量，同时报告训练范围外增量取零的固定策略。 [逐步 LoRA](https://arxiv.org/abs/2410.20672) |
 | ELLA、SPACE-LoRA | ELLA 是文本持续学习的近期对照。SPACE-LoRA 是使用历史 Fisher 保护输入方向的机制对照，按其空间保护规则在相同循环核采集输入统计。两者均将文本生成目标和投影预算对齐。 [ELLA](https://aclanthology.org/2026.eacl-long.84/) · [SPACE-LoRA](https://arxiv.org/html/2609.34453) |
 
-**两项主对比。** 在相同低秩方向预算下比较静态与两基版本，同时用静态无正则和静态全量 Fisher 区分时间自由度与一般权重保护。固定两基形式，比较无正则、等步正则与完整 Fisher Gram。令 $Q=T^{-1}\sum_t\psi(t)\psi(t)^\top$，则 $\delta^\top Q\delta$ 是一个端点扰动在训练步上的平均平方。对 $T\ge2$，取
+**机制对照。** 在相同低秩方向预算下比较静态与两基版本，同时用静态无正则和静态全量 Fisher 区分时间自由度与一般权重保护。固定两基形式，比较无正则、等步正则与完整 Fisher Gram。令 $Q=T^{-1}\sum_t\psi(t)\psi(t)^\top$，则 $\delta^\top Q\delta$ 是一个端点扰动在训练步上的平均平方。对 $T\ge2$，取
 
 $$
 G^{\rm uniform}_{i,\ell}=\frac{\operatorname{tr}(Q^{-1}G_{i,\ell})}{M}Q.
@@ -241,7 +238,7 @@ $$
 
 ### 4.4 机制诊断
 
-用标量递推复现可累积与可抵消的响应。合成 Transformer 使用固定参数量的两层共享循环核和键值查询序列，比较一跳查找与两跳组合两项任务。以固定生成种子构造相同长度的训练和评测输入，并加入两个任务循环响应相近的对照。Ouro 和 Huginn 复用真实任务上的输入谱和扰动诊断。
+用标量递推复现可累积与可抵消的响应。合成 Transformer 使用固定参数量的两层共享循环核和键值查询序列，比较一跳查找与两跳组合两项任务。以固定生成种子构造相同长度的训练和评测输入，并加入两个任务循环响应相近的对照。在 Ouro 上测量真实任务的输入谱和扰动响应。
 
 1. **共享核的输入秩。** 对同一旧任务的各步采集等数目的非 padding token，报告逐步输入谱和累积输入谱。用等总 token 数的首步、多步及随机采样对照控制样本数。画 95% 与 99% 能量有效秩、剩余子空间维度，并直接测 InfLoRA 约束下的当期拟合。零响应条件的实测代理是方向作用到旧激活的能量。
 2. **逐步与跨步扰动。** 固定旧任务参考检查点和末步读出深度，让所有主干循环运行。比较单步、两步和静态扰动时匹配总注入能量 $\sum_{\ell,t}\|E_\ell(t)\|_F^2$，在旧任务的评测前缀上测输出 KL、隐藏漂移，以及对称 $\pm\varepsilon$ 的 NLL 曲率。用随机方向和学得的更新方向，扫扰动大小以识别局部范围。比较稠密与探针估计的 Gram，并检验完整 Gram 和逐步 Gram 对小扰动 KL 的相对排序预测。
@@ -256,7 +253,7 @@ A_K(d)=\frac1K\sum_{i=1}^K P_{K,i}(d),\qquad
 \operatorname{BWT}(d)=\frac1{K-1}\sum_{i<K}\big(P_{K,i}(d)-P_{i,i}(d)\big).
 $$
 
-忘却量取 $-\operatorname{BWT}$。与 TRACE 论文数值直接比较时，同时给出以 $K$ 为分母的版本。可塑性同时看即时成绩 $P_{i,i}(d)$ 与习得增益 $P_{i,i}(d)-P_{i-1,i}(d)$。前向迁移按 $P_{i-1,i}(d)-P_{0,i}(d)$ 记录。所有差值使用相同样本。主表在主深度对冻结、习得前、习得后及最终检查点使用完整测试集。绘制各阶段和深度的额外曲线时，在所有检查点使用相同的每任务至多 256 条样本。Ouro 主深度是 $4,8$，Huginn 是 $8,32$。
+忘却量取 $-\operatorname{BWT}$。与 TRACE 论文数值直接比较时，同时给出以 $K$ 为分母的版本。可塑性同时看即时成绩 $P_{i,i}(d)$ 与习得增益 $P_{i,i}(d)-P_{i-1,i}(d)$。前向迁移按 $P_{i-1,i}(d)-P_{0,i}(d)$ 记录。所有差值使用相同样本。深度 $4,8$ 对冻结、习得前、习得后及最终检查点使用完整测试集。绘制各阶段和深度的额外曲线时，在所有检查点使用相同的每任务至多 256 条样本。
 
 以冻结底座在相同深度的变化作调整，报告
 
@@ -277,11 +274,10 @@ Ouro 的早停作为补充实验。在共同旧任务前缀上保持原门控参
 
 - **增益是否只是减小步长或更新范数？** 用同强度等步正则、静态加 Fisher、相同检查点的正则分叉及同等新任务性能下的旧任务对比回答。附上合并更新范数和开发集上的超参曲线。
 - **Fisher 近似会不会压制对旧任务无影响的方向？** 空间取迹会让这些方向也受到惩罚。用早期阶段的精确小模型或稠密标定验证局部预测。如果时间信息有效但可塑性受限，可以对固定低秩输入子空间及其正交余量各估一个 Gram，评估方向精度与训练开销的取舍。
-- **何处需要适配循环核？** 在 Huginn 用同总参数预算对比仅 Prelude/Coda、仅循环核和全位置。按在循环深度上实际共享的投影解释结果。
 - **更深循环如何影响结论？** 给出冻结底座、同检查点外推和重新训练到该深度的对照。主张以观察到的固定深度任务保持和实际推理代价为准。
 
 ## 6. 推进节奏
 
 - **原型与诊断。** 以小模型验证零初始化、折叠等价、探针 Gram、历史矩聚合和局部 KL。搭通 Ouro 固定步前向与两任务分叉，对照新任务习得、旧任务忘却和循环扰动。
-- **主实验与复验。** 锁定开发配置，按两条 TRACE 顺序跑主要对比和消融，复验 Huginn 与 Standard CL，并记录真实部署成本。
+- **主实验。** 校验三个持续学习基线在 Ouro 上的实现，再按 TRACE 第一顺序和同一种子完成四组对照，记录实际成本。
 - **论文成稿。** 根据数据确定三项机制假设的适用范围，给出端点调制何时有效、历史正则的独立增益与外推失效案例。

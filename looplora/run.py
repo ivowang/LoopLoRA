@@ -15,7 +15,7 @@ import torch
 from looplora.backends import MODEL_REVISIONS, load_backend
 from looplora.metrics import summarize_run
 from looplora.scoring import score_task
-from looplora.training import AdapterBank, METHODS, calibrate, encode_pair, prompt_ids, train_stage
+from looplora.training import AdapterBank, METHODS, activation_covariances, calibrate, encode_pair, prompt_ids, train_stage
 
 
 EVAL_TOKENS = {"snli": 6, "trec": 6, "C-STANCE": 12, "FOMC": 12, "MeetingBank": 192,
@@ -97,6 +97,16 @@ def write_weights(path: Path, payload):
         temporary.replace(path)
     finally:
         temporary.unlink(missing_ok=True)
+
+
+def tensor_bytes(value):
+    if isinstance(value, torch.Tensor):
+        return value.nbytes
+    if isinstance(value, dict):
+        value = value.values()
+    elif not isinstance(value, (list, tuple)):
+        return 0
+    return sum(tensor_bytes(item) for item in value)
 
 
 def event(name, **fields):
@@ -337,11 +347,16 @@ def run_locked(config: Config, rundir: Path):
             "git": subprocess.run(["git", "rev-parse", "HEAD"], capture_output=True, text=True).stdout.strip(),
             "source_sha256": source_hash(),
             "cuda_visible_devices": os.environ.get("CUDA_VISIBLE_DEVICES"), "torch": str(torch.__version__)}
+    method = METHODS[config.method]
+    if method.recipe is not None:
+        meta["method_recipe"] = method.recipe
     started = rundir / "started.json"
     if started.is_file():
         first = json.loads(started.read_text(encoding="utf-8"))
         if first["config"] != settings or first["evaluation"] != eval_signature:
             raise ValueError("Run directory already holds progress for different data or settings.")
+        if first.get("method_recipe") != method.recipe:
+            raise ValueError("Run directory already uses a different baseline recipe.")
         if first.get("source_sha256") != meta["source_sha256"]:
             meta["initial_source_sha256"] = first.get("source_sha256")
     else:
@@ -365,7 +380,7 @@ def run_locked(config: Config, rundir: Path):
     backend = load_backend(config.model, config.device, getattr(torch, config.dtype),
                            cache_dir=config.cache_dir, checkpointing=config.activation_checkpointing,
                            toy_checkpoint=config.toy_checkpoint)
-    bank = AdapterBank(backend, METHODS[config.method], config.train_depth, config.half_life,
+    bank = AdapterBank(backend, method, config.train_depth, config.half_life,
                        config.continuation, config.survival)
     event("ready", model=config.model, method=config.method, device=config.device, order=order, seed=config.seed)
     scores, steps, done = {}, {}, 0
@@ -415,7 +430,20 @@ def run_locked(config: Config, rundir: Path):
             if torch.device(config.device).type == "cuda":
                 torch.cuda.reset_peak_memory_stats()
             train = encode_split(backend, path, task, "train", config.train_cap, config.max_length)
-            bank.start_task(config.rank)
+            if method.adapter == "inflora":
+                calibration = encode_split(backend, path, task, "calibration", config.calibration_cap,
+                                           config.max_length)
+                start = time.monotonic()
+                covariances, count = activation_covariances(
+                    bank, calibration, device=config.device, depth=config.train_depth,
+                    micro_batch=config.calibration_batch)
+                bank.start_task(config.rank, covariances=covariances)
+                del covariances
+                ranks = [part.branches[0].a.shape[0] if part.branches else 0 for part in bank.parts()]
+                inflora = {"tokens_per_projection": count, "initialize_seconds": time.monotonic() - start,
+                           "min_rank": min(ranks), "max_rank": max(ranks)}
+            else:
+                bank.start_task(config.rank)
             details = train_stage(bank, train, device=config.device, depth=config.train_depth,
                                   seed=seed, micro_batch=config.micro_batch, effective_batch=config.effective_batch,
                                   epochs=config.epochs, learning_rate=config.learning_rate, strength=config.strength,
@@ -423,7 +451,20 @@ def run_locked(config: Config, rundir: Path):
             bank.finish_task()
             details["task"] = task
             details["relative_transient_norm"] = bank.temporal_ratio()
-            if bank.requires_calibration():
+            if method.adapter == "inflora":
+                from looplora.inflora import energy_threshold
+
+                start = time.monotonic()
+                covariances, count = activation_covariances(
+                    bank, calibration, device=config.device, depth=config.train_depth,
+                    micro_batch=config.calibration_batch)
+                threshold = energy_threshold(i, len(order))
+                bank.update_inflora_memory(covariances, threshold=threshold)
+                del covariances
+                inflora.update(memory_tokens_per_projection=count, threshold=threshold,
+                               memory_seconds=time.monotonic() - start)
+                details["inflora"] = inflora
+            elif bank.requires_calibration():
                 calibration = encode_split(backend, path, task, "calibration", config.calibration_cap,
                                            config.max_length)
                 details["calibration"] = calibrate(bank, calibration, device=config.device,
@@ -432,7 +473,9 @@ def run_locked(config: Config, rundir: Path):
             steps[str(i)] = details
             if torch.device(config.device).type == "cuda":
                 details["peak_bytes"] = torch.cuda.max_memory_allocated()
-            write_weights(pending_path, stage_state(i))
+            trained = stage_state(i)
+            details["adapter_state_tensor_bytes"] = tensor_bytes(trained["bank"])
+            write_weights(pending_path, trained)
             event("stage_trained", stage=i, **details)
         else:
             bank.restore(pending["bank"])

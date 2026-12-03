@@ -139,8 +139,8 @@ class ProjectionAdapter(nn.Module):
                                            self.history.device, learn_amplitude=learn_amplitude))
 
     @torch.no_grad()
-    def finish_task(self) -> None:
-        if not self._reused:
+    def finish_task(self, *, normalize: bool = True) -> None:
+        if normalize and not self._reused:
             for index in reversed(range(self._new_from, len(self.branches))):
                 branch = self.branches[index]
                 if not branch.normalize():
@@ -298,7 +298,8 @@ class AdaptedLinear(nn.Module):
 
     def __init__(self, base: nn.Linear, basis: Basis, read_step: Callable[[], int],
                  slices: tuple[tuple[str, int, int], ...] = (),
-                 read_mask: Callable[[], Tensor | None] | None = None):
+                 read_mask: Callable[[], Tensor | None] | None = None, *,
+                 part_type: type[ProjectionAdapter] = ProjectionAdapter):
         super().__init__()
         self.base = base.requires_grad_(False)
         self.read_step = read_step
@@ -308,8 +309,7 @@ class AdaptedLinear(nn.Module):
             raise ValueError("Adapter slice is outside the projection.")
         if any(a[2] > b[1] for a, b in zip(self.slices, self.slices[1:])):
             raise ValueError("Adapter slices must be ordered and disjoint.")
-        self.parts = nn.ModuleDict({name: ProjectionAdapter(base.in_features, end - start, basis,
-                                                           device=base.weight.device)
+        self.parts = nn.ModuleDict({name: part_type(base.in_features, end - start, basis, device=base.weight.device)
                                     for name, start, end in self.slices})
         self._merged_base = None
 

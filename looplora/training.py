@@ -5,10 +5,14 @@ import random
 import time
 
 import torch
-from torch import Tensor
+from torch import Tensor, nn
 from torch.nn import functional as F
 
-from looplora.adapters import AdaptedLinear, Basis, uniform_gram
+from looplora.adapters import AdaptedLinear, Basis, ProjectionAdapter, uniform_gram
+from looplora.inflora import input_basis, update_subspace
+from looplora.inflora_layer import InfLoRALinear
+from looplora.o_lora import OLoRAAdapter
+from looplora.sd_lora import SDLoRAAdapter
 
 
 @dataclass(frozen=True)
@@ -20,6 +24,8 @@ class Method:
     reuse: bool = False
     dropout: bool = False
     equal_step_rank: bool = False
+    adapter: str = "dictionary"
+    recipe: str | None = None
 
 
 METHODS = {
@@ -40,7 +46,10 @@ METHODS = {
     "dict_dropout": Method("static", dropout=True),
     "per_step": Method("independent", train_old=False),
     "per_step_equal": Method("independent", train_old=False, equal_step_rank=True),
-    "o_lora": Method("static", "orthogonality", train_old=False, learn_amplitude=False),
+    "o_lora": Method("static", "orthogonality", adapter="o_lora",
+                     recipe="released input-factor L1, lambda2=0, alpha=32, dropout=0.1"),
+    "sd_lora": Method("static", adapter="sd_lora", recipe="paper-form Frobenius-normalized directions"),
+    "inflora": Method("static", adapter="inflora", recipe="paper-form projected activation SVD with DualGPM"),
     "frozen": Method("static"),
 }
 
@@ -113,10 +122,14 @@ class AdapterBank:
         self.basis = Basis(method.basis, train_depth, half_life, continuation)
         self.layers = {}
         self.mask = None
+        projection = {"sd_lora": SDLoRAAdapter, "o_lora": OLoRAAdapter}.get(method.adapter, ProjectionAdapter)
         for target in list(backend.targets()):
             original = getattr(target.parent, target.attribute)
-            layer = AdaptedLinear(original, self.basis, self.current_step, target.slices,
-                                  self.current_mask if method.dropout else None)
+            if method.adapter == "inflora":
+                layer = InfLoRALinear(original, self.basis, self.current_step, target.slices)
+            else:
+                layer = AdaptedLinear(original, self.basis, self.current_step, target.slices,
+                                      self.current_mask if method.dropout else None, part_type=projection)
             setattr(target.parent, target.attribute, layer)
             self.layers[target.name] = layer
 
@@ -132,15 +145,35 @@ class AdapterBank:
     def requires_calibration(self):
         return self.method.regularizer in {"fisher", "uniform", "step", "latest", "own"}
 
-    def start_task(self, rank):
+    def start_task(self, rank, *, covariances=None):
+        if self.method.adapter == "sd_lora":
+            parts = self.parts()
+            amplitude = nn.Parameter(parts[0].history.new_zeros(1, dtype=torch.float32))
+            for part in parts:
+                part.start_task(rank, amplitude=amplitude)
+            return
+        if self.method.adapter == "o_lora":
+            for part in self.parts():
+                part.start_task(rank)
+            return
+        if self.method.adapter == "inflora":
+            if covariances is None or covariances.keys() != self.layers.keys():
+                raise ValueError("InfLoRA requires current-task activations for every target projection.")
+            for name, layer in self.layers.items():
+                layer.start_task(input_basis(covariances[name], layer.subspace, rank))
+            return
         for part in self.parts():
             part.start_task(rank, train_old=self.method.train_old, reuse=self.method.reuse,
                             learn_amplitude=self.method.learn_amplitude,
                             equal_step_rank=self.method.equal_step_rank)
 
     def finish_task(self):
-        for part in self.parts():
-            part.finish_task()
+        for layer in self.layers.values():
+            layer.finish_task()
+
+    def update_inflora_memory(self, covariances, *, threshold):
+        for name, layer in self.layers.items():
+            layer.subspace = update_subspace(covariances[name], layer.subspace, threshold)
 
     @torch.no_grad()
     def temporal_ratio(self):
@@ -165,7 +198,8 @@ class AdapterBank:
                 fresh = part.branches[-1].a
                 prior = part.branches[:-1]
                 if prior:
-                    rows.append(sum((fresh @ branch.a.T).square().sum() for branch in prior))
+                    historical = torch.cat([branch.a for branch in prior], dim=0)
+                    rows.append((historical @ fresh.T).abs().sum())
             return sum(rows) if rows else next(self.backend.model.parameters()).new_zeros(())
         anchor = mode if mode in {"own", "latest"} else "history"
         return torch.stack([part.penalty(anchor) for part in self.parts()]).sum()
@@ -175,6 +209,8 @@ class AdapterBank:
             layer.set_folded(enabled)
 
     def export(self):
+        if self.method.adapter == "inflora":
+            return {name: layer.export() for name, layer in self.layers.items()}
         return {name: {key: part.export() for key, part in layer.parts.items()}
                 for name, layer in self.layers.items()}
 
@@ -183,10 +219,58 @@ class AdapterBank:
             raise ValueError("Checkpoint contains a different target projection manifest.")
         self.set_folded(False)
         for name, layer in self.layers.items():
+            if self.method.adapter == "inflora":
+                layer.restore(state[name])
+                continue
             if layer.parts.keys() != state[name].keys():
                 raise ValueError(f"Checkpoint contains different output slices in {name}.")
             for key, part in layer.parts.items():
                 part.restore(state[name][key])
+        if self.method.adapter == "sd_lora":
+            first, *others = self.parts()
+            for part in others:
+                for reference, branch in zip(first.branches, part.branches, strict=True):
+                    if not torch.equal(reference.c, branch.c):
+                        raise ValueError("SD-LoRA checkpoint contains inconsistent shared amplitudes.")
+                    branch.c = reference.c
+
+
+@torch.no_grad()
+def activation_covariances(bank, examples, *, device, depth, micro_batch):
+    """Accumulate the current task's non-padding projection inputs over all loops."""
+    if not examples or micro_batch < 1:
+        raise ValueError("Activation collection requires examples and a positive batch size.")
+    model = bank.backend.model
+    model.eval()
+    covariances = {
+        name: torch.zeros((layer.base.in_features, layer.base.in_features), device=device, dtype=torch.float32)
+        for name, layer in bank.layers.items()
+    }
+    counts = dict.fromkeys(covariances, 0)
+    pad_id = bank.backend.tokenizer.pad_token_id
+
+    def accumulate(name):
+        def hook(_module, args):
+            x = args[0].flatten(0, 1).index_select(0, valid).float()
+            with torch.autocast(device_type=x.device.type, enabled=False):
+                covariances[name].addmm_(x.T, x)
+            counts[name] += x.shape[0]
+
+        return hook
+
+    handles = [layer.register_forward_pre_hook(accumulate(name)) for name, layer in bank.layers.items()]
+    try:
+        for offset in range(0, len(examples), micro_batch):
+            batch = pack_examples(examples[offset:offset + micro_batch], pad_id, device)
+            valid = batch.attention.flatten().nonzero(as_tuple=True)[0]
+            bank.backend.hidden(batch.ids, batch.attention, depth)
+    finally:
+        for handle in handles:
+            handle.remove()
+    expected = depth * sum(len(example.ids) for example in examples)
+    if any(count != expected for count in counts.values()):
+        raise RuntimeError("InfLoRA activation collection missed a recurrent projection invocation.")
+    return covariances, expected
 
 
 def _autocast(bank, device):
@@ -218,6 +302,11 @@ def train_stage(bank, examples, *, device, depth, seed, micro_batch, effective_b
     model = bank.backend.model
     model.train()
     params = [p for p in model.parameters() if p.requires_grad]
+    trainable = sum(p.numel() for p in params)
+    if not trainable and bank.method.adapter == "inflora":
+        model.eval()
+        return {"updates": 0, "tokens": 0, "padded_tokens": 0, "loss": None, "seconds": 0.,
+                "trainable_parameters": 0}
     optimizer = torch.optim.AdamW(params, lr=learning_rate, weight_decay=0, fused=torch.device(device).type == "cuda")
     rng = random.Random(seed)
     sampler = torch.Generator(device=device).manual_seed(seed + 8891)
@@ -244,7 +333,8 @@ def train_stage(bank, examples, *, device, depth, seed, micro_batch, effective_b
             if strength and stage > 1 and bank.method.regularizer != "none":
                 regularizer = bank.penalty()
                 if regularizer.requires_grad:
-                    (strength * regularizer / (stage - 1)).backward()
+                    history_scale = 1 if bank.method.regularizer == "orthogonality" else stage - 1
+                    (strength * regularizer / history_scale).backward()
             grad_norm = torch.nn.utils.clip_grad_norm_(params, 1.0, error_if_nonfinite=True)
             optimizer.step()
             sum_loss += float(loss_device) * n_tgt
@@ -256,7 +346,7 @@ def train_stage(bank, examples, *, device, depth, seed, micro_batch, effective_b
                         "seconds": round(time.monotonic() - start, 2)})
     model.eval()
     return {"updates": updates, "tokens": tokens, "padded_tokens": processed_tokens,
-            "loss": sum_loss / tokens, "seconds": time.monotonic() - start}
+            "loss": sum_loss / tokens, "seconds": time.monotonic() - start, "trainable_parameters": trainable}
 
 
 def calibrate(bank, examples, *, device, depth, seed, micro_batch, width):

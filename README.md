@@ -4,7 +4,7 @@ LoopLoRA studies rehearsal-free continual fine-tuning of recurrent-depth languag
 
 ## Environment and data
 
-Use Python 3.11 and a CUDA-enabled PyTorch environment. The Ouro and Huginn cache implementations were checked on Transformers 4.57.6. On the experiment machine, PyTorch 2.10.0 and CUDA 12.8 are available in the existing `sea` environment.
+Use Python 3.11 and a CUDA-enabled PyTorch environment. Ouro's cache was checked on Transformers 4.57.6. On the experiment machine, PyTorch 2.10.0 and CUDA 12.8 are available in the existing `sea` environment.
 
 ~~~bash
 python -m pip install -r requirements.txt
@@ -15,20 +15,20 @@ python -m looplora.data prepare --suite long15 --output-dir data/long15 --seed 1
 
 The manifests record the source revisions, splits, hashes, task orders and sample counts. The training process reads the current task's training and calibration files. It saves adapter parameters and Gram moments. The evaluator uses the specified development or test split and records each evaluated sample set's hash.
 
-Fetch the published model revisions before running jobs.
+Fetch the pinned Ouro checkpoint before running jobs.
 
 ~~~bash
 python - <<'PY'
 from huggingface_hub import snapshot_download
 from looplora.backends import MODEL_REVISIONS
 from looplora.run import Config
-for repo, revision in MODEL_REVISIONS.values():
-    print(snapshot_download(repo, revision=revision, cache_dir=Config.__dataclass_fields__["cache_dir"].default,
-                            allow_patterns=["*.safetensors", "*.json", "*.txt", "*.py"]))
+repo, revision = MODEL_REVISIONS["ouro"]
+print(snapshot_download(repo, revision=revision, cache_dir=Config.__dataclass_fields__["cache_dir"].default,
+                        allow_patterns=["*.safetensors", "*.json", "*.txt", "*.py"]))
 PY
 ~~~
 
-The loader also accepts a local copy of a pinned snapshot via `LOOPLORA_OURO_SNAPSHOT` or `LOOPLORA_HUGINN_SNAPSHOT`.
+The loader also accepts a local copy of the pinned snapshot via `LOOPLORA_OURO_SNAPSHOT`.
 
 ## Run
 
@@ -50,13 +50,18 @@ python -m looplora.frozen prepare --config queues/trace-frozen/0000-trace-order1
 python -m looplora.sweep --config-dir queues/trace-frozen-shards --gpus 0,1,2,3
 python -m looplora.frozen merge --config queues/trace-frozen/0000-trace-order1-0011-frozen.json \
   --output runs/trace-frozen/results.json
+~~~
+
+The TRACE preset prepares four jobs on Ouro for official order 1 and seed 11. It pairs LoopLoRA with the paper-form SD-LoRA, the released O-LoRA recipe, and paper-form InfLoRA with DualGPM. All methods use the shared Q/V projections and terminal-loop token loss. O-LoRA uses input-factor L1 with weight 0.5, a zero factor-norm coefficient, LoRA alpha 32 and input dropout 0.1. SD-LoRA uses one shared amplitude per task. InfLoRA visits the same current-task calibration split before and after training. The JSON results record trainable parameter counts, adapter checkpoint tensor bytes, and InfLoRA's effective ranks and collection costs.
+
+~~~bash
 python -m looplora.queue --preset trace --manifest data/trace/manifest.json \
-  --queue queues/trace --runs runs/trace \
+  --queue queues/trace-order1-seed11 --runs runs/trace-order1-seed11 \
   --frozen-reference runs/trace-frozen/results.json --eval-batch 64 --micro-batch 8 \
   --activation-checkpointing
-python -m looplora.sweep --config-dir queues/trace --gpus 0,1,2,3 --wait-free
+python -m looplora.sweep --config-dir queues/trace-order1-seed11 --gpus 0,1,2,3 --wait-free
 ~~~
 
 Resume with the same configuration and output directory. The atomic checkpoint stores the completed stage, adapter state and all preceding metrics. `worker.log` records task-level progress and `results.json` records evaluation sizes, scores, paired-depth comparisons and resource usage. Use the current protocol's split and depth settings when comparing runs. Main results at primary depths use the full test splits. Adjusted comparisons at secondary depths use the matching panel evaluated at training depth.
 
-Generate a paired report from completed run directories with `python -m looplora.report --scope main 'runs/trace/*'`. Run checks with `python -m pytest -q`. See [docs/experiments.md](docs/experiments.md) for dated experiment records.
+Generate a paired report from completed run directories with `python -m looplora.report --scope main --expected-seed 11 'runs/trace-order1-seed11/*'`. Run checks with `python -m pytest -q`. See [docs/experiments.md](docs/experiments.md) for dated experiment records.

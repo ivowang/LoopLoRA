@@ -2,7 +2,7 @@
 
 > **For agentic workers:** Use superpowers:subagent-driven-development or superpowers:executing-plans for implementation and review. Keep implementation, data, and evaluation changes testable at each milestone.
 
-**Goal** — Train and evaluate task-ID-free continual adapters on pretrained recurrent-depth LMs using the protocol in [paper.md](../../paper.md).
+**Goal** — Train and evaluate task-ID-free continual adapters on Ouro using the protocol in [paper.md](../paper.md).
 
 **Architecture** — The recurrent backend owns model loading, the loop step and terminal readout. The adapter owns the low-rank dictionary, folded weights, model Fisher probes and history moments. The runner consumes immutable split manifests, keeps each task's training and calibration local to its stage, and writes evaluation artefacts separately.
 
@@ -23,7 +23,8 @@
 
 - [ ] Build `looplora/run.py` and `looplora/sweep.py`. A stage trains only its own split with explicit terminal CE, estimates statistics only from its own calibration split, and writes an atomic resumable adapter checkpoint. Evaluate fixed depths on common deterministic examples, store stage/depth/task scores, and derive acquisition, BWT and frozen-base-adjusted curves.
 - [ ] Validate on CPU test fixtures, then use GPU 0–3 for real Ouro runs. Check terminal step and nonzero per-loop gradients on a small actual batch. Record rank, train/eval depth, seed, sample budget, data hashes, calibration, throughput and actual VRAM. Use the pilot to choose resource settings before expanding to TRACE.
-- [ ] Execute SNLI↔TREC development and mechanism checks, then TRACE with four arms at each published order and paired seeds. Use the first order for the broader baseline and ablation set. Replicate the core comparisons on Huginn and use Long Sequence 15-task as a classification check. Review data isolation and results at the pilot and main checkpoints.
+- [x] Verify SD-LoRA's task-global amplitudes and exact direction normalization, O-LoRA's released input-factor L1 loss, and InfLoRA's projected input directions and DualGPM state. Check folding, stage checkpoints, and restoration at the two-task boundary on the pinned weights. [Experiment record](experiments.md)
+- [ ] Compare LoopLoRA, SD-LoRA, O-LoRA and InfLoRA on TRACE order 1 with seed 11. Use the same Ouro, shared Q/V targets, frozen reference and evaluation samples.
 
 ## 4. Reproducibility and sync
 
