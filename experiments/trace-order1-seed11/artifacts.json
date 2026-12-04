@@ -1,20 +1,52 @@
 {
-  "version": 1,
-  "original_source_commit": "2bbd3e204aa75672f38082f806bbe16cef6d32c3",
-  "model": {
-    "repo": "ByteDance/Ouro-1.4B",
-    "revision": "574fa66cb8bf5abdc979642d01cf2b79b16bfab1",
-    "weights": {
-      "model.safetensors": "58872a72616c736595b8b7662079c5b12c5a162ec16eae94f21c348dfa9885af"
-    }
-  },
   "data_manifest_sha256": "dc7b6f9002898510a68ff990957d3cc79d914a3667448c23b205813102be0531",
   "frozen_reference_sha256": "e10a803686658b96d7d360066ba7ebec33d6f2538c8854fd3d9b0c17ce2b5371",
   "methods": {
+    "inflora": {
+      "archive_dir": "trace-order1-seed11-inflora",
+      "config_sha256": "c2c84e83629cf9dca52e5cda44808a300f452a86bf8bddede25e723120c33dd6",
+      "method": "inflora",
+      "results_sha256": "9dc8d7ed719c59094928773d694557989078db0f4a1ac7f41a5ece96b97c0fbc",
+      "source_commit": "7e4ba7c093c2b30ec448a2a39fbc22a2e7109051",
+      "stages": {
+        "1": {
+          "file": "stage-1.pt",
+          "sha256": "98d66ded5cdc910efcffcbd8ed72e93b8601f9ee96db2281111b4dcfa9e5938a"
+        },
+        "2": {
+          "file": "stage-2.pt",
+          "sha256": "8ff2c1a783ed63818ee582f74224c6b2e5a48b2f681b265d8733bebc224006a2"
+        },
+        "3": {
+          "file": "stage-3.pt",
+          "sha256": "469ab2d836c2039aa020f6cb63f6a78ab512e9da5909fdda4875983aff734285"
+        },
+        "4": {
+          "file": "stage-4.pt",
+          "sha256": "5c2c23cc6e4e6d80e9e931fc0ec97237075decdcc21eba38e7d815dfcd6f9870"
+        },
+        "5": {
+          "file": "stage-5.pt",
+          "sha256": "e3ac61b946babeac4baaea00f464b707d88981705d3c284ffad4ea0df7be022d"
+        },
+        "6": {
+          "file": "stage-6.pt",
+          "sha256": "d866dfcd04c44bd0083229c698383031b256a2425cdafd31e6c7c228d787dc40"
+        },
+        "7": {
+          "file": "stage-7.pt",
+          "sha256": "afe52979a7102f12b78b6e2919f336da4ead56eaa58bfbf4fd44e10bc5d9d335"
+        },
+        "8": {
+          "file": "stage-8.pt",
+          "sha256": "413283329533bb2b959c29b19efaeec90bfee6eae14558367cac8872e19300e8"
+        }
+      }
+    },
     "looplora": {
-      "method": "looplora_spectral",
       "archive_dir": "spectral-trace-looplora_spectral-02794c2ace43",
       "config_sha256": "0cd6bd13c271b844a02fe44f96f0b6cf27438f3b59bca8f8a39e220a3e03f9a3",
+      "method": "looplora_spectral",
       "results_sha256": "8387fc2562e8c53dab51ec220181e14e84e0113c5b86f19de42e701489fa17fb",
       "stages": {
         "1": {
@@ -51,10 +83,51 @@
         }
       }
     },
+    "o-lora": {
+      "archive_dir": "trace-order1-seed11-o_lora",
+      "config_sha256": "a33a764c26844b7ebc606796ab6d3384f441cd8d8bd245c9193228249a7f54da",
+      "method": "o_lora",
+      "results_sha256": "3df0f2c4fe29f7bd3029588464d62ceb23c42df95ab5b93cb4d590510c1b200f",
+      "source_commit": "7e4ba7c093c2b30ec448a2a39fbc22a2e7109051",
+      "stages": {
+        "1": {
+          "file": "stage-1.pt",
+          "sha256": "d09fcf9cc5fe1b08b37c046ee02ac6e8d457a2424b8e6be00c70e293293a5192"
+        },
+        "2": {
+          "file": "stage-2.pt",
+          "sha256": "9c2437d663524916b128423ba806f98604a061b6b27f84c4b4112bf814da4c1b"
+        },
+        "3": {
+          "file": "stage-3.pt",
+          "sha256": "543bb4d2ff54a02a4a06e2c84d09bed694f8d020390a13b3f75d3a7aac66cef5"
+        },
+        "4": {
+          "file": "stage-4.pt",
+          "sha256": "4d6ef73f2ae322dc10f59b3a6907c9a2263c59b7663cb4b0ced33c897eee56dc"
+        },
+        "5": {
+          "file": "stage-5.pt",
+          "sha256": "18991628c92e54e8eb322fa326b77880b2d918e2cb1f953206311e7c3b6e4b58"
+        },
+        "6": {
+          "file": "stage-6.pt",
+          "sha256": "0b9147258f54c3e1e661cc81baad2e4ca069849dd790bd1367d28cf7c0a6e12f"
+        },
+        "7": {
+          "file": "stage-7.pt",
+          "sha256": "269ed8e1d270c45be094c1565f3b24c891f4ced96fb8d51be54d45c3707b2d28"
+        },
+        "8": {
+          "file": "stage-8.pt",
+          "sha256": "8631508f795854c79e5a6843b2290d6016513571c362aa4ac28e7b91bd70a1ba"
+        }
+      }
+    },
     "sd-lora": {
-      "method": "sd_lora",
       "archive_dir": "spectral-trace-sd_lora-741c36899251",
       "config_sha256": "b466e5f651d89f73882f62c1dc4908c1d7d6821885c880e25115c71d02396e3d",
+      "method": "sd_lora",
       "results_sha256": "c71ea9fc03dd23974fd644d096b954e3addd0b8b32ec130365ee26c2e4043105",
       "stages": {
         "1": {
@@ -91,5 +164,14 @@
         }
       }
     }
-  }
+  },
+  "model": {
+    "repo": "ByteDance/Ouro-1.4B",
+    "revision": "574fa66cb8bf5abdc979642d01cf2b79b16bfab1",
+    "weights": {
+      "model.safetensors": "58872a72616c736595b8b7662079c5b12c5a162ec16eae94f21c348dfa9885af"
+    }
+  },
+  "original_source_commit": "2bbd3e204aa75672f38082f806bbe16cef6d32c3",
+  "version": 1
 }

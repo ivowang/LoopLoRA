@@ -38,9 +38,15 @@ python -m looplora.baseline_runner --config "$BASELINE_WORKSPACE"/configs/formal
 
 ## 实现核验
 
+实现评审用 2,048 维协方差重现了数值秩截断问题。多个弱方向可共同贡献足够的激活能量，采用 FP64 累积、投影和分解后，测试中的 DualGPM 满足 0.99375 的覆盖阈值，同时保留八个有效输入方向。 [InfLoRA 数值回归](../tests/test_inflora.py)
+
 两种方法在真实 Ouro 上完成了 C-STANCE 和包含 2,048 token 输入的 MeetingBank 短验证。双深度损失反传、缓存与无缓存的贪心生成、折叠后的检查点恢复均通过。O-LoRA 可训练参数为 1,572,864。InfLoRA 的 48 个投影均保留 rank 8，可训练参数为 786,432，两阶段的最低记忆覆盖率分别为 0.950002 和 0.956254。 [O-LoRA 长批核验](../experiments/trace-order1-seed11/logs/validation/o-lora-ouro-long.log) · [InfLoRA 长批核验](../experiments/trace-order1-seed11/logs/validation/inflora-ouro-long.log)
 
-开发实验前，在同版运行代码上重放了谱分段 LoopLoRA 和 SD-LoRA 的第一阶段深度 4 评测，得分及评测样本与相应归档一致。 [原两臂检查点核验](../experiments/trace-order1-seed11/logs/validation/baselines-old-checkpoint-replay.json)
+在新增基线使用的运行代码上重放了谱分段 LoopLoRA 和 SD-LoRA 的第一阶段深度 4 评测及最终阶段深度 2 评测，得分及评测样本均与相应归档一致。 [原两臂检查点核验](../experiments/trace-order1-seed11/logs/validation/baselines-old-checkpoint-replay.json)
+
+两种方法的八阶段检查点均通过核验。每阶段的 48 个投影都保持 rank 8，续训中已归档的低秩因子逐位一致。InfLoRA 的新输入因子在历史受保护空间中的最大绝对分量约为 `6.35e-9`，末阶段标定后每个投影还余 54 至 284 个可用方向。 [正式检查点核验](../experiments/trace-order1-seed11/logs/validation/additional-baselines-checkpoints.json)
+
+共用梯度裁剪上限为 1.0。O-LoRA 有 2,217 次更新触发裁剪，第二至第八阶段的全部更新均触发。InfLoRA 有 913 次更新触发裁剪。O-LoRA 的主表结果对应发布版正交强度 0.5 与这一裁剪设置。 [O-LoRA 训练日志](../experiments/trace-order1-seed11/reference/o-lora/training.json) · [InfLoRA 训练日志](../experiments/trace-order1-seed11/reference/inflora/training.json)
 
 ## 开发选择
 
@@ -54,3 +60,7 @@ python -m looplora.baseline_runner --config "$BASELINE_WORKSPACE"/configs/formal
 | InfLoRA | 0.001 | 53.32 | 53.03 | 53.17 |
 
 两种方法均锁定表中学习率较小的候选。正式配置继承已有主实验的训练与评测协议。选参文件包含四组开发结果的摘要。 [开发归档](../experiments/trace-order1-seed11/development/baseline-selection.json) · [正式配置](../experiments/trace-order1-seed11/configs/)
+
+正式运行从同一冻结底座独立训练。O-LoRA 前两阶段的适配器与选定开发运行一致。InfLoRA 的开发与正式首阶段位于不同物理卡，训练源码、数据计数和 48 组固定输入因子均一致。首两个 epoch 的损失相同，首次记录到训练数值差异是在第 140 次更新，最终输出因子和任务后的 DualGPM 记忆随训练轨迹分开。四方法主表使用正式检查点。 [InfLoRA 首阶段核验](../experiments/trace-order1-seed11/logs/validation/inflora-prefix-arithmetic-audit.json)
+
+两种方法均完成八阶段正式训练和 65 个已训练阶段的得分单元。主表覆盖深度 4 完整测试及深度 2 配对面板。 [四方法主表和阶段矩阵](results/trace-order1-seed11.md) · [正式配对审计](../experiments/trace-order1-seed11/report/additional-baselines-audit.json)

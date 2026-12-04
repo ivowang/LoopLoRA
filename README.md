@@ -1,19 +1,23 @@
 # LoopLoRA
 
-谱分段 LoopLoRA 在冻结的 Ouro 循环核上学习每个任务的低秩更新，按奇异值顺序将分量分配到四轮，用联合 Fisher 摘要约束后续任务的跨轮累计位移。正式实验在 Ouro-1.4B 上比较 LoopLoRA 与 SD-LoRA，使用 TRACE 官方顺序 1、种子 11。 [论文主稿](paper.md)
+谱分段 LoopLoRA 在冻结的 Ouro 循环核上学习每个任务的低秩更新，按奇异值顺序将分量分配到四轮，用联合 Fisher 摘要约束后续任务的跨轮累计位移。主表比较 Ouro-1.4B 上的 LoopLoRA、O-LoRA、InfLoRA 和 SD-LoRA，使用 TRACE 官方顺序 1、种子 11。 [论文主稿](paper.md)
 
-| 评测 | 方法 | 最终均分 | 即时习得 | BWT（百分点） |
+| 评测 | 方法 | 最终均分 ↑ | 即时习得 ↑ | BWT（百分点）↑ |
 |---|---|---:|---:|---:|
-| 深度 4，完整测试 | LoopLoRA | **56.26** | 56.51 | **−0.28** |
+| 深度 4，完整测试 | O-LoRA | 51.23 | **56.63** | −6.17 |
+| 深度 4，完整测试 | InfLoRA | 55.10 | 55.81 | −0.81 |
 | 深度 4，完整测试 | SD-LoRA | 22.72 | 56.60 | −38.72 |
-| 深度 2，配对面板 | LoopLoRA | **49.96** | 50.07 | **−0.13** |
+| 深度 4，完整测试 | 谱分段 LoopLoRA | **56.26** | 56.51 | **−0.28** |
+| 深度 2，配对面板 | O-LoRA | 47.16 | **52.48** | −6.08 |
+| 深度 2，配对面板 | InfLoRA | **52.65** | 52.15 | **0.58** |
 | 深度 2，配对面板 | SD-LoRA | 19.83 | 48.21 | −32.43 |
+| 深度 2，配对面板 | 谱分段 LoopLoRA | 49.96 | 50.07 | −0.13 |
 
 每臂完成八个任务、2,220 次更新。主结果来自一个配对顺序和种子。 [逐阶段得分、资源与适用范围](docs/results/trace-order1-seed11.md)
 
 ## 复现
 
-配齐 Python 环境后，可直接在 CPU 上核对归档结果和全部 32 份评测日志。
+配齐 Python 环境后，可直接在 CPU 上核对归档结果和全部 64 份评测日志。
 
 ```bash
 python -m looplora.reproduce verify
@@ -28,9 +32,10 @@ python -m pytest -q
 |---|---|
 | [paper.md](paper.md) | 方法、主实验与局限 |
 | [docs/experiments.md](docs/experiments.md) | 数据约定、开发集选择和正式运行证据 |
+| [docs/baselines.md](docs/baselines.md) | O-LoRA 与 InfLoRA 的 Ouro 移植、选参和核验 |
 | [docs/results/](docs/results/) | 两个推理深度的逐阶段结果 |
 | [experiments/trace-order1-seed11/](experiments/trace-order1-seed11/README.md) | 原始配置、数据清单、开发记录、评测和日志 |
 | [looplora/](looplora/) | Ouro、适配器、训练、评测和复现入口 |
 | [tests/](tests/) | 训练、评分、检查点和归档核验 |
 
-训练入口为 `looplora.run`，训练后的分阶段生成和汇总由 `looplora.deferred` 负责。`looplora.spectral`、`looplora.spectral_fisher` 和 `looplora.sd_lora` 分别实现谱分段、联合历史约束和 SD-LoRA。`looplora.reproduce` 读取正式配置和证据索引并编排复现。
+训练入口为 `looplora.run`，训练后的分阶段生成和汇总由 `looplora.deferred` 负责。`looplora.spectral` 和 `looplora.spectral_fisher` 实现谱分段和联合历史约束。`looplora.o_lora`、`looplora.inflora` 和 `looplora.sd_lora` 提供各基线的适配机制。`looplora.reproduce` 读取正式配置和证据索引并编排复现。
