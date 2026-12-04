@@ -35,3 +35,22 @@ python -m looplora.baseline_runner --config "$BASELINE_WORKSPACE"/configs/formal
 ```
 
 正式入口将两组训练固定在前两张卡，并用空闲卡评测已写出的检查点。训练或评测中断后，用相同源码和配置运行同一入口可继续。
+
+## 实现核验
+
+两种方法在真实 Ouro 上完成了 C-STANCE 和包含 2,048 token 输入的 MeetingBank 短验证。双深度损失反传、缓存与无缓存的贪心生成、折叠后的检查点恢复均通过。O-LoRA 可训练参数为 1,572,864。InfLoRA 的 48 个投影均保留 rank 8，可训练参数为 786,432，两阶段的最低记忆覆盖率分别为 0.950002 和 0.956254。 [O-LoRA 长批核验](../experiments/trace-order1-seed11/logs/validation/o-lora-ouro-long.log) · [InfLoRA 长批核验](../experiments/trace-order1-seed11/logs/validation/inflora-ouro-long.log)
+
+开发实验前，在同版运行代码上重放了谱分段 LoopLoRA 和 SD-LoRA 的第一阶段深度 4 评测，得分及评测样本与相应归档一致。 [原两臂检查点核验](../experiments/trace-order1-seed11/logs/validation/baselines-old-checkpoint-replay.json)
+
+## 开发选择
+
+四组候选均完成 C-STANCE 与 FOMC，每个任务 315 次更新。选择分为深度 4 即时均分与终点均分的算术平均，单位为百分制分数。
+
+| 方法 | 学习率 | 即时均分 | 终点均分 | 选择分 |
+|---|---:|---:|---:|---:|
+| O-LoRA | **0.0003** | 58.79 | 58.20 | **58.50** |
+| O-LoRA | 0.001 | 55.27 | 53.52 | 54.39 |
+| InfLoRA | **0.0005** | 57.81 | 57.71 | **57.76** |
+| InfLoRA | 0.001 | 53.32 | 53.03 | 53.17 |
+
+两种方法均锁定表中学习率较小的候选。正式配置继承已有主实验的训练与评测协议。选参文件包含四组开发结果的摘要。 [开发归档](../experiments/trace-order1-seed11/development/baseline-selection.json) · [正式配置](../experiments/trace-order1-seed11/configs/)
