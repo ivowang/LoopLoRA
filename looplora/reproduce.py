@@ -174,8 +174,9 @@ def prepare(bundle, output, manifest, cache_dir, checkpoint_root, *, replay):
 
 
 def evaluate_all(bundle, output, gpus):
-    _, runs = read_bundle(bundle)
+    index, runs = read_bundle(bundle)
     jobs = []
+    cache_dirs = set()
     for name, (original, reference) in runs.items():
         root = output / name
         config = Config(**_read_json(root / "config.json"))
@@ -184,12 +185,16 @@ def evaluate_all(bundle, output, gpus):
             raise ValueError(f"Configuration differs from the locked recipe for {name}.")
         if not (root / "training.json").is_file():
             raise FileNotFoundError(f"Training or replay preparation must finish before evaluation: {root}.")
+        cache_dirs.add(config.cache_dir)
         for stage, depths in reference["scores"].items():
             if stage == "0":
                 continue
             for depth, tasks in depths.items():
                 seconds = sum(record["seconds"] for record in tasks.values())
                 jobs.append((seconds, name, stage, depth))
+
+    for cache_dir in cache_dirs:
+        verify_model(cache_dir, index, runs)
 
     queue = SimpleQueue()
     for _, name, stage, depth in sorted(jobs, reverse=True):

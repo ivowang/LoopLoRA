@@ -15,7 +15,7 @@ from looplora.backends import load_backend, ouro_snapshot
 from looplora.metrics import summarize_run
 from looplora.run import (
     Config, configuration_settings, dataset_hash, eval_plan, evaluate, evaluation_records, event,
-    panel_indices, read_frozen_reference, signature_for_evaluation, source_hash, write_json,
+    panel_indices, read_frozen_reference, signature_for_evaluation, source_hash, verify_split_hash, write_json,
 )
 from looplora.training import AdapterBank, METHODS
 
@@ -78,10 +78,14 @@ def _evaluator_identity(config):
     packages = ["torch", "rouge", "sacrebleu"]
     if config.model != "toy":
         packages.extend(["transformers", "tokenizers", "huggingface-hub", "safetensors"])
-    return {"source_sha256": source_hash(), "torch_version": str(torch.__version__),
-            "torch_cuda": torch.version.cuda, "torch_revision": torch.version.git_version,
-            "packages": {name: _distribution_identity(name) for name in packages},
-            "hf_snapshot_implementation_sha256": _snapshot_implementation(config)}
+    identity = {"source_sha256": source_hash(), "torch_version": str(torch.__version__),
+                "torch_cuda": torch.version.cuda, "torch_revision": torch.version.git_version,
+                "packages": {name: _distribution_identity(name) for name in packages},
+                "hf_snapshot_implementation_sha256": _snapshot_implementation(config)}
+    if config.model == "ouro":
+        weights = ouro_snapshot(config.cache_dir) / "model.safetensors"
+        identity["hf_snapshot_weights_sha256"] = dataset_hash(weights)
+    return identity
 
 
 class _Run:
@@ -104,12 +108,8 @@ class _Run:
         if config.eval_split == "dev" and config.exclude_test_prompt_duplicates:
             splits.append("test")
         for task in self.order:
-            metadata = data.get("tasks", {}).get(task, {}).get("splits", {})
             for split in splits:
-                expected = metadata.get(split, {}).get("sha256")
-                path = self.manifest.parent / task / f"{split}.jsonl"
-                if expected is not None and dataset_hash(path) != expected:
-                    raise ValueError(f"Split file differs from its manifest: {path}.")
+                verify_split_hash(self.manifest, data, task, split)
         self.settings = json.loads(json.dumps(configuration_settings(config)))
         self.protocol = signature_for_evaluation(config, dataset_hash(self.manifest))
         replay_path = self.root / "replay.json"

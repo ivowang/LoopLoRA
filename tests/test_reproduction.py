@@ -1,8 +1,11 @@
 from copy import deepcopy
+from dataclasses import asdict, replace
 
 import pytest
 
+from looplora import reproduce
 from looplora.reproduce import BUNDLE, compare_results, read_bundle
+from looplora.run import write_json
 
 
 def test_archived_trace_evidence_and_score_grid_are_consistent():
@@ -32,3 +35,36 @@ def test_replay_comparison_checks_training_counts():
     actual["steps"]["2"]["updates"] -= 1
     with pytest.raises(ValueError, match="Training counters differ at stage 2"):
         compare_results(actual, reference)
+
+
+def test_replay_checks_weights_before_dispatching_evaluators(tmp_path, monkeypatch):
+    _, runs = read_bundle(BUNDLE)
+    for name, (original, _) in runs.items():
+        root = tmp_path / name
+        root.mkdir()
+        write_json(root / "config.json", asdict(replace(original, run_dir=str(root))))
+        write_json(root / "training.json", {})
+    (tmp_path / "model.safetensors").write_bytes(b"unexpected weight blob")
+    monkeypatch.setenv("LOOPLORA_OURO_SNAPSHOT", str(tmp_path))
+
+    def unexpected_dispatch(*args, **kwargs):
+        pytest.fail("Evaluation dispatched workers before rejecting mismatched weights.")
+
+    monkeypatch.setattr(reproduce, "ThreadPoolExecutor", unexpected_dispatch)
+    with pytest.raises(ValueError, match="SHA-256 mismatch.*model.safetensors"):
+        reproduce.evaluate_all(BUNDLE, tmp_path, ["0"])
+
+
+def test_development_report_uses_the_locked_prefix_of_the_trace_order():
+    from looplora.report import build_report
+
+    root = BUNDLE / "development"
+    report = build_report(
+        [root / "looplora-5e-sigma5", root / "sd-lora-5e-lr1e-3"],
+        scope="dev",
+        manifest=BUNDLE / "trace-manifest.json",
+        comparisons=(("looplora_spectral", "sd_lora"),),
+        expected_seeds=(11,),
+    )
+    assert len(report["groups"]) == 2
+    assert all(set(group["methods"]) == {"looplora_spectral", "sd_lora"} for group in report["groups"])

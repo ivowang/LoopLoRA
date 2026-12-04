@@ -115,7 +115,10 @@ def _read_manifest(run: Run, override: Path | None, cache: dict) -> dict | None:
         contents = path.read_bytes()
         cache[path] = sha256(contents).hexdigest(), json.loads(contents)
     digest, manifest = cache[path]
-    if digest != run.evaluation["manifest_sha256"] or manifest["orders"].get(run.config["order"]) != list(run.order):
+    order = manifest["orders"].get(run.config["order"], [])
+    if limit := run.config.get("stage_limit"):
+        order = order[:limit]
+    if digest != run.evaluation["manifest_sha256"] or order != list(run.order):
         raise ValueError(f"Data manifest disagrees with {run.path}.")
     return manifest
 
@@ -131,8 +134,9 @@ def _validate_scope(scope: str, run: Run, manifest: dict | None) -> None:
             raise ValueError(f"Main reports require uncapped test evaluation at the primary depths. {run.path}")
         if manifest is None:
             raise ValueError(f"Main reports require a verifiable data manifest. Supply --manifest for {run.path}.")
-        if suite != "trace" or manifest.get("caps", {}).get("test") is not None:
-            raise ValueError(f"Main reports require a full TRACE benchmark manifest. {run.path}")
+        if (suite != "trace" or manifest.get("caps", {}).get("test") is not None
+                or manifest["orders"][run.config["order"]] != list(run.order)):
+            raise ValueError(f"Main reports require the full TRACE task order and test manifest. {run.path}")
         try:
             counts = {task: manifest["tasks"][task]["splits"]["test"]["count"] for task in run.order}
             for depth in run.evaluation["primary_depths"]:

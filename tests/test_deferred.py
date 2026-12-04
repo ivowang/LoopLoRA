@@ -168,6 +168,24 @@ def test_finalize_and_resume_require_the_recorded_evaluator_identity(completed_t
         finalize(config)
 
 
+def test_evaluator_identity_covers_the_local_ouro_weights(tmp_path, monkeypatch):
+    from looplora.deferred import _evaluator_identity
+
+    monkeypatch.setenv("LOOPLORA_OURO_SNAPSHOT", str(tmp_path))
+    (tmp_path / "config.json").write_text("{}", encoding="utf-8")
+    weights = tmp_path / "model.safetensors"
+    config = Config("manifest.json", "run", "order1", model="ouro")
+    weights.write_bytes(b"first weight blob")
+    original = _evaluator_identity(config)
+    assert original["hf_snapshot_weights_sha256"] == dataset_hash(weights)
+
+    weights.write_bytes(b"another weight blob")
+    changed = _evaluator_identity(config)
+    assert changed["hf_snapshot_weights_sha256"] == dataset_hash(weights)
+    assert changed["hf_snapshot_weights_sha256"] != original["hf_snapshot_weights_sha256"]
+    assert changed["hf_snapshot_implementation_sha256"] == original["hf_snapshot_implementation_sha256"]
+
+
 def test_manifest_checksum_detects_changes_with_the_same_ids(completed_training):
     from looplora.deferred import evaluate_depth, finalize
 

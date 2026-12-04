@@ -180,6 +180,15 @@ def source_hash():
     return digest.hexdigest()
 
 
+def verify_split_hash(manifest_path, manifest, task, split):
+    metadata = manifest.get("tasks", {}).get(task, {}).get("splits", {})
+    expected = metadata.get(split, {}).get("sha256")
+    if expected is not None:
+        path = manifest_path.parent / task / f"{split}.jsonl"
+        if dataset_hash(path) != expected:
+            raise ValueError(f"Split file differs from its manifest: {path}.")
+
+
 def load_rows(manifest_path, task, split, cap=0):
     path = manifest_path.parent / task / (split + ".jsonl")
     result = []
@@ -430,7 +439,7 @@ def run_locked(config: Config, rundir: Path):
             raise ValueError("Incompatible run configuration or manifest on resume.")
         scores, steps, done = checkpoint["scores"], checkpoint["steps"], checkpoint["done"]
         bank.restore(checkpoint["bank"])
-        if config.deferred_evaluation and done and not (rundir / f"stage-{done}.pt").is_file():
+        if (config.keep_stages or config.deferred_evaluation) and done and not (rundir / f"stage-{done}.pt").is_file():
             write_weights(rundir / f"stage-{done}.pt", checkpoint)
         event("resumed", stage=done)
 
@@ -469,6 +478,7 @@ def run_locked(config: Config, rundir: Path):
         if pending is None:
             if torch.device(config.device).type == "cuda":
                 torch.cuda.reset_peak_memory_stats()
+            verify_split_hash(path, data, task, "train")
             train = encode_split(backend, path, task, "train", config.train_cap, config.max_length)
             bank.start_task(config.rank)
             details = train_stage(bank, train, device=config.device, depth=config.train_depth,
@@ -482,6 +492,7 @@ def run_locked(config: Config, rundir: Path):
             bank.finish_task()
             details["task"] = task
             if bank.requires_calibration():
+                verify_split_hash(path, data, task, "calibration")
                 calibration = encode_split(backend, path, task, "calibration", config.calibration_cap,
                                            config.max_length)
                 details["calibration"] = calibrate_spectral(
