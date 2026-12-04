@@ -116,13 +116,12 @@ def test_output_probe_uses_shared_projection_and_keeps_tail_zero():
     assert part.probe is None
 
 
-def test_folded_bf16_adapted_linear_preserves_history_tail_and_mask():
+def test_folded_bf16_adapted_linear_preserves_history_and_tail():
     torch.manual_seed(9)
     step = 1
-    mask = torch.tensor([True, False])
     base = torch.nn.Linear(10, 12, dtype=torch.bfloat16)
     layer = AdaptedLinear(base, Basis("independent", 4, continuation="zero"),
-                          lambda: step, read_mask=lambda: mask, part_type=SpectralAdapter)
+                          lambda: step, part_type=SpectralAdapter)
     part = layer.parts["all"]
     x = torch.randn(2, 3, 10).bfloat16()
     _warm(part)
@@ -134,8 +133,7 @@ def test_folded_bf16_adapted_linear_preserves_history_tail_and_mask():
     for step in range(1, 6):
         prior[step] = layer(x)
         assert prior[step].dtype == x.dtype
-        torch.testing.assert_close(prior[step][1], historical[step][1], rtol=0, atol=0)
-    assert not torch.equal(prior[1][0], historical[1][0])
+    assert not torch.equal(prior[1], historical[1])
     torch.testing.assert_close(prior[5], base(x), rtol=0, atol=0)
     layer.set_folded(True)
     for step in range(1, 6):

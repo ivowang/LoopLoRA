@@ -15,7 +15,7 @@ from statistics import fmean, NormalDist, stdev
 from looplora.metrics import summarize_run
 
 
-SCOPES = {"smoke": "Smoke check", "pilot": "Pilot development", "main": "Held-out benchmark"}
+SCOPES = {"smoke": "Smoke check", "dev": "TRACE development", "main": "Held-out benchmark"}
 TRAINING_BUDGET = ("train_cap", "calibration_cap", "epochs", "effective_batch")
 METHOD_COLUMNS = (
     ("average", "Final"), ("immediate", "Immediate"), ("bwt", "BWT"), ("bwt_trace", "TRACE BWT"),
@@ -123,16 +123,16 @@ def _read_manifest(run: Run, override: Path | None, cache: dict) -> dict | None:
 def _validate_scope(scope: str, run: Run, manifest: dict | None) -> None:
     split = run.evaluation["eval_split"]
     suite = manifest.get("suite") if manifest else None
-    if scope == "pilot":
-        if split != "dev" or run.config["model"] == "toy" or (suite is not None and suite != "pilot"):
-            raise ValueError(f"Pilot reports require a pretrained model evaluated on the pilot dev split. {run.path}")
+    if scope == "dev":
+        if split != "dev" or run.config["model"] != "ouro" or (suite is not None and suite != "trace"):
+            raise ValueError(f"Development reports require Ouro and TRACE development scores. {run.path}")
     if scope == "main":
         if split != "test" or run.evaluation["eval_cap"] != 0 or run.config["model"] == "toy":
             raise ValueError(f"Main reports require uncapped test evaluation at the primary depths. {run.path}")
         if manifest is None:
             raise ValueError(f"Main reports require a verifiable data manifest. Supply --manifest for {run.path}.")
-        if suite not in {"trace", "long15"} or manifest.get("caps", {}).get("test") is not None:
-            raise ValueError(f"Main reports require a full TRACE or Long15 benchmark manifest. {run.path}")
+        if suite != "trace" or manifest.get("caps", {}).get("test") is not None:
+            raise ValueError(f"Main reports require a full TRACE benchmark manifest. {run.path}")
         try:
             counts = {task: manifest["tasks"][task]["splits"]["test"]["count"] for task in run.order}
             for depth in run.evaluation["primary_depths"]:

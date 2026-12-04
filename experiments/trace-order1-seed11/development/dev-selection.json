@@ -1,0 +1,98 @@
+{
+  "chosen": {
+    "looplora_spectral": {
+      "average": 0.5986328125,
+      "balanced": 0.60009765625,
+      "bwt": -0.005859375,
+      "direction_lr": 0.0003,
+      "epochs": 5,
+      "history_strength": 0.1,
+      "immediate": 0.6015625,
+      "method": "looplora_spectral",
+      "path": "/data0/ziyi/looplora/spectral-20261203/dev-five/spectral-dev-looplora_spectral-4867e308e250/results.json",
+      "per_task": {
+        "C-STANCE": {
+          "acquired": 0.4609375,
+          "before": 0.0,
+          "final": 0.455078125,
+          "frozen": 0.0
+        },
+        "FOMC": {
+          "acquired": 0.7421875,
+          "before": 0.0,
+          "final": 0.7421875,
+          "frozen": 0.0
+        }
+      },
+      "sd_amplitude_lr": null,
+      "shallow_average": 0.55859375,
+      "sigma_lr_scale": 5.0,
+      "source_sha256": "4e1967fba622c0711391ba956fce40f9c90606cb930d31df707066302813d9cf",
+      "spectral_audit": {
+        "1": {
+          "band_norms": [
+            7.20249605178833,
+            3.0897083282470703,
+            2.2507612705230713,
+            1.6761921644210815
+          ],
+          "captured_trace_fraction": 0.8775083469452108,
+          "nonzero_by_band": [
+            96,
+            96,
+            96,
+            96
+          ],
+          "slots_per_band": 96
+        },
+        "2": {
+          "band_norms": [
+            4.632630348205566,
+            2.607313632965088,
+            1.7535902261734009,
+            1.0707249641418457
+          ],
+          "captured_trace_fraction": 0.8898738372568749,
+          "nonzero_by_band": [
+            96,
+            96,
+            96,
+            96
+          ],
+          "slots_per_band": 96
+        }
+      }
+    },
+    "sd_lora": {
+      "average": 0.560546875,
+      "balanced": 0.5693359375,
+      "bwt": -0.03515625,
+      "direction_lr": 0.001,
+      "epochs": 5,
+      "history_strength": 0.0,
+      "immediate": 0.578125,
+      "method": "sd_lora",
+      "path": "/data0/ziyi/looplora/spectral-20261203/dev-five/spectral-dev-sd_lora-e2fa56ef1f40/results.json",
+      "per_task": {
+        "C-STANCE": {
+          "acquired": 0.46484375,
+          "before": 0.0,
+          "final": 0.4296875,
+          "frozen": 0.0
+        },
+        "FOMC": {
+          "acquired": 0.69140625,
+          "before": 0.0,
+          "final": 0.69140625,
+          "frozen": 0.0
+        }
+      },
+      "sd_amplitude_lr": 0.008,
+      "shallow_average": 0.533203125,
+      "sigma_lr_scale": null,
+      "source_sha256": "4e1967fba622c0711391ba956fce40f9c90606cb930d31df707066302813d9cf"
+    }
+  },
+  "epochs": 5,
+  "selection_metric": "Mean of depth-4 immediate and final dev averages, then mean over methods to select the common budget."
+}

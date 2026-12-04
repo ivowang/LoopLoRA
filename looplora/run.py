@@ -1,5 +1,4 @@
 import argparse
-from collections import defaultdict
 from dataclasses import asdict, dataclass
 import fcntl
 import hashlib
@@ -17,10 +16,11 @@ import torch
 from looplora.backends import MODEL_REVISIONS, load_backend
 from looplora.metrics import summarize_run
 from looplora.scoring import score_task
-from looplora.training import AdapterBank, METHODS, activation_covariances, calibrate, encode_pair, prompt_ids, train_stage
+from looplora.spectral_fisher import calibrate_spectral
+from looplora.training import AdapterBank, METHODS, encode_pair, prompt_ids, train_stage
 
 
-EVAL_TOKENS = {"snli": 6, "trec": 6, "C-STANCE": 12, "FOMC": 12, "MeetingBank": 192,
+EVAL_TOKENS = {"C-STANCE": 12, "FOMC": 12, "MeetingBank": 192,
                "Py150": 64, "ScienceQA": 12, "NumGLUE-cm": 24, "NumGLUE-ds": 24, "20Minuten": 128}
 
 
@@ -30,10 +30,10 @@ class Config:
     run_dir: str
     order: str
     model: str = "ouro"
-    method: str = "looplora"
+    method: str = "sd_lora"
     train_depth: int = 4
-    depths: tuple[int, ...] = (2, 4, 6, 8)
-    primary_depths: tuple[int, ...] = (4, 8)
+    depths: tuple[int, ...] = (2, 4)
+    primary_depths: tuple[int, ...] = (4,)
     seed: int = 11
     eval_seed: int = 3417
     rank: int = 8
@@ -110,8 +110,8 @@ class Config:
                 raise ValueError("Spectral amplitude learning-rate scale must be finite and positive.")
             if self.spectral_history_rank < 1 or self.probe_width < 1:
                 raise ValueError("Spectral history rank and probe width must be positive.")
-        if self.initial_stage_checkpoint and self.method not in {"looplora_spectral", "spectral_diag"}:
-            raise ValueError("Stage seeding is for the joint and diagonal spectral protection comparison.")
+        if self.initial_stage_checkpoint is not None:
+            raise ValueError("Start the run from its own checkpoint or the base model.")
         if (not math.isfinite(self.sd_amplitude_lr) or self.sd_amplitude_lr < 0
                 or (self.sd_amplitude_lr and self.method != "sd_lora")):
             raise ValueError("SD-LoRA amplitude learning rate must be finite and only applies to SD-LoRA.")
@@ -121,7 +121,7 @@ class Config:
 
 def configuration_settings(config):
     payload = asdict(config)
-    # Preserve the persisted configuration of pre-spectral runs when the new options are inactive.
+    # Match the field layout of the archived stage checkpoints.
     for key in ("stage_limit", "auxiliary_depth_weight", "spectral_sigma_lr_scale", "spectral_warmup",
                 "spectral_ramp", "spectral_history_rank", "eval_all_stages", "exclude_test_prompt_duplicates",
                 "microbatch_tokens", "initial_stage_checkpoint", "sd_amplitude_lr", "deferred_evaluation"):
@@ -221,13 +221,7 @@ def generate_batched(backend, rows, config, depth, task):
     maximum = config.max_new_tokens or EVAL_TOKENS.get(task, 24)
     maximum = min(maximum, config.max_length - 1)
     encoded = [prompt_ids(tokenizer, row["prompt"], config.max_length - maximum) for row in rows]
-    if backend.supports_padded_generation:
-        by_length = [sorted(range(len(encoded)), key=lambda i: len(encoded[i]))]
-    else:
-        buckets = defaultdict(list)
-        for i, tokens in enumerate(encoded):
-            buckets[len(tokens)].append(i)
-        by_length = list(buckets.values())
+    by_length = sorted(range(len(encoded)), key=lambda i: len(encoded[i]))
     results = [""] * len(rows)
     cache_bytes = backend.cache_bytes_per_token(depth)
     capacity = int(config.eval_cache_gib * 2**30 / cache_bytes) if cache_bytes else 0
@@ -240,41 +234,34 @@ def generate_batched(backend, rows, config, depth, task):
         ids = [[tokenizer.pad_token_id] * (length - len(encoded[i])) + encoded[i] for i in indices]
         mask = [[0] * (length - len(encoded[i])) + [1] * len(encoded[i]) for i in indices]
         ids, mask = [torch.tensor(x, device=config.device) for x in (ids, mask)]
-        if config.model != "huginn":
-            return backend.generate(ids, mask, depth, maximum)
-        seeds = [int.from_bytes(hashlib.sha256(
-            f'{config.eval_seed}:{rows[index]["id"]}'.encode()).digest()[:4], "little")
-                 for index in indices]
-        return backend.generate(ids, mask, depth, maximum, sample_seeds=seeds)
+        return backend.generate(ids, mask, depth, maximum)
 
-    for bucket in by_length:
-        start = 0
-        while start < len(bucket):
-            candidates = bucket[start:start + batch_limit]
-            largest = max(len(encoded[j]) for j in candidates) + maximum
-            size = max(1, capacity // largest) if capacity else len(candidates)
-            indices = candidates[:size]
-            try:
-                generated = generate(indices)
-            except torch.OutOfMemoryError:
-                if len(indices) == 1 or torch.device(config.device).type != "cuda":
-                    raise
-                batch_limit = len(indices) // 2
-                event("reduced_evaluation_batch", depth=depth, task=task, batch=batch_limit)
-                generated = None
-            if generated is None:
-                torch.cuda.empty_cache()
-                continue
-            start += len(indices)
-            for index, tokens in zip(indices, generated.tolist(), strict=True):
-                results[index] = backend.tokenizer.decode(tokens, skip_special_tokens=True,
-                                                          clean_up_tokenization_spaces=False)
-            finished += len(indices)
-            now = time.monotonic()
-            if finished < len(rows) and now - last_update >= 60:
-                event("generating", task=task, depth=depth, rows=finished, total=len(rows),
-                      seconds=round(now - started, 1))
-                last_update = now
+    start = 0
+    while start < len(by_length):
+        candidates = by_length[start:start + batch_limit]
+        largest = max(len(encoded[j]) for j in candidates) + maximum
+        size = max(1, capacity // largest) if capacity else len(candidates)
+        indices = candidates[:size]
+        try:
+            generated = generate(indices)
+        except torch.OutOfMemoryError:
+            if len(indices) == 1 or torch.device(config.device).type != "cuda":
+                raise
+            batch_limit = len(indices) // 2
+            event("reduced_evaluation_batch", depth=depth, task=task, batch=batch_limit)
+            generated = None
+        if generated is None:
+            torch.cuda.empty_cache()
+            continue
+        start += len(indices)
+        for index, tokens in zip(indices, generated.tolist(), strict=True):
+            results[index] = tokenizer.decode(tokens, skip_special_tokens=True, clean_up_tokenization_spaces=False)
+        finished += len(indices)
+        now = time.monotonic()
+        if finished < len(rows) and now - last_update >= 60:
+            event("generating", task=task, depth=depth, rows=finished, total=len(rows),
+                  seconds=round(now - started, 1))
+            last_update = now
     return results
 
 
@@ -367,43 +354,6 @@ def read_pending_stage(path, done, *, config, evaluation):
     return checkpoint
 
 
-def read_spectral_reference(config, evaluation):
-    checkpoint = torch.load(config.initial_stage_checkpoint, map_location="cpu", weights_only=True)
-    source = checkpoint["config"]
-    if (checkpoint["done"] != 1 or source["method"] not in {"looplora_spectral", "spectral_diag"}
-            or "calibration" not in checkpoint["steps"].get("1", {})):
-        raise ValueError("Spectral stage seeding requires a calibrated stage-one checkpoint.")
-    if ("1" not in checkpoint["scores"]
-            or {str(depth) for depth in config.depths} != checkpoint["scores"]["1"].keys()):
-        raise ValueError("Spectral stage seeding requires the first stage to be evaluated.")
-    differences = {"method", "strength", "run_dir", "initial_stage_checkpoint"}
-    expected = json.loads(json.dumps(configuration_settings(config)))
-    source = json.loads(json.dumps(source))
-    if ({key: value for key, value in source.items() if key not in differences}
-            != {key: value for key, value in expected.items() if key not in differences}
-            or checkpoint["evaluation"] != evaluation):
-        raise ValueError("Incompatible configuration or evaluation protocol for spectral stage seeding.")
-    return checkpoint
-
-
-def finalize_pending_result(rundir: Path):
-    path = rundir / "awaiting_reference.json"
-    if not path.is_file():
-        return None
-    result = json.loads(path.read_text(encoding="utf-8"))
-    meta = result["meta"]
-    settings = meta["config"]
-    reference = read_frozen_reference(settings["frozen_reference"], meta["evaluation"])
-    if reference is None:
-        return None
-    result["scores"]["0"] = reference
-    result["summary"] = summarize_run(result["scores"], meta["order"],
-                                      settings["depths"], settings["train_depth"])
-    write_json(rundir / "results.json", result)
-    path.unlink()
-    return result
-
-
 def run(config: Config):
     rundir = Path(config.run_dir)
     rundir.mkdir(parents=True, exist_ok=True)
@@ -416,6 +366,8 @@ def run(config: Config):
 
 
 def run_locked(config: Config, rundir: Path):
+    if (rundir / "replay.json").exists():
+        raise ValueError(f"Use a separate output directory for training: {rundir}.")
     config.validate()
     path = Path(config.manifest).resolve()
     data = json.loads(path.read_text(encoding="utf-8"))
@@ -439,8 +391,6 @@ def run_locked(config: Config, rundir: Path):
     method = METHODS[config.method]
     if method.recipe is not None:
         meta["method_recipe"] = method.recipe
-    if config.initial_stage_checkpoint:
-        meta["initial_stage_sha256"] = dataset_hash(Path(config.initial_stage_checkpoint))
     started = rundir / "started.json"
     if started.is_file():
         first = json.loads(started.read_text(encoding="utf-8"))
@@ -448,8 +398,6 @@ def run_locked(config: Config, rundir: Path):
             raise ValueError("Run directory already holds progress for different data or settings.")
         if first.get("method_recipe") != method.recipe:
             raise ValueError("Run directory already uses a different baseline recipe.")
-        if first.get("initial_stage_sha256") != meta.get("initial_stage_sha256"):
-            raise ValueError("Run directory uses a different initial stage checkpoint.")
         if first.get("source_sha256") != meta["source_sha256"]:
             meta["initial_source_sha256"] = first.get("source_sha256")
     else:
@@ -466,13 +414,6 @@ def run_locked(config: Config, rundir: Path):
             raise ValueError("Incompatible configuration for completed training.")
         event("training_already_complete", run=str(rundir), stage=training["done"])
         return training
-    if (rundir / "awaiting_reference.json").is_file():
-        previous = json.loads((rundir / "awaiting_reference.json").read_text(encoding="utf-8"))
-        if previous["meta"]["config"] != settings or previous["meta"]["evaluation"] != eval_signature:
-            raise ValueError("Incompatible configuration for deferred result.")
-        result = finalize_pending_result(rundir)
-        event("complete" if result else "frozen_reference_pending", run=str(rundir))
-        return result
     torch.manual_seed(config.seed)
     if torch.device(config.device).type == "cuda":
         torch.cuda.reset_peak_memory_stats()
@@ -492,11 +433,6 @@ def run_locked(config: Config, rundir: Path):
         if config.deferred_evaluation and done and not (rundir / f"stage-{done}.pt").is_file():
             write_weights(rundir / f"stage-{done}.pt", checkpoint)
         event("resumed", stage=done)
-    elif config.initial_stage_checkpoint:
-        checkpoint = read_spectral_reference(config, eval_signature)
-        scores, steps, done = checkpoint["scores"], checkpoint["steps"], checkpoint["done"]
-        bank.restore(checkpoint["bank"])
-        event("seeded_spectral_stage", stage=done, sha256=meta["initial_stage_sha256"])
 
     def stage_state(stage):
         return dict(config=settings, evaluation=eval_signature, done=stage, bank=bank.export(),
@@ -509,22 +445,16 @@ def run_locked(config: Config, rundir: Path):
             write_weights(rundir / f"stage-{stage}.pt", payload)
         write_json(rundir / "progress.json", {"meta": meta, "done": stage, "scores": scores, "steps": steps})
 
-    if done and not resume_path.is_file():
-        commit_stage(done)
     if "0" not in scores:
         if config.frozen_reference:
             reference = read_frozen_reference(config.frozen_reference, eval_signature)
-            if reference is not None:
-                scores["0"] = reference
-                commit_stage(done)
-            else:
-                if config.deferred_evaluation:
-                    raise FileNotFoundError(f"Missing frozen reference {config.frozen_reference}.")
-                event("frozen_reference_pending", reference=config.frozen_reference)
+            if reference is None:
+                raise FileNotFoundError(f"Missing frozen reference {config.frozen_reference}.")
+            scores["0"] = reference
         else:
             scores["0"] = evaluate(bank, config, path, eval_plan(config, order, 0), fold=False,
                                    journal=rundir / "evaluation-0.json")
-            commit_stage(done)
+        commit_stage(done)
     if config.method == "frozen":
         result = {"meta": meta, "scores": scores, "steps": steps}
         write_json(result_path, result)
@@ -540,20 +470,7 @@ def run_locked(config: Config, rundir: Path):
             if torch.device(config.device).type == "cuda":
                 torch.cuda.reset_peak_memory_stats()
             train = encode_split(backend, path, task, "train", config.train_cap, config.max_length)
-            if method.adapter == "inflora":
-                calibration = encode_split(backend, path, task, "calibration", config.calibration_cap,
-                                           config.max_length)
-                start = time.monotonic()
-                covariances, count = activation_covariances(
-                    bank, calibration, device=config.device, depth=config.train_depth,
-                    micro_batch=config.calibration_batch)
-                bank.start_task(config.rank, covariances=covariances)
-                del covariances
-                ranks = [part.branches[0].a.shape[0] if part.branches else 0 for part in bank.parts()]
-                inflora = {"tokens_per_projection": count, "initialize_seconds": time.monotonic() - start,
-                           "min_rank": min(ranks), "max_rank": max(ranks)}
-            else:
-                bank.start_task(config.rank)
+            bank.start_task(config.rank)
             details = train_stage(bank, train, device=config.device, depth=config.train_depth,
                                   seed=seed, micro_batch=config.micro_batch, effective_batch=config.effective_batch,
                                   epochs=config.epochs, learning_rate=config.learning_rate, strength=config.strength,
@@ -564,32 +481,13 @@ def run_locked(config: Config, rundir: Path):
                                   microbatch_tokens=config.microbatch_tokens, sd_amplitude_lr=config.sd_amplitude_lr)
             bank.finish_task()
             details["task"] = task
-            details["relative_transient_norm"] = bank.temporal_ratio()
-            if method.adapter == "inflora":
-                from looplora.inflora import energy_threshold
-
-                start = time.monotonic()
-                covariances, count = activation_covariances(
-                    bank, calibration, device=config.device, depth=config.train_depth,
-                    micro_batch=config.calibration_batch)
-                threshold = energy_threshold(i, len(order))
-                bank.update_inflora_memory(covariances, threshold=threshold)
-                del covariances
-                inflora.update(memory_tokens_per_projection=count, threshold=threshold,
-                               memory_seconds=time.monotonic() - start)
-                details["inflora"] = inflora
-            elif bank.requires_calibration():
+            if bank.requires_calibration():
                 calibration = encode_split(backend, path, task, "calibration", config.calibration_cap,
                                            config.max_length)
-                settings_calibration = dict(device=config.device, depth=config.train_depth, seed=seed + 7,
-                                            micro_batch=config.calibration_batch, width=config.probe_width)
-                if method.adapter == "spectral":
-                    from looplora.spectral_fisher import calibrate_spectral
-
-                    details["calibration"] = calibrate_spectral(
-                        bank, calibration, sketch_rank=config.spectral_history_rank, **settings_calibration)
-                else:
-                    details["calibration"] = calibrate(bank, calibration, **settings_calibration)
+                details["calibration"] = calibrate_spectral(
+                    bank, calibration, device=config.device, depth=config.train_depth, seed=seed + 7,
+                    micro_batch=config.calibration_batch, width=config.probe_width,
+                    sketch_rank=config.spectral_history_rank)
             steps[str(i)] = details
             if torch.device(config.device).type == "cuda":
                 details["peak_bytes"] = torch.cuda.max_memory_allocated()
@@ -614,14 +512,6 @@ def run_locked(config: Config, rundir: Path):
         write_json(training_path, training)
         event("training_complete", run=str(rundir), stage=len(order))
         return training
-    if "0" not in scores:
-        reference = read_frozen_reference(config.frozen_reference, eval_signature)
-        if reference is None:
-            pending = {"meta": meta, "scores": scores, "steps": steps}
-            write_json(rundir / "awaiting_reference.json", pending)
-            event("awaiting_frozen_reference_after_training", reference=config.frozen_reference)
-            return pending
-        scores["0"] = reference
     summary = summarize_run(scores, order, config.depths, config.train_depth)
     result = {"meta": meta, "scores": scores, "steps": steps, "summary": summary}
     write_json(result_path, result)
@@ -631,14 +521,8 @@ def run_locked(config: Config, rundir: Path):
 
 def main():
     parser = argparse.ArgumentParser(description="Train and evaluate one continual LoopLoRA run.")
-    action = parser.add_mutually_exclusive_group(required=True)
-    action.add_argument("--config", type=Path)
-    action.add_argument("--finalize-dir", type=Path)
+    parser.add_argument("--config", type=Path, required=True)
     args = parser.parse_args()
-    if args.finalize_dir:
-        result = finalize_pending_result(args.finalize_dir)
-        event("complete" if result else "no_ready_pending_results", run=str(args.finalize_dir))
-        return
     config = Config(**json.loads(args.config.read_text(encoding="utf-8")))
     run(config)
 

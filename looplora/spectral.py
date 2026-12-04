@@ -145,43 +145,36 @@ class SpectralAdapter(nn.Module):
         coefficients[band].add_(branch.gamma)
         return branch.a, branch.b * (branch.sigma * coefficients)
 
-    def _joined(self, step: int, after: int = 0) -> tuple[Tensor, Tensor, int]:
+    def _joined(self, step: int, after: int = 0) -> tuple[Tensor, Tensor]:
         factors = [self._factors(self.branches[i], step) for i in range(after, len(self.branches))]
         if len(factors) == 1:
-            a, b = factors[0]
-            return a, b, 0
+            return factors[0]
         a, b = zip(*factors)
-        return torch.cat(a), torch.cat(b, dim=1), sum(value.shape[0] for value in a[:-1])
+        return torch.cat(a), torch.cat(b, dim=1)
 
     @torch.no_grad()
     def set_folded(self, enabled: bool) -> None:
         self._folded = None
         if enabled and self.branches:
             self._folded = tuple(
-                (a.detach(), b.detach(), newest)
-                for a, b, newest in (self._joined(step) for step in range(1, self.train_depth + 1))
+                (a.detach(), b.detach())
+                for a, b in (self._joined(step) for step in range(1, self.train_depth + 1))
             )
 
     @staticmethod
-    def _linear(x: Tensor, a: Tensor, b: Tensor, newest: int,
-                newest_mask: Tensor | None) -> Tensor:
-        code = F.linear(x, a.to(x.dtype))
-        if newest_mask is not None:
-            shape = (-1,) + (1,) * (code.ndim - 1)
-            current = code[..., newest:] * newest_mask.to(code.dtype).reshape(shape)
-            code = torch.cat((code[..., :newest], current), dim=-1) if newest else current
-        return F.linear(code, b.to(x.dtype))
+    def _linear(x: Tensor, a: Tensor, b: Tensor) -> Tensor:
+        return F.linear(F.linear(x, a.to(x.dtype)), b.to(x.dtype))
 
-    def forward(self, x: Tensor, step: int, newest_mask: Tensor | None = None) -> Tensor:
+    def forward(self, x: Tensor, step: int) -> Tensor:
         if step < 1:
             raise ValueError("Loop steps are one-based.")
         if step <= self.train_depth:
             delta = None
             if self.branches:
-                a, b, newest = self._joined(step) if self._folded is None else self._folded[step - 1]
-                delta = self._linear(x, a, b, newest, newest_mask)
+                a, b = self._joined(step) if self._folded is None else self._folded[step - 1]
+                delta = self._linear(x, a, b)
             if self.probe is not None:
-                probe_delta = self._linear(x, self.probe[step - 1], self.probe_outputs, 0, None)
+                probe_delta = self._linear(x, self.probe[step - 1], self.probe_outputs)
                 delta = probe_delta if delta is None else delta + probe_delta
             if delta is not None:
                 return delta
@@ -212,7 +205,7 @@ class SpectralAdapter(nn.Module):
         if step > self.train_depth or after == len(self.branches):
             return columns.new_zeros((self.out_features, columns.shape[1]), dtype=torch.float32)
         with torch.autocast(device_type=columns.device.type, enabled=False):
-            a, b, _ = self._joined(step, after)
+            a, b = self._joined(step, after)
             return b.float() @ (a.float() @ columns.float())
 
     @torch.no_grad()

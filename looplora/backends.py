@@ -10,8 +10,17 @@ from torch.nn import functional as F
 
 MODEL_REVISIONS = {
     "ouro": ("ByteDance/Ouro-1.4B", "574fa66cb8bf5abdc979642d01cf2b79b16bfab1"),
-    "huginn": ("tomg-group-umd/huginn-0125", "bb6621b65e90b6a4b9b29ef88dc83866d450470c"),
 }
+
+
+def ouro_snapshot(cache_dir=None) -> Path:
+    from huggingface_hub.constants import HF_HUB_CACHE
+
+    local_path = os.environ.get("LOOPLORA_OURO_SNAPSHOT")
+    if local_path:
+        return Path(local_path)
+    repo, revision = MODEL_REVISIONS["ouro"]
+    return Path(cache_dir or HF_HUB_CACHE) / ("models--" + repo.replace("/", "--")) / "snapshots" / revision
 
 
 @dataclass(frozen=True)
@@ -23,8 +32,6 @@ class Target:
 
 
 class Backend:
-    supports_padded_generation = True
-
     def __init__(self, model, tokenizer):
         self.model = model.requires_grad_(False).eval()
         self.tokenizer = tokenizer
@@ -117,14 +124,6 @@ class OuroBackend(Backend):
                 raise RuntimeError("Ouro did not return each loop's normalized state.")
             return tuple(states[d - 1] for d in depths)
 
-    def gate_probabilities(self, input_ids, attention_mask, depth: int):
-        with self.depth_config(depth):
-            _, _, gates = self.model.model(input_ids=input_ids, attention_mask=attention_mask,
-                                           use_cache=False)
-            hazards = torch.stack([gate.squeeze(-1).float().sigmoid() for gate in gates], dim=-1)
-            previous = F.pad((1 - hazards[..., :-1]).cumprod(dim=-1), (1, 0), value=1)
-            return torch.cat((hazards[..., :-1] * previous[..., :-1], previous[..., -1:]), dim=-1)
-
     @torch.inference_mode()
     def generate(self, input_ids, attention_mask, depth: int, max_new_tokens: int, *, use_cache=True):
         from looplora.fast_cache import AppendOnlyCache
@@ -145,84 +144,6 @@ class OuroBackend(Backend):
             step != index % depth + 1 for index, step in enumerate(self.calls)
         ):
             raise RuntimeError(f"Generation did not unroll in groups of {depth} steps.")
-
-
-class HuginnBackend(Backend):
-    supports_padded_generation = False
-
-    def __init__(self, model, tokenizer):
-        super().__init__(model, tokenizer)
-        original = model.core_block_forward
-        original_init = model.initialize_state
-        self._state_rngs = None
-
-        def recurrent(x, input_embeds, freqs_cis, mask, past_key_values, block_idx, current_step):
-            self.step = int(current_step) + 1
-            self.calls.append(self.step)
-            return original(x, input_embeds, freqs_cis, mask, past_key_values, block_idx, current_step)
-
-        model.core_block_forward = recurrent
-
-        def initialize_state(input_embeds, scale=1.0):
-            if self._state_rngs is None:
-                return original_init(input_embeds, scale=scale)
-            std = model.config.init_values["std"] * scale
-            states = torch.zeros_like(input_embeds)
-            if std > 0:
-                for state, generator in zip(states, self._state_rngs, strict=True):
-                    nn.init.trunc_normal_(state, std=std, a=-3 * std, b=3 * std, generator=generator)
-                states.mul_(model.emb_scale)
-            return states
-
-        model.initialize_state = initialize_state
-
-    def targets(self):
-        for i, layer in enumerate(self.model.transformer.core_block):
-            q, k, v = layer.attn.chunks
-            yield Target(f"core.{i}.Wqkv", layer.attn, "Wqkv", (("q", 0, q), ("v", q + k, q + k + v)))
-
-    def cache_bytes_per_token(self, depth: int) -> int:
-        transformer = self.model.transformer
-        _, k, v = transformer.core_block[0].attn.chunks
-        layers = len(transformer.prelude) + depth * len(transformer.core_block) + len(transformer.coda)
-        return (k + v) * layers * next(self.model.parameters()).element_size()
-
-    def hidden(self, input_ids, attention_mask, depth: int):
-        self.begin(depth)
-        model = self.model
-        transformer = model.transformer
-        freqs = model.freqs_cis[:, :input_ids.shape[1]]
-        embeds = transformer.wte(input_ids) * model.emb_scale
-        # The pinned implementation uses causal attention with no padding mask.
-        # Training batches are right-padded and padded targets are ignored.
-        for i, block in enumerate(transformer.prelude):
-            embeds = block(embeds, freqs, torch.tensor(i), None, None)
-        state, *_ = model.iterate_forward(embeds, None, freqs, torch.tensor(len(transformer.prelude) - 1),
-                                         None, None, (0, depth))
-        for i, block in enumerate(transformer.coda, start=1):
-            state = block(state, freqs, torch.tensor(-i), None, None)
-        self.verify_calls(depth)
-        return transformer.ln_f(state)
-
-    @torch.inference_mode()
-    def generate(self, input_ids, attention_mask, depth: int, max_new_tokens: int, *, use_cache=True,
-                 sample_seeds=None):
-        if not bool(attention_mask.all()):
-            raise ValueError("Huginn generation needs unpadded prompts.")
-        self.begin(depth)
-        if sample_seeds is not None:
-            self._state_rngs = [torch.Generator(device=input_ids.device).manual_seed(s) for s in sample_seeds]
-        try:
-            sequence = self.model.generate(input_ids, attention_mask=attention_mask, num_steps=depth,
-                                           pad_token_id=self.tokenizer.pad_token_id,
-                                           do_sample=False, max_new_tokens=max_new_tokens, use_cache=use_cache)
-        finally:
-            self._state_rngs = None
-        if not self.calls or len(self.calls) % depth or any(
-            step != index % depth + 1 for index, step in enumerate(self.calls)
-        ):
-            raise RuntimeError(f"Generation did not unroll in groups of {depth} steps.")
-        return sequence[:, input_ids.shape[1]:]
 
 
 class ByteTokenizer:
@@ -336,11 +257,8 @@ def load_backend(model: str, device, dtype=torch.bfloat16, cache_dir=None, *, ch
     kwargs = dict(revision=revision, cache_dir=cache_dir, trust_remote_code=True,
                   local_files_only=True)
     tokenizer = AutoTokenizer.from_pretrained(repo, **kwargs)
-    model_options = {"attn_implementation": "sdpa"} if model == "ouro" else {}
-    network = AutoModelForCausalLM.from_pretrained(repo, dtype=dtype, **model_options, **kwargs)
+    network = AutoModelForCausalLM.from_pretrained(repo, dtype=dtype, attn_implementation="sdpa", **kwargs)
     network = network.to(device)
     if checkpointing:
         network.gradient_checkpointing_enable(gradient_checkpointing_kwargs={"use_reentrant": False})
-    if model == "ouro":
-        return OuroBackend(network, tokenizer)
-    return HuginnBackend(network, tokenizer)
+    return OuroBackend(network, tokenizer)

@@ -1,83 +1,36 @@
 # LoopLoRA
 
-LoopLoRA studies rehearsal-free continual fine-tuning of recurrent-depth language models. The current adapter distributes a task's ordered singular components across Ouro loops and regularizes the joint effect of later updates on old tasks. See the [method](docs/spectral-method.md) and [two-arm TRACE protocol](docs/spectral-experiments.md). [paper.md](paper.md) preserves the earlier endpoint design.
+谱分段 LoopLoRA 在冻结的 Ouro 循环核上学习每个任务的低秩更新，按奇异值顺序将分量分配到四轮，用联合 Fisher 摘要约束后续任务的跨轮累计位移。正式实验在 Ouro-1.4B 上比较 LoopLoRA 与 SD-LoRA，使用 TRACE 官方顺序 1、种子 11。 [论文主稿](paper.md)
 
-## Environment and data
+| 评测 | 方法 | 最终均分 | 即时习得 | BWT（百分点） |
+|---|---|---:|---:|---:|
+| 深度 4，完整测试 | LoopLoRA | **56.26** | 56.51 | **−0.28** |
+| 深度 4，完整测试 | SD-LoRA | 22.72 | 56.60 | −38.72 |
+| 深度 2，配对面板 | LoopLoRA | **49.96** | 50.07 | **−0.13** |
+| 深度 2，配对面板 | SD-LoRA | 19.83 | 48.21 | −32.43 |
 
-Use Python 3.11 and a CUDA-enabled PyTorch environment. Ouro's cache was checked on Transformers 4.57.6. On the experiment machine, PyTorch 2.10.0 and CUDA 12.8 are available in the existing `sea` environment.
+每臂完成八个任务、2,220 次更新。主结果来自一个配对顺序和种子。 [逐阶段得分、资源与适用范围](docs/results/trace-order1-seed11.md)
 
-~~~bash
-python -m pip install -r requirements.txt
-python -m looplora.data prepare --suite pilot --output-dir data/pilot --seed 11
-python -m looplora.data prepare --suite trace --output-dir data/trace --seed 11
-python -m looplora.data prepare --suite long15 --output-dir data/long15 --seed 11
-~~~
+## 复现
 
-The manifests record the source revisions, splits, hashes, task orders and sample counts. The training process reads the current task's training and calibration files. It saves adapter parameters and Gram moments. The evaluator uses the specified development or test split and records each evaluated sample set's hash.
+配齐 Python 环境后，可直接在 CPU 上核对归档结果和全部 32 份评测日志。
 
-Fetch the pinned Ouro checkpoint before running jobs.
+```bash
+python -m looplora.reproduce verify
+python -m pytest -q
+```
 
-~~~bash
-python - <<'PY'
-from huggingface_hub import snapshot_download
-from looplora.backends import MODEL_REVISIONS
-from looplora.run import Config
-repo, revision = MODEL_REVISIONS["ouro"]
-print(snapshot_download(repo, revision=revision, cache_dir=Config.__dataclass_fields__["cache_dir"].default,
-                        allow_patterns=["*.safetensors", "*.json", "*.txt", "*.py"]))
-PY
-~~~
+复现指南给出 TRACE 数据和模型准备、从底座训练、从正式检查点重跑评测的命令。正式检查点仍在数据盘，归档索引记录文件位置规则与 SHA-256。 [复现指南](docs/reproduction.md) · [归档索引](experiments/trace-order1-seed11/artifacts.json)
 
-The loader also accepts a local copy of the pinned snapshot via `LOOPLORA_OURO_SNAPSHOT`.
+## 仓库结构
 
-## Run
+| 路径 | 内容 |
+|---|---|
+| [paper.md](paper.md) | 方法、主实验与局限 |
+| [docs/experiments.md](docs/experiments.md) | 数据约定、开发集选择和正式运行证据 |
+| [docs/results/](docs/results/) | 两个推理深度的逐阶段结果 |
+| [experiments/trace-order1-seed11/](experiments/trace-order1-seed11/README.md) | 原始配置、数据清单、开发记录、评测和日志 |
+| [looplora/](looplora/) | Ouro、适配器、训练、评测和复现入口 |
+| [tests/](tests/) | 训练、评分、检查点和归档核验 |
 
-Prepare the development comparison on TRACE order 1 and seed 11. Both methods train on C-STANCE and FOMC and evaluate their development splits.
-
-~~~bash
-python -m looplora.spectral_experiments dev --manifest data/trace/manifest.json \
-  --queue queues/spectral-dev --runs runs/spectral-dev \
-  --learning-rate 0.0001 0.0003 --relative-strength 0.1 \
-  --sd-amplitude-lr 0.008 --epochs 3 --eval-cap 512 --inline-reference
-python -m looplora.sweep --config-dir queues/spectral-dev --gpus 0,1,2,3 --wait-free
-~~~
-
-Use the selected development recipe and an evaluation-matched frozen reference for the full comparison. The full queue produced by `looplora.spectral_experiments trace` contains spectral LoopLoRA and SD-LoRA. Depth 4 uses the full test split. Depth 2 uses the same fixed panel as the corresponding depth-4 subset.
-
-Pass `--defer-evaluation` when preparing TRACE to let training publish one checkpoint per task while independent workers evaluate their assigned depths. Run `python -m looplora.run --config CONFIG` to train, then run `python -m looplora.deferred evaluate --config CONFIG --depth 4` and the corresponding depth-2 command on separate devices. An evaluator can start before the checkpoint exists. Use `--first-stage` and `--last-stage` to assign disjoint stage ranges to different workers. `python -m looplora.deferred finalize --config CONFIG` verifies coverage and assembles the final result.
-
-### Endpoint experiments
-
-Prepare independent jobs and schedule one worker per physical GPU. Each worker uses its assigned card for training, Fisher calibration, and generation. The presets select the protocol from the paper. A cap passed at preparation or run time changes the experiment and is recorded in the result metadata.
-
-~~~bash
-python -m looplora.queue --preset pilot --manifest data/pilot/manifest.json \
-  --queue queues/pilot --runs runs/pilot --max-length 512
-python -m looplora.sweep --config-dir queues/pilot --gpus 0,1,2,3
-~~~
-
-Run a shared frozen Ouro evaluation so all arms use the same baseline. Each depth can run on a separate GPU.
-
-~~~bash
-python -m looplora.queue --preset trace --manifest data/trace/manifest.json \
-  --queue queues/trace-frozen --runs runs/trace-frozen --methods frozen --orders order1 --seeds 11 --eval-batch 64
-python -m looplora.frozen prepare --config queues/trace-frozen/0000-trace-order1-0011-frozen.json \
-  --queue queues/trace-frozen-shards
-python -m looplora.sweep --config-dir queues/trace-frozen-shards --gpus 0,1,2,3
-python -m looplora.frozen merge --config queues/trace-frozen/0000-trace-order1-0011-frozen.json \
-  --output runs/trace-frozen/results.json
-~~~
-
-The TRACE preset prepares four jobs on Ouro for official order 1 and seed 11. It pairs LoopLoRA with the paper-form SD-LoRA, the released O-LoRA recipe, and paper-form InfLoRA with DualGPM. All methods use the shared Q/V projections and terminal-loop token loss. O-LoRA uses input-factor L1 with weight 0.5, a zero factor-norm coefficient, LoRA alpha 32 and input dropout 0.1. SD-LoRA uses one shared amplitude per task. InfLoRA visits the same current-task calibration split before and after training. The JSON results record trainable parameter counts, adapter checkpoint tensor bytes, and InfLoRA's effective ranks and collection costs.
-
-~~~bash
-python -m looplora.queue --preset trace --manifest data/trace/manifest.json \
-  --queue queues/trace-order1-seed11 --runs runs/trace-order1-seed11 \
-  --frozen-reference runs/trace-frozen/results.json --eval-batch 64 --micro-batch 8 \
-  --activation-checkpointing
-python -m looplora.sweep --config-dir queues/trace-order1-seed11 --gpus 0,1,2,3 --wait-free
-~~~
-
-Resume with the same configuration and output directory. The atomic checkpoint stores the completed stage, adapter state and all preceding metrics. `worker.log` records task-level progress and `results.json` records evaluation sizes, scores, paired-depth comparisons and resource usage. Use the current protocol's split and depth settings when comparing runs. Main results at primary depths use the full test splits. Adjusted comparisons at secondary depths use the matching panel evaluated at training depth.
-
-Generate a paired report from completed run directories with `python -m looplora.report --scope main --expected-seed 11 'runs/trace-order1-seed11/*'`. Run checks with `python -m pytest -q`. See [docs/experiments.md](docs/experiments.md) for dated experiment records.
+训练入口为 `looplora.run`，训练后的分阶段生成和汇总由 `looplora.deferred` 负责。`looplora.spectral`、`looplora.spectral_fisher` 和 `looplora.sd_lora` 分别实现谱分段、联合历史约束和 SD-LoRA。`looplora.reproduce` 读取正式配置和证据索引并编排复现。

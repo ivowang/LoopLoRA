@@ -1,30 +1,47 @@
 import torch
 
 from looplora.backends import load_backend
-from looplora.training import AdapterBank, METHODS, calibrate, encode_pair, train_stage
+from looplora.spectral_fisher import calibrate_spectral
+from looplora.training import AdapterBank, METHODS, encode_pair, train_stage
 
 
-def test_stage_updates_bank_and_stores_finite_fisher():
+def test_registered_methods_are_the_trace_comparison_and_frozen_reference():
+    assert set(METHODS) == {"looplora_spectral", "sd_lora", "frozen"}
+
+
+def test_joint_spectral_stage_calibrates_and_protects_its_frozen_history():
+    torch.manual_seed(3)
     backend = load_backend("toy", "cpu", torch.float32)
-    bank = AdapterBank(backend, METHODS["looplora"], train_depth=2, half_life=2)
-    records = [{"id": "a", "prompt": "a=", "target": "0"},
-               {"id": "b", "prompt": "b=", "target": "1"}]
-    examples = [encode_pair(backend.tokenizer, x, 16) for x in records]
-    bank.start_task(2)
-    info = train_stage(bank, examples, device="cpu", depth=2, seed=3, micro_batch=2,
-                       effective_batch=2, epochs=2, learning_rate=0.005, strength=0, stage=1)
-    assert info["updates"] == 2 and info["tokens"] == 8
+    bank = AdapterBank(backend, METHODS["looplora_spectral"], train_depth=4, half_life=2)
+    records = [{"prompt": "a=", "target": "0"}, {"prompt": "b=", "target": "1"}]
+    examples = [encode_pair(backend.tokenizer, row, 16) for row in records]
+    settings = dict(device="cpu", depth=4, micro_batch=1, effective_batch=1, epochs=2,
+                    learning_rate=0.005, strength=0.1)
+    bank.start_task(4)
+    first = train_stage(bank, examples, seed=3, stage=1, **settings)
+    assert first["updates"] == 4 and first["tokens"] == 8
     bank.finish_task()
-    values = calibrate(bank, examples, device="cpu", depth=2, seed=6, micro_batch=2, width=4)
-    assert values["tokens"] == 4
+    calibration = calibrate_spectral(bank, examples, device="cpu", depth=4, seed=6, micro_batch=2,
+                                     width=4, sketch_rank=4)
+    assert calibration["tokens"] == 4
+    assert 0 < calibration["captured_trace_sum"] <= calibration["trace_sum"]
     for part in bank.parts():
-        assert torch.isfinite(part.history).all()
-        assert part.history.trace() > 0
-        assert torch.linalg.eigvalsh(part.history).min() >= -1e-6
-    checkpoint = bank.export()
-    new_backend = load_backend("toy", "cpu", torch.float32)
-    restored = AdapterBank(new_backend, METHODS["looplora"], 2, 2)
-    restored.restore(checkpoint)
-    for old, new in zip(bank.parts(), restored.parts()):
-        torch.testing.assert_close(old.dense_endpoints(), new.dense_endpoints())
-        torch.testing.assert_close(old.history, new.history)
+        history, = part.history
+        assert torch.isfinite(history["basis"]).all()
+        assert torch.isfinite(history["values"]).all()
+        assert history["values"].min() >= 0
+
+    before = bank.export()
+    restored = AdapterBank(load_backend("toy", "cpu", torch.float32), bank.method, 4, 2)
+    restored.restore(before)
+    restored.start_task(4)
+    info = train_stage(restored, examples, seed=4, stage=2, **settings)
+    assert info["mean_weighted_regularizer"] > 0
+    restored.finish_task()
+    for old, new in zip(bank.parts(), restored.parts(), strict=True):
+        for name in ("a", "b", "sigma"):
+            torch.testing.assert_close(getattr(old.branches[0], name), getattr(new.branches[0], name),
+                                       atol=0, rtol=0)
+        assert new.history[0]["trace"] == old.history[0]["trace"]
+        for name in ("basis", "values"):
+            torch.testing.assert_close(new.history[0][name], old.history[0][name], atol=0, rtol=0)

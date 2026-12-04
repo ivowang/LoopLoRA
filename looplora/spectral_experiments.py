@@ -15,10 +15,7 @@ from looplora.run import Config, dataset_hash, read_frozen_reference, signature_
 
 
 DEFAULT_MANIFEST = Path.home() / ".cache/looplora/data/trace-seed11/manifest.json"
-ARCHITECTURE_METHODS = ("spectral_unprotected", "spectral_reverse", "spectral_independent", "static")
 TRACE_METHODS = ("looplora_spectral", "sd_lora")
-DEV_METHODS = (*ARCHITECTURE_METHODS, *TRACE_METHODS, "spectral_diag", "o_lora", "inflora")
-PROTECTED_METHODS = {"looplora_spectral", "spectral_diag"}
 PROVENANCE = "provenance.jsonl"
 
 
@@ -46,15 +43,15 @@ def verified_manifest(path, stage_limit, development):
     return tasks, hashlib.sha256(contents).hexdigest()
 
 
-def method_overrides(values, methods, flag, *, allow_zero=False):
+def method_overrides(values, methods):
     overrides = {}
     for entry in values:
         method, equals, text = entry.partition("=")
         if not equals or method not in methods or method in overrides:
-            raise ValueError(f"{flag} needs one METHOD=VALUE per selected method, got {entry!r}.")
+            raise ValueError(f"--method-learning-rate needs one METHOD=RATE per selected method, got {entry!r}.")
         value = float(text)
-        if not math.isfinite(value) or value < 0 or (not allow_zero and value == 0):
-            raise ValueError(f"Invalid {flag} value for {method}: {text}")
+        if not math.isfinite(value) or value <= 0:
+            raise ValueError(f"Invalid learning rate for {method}: {text}")
         overrides[method] = value
     return overrides
 
@@ -75,30 +72,24 @@ def make_configs(args, tasks, manifest_sha):
     reference_key = hashlib.sha256(config_bytes({"evaluation": evaluation, "tasks": tasks})).hexdigest()[:12]
     frozen_dir = args.runs / f"spectral-{protocol}-frozen-{reference_key}"
     if frozen:
-        if (args.frozen_reference or args.methods or args.method_learning_rate
-                or args.baseline_strength or args.initial_stage_checkpoint):
+        if args.frozen_reference or args.methods or args.method_learning_rate:
             raise ValueError("Prepare a frozen reference without method overrides or an external reference.")
         return [replace(base, run_dir=str(frozen_dir))], evaluation
 
-    allowed = DEV_METHODS if development else TRACE_METHODS
     methods = args.methods or TRACE_METHODS
-    if len(set(methods)) != len(methods) or not set(methods).issubset(allowed):
-        raise ValueError(f"Choose distinct methods for {args.group} from {', '.join(allowed)}.")
+    if len(set(methods)) != len(methods) or not set(methods).issubset(TRACE_METHODS):
+        raise ValueError(f"Choose distinct methods from {', '.join(TRACE_METHODS)}.")
     if not development and (len(args.learning_rate) != 1 or len(args.relative_strength) != 1):
         raise ValueError("TRACE test evaluation requires one selected learning rate and strength per method.")
-    if args.initial_stage_checkpoint and (not development or not set(methods).issubset(PROTECTED_METHODS)):
-        raise ValueError("A shared stage-one checkpoint is for the protected development arms.")
     if args.defer_evaluation and (development or args.frozen_reference is None):
-        raise ValueError("Deferred TRACE evaluation requires an existing explicit frozen reference.")
-    learning_rates = method_overrides(args.method_learning_rate, methods, "--method-learning-rate")
-    baseline_strengths = method_overrides(args.baseline_strength, set(methods) & {"o_lora"}, "--baseline-strength",
-                                          allow_zero=True)
+        raise ValueError("Deferred TRACE evaluation requires an explicit frozen reference.")
+    learning_rates = method_overrides(args.method_learning_rate, methods)
     if args.inline_reference and (not development or args.frozen_reference):
         raise ValueError("Inline reference is for development runs without an external reference.")
-    reference = None if args.inline_reference else args.frozen_reference or frozen_dir / "results.json"
+    reference = args.frozen_reference
     scores = read_frozen_reference(reference, evaluation) if reference else None
-    if args.defer_evaluation and scores is None:
-        raise ValueError("Publish the evaluation-matched frozen result before deferred TRACE training.")
+    if reference is not None and scores is None:
+        raise ValueError(f"Missing frozen reference {reference}.")
     if scores is not None and any(set(tasks).difference(scores.get(str(depth), {})) for depth in base.depths):
         raise ValueError("Frozen reference does not cover every requested task and depth.")
     common = replace(
@@ -110,19 +101,15 @@ def make_configs(args, tasks, manifest_sha):
         spectral_sigma_lr_scale=args.spectral_sigma_lr_scale, spectral_warmup=args.spectral_warmup,
         spectral_ramp=args.spectral_ramp, spectral_history_rank=args.spectral_history_rank,
         microbatch_tokens=args.microbatch_tokens,
-        initial_stage_checkpoint=str(args.initial_stage_checkpoint) if args.initial_stage_checkpoint else None,
         deferred_evaluation=args.defer_evaluation,
     )
     configs = []
     for method in methods:
         rates = (learning_rates[method],) if method in learning_rates else tuple(dict.fromkeys(args.learning_rate))
-        if method in PROTECTED_METHODS:
-            strengths = tuple(dict.fromkeys(args.relative_strength))
-        else:
-            strengths = (baseline_strengths.get(method, 0.5 if method == "o_lora" else 0.0),)
+        spectral = method == "looplora_spectral"
+        strengths = tuple(dict.fromkeys(args.relative_strength)) if spectral else (0.0,)
         for rate in rates:
             for strength in strengths:
-                spectral = method.startswith("spectral_") or method in PROTECTED_METHODS
                 config = replace(common, method=method, learning_rate=rate, strength=strength,
                                  continuation="zero" if spectral else "last",
                                  sd_amplitude_lr=args.sd_amplitude_lr if method == "sd_lora" else 0.)
@@ -180,9 +167,8 @@ def main(argv=None):
     parser.add_argument("--methods", nargs="+")
     parser.add_argument("--learning-rate", type=float, nargs="+", default=[1e-4])
     parser.add_argument("--relative-strength", "--strength", type=float, nargs="+", default=[1.0],
-                        help="Fisher penalty multipliers for the joint and diagonal spectral methods.")
+                        help="Fisher penalty multipliers for spectral LoopLoRA.")
     parser.add_argument("--method-learning-rate", metavar="METHOD=RATE", action="append", default=[])
-    parser.add_argument("--baseline-strength", metavar="o_lora=VALUE", action="append", default=[])
     parser.add_argument("--frozen-reference", type=Path, help="Override the evaluation-matched frozen results path.")
     parser.add_argument("--inline-reference", action="store_true", help="Evaluate stage zero in each dev run.")
     parser.add_argument("--selected-from", type=Path, nargs="+", default=[], help="Record files used for dev selection.")
@@ -207,7 +193,6 @@ def main(argv=None):
     parser.add_argument("--spectral-warmup", type=float, default=0.10)
     parser.add_argument("--spectral-ramp", type=float, default=0.10)
     parser.add_argument("--spectral-history-rank", type=int, default=24)
-    parser.add_argument("--initial-stage-checkpoint", type=Path)
     parser.add_argument("--activation-checkpointing", action=argparse.BooleanOptionalAction, default=True)
     args = parser.parse_args(argv)
 
@@ -228,9 +213,6 @@ def main(argv=None):
         args.runs = args.runs.resolve()
         if args.frozen_reference:
             args.frozen_reference = args.frozen_reference.resolve()
-        if args.initial_stage_checkpoint:
-            args.initial_stage_checkpoint = args.initial_stage_checkpoint.resolve()
-            args.selected_from.append(args.initial_stage_checkpoint)
         tasks, manifest_sha = verified_manifest(args.manifest, args.stage_limit, args.group.startswith("dev"))
         configs, evaluation = make_configs(args, tasks, manifest_sha)
         selected_from = [{"path": str(path.resolve()), "sha256": dataset_hash(path)} for path in args.selected_from]

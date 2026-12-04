@@ -9,7 +9,7 @@ from looplora.metrics import summarize_run
 def _manifest(path, suite="trace"):
     path.write_text(json.dumps({
         "suite": suite,
-        "profile": "development" if suite == "pilot" else "benchmark",
+        "profile": "benchmark",
         "orders": {"order1": ["first", "second"], "order2": ["second", "first"]},
         "tasks": {task: {"splits": {"test": {"count": 5}}} for task in ("first", "second")},
     }))
@@ -59,11 +59,11 @@ def test_report_pairs_only_matching_seeds_and_reports_missing_pairs(tmp_path):
     from looplora.report import build_report
 
     manifest = _manifest(tmp_path / "manifest.json")
-    _result(tmp_path, manifest, "looplora", 11, 0.53)
-    _result(tmp_path, manifest, "looplora", 22, 0.75)
-    _result(tmp_path, manifest, "static_fisher", 11, 0.43)
-    _result(tmp_path, manifest, "static_fisher", 22, 0.55)
-    _result(tmp_path, manifest, "static_fisher", 33, 0.50)
+    _result(tmp_path, manifest, "looplora_spectral", 11, 0.53)
+    _result(tmp_path, manifest, "looplora_spectral", 22, 0.75)
+    _result(tmp_path, manifest, "sd_lora", 11, 0.43)
+    _result(tmp_path, manifest, "sd_lora", 22, 0.55)
+    _result(tmp_path, manifest, "sd_lora", 33, 0.50)
     _result(tmp_path, manifest, "frozen", 77, None)
     missing = tmp_path / "looplora-44"
     missing.mkdir()
@@ -76,11 +76,11 @@ def test_report_pairs_only_matching_seeds_and_reports_missing_pairs(tmp_path):
     assert [(group["depth"], group["evaluation_set"]) for group in groups] == [(2, "panel"), (4, "primary")]
     primary = groups[1]
     assert primary["frozen_average"] == 0.25
-    assert primary["methods"]["looplora"]["mean"]["average"] == pytest.approx(0.64)
-    assert list(primary["methods"]["static_fisher"]["by_seed"]) == ["11", "22", "33"]
+    assert primary["methods"]["looplora_spectral"]["mean"]["average"] == pytest.approx(0.64)
+    assert list(primary["methods"]["sd_lora"]["by_seed"]) == ["11", "22", "33"]
     comparison = primary["comparisons"][0]
     assert comparison["paired_seeds"] == [11, 22]
-    assert comparison["missing_by_method"] == {"looplora": [33, 44], "static_fisher": [44]}
+    assert comparison["missing_by_method"] == {"looplora_spectral": [33, 44], "sd_lora": [44]}
     assert comparison["delta"]["average"]["mean"] == pytest.approx(0.15)
     assert comparison["delta"]["average"]["interval_95"] == pytest.approx([-0.48531, 0.78531], abs=1e-4)
 
@@ -89,7 +89,7 @@ def test_single_pair_has_a_difference_without_an_interval(tmp_path):
     from looplora.report import build_report
 
     manifest = _manifest(tmp_path / "manifest.json")
-    paths = [_result(tmp_path, manifest, "looplora", 11, 0.75), _result(tmp_path, manifest, "uniform", 11, 0.40)]
+    paths = [_result(tmp_path, manifest, "looplora_spectral", 11, 0.75), _result(tmp_path, manifest, "sd_lora", 11, 0.40)]
     comparison = build_report(paths, scope="main")["groups"][0]["comparisons"][0]
     assert comparison["paired_seeds"] == [11]
     assert comparison["delta"]["average"]["mean"] == pytest.approx(0.35)
@@ -102,8 +102,8 @@ def test_report_rejects_mixed_protocols_within_comparable_runs(tmp_path, setting
 
     manifest = _manifest(tmp_path / "manifest.json")
     paths = [
-        _result(tmp_path, manifest, "looplora", 11, 0.60),
-        _result(tmp_path, manifest, "static_fisher", 11, 0.40, **{setting: value}),
+        _result(tmp_path, manifest, "looplora_spectral", 11, 0.60),
+        _result(tmp_path, manifest, "sd_lora", 11, 0.40, **{setting: value}),
     ]
     with pytest.raises(ValueError, match="protocol"):
         build_report(paths, scope="main")
@@ -113,7 +113,7 @@ def test_report_rejects_changed_frozen_evaluation_even_with_same_signature(tmp_p
     from looplora.report import build_report
 
     manifest = _manifest(tmp_path / "manifest.json")
-    paths = [_result(tmp_path, manifest, "looplora", 11, 0.60), _result(tmp_path, manifest, "static_fisher", 11, 0.40)]
+    paths = [_result(tmp_path, manifest, "looplora_spectral", 11, 0.60), _result(tmp_path, manifest, "sd_lora", 11, 0.40)]
     second = json.loads(paths[1].read_text())
     second["scores"]["0"]["4"]["first"]["score"] = 0.30
     paths[1].write_text(json.dumps(second))
@@ -125,7 +125,7 @@ def test_report_never_labels_capped_evaluation_as_main(tmp_path):
     from looplora.report import build_report
 
     manifest = _manifest(tmp_path / "manifest.json")
-    result = _result(tmp_path, manifest, "looplora", 11, 0.60, eval_cap=12)
+    result = _result(tmp_path, manifest, "looplora_spectral", 11, 0.60, eval_cap=12)
     with pytest.raises(ValueError, match="uncapped test"):
         build_report([result], scope="main")
     assert build_report([result], scope="smoke")["scope"] == "smoke"
@@ -134,18 +134,18 @@ def test_report_never_labels_capped_evaluation_as_main(tmp_path):
 def test_cli_writes_markdown_and_json_without_combining_order_groups(tmp_path):
     from looplora.report import main
 
-    manifest = _manifest(tmp_path / "manifest.json", suite="pilot")
-    first = _result(tmp_path, manifest, "looplora", 11, 0.60, eval_split="dev")
-    second = _result(tmp_path, manifest, "uniform", 11, 0.40, eval_split="dev", order="order2")
+    manifest = _manifest(tmp_path / "manifest.json", suite="trace")
+    first = _result(tmp_path, manifest, "looplora_spectral", 11, 0.60, eval_split="dev")
+    second = _result(tmp_path, manifest, "sd_lora", 11, 0.40, eval_split="dev", order="order2")
     markdown = tmp_path / "report.md"
     machine = tmp_path / "report.json"
     assert main([
-        "--scope", "pilot", "--title", "Development results", "--output", str(markdown),
-        "--json-output", str(machine), "--compare", "looplora:uniform", str(first.parent), str(second),
+        "--scope", "dev", "--title", "Development results", "--output", str(markdown),
+        "--json-output", str(machine), "--compare", "looplora_spectral:sd_lora", str(first.parent), str(second),
     ]) == 0
     text = markdown.read_text()
     assert text.startswith("# Development results\n")
-    assert "Pilot" in text and "Missing" in text and "95%" in text
+    assert "TRACE development" in text and "Missing" in text and "95%" in text
     rows = json.loads(machine.read_text())["groups"]
     assert {(row["order"], tuple(row["task_order"])) for row in rows} == {
         ("order1", ("first", "second")), ("order2", ("second", "first")),
@@ -157,8 +157,8 @@ def test_different_files_for_same_arm_and_seed_are_ambiguous(tmp_path):
     from looplora.report import build_report
 
     manifest = _manifest(tmp_path / "manifest.json")
-    paths = [_result(tmp_path, manifest, "looplora", 11, 0.60),
-             _result(tmp_path, manifest, "looplora", 11, 0.55, name="alternate")]
+    paths = [_result(tmp_path, manifest, "looplora_spectral", 11, 0.60),
+             _result(tmp_path, manifest, "looplora_spectral", 11, 0.55, name="alternate")]
     with pytest.raises(ValueError, match="[Dd]uplicate"):
         build_report(paths, scope="main")
 
@@ -167,7 +167,7 @@ def test_report_checks_frozen_panel_values(tmp_path):
     from looplora.report import build_report
 
     manifest = _manifest(tmp_path / "manifest.json")
-    paths = [_result(tmp_path, manifest, "looplora", 11, 0.60), _result(tmp_path, manifest, "uniform", 11, 0.40)]
+    paths = [_result(tmp_path, manifest, "looplora_spectral", 11, 0.60), _result(tmp_path, manifest, "sd_lora", 11, 0.40)]
     second = json.loads(paths[1].read_text())
     second["scores"]["0"]["4"]["first"]["panel"]["score"] = 0.30
     paths[1].write_text(json.dumps(second))
@@ -182,7 +182,7 @@ def test_report_matches_primary_counts_to_the_held_out_manifest(tmp_path):
     metadata = json.loads(manifest.read_text())
     metadata["tasks"]["first"]["splits"]["test"]["count"] = 6
     manifest.write_text(json.dumps(metadata))
-    result = _result(tmp_path, manifest, "looplora", 11, 0.60)
+    result = _result(tmp_path, manifest, "looplora_spectral", 11, 0.60)
     with pytest.raises(ValueError, match="Primary.*count"):
         build_report([result], scope="main")
 
@@ -191,10 +191,10 @@ def test_expected_seeds_add_missing_pairs_without_dropping_completed_pairs(tmp_p
     from looplora.report import build_report
 
     manifest = _manifest(tmp_path / "manifest.json")
-    runs = [_result(tmp_path, manifest, "looplora", 11, 0.60), _result(tmp_path, manifest, "uniform", 11, 0.40)]
+    runs = [_result(tmp_path, manifest, "looplora_spectral", 11, 0.60), _result(tmp_path, manifest, "sd_lora", 11, 0.40)]
     comparison = build_report(runs, scope="main", expected_seeds=(22,))["groups"][0]["comparisons"][0]
     assert comparison["paired_seeds"] == [11]
-    assert comparison["missing_by_method"] == {"looplora": [22], "uniform": [22]}
+    assert comparison["missing_by_method"] == {"looplora_spectral": [22], "sd_lora": [22]}
 
 
 def test_default_comparisons_do_not_treat_other_orders_arms_as_missing(tmp_path):
@@ -202,9 +202,9 @@ def test_default_comparisons_do_not_treat_other_orders_arms_as_missing(tmp_path)
 
     manifest = _manifest(tmp_path / "manifest.json")
     paths = [
-        _result(tmp_path, manifest, "looplora", 11, 0.60),
-        _result(tmp_path, manifest, "uniform", 11, 0.40),
-        _result(tmp_path, manifest, "looplora", 11, 0.65, order="order2", name="looplora-order2"),
+        _result(tmp_path, manifest, "looplora_spectral", 11, 0.60),
+        _result(tmp_path, manifest, "sd_lora", 11, 0.40),
+        _result(tmp_path, manifest, "looplora_spectral", 11, 0.65, order="order2", name="looplora-order2"),
     ]
     groups = build_report(paths, scope="main")["groups"]
     assert all(group["comparisons"] == [] for group in groups if group["order"] == "order2")

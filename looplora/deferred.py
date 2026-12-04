@@ -6,19 +6,26 @@ import hashlib
 from importlib.metadata import PackageNotFoundError, distribution
 import json
 import math
-import os
 from pathlib import Path
 import time
 
 import torch
 
-from looplora.backends import MODEL_REVISIONS, load_backend
+from looplora.backends import load_backend, ouro_snapshot
 from looplora.metrics import summarize_run
 from looplora.run import (
     Config, configuration_settings, dataset_hash, eval_plan, evaluate, evaluation_records, event,
     panel_indices, read_frozen_reference, signature_for_evaluation, source_hash, write_json,
 )
 from looplora.training import AdapterBank, METHODS
+
+
+RELOCATABLE_PATHS = ("manifest", "run_dir", "cache_dir", "frozen_reference")
+
+
+def matching_settings(left, right):
+    return ({key: value for key, value in left.items() if key not in RELOCATABLE_PATHS}
+            == {key: value for key, value in right.items() if key not in RELOCATABLE_PATHS})
 
 
 def _read_json(path):
@@ -58,12 +65,7 @@ def _distribution_identity(name):
 def _snapshot_implementation(config):
     if config.model == "toy":
         return None
-    from huggingface_hub.constants import HF_HUB_CACHE
-
-    repo, revision = MODEL_REVISIONS[config.model]
-    local_path = os.environ.get(f"LOOPLORA_{config.model.upper()}_SNAPSHOT")
-    cache = Path(config.cache_dir or HF_HUB_CACHE)
-    snapshot = Path(local_path) if local_path else cache / ("models--" + repo.replace("/", "--")) / "snapshots" / revision
+    snapshot = ouro_snapshot(config.cache_dir)
     if not (snapshot / "config.json").is_file():
         raise FileNotFoundError(f"Cannot identify the model implementation in {snapshot}.")
     suffixes = {".py", ".json", ".txt", ".model", ".tiktoken", ".jinja"}
@@ -110,17 +112,36 @@ class _Run:
                     raise ValueError(f"Split file differs from its manifest: {path}.")
         self.settings = json.loads(json.dumps(configuration_settings(config)))
         self.protocol = signature_for_evaluation(config, dataset_hash(self.manifest))
+        replay_path = self.root / "replay.json"
+        self.replay = _read_json(replay_path) if replay_path.is_file() else None
+        if self.replay is not None:
+            if not matching_settings(self.replay["config"], self.settings):
+                raise ValueError(f"Archived configuration differs from the replay configuration in {replay_path}.")
+            expected = {str(stage): f"stage-{stage}.pt" for stage in range(1, len(self.order) + 1)}
+            actual = {stage: item["file"] for stage, item in self.replay["stages"].items()}
+            if actual != expected:
+                raise ValueError(f"Invalid archived stage inventory in {replay_path}.")
         self.evaluator = _evaluator_identity(config)
         self.plans = {i: eval_plan(config, self.order, i) for i in range(len(self.order) + 1)}
         self.sample_identities = {}
 
-    def check_protocol(self, metadata, location):
-        if (not isinstance(metadata, dict) or metadata.get("config") != self.settings
+    def check_protocol(self, metadata, location, *, checkpoint=False):
+        settings = self.replay["config"] if checkpoint and self.replay else self.settings
+        if (not isinstance(metadata, dict) or metadata.get("config") != settings
                 or metadata.get("evaluation") != self.protocol):
             raise ValueError(f"Incompatible configuration or evaluation protocol in {location}.")
 
     def checkpoint(self, stage):
+        if self.replay is not None:
+            return Path(self.replay["directory"]) / self.replay["stages"][str(stage)]["file"]
         return self.root / f"stage-{stage}.pt"
+
+    def checkpoint_hash(self, stage):
+        path = self.checkpoint(stage)
+        digest = dataset_hash(path)
+        if self.replay is not None and digest != self.replay["stages"][str(stage)]["sha256"]:
+            raise ValueError(f"SHA-256 mismatch for archived checkpoint {path}.")
+        return digest
 
     def journal(self, stage, depth):
         return self.root / f"evaluation-{stage}-depth-{depth}.json"
@@ -201,14 +222,14 @@ def evaluate_depth(config: Config, depth: int, *, first_stage: int = 1,
             except BlockingIOError as error:
                 raise RuntimeError(f"Another evaluator owns stage {stage}, depth {depth} of {run.root}.") from error
             checkpoint_path = _wait_for_stage(run, stage, depth, poll_seconds)
-            metadata = run.shard_metadata(stage, depth, dataset_hash(checkpoint_path))
+            metadata = run.shard_metadata(stage, depth, run.checkpoint_hash(stage))
             tasks = run.plans[stage][depth]
             if journal.is_file():
                 entries = run.read_shard(stage, depth, metadata, complete=False)
                 if len(entries) == len(tasks):
                     continue
             checkpoint = torch.load(checkpoint_path, map_location="cpu", weights_only=True)
-            run.check_protocol(checkpoint, checkpoint_path)
+            run.check_protocol(checkpoint, checkpoint_path, checkpoint=True)
             if checkpoint.get("done") != stage or "bank" not in checkpoint:
                 raise ValueError(f"Expected a complete stage {stage} checkpoint in {checkpoint_path}.")
             if bank is None:
@@ -254,7 +275,7 @@ def finalize(config: Config) -> dict:
     for depth in config.depths:
         run.validate_scores(frozen[str(depth)], 0, depth, "frozen stage zero", complete=True)
     for stage in range(1, last_stage + 1):
-        snapshot_sha = dataset_hash(run.checkpoint(stage))
+        snapshot_sha = run.checkpoint_hash(stage)
         scores[str(stage)] = {
             str(depth): run.read_shard(stage, depth, run.shard_metadata(stage, depth, snapshot_sha), complete=True)
             for depth in config.depths

@@ -1,0 +1,356 @@
+{
+  "meta": {
+    "config": {
+      "activation_checkpointing": true,
+      "auxiliary_depth_weight": 0.2,
+      "cache_dir": "/root/.cache/looplora/hf/hub",
+      "calibration_batch": 4,
+      "calibration_cap": 128,
+      "continuation": "last",
+      "depths": [
+        2,
+        4
+      ],
+      "device": "cuda",
+      "dtype": "bfloat16",
+      "effective_batch": 16,
+      "epochs": 3,
+      "eval_batch": 64,
+      "eval_cache_gib": 12.0,
+      "eval_cap": 512,
+      "eval_seed": 3417,
+      "eval_split": "dev",
+      "exclude_test_prompt_duplicates": true,
+      "frozen_reference": null,
+      "half_life": 2.0,
+      "keep_stages": true,
+      "learning_rate": 0.0001,
+      "manifest": "/root/.cache/looplora/data/trace-seed11/manifest.json",
+      "max_length": 2048,
+      "max_new_tokens": 0,
+      "method": "sd_lora",
+      "micro_batch": 16,
+      "microbatch_tokens": 8192,
+      "model": "ouro",
+      "order": "order1",
+      "panel_all_stages": false,
+      "panel_cap": 256,
+      "primary_depths": [
+        2,
+        4
+      ],
+      "probe_width": 8,
+      "rank": 8,
+      "run_dir": "/data0/ziyi/looplora/spectral-20261203/dev/spectral-dev-sd_lora-f310e308458c",
+      "sd_amplitude_lr": 0.008,
+      "seed": 11,
+      "stage_limit": 2,
+      "strength": 0.0,
+      "survival": 0.5,
+      "toy_checkpoint": null,
+      "train_cap": 1000,
+      "train_depth": 4
+    },
+    "cuda_visible_devices": "2",
+    "evaluation": {
+      "depths": [
+        2,
+        4
+      ],
+      "dtype": "bfloat16",
+      "eval_batch": 64,
+      "eval_cache_gib": 12.0,
+      "eval_cap": 512,
+      "eval_seed": 3417,
+      "eval_split": "dev",
+      "exclude_test_prompt_duplicates": true,
+      "manifest_sha256": "dc7b6f9002898510a68ff990957d3cc79d914a3667448c23b205813102be0531",
+      "max_length": 2048,
+      "max_new_tokens": 0,
+      "model": "ouro",
+      "model_revision": [
+        "ByteDance/Ouro-1.4B",
+        "574fa66cb8bf5abdc979642d01cf2b79b16bfab1"
+      ],
+      "panel_cap": 256,
+      "primary_depths": [
+        2,
+        4
+      ],
+      "stage_limit": 2
+    },
+    "git": "19edf1bf1fe64fbbc1270f8bb07bd3238bf3e283",
+    "method_recipe": "paper-form Frobenius-normalized directions",
+    "order": [
+      "C-STANCE",
+      "FOMC"
+    ],
+    "source_sha256": "7803941b6c8bb09d64b156619aca9f8dc8c2d5d4df9f619c60b2147a3c7ebccd",
+    "torch": "2.10.0+cu128",
+    "train_model_revision": [
+      "ByteDance/Ouro-1.4B",
+      "574fa66cb8bf5abdc979642d01cf2b79b16bfab1"
+    ]
+  },
+  "scores": {
+    "0": {
+      "2": {
+        "C-STANCE": {
+          "count": 512,
+          "ids_sha256": "a097bbedd744890f6cef6ced66f254f84d220cc8ceeb24ba8ec767df2a017285",
+          "panel": {
+            "count": 256,
+            "ids_sha256": "1d1c3997e26bb0729a9b1b8d168682a00478725ce3cb7441a3b2c7748c5d6d57",
+            "score": 0.0
+          },
+          "score": 0.0,
+          "seconds": 12.86868480220437
+        },
+        "FOMC": {
+          "count": 256,
+          "ids_sha256": "d4e5ad0924add7a64df27c9cd813eb460f7e7509584f1ba0778b3dd322aabdd8",
+          "score": 0.0,
+          "seconds": 3.78957162424922
+        }
+      },
+      "4": {
+        "C-STANCE": {
+          "count": 512,
+          "ids_sha256": "a097bbedd744890f6cef6ced66f254f84d220cc8ceeb24ba8ec767df2a017285",
+          "panel": {
+            "count": 256,
+            "ids_sha256": "1d1c3997e26bb0729a9b1b8d168682a00478725ce3cb7441a3b2c7748c5d6d57",
+            "score": 0.0
+          },
+          "score": 0.0,
+          "seconds": 26.48866657912731
+        },
+        "FOMC": {
+          "count": 256,
+          "ids_sha256": "d4e5ad0924add7a64df27c9cd813eb460f7e7509584f1ba0778b3dd322aabdd8",
+          "score": 0.0,
+          "seconds": 7.443115476518869
+        }
+      }
+    },
+    "1": {
+      "2": {
+        "C-STANCE": {
+          "count": 512,
+          "ids_sha256": "a097bbedd744890f6cef6ced66f254f84d220cc8ceeb24ba8ec767df2a017285",
+          "panel": {
+            "count": 256,
+            "ids_sha256": "1d1c3997e26bb0729a9b1b8d168682a00478725ce3cb7441a3b2c7748c5d6d57",
+            "score": 0.38671875
+          },
+          "score": 0.37890625,
+          "seconds": 7.467064522206783
+        },
+        "FOMC": {
+          "count": 256,
+          "ids_sha256": "d4e5ad0924add7a64df27c9cd813eb460f7e7509584f1ba0778b3dd322aabdd8",
+          "score": 0.0,
+          "seconds": 3.8603007532656193
+        }
+      },
+      "4": {
+        "C-STANCE": {
+          "count": 512,
+          "ids_sha256": "a097bbedd744890f6cef6ced66f254f84d220cc8ceeb24ba8ec767df2a017285",
+          "panel": {
+            "count": 256,
+            "ids_sha256": "1d1c3997e26bb0729a9b1b8d168682a00478725ce3cb7441a3b2c7748c5d6d57",
+            "score": 0.41796875
+          },
+          "score": 0.421875,
+          "seconds": 14.745083972811699
+        },
+        "FOMC": {
+          "count": 256,
+          "ids_sha256": "d4e5ad0924add7a64df27c9cd813eb460f7e7509584f1ba0778b3dd322aabdd8",
+          "score": 0.0,
+          "seconds": 2.6867364309728146
+        }
+      }
+    },
+    "2": {
+      "2": {
+        "C-STANCE": {
+          "count": 512,
+          "ids_sha256": "a097bbedd744890f6cef6ced66f254f84d220cc8ceeb24ba8ec767df2a017285",
+          "panel": {
+            "count": 256,
+            "ids_sha256": "1d1c3997e26bb0729a9b1b8d168682a00478725ce3cb7441a3b2c7748c5d6d57",
+            "score": 0.33984375
+          },
+          "score": 0.345703125,
+          "seconds": 7.519746456295252
+        },
+        "FOMC": {
+          "count": 256,
+          "ids_sha256": "d4e5ad0924add7a64df27c9cd813eb460f7e7509584f1ba0778b3dd322aabdd8",
+          "score": 0.46484375,
+          "seconds": 1.7432341203093529
+        }
+      },
+      "4": {
+        "C-STANCE": {
+          "count": 512,
+          "ids_sha256": "a097bbedd744890f6cef6ced66f254f84d220cc8ceeb24ba8ec767df2a017285",
+          "panel": {
+            "count": 256,
+            "ids_sha256": "1d1c3997e26bb0729a9b1b8d168682a00478725ce3cb7441a3b2c7748c5d6d57",
+            "score": 0.40625
+          },
+          "score": 0.408203125,
+          "seconds": 14.718534246087074
+        },
+        "FOMC": {
+          "count": 256,
+          "ids_sha256": "d4e5ad0924add7a64df27c9cd813eb460f7e7509584f1ba0778b3dd322aabdd8",
+          "score": 0.58984375,
+          "seconds": 2.6652917936444283
+        }
+      }
+    }
+  },
+  "steps": {
+    "1": {
+      "adapter_state_tensor_bytes": 6292416,
+      "auxiliary_loss": 1.896877486069997,
+      "clip_fraction": 0.32275132275132273,
+      "epochs": [
+        {
+          "auxiliary_loss": 4.404504878997803,
+          "epoch": 1,
+          "loss": 3.2595157375335693,
+          "target_tokens": 2000
+        },
+        {
+          "auxiliary_loss": 0.7215319395065307,
+          "epoch": 2,
+          "loss": 0.5525894083976746,
+          "target_tokens": 2000
+        },
+        {
+          "auxiliary_loss": 0.564595639705658,
+          "epoch": 3,
+          "loss": 0.519927921295166,
+          "target_tokens": 2000
+        }
+      ],
+      "loss": 1.4440110224088034,
+      "mean_weighted_regularizer": 0.0,
+      "padded_tokens": 841048,
+      "peak_bytes": 7160955392,
+      "relative_transient_norm": null,
+      "sd_lora": {
+        "amplitude_learning_rate": 0.008,
+        "amplitudes": [
+          0.7191458940505981
+        ]
+      },
+      "seconds": 306.0302426852286,
+      "task": "C-STANCE",
+      "tokens": 6000,
+      "trainable_parameters": 1572865,
+      "updates": 189
+    },
+    "2": {
+      "adapter_state_tensor_bytes": 12584064,
+      "auxiliary_loss": 0.9818590857187907,
+      "clip_fraction": 0.2698412698412698,
+      "epochs": [
+        {
+          "auxiliary_loss": 1.8681141567230224,
+          "epoch": 1,
+          "loss": 1.3924439873695373,
+          "target_tokens": 2000
+        },
+        {
+          "auxiliary_loss": 0.5537062079906464,
+          "epoch": 2,
+          "loss": 0.5066929912567139,
+          "target_tokens": 2000
+        },
+        {
+          "auxiliary_loss": 0.5237568924427033,
+          "epoch": 3,
+          "loss": 0.4579847790002823,
+          "target_tokens": 2000
+        }
+      ],
+      "loss": 0.7857072525421779,
+      "mean_weighted_regularizer": 0.0,
+      "padded_tokens": 259344,
+      "peak_bytes": 5026578432,
+      "relative_transient_norm": null,
+      "sd_lora": {
+        "amplitude_learning_rate": 0.008,
+        "amplitudes": [
+          1.0900074243545532,
+          0.6598443388938904
+        ]
+      },
+      "seconds": 220.131534807384,
+      "task": "FOMC",
+      "tokens": 6000,
+      "trainable_parameters": 1572866,
+      "updates": 189
+    }
+  },
+  "summary": {
+    "2": {
+      "acquisition": 0.421875,
+      "average": 0.4052734375,
+      "bwt": -0.033203125,
+      "bwt_shift": -0.01953125,
+      "depth_comparison": "primary",
+      "depth_gain": -0.09375,
+      "forgetting": 0.033203125,
+      "forward_transfer": 0.0,
+      "frozen_average": 0.0,
+      "immediate": 0.421875,
+      "per_task": {
+        "C-STANCE": {
+          "acquired": 0.37890625,
+          "before": 0.0,
+          "final": 0.345703125,
+          "frozen": 0.0
+        },
+        "FOMC": {
+          "acquired": 0.46484375,
+          "before": 0.0,
+          "final": 0.46484375,
+          "frozen": 0.0
+        }
+      }
+    },
+    "4": {
+      "acquisition": 0.505859375,
+      "average": 0.4990234375,
+      "bwt": -0.013671875,
+      "bwt_shift": 0.0,
+      "depth_comparison": "primary",
+      "depth_gain": 0.0,
+      "forgetting": 0.013671875,
+      "forward_transfer": 0.0,
+      "frozen_average": 0.0,
+      "immediate": 0.505859375,
+      "per_task": {
+        "C-STANCE": {
+          "acquired": 0.421875,
+          "before": 0.0,
+          "final": 0.408203125,
+          "frozen": 0.0
+        },
+        "FOMC": {
+          "acquired": 0.58984375,
+          "before": 0.0,
+          "final": 0.58984375,
+          "frozen": 0.0
+        }
+      }
+    }
+  }
+}

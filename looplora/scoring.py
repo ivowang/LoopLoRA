@@ -4,13 +4,7 @@ from collections import Counter
 from difflib import SequenceMatcher
 import re
 from statistics import fmean
-from string import punctuation
 
-PILOT_TASKS = frozenset({"snli", "trec"})
-LONG15_TASKS = frozenset({
-    "mnli", "cb", "wic", "copa", "qqp", "boolq", "rte", "imdb", "yelp", "amazon",
-    "sst2", "dbpedia", "agnews", "multirc", "yahoo",
-})
 TRACE_EXACT_MATCH_TASKS = frozenset({"c-stance", "fomc", "numglue-cm", "numglue-ds"})
 TRACE_METRICS = {
     "scienceqa": "accuracy",
@@ -18,13 +12,12 @@ TRACE_METRICS = {
     "py150": "edit_similarity",
     "20minuten": "sari",
 }
-_PUNCTUATION = str.maketrans("", "", punctuation)
 _CODE_LITERAL = re.compile(r"<(?:STR|NUM|CHAR)_LIT:(.*?)>", re.DOTALL)
 
 
 def task_metric(task: str) -> str:
     name = task.casefold()
-    if name in PILOT_TASKS or name in TRACE_EXACT_MATCH_TASKS or name in LONG15_TASKS:
+    if name in TRACE_EXACT_MATCH_TASKS:
         return "accuracy"
     if name in TRACE_METRICS:
         return TRACE_METRICS[name]
@@ -101,10 +94,6 @@ def _sari(predictions: list[str], records: list[dict]) -> float:
     return fmean(scores)
 
 
-def _olora_normalize(answer: str) -> str:
-    return " ".join(answer.lower().translate(_PUNCTUATION).split())
-
-
 def score_task(task: str, predictions: list[str], records: list[dict]) -> float:
     """Score aligned generated answers against the prepared references."""
     metric = task_metric(task)
@@ -123,12 +112,6 @@ def score_task(task: str, predictions: list[str], records: list[dict]) -> float:
     if name == "scienceqa":
         predictions = [prediction[:1] for prediction in predictions]
         references = [reference[:1] for reference in references]
-    elif name in PILOT_TASKS:
-        predictions = [prediction.strip().casefold() for prediction in predictions]
-        references = [reference.strip().casefold() for reference in references]
-    elif name in LONG15_TASKS:
-        predictions = list(map(_olora_normalize, predictions))
-        references = list(map(_olora_normalize, references))
     return fmean(
         bool(prediction and prediction == reference)
         for prediction, reference in zip(predictions, references, strict=True)

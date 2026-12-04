@@ -5,7 +5,7 @@ import torch
 
 from looplora.backends import load_backend
 from looplora.run import (
-    Config, configuration_settings, dataset_hash, evaluation_records, eval_plan, read_spectral_reference,
+    Config, dataset_hash, evaluation_records, eval_plan,
     run, signature_for_evaluation,
 )
 from looplora.training import AdapterBank, METHODS, encode_pair, microbatches, train_stage
@@ -41,7 +41,7 @@ def test_development_excludes_normalized_test_duplicates(tmp_path):
 def test_spectral_training_finishes_hard_schedule_and_restores():
     torch.manual_seed(8)
     backend = load_backend("toy", "cpu", torch.float32)
-    bank = AdapterBank(backend, METHODS["spectral_unprotected"], 4, 2.0, "zero")
+    bank = AdapterBank(backend, METHODS["looplora_spectral"], 4, 2.0, "zero")
     examples = [encode_pair(backend.tokenizer, {"prompt": "2+2=", "target": "4"}, 32)]
     bank.start_task(8)
     info = train_stage(bank, examples, device="cpu", depth=4, seed=13, micro_batch=1,
@@ -84,26 +84,6 @@ def test_microbatches_bound_padding_and_preserve_examples():
     assert all(len(batch) * max(len(example.ids) for example in batch) <= 32 for batch in batches)
 
 
-def test_spectral_protection_fork_requires_a_compatible_calibrated_stage(tmp_path):
-    source = Config("manifest", "one", "order1", method="looplora_spectral", continuation="zero",
-                    strength=0., stage_limit=2)
-    destination = Config("manifest", "two", "order1", method="spectral_diag", continuation="zero",
-                         strength=10., stage_limit=2, initial_stage_checkpoint=str(tmp_path / "stage.pt"))
-    evaluation = {"protocol": "fixed"}
-    state = {"config": configuration_settings(source), "evaluation": evaluation,
-             "done": 1, "steps": {"1": {"calibration": {"rank": 8}}},
-             "scores": {"1": {str(depth): {} for depth in source.depths}}, "bank": {}}
-    torch.save(state, destination.initial_stage_checkpoint)
-    assert read_spectral_reference(destination, evaluation)["done"] == 1
-    torch.save(state | {"scores": {}}, destination.initial_stage_checkpoint)
-    with pytest.raises(ValueError, match="evaluated"):
-        read_spectral_reference(destination, evaluation)
-    torch.save(state, destination.initial_stage_checkpoint)
-    destination.epochs = 5
-    with pytest.raises(ValueError, match="configuration"):
-        read_spectral_reference(destination, evaluation)
-
-
 def test_sd_lora_updates_shared_amplitude_at_its_own_learning_rate():
     backend = load_backend("toy", "cpu", torch.float32)
     bank = AdapterBank(backend, METHODS["sd_lora"], 4, 2.)
@@ -119,8 +99,8 @@ def test_sd_lora_updates_shared_amplitude_at_its_own_learning_rate():
 
 def test_deferred_training_publishes_stage_archives_before_test_evaluation(tmp_path):
     manifest = tmp_path / "manifest.json"
-    manifest.write_text(json.dumps({"orders": {"order1": ["snli", "trec"]}}))
-    for name in ("snli", "trec"):
+    manifest.write_text(json.dumps({"orders": {"order1": ["C-STANCE", "FOMC"]}}))
+    for name in ("C-STANCE", "FOMC"):
         task = tmp_path / name
         task.mkdir()
         (task / "train.jsonl").write_text(json.dumps({"id": name, "prompt": "x", "target": "yes"}) + "\n")

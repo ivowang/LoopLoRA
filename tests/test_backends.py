@@ -1,25 +1,18 @@
 import torch
 
-from looplora.adapters import AdaptedLinear, Basis
 from looplora.backends import load_backend
-from looplora.training import CausalBatch, encode_pair, pack_examples, target_logits
+from looplora.training import AdapterBank, CausalBatch, METHODS, encode_pair, pack_examples, target_logits
 
 
 def test_toy_backend_unrolls_and_adapter_receives_gradient_at_each_step():
     backend = load_backend("toy", device="cpu", dtype=torch.float32)
-    targets = list(backend.targets())
-    wrappers = []
-    for target in targets:
-        layer = AdaptedLinear(getattr(target.parent, target.attribute), Basis("exponential", 4),
-                              lambda: backend.step, target.slices)
-        setattr(target.parent, target.attribute, layer)
-        layer.start_task(2)
-        wrappers.append(layer)
+    bank = AdapterBank(backend, METHODS["looplora_spectral"], 4, 2.0, "zero")
+    bank.start_task(4)
     ids = torch.tensor([[8, 11, 19, 14]])
     state = backend.hidden(ids, torch.ones_like(ids), depth=4)
     assert backend.calls == [1, 2, 3, 4]
     backend.project(state[:, -1]).square().mean().backward()
-    assert all(wrapper.parts["all"].branches[-1].b.grad.abs().sum() > 0 for wrapper in wrappers)
+    assert all(part.active.b.grad.abs().sum() > 0 for part in bank.parts())
     assert backend.generate(ids, torch.ones_like(ids), 5, 3).shape[0] == 1
 
 

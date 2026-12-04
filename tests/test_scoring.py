@@ -1,19 +1,11 @@
 import pytest
 
 
-@pytest.mark.parametrize("task", ["snli", "trec"])
-def test_pilot_accuracy_uses_a_single_label(task):
-    from looplora.scoring import score_task
-
-    records = [{"target": "HUM"}, {"target": "ENTY"}, {"target": "LOC"}]
-    assert score_task(task, [" hum\n", "ENTY, because…", "HUM"], records) == pytest.approx(1 / 3)
-
-
 def test_scoring_requires_prediction_and_reference_counts_to_match():
     from looplora.scoring import score_task
 
     with pytest.raises(ValueError, match="predictions"):
-        score_task("snli", [], [{"target": "contradiction"}])
+        score_task("C-STANCE", [], [{"target": "contradiction"}])
 
 
 @pytest.mark.parametrize("task, label", [("C-STANCE", "A"), ("FOMC", "B"), ("NumGLUE-cm", "0.55"), ("NumGLUE-ds", "42")])
@@ -50,11 +42,3 @@ def test_20minuten_sari_13a_matches_upstream_with_repeated_ngrams():
 
     records = [{"prompt": "Das Tier war sehr sehr klein.", "target": "Das Tier war sehr klein."}]
     assert score_task("20Minuten", ["Das Tier war klein."], records) == pytest.approx(0.43686868686868685)
-
-
-def test_long15_normalizes_punctuation_and_whitespace_like_olora():
-    from looplora.scoring import score_task
-
-    records = [{"target": "Entertainment & Music"}, {"target": "Health"}, {"target": "Politics & Government"}]
-    predictions = [" Entertainment,  & Music! ", "The Health", ""]
-    assert score_task("yahoo", predictions, records) == pytest.approx(1 / 3)

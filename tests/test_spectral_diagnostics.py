@@ -82,7 +82,7 @@ def test_diagnostics_use_the_same_heldout_rows_and_leave_checkpoint_unchanged(tm
         (task / f"{split}.jsonl").write_text("".join(json.dumps(row) + "\n" for row in rows))
     manifest = tmp_path / "manifest.json"
     manifest.write_text(json.dumps({"orders": {"order1": ["C-STANCE"]}}))
-    config = Config(str(manifest), str(tmp_path), "order1", model="toy", method="spectral_unprotected",
+    config = Config(str(manifest), str(tmp_path), "order1", model="toy", method="looplora_spectral",
                     eval_split="dev", exclude_test_prompt_duplicates=True, device="cpu", dtype="float32",
                     continuation="zero", primary_depths=(2, 4), eval_batch=4, max_length=64, max_new_tokens=1)
     backend = load_backend("toy", "cpu", torch.float32)

@@ -3,7 +3,9 @@ from torch import nn
 from torch.nn import functional as F
 
 from looplora.adapters import Basis
+from looplora.backends import load_backend
 from looplora.sd_lora import SDLoRAAdapter
+from looplora.training import AdapterBank, METHODS
 
 
 def test_shared_zero_amplitude_is_noop_and_receives_both_projections_grads():
@@ -39,7 +41,7 @@ def test_normalized_direction_matches_dense_reference_and_gradients():
     weight = amplitude[0] * direction / direction.norm()
     expected = F.linear(x, weight)
     actual = part(x, 8)
-    torch.testing.assert_close(part.dense_endpoints()[0], weight)
+    torch.testing.assert_close(part.dense_update(), weight)
     torch.testing.assert_close(actual, expected)
 
     params = branch.a, branch.b, amplitude
@@ -68,10 +70,38 @@ def test_finish_fold_and_restore_preserve_direction_and_amplitude():
     part.set_folded(True)
     torch.testing.assert_close(part(x, 8), expected)
     restored = SDLoRAAdapter(4, 3, basis, device="cpu")
-    restored.restore(part.export())
+    payload = part.export()
+    assert payload.keys() == {"branches", "statistics", "calibrations"}
+    assert payload["branches"][0].keys() == {"a", "b", "c"}
+    assert payload["statistics"].keys() == {"history", "moment", "constant", "latest", "own_grams", "own_refs"}
+    assert all(value.dtype == torch.float64 for value in payload["statistics"].values())
+    restored.restore(payload)
     torch.testing.assert_close(restored(x, 4), expected)
 
     restored.start_task(2, amplitude=nn.Parameter(torch.zeros(1)))
     old = restored.branches[0]
     assert not old.a.requires_grad and not old.b.requires_grad and old.c.requires_grad
     torch.testing.assert_close(restored(x, 4), expected)
+
+
+def test_checkpoint_restores_the_shared_task_amplitude_across_projections():
+    bank = AdapterBank(load_backend("toy", "cpu", torch.float32), METHODS["sd_lora"], 2, 2.)
+    bank.start_task(2)
+    first = bank.parts()[0].branches[0].c
+    with torch.no_grad():
+        first.fill_(0.3)
+    assert all(part.branches[0].c is first for part in bank.parts())
+    assert sum(p is first for p in bank.backend.model.parameters()) == 1
+    bank.finish_task()
+
+    restored = AdapterBank(load_backend("toy", "cpu", torch.float32), METHODS["sd_lora"], 2, 2.)
+    restored.restore(bank.export())
+    for original, replica in zip(bank.parts(), restored.parts(), strict=True):
+        torch.testing.assert_close(replica.dense_update(), original.dense_update())
+    restored.start_task(2)
+    anchor, current = [branch.c for branch in restored.parts()[0].branches]
+    assert anchor.requires_grad and current.requires_grad and current.item() == 0
+    for part in restored.parts():
+        old, new = part.branches
+        assert old.c is anchor and new.c is current
+        assert not old.a.requires_grad and not old.b.requires_grad

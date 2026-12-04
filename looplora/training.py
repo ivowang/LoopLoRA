@@ -1,6 +1,5 @@
 from collections.abc import Sequence
 from dataclasses import dataclass
-from functools import partial
 import math
 import random
 import time
@@ -9,57 +8,25 @@ import torch
 from torch import Tensor, nn
 from torch.nn import functional as F
 
-from looplora.adapters import AdaptedLinear, Basis, ProjectionAdapter, uniform_gram
-from looplora.inflora import input_basis, update_subspace
-from looplora.inflora_layer import InfLoRALinear
-from looplora.o_lora import OLoRAAdapter
+from looplora.adapters import AdaptedLinear, Basis
 from looplora.sd_lora import SDLoRAAdapter
+from looplora.spectral import SpectralAdapter
+from looplora.spectral_fisher import penalty
 
 
 @dataclass(frozen=True)
 class Method:
     basis: str
+    adapter: str
     regularizer: str = "none"
-    train_old: bool = True
-    learn_amplitude: bool = True
-    reuse: bool = False
-    dropout: bool = False
-    equal_step_rank: bool = False
-    adapter: str = "dictionary"
     recipe: str | None = None
-    spectral_order: str = "descending"
 
 
 METHODS = {
-    "looplora": Method("exponential", "fisher"),
-    "uniform": Method("exponential", "uniform"),
-    "static_fisher": Method("static", "fisher"),
-    "static_uniform": Method("static", "uniform"),
-    "static": Method("static"),
-    "temporal": Method("exponential"),
-    "temporal_frozen": Method("exponential", "fisher", train_old=False),
-    "own_fisher": Method("exponential", "own"),
-    "latest_fisher": Method("exponential", "latest"),
-    "step_fisher": Method("exponential", "step"),
-    "bins": Method("bins", "fisher"),
-    "three": Method("three", "fisher"),
-    "seq": Method("static", learn_amplitude=False, reuse=True),
-    "seq_dropout": Method("static", learn_amplitude=False, reuse=True, dropout=True),
-    "dict_dropout": Method("static", dropout=True),
-    "per_step": Method("independent", train_old=False),
-    "per_step_equal": Method("independent", train_old=False, equal_step_rank=True),
-    "o_lora": Method("static", "orthogonality", adapter="o_lora",
-                     recipe="released input-factor L1, lambda2=0, alpha=32, dropout=0.1"),
-    "sd_lora": Method("static", adapter="sd_lora", recipe="paper-form Frobenius-normalized directions"),
-    "inflora": Method("static", adapter="inflora", recipe="paper-form projected activation SVD with DualGPM"),
-    "looplora_spectral": Method("independent", "spectral_joint", adapter="spectral", train_old=False,
+    "looplora_spectral": Method("independent", "spectral", "spectral_joint",
                                 recipe="descending singular bands and joint historical Fisher"),
-    "spectral_diag": Method("independent", "spectral_diagonal", adapter="spectral", train_old=False,
-                            recipe="descending singular bands and per-loop historical Fisher"),
-    "spectral_unprotected": Method("independent", adapter="spectral", train_old=False),
-    "spectral_reverse": Method("independent", adapter="spectral", train_old=False, spectral_order="ascending"),
-    "spectral_independent": Method("independent", adapter="spectral", train_old=False, spectral_order="free"),
-    "frozen": Method("static"),
+    "sd_lora": Method("static", "sd_lora", recipe="paper-form Frobenius-normalized directions"),
+    "frozen": Method("static", "frozen"),
 }
 
 
@@ -138,115 +105,55 @@ def readout_losses(backend, batch, depth, auxiliary_depth_weight):
 class AdapterBank:
     def __init__(self, backend, method: Method, train_depth: int, half_life: float,
                  continuation="last", survival=0.5):
+        # Existing run settings carry the former dropout and half-life options.
         if not 0 < survival <= 1:
             raise ValueError("Dropout survival must be in (0, 1].")
-        self.backend, self.method, self.survival = backend, method, survival
+        self.backend, self.method = backend, method
         self.basis = Basis(method.basis, train_depth, half_life,
                            "zero" if method.adapter == "spectral" else continuation)
         self.layers = {}
-        self.mask = None
-        projection = {"sd_lora": SDLoRAAdapter, "o_lora": OLoRAAdapter}.get(method.adapter, ProjectionAdapter)
-        if method.adapter == "spectral":
-            from looplora.spectral import SpectralAdapter
-
-            projection = partial(SpectralAdapter, order=method.spectral_order)
+        projection = SpectralAdapter if method.adapter == "spectral" else SDLoRAAdapter
         for target in list(backend.targets()):
             original = getattr(target.parent, target.attribute)
-            if method.adapter == "inflora":
-                layer = InfLoRALinear(original, self.basis, self.current_step, target.slices)
-            else:
-                layer = AdaptedLinear(original, self.basis, self.current_step, target.slices,
-                                      self.current_mask if method.dropout else None, part_type=projection)
+            layer = AdaptedLinear(original, self.basis, self.current_step, target.slices, part_type=projection)
             setattr(target.parent, target.attribute, layer)
             self.layers[target.name] = layer
 
     def current_step(self):
         return self.backend.step
 
-    def current_mask(self):
-        return None if self.mask is None else self.mask[self.backend.step - 1]
-
     def parts(self):
         return [part for layer in self.layers.values() for part in layer.parts.values()]
 
     def requires_calibration(self):
-        return self.method.regularizer in {"fisher", "uniform", "step", "latest", "own",
-                                           "spectral_joint", "spectral_diagonal"}
+        return self.method.regularizer == "spectral_joint"
 
-    def start_task(self, rank, *, covariances=None):
+    def start_task(self, rank):
         if self.method.adapter == "spectral":
             for layer in self.layers.values():
                 layer.start_task(rank)
             return
-        if self.method.adapter == "sd_lora":
-            parts = self.parts()
-            amplitude = nn.Parameter(parts[0].history.new_zeros(1, dtype=torch.float32))
-            for part in parts:
-                part.start_task(rank, amplitude=amplitude)
-            return
-        if self.method.adapter == "o_lora":
-            for part in self.parts():
-                part.start_task(rank)
-            return
-        if self.method.adapter == "inflora":
-            if covariances is None or covariances.keys() != self.layers.keys():
-                raise ValueError("InfLoRA requires current-task activations for every target projection.")
-            for name, layer in self.layers.items():
-                layer.start_task(input_basis(covariances[name], layer.subspace, rank))
-            return
-        for part in self.parts():
-            part.start_task(rank, train_old=self.method.train_old, reuse=self.method.reuse,
-                            learn_amplitude=self.method.learn_amplitude,
-                            equal_step_rank=self.method.equal_step_rank)
+        if self.method.adapter == "frozen":
+            raise ValueError("Frozen evaluation has no trainable adapters.")
+        parts = self.parts()
+        amplitude = nn.Parameter(parts[0].history.new_zeros(1, dtype=torch.float32))
+        for part in parts:
+            part.start_task(rank, amplitude=amplitude)
 
     def finish_task(self):
         for layer in self.layers.values():
             layer.finish_task()
 
-    def update_inflora_memory(self, covariances, *, threshold):
-        for name, layer in self.layers.items():
-            layer.subspace = update_subspace(covariances[name], layer.subspace, threshold)
-
-    @torch.no_grad()
-    def temporal_ratio(self):
-        if self.basis.kind != "exponential":
-            return None
-        parts = self.parts()
-        values = parts[0].history.new_zeros(2)
-        for part in parts:
-            endpoints = part.coefficients().double()
-            center = endpoints[:, 1]
-            difference = endpoints[:, 0] - center
-            gram = part.direction_gram()
-            values += torch.stack((difference @ gram @ difference, center @ gram @ center))
-        drift, steady = values.clamp_min(0).tolist()
-        return math.sqrt(drift / steady) if steady > 0 else None
-
     def penalty(self):
-        mode = self.method.regularizer
-        if mode in {"spectral_joint", "spectral_diagonal"}:
-            from looplora.spectral_fisher import penalty
-
-            return penalty(self.parts(), diagonal=mode == "spectral_diagonal")
-        if mode == "orthogonality":
-            rows = []
-            for part in self.parts():
-                fresh = part.branches[-1].a
-                prior = part.branches[:-1]
-                if prior:
-                    historical = torch.cat([branch.a for branch in prior], dim=0)
-                    rows.append((historical @ fresh.T).abs().sum())
-            return sum(rows) if rows else next(self.backend.model.parameters()).new_zeros(())
-        anchor = mode if mode in {"own", "latest"} else "history"
-        return torch.stack([part.penalty(anchor) for part in self.parts()]).sum()
+        if self.requires_calibration():
+            return penalty(self.parts())
+        return next(self.backend.model.parameters()).new_zeros((), dtype=torch.float32)
 
     def set_folded(self, enabled):
         for layer in self.layers.values():
             layer.set_folded(enabled)
 
     def export(self):
-        if self.method.adapter == "inflora":
-            return {name: layer.export() for name, layer in self.layers.items()}
         return {name: {key: part.export() for key, part in layer.parts.items()}
                 for name, layer in self.layers.items()}
 
@@ -255,9 +162,6 @@ class AdapterBank:
             raise ValueError("Checkpoint contains a different target projection manifest.")
         self.set_folded(False)
         for name, layer in self.layers.items():
-            if self.method.adapter == "inflora":
-                layer.restore(state[name])
-                continue
             if layer.parts.keys() != state[name].keys():
                 raise ValueError(f"Checkpoint contains different output slices in {name}.")
             for key, part in layer.parts.items():
@@ -269,44 +173,6 @@ class AdapterBank:
                     if not torch.equal(reference.c, branch.c):
                         raise ValueError("SD-LoRA checkpoint contains inconsistent shared amplitudes.")
                     branch.c = reference.c
-
-
-@torch.no_grad()
-def activation_covariances(bank, examples, *, device, depth, micro_batch):
-    """Accumulate the current task's non-padding projection inputs over all loops."""
-    if not examples or micro_batch < 1:
-        raise ValueError("Activation collection requires examples and a positive batch size.")
-    model = bank.backend.model
-    model.eval()
-    covariances = {
-        name: torch.zeros((layer.base.in_features, layer.base.in_features), device=device, dtype=torch.float32)
-        for name, layer in bank.layers.items()
-    }
-    counts = dict.fromkeys(covariances, 0)
-    pad_id = bank.backend.tokenizer.pad_token_id
-
-    def accumulate(name):
-        def hook(_module, args):
-            x = args[0].flatten(0, 1).index_select(0, valid).float()
-            with torch.autocast(device_type=x.device.type, enabled=False):
-                covariances[name].addmm_(x.T, x)
-            counts[name] += x.shape[0]
-
-        return hook
-
-    handles = [layer.register_forward_pre_hook(accumulate(name)) for name, layer in bank.layers.items()]
-    try:
-        for offset in range(0, len(examples), micro_batch):
-            batch = pack_examples(examples[offset:offset + micro_batch], pad_id, device)
-            valid = batch.attention.flatten().nonzero(as_tuple=True)[0]
-            bank.backend.hidden(batch.ids, batch.attention, depth)
-    finally:
-        for handle in handles:
-            handle.remove()
-    expected = depth * sum(len(example.ids) for example in examples)
-    if any(count != expected for count in counts.values()):
-        raise RuntimeError("InfLoRA activation collection missed a recurrent projection invocation.")
-    return covariances, expected
 
 
 def _autocast(bank, device):
@@ -358,10 +224,6 @@ def train_stage(bank, examples, *, device, depth, seed, micro_batch, effective_b
     model.train()
     params = [p for p in model.parameters() if p.requires_grad]
     trainable = sum(p.numel() for p in params)
-    if not trainable and bank.method.adapter == "inflora":
-        model.eval()
-        return {"updates": 0, "tokens": 0, "padded_tokens": 0, "loss": None, "seconds": 0.,
-                "trainable_parameters": 0}
     spectral_parts = bank.parts() if bank.method.adapter == "spectral" else []
     optimizer_groups = params
     schedule = None
@@ -389,7 +251,6 @@ def train_stage(bank, examples, *, device, depth, seed, micro_batch, effective_b
     optimizer = torch.optim.AdamW(optimizer_groups, lr=learning_rate, weight_decay=0,
                                   fused=torch.device(device).type == "cuda")
     rng = random.Random(seed)
-    sampler = torch.Generator(device=device).manual_seed(seed + 8891)
     pad_id = bank.backend.tokenizer.pad_token_id
     sum_loss, sum_auxiliary, sum_regularizer = 0., 0., 0.
     tokens, processed_tokens, updates, clipped = 0, 0, 0, 0
@@ -411,9 +272,6 @@ def train_stage(bank, examples, *, device, depth, seed, micro_batch, effective_b
             losses = torch.zeros(3, device=device)
             for subset in microbatches(group, micro_batch, microbatch_tokens):
                 batch = pack_examples(subset, pad_id, device)
-                if bank.method.dropout:
-                    keep = torch.rand((depth, batch.ids.shape[0]), device=device, generator=sampler) < bank.survival
-                    bank.mask = keep.to(torch.float32) / bank.survival
                 with _autocast(bank, device):
                     main, auxiliary = readout_losses(bank.backend, batch, depth, auxiliary_depth_weight)
                     loss = main if auxiliary is None else main + auxiliary_depth_weight * auxiliary
@@ -422,12 +280,10 @@ def train_stage(bank, examples, *, device, depth, seed, micro_batch, effective_b
                 if auxiliary is not None:
                     losses[1] += auxiliary.detach()
                 processed_tokens += batch.ids.numel()
-            bank.mask = None
             if strength and stage > 1 and bank.method.regularizer != "none":
                 regularizer = bank.penalty()
                 if regularizer.requires_grad:
-                    history_scale = 1 if bank.method.regularizer == "orthogonality" else stage - 1
-                    regularizer = strength * regularizer / history_scale
+                    regularizer = strength * regularizer / (stage - 1)
                     regularizer.backward()
                     losses[2] = regularizer.detach()
             grad_norm = torch.nn.utils.clip_grad_norm_(params, 1.0, error_if_nonfinite=True)
@@ -479,60 +335,3 @@ def train_stage(bank, examples, *, device, depth, seed, micro_batch, effective_b
     if auxiliary_depth_weight:
         result["auxiliary_loss"] = sum_auxiliary / tokens
     return result
-
-
-def calibrate(bank, examples, *, device, depth, seed, micro_batch, width):
-    if not examples:
-        raise ValueError("The Fisher calibration split is empty.")
-    model = bank.backend.model
-    model.eval()
-    bank.set_folded(False)
-    parts = bank.parts()
-    basis = bank.basis
-    pad_id = bank.backend.tokenizer.pad_token_id
-    per_step = bank.method.regularizer == "step"
-    size = depth if per_step else basis.size
-    totals = torch.zeros((len(parts), size, size), device=device, dtype=torch.float32)
-    generator = torch.Generator(device=device).manual_seed(seed)
-    n_tgt, start = 0, time.monotonic()
-    for i in range(0, len(examples), micro_batch):
-        batch = pack_examples(examples[i:i + micro_batch], pad_id, device)
-        for part in parts:
-            part.prepare_probe(width, per_step=per_step, generator=generator)
-        try:
-            with bank.backend.calibration_context():
-                with _autocast(bank, device):
-                    logits, gold = target_logits(bank.backend, batch, depth)
-                log_probs = F.log_softmax(logits.float(), dim=-1)
-                sampled = torch.multinomial(log_probs.detach().exp(), 1, generator=generator)
-                score = log_probs.gather(1, sampled).sum()
-                grads = torch.autograd.grad(score, [part.probe for part in parts])
-            flat = torch.stack([grad.float().flatten(1) for grad in grads]) if (
-                all(grad.shape == grads[0].shape for grad in grads)
-            ) else None
-            if flat is None:
-                for total, grad in zip(totals, grads, strict=True):
-                    entries = grad.float().flatten(1)
-                    total.add_(entries @ entries.T / width)
-            else:
-                totals.add_(flat @ flat.transpose(-1, -2) / width)
-            n_tgt += gold.numel()
-        finally:
-            for part in parts:
-                part.clear_probe()
-    totals /= n_tgt
-    if per_step:
-        time_basis = totals.new_tensor([basis.weights(t) for t in range(1, depth + 1)])
-    trace_sum = 0.
-    for part, gram in zip(parts, totals, strict=True):
-        if per_step:
-            full = time_basis.T @ gram @ time_basis
-            step = time_basis.T @ torch.diag(gram.diag()) @ time_basis
-            gram = uniform_gram(full, basis, source=step)
-        elif bank.method.regularizer == "uniform":
-            gram = uniform_gram(gram, basis)
-        part.observe(gram)
-        trace_sum += float(gram.trace())
-    if not math.isfinite(trace_sum):
-        raise FloatingPointError("Nonfinite calibration Gram.")
-    return {"tokens": n_tgt, "trace_sum": trace_sum, "seconds": time.monotonic() - start}
