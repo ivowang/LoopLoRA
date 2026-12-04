@@ -108,7 +108,7 @@ return SharedLMHead(state)
 
 ### 4.1 对比基线
 
-SD-LoRA 对每个任务 $i$ 和投影 $\ell$ 学习单位 Frobenius 范数的方向 $\widehat Z_{i,\ell}=B_{i,\ell}A_{i,\ell}/\|B_{i,\ell}A_{i,\ell}\|_F$。配置为每任务每投影秩 8。在阶段 $k$，每个投影的增量为 $\sum_{i=1}^{k}\alpha_i \widehat Z_{i,\ell}$，在所有轮次复用。每任务用一个跨全部 Q/V 投影共享的实数幅度 $\alpha_i$。当前方向以非零因子初始化，新增幅度初始化为零，阶段起点保持既有函数。训练更新当前方向和全部已见任务的幅度，历史方向固定。实验采用基础 SD-LoRA 方向–幅度形式和共同的语言模型读出目标。静态增量在推理前合并至底座投影。 [SD-LoRA 原文](https://proceedings.iclr.cc/paper_files/paper/2025/file/92f43b1d33fae4aa1958f75317f0cec1-Paper-Conference.pdf#page=4)
+SD-LoRA 采用论文式（4）在 Ouro 上的生成式移植。对每个任务 $i$ 和投影 $\ell$ 学习单位 Frobenius 范数的方向 $\widehat Z_{i,\ell}=B_{i,\ell}A_{i,\ell}/\|B_{i,\ell}A_{i,\ell}\|_F$。配置为每任务每投影秩 8。在阶段 $k$，每个投影的增量为 $\sum_{i=1}^{k}\alpha_i \widehat Z_{i,\ell}$，在所有轮次复用。每任务用一个跨全部 Q/V 投影共享的实数幅度 $\alpha_i$。当前方向以非零因子初始化，新增幅度初始化为零，阶段起点保持既有函数。训练更新当前方向和全部已见任务的幅度，历史方向固定。监督目标使用共同的冻结词表头。静态增量在推理前合并至底座投影。作者发布的视觉版采用不同的方向归一化、初始化与训练设置。 [SD-LoRA 原文](https://arxiv.org/html/2501.13198v3#S3.SS2) · [移植与核验](docs/results/sd-lora-audit.md)
 
 O-LoRA 保存每个任务的输入、输出因子，训练当前任务时冻结已归档分支。每个投影在所有轮次使用各分支之和 $\sum_{i\le k}(32/r)B_{i,\ell}A_{i,\ell}$。采用发布实现的输入 dropout 0.1，并对新旧输入因子的交叉积加入逐元素 L1 损失，系数为 0.5。历史损失按旧任务与投影求和。发布版使用 L1，论文 Eq. 8 写为平方形式。 [O-LoRA 论文](https://arxiv.org/abs/2310.14152) · [发布版损失](https://github.com/cmnfriend/O-LoRA/blob/07117e1fc4a5f5ad9308a815a42cee8f46502dc8/src/uie_trainer_lora.py#L90-L109)
 
@@ -155,6 +155,8 @@ BWT 用百分点表示，本文取前 $K-1$ 项已学任务的平均变化。配
 四轮完整测试中，四种方法的即时习得均分在 55.81 至 56.63 之间。谱分段 LoopLoRA 的最终均分和 BWT 最高，比最强基线 InfLoRA 分别高 1.16 和 0.53 个百分点，比 O-LoRA 分别高 5.03 和 5.88 个百分点。O-LoRA 的即时习得得分最高，比 LoopLoRA 高 0.12 个百分点。差值按舍入前的分数计算。 [逐阶段得分与配对审计](docs/results/trace-order1-seed11.md)
 
 两轮面板上，InfLoRA 的最终均分为 52.65，BWT 为 +0.58 个百分点，分别高出 LoopLoRA 2.69 和 0.71 个百分点。在同一配对面板上，LoopLoRA 从两轮增加至四轮的最终均分增量为 5.73 个百分点，InfLoRA 为 2.51 个百分点。四轮面板上两者的最终均分分别为 55.69 和 55.16。 [配对面板结果](docs/results/trace-order1-seed11.md#同一面板上的深度比较)
+
+SD-LoRA 的最大回退发生在最后训练 20Minuten 时。七个历史更新的合计 Frobenius 范数降低 59.52%。保留终点检查点的全部方向与最后任务幅度，只恢复前七个历史幅度，四轮同一面板上的旧任务均分由 19.39 回到 43.68，挽回最后阶段约 82% 的跌幅。 [SD-LoRA 检查点诊断](docs/results/sd-lora-audit.md#共享幅度干预)
 
 | 方法 | SFT 时间（min） | 标定时间（min） | 峰值分配显存（GiB） | 最终训练状态（MiB） |
 |---|---:|---:|---:|---:|

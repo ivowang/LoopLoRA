@@ -45,7 +45,7 @@
 | NumGLUE-ds | 52.00 | 54.46 | 0.00 | 55.08 |
 | 20Minuten | 38.99 | 38.60 | 39.06 | 38.86 |
 
-在深度 2 的同一面板上，20Minuten 训练前后前七项任务的平均变化分别为 LoopLoRA 的 +0.32、O-LoRA 的 −0.49、InfLoRA 的 −0.20 和 SD-LoRA 的 −24.09 个百分点。SD-LoRA 的七个历史共享幅度的绝对值同时下降。 [SD-LoRA 逐阶段训练记录](../../experiments/trace-order1-seed11/reference/sd-lora/training.json)
+在深度 2 的同一面板上，20Minuten 训练前后前七项任务的平均变化分别为 LoopLoRA 的 +0.32、O-LoRA 的 −0.49、InfLoRA 的 −0.20 和 SD-LoRA 的 −24.09 个百分点。SD-LoRA 的历史低秩方向逐位保留，七个历史共享幅度的绝对值同时下降。终点推理时只把七个历史幅度恢复到第七阶段，前七项任务均分从 17.23 升回 39.11。 [SD-LoRA 移植与检查点诊断](sd-lora-audit.md)
 
 ## 训练阶段 × 测试任务
 
