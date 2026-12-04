@@ -63,11 +63,11 @@ python -m looplora.reproduce verify --manifest "$TRACE_MANIFEST" --cache-dir "$O
 
 ## 从原检查点重放评测
 
-将 `TRACE_CHECKPOINT_ROOT` 指向数据盘上的检查点根目录。其下使用索引的两个 `archive_dir` 目录名，各存放 `stage-1.pt` 至 `stage-8.pt`。`prepare` 校验检查点摘要，并在重放配置中引用数据盘路径。`evaluate` 分发深度 2 与 4 的评测，随后汇总结果并逐项比较。
+将 `TRACE_CHECKPOINT_ROOT` 指向数据盘上的检查点根目录。其下使用索引的两个 `archive_dir` 目录名，各存放 `stage-1.pt` 至 `stage-8.pt`。`prepare` 校验检查点摘要，并在重放配置中引用数据盘路径。`evaluate` 分发深度 2 与 4 的评测，随后汇总结果并逐项比较。评测中断后可在相同评测器和配置下重用已有日志。切换评测器版本时选用新的输出目录。
 
 ```bash
 TRACE_CHECKPOINT_ROOT="${TRACE_CHECKPOINT_ROOT:-/path/to/formal}"
-TRACE_REPLAY_OUT="$PWD/runs/trace-order1-seed11/replay"
+TRACE_REPLAY_OUT="$PWD/runs/trace-order1-seed11/replay-fresh"
 
 python -m looplora.reproduce prepare --mode replay --output "$TRACE_REPLAY_OUT" \
   --manifest "$TRACE_MANIFEST" --cache-dir "$OURO_CACHE" --checkpoint-root "$TRACE_CHECKPOINT_ROOT"
@@ -79,7 +79,7 @@ python -m looplora.reproduce evaluate --output "$TRACE_REPLAY_OUT" --gpus 0 1 2 
 为从头训练选用空的输出目录。`prepare` 将归档配方重定位到当前的数据、模型缓存和运行目录。两个训练任务可在 GPU 0 和 1 上并行运行。任务结束后评测使用 `--gpus` 指定的 GPU，设备编号以空格分隔。
 
 ```bash
-TRACE_TRAIN_OUT="$PWD/runs/trace-order1-seed11/train"
+TRACE_TRAIN_OUT="$PWD/runs/trace-order1-seed11/retrain"
 
 (
   set -e
@@ -104,6 +104,12 @@ TRACE_TRAIN_OUT="$PWD/runs/trace-order1-seed11/train"
 `evaluate` 写出每种方法的 `results.json`。可用 `python -m looplora.reproduce verify --results-root "$TRACE_TRAIN_OUT"` 独立比较结果，检查重放结果时使用 `"$TRACE_REPLAY_OUT"`。比较器逐项精确核对得分、样本数、样本 ID 摘要、面板得分和指标汇总，并核对每阶段的更新数、目标 token 数、padding token 数和训练状态字节数。耗时作为运行记录保留。不同硬件或数值后端可能使从头训练得到不同得分，比较器会报告差异所在。
 
 两条流程的阶段 0 均复用归档的冻结 Ouro 参考。它来自先前的深度 2 面板和深度 4 完整测试。原冻结评测使用了未提交的评测器版本，来源记录缺少源码摘要。两种训练方法的原始日志记录了相同的评测器指纹。 [冻结参考及来源](../experiments/trace-order1-seed11/frozen-reference.json)
+
+整理后已用固定 tokenizer 在 CPU 上重新构造两种方法的训练批次。八个阶段的更新次数、目标 token 数和填充 token 数逐项匹配原训练记录。 [训练预算核验日志](../experiments/trace-order1-seed11/logs/validation/reproduction-training-budget.log)
+
+已在四张 A800 上从 16 个原始阶段检查点完成整套重放。每种方法重新生成 65 个得分单元，得分、样本数、有序样本 ID 和面板得分均与原结果一致。冻结阶段 0 的每种方法 16 个单元来自共同归档。核验记录包含重放源码提交和实际评测器指纹。 [重放核验记录](../experiments/trace-order1-seed11/logs/validation/reproduction-checkpoint-replay.json) · [执行日志](../experiments/trace-order1-seed11/logs/validation/reproduction-checkpoint-replay.log)
+
+加入模型权重摘要校验后，两种方法的最终检查点在深度 2 的八项分数再次匹配。现行训练代码也从冻结底座重训了两种方法的 C-STANCE 阶段，每种方法完成五遍、315 次更新。训练损失、批次计数、两种适配器状态及 LoopLoRA 的校准张量均与原档案一致。从头训练的 GPU 核验覆盖首个任务。 [评测器复核](../experiments/trace-order1-seed11/logs/validation/reproduction-checkpoint-replay.json) · [首阶段重训核验](../experiments/trace-order1-seed11/logs/validation/reproduction-stage1-retrain.log)
 
 以下命令从原始结果重新生成配对汇总表。也可把最后两个路径指向新运行的两份结果。
 
