@@ -6,9 +6,11 @@
 
 标准 LoRA 在冻结的 Ouro 循环核的 48 个 Q/V 投影上各维护一个 $\Delta W=(\alpha/r)BA$。首阶段以 Kaiming-uniform 初始化 $A$，将 $B$ 置零。取 $r=\alpha=8$，dropout 为 0。在随后每个阶段，从前一阶段的 $A,B$ 接续，同时更新两个因子。各轮复用同一个低秩增量，推理时将其合并至底座投影。评测检查点保存每阶段当前的这组因子。 [LoRA 原文](https://arxiv.org/abs/2106.09685) · [线性层发布实现](https://github.com/microsoft/LoRA/blob/c4593f060e6a368d7bb5af5273b8e42810cdef90/loralib/layers.py#L90-L153)
 
-顺序 LoRA 沿用同一两任务开发前缀、五遍训练和选择准则，候选学习率为 0.0003 和 0.001。正式协议使用 TRACE 顺序 1、种子 11 的八个任务，深度 4 完整测试与深度 2 配对面板。
+顺序 LoRA 沿用同一两任务开发前缀、五遍训练和选择准则。两组候选在 C-STANCE 与 FOMC 各完成 315 次更新。学习率 0.0003 与 0.001 的深度 4 开发选择分分别为 58.69 和 58.45，正式配置锁定 0.0003。正式协议使用 TRACE 顺序 1、种子 11 的八个任务，深度 4 完整测试与深度 2 配对面板。 [选参记录](../experiments/trace-order1-seed11/development/lora-selection.json)
 
 真实 Ouro 短验证覆盖 C-STANCE、2,048 token 的 MeetingBank、两个深度的损失反传、检查点恢复和缓存生成。第二阶段从恢复的同一组因子接续，两阶段均为 48 个 rank-8 投影、1,572,864 个可训练参数。 [长批验证日志](../experiments/trace-order1-seed11/logs/validation/lora-ouro-long.log)
+
+正式运行完成八阶段训练和 65 个已训练阶段的得分单元。各阶段有序测试样本、实际训练计数和检查点摘要经配对核验。 [顺序 LoRA 正式归档](../experiments/trace-order1-seed11/reference/lora/results.json) · [配对审计](../experiments/trace-order1-seed11/report/lora-audit.json)
 
 在下方的选参与正式运行命令中，将两次 `looplora.baseline_experiments` 调用加上 `--methods lora`，并给 `looplora.baseline_runner` 传入选定的单份正式配置。训练在一张卡上进行，空闲卡评测已经保存的阶段。
 
@@ -26,7 +28,7 @@
 
 1. 用同一运行入口测试因子冻结、累积合并、旧空间约束、逐轮输入收集和检查点恢复。在实际 Ouro 上检查长输入、缓存生成和续训。
 2. 在 C-STANCE → FOMC 上为每法运行两个五遍训练候选。O-LoRA 使用学习率 0.0003 与 0.001，InfLoRA 使用 0.0005 与 0.001。按深度 4 的即时均分和终点均分的平均值选择，平分时取较小学习率。开发评测沿用原开发划分、相同的深度和去重策略。
-3. 锁定配方后，使用原顺序 1、种子 11 的八阶段评测矩阵。训练匹配 rank、样本、深度 4 CE 加 0.2 倍深度 2 CE、有效批 16、8,192 padded token 微批上限、2,048 最大长度和五遍训练。主结果用完整深度 4 测试，深度 2 使用既定配对面板。四臂共享同一冻结参考和测试样本。合并结果前核对数据及模型摘要、样本身份和每阶段实际训练计数。 [既有实验口径](experiments.md)
+3. 锁定配方后，使用原顺序 1、种子 11 的八阶段评测矩阵。训练匹配 rank、样本、深度 4 CE 加 0.2 倍深度 2 CE、有效批 16、8,192 padded token 微批上限、2,048 最大长度和五遍训练。主结果用完整深度 4 测试，深度 2 使用既定配对面板。各方法共享同一冻结参考和测试样本。合并结果前核对数据及模型摘要、样本身份和每阶段实际训练计数。 [既有实验口径](experiments.md)
 
 ## 运行
 
@@ -44,7 +46,7 @@ python -m looplora.baseline_experiments formal --workspace "$BASELINE_WORKSPACE"
 python -m looplora.baseline_runner --config "$BASELINE_WORKSPACE"/configs/formal/*.json --gpus 0 1 2 3
 ```
 
-正式入口将两组训练固定在前两张卡，并用空闲卡评测已写出的检查点。训练或评测中断后，用相同源码和配置运行同一入口可继续。
+正式入口按配置顺序分配训练卡，并用空闲卡评测已写出的检查点。训练或评测中断后，用相同源码和配置运行同一入口可继续。
 
 ## 实现核验
 
@@ -71,6 +73,6 @@ python -m looplora.baseline_runner --config "$BASELINE_WORKSPACE"/configs/formal
 
 两种方法均锁定表中学习率较小的候选。正式配置继承已有主实验的训练与评测协议。选参文件包含四组开发结果的摘要。 [开发归档](../experiments/trace-order1-seed11/development/baseline-selection.json) · [正式配置](../experiments/trace-order1-seed11/configs/)
 
-正式运行从同一冻结底座独立训练。O-LoRA 前两阶段的适配器与选定开发运行一致。InfLoRA 的开发与正式首阶段位于不同物理卡，训练源码、数据计数和 48 组固定输入因子均一致。首两个 epoch 的损失相同，首次记录到训练数值差异是在第 140 次更新，最终输出因子和任务后的 DualGPM 记忆随训练轨迹分开。四方法主表使用正式检查点。 [InfLoRA 首阶段核验](../experiments/trace-order1-seed11/logs/validation/inflora-prefix-arithmetic-audit.json)
+正式运行从同一冻结底座独立训练。O-LoRA 前两阶段的适配器与选定开发运行一致。InfLoRA 的开发与正式首阶段位于不同物理卡，训练源码、数据计数和 48 组固定输入因子均一致。首两个 epoch 的损失相同，首次记录到训练数值差异是在第 140 次更新，最终输出因子和任务后的 DualGPM 记忆随训练轨迹分开。主表使用正式检查点。 [InfLoRA 首阶段核验](../experiments/trace-order1-seed11/logs/validation/inflora-prefix-arithmetic-audit.json)
 
-两种方法均完成八阶段正式训练和 65 个已训练阶段的得分单元。主表覆盖深度 4 完整测试及深度 2 配对面板。 [四方法主表和阶段矩阵](results/trace-order1-seed11.md) · [正式配对审计](../experiments/trace-order1-seed11/report/additional-baselines-audit.json)
+两种方法均完成八阶段正式训练和 65 个已训练阶段的得分单元。主表覆盖深度 4 完整测试及深度 2 配对面板。 [主表和阶段矩阵](results/trace-order1-seed11.md) · [正式配对审计](../experiments/trace-order1-seed11/report/additional-baselines-audit.json)

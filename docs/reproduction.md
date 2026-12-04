@@ -1,6 +1,6 @@
 # 复现 TRACE 顺序 1、种子 11
 
-本文覆盖谱分段 LoopLoRA、O-LoRA、InfLoRA 和 SD-LoRA 的八任务正式对比。训练与检查点重放各自使用独立的输出目录。`--methods` 可以指定本次复现的方法子集。 [实验归档](../experiments/trace-order1-seed11/README.md) · [新增基线实现与选参](baselines.md)
+本文覆盖谱分段 LoopLoRA、顺序 LoRA、O-LoRA、InfLoRA 和 SD-LoRA 的八任务正式对比。训练与检查点重放各自使用独立的输出目录。`--methods` 可以指定本次复现的方法子集。 [实验归档](../experiments/trace-order1-seed11/README.md) · [基线实现与选参](baselines.md)
 
 ## 环境与输入
 
@@ -54,7 +54,7 @@ TRACE_CHECKPOINT_ROOT=/data0/ziyi/looplora/spectral-20261203/formal
 
 ## 归档核验
 
-`verify` 在 CPU 上核对归档配置、模型版本、数据清单、冻结参考、结果与 64 份阶段评测日志。传入数据清单、模型缓存或 `--checkpoint-root` 可继续核验对应的外部文件。模型核验覆盖权重和快照实现，检查点核验覆盖四种方法的 32 个文件。 [摘要索引](../experiments/trace-order1-seed11/artifacts.json)
+`verify` 在 CPU 上核对归档配置、模型版本、数据清单、冻结参考、结果与 80 份阶段评测日志。传入数据清单、模型缓存或 `--checkpoint-root` 可继续核验对应的外部文件。模型核验覆盖权重和快照实现，检查点核验覆盖五种方法的 40 个文件。 [摘要索引](../experiments/trace-order1-seed11/artifacts.json)
 
 ```bash
 python -m looplora.reproduce verify
@@ -77,7 +77,7 @@ python -m looplora.reproduce evaluate --output "$TRACE_REPLAY_OUT" --gpus 0 1 2 
 
 ## 从头训练主表方法
 
-为从头训练选用空的输出目录。`prepare` 将归档配方重定位到当前的数据、模型缓存和运行目录。`sweep` 在前四张卡上各运行一组训练，完成后分发评测。
+为从头训练选用空的输出目录。`prepare` 将归档配方重定位到当前的数据、模型缓存和运行目录。`sweep` 在前四张卡上分发训练，空闲的卡继续处理队列中的其他方法。训练完成后分发评测。
 
 ```bash
 TRACE_TRAIN_OUT="$PWD/runs/trace-order1-seed11/retrain"
@@ -90,7 +90,7 @@ TRACE_TRAIN_OUT="$PWD/runs/trace-order1-seed11/retrain"
     --manifest "$TRACE_MANIFEST" --cache-dir "$OURO_CACHE"
   mkdir -p "$TRACE_TRAIN_OUT/queue"
   slot=0
-  for method in o-lora inflora sd-lora looplora; do
+  for method in o-lora inflora sd-lora looplora lora; do
     ln -sfn "$TRACE_TRAIN_OUT/$method/config.json" "$TRACE_TRAIN_OUT/queue/$slot-$method.json"
     slot=$((slot + 1))
   done
@@ -99,13 +99,13 @@ TRACE_TRAIN_OUT="$PWD/runs/trace-order1-seed11/retrain"
 )
 ```
 
-单独训练 O-LoRA 和 InfLoRA 时，准备配置加 `--methods o-lora inflora`，并将两份配置传给 `looplora.baseline_runner`。该入口在训练期间并行评测已保存的阶段。 [两臂正式运行入口](baselines.md#运行)
+单独训练顺序 LoRA 时，准备配置加 `--methods lora`，并将 `"$TRACE_TRAIN_OUT/lora/config.json"` 传给 `looplora.baseline_runner --config`。训练 O-LoRA 和 InfLoRA 时，准备配置加 `--methods o-lora inflora` 并传入对应的两份配置。该入口在训练期间并行评测已保存的阶段。 [基线正式运行入口](baselines.md#运行)
 
 ## 比较结果
 
 `evaluate` 先写出各方法的 `results.json`，再对照归档。可用 `python -m looplora.reproduce verify --results-root "$TRACE_TRAIN_OUT"` 独立比较结果，检查重放结果时传入 `"$TRACE_REPLAY_OUT"`。如果只跑了部分方法，给 `prepare`、`evaluate` 和带 `--results-root` 的 `verify` 传入同一个 `--methods` 列表。比较器逐项精确核对得分、样本数、样本 ID 摘要、面板得分和指标汇总，并核对每阶段的更新数、目标 token 数、padding token 数和训练状态字节数。耗时作为运行记录保留。不同硬件或数值后端可能使从头训练得到不同得分，比较器会报告差异所在。
 
-四种方法的阶段 0 均复用归档的冻结 Ouro 参考。它来自先前的深度 2 面板和深度 4 完整测试。原冻结评测使用了未提交的评测器版本，来源记录缺少源码摘要。正式日志各自记录完整的评测器指纹，原两臂与新增两臂使用不同的源码提交，模型快照和依赖摘要相同。 [冻结参考及来源](../experiments/trace-order1-seed11/frozen-reference.json) · [新增基线审计](../experiments/trace-order1-seed11/report/additional-baselines-audit.json)
+五种方法的阶段 0 均复用归档的冻结 Ouro 参考。它来自先前的深度 2 面板和深度 4 完整测试。原冻结评测使用了未提交的评测器版本，来源记录缺少源码摘要。正式日志记录各自的评测器指纹，历次正式评测的模型快照和依赖摘要相同。 [冻结参考及来源](../experiments/trace-order1-seed11/frozen-reference.json) · [O-LoRA 与 InfLoRA 审计](../experiments/trace-order1-seed11/report/additional-baselines-audit.json) · [顺序 LoRA 审计](../experiments/trace-order1-seed11/report/lora-audit.json)
 
 整理后已用固定 tokenizer 在 CPU 上重新构造原 LoopLoRA 与 SD-LoRA 的训练批次。八个阶段的更新次数、目标 token 数和填充 token 数逐项匹配原训练记录。新增 O-LoRA 与 InfLoRA 正式训练日志的计数也逐阶段匹配原两臂。 [训练预算核验日志](../experiments/trace-order1-seed11/logs/validation/reproduction-training-budget.log) · [新增基线审计](../experiments/trace-order1-seed11/report/additional-baselines-audit.json)
 
@@ -115,13 +115,15 @@ LoopLoRA 与 SD-LoRA 的从头训练核验覆盖 C-STANCE 的五遍、315 次更
 
 合入复现入口修复前，用含修复的代码重放了 O-LoRA 与 InfLoRA 首阶段的深度 4 正式检查点。四个得分单元的分数、样本数、有序样本 ID 和面板得分均与对应原始日志一致。 [新增基线首阶段重放](../experiments/trace-order1-seed11/logs/validation/additional-baselines-checkpoint-replay.json)
 
-以下命令从四份原始结果重新生成主表及配对差值。用四个新运行的目录替换归档目录，即可汇总重跑结果。 [归档主表](../experiments/trace-order1-seed11/report/main-table.md)
+顺序 LoRA 从冻结底座独立完成八阶段正式训练和 65 个评测单元。C-STANCE 和 FOMC 的检查点因子与选定开发配置逐位一致。真实 Ouro 的短验证还覆盖检查点恢复后继续训练，以及深度 2 与 4 的缓存生成。 [前两阶段核验](../experiments/trace-order1-seed11/logs/validation/lora-prefix-audit.json) · [长输入核验](../experiments/trace-order1-seed11/logs/validation/lora-ouro-long.log)
+
+以下命令从五份原始结果重新生成主表及配对差值。用新运行的目录替换归档目录，即可汇总重跑结果。 [归档主表](../experiments/trace-order1-seed11/report/main-table.md)
 
 ```bash
 TRACE_BUNDLE=experiments/trace-order1-seed11
 python -m looplora.report --scope main --expected-seed 11 \
-  --compare looplora_spectral:o_lora --compare looplora_spectral:inflora \
+  --compare looplora_spectral:lora --compare looplora_spectral:o_lora --compare looplora_spectral:inflora \
   --compare looplora_spectral:sd_lora --manifest "$TRACE_BUNDLE/trace-manifest.json" \
   "$TRACE_BUNDLE/reference/o-lora" "$TRACE_BUNDLE/reference/inflora" \
-  "$TRACE_BUNDLE/reference/sd-lora" "$TRACE_BUNDLE/reference/looplora"
+  "$TRACE_BUNDLE/reference/sd-lora" "$TRACE_BUNDLE/reference/looplora" "$TRACE_BUNDLE/reference/lora"
 ```
