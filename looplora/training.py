@@ -11,6 +11,7 @@ from torch.nn import functional as F
 from looplora.adapters import AdaptedLinear, Basis
 from looplora.inflora import activation_covariances, input_basis, update_subspace
 from looplora.inflora_layer import InfLoRALinear
+from looplora.lora import LoRAAdapter
 from looplora.o_lora import OLoRAAdapter
 from looplora.sd_lora import SDLoRAAdapter
 from looplora.spectral import SpectralAdapter
@@ -28,6 +29,7 @@ class Method:
 METHODS = {
     "looplora_spectral": Method("independent", "spectral", "spectral_joint",
                                 recipe="descending singular bands and joint historical Fisher"),
+    "lora": Method("static", "lora", recipe="fixed-rank sequential LoRA with alpha=rank and dropout=0"),
     "sd_lora": Method("static", "sd_lora", recipe="paper-form Frobenius-normalized directions"),
     "o_lora": Method("static", "o_lora", "input_l1",
                     recipe="released input-factor L1, lambda2=0, alpha=32, dropout=0.1"),
@@ -118,7 +120,7 @@ class AdapterBank:
         self.basis = Basis(method.basis, train_depth, half_life,
                            "zero" if method.adapter == "spectral" else continuation)
         self.layers = {}
-        projections = {"spectral": SpectralAdapter, "o_lora": OLoRAAdapter,
+        projections = {"spectral": SpectralAdapter, "lora": LoRAAdapter, "o_lora": OLoRAAdapter,
                        "sd_lora": SDLoRAAdapter, "frozen": SDLoRAAdapter}
         for target in list(backend.targets()):
             original = getattr(target.parent, target.attribute)

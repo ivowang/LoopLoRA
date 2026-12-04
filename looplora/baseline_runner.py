@@ -1,4 +1,4 @@
-"""Train two continual baselines and evaluate ready checkpoints on the same GPUs."""
+"""Train continual baselines and evaluate ready checkpoints on the same GPUs."""
 
 import argparse
 from dataclasses import dataclass
@@ -32,6 +32,9 @@ def worker_env(gpu):
 
 
 def schedule(gpus, trainers, evaluations, *, poll_seconds=3):
+    trainers = list(trainers)
+    if len(trainers) > len(gpus):
+        raise ValueError("Each training job needs a GPU.")
     pending = list(evaluations)
     active = {}
 
@@ -156,12 +159,15 @@ def check_free(gpus):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--config", type=Path, nargs=2, required=True, metavar="JSON")
+    parser.add_argument("--config", type=Path, nargs="+", action="extend", required=True, metavar="JSON",
+                        help="One or two formal run configurations.")
     parser.add_argument("--gpus", type=int, nargs="+", default=[0, 1, 2, 3], metavar="INDEX")
     args = parser.parse_args()
     gpus = args.gpus
-    if len(gpus) < 2 or len(gpus) != len(set(gpus)) or not set(gpus).issubset({0, 1, 2, 3}):
-        parser.error("Choose two to four distinct physical GPU indices from 0, 1, 2, 3.")
+    if len(args.config) > 2:
+        parser.error("Choose one or two JSON configuration files.")
+    if len(gpus) < len(args.config) or len(gpus) != len(set(gpus)) or not set(gpus).issubset({0, 1, 2, 3}):
+        parser.error("Choose distinct physical GPU indices from 0, 1, 2, 3, with a GPU for every configuration.")
 
     def stop(_signum, _frame):
         raise KeyboardInterrupt

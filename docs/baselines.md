@@ -1,6 +1,16 @@
-# Ouro 上的 O-LoRA 与 InfLoRA
+# Ouro 上的 LoRA 基线
 
-两种方法作为 TRACE 主表中的持续学习基线。底座、任务顺序、种子、Q/V 注入位置和训练预算由原正式配置固定。两者每任务每投影分配 rank 8，静态更新在全部循环轮次共享。两个方法使用同一个任务无关的语言模型头。 [原正式配置](../experiments/trace-order1-seed11/configs/)
+顺序 LoRA、O-LoRA 和 InfLoRA 共用冻结底座、任务顺序、种子、Q/V 注入位置和监督训练预算。静态更新在全部循环轮次共享，读出使用同一个任务无关的语言模型头。 [正式配置](../experiments/trace-order1-seed11/configs/)
+
+## 顺序 LoRA
+
+标准 LoRA 在冻结的 Ouro 循环核的 48 个 Q/V 投影上各维护一个 $\Delta W=(\alpha/r)BA$。首阶段以 Kaiming-uniform 初始化 $A$，将 $B$ 置零。取 $r=\alpha=8$，dropout 为 0。在随后每个阶段，从前一阶段的 $A,B$ 接续，同时更新两个因子。各轮复用同一个低秩增量，推理时将其合并至底座投影。评测检查点保存每阶段当前的这组因子。 [LoRA 原文](https://arxiv.org/abs/2106.09685) · [线性层发布实现](https://github.com/microsoft/LoRA/blob/c4593f060e6a368d7bb5af5273b8e42810cdef90/loralib/layers.py#L90-L153)
+
+顺序 LoRA 沿用同一两任务开发前缀、五遍训练和选择准则，候选学习率为 0.0003 和 0.001。正式协议使用 TRACE 顺序 1、种子 11 的八个任务，深度 4 完整测试与深度 2 配对面板。
+
+真实 Ouro 短验证覆盖 C-STANCE、2,048 token 的 MeetingBank、两个深度的损失反传、检查点恢复和缓存生成。第二阶段从恢复的同一组因子接续，两阶段均为 48 个 rank-8 投影、1,572,864 个可训练参数。 [长批验证日志](../experiments/trace-order1-seed11/logs/validation/lora-ouro-long.log)
+
+在下方的选参与正式运行命令中，将两次 `looplora.baseline_experiments` 调用加上 `--methods lora`，并给 `looplora.baseline_runner` 传入选定的单份正式配置。训练在一张卡上进行，空闲卡评测已经保存的阶段。
 
 ## O-LoRA
 

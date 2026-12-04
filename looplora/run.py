@@ -81,7 +81,7 @@ class Config:
     def validate(self):
         if self.method not in METHODS:
             raise ValueError(f"Unknown method: {self.method}")
-        if self.method in {"o_lora", "inflora"} and self.rank < 1:
+        if self.method in {"lora", "o_lora", "inflora"} and self.rank < 1:
             raise ValueError("Adapter rank must be positive.")
         if self.method == "o_lora" and (not math.isfinite(self.strength) or self.strength < 0):
             raise ValueError("O-LoRA orthogonality strength must be finite and nonnegative.")

@@ -1,4 +1,5 @@
 import json
+from pathlib import Path
 import shutil
 
 import pytest
@@ -121,3 +122,24 @@ def test_development_selection_rejects_cross_version_resume(tmp_path):
                                        "source_sha256": source_hash(), "initial_source_sha256": "another-revision"}}))
     with pytest.raises(ValueError, match="mixed source revisions"):
         select_development(BUNDLE, configs)
+
+
+def test_development_selection_supports_running_lora_alone(tmp_path):
+    from looplora.baseline_experiments import BUNDLE, DEVELOPMENT_REFERENCE, baseline_configs, select_development
+    from looplora.reproduce import saved_settings
+    from looplora.run import source_hash
+
+    configs = baseline_configs("dev", BUNDLE, tmp_path, tmp_path / "manifest.json", tmp_path,
+                               {"lora": (.0003, .001)})
+    reference_path = BUNDLE / DEVELOPMENT_REFERENCE / "results.json"
+    for config in configs:
+        result = json.loads(reference_path.read_text())
+        result["meta"].update(config=saved_settings(config), source_sha256=source_hash())
+        result["meta"].pop("initial_source_sha256", None)
+        path = Path(config.run_dir) / "results.json"
+        path.parent.mkdir()
+        path.write_text(json.dumps(result))
+
+    selection = select_development(BUNDLE, configs)
+    assert set(selection["candidates"]) == {"lora"}
+    assert selection["chosen"]["lora"]["learning_rate"] == .0003

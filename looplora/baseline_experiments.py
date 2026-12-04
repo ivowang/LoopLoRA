@@ -1,4 +1,4 @@
-"""Lock the O-LoRA and InfLoRA recipes on the same TRACE development protocol."""
+"""Lock baseline recipes on the same TRACE development protocol."""
 
 import argparse
 from dataclasses import replace
@@ -14,7 +14,7 @@ from looplora.run import Config, dataset_hash, signature_for_evaluation, source_
 from looplora.spectral_experiments import DEFAULT_MANIFEST, write_queue
 
 
-CANDIDATES = {"o_lora": (.0003, .001), "inflora": (.0005, .001)}
+CANDIDATES = {"o_lora": (.0003, .001), "inflora": (.0005, .001), "lora": (.0003, .001)}
 DEVELOPMENT_REFERENCE = "development/sd-lora-5e-lr1e-3"
 SFT_COUNTS = ("task", "updates", "tokens", "padded_tokens")
 
@@ -68,7 +68,7 @@ def audit_comparison(result, reference):
 
 def select_development(bundle, configs):
     reference = _read_json(bundle / DEVELOPMENT_REFERENCE / "results.json")
-    candidates = {method: [] for method in CANDIDATES}
+    candidates = {config.method: [] for config in configs}
     fingerprint = source_hash()
     for config in configs:
         path = Path(config.run_dir) / "results.json"
@@ -96,19 +96,23 @@ def select_development(bundle, configs):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("group", choices=("dev", "formal"))
+    parser.add_argument("--methods", nargs="+", choices=CANDIDATES, default=("o_lora", "inflora"))
     parser.add_argument("--workspace", type=Path, required=True)
     parser.add_argument("--manifest", type=Path, default=DEFAULT_MANIFEST)
     parser.add_argument("--cache-dir", type=Path,
                         default=Path(Config.__dataclass_fields__["cache_dir"].default))
     parser.add_argument("--formal-root", type=Path, default=CHECKPOINT_ROOT)
     args = parser.parse_args()
+    if len(set(args.methods)) != len(args.methods):
+        parser.error("Choose distinct baseline methods.")
     workspace = args.workspace.resolve()
     manifest = args.manifest.resolve()
     cache = args.cache_dir.resolve()
     index, archived = read_bundle(BUNDLE)
     verify_data(manifest, index)
     verify_model(cache, index, archived)
-    development = baseline_configs("dev", BUNDLE, workspace / "dev", manifest, cache, CANDIDATES)
+    rates = {method: CANDIDATES[method] for method in args.methods}
+    development = baseline_configs("dev", BUNDLE, workspace / "dev", manifest, cache, rates)
     selection = None
     if args.group == "dev":
         configs = development

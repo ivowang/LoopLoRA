@@ -19,7 +19,13 @@ from looplora.spectral_experiments import DEFAULT_MANIFEST, verified_manifest
 
 BUNDLE = Path(__file__).resolve().parent.parent / "experiments" / "trace-order1-seed11"
 CHECKPOINT_ROOT = Path("/data0/ziyi/looplora/spectral-20261203/formal")
-METHODS = {"looplora": "looplora_spectral", "sd-lora": "sd_lora", "o-lora": "o_lora", "inflora": "inflora"}
+METHODS = {
+    "looplora": "looplora_spectral",
+    "sd-lora": "sd_lora",
+    "o-lora": "o_lora",
+    "inflora": "inflora",
+    "lora": "lora",
+}
 TRAINING_COUNTS = ("task", "updates", "tokens", "padded_tokens", "adapter_state_tensor_bytes")
 
 

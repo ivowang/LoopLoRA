@@ -6,7 +6,7 @@ from looplora.training import AdapterBank, METHODS, encode_pair, train_stage
 
 
 def test_registered_methods_are_the_trace_comparison_and_frozen_reference():
-    assert set(METHODS) == {"looplora_spectral", "sd_lora", "o_lora", "inflora", "frozen"}
+    assert set(METHODS) == {"looplora_spectral", "lora", "sd_lora", "o_lora", "inflora", "frozen"}
 
 
 def test_joint_spectral_stage_calibrates_and_protects_its_frozen_history():
