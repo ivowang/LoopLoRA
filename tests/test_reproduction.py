@@ -1,5 +1,7 @@
 from copy import deepcopy
 from dataclasses import asdict, replace
+from pathlib import Path
+from subprocess import CompletedProcess
 
 import pytest
 
@@ -53,6 +55,32 @@ def test_replay_checks_weights_before_dispatching_evaluators(tmp_path, monkeypat
     monkeypatch.setattr(reproduce, "ThreadPoolExecutor", unexpected_dispatch)
     with pytest.raises(ValueError, match="SHA-256 mismatch.*model.safetensors"):
         reproduce.evaluate_all(BUNDLE, tmp_path, ["0"])
+
+
+def test_evaluate_writes_every_result_before_reporting_a_score_difference(tmp_path, monkeypatch):
+    _, runs = read_bundle(BUNDLE)
+    methods = ("looplora", "sd-lora")
+    for name in methods:
+        original, _ = runs[name]
+        root = tmp_path / name
+        root.mkdir()
+        write_json(root / "config.json", asdict(replace(original, run_dir=str(root))))
+        write_json(root / "training.json", {})
+
+    def run_worker(command, **kwargs):
+        if command[3] == "finalize":
+            root = Path(command[5]).parent
+            result = deepcopy(runs[root.name][1])
+            if root.name == methods[0]:
+                result["scores"]["1"]["4"]["C-STANCE"]["score"] += 0.01
+            write_json(root / "results.json", result)
+        return CompletedProcess(command, 0)
+
+    monkeypatch.setattr(reproduce, "verify_model", lambda *args: None)
+    monkeypatch.setattr(reproduce.subprocess, "run", run_worker)
+    with pytest.raises(ValueError, match="stage 1, depth 4, C-STANCE"):
+        reproduce.evaluate_all(BUNDLE, tmp_path, ["0"], methods=methods)
+    assert all((tmp_path / name / "results.json").is_file() for name in methods)
 
 
 def test_development_report_uses_the_locked_prefix_of_the_trace_order():

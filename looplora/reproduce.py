@@ -234,7 +234,7 @@ def evaluate_all(bundle, output, gpus, *, methods=None):
         workers = [executor.submit(worker, gpu) for gpu in gpus]
         for future in workers:
             future.result()
-    for name, (_, reference) in runs.items():
+    for name in runs:
         root = output / name
         log_path = root / "finalize.log"
         with log_path.open("a", encoding="utf-8") as log:
@@ -243,7 +243,8 @@ def evaluate_all(bundle, output, gpus, *, methods=None):
                                     stdout=log, stderr=subprocess.STDOUT)
         if result.returncode:
             raise RuntimeError(f"Finalization failed. See {log_path}.")
-        cells = compare_results(_read_json(root / "results.json"), reference)
+    for name, (_, reference) in runs.items():
+        cells = compare_results(_read_json(output / name / "results.json"), reference)
         print(f"{name}: matched {cells} score cells including frozen stage zero, all panels and training counts.",
               flush=True)
 
