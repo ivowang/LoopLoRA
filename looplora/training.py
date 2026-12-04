@@ -9,6 +9,9 @@ from torch import Tensor, nn
 from torch.nn import functional as F
 
 from looplora.adapters import AdaptedLinear, Basis
+from looplora.inflora import activation_covariances, input_basis, update_subspace
+from looplora.inflora_layer import InfLoRALinear
+from looplora.o_lora import OLoRAAdapter
 from looplora.sd_lora import SDLoRAAdapter
 from looplora.spectral import SpectralAdapter
 from looplora.spectral_fisher import penalty
@@ -26,6 +29,9 @@ METHODS = {
     "looplora_spectral": Method("independent", "spectral", "spectral_joint",
                                 recipe="descending singular bands and joint historical Fisher"),
     "sd_lora": Method("static", "sd_lora", recipe="paper-form Frobenius-normalized directions"),
+    "o_lora": Method("static", "o_lora", "input_l1",
+                    recipe="released input-factor L1, lambda2=0, alpha=32, dropout=0.1"),
+    "inflora": Method("static", "inflora", recipe="paper-form projected activation SVD with DualGPM"),
     "frozen": Method("static", "frozen"),
 }
 
@@ -112,10 +118,17 @@ class AdapterBank:
         self.basis = Basis(method.basis, train_depth, half_life,
                            "zero" if method.adapter == "spectral" else continuation)
         self.layers = {}
-        projection = SpectralAdapter if method.adapter == "spectral" else SDLoRAAdapter
+        projections = {"spectral": SpectralAdapter, "o_lora": OLoRAAdapter,
+                       "sd_lora": SDLoRAAdapter, "frozen": SDLoRAAdapter}
         for target in list(backend.targets()):
             original = getattr(target.parent, target.attribute)
-            layer = AdaptedLinear(original, self.basis, self.current_step, target.slices, part_type=projection)
+            if method.adapter == "inflora":
+                if target.slices:
+                    raise ValueError("InfLoRA uses individual Ouro Q/V projections.")
+                layer = InfLoRALinear(original)
+            else:
+                layer = AdaptedLinear(original, self.basis, self.current_step, target.slices,
+                                      part_type=projections[method.adapter])
             setattr(target.parent, target.attribute, layer)
             self.layers[target.name] = layer
 
@@ -128,17 +141,25 @@ class AdapterBank:
     def requires_calibration(self):
         return self.method.regularizer == "spectral_joint"
 
-    def start_task(self, rank):
-        if self.method.adapter == "spectral":
+    def start_task(self, rank, *, covariances=None):
+        adapter = self.method.adapter
+        if adapter == "frozen":
+            raise ValueError("Frozen evaluation has no trainable adapters.")
+        if adapter == "inflora":
+            if covariances is None or covariances.keys() != self.layers.keys():
+                raise ValueError("InfLoRA requires current-task activations for every target projection.")
+            for name, layer in self.layers.items():
+                layer.start_task(input_basis(covariances[name], layer.subspace, rank))
+            if not any(layer.active_rank for layer in self.layers.values()):
+                raise ValueError("InfLoRA has no available activation directions in any Q/V projection.")
+        elif adapter == "sd_lora":
+            parts = self.parts()
+            amplitude = nn.Parameter(parts[0].history.new_zeros(1, dtype=torch.float32))
+            for part in parts:
+                part.start_task(rank, amplitude=amplitude)
+        else:
             for layer in self.layers.values():
                 layer.start_task(rank)
-            return
-        if self.method.adapter == "frozen":
-            raise ValueError("Frozen evaluation has no trainable adapters.")
-        parts = self.parts()
-        amplitude = nn.Parameter(parts[0].history.new_zeros(1, dtype=torch.float32))
-        for part in parts:
-            part.start_task(rank, amplitude=amplitude)
 
     def finish_task(self):
         for layer in self.layers.values():
@@ -147,13 +168,29 @@ class AdapterBank:
     def penalty(self):
         if self.requires_calibration():
             return penalty(self.parts())
+        if self.method.regularizer == "input_l1":
+            return torch.stack([part.orthogonality_penalty() for part in self.parts()]).sum()
         return next(self.backend.model.parameters()).new_zeros((), dtype=torch.float32)
+
+    def collect_inflora(self, examples, *, device, depth, micro_batch):
+        if not examples or micro_batch < 1:
+            raise ValueError("InfLoRA calibration requires examples and a positive batch size.")
+        pad = self.backend.tokenizer.pad_token_id
+        batches = (pack_examples(examples[i:i + micro_batch], pad, device)
+                   for i in range(0, len(examples), micro_batch))
+        return activation_covariances(self.backend, self.layers, batches, depth=depth)
+
+    def update_inflora_memory(self, covariances, threshold):
+        for name, layer in self.layers.items():
+            layer.subspace = update_subspace(covariances[name], layer.subspace, threshold)
 
     def set_folded(self, enabled):
         for layer in self.layers.values():
             layer.set_folded(enabled)
 
     def export(self):
+        if self.method.adapter == "inflora":
+            return {name: layer.export() for name, layer in self.layers.items()}
         return {name: {key: part.export() for key, part in layer.parts.items()}
                 for name, layer in self.layers.items()}
 
@@ -162,6 +199,9 @@ class AdapterBank:
             raise ValueError("Checkpoint contains a different target projection manifest.")
         self.set_folded(False)
         for name, layer in self.layers.items():
+            if self.method.adapter == "inflora":
+                layer.restore(state[name])
+                continue
             if layer.parts.keys() != state[name].keys():
                 raise ValueError(f"Checkpoint contains different output slices in {name}.")
             for key, part in layer.parts.items():
@@ -256,6 +296,7 @@ def train_stage(bank, examples, *, device, depth, seed, micro_batch, effective_b
     tokens, processed_tokens, updates, clipped = 0, 0, 0, 0
     epoch_metrics = []
     start = time.monotonic()
+    history_scale = stage - 1 if bank.method.regularizer == "spectral_joint" else 1
     for epoch in range(1, epochs + 1):
         prior_loss, prior_auxiliary, prior_tokens = sum_loss, sum_auxiliary, tokens
         for group in batch_groups(examples, effective_batch, rng):
@@ -283,7 +324,7 @@ def train_stage(bank, examples, *, device, depth, seed, micro_batch, effective_b
             if strength and stage > 1 and bank.method.regularizer != "none":
                 regularizer = bank.penalty()
                 if regularizer.requires_grad:
-                    regularizer = strength * regularizer / (stage - 1)
+                    regularizer = strength * regularizer / history_scale
                     regularizer.backward()
                     losses[2] = regularizer.detach()
             grad_norm = torch.nn.utils.clip_grad_norm_(params, 1.0, error_if_nonfinite=True)

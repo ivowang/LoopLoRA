@@ -19,7 +19,7 @@ from looplora.spectral_experiments import DEFAULT_MANIFEST, verified_manifest
 
 BUNDLE = Path(__file__).resolve().parent.parent / "experiments" / "trace-order1-seed11"
 CHECKPOINT_ROOT = Path("/data0/ziyi/looplora/spectral-20261203/formal")
-METHODS = {"looplora": "looplora_spectral", "sd-lora": "sd_lora"}
+METHODS = {"looplora": "looplora_spectral", "sd-lora": "sd_lora", "o-lora": "o_lora", "inflora": "inflora"}
 TRAINING_COUNTS = ("task", "updates", "tokens", "padded_tokens", "adapter_state_tensor_bytes")
 
 
@@ -69,7 +69,8 @@ def compare_results(observed, expected):
 def read_bundle(bundle):
     """Audit archived score grids against their per-stage evaluation journals."""
     index = _read_json(bundle / "artifacts.json")
-    if index["version"] != 1 or index["methods"].keys() != METHODS.keys():
+    names = index["methods"].keys()
+    if index["version"] != 1 or not {"looplora", "sd-lora"} <= names <= METHODS.keys():
         raise ValueError("Unexpected TRACE artifact index.")
     model = index["model"]
     if (model["repo"], model["revision"]) != MODEL_REVISIONS["ouro"]:
@@ -79,8 +80,8 @@ def read_bundle(bundle):
     frozen_path = require_digest(bundle / "frozen-reference.json", index["frozen_reference_sha256"])
     frozen = _read_json(frozen_path)
     runs = {}
-    for name, method in METHODS.items():
-        entry = index["methods"][name]
+    for name, entry in index["methods"].items():
+        method = METHODS[name]
         config_path = require_digest(bundle / "configs" / f"{name}.json", entry["config_sha256"])
         config = Config(**_read_json(config_path))
         config.validate()
@@ -93,7 +94,7 @@ def read_bundle(bundle):
         protocol = signature_for_evaluation(config, index["data_manifest_sha256"])
         if (config.method != method or entry["method"] != method or meta["config"] != saved_settings(config)
                 or meta["order"] != order or meta["evaluation"] != protocol
-                or meta["git"] != index["original_source_commit"]
+                or meta["git"] != entry.get("source_commit", index["original_source_commit"])
                 or frozen["meta"]["evaluation"] != protocol or result["scores"]["0"] != frozen["scores"]["0"]):
             raise ValueError(f"Archived data, configuration or frozen reference differs for {name}.")
         if result["summary"] != summarize_run(result["scores"], order, config.depths, config.train_depth):
@@ -143,12 +144,21 @@ def write_if_unset(path, payload):
         write_json(path, normalized)
 
 
-def prepare(bundle, output, manifest, cache_dir, checkpoint_root, *, replay):
+def select_runs(runs, methods):
+    if methods is None:
+        return runs
+    if len(set(methods)) != len(methods) or not set(methods) <= runs.keys():
+        raise ValueError(f"Choose distinct archived methods from {', '.join(runs)}.")
+    return {name: runs[name] for name in methods}
+
+
+def prepare(bundle, output, manifest, cache_dir, checkpoint_root, *, replay, methods=None):
     index, runs = read_bundle(bundle)
     verify_data(manifest, index)
     verify_model(cache_dir, index, runs)
-    directories = {name: checkpoint_directory(checkpoint_root, entry)
-                   for name, entry in index["methods"].items()} if replay else {}
+    runs = select_runs(runs, methods)
+    directories = {name: checkpoint_directory(checkpoint_root, index["methods"][name])
+                   for name in runs} if replay else {}
     for name, (original, reference) in runs.items():
         root = (output / name).resolve()
         root.mkdir(parents=True, exist_ok=True)
@@ -173,8 +183,10 @@ def prepare(bundle, output, manifest, cache_dir, checkpoint_root, *, replay):
         print(root / "config.json", flush=True)
 
 
-def evaluate_all(bundle, output, gpus):
+def evaluate_all(bundle, output, gpus, *, methods=None):
     index, runs = read_bundle(bundle)
+    archived = runs
+    runs = select_runs(runs, methods)
     jobs = []
     cache_dirs = set()
     for name, (original, reference) in runs.items():
@@ -194,7 +206,7 @@ def evaluate_all(bundle, output, gpus):
                 jobs.append((seconds, name, stage, depth))
 
     for cache_dir in cache_dirs:
-        verify_model(cache_dir, index, runs)
+        verify_model(cache_dir, index, archived)
 
     queue = SimpleQueue()
     for _, name, stage, depth in sorted(jobs, reverse=True):
@@ -253,22 +265,26 @@ def main():
     evaluate = commands.add_parser("evaluate", help="Distribute the locked score grid across the selected GPUs.")
     evaluate.add_argument("--output", type=Path, required=True)
     evaluate.add_argument("--gpus", nargs="+", default=["0", "1", "2", "3"])
+    for command in (verify, setup, evaluate):
+        command.add_argument("--methods", nargs="+", choices=METHODS, help="Limit external runs to these methods.")
     args = parser.parse_args()
     if args.action == "prepare":
-        prepare(BUNDLE, args.output, args.manifest, args.cache_dir, args.checkpoint_root, replay=args.mode == "replay")
+        prepare(BUNDLE, args.output, args.manifest, args.cache_dir, args.checkpoint_root,
+                replay=args.mode == "replay", methods=args.methods)
     elif args.action == "evaluate":
         if len(set(args.gpus)) != len(args.gpus) or any("," in gpu for gpu in args.gpus):
             parser.error("--gpus expects distinct CUDA device IDs, one per argument.")
-        evaluate_all(BUNDLE, args.output, args.gpus)
+        evaluate_all(BUNDLE, args.output, args.gpus, methods=args.methods)
     else:
         index, runs = read_bundle(BUNDLE)
         if args.manifest is not None:
             verify_data(args.manifest, index)
         if args.cache_dir is not None:
             verify_model(args.cache_dir, index, runs)
+        runs = select_runs(runs, args.methods)
         if args.checkpoint_root is not None:
-            for entry in index["methods"].values():
-                checkpoint_directory(args.checkpoint_root, entry)
+            for name in runs:
+                checkpoint_directory(args.checkpoint_root, index["methods"][name])
         if args.results_root is not None:
             for name, (_, reference) in runs.items():
                 cells = compare_results(_read_json(args.results_root / name / "results.json"), reference)

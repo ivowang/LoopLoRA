@@ -14,6 +14,7 @@ import unicodedata
 import torch
 
 from looplora.backends import MODEL_REVISIONS, load_backend
+from looplora.inflora import energy_threshold
 from looplora.metrics import summarize_run
 from looplora.scoring import score_task
 from looplora.spectral_fisher import calibrate_spectral
@@ -80,6 +81,10 @@ class Config:
     def validate(self):
         if self.method not in METHODS:
             raise ValueError(f"Unknown method: {self.method}")
+        if self.method in {"o_lora", "inflora"} and self.rank < 1:
+            raise ValueError("Adapter rank must be positive.")
+        if self.method == "o_lora" and (not math.isfinite(self.strength) or self.strength < 0):
+            raise ValueError("O-LoRA orthogonality strength must be finite and nonnegative.")
         if self.eval_split not in {"test", "dev"}:
             raise ValueError("Evaluation must use the test or dev split.")
         if self.train_depth not in self.depths or min(self.depths) < 1:
@@ -381,6 +386,7 @@ def run_locked(config: Config, rundir: Path):
     path = Path(config.manifest).resolve()
     data = json.loads(path.read_text(encoding="utf-8"))
     order = data["orders"][config.order]
+    total_tasks = len(order)
     if config.stage_limit:
         if config.stage_limit > len(order):
             raise ValueError("Stage limit exceeds the length of the task order.")
@@ -480,7 +486,22 @@ def run_locked(config: Config, rundir: Path):
                 torch.cuda.reset_peak_memory_stats()
             verify_split_hash(path, data, task, "train")
             train = encode_split(backend, path, task, "train", config.train_cap, config.max_length)
-            bank.start_task(config.rank)
+            if method.adapter == "inflora":
+                verify_split_hash(path, data, task, "calibration")
+                calibration = encode_split(backend, path, task, "calibration", config.calibration_cap,
+                                           config.max_length)
+                collection = {"device": config.device, "depth": config.train_depth,
+                              "micro_batch": config.calibration_batch}
+                start = time.monotonic()
+                covariances, count = bank.collect_inflora(calibration, **collection)
+                bank.start_task(config.rank, covariances=covariances)
+                del covariances
+                ranks = [layer.active_rank for layer in bank.layers.values()]
+                inflora = {"initialize_tokens": count, "initialize_seconds": time.monotonic() - start,
+                           "min_rank": min(ranks), "max_rank": max(ranks),
+                           "zero_rank_projections": ranks.count(0)}
+            else:
+                bank.start_task(config.rank)
             details = train_stage(bank, train, device=config.device, depth=config.train_depth,
                                   seed=seed, micro_batch=config.micro_batch, effective_batch=config.effective_batch,
                                   epochs=config.epochs, learning_rate=config.learning_rate, strength=config.strength,
@@ -491,7 +512,22 @@ def run_locked(config: Config, rundir: Path):
                                   microbatch_tokens=config.microbatch_tokens, sd_amplitude_lr=config.sd_amplitude_lr)
             bank.finish_task()
             details["task"] = task
-            if bank.requires_calibration():
+            if method.adapter == "inflora":
+                start = time.monotonic()
+                covariances, count = bank.collect_inflora(calibration, **collection)
+                threshold = energy_threshold(i, total_tasks)
+                bank.update_inflora_memory(covariances, threshold)
+                del covariances
+                available = []
+                for layer in bank.layers.values():
+                    memory = layer.subspace
+                    stored = memory.vectors.shape[1]
+                    available.append(stored if memory.mode == "retain" else layer.base.in_features - stored)
+                inflora.update(memory_tokens=count, memory_seconds=time.monotonic() - start,
+                               threshold=threshold, min_available_rank=min(available),
+                               max_available_rank=max(available))
+                details["inflora"] = inflora
+            elif bank.requires_calibration():
                 verify_split_hash(path, data, task, "calibration")
                 calibration = encode_split(backend, path, task, "calibration", config.calibration_cap,
                                            config.max_length)
