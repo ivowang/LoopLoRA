@@ -28,6 +28,8 @@
 
 谱分段还可与 InfLoRA 的历史输入子空间约束组合。 [方法设计](docs/spectral-inflora.md) · [两顺序实验](experiments/trace-spectral-inflora-seed11/README.md) · [配对结果](docs/results/trace-spectral-inflora-seed11.md)
 
+两条顺序的前两个任务还用于检验部分共享谱路由和读出敏感的 InfLoRA 历史保护。 [方法](docs/inflora-mechanisms.md) · [实验与归档](experiments/trace-inflora-mechanisms-seed11/README.md) · [机制结果](docs/results/trace-inflora-mechanisms-seed11.md)
+
 ## 复现
 
 配齐 Python 环境后，可直接在 CPU 上核对两条顺序的归档结果和 160 份阶段评测日志。

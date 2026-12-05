@@ -59,3 +59,5 @@ J^{(d)}_{\ell,t}\,\Delta W_{\ell,t}(I-P_\ell)x_{\ell,t},
    \(\mathbb E\langle G,\Delta W\rangle_F^2\le r\operatorname{tr}(\Delta W K_{\rm shared}\Delta W^\top)\)，其中 \(G=\sum_{t\le d}G_t^{(d)}\)，期望含读出权重。这给出了选择保护方向的局部依据。标定可复用现有共享随机探针，在压缩前先按轮求和。按保护维数配对时，摘要必须支持对照所需的有效秩。原 Fisher 正则使用秩 24 摘要，DualGPM 的记忆宽度通常更大。按存储量配对时应记录实际保护维数。比较激活协方差、舍去跨轮块的读出度量、完整 \(K_{\rm shared}\)，测量旧任务留出前缀 KL、即时习得和终点 BWT。 [当前探针实现](../looplora/spectral_fisher.py#L76) · [SPACE-LoRA 的 Fisher 覆盖度](https://arxiv.org/html/2609.34453#S4.SS2)
 
 若要进一步定位新任务受限的环节，可以对两个读出各自记录 \(\|GQ\|_F^2/\|G\|_F^2\) 以及 \(\|GA^\top\|_F^2/\|GQ\|_F^2\)。前者对应历史补空间保留的梯度比例，后者对应在可用空间内选八个方向后保留的比例。分开测量这两个量能判断瓶颈落在历史限制还是新任务基的选择。
+
+两组最小对照均已在两条官方顺序的前两个任务上执行。 [具体方法](inflora-mechanisms.md) · [机制结果](results/trace-inflora-mechanisms-seed11.md)

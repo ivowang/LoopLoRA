@@ -1,0 +1,359 @@
+{
+  "meta": {
+    "config": {
+      "activation_checkpointing": true,
+      "auxiliary_depth_weight": 0.2,
+      "cache_dir": "/root/.cache/looplora/hf/hub",
+      "calibration_batch": 4,
+      "calibration_cap": 128,
+      "continuation": "last",
+      "depths": [
+        2,
+        4
+      ],
+      "device": "cuda",
+      "dtype": "bfloat16",
+      "effective_batch": 16,
+      "epochs": 5,
+      "eval_batch": 64,
+      "eval_cache_gib": 12.0,
+      "eval_cap": 256,
+      "eval_seed": 3417,
+      "eval_split": "dev",
+      "exclude_test_prompt_duplicates": true,
+      "frozen_reference": "/data0/ziyi/looplora/trace-inflora-mechanisms-seed11-20261205/memory/order1/frozen/results.json",
+      "half_life": 2.0,
+      "keep_stages": true,
+      "learning_rate": 0.0005,
+      "manifest": "/root/.cache/looplora/data/trace-seed11/manifest.json",
+      "max_length": 2048,
+      "max_new_tokens": 0,
+      "method": "inflora",
+      "micro_batch": 16,
+      "microbatch_tokens": 8192,
+      "model": "ouro",
+      "order": "order1",
+      "panel_all_stages": true,
+      "panel_cap": 0,
+      "primary_depths": [
+        2,
+        4
+      ],
+      "probe_width": 32,
+      "rank": 8,
+      "run_dir": "/data0/ziyi/looplora/trace-inflora-mechanisms-seed11-20261205/memory/order1/activation",
+      "seed": 11,
+      "spectral_sigma_lr_scale": 5.0,
+      "stage_limit": 2,
+      "strength": 0.0,
+      "survival": 0.5,
+      "toy_checkpoint": null,
+      "train_cap": 1000,
+      "train_depth": 4
+    },
+    "cuda_visible_devices": "2",
+    "evaluation": {
+      "depths": [
+        2,
+        4
+      ],
+      "dtype": "bfloat16",
+      "eval_batch": 64,
+      "eval_cache_gib": 12.0,
+      "eval_cap": 256,
+      "eval_seed": 3417,
+      "eval_split": "dev",
+      "exclude_test_prompt_duplicates": true,
+      "manifest_sha256": "dc7b6f9002898510a68ff990957d3cc79d914a3667448c23b205813102be0531",
+      "max_length": 2048,
+      "max_new_tokens": 0,
+      "model": "ouro",
+      "model_revision": [
+        "ByteDance/Ouro-1.4B",
+        "574fa66cb8bf5abdc979642d01cf2b79b16bfab1"
+      ],
+      "panel_cap": 0,
+      "primary_depths": [
+        2,
+        4
+      ],
+      "stage_limit": 2
+    },
+    "git": "6b98a2f71abeda6594ccf7fd024855fc00ff2118",
+    "method_recipe": "paper-form projected activation SVD with DualGPM",
+    "order": [
+      "C-STANCE",
+      "FOMC"
+    ],
+    "source_sha256": "40866111e896dccdd24e952e23f7c7faddd777342b795623a25018a2447d047a",
+    "torch": "2.10.0+cu128",
+    "train_model_revision": [
+      "ByteDance/Ouro-1.4B",
+      "574fa66cb8bf5abdc979642d01cf2b79b16bfab1"
+    ]
+  },
+  "scores": {
+    "0": {
+      "2": {
+        "C-STANCE": {
+          "count": 256,
+          "ids_sha256": "1d1c3997e26bb0729a9b1b8d168682a00478725ce3cb7441a3b2c7748c5d6d57",
+          "score": 0.0,
+          "seconds": 6.597564909607172
+        },
+        "FOMC": {
+          "count": 256,
+          "ids_sha256": "d4e5ad0924add7a64df27c9cd813eb460f7e7509584f1ba0778b3dd322aabdd8",
+          "score": 0.0,
+          "seconds": 3.769054554402828
+        }
+      },
+      "4": {
+        "C-STANCE": {
+          "count": 256,
+          "ids_sha256": "1d1c3997e26bb0729a9b1b8d168682a00478725ce3cb7441a3b2c7748c5d6d57",
+          "score": 0.0,
+          "seconds": 13.77877190709114
+        },
+        "FOMC": {
+          "count": 256,
+          "ids_sha256": "d4e5ad0924add7a64df27c9cd813eb460f7e7509584f1ba0778b3dd322aabdd8",
+          "score": 0.0,
+          "seconds": 7.674312800168991
+        }
+      }
+    },
+    "1": {
+      "2": {
+        "C-STANCE": {
+          "count": 256,
+          "ids_sha256": "1d1c3997e26bb0729a9b1b8d168682a00478725ce3cb7441a3b2c7748c5d6d57",
+          "score": 0.43359375,
+          "seconds": 4.038591392338276
+        },
+        "FOMC": {
+          "count": 256,
+          "ids_sha256": "d4e5ad0924add7a64df27c9cd813eb460f7e7509584f1ba0778b3dd322aabdd8",
+          "score": 0.0,
+          "seconds": 1.747501589357853
+        }
+      },
+      "4": {
+        "C-STANCE": {
+          "count": 256,
+          "ids_sha256": "1d1c3997e26bb0729a9b1b8d168682a00478725ce3cb7441a3b2c7748c5d6d57",
+          "score": 0.39453125,
+          "seconds": 7.74150400981307
+        },
+        "FOMC": {
+          "count": 256,
+          "ids_sha256": "d4e5ad0924add7a64df27c9cd813eb460f7e7509584f1ba0778b3dd322aabdd8",
+          "score": 0.0,
+          "seconds": 2.7154992632567883
+        }
+      }
+    },
+    "2": {
+      "2": {
+        "C-STANCE": {
+          "count": 256,
+          "ids_sha256": "1d1c3997e26bb0729a9b1b8d168682a00478725ce3cb7441a3b2c7748c5d6d57",
+          "score": 0.4296875,
+          "seconds": 4.0362647250294685
+        },
+        "FOMC": {
+          "count": 256,
+          "ids_sha256": "d4e5ad0924add7a64df27c9cd813eb460f7e7509584f1ba0778b3dd322aabdd8",
+          "score": 0.6953125,
+          "seconds": 1.7897897697985172
+        }
+      },
+      "4": {
+        "C-STANCE": {
+          "count": 256,
+          "ids_sha256": "1d1c3997e26bb0729a9b1b8d168682a00478725ce3cb7441a3b2c7748c5d6d57",
+          "score": 0.3984375,
+          "seconds": 7.752694610506296
+        },
+        "FOMC": {
+          "count": 256,
+          "ids_sha256": "d4e5ad0924add7a64df27c9cd813eb460f7e7509584f1ba0778b3dd322aabdd8",
+          "score": 0.6953125,
+          "seconds": 2.7164203226566315
+        }
+      }
+    }
+  },
+  "steps": {
+    "1": {
+      "adapter_state_tensor_bytes": 704380928,
+      "auxiliary_loss": 0.5466892516136169,
+      "clip_fraction": 0.5142857142857142,
+      "epochs": [
+        {
+          "auxiliary_loss": 0.6648543858528138,
+          "epoch": 1,
+          "loss": 0.6764760670661927,
+          "target_tokens": 2000
+        },
+        {
+          "auxiliary_loss": 0.5529175543785095,
+          "epoch": 2,
+          "loss": 0.5517397179603577,
+          "target_tokens": 2000
+        },
+        {
+          "auxiliary_loss": 0.5516211411952973,
+          "epoch": 3,
+          "loss": 0.5482044129371643,
+          "target_tokens": 2000
+        },
+        {
+          "auxiliary_loss": 0.5060582118034362,
+          "epoch": 4,
+          "loss": 0.5021509552001953,
+          "target_tokens": 2000
+        },
+        {
+          "auxiliary_loss": 0.45799496483802793,
+          "epoch": 5,
+          "loss": 0.4425111224651337,
+          "target_tokens": 2000
+        }
+      ],
+      "inflora": {
+        "initialize_seconds": 10.818081386387348,
+        "initialize_tokens": 136840,
+        "max_available_rank": 1567,
+        "max_rank": 8,
+        "memory_seconds": 9.85108070075512,
+        "memory_tokens": 136840,
+        "min_available_rank": 1049,
+        "min_rank": 8,
+        "threshold": 0.95,
+        "zero_rank_projections": 0
+      },
+      "loss": 0.5442164551258087,
+      "mean_weighted_regularizer": 0.0,
+      "padded_tokens": 1402344,
+      "peak_bytes": 7120142848,
+      "seconds": 470.5668427795172,
+      "task": "C-STANCE",
+      "tokens": 10000,
+      "trainable_parameters": 786432,
+      "updates": 315
+    },
+    "2": {
+      "adapter_state_tensor_bytes": 671711232,
+      "auxiliary_loss": 0.3048119214475155,
+      "clip_fraction": 0.7968253968253968,
+      "epochs": [
+        {
+          "auxiliary_loss": 0.5397582434415817,
+          "epoch": 1,
+          "loss": 0.48793718802928926,
+          "target_tokens": 2000
+        },
+        {
+          "auxiliary_loss": 0.3255001681447029,
+          "epoch": 2,
+          "loss": 0.29663349413871765,
+          "target_tokens": 2000
+        },
+        {
+          "auxiliary_loss": 0.2679710248708725,
+          "epoch": 3,
+          "loss": 0.21729544883966445,
+          "target_tokens": 2000
+        },
+        {
+          "auxiliary_loss": 0.21488133898377418,
+          "epoch": 4,
+          "loss": 0.14257914396934213,
+          "target_tokens": 2000
+        },
+        {
+          "auxiliary_loss": 0.1759488317966461,
+          "epoch": 5,
+          "loss": 0.09119176745414734,
+          "target_tokens": 2000
+        }
+      ],
+      "inflora": {
+        "initialize_seconds": 5.804235246032476,
+        "initialize_tokens": 41564,
+        "max_available_rank": 1358,
+        "max_rank": 8,
+        "memory_seconds": 7.8104965798556805,
+        "memory_tokens": 41564,
+        "min_available_rank": 755,
+        "min_rank": 8,
+        "threshold": 0.9562499999999999,
+        "zero_rank_projections": 0
+      },
+      "loss": 0.24712740848623216,
+      "mean_weighted_regularizer": 0.0,
+      "padded_tokens": 432800,
+      "peak_bytes": 9832927744,
+      "seconds": 264.1814117729664,
+      "task": "FOMC",
+      "tokens": 10000,
+      "trainable_parameters": 786432,
+      "updates": 315
+    }
+  },
+  "summary": {
+    "2": {
+      "acquisition": 0.564453125,
+      "average": 0.5625,
+      "bwt": -0.00390625,
+      "bwt_shift": -0.0078125,
+      "depth_comparison": "primary",
+      "depth_gain": 0.015625,
+      "forgetting": 0.00390625,
+      "forward_transfer": 0.0,
+      "frozen_average": 0.0,
+      "immediate": 0.564453125,
+      "per_task": {
+        "C-STANCE": {
+          "acquired": 0.43359375,
+          "before": 0.0,
+          "final": 0.4296875,
+          "frozen": 0.0
+        },
+        "FOMC": {
+          "acquired": 0.6953125,
+          "before": 0.0,
+          "final": 0.6953125,
+          "frozen": 0.0
+        }
+      }
+    },
+    "4": {
+      "acquisition": 0.544921875,
+      "average": 0.546875,
+      "bwt": 0.00390625,
+      "bwt_shift": 0.0,
+      "depth_comparison": "primary",
+      "depth_gain": 0.0,
+      "forgetting": -0.00390625,
+      "forward_transfer": 0.0,
+      "frozen_average": 0.0,
+      "immediate": 0.544921875,
+      "per_task": {
+        "C-STANCE": {
+          "acquired": 0.39453125,
+          "before": 0.0,
+          "final": 0.3984375,
+          "frozen": 0.0
+        },
+        "FOMC": {
+          "acquired": 0.6953125,
+          "before": 0.0,
+          "final": 0.6953125,
+          "frozen": 0.0
+        }
+      }
+    }
+  }
+}

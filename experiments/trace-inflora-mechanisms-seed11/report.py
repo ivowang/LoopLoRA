@@ -10,6 +10,7 @@ import random
 import torch
 
 from looplora.inflora_study import MEMORIES, ROUTES, _archive
+from looplora.metrics import summarize_run
 from looplora.run import Config, dataset_hash, write_json
 
 
@@ -47,6 +48,7 @@ def paired_difference(left, right, depth, metric):
 def memory_audit(directory, archive, recorded):
     before, after = [torch.load(directory / f"stage-{i}.pt", map_location="cpu", weights_only=True,
                                 mmap=True)["bank"] for i in (1, 2)]
+    assert len(before) == 48 and before.keys() == after.keys() == archive["bank"].keys() == recorded.keys()
     residuals, norms = [], []
     for name, entry in before.items():
         (initial,), (original,) = entry["updates"], archive["bank"][name]["updates"]
@@ -68,16 +70,53 @@ def memory_audit(directory, archive, recorded):
             "update_frobenius_rms_per_projection": math.sqrt(sum(norms) / len(norms))}
 
 
+def spectral_projections(checkpoint):
+    bank = torch.load(checkpoint, map_location="cpu", weights_only=True, mmap=True)["bank"]
+    assert len(bank) == 48
+    return {name: entry["all"] for name, entry in bank.items()}
+
+
+def routing_audit(directory, reference, gamma):
+    before, after = [spectral_projections(directory / f"stage-{i}.pt") for i in (1, 2)]
+    assert before.keys() == after.keys() == reference.keys()
+    nonzero, first_span, residuals = [], [], []
+    for name, entry in before.items():
+        (old,) = entry["branches"]
+        frozen, new = after[name]["branches"]
+        assert all(torch.equal(value, frozen["factors"][key]) for key, value in old["factors"].items())
+        assert all(branch["gamma"] == gamma and branch["spectral"] for branch in (old, frozen, new))
+        ref = reference[name]
+        a = old["factors"]["a"].double()
+        first_span.append(float((a - (a @ ref) @ ref.T).norm(dim=1).max()))
+        for branch in (old, new):
+            sigma = branch["factors"]["sigma"]
+            assert len(sigma) == 8 and bool((sigma >= 0).all()) and bool((sigma[:-1] >= sigma[1:]).all())
+            nonzero.append(int((sigma > 0).sum()))
+        memory = entry["subspace"]
+        v = memory["vectors"].double()
+        a = new["factors"]["a"].double()
+        leak = a @ v if memory["mode"] == "remove" else a - (a @ v) @ v.T
+        residuals.append(float(leak.norm(dim=1).max()))
+    assert max(first_span) < 1e-5 and max(residuals) < 1e-5
+    return {"first_stage_span_max_row_residual": max(first_span),
+            "protected_span_max_row_residual": max(residuals),
+            "nonzero_singular_directions": [min(nonzero), max(nonzero)]}
+
+
 def group(directory, order, kind):
     options = ROUTES if kind == "routing" else MEMORIES
     plan = read(directory / "plan.json")
-    metrics, data, budgets = {}, {}, {}
+    metrics, data, budgets, sample_units, old_teacher = {}, {}, {}, {}, {}
     if kind == "memory":
         common, sha = _archive(Config(**plan["recipe"]))
         memory = read(directory / "memory.json")
         assert memory["provenance"]["parent_sha256"] == sha
         dims = [p["protected"] for p in memory["projections"].values()]
         caps = sum(p["target"] != p["protected"] for p in memory["projections"].values())
+    else:
+        first = spectral_projections(directory / "hard/stage-1.pt")
+        reference = {name: torch.linalg.qr(x["branches"][0]["factors"]["a"].T.double()).Q
+                     for name, x in first.items()}
     for key in options:
         arm = directory / key
         result, views = read(arm / "results.json"), read(arm / "readouts.json")
@@ -92,11 +131,20 @@ def group(directory, order, kind):
         budgets[key] = [[x["updates"], x["tokens"], x["padded_tokens"]] for x in result["steps"].values()]
         old, new = result["meta"]["order"]
         assert len(result["scores"]) == 3
+        assert result["summary"] == summarize_run(result["scores"], [old, new], [2, 4], 4)
+        assert views["tasks"].keys() == {old, new}
         data[key] = views["tasks"]
         metrics[key] = {}
         for task, rows in views["tasks"].items():
+            identities = [(r["id"], r["group"], r["tokens"]) for r in rows]
+            assert sample_units.setdefault(task, identities) == identities
             expected = sha256(json.dumps([x["id"] for x in rows], separators=(",", ":")).encode()).hexdigest()
             for depth in ("2", "4"):
+                if kind == "memory":
+                    nll = [r["by_depth"][depth][0] for r in rows]
+                    reference_nll = old_teacher.setdefault((task, depth), nll)
+                    assert all(math.isclose(a, b, rel_tol=1e-5, abs_tol=5e-6)
+                               for a, b in zip(nll, reference_nll, strict=True))
                 for stage in ("0", "1", "2"):
                     pts = result["scores"][stage][depth][task]
                     assert (pts["count"], pts["ids_sha256"]) == (len(rows), expected)
@@ -109,6 +157,8 @@ def group(directory, order, kind):
                                "new_score": stats["per_task"][new]["acquired"]}
         if kind == "memory":
             metrics[key]["protection"] = memory_audit(arm, common, memory["projections"])
+        else:
+            metrics[key]["routing"] = routing_audit(arm, reference, ROUTES[key])
 
     assert all(x == next(iter(budgets.values())) for x in budgets.values())
     contrasts = {}
@@ -121,6 +171,9 @@ def group(directory, order, kind):
     if kind == "routing":
         reroutes = read(directory / "reroutes.json")
         assert reroutes["lineage"] == read(directory / "hard/readouts.json")["lineage"]
+        for d in ("2", "4"):
+            assert math.isclose(reroutes["nll"]["native_hard"][d], metrics["hard"][d]["first_task_nll"],
+                                rel_tol=1e-5, abs_tol=5e-6)
         out["fixed_spectrum_nll"] = reroutes["nll"]
     else:
         out["protected_dimensions"] = [min(dims), max(dims)]

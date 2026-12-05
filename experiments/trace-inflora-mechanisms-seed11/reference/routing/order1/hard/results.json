@@ -1,0 +1,383 @@
+{
+  "meta": {
+    "config": {
+      "activation_checkpointing": true,
+      "auxiliary_depth_weight": 0.2,
+      "cache_dir": "/root/.cache/looplora/hf/hub",
+      "calibration_batch": 4,
+      "calibration_cap": 128,
+      "continuation": "zero",
+      "depths": [
+        2,
+        4
+      ],
+      "device": "cuda",
+      "dtype": "bfloat16",
+      "effective_batch": 16,
+      "epochs": 5,
+      "eval_batch": 64,
+      "eval_cache_gib": 12.0,
+      "eval_cap": 256,
+      "eval_seed": 3417,
+      "eval_split": "dev",
+      "exclude_test_prompt_duplicates": true,
+      "frozen_reference": "/data0/ziyi/looplora/trace-inflora-mechanisms-seed11-20261205/routing/order1/frozen/results.json",
+      "half_life": 2.0,
+      "keep_stages": true,
+      "learning_rate": 0.0005,
+      "manifest": "/root/.cache/looplora/data/trace-seed11/manifest.json",
+      "max_length": 2048,
+      "max_new_tokens": 0,
+      "method": "spectral_inflora",
+      "micro_batch": 16,
+      "microbatch_tokens": 8192,
+      "model": "ouro",
+      "order": "order1",
+      "panel_all_stages": true,
+      "panel_cap": 0,
+      "primary_depths": [
+        2,
+        4
+      ],
+      "probe_width": 8,
+      "rank": 8,
+      "run_dir": "/data0/ziyi/looplora/trace-inflora-mechanisms-seed11-20261205/routing/order1/hard",
+      "seed": 11,
+      "spectral_sigma_lr_scale": 5.0,
+      "stage_limit": 2,
+      "strength": 0.0,
+      "survival": 0.5,
+      "toy_checkpoint": null,
+      "train_cap": 1000,
+      "train_depth": 4
+    },
+    "cuda_visible_devices": "0",
+    "evaluation": {
+      "depths": [
+        2,
+        4
+      ],
+      "dtype": "bfloat16",
+      "eval_batch": 64,
+      "eval_cache_gib": 12.0,
+      "eval_cap": 256,
+      "eval_seed": 3417,
+      "eval_split": "dev",
+      "exclude_test_prompt_duplicates": true,
+      "manifest_sha256": "dc7b6f9002898510a68ff990957d3cc79d914a3667448c23b205813102be0531",
+      "max_length": 2048,
+      "max_new_tokens": 0,
+      "model": "ouro",
+      "model_revision": [
+        "ByteDance/Ouro-1.4B",
+        "574fa66cb8bf5abdc979642d01cf2b79b16bfab1"
+      ],
+      "panel_cap": 0,
+      "primary_depths": [
+        2,
+        4
+      ],
+      "stage_limit": 2
+    },
+    "git": "6b98a2f71abeda6594ccf7fd024855fc00ff2118",
+    "method_recipe": "descending singular bands in the fixed InfLoRA input subspace",
+    "order": [
+      "C-STANCE",
+      "FOMC"
+    ],
+    "source_sha256": "40866111e896dccdd24e952e23f7c7faddd777342b795623a25018a2447d047a",
+    "torch": "2.10.0+cu128",
+    "train_model_revision": [
+      "ByteDance/Ouro-1.4B",
+      "574fa66cb8bf5abdc979642d01cf2b79b16bfab1"
+    ]
+  },
+  "scores": {
+    "0": {
+      "2": {
+        "C-STANCE": {
+          "count": 256,
+          "ids_sha256": "1d1c3997e26bb0729a9b1b8d168682a00478725ce3cb7441a3b2c7748c5d6d57",
+          "score": 0.0,
+          "seconds": 7.734464280307293
+        },
+        "FOMC": {
+          "count": 256,
+          "ids_sha256": "d4e5ad0924add7a64df27c9cd813eb460f7e7509584f1ba0778b3dd322aabdd8",
+          "score": 0.0,
+          "seconds": 4.924296643584967
+        }
+      },
+      "4": {
+        "C-STANCE": {
+          "count": 256,
+          "ids_sha256": "1d1c3997e26bb0729a9b1b8d168682a00478725ce3cb7441a3b2c7748c5d6d57",
+          "score": 0.0,
+          "seconds": 16.197879571467638
+        },
+        "FOMC": {
+          "count": 256,
+          "ids_sha256": "d4e5ad0924add7a64df27c9cd813eb460f7e7509584f1ba0778b3dd322aabdd8",
+          "score": 0.0,
+          "seconds": 9.577372506260872
+        }
+      }
+    },
+    "1": {
+      "2": {
+        "C-STANCE": {
+          "count": 256,
+          "ids_sha256": "1d1c3997e26bb0729a9b1b8d168682a00478725ce3cb7441a3b2c7748c5d6d57",
+          "score": 0.3515625,
+          "seconds": 4.439718581736088
+        },
+        "FOMC": {
+          "count": 256,
+          "ids_sha256": "d4e5ad0924add7a64df27c9cd813eb460f7e7509584f1ba0778b3dd322aabdd8",
+          "score": 0.0,
+          "seconds": 2.049020066857338
+        }
+      },
+      "4": {
+        "C-STANCE": {
+          "count": 256,
+          "ids_sha256": "1d1c3997e26bb0729a9b1b8d168682a00478725ce3cb7441a3b2c7748c5d6d57",
+          "score": 0.39453125,
+          "seconds": 8.554687146097422
+        },
+        "FOMC": {
+          "count": 256,
+          "ids_sha256": "d4e5ad0924add7a64df27c9cd813eb460f7e7509584f1ba0778b3dd322aabdd8",
+          "score": 0.0,
+          "seconds": 11.082529064267874
+        }
+      }
+    },
+    "2": {
+      "2": {
+        "C-STANCE": {
+          "count": 256,
+          "ids_sha256": "1d1c3997e26bb0729a9b1b8d168682a00478725ce3cb7441a3b2c7748c5d6d57",
+          "score": 0.36328125,
+          "seconds": 4.276535198092461
+        },
+        "FOMC": {
+          "count": 256,
+          "ids_sha256": "d4e5ad0924add7a64df27c9cd813eb460f7e7509584f1ba0778b3dd322aabdd8",
+          "score": 0.6328125,
+          "seconds": 1.9171816110610962
+        }
+      },
+      "4": {
+        "C-STANCE": {
+          "count": 256,
+          "ids_sha256": "1d1c3997e26bb0729a9b1b8d168682a00478725ce3cb7441a3b2c7748c5d6d57",
+          "score": 0.3984375,
+          "seconds": 8.169917430728674
+        },
+        "FOMC": {
+          "count": 256,
+          "ids_sha256": "d4e5ad0924add7a64df27c9cd813eb460f7e7509584f1ba0778b3dd322aabdd8",
+          "score": 0.68359375,
+          "seconds": 2.913664259016514
+        }
+      }
+    }
+  },
+  "steps": {
+    "1": {
+      "adapter_state_tensor_bytes": 655230464,
+      "auxiliary_loss": 0.5605327776432038,
+      "clip_fraction": 0.49523809523809526,
+      "epochs": [
+        {
+          "auxiliary_loss": 0.6640619459152222,
+          "epoch": 1,
+          "loss": 0.665880090713501,
+          "target_tokens": 2000
+        },
+        {
+          "auxiliary_loss": 0.5503316307067871,
+          "epoch": 2,
+          "loss": 0.5497788534164428,
+          "target_tokens": 2000
+        },
+        {
+          "auxiliary_loss": 0.5469832320213318,
+          "epoch": 3,
+          "loss": 0.5351783754825592,
+          "target_tokens": 2000
+        },
+        {
+          "auxiliary_loss": 0.5364225783348083,
+          "epoch": 4,
+          "loss": 0.46958531832695005,
+          "target_tokens": 2000
+        },
+        {
+          "auxiliary_loss": 0.5048645012378693,
+          "epoch": 5,
+          "loss": 0.37298913991451266,
+          "target_tokens": 2000
+        }
+      ],
+      "inflora": {
+        "initialize_seconds": 9.932582024484873,
+        "initialize_tokens": 136840,
+        "max_available_rank": 1631,
+        "max_rank": 8,
+        "memory_seconds": 10.161238111555576,
+        "memory_tokens": 136840,
+        "min_available_rank": 1080,
+        "min_rank": 8,
+        "threshold": 0.95,
+        "zero_rank_projections": 0
+      },
+      "loss": 0.5186823555707931,
+      "mean_weighted_regularizer": 0.0,
+      "padded_tokens": 1402344,
+      "peak_bytes": 8663817728,
+      "seconds": 505.6270120739937,
+      "spectral": {
+        "hard_updates": 251,
+        "phase_norms": [
+          8.39795970916748,
+          5.149537086486816,
+          3.7575843334198,
+          2.398068428039551
+        ],
+        "ramp_updates": 32,
+        "sigma_learning_rate": 0.0025,
+        "warmup_updates": 32
+      },
+      "task": "C-STANCE",
+      "tokens": 10000,
+      "trainable_parameters": 789888,
+      "updates": 315
+    },
+    "2": {
+      "adapter_state_tensor_bytes": 695798784,
+      "auxiliary_loss": 0.4743162031412125,
+      "clip_fraction": 0.3746031746031746,
+      "epochs": [
+        {
+          "auxiliary_loss": 0.7387109112739563,
+          "epoch": 1,
+          "loss": 0.6043032739162445,
+          "target_tokens": 2000
+        },
+        {
+          "auxiliary_loss": 0.47834040713310244,
+          "epoch": 2,
+          "loss": 0.33091631054878234,
+          "target_tokens": 2000
+        },
+        {
+          "auxiliary_loss": 0.4234820412397385,
+          "epoch": 3,
+          "loss": 0.2652202763557434,
+          "target_tokens": 2000
+        },
+        {
+          "auxiliary_loss": 0.38427701807022097,
+          "epoch": 4,
+          "loss": 0.20943565628677607,
+          "target_tokens": 2000
+        },
+        {
+          "auxiliary_loss": 0.3467706379890442,
+          "epoch": 5,
+          "loss": 0.1350101732760668,
+          "target_tokens": 2000
+        }
+      ],
+      "inflora": {
+        "initialize_seconds": 7.43653367087245,
+        "initialize_tokens": 41564,
+        "max_available_rank": 1395,
+        "max_rank": 8,
+        "memory_seconds": 7.957197103649378,
+        "memory_tokens": 41564,
+        "min_available_rank": 760,
+        "min_rank": 8,
+        "threshold": 0.9562499999999999,
+        "zero_rank_projections": 0
+      },
+      "loss": 0.3089771380767226,
+      "mean_weighted_regularizer": 0.0,
+      "padded_tokens": 432800,
+      "peak_bytes": 5660013056,
+      "seconds": 328.0968279130757,
+      "spectral": {
+        "hard_updates": 251,
+        "phase_norms": [
+          10.78371810913086,
+          7.461496829986572,
+          5.422554969787598,
+          3.6091701984405518
+        ],
+        "ramp_updates": 32,
+        "sigma_learning_rate": 0.0025,
+        "warmup_updates": 32
+      },
+      "task": "FOMC",
+      "tokens": 10000,
+      "trainable_parameters": 789888,
+      "updates": 315
+    }
+  },
+  "summary": {
+    "2": {
+      "acquisition": 0.4921875,
+      "average": 0.498046875,
+      "bwt": 0.01171875,
+      "bwt_shift": 0.0078125,
+      "depth_comparison": "primary",
+      "depth_gain": -0.04296875,
+      "forgetting": -0.01171875,
+      "forward_transfer": 0.0,
+      "frozen_average": 0.0,
+      "immediate": 0.4921875,
+      "per_task": {
+        "C-STANCE": {
+          "acquired": 0.3515625,
+          "before": 0.0,
+          "final": 0.36328125,
+          "frozen": 0.0
+        },
+        "FOMC": {
+          "acquired": 0.6328125,
+          "before": 0.0,
+          "final": 0.6328125,
+          "frozen": 0.0
+        }
+      }
+    },
+    "4": {
+      "acquisition": 0.5390625,
+      "average": 0.541015625,
+      "bwt": 0.00390625,
+      "bwt_shift": 0.0,
+      "depth_comparison": "primary",
+      "depth_gain": 0.0,
+      "forgetting": -0.00390625,
+      "forward_transfer": 0.0,
+      "frozen_average": 0.0,
+      "immediate": 0.5390625,
+      "per_task": {
+        "C-STANCE": {
+          "acquired": 0.39453125,
+          "before": 0.0,
+          "final": 0.3984375,
+          "frozen": 0.0
+        },
+        "FOMC": {
+          "acquired": 0.68359375,
+          "before": 0.0,
+          "final": 0.68359375,
+          "frozen": 0.0
+        }
+      }
+    }
+  }
+}

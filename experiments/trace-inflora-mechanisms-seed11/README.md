@@ -38,3 +38,7 @@ CUDA_VISIBLE_DEVICES='' python experiments/trace-inflora-mechanisms-seed11/repor
 ~~~
 
 阶段检查点和配对读出保存在数据盘。组目录记录运行配方与源码摘要，可在相同提交和配置下重用提交后的阶段。历史组检查首任务原始归档的 SHA-256，保留实际匹配维数和数值支撑。汇总器复算配对区间，核对有效更新计数、样本身份、阶段摘要及相同历史权重。更新范数按投影计，采用各投影 Frobenius 范数的均方根。
+
+## 结果与归档
+
+训练代码提交为 `6b98a2f`。`reference/` 保留每组的运行配方、各臂阶段得分、逐样本读出和机制诊断。四张卡的进程退出状态及运行日志位于 `logs/`。索引记录数据盘检查点位置、训练提交及两个阶段的 SHA-256。 [机制结果](../../docs/results/trace-inflora-mechanisms-seed11.md) · [结构化汇总](report/summary.json) · [检查点索引](artifacts.json) · [评审记录](review.md)

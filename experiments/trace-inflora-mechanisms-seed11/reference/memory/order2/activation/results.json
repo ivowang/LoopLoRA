@@ -1,0 +1,359 @@
+{
+  "meta": {
+    "config": {
+      "activation_checkpointing": true,
+      "auxiliary_depth_weight": 0.2,
+      "cache_dir": "/root/.cache/looplora/hf/hub",
+      "calibration_batch": 4,
+      "calibration_cap": 128,
+      "continuation": "last",
+      "depths": [
+        2,
+        4
+      ],
+      "device": "cuda",
+      "dtype": "bfloat16",
+      "effective_batch": 16,
+      "epochs": 5,
+      "eval_batch": 64,
+      "eval_cache_gib": 12.0,
+      "eval_cap": 256,
+      "eval_seed": 3417,
+      "eval_split": "dev",
+      "exclude_test_prompt_duplicates": true,
+      "frozen_reference": "/data0/ziyi/looplora/trace-inflora-mechanisms-seed11-20261205/memory/order2/frozen/results.json",
+      "half_life": 2.0,
+      "keep_stages": true,
+      "learning_rate": 0.0005,
+      "manifest": "/root/.cache/looplora/data/trace-seed11/manifest.json",
+      "max_length": 2048,
+      "max_new_tokens": 0,
+      "method": "inflora",
+      "micro_batch": 16,
+      "microbatch_tokens": 8192,
+      "model": "ouro",
+      "order": "order2",
+      "panel_all_stages": true,
+      "panel_cap": 0,
+      "primary_depths": [
+        2,
+        4
+      ],
+      "probe_width": 32,
+      "rank": 8,
+      "run_dir": "/data0/ziyi/looplora/trace-inflora-mechanisms-seed11-20261205/memory/order2/activation",
+      "seed": 11,
+      "spectral_sigma_lr_scale": 5.0,
+      "stage_limit": 2,
+      "strength": 0.0,
+      "survival": 0.5,
+      "toy_checkpoint": null,
+      "train_cap": 1000,
+      "train_depth": 4
+    },
+    "cuda_visible_devices": "3",
+    "evaluation": {
+      "depths": [
+        2,
+        4
+      ],
+      "dtype": "bfloat16",
+      "eval_batch": 64,
+      "eval_cache_gib": 12.0,
+      "eval_cap": 256,
+      "eval_seed": 3417,
+      "eval_split": "dev",
+      "exclude_test_prompt_duplicates": true,
+      "manifest_sha256": "dc7b6f9002898510a68ff990957d3cc79d914a3667448c23b205813102be0531",
+      "max_length": 2048,
+      "max_new_tokens": 0,
+      "model": "ouro",
+      "model_revision": [
+        "ByteDance/Ouro-1.4B",
+        "574fa66cb8bf5abdc979642d01cf2b79b16bfab1"
+      ],
+      "panel_cap": 0,
+      "primary_depths": [
+        2,
+        4
+      ],
+      "stage_limit": 2
+    },
+    "git": "6b98a2f71abeda6594ccf7fd024855fc00ff2118",
+    "method_recipe": "paper-form projected activation SVD with DualGPM",
+    "order": [
+      "NumGLUE-cm",
+      "NumGLUE-ds"
+    ],
+    "source_sha256": "40866111e896dccdd24e952e23f7c7faddd777342b795623a25018a2447d047a",
+    "torch": "2.10.0+cu128",
+    "train_model_revision": [
+      "ByteDance/Ouro-1.4B",
+      "574fa66cb8bf5abdc979642d01cf2b79b16bfab1"
+    ]
+  },
+  "scores": {
+    "0": {
+      "2": {
+        "NumGLUE-cm": {
+          "count": 41,
+          "ids_sha256": "c8f299b9ea624355c2179fbae95d6bac03c6fe525cbc7978b5d72d5a00bd5e38",
+          "score": 0.0,
+          "seconds": 1.9084768407046795
+        },
+        "NumGLUE-ds": {
+          "count": 162,
+          "ids_sha256": "16d053f50dcf8c0b9cca6a29d15c45da1214c2d34e1a0cff651cb50063fe5103",
+          "score": 0.0,
+          "seconds": 3.667566191405058
+        }
+      },
+      "4": {
+        "NumGLUE-cm": {
+          "count": 41,
+          "ids_sha256": "c8f299b9ea624355c2179fbae95d6bac03c6fe525cbc7978b5d72d5a00bd5e38",
+          "score": 0.0,
+          "seconds": 2.6673387177288532
+        },
+        "NumGLUE-ds": {
+          "count": 162,
+          "ids_sha256": "16d053f50dcf8c0b9cca6a29d15c45da1214c2d34e1a0cff651cb50063fe5103",
+          "score": 0.0,
+          "seconds": 7.657814271748066
+        }
+      }
+    },
+    "1": {
+      "2": {
+        "NumGLUE-cm": {
+          "count": 41,
+          "ids_sha256": "c8f299b9ea624355c2179fbae95d6bac03c6fe525cbc7978b5d72d5a00bd5e38",
+          "score": 0.6341463414634146,
+          "seconds": 0.34235691651701927
+        },
+        "NumGLUE-ds": {
+          "count": 162,
+          "ids_sha256": "16d053f50dcf8c0b9cca6a29d15c45da1214c2d34e1a0cff651cb50063fe5103",
+          "score": 0.21604938271604937,
+          "seconds": 3.4788377955555916
+        }
+      },
+      "4": {
+        "NumGLUE-cm": {
+          "count": 41,
+          "ids_sha256": "c8f299b9ea624355c2179fbae95d6bac03c6fe525cbc7978b5d72d5a00bd5e38",
+          "score": 0.6585365853658537,
+          "seconds": 0.7198658250272274
+        },
+        "NumGLUE-ds": {
+          "count": 162,
+          "ids_sha256": "16d053f50dcf8c0b9cca6a29d15c45da1214c2d34e1a0cff651cb50063fe5103",
+          "score": 0.24074074074074073,
+          "seconds": 2.326092194765806
+        }
+      }
+    },
+    "2": {
+      "2": {
+        "NumGLUE-cm": {
+          "count": 41,
+          "ids_sha256": "c8f299b9ea624355c2179fbae95d6bac03c6fe525cbc7978b5d72d5a00bd5e38",
+          "score": 0.6341463414634146,
+          "seconds": 0.37408221140503883
+        },
+        "NumGLUE-ds": {
+          "count": 162,
+          "ids_sha256": "16d053f50dcf8c0b9cca6a29d15c45da1214c2d34e1a0cff651cb50063fe5103",
+          "score": 0.48148148148148145,
+          "seconds": 1.206544816493988
+        }
+      },
+      "4": {
+        "NumGLUE-cm": {
+          "count": 41,
+          "ids_sha256": "c8f299b9ea624355c2179fbae95d6bac03c6fe525cbc7978b5d72d5a00bd5e38",
+          "score": 0.6585365853658537,
+          "seconds": 0.6927519179880619
+        },
+        "NumGLUE-ds": {
+          "count": 162,
+          "ids_sha256": "16d053f50dcf8c0b9cca6a29d15c45da1214c2d34e1a0cff651cb50063fe5103",
+          "score": 0.5061728395061729,
+          "seconds": 2.0806596353650093
+        }
+      }
+    }
+  },
+  "steps": {
+    "1": {
+      "adapter_state_tensor_bytes": 661716992,
+      "auxiliary_loss": 0.8698618477662708,
+      "clip_fraction": 1.0,
+      "epochs": [
+        {
+          "auxiliary_loss": 1.8336109103025944,
+          "epoch": 1,
+          "loss": 1.4860659393252196,
+          "target_tokens": 523
+        },
+        {
+          "auxiliary_loss": 0.8588843099473767,
+          "epoch": 2,
+          "loss": 0.6930086471382564,
+          "target_tokens": 523
+        },
+        {
+          "auxiliary_loss": 0.6646111307818848,
+          "epoch": 3,
+          "loss": 0.5006660922763453,
+          "target_tokens": 523
+        },
+        {
+          "auxiliary_loss": 0.5542711910736492,
+          "epoch": 4,
+          "loss": 0.4290427644211749,
+          "target_tokens": 523
+        },
+        {
+          "auxiliary_loss": 0.437931696725849,
+          "epoch": 5,
+          "loss": 0.3126292155759968,
+          "target_tokens": 523
+        }
+      ],
+      "inflora": {
+        "initialize_seconds": 6.820012379437685,
+        "initialize_tokens": 28064,
+        "max_available_rank": 1517,
+        "max_rank": 8,
+        "memory_seconds": 6.1471654959023,
+        "memory_tokens": 28064,
+        "min_available_rank": 1062,
+        "min_rank": 8,
+        "threshold": 0.95,
+        "zero_rank_projections": 0
+      },
+      "loss": 0.6842825317473986,
+      "mean_weighted_regularizer": 0.0,
+      "padded_tokens": 45200,
+      "peak_bytes": 5748191744,
+      "seconds": 41.47616175189614,
+      "task": "NumGLUE-cm",
+      "tokens": 2615,
+      "trainable_parameters": 786432,
+      "updates": 50
+    },
+    "2": {
+      "adapter_state_tensor_bytes": 756285440,
+      "auxiliary_loss": 0.8198135694028229,
+      "clip_fraction": 0.9035714285714286,
+      "epochs": [
+        {
+          "auxiliary_loss": 1.1402088483815551,
+          "epoch": 1,
+          "loss": 1.0703146011037852,
+          "target_tokens": 2976
+        },
+        {
+          "auxiliary_loss": 0.8995090981805196,
+          "epoch": 2,
+          "loss": 0.8224666876498089,
+          "target_tokens": 2976
+        },
+        {
+          "auxiliary_loss": 0.7820001350896012,
+          "epoch": 3,
+          "loss": 0.6946549499833015,
+          "target_tokens": 2976
+        },
+        {
+          "auxiliary_loss": 0.6797044080712141,
+          "epoch": 4,
+          "loss": 0.5806864150249029,
+          "target_tokens": 2976
+        },
+        {
+          "auxiliary_loss": 0.5976453572912241,
+          "epoch": 5,
+          "loss": 0.5025477869966899,
+          "target_tokens": 2976
+        }
+      ],
+      "inflora": {
+        "initialize_seconds": 6.450580079108477,
+        "initialize_tokens": 21396,
+        "max_available_rank": 1461,
+        "max_rank": 8,
+        "memory_seconds": 7.354214560240507,
+        "memory_tokens": 21396,
+        "min_available_rank": 910,
+        "min_rank": 8,
+        "threshold": 0.9562499999999999,
+        "zero_rank_projections": 0
+      },
+      "loss": 0.7341340881516977,
+      "mean_weighted_regularizer": 0.0,
+      "padded_tokens": 192268,
+      "peak_bytes": 9732248064,
+      "seconds": 226.68493431434035,
+      "task": "NumGLUE-ds",
+      "tokens": 14880,
+      "trainable_parameters": 786432,
+      "updates": 280
+    }
+  },
+  "summary": {
+    "2": {
+      "acquisition": 0.44978922011442335,
+      "average": 0.5578139114724481,
+      "bwt": 0.0,
+      "bwt_shift": 0.0,
+      "depth_comparison": "primary",
+      "depth_gain": -0.024540800963565257,
+      "forgetting": -0.0,
+      "forward_transfer": 0.21604938271604937,
+      "frozen_average": 0.0,
+      "immediate": 0.5578139114724481,
+      "per_task": {
+        "NumGLUE-cm": {
+          "acquired": 0.6341463414634146,
+          "before": 0.0,
+          "final": 0.6341463414634146,
+          "frozen": 0.0
+        },
+        "NumGLUE-ds": {
+          "acquired": 0.48148148148148145,
+          "before": 0.21604938271604937,
+          "final": 0.48148148148148145,
+          "frozen": 0.0
+        }
+      }
+    },
+    "4": {
+      "acquisition": 0.46198434206564293,
+      "average": 0.5823547124360133,
+      "bwt": 0.0,
+      "bwt_shift": 0.0,
+      "depth_comparison": "primary",
+      "depth_gain": 0.0,
+      "forgetting": -0.0,
+      "forward_transfer": 0.24074074074074073,
+      "frozen_average": 0.0,
+      "immediate": 0.5823547124360133,
+      "per_task": {
+        "NumGLUE-cm": {
+          "acquired": 0.6585365853658537,
+          "before": 0.0,
+          "final": 0.6585365853658537,
+          "frozen": 0.0
+        },
+        "NumGLUE-ds": {
+          "acquired": 0.5061728395061729,
+          "before": 0.24074074074074073,
+          "final": 0.5061728395061729,
+          "frozen": 0.0
+        }
+      }
+    }
+  }
+}
