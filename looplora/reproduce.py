@@ -2,7 +2,7 @@
 
 import argparse
 from concurrent.futures import ThreadPoolExecutor
-from dataclasses import asdict, replace
+from dataclasses import replace
 import json
 import os
 from pathlib import Path
@@ -14,7 +14,7 @@ from looplora.backends import MODEL_REVISIONS, ouro_snapshot
 from looplora.data import ORDERS
 from looplora.deferred import _read_json, _snapshot_implementation, matching_settings
 from looplora.metrics import summarize_run
-from looplora.run import Config, configuration_settings, dataset_hash, eval_plan, signature_for_evaluation, write_json
+from looplora.run import Config, configuration_recipe, configuration_settings, dataset_hash, eval_plan, signature_for_evaluation, write_json
 from looplora.spectral_experiments import DEFAULT_MANIFEST, verified_manifest
 
 
@@ -182,7 +182,7 @@ def prepare(bundle, output, manifest, cache_dir, checkpoint_root, *, replay, met
         config = replace(original, run_dir=str(root), manifest=str(manifest.resolve()),
                          frozen_reference=str((bundle / "frozen-reference.json").resolve()),
                          cache_dir=str(cache_dir.resolve()))
-        write_if_unset(root / "config.json", asdict(config))
+        write_if_unset(root / "config.json", configuration_recipe(config))
         if replay:
             entry = index["methods"][name]
             write_if_unset(replay_path, {"directory": str(directories[name]),

@@ -84,9 +84,8 @@ def test_o_lora_weights_overlap_once_without_dividing_by_history():
 
 
 def test_new_recipes_inherit_the_locked_full_and_development_protocols(tmp_path):
-    from dataclasses import asdict
-
     from looplora.baseline_experiments import BUNDLE, baseline_configs
+    from looplora.run import configuration_recipe
 
     manifest = tmp_path / "manifest.json"
     cache = tmp_path / "model"
@@ -102,7 +101,7 @@ def test_new_recipes_inherit_the_locked_full_and_development_protocols(tmp_path)
         ordinary = {key: value for key, value in archived.items() if key not in method_keys}
         configs = baseline_configs(group, BUNDLE, tmp_path, manifest, cache, rates)
         for config in configs:
-            assert {key: value for key, value in asdict(config).items() if key not in method_keys} == ordinary
+            assert {key: value for key, value in configuration_recipe(config).items() if key not in method_keys} == ordinary
             assert config.learning_rate in rates[config.method]
             assert config.strength == (.5 if config.method == "o_lora" else 0.)
             assert config.sd_amplitude_lr == 0.

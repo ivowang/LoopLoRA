@@ -57,7 +57,7 @@ class _RowSketch:
         return basis.contiguous(), lengths.square() * scale, self.trace * scale
 
 
-def _score_gradients(bank, batch, parts, *, device, depth, generator):
+def _score_gradients(bank, batch, probes, *, device, depth, generator):
     from looplora.training import _autocast, target_logits
 
     with torch.enable_grad(), bank.backend.calibration_context():
@@ -69,7 +69,7 @@ def _score_gradients(bank, batch, parts, *, device, depth, generator):
         log_probs = F.log_softmax(logits.float(), dim=-1)
         sampled = torch.multinomial(log_probs.detach().exp(), 1, generator=generator)
         score = log_probs.gather(1, sampled).sum()
-        return torch.autograd.grad(score, [part.probe for part in parts]), count
+        return torch.autograd.grad(score, probes), count
 
 
 @torch.no_grad()
@@ -99,7 +99,8 @@ def calibrate_spectral(bank, examples, *, device, depth, seed, micro_batch, widt
             try:
                 for part in parts:
                     part.prepare_output_probe(width, generator=generator)
-                grads, count = _score_gradients(bank, batch, parts, device=device, depth=readout_depth,
+                grads, count = _score_gradients(bank, batch, [part.probe for part in parts],
+                                                 device=device, depth=readout_depth,
                                                  generator=generator)
                 if not count:
                     continue

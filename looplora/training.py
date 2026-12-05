@@ -174,9 +174,10 @@ class AdapterBank:
             for layer in self.layers.values():
                 layer.start_task(rank)
 
-    def finish_task(self):
+    def finish_task(self, *, spectral_gamma=1.):
+        options = {"gamma": spectral_gamma} if self.method.adapter == "spectral" else {}
         for layer in self.layers.values():
-            layer.finish_task()
+            layer.finish_task(**options)
 
     def penalty(self):
         if self.requires_calibration():
@@ -266,7 +267,7 @@ def microbatches(examples, batch_size, token_budget):
 def train_stage(bank, examples, *, device, depth, seed, micro_batch, effective_batch, epochs,
                 learning_rate, strength, stage, report=None, auxiliary_depth_weight=0.,
                 spectral_warmup=.10, spectral_ramp=.10, spectral_sigma_lr_scale=20., microbatch_tokens=0,
-                sd_amplitude_lr=0.):
+                sd_amplitude_lr=0., spectral_gamma=1.):
     if not examples:
         raise ValueError("No viable training examples in this stage.")
     if micro_batch < 1 or effective_batch < micro_batch or epochs < 1:
@@ -284,12 +285,15 @@ def train_stage(bank, examples, *, device, depth, seed, micro_batch, effective_b
     if spectral_parts:
         total = epochs * math.ceil(len(examples) / effective_batch)
         if total < 2:
-            raise ValueError("Spectral training requires at least two updates for warm-up and hard routing.")
+            raise ValueError("Spectral training requires at least two updates for warm-up and spectral routing.")
         warm = max(1, min(total - 1, round(total * spectral_warmup)))
         requested_ramp = max(1, round(total * spectral_ramp)) if spectral_ramp else 0
         ramp = min(total - warm - 1, requested_ramp)
         schedule = {"warmup_updates": warm, "ramp_updates": ramp, "hard_updates": total - warm - ramp,
                     "sigma_learning_rate": learning_rate * spectral_sigma_lr_scale}
+        if spectral_gamma != 1.:
+            schedule["routed_updates"] = schedule.pop("hard_updates")
+            schedule["terminal_gamma"] = spectral_gamma
         amplitudes = [part.active.sigma for part in spectral_parts]
         amplitude_lr = schedule["sigma_learning_rate"]
     elif bank.method.adapter == "sd_lora":
@@ -318,7 +322,7 @@ def train_stage(bank, examples, *, device, depth, seed, micro_batch, effective_b
                     part.begin_spectral()
                 optimizer.state.clear()
             if schedule and warm <= updates <= warm + ramp:
-                gamma = (updates - warm + 1) / (ramp + 1)
+                gamma = spectral_gamma * (updates - warm + 1) / (ramp + 1)
                 for part in spectral_parts:
                     part.set_transition(gamma)
             n_tgt = sum(len(x.target_ids) for x in group)
@@ -360,8 +364,9 @@ def train_stage(bank, examples, *, device, depth, seed, micro_batch, effective_b
                 if auxiliary_depth_weight:
                     row["auxiliary_loss"] = sum_auxiliary / tokens
                 if schedule:
-                    row["routing"] = "warmup" if updates <= warm else "ramp" if updates <= warm + ramp else "hard"
-                    if row["routing"] == "hard" and boundary:
+                    final_routing = "hard" if spectral_gamma == 1. else "routed"
+                    row["routing"] = "warmup" if updates <= warm else "ramp" if updates <= warm + ramp else final_routing
+                    if updates > warm + ramp and boundary:
                         gradients = torch.stack([part.band_gradient_norms() for part in spectral_parts])
                         row["band_grad_norms"] = gradients.norm(dim=0).tolist()
                 report(row)

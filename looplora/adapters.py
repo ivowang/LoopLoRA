@@ -45,9 +45,9 @@ class AdaptedLinear(nn.Module):
         for part in self.parts.values():
             part.start_task(rank, **kwargs)
 
-    def finish_task(self):
+    def finish_task(self, **kwargs):
         for part in self.parts.values():
-            part.finish_task()
+            part.finish_task(**kwargs)
 
     @torch.no_grad()
     def set_folded(self, enabled: bool):

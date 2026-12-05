@@ -159,12 +159,12 @@ class SpectralAdapter(nn.Module):
         self._folded = None
 
     @torch.no_grad()
-    def finish_task(self) -> None:
+    def finish_task(self, *, gamma: float = 1.) -> None:
         branch = self.active
         if branch is None:
             return
         self.begin_spectral()
-        self.set_transition(1.)
+        self.set_transition(gamma)
         if branch.input_basis is not None:
             branch.a = nn.Parameter(branch.input_factor(), requires_grad=False)
             branch.input_basis = None
@@ -306,8 +306,8 @@ class SpectralAdapter(nn.Module):
             branch.spectral = record["spectral"]
             branch.gamma = float(record["gamma"])
             trainable = active and index == len(payload["branches"]) - 1
-            if not trainable and (not branch.spectral or branch.gamma != 1.):
-                raise ValueError("A frozen branch must use hard spectral routing.")
+            if not 0 <= branch.gamma <= 1 or (not trainable and not branch.spectral):
+                raise ValueError("Invalid routing in a checkpoint spectral branch.")
             branch.requires_grad_(trainable)
             branches.append(branch)
         history = [{

@@ -1,7 +1,7 @@
 """Prepare spectral-band TRACE experiments for the existing four-GPU sweep."""
 
 import argparse
-from dataclasses import asdict, replace
+from dataclasses import replace
 from datetime import datetime, timezone
 import fcntl
 import hashlib
@@ -11,7 +11,7 @@ from pathlib import Path
 import tempfile
 
 from looplora.data import ORDERS
-from looplora.run import Config, dataset_hash, read_frozen_reference, signature_for_evaluation
+from looplora.run import Config, configuration_recipe, dataset_hash, read_frozen_reference, signature_for_evaluation
 
 
 DEFAULT_MANIFEST = Path.home() / ".cache/looplora/data/trace-seed11/manifest.json"
@@ -113,7 +113,7 @@ def make_configs(args, tasks, manifest_sha):
                 config = replace(common, method=method, learning_rate=rate, strength=strength,
                                  continuation="zero" if spectral else "last",
                                  sd_amplitude_lr=args.sd_amplitude_lr if method == "sd_lora" else 0.)
-                run_key = hashlib.sha256(config_bytes({"config": asdict(config), "manifest_sha256": manifest_sha}))
+                run_key = hashlib.sha256(config_bytes({"config": configuration_recipe(config), "manifest_sha256": manifest_sha}))
                 name = f"spectral-{protocol}-{method}-{run_key.hexdigest()[:12]}"
                 configs.append(replace(config, run_dir=str(args.runs / name)))
     return configs, evaluation
@@ -124,7 +124,7 @@ def write_queue(queue, configs, provenance):
     for index, config in enumerate(configs):
         config.validate()
         name = f"{index:03d}-{Path(config.run_dir).name}.json"
-        files[name] = config_bytes(asdict(config))
+        files[name] = config_bytes(configuration_recipe(config))
     provenance["config_sha256"] = {name: hashlib.sha256(contents).hexdigest() for name, contents in files.items()}
     queue.mkdir(parents=True, exist_ok=True)
     with (queue / ".prepare.lock").open("a") as lock:

@@ -1,11 +1,11 @@
 """Shard a frozen-model evaluation by depth and merge comparable results."""
 
 import argparse
-from dataclasses import asdict, replace
+from dataclasses import replace
 import json
 from pathlib import Path
 
-from looplora.run import Config, dataset_hash, signature_for_evaluation, write_json
+from looplora.run import Config, configuration_recipe, dataset_hash, signature_for_evaluation, write_json
 
 
 def combine_scores(protocol, parts):
@@ -49,14 +49,14 @@ def main():
             shard = replace(base, run_dir=str(root / f"depth-{d}"), train_depth=d, depths=[d],
                             primary_depths=[d] if d in base.primary_depths else [])
             shard.validate()
-            write_json(args.queue / f"depth-{d:03d}.json", asdict(shard))
+            write_json(args.queue / f"depth-{d:03d}.json", configuration_recipe(shard))
     else:
         output = args.output or root / "results.json"
         output.parent.mkdir(parents=True, exist_ok=True)
         parts = [json.loads((root / f"depth-{d}" / "results.json").read_text(encoding="utf-8"))
                  for d in base.depths]
         protocol = signature_for_evaluation(base, dataset_hash(Path(base.manifest)))
-        result = {"meta": {"config": asdict(base), "evaluation": protocol,
+        result = {"meta": {"config": configuration_recipe(base), "evaluation": protocol,
                            "order": parts[0]["meta"]["order"], "source_shards": len(parts)},
                   "scores": {"0": combine_scores(protocol, parts)}, "steps": {}}
         write_json(output, result)

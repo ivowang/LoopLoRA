@@ -77,6 +77,7 @@ class Config:
     initial_stage_checkpoint: str | None = None
     sd_amplitude_lr: float = 0.
     deferred_evaluation: bool = False
+    spectral_gamma: float = 1.
 
     def validate(self):
         if self.method not in METHODS:
@@ -103,7 +104,10 @@ class Config:
             raise ValueError("Auxiliary loss weight must be finite and nonnegative.")
         if self.auxiliary_depth_weight and self.train_depth <= 2 and self.method != "frozen":
             raise ValueError("Auxiliary depth-2 loss requires a deeper terminal readout.")
-        if METHODS[self.method].adapter == "spectral":
+        spectral = METHODS[self.method].adapter == "spectral"
+        if not 0 <= self.spectral_gamma <= 1 or (self.spectral_gamma != 1. and not spectral):
+            raise ValueError("Spectral gamma must lie in [0, 1] and is only configurable for spectral adapters.")
+        if spectral:
             if self.model not in {"ouro", "toy"} or self.train_depth != 4 or self.continuation != "zero":
                 raise ValueError("Spectral adapters require Ouro, four training loops and zero continuation.")
             if self.rank < 4 or self.rank % 4:
@@ -124,8 +128,15 @@ class Config:
             raise ValueError("Deferred evaluation requires a trained method and a frozen reference.")
 
 
-def configuration_settings(config):
+def configuration_recipe(config):
     payload = asdict(config)
+    if config.spectral_gamma == 1.:
+        del payload["spectral_gamma"]
+    return payload
+
+
+def configuration_settings(config):
+    payload = configuration_recipe(config)
     # Match the field layout of the archived stage checkpoints.
     for key in ("stage_limit", "auxiliary_depth_weight", "spectral_sigma_lr_scale", "spectral_warmup",
                 "spectral_ramp", "spectral_history_rank", "eval_all_stages", "exclude_test_prompt_duplicates",
@@ -207,12 +218,12 @@ def load_rows(manifest_path, task, split, cap=0):
     return result
 
 
+def normalized_prompt(row):
+    return " ".join(unicodedata.normalize("NFKC", row["prompt"]).split())
+
 def evaluation_records(config, manifest, task, depth):
     rows = load_rows(manifest, task, config.eval_split)
     if config.eval_split == "dev" and config.exclude_test_prompt_duplicates:
-        def normalized_prompt(row):
-            return " ".join(unicodedata.normalize("NFKC", row["prompt"]).split())
-
         excluded = {normalized_prompt(row) for row in load_rows(manifest, task, "test")}
         rows = [row for row in rows if normalized_prompt(row) not in excluded]
         if not rows:
@@ -509,8 +520,9 @@ def run_locked(config: Config, rundir: Path):
                                   auxiliary_depth_weight=config.auxiliary_depth_weight,
                                   spectral_warmup=config.spectral_warmup, spectral_ramp=config.spectral_ramp,
                                   spectral_sigma_lr_scale=config.spectral_sigma_lr_scale,
-                                  microbatch_tokens=config.microbatch_tokens, sd_amplitude_lr=config.sd_amplitude_lr)
-            bank.finish_task()
+                                  microbatch_tokens=config.microbatch_tokens, sd_amplitude_lr=config.sd_amplitude_lr,
+                                  spectral_gamma=config.spectral_gamma)
+            bank.finish_task(spectral_gamma=config.spectral_gamma)
             details["task"] = task
             if method.uses_inflora:
                 start = time.monotonic()
