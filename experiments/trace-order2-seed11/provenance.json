@@ -1,0 +1,78 @@
+{
+  "evaluation": {
+    "depths": [
+      2,
+      4
+    ],
+    "dtype": "bfloat16",
+    "eval_batch": 64,
+    "eval_cache_gib": 12.0,
+    "eval_cap": 0,
+    "eval_seed": 3417,
+    "eval_split": "test",
+    "manifest_sha256": "dc7b6f9002898510a68ff990957d3cc79d914a3667448c23b205813102be0531",
+    "max_length": 2048,
+    "max_new_tokens": 0,
+    "model": "ouro",
+    "model_revision": [
+      "ByteDance/Ouro-1.4B",
+      "574fa66cb8bf5abdc979642d01cf2b79b16bfab1"
+    ],
+    "panel_cap": 256,
+    "primary_depths": [
+      4
+    ]
+  },
+  "frozen_reference_sha256": "e10a803686658b96d7d360066ba7ebec33d6f2538c8854fd3d9b0c17ce2b5371",
+  "gpus": [
+    0,
+    1,
+    2,
+    3
+  ],
+  "initial_training_queue": [
+    "looplora",
+    "sd-lora",
+    "o-lora",
+    "inflora",
+    "lora"
+  ],
+  "manifest_sha256": "dc7b6f9002898510a68ff990957d3cc79d914a3667448c23b205813102be0531",
+  "order": "order2",
+  "order1_archive_commit": "c6b5c15361ff539857d0918ec3b74036f604fa99",
+  "prepared_utc": "2026-12-05T04:28:26+00:00",
+  "recipes": {
+    "inflora": {
+      "config_sha256": "a726f1b1180d4ac3db2e9f00c10746a329430c66542d81b7a96e1c5c2ca2ee2a",
+      "order1_config_sha256": "c2c84e83629cf9dca52e5cda44808a300f452a86bf8bddede25e723120c33dd6"
+    },
+    "looplora": {
+      "config_sha256": "50ff06750011e87f97004d74cbc5b936cff03b453def892b5099811f90658d25",
+      "order1_config_sha256": "0cd6bd13c271b844a02fe44f96f0b6cf27438f3b59bca8f8a39e220a3e03f9a3"
+    },
+    "lora": {
+      "config_sha256": "71e6fb6af3aefc511126580f6153c166b280f1f76272bbb77bbce7d94d0e766c",
+      "order1_config_sha256": "894016de57ee2b88c52bcce941dd0f27681365a6a1778911ba0cd6c13be3dfa6"
+    },
+    "o-lora": {
+      "config_sha256": "0eece2d77a8326e157c5b49ca1ee06a1a1b33a3b37c5294e04ebc33cf6eeecae",
+      "order1_config_sha256": "a33a764c26844b7ebc606796ab6d3384f441cd8d8bd245c9193228249a7f54da"
+    },
+    "sd-lora": {
+      "config_sha256": "9b07dda923a944ab27b49ae268ad2a17f9621b2157b1d9a03fa8499c201cbb62",
+      "order1_config_sha256": "b466e5f651d89f73882f62c1dc4908c1d7d6821885c880e25115c71d02396e3d"
+    }
+  },
+  "seed": 11,
+  "source_sha256": "d8d8c5822bcab80f525317a077104db5f04a06fe3674e66723a75cca1b6ca877",
+  "tasks": [
+    "NumGLUE-cm",
+    "NumGLUE-ds",
+    "FOMC",
+    "20Minuten",
+    "C-STANCE",
+    "Py150",
+    "MeetingBank",
+    "ScienceQA"
+  ]
+}
