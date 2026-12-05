@@ -33,3 +33,9 @@ python -m looplora.baseline_runner \
 ~~~
 
 调度器为每条顺序保留一张独立训练卡，并用空闲卡评测已保存的阶段。检查点保存在配置指定的数据盘。两次正式运行都从冻结底座初始化。
+
+## 结果与证据
+
+两条顺序各完成 8 个训练阶段和 65 个已训练得分单元。 [逐阶段结果](../../docs/results/trace-spectral-inflora-seed11.md) · [配对报告](report/paired.md) · [配对数据](report/paired.json)
+
+每条顺序的原始得分、训练记录和评测日志分别保存在 [顺序 1](reference/order1/) 与 [顺序 2](reference/order2/)。检查点仍在数据盘，文件名和 SHA-256 见 [检查点索引](artifacts.json)。在相同配置下可用 `python -m looplora.deferred evaluate --config 配置路径 --depth 2` 或 `--depth 4` 核验并继续阶段评测，然后用 `python -m looplora.deferred finalize --config 配置路径` 汇总。 [启动前核验](logs/validation/preflight.md) · [断点恢复](logs/validation/runtime.md) · [正式调度记录](logs/scheduler/formal.log)

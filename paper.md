@@ -197,3 +197,5 @@ SD-LoRA 的最大回退发生在最后训练 20Minuten 时。七个历史更新�
 结果来自 Ouro-1.4B 上配对的两个任务顺序和同一个种子，比较覆盖五套完整方法。BWT 对每个顺序分别排除其末任务。各方法在每任务每投影的秩预算相同，顺序 LoRA 的累计适配秩固定，其他方法随任务保留额外分量。谱段顺序、历史保护和优化参数各自对保持差异的贡献仍待机制对照识别。分段反序或固定置换、预算匹配的独立逐轮适配、联合与逐轮 Fisher，以及 SD-LoRA 历史幅度冻结，可以分别检验这些因素。深度证据限于两轮和四轮固定读出。待验证的范围还包括更深循环、自适应退出、其他任务顺序与底座，以及较长上下文下的表现。 [正式结果与适用范围](docs/results/trace-order1-seed11.md) · [顺序 2 结果](docs/results/trace-order2-seed11.md)
 
 正式配方由开发数据选择，项目更早的探索已接触部分 TRACE 官方测试数据，因此这里报告已接触测试集背景下的两条配对轨迹。沿用的冻结参考已核对测试样本 ID 和计数，其原评测器含未提交改动，缺少源码指纹。依赖冻结参考的前向迁移和深度调整分数承继这一来源限制。各批正式评测的模型快照、依赖摘要与评分样本一致。用 O-LoRA 和 InfLoRA 的评测器重放原两臂的 20 个单元时，分数与原归档一致。 [数据与评测来源](docs/reproduction.md) · [跨版本重放核验](experiments/trace-order1-seed11/logs/validation/baselines-old-checkpoint-replay.json) · [两顺序源码核验](experiments/trace-order2-seed11/logs/validation/source-alignment-review.md)
+
+另在相同数据和训练预算下，将谱分段限制在 InfLoRA 选出的输入子空间中，用 DualGPM 保护历史方向。与同顺序的静态 InfLoRA 相比，两条顺序的四轮最终均分分别下降 1.05 和 0.69 个百分点，两轮分别下降 4.89 和 3.27 个百分点。两轮的即时习得差距与最终差距接近。谱分段可以在保留输入子空间约束的条件下训练和推理。 [组合方法](docs/spectral-inflora.md) · [两顺序配对结果](docs/results/trace-spectral-inflora-seed11.md)

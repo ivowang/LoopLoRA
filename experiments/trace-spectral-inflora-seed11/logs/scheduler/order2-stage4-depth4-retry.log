@@ -1,0 +1,44 @@
+
+2026-12-05T20:17:35+0800 GPU 3 started order2 stage 4 depth 4
+Traceback (most recent call last):
+  File "<frozen runpy>", line 198, in _run_module_as_main
+  File "<frozen runpy>", line 88, in _run_code
+  File "/root/.config/superpowers/worktrees/LoopLoRA/spectral-inflora/looplora/deferred.py", line 314, in <module>
+    main()
+  File "/root/.config/superpowers/worktrees/LoopLoRA/spectral-inflora/looplora/deferred.py", line 307, in main
+    evaluate_depth(config, args.depth, first_stage=args.first_stage, last_stage=args.last_stage,
+  File "/root/.config/superpowers/worktrees/LoopLoRA/spectral-inflora/looplora/deferred.py", line 237, in evaluate_depth
+    backend = load_backend(config.model, config.device, getattr(torch, config.dtype),
+              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/root/.config/superpowers/worktrees/LoopLoRA/spectral-inflora/looplora/backends.py", line 261, in load_backend
+    network = network.to(device)
+              ^^^^^^^^^^^^^^^^^^
+  File "/root/miniconda3/envs/sea/lib/python3.11/site-packages/transformers/modeling_utils.py", line 4343, in to
+    return super().to(*args, **kwargs)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/root/miniconda3/envs/sea/lib/python3.11/site-packages/torch/nn/modules/module.py", line 1381, in to
+    return self._apply(convert)
+           ^^^^^^^^^^^^^^^^^^^^
+  File "/root/miniconda3/envs/sea/lib/python3.11/site-packages/torch/nn/modules/module.py", line 933, in _apply
+    module._apply(fn)
+  File "/root/miniconda3/envs/sea/lib/python3.11/site-packages/torch/nn/modules/module.py", line 933, in _apply
+    module._apply(fn)
+  File "/root/miniconda3/envs/sea/lib/python3.11/site-packages/torch/nn/modules/module.py", line 933, in _apply
+    module._apply(fn)
+  [Previous line repeated 2 more times]
+  File "/root/miniconda3/envs/sea/lib/python3.11/site-packages/torch/nn/modules/module.py", line 964, in _apply
+    param_applied = fn(param)
+                    ^^^^^^^^^
+  File "/root/miniconda3/envs/sea/lib/python3.11/site-packages/torch/nn/modules/module.py", line 1367, in convert
+    return t.to(
+           ^^^^^
+torch.OutOfMemoryError: CUDA out of memory. Tried to allocate 22.00 MiB. GPU 0 has a total capacity of 39.49 GiB of which 14.94 MiB is free. Including non-PyTorch memory, this process has 2.60 GiB memory in use. Of the allocated memory 2.04 GiB is allocated by PyTorch, and 161.70 MiB is reserved by PyTorch but unallocated. If reserved but unallocated memory is large try setting PYTORCH_ALLOC_CONF=expandable_segments:True to avoid fragmentation.  See documentation for Memory Management  (https://pytorch.org/docs/stable/notes/cuda.html#environment-variables)
+
+2026-12-05T20:22:42+0800 GPU 2 resumed order2 stage 4 depth 4
+{"event": "generating", "task": "20Minuten", "depth": 4, "rows": 69, "total": 200, "seconds": 66.2}
+{"event": "generating", "task": "20Minuten", "depth": 4, "rows": 117, "total": 200, "seconds": 132.3}
+{"event": "generating", "task": "20Minuten", "depth": 4, "rows": 151, "total": 200, "seconds": 199.1}
+{"event": "generating", "task": "20Minuten", "depth": 4, "rows": 183, "total": 200, "seconds": 268.3}
+{"event": "evaluation", "depth": 4, "task": "20Minuten", "score": 0.3816420680736893, "count": 200, "ids_sha256": "44f720ee8659b1f0232cb95c3f59d4927b1a35711877a40611ae065b8a727272", "seconds": 311.6200197376311}
+{"event": "evaluation", "depth": 4, "task": "C-STANCE", "score": 0.3785, "count": 2000, "ids_sha256": "4da5e9efa5444d66fc0f7c2177037da4b845163578c04a68971565da6f7098e9", "panel": {"score": 0.35546875, "count": 256, "ids_sha256": "3ed9ee60db8bcee12dac8314a101f4eb60e44458a133be2bee2418ffd6450942"}, "seconds": 59.13604432344437}
+{"event": "deferred_stage_evaluated", "run": "/data0/ziyi/looplora/trace-spectral-inflora-seed11-20261205/order2", "stage": 4, "depth": 4}

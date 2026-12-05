@@ -26,7 +26,7 @@
 
 每法在每条顺序上完成八个任务、2,220 次更新。 [顺序 1 阶段结果](docs/results/trace-order1-seed11.md) · [顺序 2 阶段结果](docs/results/trace-order2-seed11.md)
 
-谱分段还可与 InfLoRA 的历史输入子空间约束组合。 [方法设计](docs/spectral-inflora.md) · [两顺序实验](experiments/trace-spectral-inflora-seed11/README.md)
+谱分段还可与 InfLoRA 的历史输入子空间约束组合。 [方法设计](docs/spectral-inflora.md) · [两顺序实验](experiments/trace-spectral-inflora-seed11/README.md) · [配对结果](docs/results/trace-spectral-inflora-seed11.md)
 
 ## 复现
 

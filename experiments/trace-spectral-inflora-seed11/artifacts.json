@@ -1,0 +1,1042 @@
+{
+  "method": "spectral_inflora",
+  "model": {
+    "repo": "ByteDance/Ouro-1.4B",
+    "revision": "574fa66cb8bf5abdc979642d01cf2b79b16bfab1",
+    "weights": {
+      "model.safetensors": "58872a72616c736595b8b7662079c5b12c5a162ec16eae94f21c348dfa9885af"
+    }
+  },
+  "runs": {
+    "order1": {
+      "checkpoint_directory": "/data0/ziyi/looplora/trace-spectral-inflora-seed11-20261205/order1",
+      "config_sha256": "5b0e63d3be17cdb7f65ba25a546007765e021b6057ab3b509a8ef5a7c1e02809",
+      "data_manifest_sha256": "dc7b6f9002898510a68ff990957d3cc79d914a3667448c23b205813102be0531",
+      "evaluation_cells": 65,
+      "evaluator": {
+        "hf_snapshot_implementation_sha256": "9f1556bdab691d6d4779717054607ddddb79e4e7c1928c011f1b356fd09b78ef",
+        "hf_snapshot_weights_sha256": "58872a72616c736595b8b7662079c5b12c5a162ec16eae94f21c348dfa9885af",
+        "packages": {
+          "huggingface-hub": {
+            "record_sha256": "448958c014eb3d2d51bcc5a0a5743027e72fda7a9b080b47aee8860c9d9e97db",
+            "version": "0.36.2"
+          },
+          "rouge": {
+            "record_sha256": "0cf61047e7256bd470cbab6a1e2ce64a726733dbaa2f65a03f78fa0caddeba39",
+            "version": "1.0.1"
+          },
+          "sacrebleu": {
+            "record_sha256": "be3d2efaca9d34ddc9a14c564d6862aa059bd39d2f498dd89bb2ba243a543e9b",
+            "version": "2.6.0"
+          },
+          "safetensors": {
+            "record_sha256": "29123dd842fc7b66c97699a355e00c8df589f90044cbc81d75f9b87e479cc25e",
+            "version": "0.7.0"
+          },
+          "tokenizers": {
+            "record_sha256": "82872ec6d65c5c69510d15570fdd5c72b48297711b79b58c519555eca41d8bb3",
+            "version": "0.22.2"
+          },
+          "torch": {
+            "record_sha256": "b44f16ddabc2e695474f6bf0e496af4996d1418c99ee44b0e7f95186c385d3e1",
+            "version": "2.10.0"
+          },
+          "transformers": {
+            "record_sha256": "ff836c13f7050ccdfb2e71889d33a689f74f8f607963bb076f3ad0430db8e262",
+            "version": "4.57.6"
+          }
+        },
+        "source_sha256": "b02d09f7240917bee3a84587f58d8b65c74c4c4ce243013dc4755152fbc5c631",
+        "torch_cuda": "12.8",
+        "torch_revision": "449b1768410104d3ed79d3bcfe4ba1d65c7f22c0",
+        "torch_version": "2.10.0+cu128"
+      },
+      "frozen_reference_sha256": "e10a803686658b96d7d360066ba7ebec33d6f2538c8854fd3d9b0c17ce2b5371",
+      "order": [
+        "C-STANCE",
+        "FOMC",
+        "MeetingBank",
+        "Py150",
+        "ScienceQA",
+        "NumGLUE-cm",
+        "NumGLUE-ds",
+        "20Minuten"
+      ],
+      "results_sha256": "b2701cf92f6f43b360284e5d3ead1b8a882164fa504cba88997735af72595575",
+      "source_commit": "d97ac46efbc29ca28429de36ab285c8ae69528ae",
+      "source_sha256": "b02d09f7240917bee3a84587f58d8b65c74c4c4ce243013dc4755152fbc5c631",
+      "stages": {
+        "1": {
+          "bank": {
+            "initial_static_span_residual": 6.496282713312034e-08,
+            "left_orthogonality": 4.7022873128632625e-07,
+            "max_rank": 8,
+            "min_rank": 8,
+            "protected_space_residual": 0.0,
+            "right_orthogonality": 5.723948697973491e-07,
+            "zero_rank_projections": 0
+          },
+          "budgets": {
+            "padded_tokens": 1402344,
+            "tokens": 10000,
+            "updates": 315
+          },
+          "bytes": 655293847,
+          "evaluations": {
+            "2": {
+              "cells": 2,
+              "file": "evaluation-1-depth-2.json",
+              "sha256": "87abb1df8f21dd0a2c9667601379bcee24ea40e13f48bd1096bb493d07e2d842"
+            },
+            "4": {
+              "cells": 2,
+              "file": "evaluation-1-depth-4.json",
+              "sha256": "4571910863a705abd2d519a769835b81d7eb86a20e372001c2b200c79775b775"
+            }
+          },
+          "file": "stage-1.pt",
+          "inflora": {
+            "initialize_seconds": 10.542760282754898,
+            "initialize_tokens": 136840,
+            "max_available_rank": 1631,
+            "max_rank": 8,
+            "memory_seconds": 10.117289550602436,
+            "memory_tokens": 136840,
+            "min_available_rank": 1080,
+            "min_rank": 8,
+            "threshold": 0.95,
+            "zero_rank_projections": 0
+          },
+          "sha256": "c14847f3953c02cf419940894c803131388208c806bca34ef499543b1fbe075f",
+          "spectral": {
+            "hard_updates": 251,
+            "phase_norms": [
+              8.39795970916748,
+              5.149537086486816,
+              3.7575843334198,
+              2.398068428039551
+            ],
+            "ramp_updates": 32,
+            "sigma_learning_rate": 0.0025,
+            "warmup_updates": 32
+          },
+          "task": "C-STANCE"
+        },
+        "2": {
+          "bank": {
+            "initial_static_span_residual": 0.0,
+            "left_orthogonality": 4.969053133407897e-07,
+            "max_rank": 8,
+            "min_rank": 8,
+            "protected_space_residual": 4.605281118795051e-08,
+            "right_orthogonality": 4.489369467286508e-07,
+            "zero_rank_projections": 0
+          },
+          "budgets": {
+            "padded_tokens": 432800,
+            "tokens": 10000,
+            "updates": 315
+          },
+          "bytes": 695902199,
+          "evaluations": {
+            "2": {
+              "cells": 3,
+              "file": "evaluation-2-depth-2.json",
+              "sha256": "b762e4809020622cbc3c942c95eaed2d15921019361b7f0c4a17dc5647694c31"
+            },
+            "4": {
+              "cells": 2,
+              "file": "evaluation-2-depth-4.json",
+              "sha256": "18930c2476216f7cab85964c41f224917d8d5f1b8ddc78cb8b549e698cb67752"
+            }
+          },
+          "file": "stage-2.pt",
+          "inflora": {
+            "initialize_seconds": 7.685285471379757,
+            "initialize_tokens": 41564,
+            "max_available_rank": 1395,
+            "max_rank": 8,
+            "memory_seconds": 10.242856852710247,
+            "memory_tokens": 41564,
+            "min_available_rank": 760,
+            "min_rank": 8,
+            "threshold": 0.9562499999999999,
+            "zero_rank_projections": 0
+          },
+          "sha256": "4846d075854bc9fc3b75350f4cddf72172c725a0732d1789813e1821e0b0825f",
+          "spectral": {
+            "hard_updates": 251,
+            "phase_norms": [
+              10.78371810913086,
+              7.461496829986572,
+              5.422554969787598,
+              3.6091701984405518
+            ],
+            "ramp_updates": 32,
+            "sigma_learning_rate": 0.0025,
+            "warmup_updates": 32
+          },
+          "task": "FOMC"
+        },
+        "3": {
+          "bank": {
+            "initial_static_span_residual": 0.0,
+            "left_orthogonality": 4.3911909974880814e-07,
+            "max_rank": 8,
+            "min_rank": 8,
+            "protected_space_residual": 4.895721839373055e-08,
+            "right_orthogonality": 5.331888097703796e-07,
+            "zero_rank_projections": 0
+          },
+          "budgets": {
+            "padded_tokens": 6534205,
+            "tokens": 498790,
+            "updates": 315
+          },
+          "bytes": 419251223,
+          "evaluations": {
+            "2": {
+              "cells": 4,
+              "file": "evaluation-3-depth-2.json",
+              "sha256": "93134d6f51a71aeff9b9eeb273eeb6f862d8960f9cf351a710e6c6e31b7ea775"
+            },
+            "4": {
+              "cells": 2,
+              "file": "evaluation-3-depth-4.json",
+              "sha256": "cf8aa9096db5c42d9345ed9d35f863e0c7419b2d15261685d05bfec3583e6c4b"
+            }
+          },
+          "file": "stage-3.pt",
+          "inflora": {
+            "initialize_seconds": 43.35781593620777,
+            "initialize_tokens": 659180,
+            "max_available_rank": 1081,
+            "max_rank": 8,
+            "memory_seconds": 42.832172118127346,
+            "memory_tokens": 659180,
+            "min_available_rank": 376,
+            "min_rank": 8,
+            "threshold": 0.9624999999999999,
+            "zero_rank_projections": 0
+          },
+          "sha256": "784e20d08a7f5878c4e841e1c7bb905cfd9fba20afa184b167c2c25b46930b14",
+          "spectral": {
+            "hard_updates": 251,
+            "phase_norms": [
+              17.002296447753906,
+              12.20429801940918,
+              9.625853538513184,
+              7.758950233459473
+            ],
+            "ramp_updates": 32,
+            "sigma_learning_rate": 0.0025,
+            "warmup_updates": 32
+          },
+          "task": "MeetingBank"
+        },
+        "4": {
+          "bank": {
+            "initial_static_span_residual": 0.0,
+            "left_orthogonality": 4.308467329572352e-07,
+            "max_rank": 8,
+            "min_rank": 8,
+            "protected_space_residual": 5.631438696125945e-08,
+            "right_orthogonality": 7.06528423100039e-07,
+            "zero_rank_projections": 0
+          },
+          "budgets": {
+            "padded_tokens": 3158143,
+            "tokens": 70630,
+            "updates": 315
+          },
+          "bytes": 358311351,
+          "evaluations": {
+            "2": {
+              "cells": 5,
+              "file": "evaluation-4-depth-2.json",
+              "sha256": "404d50f73fb34084c5ec2dff8700699dba6ec0f058590eb48e7b3a55d4a39a24"
+            },
+            "4": {
+              "cells": 2,
+              "file": "evaluation-4-depth-4.json",
+              "sha256": "e65970d5070081be48a3347b57ff4fcaaae854f834edeef078d1e305d28ca988"
+            }
+          },
+          "file": "stage-4.pt",
+          "inflora": {
+            "initialize_seconds": 23.678589083254337,
+            "initialize_tokens": 277148,
+            "max_available_rank": 1030,
+            "max_rank": 8,
+            "memory_seconds": 23.502741418778896,
+            "memory_tokens": 277148,
+            "min_available_rank": 300,
+            "min_rank": 8,
+            "threshold": 0.96875,
+            "zero_rank_projections": 0
+          },
+          "sha256": "b95d2b84387b1ee312bd08d4efdff1046a0f26ed965002893879858755fc88d1",
+          "spectral": {
+            "hard_updates": 251,
+            "phase_norms": [
+              10.422415733337402,
+              9.031620979309082,
+              7.93871545791626,
+              6.803468227386475
+            ],
+            "ramp_updates": 32,
+            "sigma_learning_rate": 0.0025,
+            "warmup_updates": 32
+          },
+          "task": "Py150"
+        },
+        "5": {
+          "bank": {
+            "initial_static_span_residual": 0.0,
+            "left_orthogonality": 4.6980216583669687e-07,
+            "max_rank": 8,
+            "min_rank": 8,
+            "protected_space_residual": 5.7176789964638355e-08,
+            "right_orthogonality": 6.117385213944004e-07,
+            "zero_rank_projections": 0
+          },
+          "budgets": {
+            "padded_tokens": 1589943,
+            "tokens": 1077370,
+            "updates": 315
+          },
+          "bytes": 238716567,
+          "evaluations": {
+            "2": {
+              "cells": 6,
+              "file": "evaluation-5-depth-2.json",
+              "sha256": "b6909c28f6dacad993a882411adf40385f09a98e02fe9218077cc01aeef43a30"
+            },
+            "4": {
+              "cells": 2,
+              "file": "evaluation-5-depth-4.json",
+              "sha256": "63734fbdfbf498130ce5b4aa17ed37155e02d58774f7efd60689bdaf2def5b82"
+            }
+          },
+          "file": "stage-5.pt",
+          "inflora": {
+            "initialize_seconds": 10.948891457170248,
+            "initialize_tokens": 160780,
+            "max_available_rank": 755,
+            "max_rank": 8,
+            "memory_seconds": 11.001885570585728,
+            "memory_tokens": 160780,
+            "min_available_rank": 183,
+            "min_rank": 8,
+            "threshold": 0.975,
+            "zero_rank_projections": 0
+          },
+          "sha256": "e720176554e457521c55d6b6e723ac1ee2e58b4a6a02fec8b41a43cc52383318",
+          "spectral": {
+            "hard_updates": 251,
+            "phase_norms": [
+              14.857307434082031,
+              13.157144546508789,
+              12.07778549194336,
+              10.930322647094727
+            ],
+            "ramp_updates": 32,
+            "sigma_learning_rate": 0.0025,
+            "warmup_updates": 32
+          },
+          "task": "ScienceQA"
+        },
+        "6": {
+          "bank": {
+            "initial_static_span_residual": 0.0,
+            "left_orthogonality": 4.4722323955248555e-07,
+            "max_rank": 8,
+            "min_rank": 8,
+            "protected_space_residual": 6.006634210935378e-08,
+            "right_orthogonality": 5.302989642963496e-07,
+            "zero_rank_projections": 0
+          },
+          "budgets": {
+            "padded_tokens": 45200,
+            "tokens": 2615,
+            "updates": 50
+          },
+          "bytes": 203270455,
+          "evaluations": {
+            "2": {
+              "cells": 7,
+              "file": "evaluation-6-depth-2.json",
+              "sha256": "a01ccad691d5d2e640b08f6d34b5386cb8dc494e4c5d4d011f4d1391a7541f0c"
+            },
+            "4": {
+              "cells": 2,
+              "file": "evaluation-6-depth-4.json",
+              "sha256": "1067f24b86ba96dec0edcb1db05bc88414d767282d305737af85f5750f6414fb"
+            }
+          },
+          "file": "stage-6.pt",
+          "inflora": {
+            "initialize_seconds": 6.345042776316404,
+            "initialize_tokens": 28064,
+            "max_available_rank": 669,
+            "max_rank": 8,
+            "memory_seconds": 6.645382232964039,
+            "memory_tokens": 28064,
+            "min_available_rank": 152,
+            "min_rank": 8,
+            "threshold": 0.98125,
+            "zero_rank_projections": 0
+          },
+          "sha256": "e50509c29c3098fe76e9ff6f4ecdc5c077811f8d1225ea06bc4e1330431928ee",
+          "spectral": {
+            "hard_updates": 40,
+            "phase_norms": [
+              4.264379978179932,
+              3.0083038806915283,
+              2.5007028579711914,
+              2.0843493938446045
+            ],
+            "ramp_updates": 5,
+            "sigma_learning_rate": 0.0025,
+            "warmup_updates": 5
+          },
+          "task": "NumGLUE-cm"
+        },
+        "7": {
+          "bank": {
+            "initial_static_span_residual": 0.0,
+            "left_orthogonality": 4.872119980792178e-07,
+            "max_rank": 8,
+            "min_rank": 8,
+            "protected_space_residual": 6.229068635730225e-08,
+            "right_orthogonality": 4.7474352515841645e-07,
+            "zero_rank_projections": 0
+          },
+          "budgets": {
+            "padded_tokens": 192282,
+            "tokens": 14880,
+            "updates": 280
+          },
+          "bytes": 189549967,
+          "evaluations": {
+            "2": {
+              "cells": 8,
+              "file": "evaluation-7-depth-2.json",
+              "sha256": "a496d375a420d9e61305e2f7f24a243719167ce6916bf5b015814e2e1aa29a21"
+            },
+            "4": {
+              "cells": 2,
+              "file": "evaluation-7-depth-4.json",
+              "sha256": "8a14b6996f77faecfedafb632f9007a83f54e472cf446229ff713e37c71a9ce1"
+            }
+          },
+          "file": "stage-7.pt",
+          "inflora": {
+            "initialize_seconds": 6.591710921376944,
+            "initialize_tokens": 21396,
+            "max_available_rank": 633,
+            "max_rank": 8,
+            "memory_seconds": 6.587244343012571,
+            "memory_tokens": 21396,
+            "min_available_rank": 133,
+            "min_rank": 8,
+            "threshold": 0.9875,
+            "zero_rank_projections": 0
+          },
+          "sha256": "7f15c1f47b18f71cf1e035828ae4f20df387d1c73cee0476a96e026f2d9bd569",
+          "spectral": {
+            "hard_updates": 224,
+            "phase_norms": [
+              9.991339683532715,
+              7.53920841217041,
+              6.707745552062988,
+              5.86796236038208
+            ],
+            "ramp_updates": 28,
+            "sigma_learning_rate": 0.0025,
+            "warmup_updates": 28
+          },
+          "task": "NumGLUE-ds"
+        },
+        "8": {
+          "bank": {
+            "initial_static_span_residual": 0.0,
+            "left_orthogonality": 4.6373492113005454e-07,
+            "max_rank": 8,
+            "min_rank": 8,
+            "protected_space_residual": 6.08212806062351e-08,
+            "right_orthogonality": 4.4596383763639835e-07,
+            "zero_rank_projections": 0
+          },
+          "budgets": {
+            "padded_tokens": 5083083,
+            "tokens": 514870,
+            "updates": 315
+          },
+          "bytes": 117534847,
+          "evaluations": {
+            "2": {
+              "cells": 8,
+              "file": "evaluation-8-depth-2.json",
+              "sha256": "956fd38f243a6cf9f3f8ef92e228d990853a1e10ac9184ca52ab057848bcfd96"
+            },
+            "4": {
+              "cells": 8,
+              "file": "evaluation-8-depth-4.json",
+              "sha256": "ecb490318708affb783b62cc65678555f14c53c832aced524926c4c4d09ebd66"
+            }
+          },
+          "file": "stage-8.pt",
+          "inflora": {
+            "initialize_seconds": 31.681790471076965,
+            "initialize_tokens": 509428,
+            "max_available_rank": 286,
+            "max_rank": 8,
+            "memory_seconds": 31.66912091523409,
+            "memory_tokens": 509428,
+            "min_available_rank": 58,
+            "min_rank": 8,
+            "threshold": 0.99375,
+            "zero_rank_projections": 0
+          },
+          "sha256": "9bb727f084f5c21c5a29ffe45b71d92ddb1241ffbf53792a7475e5c80f594745",
+          "spectral": {
+            "hard_updates": 251,
+            "phase_norms": [
+              14.373382568359375,
+              11.379008293151855,
+              9.927468299865723,
+              8.10762882232666
+            ],
+            "ramp_updates": 32,
+            "sigma_learning_rate": 0.0025,
+            "warmup_updates": 32
+          },
+          "task": "20Minuten"
+        }
+      },
+      "train_totals": {
+        "padded_tokens": 18438000,
+        "tokens": 2199155,
+        "updates": 2220
+      },
+      "training_sha256": "2fe96c99313c179c05d5cd070baa13b6f1114d88f9b0be1f5be149ef5b3802d4"
+    },
+    "order2": {
+      "checkpoint_directory": "/data0/ziyi/looplora/trace-spectral-inflora-seed11-20261205/order2",
+      "config_sha256": "dc5e5b9047505220703a75c5749c1b7896106d333713bb39454469f510614830",
+      "data_manifest_sha256": "dc7b6f9002898510a68ff990957d3cc79d914a3667448c23b205813102be0531",
+      "evaluation_cells": 65,
+      "evaluator": {
+        "hf_snapshot_implementation_sha256": "9f1556bdab691d6d4779717054607ddddb79e4e7c1928c011f1b356fd09b78ef",
+        "hf_snapshot_weights_sha256": "58872a72616c736595b8b7662079c5b12c5a162ec16eae94f21c348dfa9885af",
+        "packages": {
+          "huggingface-hub": {
+            "record_sha256": "448958c014eb3d2d51bcc5a0a5743027e72fda7a9b080b47aee8860c9d9e97db",
+            "version": "0.36.2"
+          },
+          "rouge": {
+            "record_sha256": "0cf61047e7256bd470cbab6a1e2ce64a726733dbaa2f65a03f78fa0caddeba39",
+            "version": "1.0.1"
+          },
+          "sacrebleu": {
+            "record_sha256": "be3d2efaca9d34ddc9a14c564d6862aa059bd39d2f498dd89bb2ba243a543e9b",
+            "version": "2.6.0"
+          },
+          "safetensors": {
+            "record_sha256": "29123dd842fc7b66c97699a355e00c8df589f90044cbc81d75f9b87e479cc25e",
+            "version": "0.7.0"
+          },
+          "tokenizers": {
+            "record_sha256": "82872ec6d65c5c69510d15570fdd5c72b48297711b79b58c519555eca41d8bb3",
+            "version": "0.22.2"
+          },
+          "torch": {
+            "record_sha256": "b44f16ddabc2e695474f6bf0e496af4996d1418c99ee44b0e7f95186c385d3e1",
+            "version": "2.10.0"
+          },
+          "transformers": {
+            "record_sha256": "ff836c13f7050ccdfb2e71889d33a689f74f8f607963bb076f3ad0430db8e262",
+            "version": "4.57.6"
+          }
+        },
+        "source_sha256": "b02d09f7240917bee3a84587f58d8b65c74c4c4ce243013dc4755152fbc5c631",
+        "torch_cuda": "12.8",
+        "torch_revision": "449b1768410104d3ed79d3bcfe4ba1d65c7f22c0",
+        "torch_version": "2.10.0+cu128"
+      },
+      "frozen_reference_sha256": "e10a803686658b96d7d360066ba7ebec33d6f2538c8854fd3d9b0c17ce2b5371",
+      "order": [
+        "NumGLUE-cm",
+        "NumGLUE-ds",
+        "FOMC",
+        "20Minuten",
+        "C-STANCE",
+        "Py150",
+        "MeetingBank",
+        "ScienceQA"
+      ],
+      "results_sha256": "fa978d6a08f08256068a175172f49b5d82b869871d8d29bdb4ad68b4efa19e80",
+      "source_commit": "d97ac46efbc29ca28429de36ab285c8ae69528ae",
+      "source_sha256": "b02d09f7240917bee3a84587f58d8b65c74c4c4ce243013dc4755152fbc5c631",
+      "stages": {
+        "1": {
+          "bank": {
+            "initial_static_span_residual": 6.443089352002775e-08,
+            "left_orthogonality": 4.1198295930300333e-07,
+            "max_rank": 8,
+            "min_rank": 8,
+            "protected_space_residual": 0.0,
+            "right_orthogonality": 6.815464437259777e-07,
+            "zero_rank_projections": 0
+          },
+          "budgets": {
+            "padded_tokens": 45200,
+            "tokens": 2615,
+            "updates": 50
+          },
+          "bytes": 727907735,
+          "evaluations": {
+            "2": {
+              "cells": 2,
+              "file": "evaluation-1-depth-2.json",
+              "sha256": "be4cceb18b8e365f21259aaba14ac6241bd20adcdd96309af1df4d1fe5622bb1"
+            },
+            "4": {
+              "cells": 2,
+              "file": "evaluation-1-depth-4.json",
+              "sha256": "2447d991f0086ff9226115c7888a7f4e9c3adafd113f0acb4fa80b6e6adf4eb5"
+            }
+          },
+          "file": "stage-1.pt",
+          "inflora": {
+            "initialize_seconds": 7.248010706156492,
+            "initialize_tokens": 28064,
+            "max_available_rank": 1490,
+            "max_rank": 8,
+            "memory_seconds": 7.536359824240208,
+            "memory_tokens": 28064,
+            "min_available_rank": 992,
+            "min_rank": 8,
+            "threshold": 0.95,
+            "zero_rank_projections": 0
+          },
+          "sha256": "0cf1270b91ff83d1562804765305ca32bb26c3980c01a2c333e84b7b82766527",
+          "spectral": {
+            "hard_updates": 40,
+            "phase_norms": [
+              3.5958290100097656,
+              2.6267244815826416,
+              2.1417226791381836,
+              1.7639544010162354
+            ],
+            "ramp_updates": 5,
+            "sigma_learning_rate": 0.0025,
+            "warmup_updates": 5
+          },
+          "task": "NumGLUE-cm"
+        },
+        "2": {
+          "bank": {
+            "initial_static_span_residual": 0.0,
+            "left_orthogonality": 4.3330686061437973e-07,
+            "max_rank": 8,
+            "min_rank": 8,
+            "protected_space_residual": 4.4473957496072516e-08,
+            "right_orthogonality": 4.97999751325473e-07,
+            "zero_rank_projections": 0
+          },
+          "budgets": {
+            "padded_tokens": 192268,
+            "tokens": 14880,
+            "updates": 280
+          },
+          "bytes": 755212279,
+          "evaluations": {
+            "2": {
+              "cells": 3,
+              "file": "evaluation-2-depth-2.json",
+              "sha256": "f5bd063bb1c5a02cbe0c5d4489814ad108ae11f57ab91859cca7d70792211b26"
+            },
+            "4": {
+              "cells": 2,
+              "file": "evaluation-2-depth-4.json",
+              "sha256": "61e948d087b58d134926ea793b963a3a0437ac3e719d9283680140d1048467a6"
+            }
+          },
+          "file": "stage-2.pt",
+          "inflora": {
+            "initialize_seconds": 7.825489077717066,
+            "initialize_tokens": 21396,
+            "max_available_rank": 1445,
+            "max_rank": 8,
+            "memory_seconds": 7.927613828331232,
+            "memory_tokens": 21396,
+            "min_available_rank": 856,
+            "min_rank": 8,
+            "threshold": 0.9562499999999999,
+            "zero_rank_projections": 0
+          },
+          "sha256": "d81e44e718f649af6acbfac7181f68f51f51ef65f9ccd3b8b516e9821f707c6e",
+          "spectral": {
+            "hard_updates": 224,
+            "phase_norms": [
+              8.252518653869629,
+              6.003537178039551,
+              5.113535404205322,
+              4.188167572021484
+            ],
+            "ramp_updates": 28,
+            "sigma_learning_rate": 0.0025,
+            "warmup_updates": 28
+          },
+          "task": "NumGLUE-ds"
+        },
+        "3": {
+          "bank": {
+            "initial_static_span_residual": 0.0,
+            "left_orthogonality": 4.047552872865623e-07,
+            "max_rank": 8,
+            "min_rank": 8,
+            "protected_space_residual": 4.6343156077830155e-08,
+            "right_orthogonality": 5.91297371066446e-07,
+            "zero_rank_projections": 0
+          },
+          "budgets": {
+            "padded_tokens": 430904,
+            "tokens": 10000,
+            "updates": 315
+          },
+          "bytes": 582369687,
+          "evaluations": {
+            "2": {
+              "cells": 4,
+              "file": "evaluation-3-depth-2.json",
+              "sha256": "7f58bb3aa368be72063fce9abad0ae14a93a332c2229bee86b54b07d0643aa14"
+            },
+            "4": {
+              "cells": 2,
+              "file": "evaluation-3-depth-4.json",
+              "sha256": "9bdebf972756e4cb264c869257363a7a15df9193c5b5b37e4406e43828a40fa9"
+            }
+          },
+          "file": "stage-3.pt",
+          "inflora": {
+            "initialize_seconds": 6.912338811904192,
+            "initialize_tokens": 41564,
+            "max_available_rank": 1307,
+            "max_rank": 8,
+            "memory_seconds": 8.95534909516573,
+            "memory_tokens": 41564,
+            "min_available_rank": 628,
+            "min_rank": 8,
+            "threshold": 0.9624999999999999,
+            "zero_rank_projections": 0
+          },
+          "sha256": "003fb2c56cd9ef83e35c9871ce4513caba6f27c560126b5a2a212ab26d629e65",
+          "spectral": {
+            "hard_updates": 251,
+            "phase_norms": [
+              9.091120719909668,
+              6.970540523529053,
+              5.522041320800781,
+              3.9912190437316895
+            ],
+            "ramp_updates": 32,
+            "sigma_learning_rate": 0.0025,
+            "warmup_updates": 32
+          },
+          "task": "FOMC"
+        },
+        "4": {
+          "bank": {
+            "initial_static_span_residual": 0.0,
+            "left_orthogonality": 4.1498820846364026e-07,
+            "max_rank": 8,
+            "min_rank": 8,
+            "protected_space_residual": 5.3679232315592e-08,
+            "right_orthogonality": 5.270009191260527e-07,
+            "zero_rank_projections": 0
+          },
+          "budgets": {
+            "padded_tokens": 5082298,
+            "tokens": 514870,
+            "updates": 315
+          },
+          "bytes": 355853047,
+          "evaluations": {
+            "2": {
+              "cells": 5,
+              "file": "evaluation-4-depth-2.json",
+              "sha256": "0f56ffab02500a33c7812fccdde3736b280ad6db32fc898d6040a1d707e7a01e"
+            },
+            "4": {
+              "cells": 2,
+              "file": "evaluation-4-depth-4.json",
+              "sha256": "5748da988708483d285af06d49b8aa39b1441e3157a36ef024013862d5932667"
+            }
+          },
+          "file": "stage-4.pt",
+          "inflora": {
+            "initialize_seconds": 32.08045209571719,
+            "initialize_tokens": 509428,
+            "max_available_rank": 954,
+            "max_rank": 8,
+            "memory_seconds": 31.903469774872065,
+            "memory_tokens": 509428,
+            "min_available_rank": 321,
+            "min_rank": 8,
+            "threshold": 0.96875,
+            "zero_rank_projections": 0
+          },
+          "sha256": "3e6cb7783b7f47a0a8bf08944c706638e83ed48ec07e88ac71b88d273a90b78d",
+          "spectral": {
+            "hard_updates": 251,
+            "phase_norms": [
+              11.328714370727539,
+              9.027207374572754,
+              7.9199957847595215,
+              6.0866851806640625
+            ],
+            "ramp_updates": 32,
+            "sigma_learning_rate": 0.0025,
+            "warmup_updates": 32
+          },
+          "task": "20Minuten"
+        },
+        "5": {
+          "bank": {
+            "initial_static_span_residual": 0.0,
+            "left_orthogonality": 4.817546113144999e-07,
+            "max_rank": 8,
+            "min_rank": 8,
+            "protected_space_residual": 5.782507232556152e-08,
+            "right_orthogonality": 4.801731099401962e-07,
+            "zero_rank_projections": 0
+          },
+          "budgets": {
+            "padded_tokens": 1402464,
+            "tokens": 10000,
+            "updates": 315
+          },
+          "bytes": 272369303,
+          "evaluations": {
+            "2": {
+              "cells": 6,
+              "file": "evaluation-5-depth-2.json",
+              "sha256": "c4770017a29ad4def8a80aadf24f986ed579fcaa109fb762cbba633be2b4181b"
+            },
+            "4": {
+              "cells": 2,
+              "file": "evaluation-5-depth-4.json",
+              "sha256": "328202a8fa4a3430b09abb10adff60f2e005f892ba70e904e474b5899284e4e9"
+            }
+          },
+          "file": "stage-5.pt",
+          "inflora": {
+            "initialize_seconds": 9.305212795734406,
+            "initialize_tokens": 136840,
+            "max_available_rank": 826,
+            "max_rank": 8,
+            "memory_seconds": 8.666376434266567,
+            "memory_tokens": 136840,
+            "min_available_rank": 225,
+            "min_rank": 8,
+            "threshold": 0.975,
+            "zero_rank_projections": 0
+          },
+          "sha256": "1d6db28c748706350e941653086b9dc8f41bba1fd5cad72a899562e87601aef5",
+          "spectral": {
+            "hard_updates": 251,
+            "phase_norms": [
+              8.332541465759277,
+              6.423084735870361,
+              5.263551235198975,
+              3.523066520690918
+            ],
+            "ramp_updates": 32,
+            "sigma_learning_rate": 0.0025,
+            "warmup_updates": 32
+          },
+          "task": "C-STANCE"
+        },
+        "6": {
+          "bank": {
+            "initial_static_span_residual": 0.0,
+            "left_orthogonality": 4.1888549651147855e-07,
+            "max_rank": 8,
+            "min_rank": 8,
+            "protected_space_residual": 5.9155689847067855e-08,
+            "right_orthogonality": 6.434717771952592e-07,
+            "zero_rank_projections": 0
+          },
+          "budgets": {
+            "padded_tokens": 3158050,
+            "tokens": 70630,
+            "updates": 315
+          },
+          "bytes": 224667959,
+          "evaluations": {
+            "2": {
+              "cells": 7,
+              "file": "evaluation-6-depth-2.json",
+              "sha256": "3e647e047c9dfd339df931f4354613f8c8cd8df9a9e1fcca8c59e543e89d35f0"
+            },
+            "4": {
+              "cells": 2,
+              "file": "evaluation-6-depth-4.json",
+              "sha256": "284df8c5059722061305ad1ec32418381bd23c650ecd4671585a2bc95bf2d19c"
+            }
+          },
+          "file": "stage-6.pt",
+          "inflora": {
+            "initialize_seconds": 23.48694821074605,
+            "initialize_tokens": 277148,
+            "max_available_rank": 759,
+            "max_rank": 8,
+            "memory_seconds": 23.52584084123373,
+            "memory_tokens": 277148,
+            "min_available_rank": 173,
+            "min_rank": 8,
+            "threshold": 0.98125,
+            "zero_rank_projections": 0
+          },
+          "sha256": "90cd52d1b91c4a496325a9f8c0a09dbfbf7eb592963854ad678e5bda6b8aa747",
+          "spectral": {
+            "hard_updates": 251,
+            "phase_norms": [
+              10.748275756835938,
+              9.223313331604004,
+              8.427450180053711,
+              7.185085773468018
+            ],
+            "ramp_updates": 32,
+            "sigma_learning_rate": 0.0025,
+            "warmup_updates": 32
+          },
+          "task": "Py150"
+        },
+        "7": {
+          "bank": {
+            "initial_static_span_residual": 0.0,
+            "left_orthogonality": 4.682976255665494e-07,
+            "max_rank": 8,
+            "min_rank": 8,
+            "protected_space_residual": 6.243153699134768e-08,
+            "right_orthogonality": 5.289385822671022e-07,
+            "zero_rank_projections": 0
+          },
+          "budgets": {
+            "padded_tokens": 6532988,
+            "tokens": 498790,
+            "updates": 315
+          },
+          "bytes": 157765007,
+          "evaluations": {
+            "2": {
+              "cells": 8,
+              "file": "evaluation-7-depth-2.json",
+              "sha256": "7522fffba3748a391d9d49f2fdffb33090a95b03ef8affbedb8c66f9f6fd0536"
+            },
+            "4": {
+              "cells": 2,
+              "file": "evaluation-7-depth-4.json",
+              "sha256": "de610832ecf14658077834f3cf09ea169352968823827cf5b6b64f44a49ef219"
+            }
+          },
+          "file": "stage-7.pt",
+          "inflora": {
+            "initialize_seconds": 42.08530702069402,
+            "initialize_tokens": 659180,
+            "max_available_rank": 501,
+            "max_rank": 8,
+            "memory_seconds": 42.05355792492628,
+            "memory_tokens": 659180,
+            "min_available_rank": 98,
+            "min_rank": 8,
+            "threshold": 0.9875,
+            "zero_rank_projections": 0
+          },
+          "sha256": "5556df1213f2d865140d8a1cc732cde3c5807407840e6aaad42c0472c66ef46a",
+          "spectral": {
+            "hard_updates": 251,
+            "phase_norms": [
+              17.66524314880371,
+              13.033485412597656,
+              10.94933795928955,
+              9.360889434814453
+            ],
+            "ramp_updates": 32,
+            "sigma_learning_rate": 0.0025,
+            "warmup_updates": 32
+          },
+          "task": "MeetingBank"
+        },
+        "8": {
+          "bank": {
+            "initial_static_span_residual": 0.0,
+            "left_orthogonality": 5.312031658988303e-07,
+            "max_rank": 8,
+            "min_rank": 8,
+            "protected_space_residual": 6.101586567298287e-08,
+            "right_orthogonality": 5.572151731136898e-07,
+            "zero_rank_projections": 0
+          },
+          "budgets": {
+            "padded_tokens": 1592919,
+            "tokens": 1077370,
+            "updates": 315
+          },
+          "bytes": 102756479,
+          "evaluations": {
+            "2": {
+              "cells": 8,
+              "file": "evaluation-8-depth-2.json",
+              "sha256": "9c227b897240c5c730617621ea1aa887603a2cb08281a6dc59d38f0fc2a0292d"
+            },
+            "4": {
+              "cells": 8,
+              "file": "evaluation-8-depth-4.json",
+              "sha256": "71f3a56dcf7d4791b8fd74cfc43ffcaa33142c4bd3eb16c489d9633a3c9a8327"
+            }
+          },
+          "file": "stage-8.pt",
+          "inflora": {
+            "initialize_seconds": 11.44551557675004,
+            "initialize_tokens": 160780,
+            "max_available_rank": 258,
+            "max_rank": 8,
+            "memory_seconds": 10.883111149072647,
+            "memory_tokens": 160780,
+            "min_available_rank": 45,
+            "min_rank": 8,
+            "threshold": 0.99375,
+            "zero_rank_projections": 0
+          },
+          "sha256": "3ac68ad0bd4babeb192c409b62a23a796b9feb8e8ea9ec053b6ee54bbc82442b",
+          "spectral": {
+            "hard_updates": 251,
+            "phase_norms": [
+              17.3095645904541,
+              14.98752212524414,
+              13.986746788024902,
+              12.823352813720703
+            ],
+            "ramp_updates": 32,
+            "sigma_learning_rate": 0.0025,
+            "warmup_updates": 32
+          },
+          "task": "ScienceQA"
+        }
+      },
+      "train_totals": {
+        "padded_tokens": 18437091,
+        "tokens": 2199155,
+        "updates": 2220
+      },
+      "training_sha256": "0323f9d784f3f7fb7dbb8bd86af3495b18b55c9be18ced2ba7c44e1840d26225"
+    }
+  },
+  "seed": 11,
+  "version": 1
+}
