@@ -5,6 +5,7 @@ from torch import Tensor, nn
 from torch.nn import functional as F
 
 from .adapters import Basis
+from .inflora import Subspace
 
 
 def _signed_qr(matrix: Tensor) -> Tensor:
@@ -28,16 +29,30 @@ def _nonnegative_isotonic(values: Tensor, *, descending: bool) -> Tensor:
 
 
 class _SpectralBranch(nn.Module):
-    def __init__(self, in_features: int, out_features: int, rank: int, *, device, initialize: bool):
+    def __init__(self, in_features: int, out_features: int, rank: int, rank_budget: int, *,
+                 device, initialize: bool, directions: Tensor | None):
         super().__init__()
         options = {"device": device, "dtype": torch.float32}
-        self.a = nn.Parameter(torch.empty(rank, in_features, **options))
+        fixed = None if directions is None else directions.detach().to(**options, copy=True)
+        self.register_buffer("input_basis", fixed, persistent=False)
+        self.rank_budget = rank_budget
+        if fixed is None:
+            self.a = nn.Parameter(torch.empty(rank, in_features, **options))
+            if initialize:
+                nn.init.kaiming_uniform_(self.a, a=math.sqrt(5))
+        else:
+            self.a = nn.Parameter(torch.eye(rank, **options))
         self.b = nn.Parameter(torch.zeros(out_features, rank, **options))
         self.sigma = nn.Parameter(torch.zeros(rank, **options))
-        if initialize:
-            nn.init.kaiming_uniform_(self.a, a=math.sqrt(5))
         self.spectral = False
         self.gamma = 0.
+
+    def input_factor(self, band: slice = slice(None)) -> Tensor:
+        factor = self.a[band]
+        if self.input_basis is None:
+            return factor
+        with torch.autocast(device_type=factor.device.type, enabled=False):
+            return factor @ self.input_basis
 
 
 class SpectralAdapter(nn.Module):
@@ -57,6 +72,7 @@ class SpectralAdapter(nn.Module):
         self.order = order
         self.branches = nn.ModuleList()
         self.history = []
+        self.subspace = None
         self.register_buffer("_anchor", torch.zeros((), device=device, dtype=torch.float32),
                              persistent=False)
         self.register_buffer("probe", None, persistent=False)
@@ -68,16 +84,28 @@ class SpectralAdapter(nn.Module):
     def active(self) -> _SpectralBranch | None:
         return self.branches[-1] if self._active else None
 
-    def _make_branch(self, rank: int, *, initialize: bool) -> _SpectralBranch:
-        if rank < 1 or rank % self.train_depth or rank > min(self.in_features, self.out_features):
-            raise ValueError("Spectral rank must be a positive multiple of depth and fit both dimensions.")
-        return _SpectralBranch(self.in_features, self.out_features, rank,
-                               device=self._anchor.device, initialize=initialize)
+    @property
+    def active_rank(self) -> int:
+        return 0 if self.active is None else self.active.sigma.numel()
 
-    def start_task(self, rank: int) -> None:
+    def _make_branch(self, budget: int, rank: int, *, initialize: bool,
+                     directions: Tensor | None = None) -> _SpectralBranch:
+        if budget < 1 or budget % self.train_depth or budget > min(self.in_features, self.out_features):
+            raise ValueError("Spectral rank must be a positive multiple of depth and fit both dimensions.")
+        if not 0 <= rank <= budget:
+            raise ValueError("Available spectral rank must fit the rank budget.")
+        if directions is not None and (directions.shape != (rank, self.in_features)
+                                       or not directions.is_floating_point()):
+            raise ValueError("Spectral InfLoRA directions must be a rank-by-input-width real matrix.")
+        return _SpectralBranch(self.in_features, self.out_features, rank,
+                               budget, device=self._anchor.device, initialize=initialize,
+                               directions=directions)
+
+    def start_task(self, rank: int, *, directions: Tensor | None = None) -> None:
         if self._active:
             raise RuntimeError("Finish the active spectral task before starting another.")
-        self.branches.append(self._make_branch(rank, initialize=True))
+        available = rank if directions is None else directions.shape[0]
+        self.branches.append(self._make_branch(rank, available, initialize=True, directions=directions))
         self._active = True
         self._folded = None
 
@@ -88,11 +116,19 @@ class SpectralAdapter(nn.Module):
             raise RuntimeError("Start a task before switching to spectral routing.")
         if branch.spectral:
             return
+        if not branch.sigma.numel():
+            branch.spectral = True
+            return
         with torch.autocast(device_type=self._anchor.device.type, enabled=False):
             qb, rb = torch.linalg.qr(branch.b.float(), mode="reduced")
-            qa, ra = torch.linalg.qr(branch.a.T.float(), mode="reduced")
-            u, sigma, v_t = torch.linalg.svd(rb @ ra.T, full_matrices=False)
-            a, b = v_t @ qa.T, qb @ u
+            if branch.input_basis is None:
+                qa, ra = torch.linalg.qr(branch.a.T.float(), mode="reduced")
+                u, sigma, v_t = torch.linalg.svd(rb @ ra.T, full_matrices=False)
+                a = v_t @ qa.T
+            else:
+                # The fixed InfLoRA input basis has orthonormal rows.
+                u, sigma, a = torch.linalg.svd(rb, full_matrices=False)
+            b = qb @ u
         if self.order == "ascending":
             a, b, sigma = a.flip(0), b.flip(1), sigma.flip(0)
         branch.a.copy_(a)
@@ -113,7 +149,7 @@ class SpectralAdapter(nn.Module):
     @torch.no_grad()
     def project_parameters(self) -> None:
         branch = self.active
-        if branch is None or not branch.spectral or self.order == "free":
+        if branch is None or not branch.spectral or not branch.sigma.numel() or self.order == "free":
             return
         with torch.autocast(device_type=self._anchor.device.type, enabled=False):
             branch.a.copy_(_signed_qr(branch.a.T.float()).T)
@@ -129,6 +165,9 @@ class SpectralAdapter(nn.Module):
             return
         self.begin_spectral()
         self.set_transition(1.)
+        if branch.input_basis is not None:
+            branch.a = nn.Parameter(branch.input_factor(), requires_grad=False)
+            branch.input_basis = None
         branch.requires_grad_(False)
         for parameter in branch.parameters():
             parameter.grad = None
@@ -136,14 +175,22 @@ class SpectralAdapter(nn.Module):
 
     def _factors(self, branch: _SpectralBranch, step: int) -> tuple[Tensor, Tensor]:
         if not branch.spectral:
-            return branch.a, branch.b
-        size = branch.sigma.numel() // self.train_depth
+            a = branch.a if branch.input_basis is None else branch.input_basis
+            return a, branch.b
+        size = branch.rank_budget // self.train_depth
         band = slice((step - 1) * size, step * size)
         if branch.gamma == 1.:
-            return branch.a[band], branch.b[:, band] * branch.sigma[band]
+            return branch.input_factor(band), branch.b[:, band] * branch.sigma[band]
         coefficients = torch.full_like(branch.sigma, (1. - branch.gamma) / self.train_depth)
         coefficients[band].add_(branch.gamma)
-        return branch.a, branch.b * (branch.sigma * coefficients)
+        return branch.input_factor(), branch.b * (branch.sigma * coefficients)
+
+    def band_gradient_norms(self) -> Tensor:
+        branch = self.active
+        if branch.b.grad is None:
+            return branch.b.new_zeros(self.train_depth)
+        rows = F.pad(branch.b.grad.T, (0, 0, 0, branch.rank_budget - self.active_rank))
+        return rows.reshape(self.train_depth, -1).norm(dim=1)
 
     def _joined(self, step: int, after: int = 0) -> tuple[Tensor, Tensor]:
         factors = [self._factors(self.branches[i], step) for i in range(after, len(self.branches))]
@@ -221,7 +268,7 @@ class SpectralAdapter(nn.Module):
         return torch.stack(norms).tolist()
 
     def export(self) -> dict:
-        return {
+        payload = {
             "order": self.order,
             "depth": self.train_depth,
             "active": self._active,
@@ -230,6 +277,9 @@ class SpectralAdapter(nn.Module):
                             for name, parameter in branch.named_parameters()},
                 "spectral": branch.spectral,
                 "gamma": branch.gamma,
+                **({"rank_budget": branch.rank_budget} if branch.rank_budget != branch.sigma.numel() else {}),
+                **({"input_basis": branch.input_basis.detach().cpu().clone()}
+                   if branch.input_basis is not None else {}),
             } for branch in self.branches],
             "history": [{
                 "basis": record["basis"].detach().cpu().clone(),
@@ -237,6 +287,9 @@ class SpectralAdapter(nn.Module):
                 "trace": float(record["trace"]),
             } for record in self.history],
         }
+        if self.subspace is not None:
+            payload["subspace"] = self.subspace.export()
+        return payload
 
     @torch.no_grad()
     def restore(self, payload: dict) -> None:
@@ -246,7 +299,9 @@ class SpectralAdapter(nn.Module):
         branches = nn.ModuleList()
         for index, record in enumerate(payload["branches"]):
             factors = record["factors"]
-            branch = self._make_branch(factors["a"].shape[0], initialize=False)
+            rank = factors["a"].shape[0]
+            branch = self._make_branch(record.get("rank_budget", rank), rank, initialize=False,
+                                       directions=record.get("input_basis"))
             branch.load_state_dict(factors)
             branch.spectral = record["spectral"]
             branch.gamma = float(record["gamma"])
@@ -262,6 +317,8 @@ class SpectralAdapter(nn.Module):
         } for record in payload["history"]]
         self.branches = branches
         self.history = history
+        memory = payload.get("subspace")
+        self.subspace = None if memory is None else Subspace.restore(memory, self._anchor.device)
         self._active = active
         self._folded = None
         self.clear_probe()

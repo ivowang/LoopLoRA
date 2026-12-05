@@ -486,7 +486,7 @@ def run_locked(config: Config, rundir: Path):
                 torch.cuda.reset_peak_memory_stats()
             verify_split_hash(path, data, task, "train")
             train = encode_split(backend, path, task, "train", config.train_cap, config.max_length)
-            if method.adapter == "inflora":
+            if method.uses_inflora:
                 verify_split_hash(path, data, task, "calibration")
                 calibration = encode_split(backend, path, task, "calibration", config.calibration_cap,
                                            config.max_length)
@@ -496,7 +496,7 @@ def run_locked(config: Config, rundir: Path):
                 covariances, count = bank.collect_inflora(calibration, **collection)
                 bank.start_task(config.rank, covariances=covariances)
                 del covariances
-                ranks = [layer.active_rank for layer in bank.layers.values()]
+                ranks = [part.active_rank for part in bank.inflora_projections.values()]
                 inflora = {"initialize_tokens": count, "initialize_seconds": time.monotonic() - start,
                            "min_rank": min(ranks), "max_rank": max(ranks),
                            "zero_rank_projections": ranks.count(0)}
@@ -512,17 +512,17 @@ def run_locked(config: Config, rundir: Path):
                                   microbatch_tokens=config.microbatch_tokens, sd_amplitude_lr=config.sd_amplitude_lr)
             bank.finish_task()
             details["task"] = task
-            if method.adapter == "inflora":
+            if method.uses_inflora:
                 start = time.monotonic()
                 covariances, count = bank.collect_inflora(calibration, **collection)
                 threshold = energy_threshold(i, total_tasks)
                 bank.update_inflora_memory(covariances, threshold)
                 del covariances
                 available = []
-                for layer in bank.layers.values():
-                    memory = layer.subspace
+                for name, part in bank.inflora_projections.items():
+                    memory = part.subspace
                     stored = memory.vectors.shape[1]
-                    available.append(stored if memory.mode == "retain" else layer.base.in_features - stored)
+                    available.append(stored if memory.mode == "retain" else bank.layers[name].base.in_features - stored)
                 inflora.update(memory_tokens=count, memory_seconds=time.monotonic() - start,
                                threshold=threshold, min_available_rank=min(available),
                                max_available_rank=max(available))

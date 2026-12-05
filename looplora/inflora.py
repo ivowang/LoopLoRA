@@ -20,6 +20,13 @@ class Subspace:
                 or not self.vectors.is_floating_point()):
             raise ValueError("Subspace vectors must be a real matrix with at most as many columns as rows.")
 
+    def export(self) -> dict:
+        return {"vectors": self.vectors.detach().to("cpu", copy=True), "mode": self.mode}
+
+    @classmethod
+    def restore(cls, state: dict, device) -> "Subspace":
+        return cls(state["vectors"].detach().to(device, copy=True), state["mode"])
+
 
 def energy_threshold(stage: int, tasks: int, *, epsilon: float = 0.95) -> float:
     """Return the DualGPM threshold for a one-based training stage."""

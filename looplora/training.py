@@ -24,16 +24,20 @@ class Method:
     adapter: str
     regularizer: str = "none"
     recipe: str | None = None
+    uses_inflora: bool = False
 
 
 METHODS = {
     "looplora_spectral": Method("independent", "spectral", "spectral_joint",
                                 recipe="descending singular bands and joint historical Fisher"),
+    "spectral_inflora": Method("independent", "spectral", uses_inflora=True,
+                               recipe="descending singular bands in the fixed InfLoRA input subspace"),
     "lora": Method("static", "lora", recipe="fixed-rank sequential LoRA with alpha=rank and dropout=0"),
     "sd_lora": Method("static", "sd_lora", recipe="paper-form Frobenius-normalized directions"),
     "o_lora": Method("static", "o_lora", "input_l1",
                     recipe="released input-factor L1, lambda2=0, alpha=32, dropout=0.1"),
-    "inflora": Method("static", "inflora", recipe="paper-form projected activation SVD with DualGPM"),
+    "inflora": Method("static", "inflora", uses_inflora=True,
+                     recipe="paper-form projected activation SVD with DualGPM"),
     "frozen": Method("static", "frozen"),
 }
 
@@ -120,19 +124,22 @@ class AdapterBank:
         self.basis = Basis(method.basis, train_depth, half_life,
                            "zero" if method.adapter == "spectral" else continuation)
         self.layers = {}
+        self.inflora_projections = {}
         projections = {"spectral": SpectralAdapter, "lora": LoRAAdapter, "o_lora": OLoRAAdapter,
                        "sd_lora": SDLoRAAdapter, "frozen": SDLoRAAdapter}
         for target in list(backend.targets()):
             original = getattr(target.parent, target.attribute)
+            if method.uses_inflora and target.slices:
+                raise ValueError("InfLoRA uses individual Ouro Q/V projections.")
             if method.adapter == "inflora":
-                if target.slices:
-                    raise ValueError("InfLoRA uses individual Ouro Q/V projections.")
                 layer = InfLoRALinear(original)
             else:
                 layer = AdaptedLinear(original, self.basis, self.current_step, target.slices,
                                       part_type=projections[method.adapter])
             setattr(target.parent, target.attribute, layer)
             self.layers[target.name] = layer
+            if method.uses_inflora:
+                self.inflora_projections[target.name] = layer if method.adapter == "inflora" else layer.parts["all"]
 
     def current_step(self):
         return self.backend.step
@@ -147,12 +154,16 @@ class AdapterBank:
         adapter = self.method.adapter
         if adapter == "frozen":
             raise ValueError("Frozen evaluation has no trainable adapters.")
-        if adapter == "inflora":
+        if self.method.uses_inflora:
             if covariances is None or covariances.keys() != self.layers.keys():
                 raise ValueError("InfLoRA requires current-task activations for every target projection.")
-            for name, layer in self.layers.items():
-                layer.start_task(input_basis(covariances[name], layer.subspace, rank))
-            if not any(layer.active_rank for layer in self.layers.values()):
+            for name, projection in self.inflora_projections.items():
+                directions = input_basis(covariances[name], projection.subspace, rank)
+                if adapter == "inflora":
+                    projection.start_task(directions)
+                else:
+                    self.layers[name].start_task(rank, directions=directions)
+            if not any(projection.active_rank for projection in self.inflora_projections.values()):
                 raise ValueError("InfLoRA has no available activation directions in any Q/V projection.")
         elif adapter == "sd_lora":
             parts = self.parts()
@@ -183,8 +194,8 @@ class AdapterBank:
         return activation_covariances(self.backend, self.layers, batches, depth=depth)
 
     def update_inflora_memory(self, covariances, threshold):
-        for name, layer in self.layers.items():
-            layer.subspace = update_subspace(covariances[name], layer.subspace, threshold)
+        for name, projection in self.inflora_projections.items():
+            projection.subspace = update_subspace(covariances[name], projection.subspace, threshold)
 
     def set_folded(self, enabled):
         for layer in self.layers.values():
@@ -351,10 +362,7 @@ def train_stage(bank, examples, *, device, depth, seed, micro_batch, effective_b
                 if schedule:
                     row["routing"] = "warmup" if updates <= warm else "ramp" if updates <= warm + ramp else "hard"
                     if row["routing"] == "hard" and boundary:
-                        gradients = torch.stack([
-                            part.active.b.grad.T.reshape(depth, -1).norm(dim=1)
-                            for part in spectral_parts
-                        ])
+                        gradients = torch.stack([part.band_gradient_norms() for part in spectral_parts])
                         row["band_grad_norms"] = gradients.norm(dim=0).tolist()
                 report(row)
         epoch_values = {"epoch": epoch, "target_tokens": tokens - prior_tokens,

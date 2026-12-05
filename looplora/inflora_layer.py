@@ -73,10 +73,7 @@ class InfLoRALinear(nn.Module):
         memory = self.subspace
         return {
             "updates": [(a.clone(), b.clone()) for a, b in self.updates],
-            "subspace": None if memory is None else {
-                "vectors": memory.vectors.detach().to("cpu", copy=True),
-                "mode": memory.mode,
-            },
+            "subspace": None if memory is None else memory.export(),
         }
 
     @torch.no_grad()
@@ -87,5 +84,4 @@ class InfLoRALinear(nn.Module):
                         for a, b in state["updates"]]
         self._rebuild_merged_weight()
         memory = state["subspace"]
-        self.subspace = None if memory is None else Subspace(memory["vectors"].to(self.base.weight.device, copy=True),
-                                                             memory["mode"])
+        self.subspace = None if memory is None else Subspace.restore(memory, self.base.weight.device)
