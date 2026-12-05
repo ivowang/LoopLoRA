@@ -96,3 +96,22 @@ def test_development_report_uses_the_locked_prefix_of_the_trace_order():
     )
     assert len(report["groups"]) == 2
     assert all(set(group["methods"]) == {"looplora_spectral", "sd_lora"} for group in report["groups"])
+
+
+def test_reproduce_cli_verifies_an_explicit_bundle(tmp_path, monkeypatch, capsys):
+    selected = tmp_path / "archived-experiment"
+    selected.symlink_to(BUNDLE, target_is_directory=True)
+    monkeypatch.setattr(reproduce, "BUNDLE", tmp_path / "unused-default")
+    monkeypatch.setattr("sys.argv", ["reproduce", "verify", "--bundle", str(selected)])
+    reproduce.main()
+    assert "Archived TRACE artifacts verified." in capsys.readouterr().out
+
+
+def test_bundle_rejects_runs_for_a_different_locked_order(tmp_path):
+    index, _ = read_bundle(BUNDLE)
+    write_json(tmp_path / "artifacts.json", index | {"order": "order2"})
+    for name in ("trace-manifest.json", "frozen-reference.json", "configs", "reference"):
+        (tmp_path / name).symlink_to(BUNDLE / name, target_is_directory=(BUNDLE / name).is_dir())
+
+    with pytest.raises(ValueError, match="Archived data, configuration or frozen reference differs"):
+        read_bundle(tmp_path)

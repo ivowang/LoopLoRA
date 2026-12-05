@@ -1,4 +1,4 @@
-"""Verify, prepare and evaluate the locked TRACE order 1, seed 11 comparison."""
+"""Verify, prepare and evaluate a locked TRACE seed 11 comparison."""
 
 import argparse
 from concurrent.futures import ThreadPoolExecutor
@@ -11,6 +11,7 @@ import subprocess
 import sys
 
 from looplora.backends import MODEL_REVISIONS, ouro_snapshot
+from looplora.data import ORDERS
 from looplora.deferred import _read_json, _snapshot_implementation, matching_settings
 from looplora.metrics import summarize_run
 from looplora.run import Config, configuration_settings, dataset_hash, eval_plan, signature_for_evaluation, write_json
@@ -82,7 +83,12 @@ def read_bundle(bundle):
     if (model["repo"], model["revision"]) != MODEL_REVISIONS["ouro"]:
         raise ValueError("Unexpected Ouro revision in the artifact index.")
     manifest = require_digest(bundle / "trace-manifest.json", index["data_manifest_sha256"])
-    order = _read_json(manifest)["orders"]["order1"]
+    data = _read_json(manifest)
+    order_name = index.get("order", "order1")
+    tasks = ORDERS["trace"].get(order_name)
+    order = data["orders"].get(order_name)
+    if tasks is None or order != list(tasks) or data.get("suite") != "trace" or data.get("seed") != 11:
+        raise ValueError(f"Unexpected TRACE seed 11 order in {manifest}: {order_name}.")
     frozen_path = require_digest(bundle / "frozen-reference.json", index["frozen_reference_sha256"])
     frozen = _read_json(frozen_path)
     runs = {}
@@ -99,6 +105,7 @@ def read_bundle(bundle):
         meta = result["meta"]
         protocol = signature_for_evaluation(config, index["data_manifest_sha256"])
         if (config.method != method or entry["method"] != method or meta["config"] != saved_settings(config)
+                or config.order != order_name or config.seed != data["seed"]
                 or meta["order"] != order or meta["evaluation"] != protocol
                 or meta["git"] != entry.get("source_commit", index["original_source_commit"])
                 or frozen["meta"]["evaluation"] != protocol or result["scores"]["0"] != frozen["scores"]["0"]):
@@ -273,17 +280,18 @@ def main():
     evaluate.add_argument("--output", type=Path, required=True)
     evaluate.add_argument("--gpus", nargs="+", default=["0", "1", "2", "3"])
     for command in (verify, setup, evaluate):
+        command.add_argument("--bundle", type=Path, default=BUNDLE, help="TRACE experiment archive directory.")
         command.add_argument("--methods", nargs="+", choices=METHODS, help="Limit external runs to these methods.")
     args = parser.parse_args()
     if args.action == "prepare":
-        prepare(BUNDLE, args.output, args.manifest, args.cache_dir, args.checkpoint_root,
+        prepare(args.bundle, args.output, args.manifest, args.cache_dir, args.checkpoint_root,
                 replay=args.mode == "replay", methods=args.methods)
     elif args.action == "evaluate":
         if len(set(args.gpus)) != len(args.gpus) or any("," in gpu for gpu in args.gpus):
             parser.error("--gpus expects distinct CUDA device IDs, one per argument.")
-        evaluate_all(BUNDLE, args.output, args.gpus, methods=args.methods)
+        evaluate_all(args.bundle, args.output, args.gpus, methods=args.methods)
     else:
-        index, runs = read_bundle(BUNDLE)
+        index, runs = read_bundle(args.bundle)
         if args.manifest is not None:
             verify_data(args.manifest, index)
         if args.cache_dir is not None:
