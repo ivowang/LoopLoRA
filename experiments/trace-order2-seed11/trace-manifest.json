@@ -1,0 +1,341 @@
+{
+  "version": 1,
+  "suite": "trace",
+  "profile": "benchmark",
+  "seed": 11,
+  "orders": {
+    "order1": [
+      "C-STANCE",
+      "FOMC",
+      "MeetingBank",
+      "Py150",
+      "ScienceQA",
+      "NumGLUE-cm",
+      "NumGLUE-ds",
+      "20Minuten"
+    ],
+    "order2": [
+      "NumGLUE-cm",
+      "NumGLUE-ds",
+      "FOMC",
+      "20Minuten",
+      "C-STANCE",
+      "Py150",
+      "MeetingBank",
+      "ScienceQA"
+    ]
+  },
+  "caps": {
+    "train": 1000,
+    "calibration": 128,
+    "dev": null,
+    "test": null
+  },
+  "split_policy": "Official test, official dev if disjoint, then SHA-256-ranked training pool",
+  "tasks": {
+    "C-STANCE": {
+      "source": {
+        "url": "https://drive.google.com/file/d/1S0SmU0WEw5okW_XvP2Ns0URflNzZq6sV/view",
+        "upstream": "https://github.com/BeyonderXX/TRACE/tree/462e39f616134f4f819efeb3baea8638c03c7db4",
+        "revision": "11152d50f8a093b1fc9c6c924ec207915d173b9e2d715396ec8f8a837e2668a8",
+        "metric_revision": "462e39f616134f4f819efeb3baea8638c03c7db4",
+        "release": "LLM-CL-Benchmark_5000",
+        "members": {
+          "train": "TRACE-Benchmark/LLM-CL-Benchmark_5000/C-STANCE/train.json",
+          "eval": "TRACE-Benchmark/LLM-CL-Benchmark_5000/C-STANCE/eval.json",
+          "test": "TRACE-Benchmark/LLM-CL-Benchmark_5000/C-STANCE/test.json"
+        },
+        "record_id": "Zero-based row in the archive JSON list"
+      },
+      "metric": "accuracy",
+      "splits": {
+        "train": {
+          "count": 1000,
+          "sha256": "f86d279450cdc49946ed4765d2f23c52065044d8f4336a6debd9639cd94b1225",
+          "source_split": "train"
+        },
+        "calibration": {
+          "count": 128,
+          "sha256": "d4d73573d394b3d0ed36d7d4abe57079837b876985c76402e0c89eaba371f33e",
+          "source_split": "train"
+        },
+        "dev": {
+          "count": 2000,
+          "sha256": "5ea3ccda09483ae2e55b4d6639fdabfc612438dec014be009b17a9e7d1215ae8",
+          "source_split": "eval"
+        },
+        "test": {
+          "count": 2000,
+          "sha256": "b4ddfeaa371710ec69ad8c1da8b58d9d32a124e78ece56cccef5254a60786658",
+          "source_split": "test"
+        }
+      }
+    },
+    "FOMC": {
+      "source": {
+        "url": "https://drive.google.com/file/d/1S0SmU0WEw5okW_XvP2Ns0URflNzZq6sV/view",
+        "upstream": "https://github.com/BeyonderXX/TRACE/tree/462e39f616134f4f819efeb3baea8638c03c7db4",
+        "revision": "11152d50f8a093b1fc9c6c924ec207915d173b9e2d715396ec8f8a837e2668a8",
+        "metric_revision": "462e39f616134f4f819efeb3baea8638c03c7db4",
+        "release": "LLM-CL-Benchmark_5000",
+        "members": {
+          "train": "TRACE-Benchmark/LLM-CL-Benchmark_5000/FOMC/train.json",
+          "eval": "TRACE-Benchmark/LLM-CL-Benchmark_5000/FOMC/eval.json",
+          "test": "TRACE-Benchmark/LLM-CL-Benchmark_5000/FOMC/test.json"
+        },
+        "record_id": "Zero-based row in the archive JSON list"
+      },
+      "metric": "accuracy",
+      "splits": {
+        "train": {
+          "count": 1000,
+          "sha256": "d9cb489ce7969e1094e37e49f790fbb38b436a51f8a21c5200bd6b6ac7eef50c",
+          "source_split": "train"
+        },
+        "calibration": {
+          "count": 128,
+          "sha256": "6a6646263114292821255b510d3d103621a873589e15354ce717cc532b899abd",
+          "source_split": "train"
+        },
+        "dev": {
+          "count": 256,
+          "sha256": "a94b0762af8f6af80770b59030a804c8a059f91a1ee3904eff825297d06dc8d8",
+          "source_split": "train"
+        },
+        "test": {
+          "count": 496,
+          "sha256": "96c2be1d4fedf6a30465817a5cf6375edf694767cc9530a07072a1e0a6dabb05",
+          "source_split": "test"
+        }
+      }
+    },
+    "MeetingBank": {
+      "source": {
+        "url": "https://drive.google.com/file/d/1S0SmU0WEw5okW_XvP2Ns0URflNzZq6sV/view",
+        "upstream": "https://github.com/BeyonderXX/TRACE/tree/462e39f616134f4f819efeb3baea8638c03c7db4",
+        "revision": "11152d50f8a093b1fc9c6c924ec207915d173b9e2d715396ec8f8a837e2668a8",
+        "metric_revision": "462e39f616134f4f819efeb3baea8638c03c7db4",
+        "release": "LLM-CL-Benchmark_5000",
+        "members": {
+          "train": "TRACE-Benchmark/LLM-CL-Benchmark_5000/MeetingBank/train.json",
+          "eval": "TRACE-Benchmark/LLM-CL-Benchmark_5000/MeetingBank/eval.json",
+          "test": "TRACE-Benchmark/LLM-CL-Benchmark_5000/MeetingBank/test.json"
+        },
+        "record_id": "Zero-based row in the archive JSON list"
+      },
+      "metric": "rouge-l",
+      "splits": {
+        "train": {
+          "count": 1000,
+          "sha256": "0e0fe0284b6c39e40c7bfa5faef1d931546a1a3082993c1a6049c31420e29ddf",
+          "source_split": "train"
+        },
+        "calibration": {
+          "count": 128,
+          "sha256": "f81edd5bc4ed197f6424a4075ded788a804b835159e988a1e64cd7d4592e28fb",
+          "source_split": "train"
+        },
+        "dev": {
+          "count": 687,
+          "sha256": "c44b42785c4adbee21444d0da41b53c51a98cac4d89760fa542205e00c4ac33a",
+          "source_split": "eval"
+        },
+        "test": {
+          "count": 692,
+          "sha256": "6b04fd8427dfdaa2679ee93564d7bcf62909bd518454f97ac79bdb5da1ab9bb8",
+          "source_split": "test"
+        }
+      }
+    },
+    "Py150": {
+      "source": {
+        "url": "https://drive.google.com/file/d/1S0SmU0WEw5okW_XvP2Ns0URflNzZq6sV/view",
+        "upstream": "https://github.com/BeyonderXX/TRACE/tree/462e39f616134f4f819efeb3baea8638c03c7db4",
+        "revision": "11152d50f8a093b1fc9c6c924ec207915d173b9e2d715396ec8f8a837e2668a8",
+        "metric_revision": "462e39f616134f4f819efeb3baea8638c03c7db4",
+        "release": "LLM-CL-Benchmark_5000",
+        "members": {
+          "train": "TRACE-Benchmark/LLM-CL-Benchmark_5000/Py150/train.json",
+          "eval": "TRACE-Benchmark/LLM-CL-Benchmark_5000/Py150/eval.json",
+          "test": "TRACE-Benchmark/LLM-CL-Benchmark_5000/Py150/test.json"
+        },
+        "record_id": "Zero-based row in the archive JSON list"
+      },
+      "metric": "edit_similarity",
+      "splits": {
+        "train": {
+          "count": 1000,
+          "sha256": "52d879942727104f09925654cf0ac057bb718d961f620296776b0ee23e35f46f",
+          "source_split": "train"
+        },
+        "calibration": {
+          "count": 128,
+          "sha256": "1c7504a9d0bef037fe9fd8849e361427e15eb30fc982fcfbcdc2557504c9f20d",
+          "source_split": "train"
+        },
+        "dev": {
+          "count": 1946,
+          "sha256": "d7f79d0a3cbbbd0a3ca6b01ab6c6f7528dd89d4829b42b467908d4a922a0b2b1",
+          "source_split": "eval"
+        },
+        "test": {
+          "count": 2000,
+          "sha256": "0a217a70f8efb7741b2c46c3f18ae9319b9f131ac1df73100904256ca3a598b3",
+          "source_split": "test"
+        }
+      }
+    },
+    "ScienceQA": {
+      "source": {
+        "url": "https://drive.google.com/file/d/1S0SmU0WEw5okW_XvP2Ns0URflNzZq6sV/view",
+        "upstream": "https://github.com/BeyonderXX/TRACE/tree/462e39f616134f4f819efeb3baea8638c03c7db4",
+        "revision": "11152d50f8a093b1fc9c6c924ec207915d173b9e2d715396ec8f8a837e2668a8",
+        "metric_revision": "462e39f616134f4f819efeb3baea8638c03c7db4",
+        "release": "LLM-CL-Benchmark_5000",
+        "members": {
+          "train": "TRACE-Benchmark/LLM-CL-Benchmark_5000/ScienceQA/train.json",
+          "eval": "TRACE-Benchmark/LLM-CL-Benchmark_5000/ScienceQA/eval.json",
+          "test": "TRACE-Benchmark/LLM-CL-Benchmark_5000/ScienceQA/test.json"
+        },
+        "record_id": "Zero-based row in the archive JSON list"
+      },
+      "metric": "accuracy",
+      "splits": {
+        "train": {
+          "count": 1000,
+          "sha256": "88f7efea8ae2f5516b6a7f2cd0944c7d4b2602a33ab668c3aab44328df44405b",
+          "source_split": "train"
+        },
+        "calibration": {
+          "count": 128,
+          "sha256": "933709b72c4fe52699f7acfe84c47769660723295b9eb35bf53b5de03f5bc165",
+          "source_split": "train"
+        },
+        "dev": {
+          "count": 2000,
+          "sha256": "e2b1afaca594f8b1dfdca582504d9e00a2d0c36302b3803f09690bb834ed7dfd",
+          "source_split": "eval"
+        },
+        "test": {
+          "count": 2000,
+          "sha256": "6967a76ed2fa4577745df8d124a483adf1d44f2126b7c32307a719e412bd93b3",
+          "source_split": "test"
+        }
+      }
+    },
+    "NumGLUE-cm": {
+      "source": {
+        "url": "https://drive.google.com/file/d/1S0SmU0WEw5okW_XvP2Ns0URflNzZq6sV/view",
+        "upstream": "https://github.com/BeyonderXX/TRACE/tree/462e39f616134f4f819efeb3baea8638c03c7db4",
+        "revision": "11152d50f8a093b1fc9c6c924ec207915d173b9e2d715396ec8f8a837e2668a8",
+        "metric_revision": "462e39f616134f4f819efeb3baea8638c03c7db4",
+        "release": "LLM-CL-Benchmark_5000",
+        "members": {
+          "train": "TRACE-Benchmark/LLM-CL-Benchmark_5000/NumGLUE-cm/train.json",
+          "eval": "TRACE-Benchmark/LLM-CL-Benchmark_5000/NumGLUE-cm/eval.json",
+          "test": "TRACE-Benchmark/LLM-CL-Benchmark_5000/NumGLUE-cm/test.json"
+        },
+        "record_id": "Zero-based row in the archive JSON list"
+      },
+      "metric": "accuracy",
+      "splits": {
+        "train": {
+          "count": 154,
+          "sha256": "7881d9cff21f3cb14e93dce8018e2db3c3fb1abc33ff3d3560cb3f3a49564bdb",
+          "source_split": "train"
+        },
+        "calibration": {
+          "count": 128,
+          "sha256": "b12334fa999d2e177a65864e27af16c45e014d88f86ffa8379e13acc5db05c3d",
+          "source_split": "train"
+        },
+        "dev": {
+          "count": 41,
+          "sha256": "4aef89525e30eb24c9ef40c68053869f51c2b139c93471690436e1b765af0a91",
+          "source_split": "eval"
+        },
+        "test": {
+          "count": 81,
+          "sha256": "9b94d13bb25d3662afebda21908f8e493f41adea124add264ee83c09df7a015d",
+          "source_split": "test"
+        }
+      }
+    },
+    "NumGLUE-ds": {
+      "source": {
+        "url": "https://drive.google.com/file/d/1S0SmU0WEw5okW_XvP2Ns0URflNzZq6sV/view",
+        "upstream": "https://github.com/BeyonderXX/TRACE/tree/462e39f616134f4f819efeb3baea8638c03c7db4",
+        "revision": "11152d50f8a093b1fc9c6c924ec207915d173b9e2d715396ec8f8a837e2668a8",
+        "metric_revision": "462e39f616134f4f819efeb3baea8638c03c7db4",
+        "release": "LLM-CL-Benchmark_5000",
+        "members": {
+          "train": "TRACE-Benchmark/LLM-CL-Benchmark_5000/NumGLUE-ds/train.json",
+          "eval": "TRACE-Benchmark/LLM-CL-Benchmark_5000/NumGLUE-ds/eval.json",
+          "test": "TRACE-Benchmark/LLM-CL-Benchmark_5000/NumGLUE-ds/test.json"
+        },
+        "record_id": "Zero-based row in the archive JSON list"
+      },
+      "metric": "accuracy",
+      "splits": {
+        "train": {
+          "count": 893,
+          "sha256": "aa3c3728023ea9428fe58dbd99ba34c3b5143f7c88292fee332547fcc354ee69",
+          "source_split": "train"
+        },
+        "calibration": {
+          "count": 128,
+          "sha256": "0a59dd901afaf4d7548349218cb9787958e3e00117d3787b62b3f9668a2475cf",
+          "source_split": "train"
+        },
+        "dev": {
+          "count": 162,
+          "sha256": "f809540aa63bdf4a976bc30b7d869402fdeeada66271efa705377b83efdf7043",
+          "source_split": "eval"
+        },
+        "test": {
+          "count": 325,
+          "sha256": "58937c0da8307e2b40671bc7575517ecf48eddd145451f356bee4d6b691a3f97",
+          "source_split": "test"
+        }
+      }
+    },
+    "20Minuten": {
+      "source": {
+        "url": "https://drive.google.com/file/d/1S0SmU0WEw5okW_XvP2Ns0URflNzZq6sV/view",
+        "upstream": "https://github.com/BeyonderXX/TRACE/tree/462e39f616134f4f819efeb3baea8638c03c7db4",
+        "revision": "11152d50f8a093b1fc9c6c924ec207915d173b9e2d715396ec8f8a837e2668a8",
+        "metric_revision": "462e39f616134f4f819efeb3baea8638c03c7db4",
+        "release": "LLM-CL-Benchmark_5000",
+        "members": {
+          "train": "TRACE-Benchmark/LLM-CL-Benchmark_5000/20Minuten/train.json",
+          "eval": "TRACE-Benchmark/LLM-CL-Benchmark_5000/20Minuten/eval.json",
+          "test": "TRACE-Benchmark/LLM-CL-Benchmark_5000/20Minuten/test.json"
+        },
+        "record_id": "Zero-based row in the archive JSON list"
+      },
+      "metric": "sari",
+      "splits": {
+        "train": {
+          "count": 1000,
+          "sha256": "729ad3e29c447722e0a23357f80a7f5b838de6f20cb3602eedd2fde225823121",
+          "source_split": "train"
+        },
+        "calibration": {
+          "count": 128,
+          "sha256": "c70e72145b317b75a8155957b91410b5de5d5e4d2fba1e97560b79eba9debe27",
+          "source_split": "train"
+        },
+        "dev": {
+          "count": 200,
+          "sha256": "0bd45e844d4f6283bd3e97e4ba14c76c8b64b58551bd61c4e675a2f007b96dad",
+          "source_split": "eval"
+        },
+        "test": {
+          "count": 200,
+          "sha256": "f403363e7b9a8f8483af72ace7864cb84940de3baf2f9b32ed1787de628cbda3",
+          "source_split": "test"
+        }
+      }
+    }
+  }
+}

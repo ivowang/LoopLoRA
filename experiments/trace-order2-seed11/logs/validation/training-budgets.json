@@ -1,0 +1,269 @@
+{
+  "schema_version": 1,
+  "kind": "cpu_training_batch_budget_preflight",
+  "source_commit": "c6b5c15361ff539857d0918ec3b74036f604fa99",
+  "source_sha256": "d8d8c5822bcab80f525317a077104db5f04a06fe3674e66723a75cca1b6ca877",
+  "settings": {
+    "seed": 11,
+    "max_length": 2048,
+    "train_cap": 1000,
+    "epochs": 5,
+    "effective_batch": 16,
+    "micro_batch": 16,
+    "microbatch_tokens": 8192
+  },
+  "stage_seed_rule": "seed * 1009 + one_based_stage",
+  "manifest": {
+    "path": "/root/.cache/looplora/data/trace-seed11/manifest.json",
+    "sha256": "dc7b6f9002898510a68ff990957d3cc79d914a3667448c23b205813102be0531",
+    "suite": "trace",
+    "seed": 11
+  },
+  "tokenizer": {
+    "model": "ByteDance/Ouro-1.4B",
+    "revision": "574fa66cb8bf5abdc979642d01cf2b79b16bfab1",
+    "snapshot": "/root/.cache/looplora/hf/hub/models--ByteDance--Ouro-1.4B/snapshots/574fa66cb8bf5abdc979642d01cf2b79b16bfab1",
+    "class": "GPT2TokenizerFast",
+    "transformers_version": "4.57.6",
+    "tokenizers_version": "0.22.2",
+    "bos_token_id": 0,
+    "eos_token_id": 0,
+    "files_sha256": {
+      "config.json": "ce9cc13da41591b8b4deca053d7dfee06424c0228628ee862ea86d725bc163f3",
+      "merges.txt": "0b54e8aa4e53d5383e2e4bc635a56b43f9647f7b13832d5d9ecd8f82dac4f510",
+      "special_tokens_map.json": "55087bb8409060d9cb0f80495e34f4e0d8a84f68a799a6b0cab3132be0aae319",
+      "tokenizer.json": "fcb808fe5e7642f5299be28aea07fc7f6d4f4364c3ac5e408e15a772cbc8fa8d",
+      "tokenizer_config.json": "7e010da95d71b0fa1aa809552922c74cc1dd98d628f21ba39ca6c35aa18d5d91",
+      "vocab.json": "7b9de3f47796abf8d00ab96be299fea0dc9afdf1827f34e7e0b9fb44593efe5c"
+    }
+  },
+  "verification": {
+    "order1_matches_archived_methods": {
+      "inflora": "9dc8d7ed719c59094928773d694557989078db0f4a1ac7f41a5ece96b97c0fbc",
+      "looplora": "8387fc2562e8c53dab51ec220181e14e84e0113c5b86f19de42e701489fa17fb",
+      "lora": "75f4fcf050046b93cdfb04c43fbac79cdbdeb9e38df6130d476f42b226a67b32",
+      "o-lora": "3df0f2c4fe29f7bd3029588464d62ceb23c42df95ab5b93cb4d590510c1b200f",
+      "sd-lora": "c71ea9fc03dd23974fd644d096b954e3addd0b8b32ec130365ee26c2e4043105"
+    },
+    "archived_target_tokens_field": "steps[stage].tokens",
+    "verified_split_count": 32
+  },
+  "orders": {
+    "order1": {
+      "tasks": [
+        {
+          "stage": 1,
+          "task": "C-STANCE",
+          "stage_seed": 11100,
+          "selected_samples": 1000,
+          "samples": 1000,
+          "training_ids_sha256": "86b4cb4c07e6838c97735bf2fe2836a2df55a51076f44f71d27b47a3affbfd72",
+          "updates": 315,
+          "target_tokens": 10000,
+          "padded_tokens": 1402344,
+          "microbatches": 315
+        },
+        {
+          "stage": 2,
+          "task": "FOMC",
+          "stage_seed": 11101,
+          "selected_samples": 1000,
+          "samples": 1000,
+          "training_ids_sha256": "d688703e94eccb29ced77d7230d7e79f5195e42ceb5014f59543c0703c257c53",
+          "updates": 315,
+          "target_tokens": 10000,
+          "padded_tokens": 432800,
+          "microbatches": 315
+        },
+        {
+          "stage": 3,
+          "task": "MeetingBank",
+          "stage_seed": 11102,
+          "selected_samples": 1000,
+          "samples": 1000,
+          "training_ids_sha256": "03752b78dc17e6529e27593ef1c07d7e1e6ce1f8c69db75e7ecc5d17bf027e5a",
+          "updates": 315,
+          "target_tokens": 498790,
+          "padded_tokens": 6534205,
+          "microbatches": 897
+        },
+        {
+          "stage": 4,
+          "task": "Py150",
+          "stage_seed": 11103,
+          "selected_samples": 1000,
+          "samples": 1000,
+          "training_ids_sha256": "bbca403294cba85a791b9e9c0ffcd0618e166aa40cea224d84cbd058807b5b31",
+          "updates": 315,
+          "target_tokens": 70630,
+          "padded_tokens": 3158143,
+          "microbatches": 566
+        },
+        {
+          "stage": 5,
+          "task": "ScienceQA",
+          "stage_seed": 11104,
+          "selected_samples": 1000,
+          "samples": 1000,
+          "training_ids_sha256": "dc07857181bd021076696e5be57d0fca63caff30a97cb98e027cea6656353a6f",
+          "updates": 315,
+          "target_tokens": 1077370,
+          "padded_tokens": 1589943,
+          "microbatches": 343
+        },
+        {
+          "stage": 6,
+          "task": "NumGLUE-cm",
+          "stage_seed": 11105,
+          "selected_samples": 154,
+          "samples": 154,
+          "training_ids_sha256": "659600493ccc08e0c7171252bf2f04174505ff5356f699706b363c1b4d3b9fe2",
+          "updates": 50,
+          "target_tokens": 2615,
+          "padded_tokens": 45200,
+          "microbatches": 50
+        },
+        {
+          "stage": 7,
+          "task": "NumGLUE-ds",
+          "stage_seed": 11106,
+          "selected_samples": 893,
+          "samples": 893,
+          "training_ids_sha256": "1098fa34bf84cd40d52a52a1202aeaea8e583ebfa128e36bb021aada819d2b95",
+          "updates": 280,
+          "target_tokens": 14880,
+          "padded_tokens": 192282,
+          "microbatches": 280
+        },
+        {
+          "stage": 8,
+          "task": "20Minuten",
+          "stage_seed": 11107,
+          "selected_samples": 1000,
+          "samples": 1000,
+          "training_ids_sha256": "b295316ef404ee65281b3ece6e30b6046d73cf68eff1c4b089a736d8c36ea052",
+          "updates": 315,
+          "target_tokens": 514870,
+          "padded_tokens": 5083083,
+          "microbatches": 798
+        }
+      ],
+      "totals": {
+        "selected_samples": 7047,
+        "samples": 7047,
+        "updates": 2220,
+        "target_tokens": 2199155,
+        "padded_tokens": 18438000,
+        "microbatches": 3564
+      }
+    },
+    "order2": {
+      "tasks": [
+        {
+          "stage": 1,
+          "task": "NumGLUE-cm",
+          "stage_seed": 11100,
+          "selected_samples": 154,
+          "samples": 154,
+          "training_ids_sha256": "659600493ccc08e0c7171252bf2f04174505ff5356f699706b363c1b4d3b9fe2",
+          "updates": 50,
+          "target_tokens": 2615,
+          "padded_tokens": 45200,
+          "microbatches": 50
+        },
+        {
+          "stage": 2,
+          "task": "NumGLUE-ds",
+          "stage_seed": 11101,
+          "selected_samples": 893,
+          "samples": 893,
+          "training_ids_sha256": "1098fa34bf84cd40d52a52a1202aeaea8e583ebfa128e36bb021aada819d2b95",
+          "updates": 280,
+          "target_tokens": 14880,
+          "padded_tokens": 192268,
+          "microbatches": 280
+        },
+        {
+          "stage": 3,
+          "task": "FOMC",
+          "stage_seed": 11102,
+          "selected_samples": 1000,
+          "samples": 1000,
+          "training_ids_sha256": "d688703e94eccb29ced77d7230d7e79f5195e42ceb5014f59543c0703c257c53",
+          "updates": 315,
+          "target_tokens": 10000,
+          "padded_tokens": 430904,
+          "microbatches": 315
+        },
+        {
+          "stage": 4,
+          "task": "20Minuten",
+          "stage_seed": 11103,
+          "selected_samples": 1000,
+          "samples": 1000,
+          "training_ids_sha256": "b295316ef404ee65281b3ece6e30b6046d73cf68eff1c4b089a736d8c36ea052",
+          "updates": 315,
+          "target_tokens": 514870,
+          "padded_tokens": 5082298,
+          "microbatches": 801
+        },
+        {
+          "stage": 5,
+          "task": "C-STANCE",
+          "stage_seed": 11104,
+          "selected_samples": 1000,
+          "samples": 1000,
+          "training_ids_sha256": "86b4cb4c07e6838c97735bf2fe2836a2df55a51076f44f71d27b47a3affbfd72",
+          "updates": 315,
+          "target_tokens": 10000,
+          "padded_tokens": 1402464,
+          "microbatches": 315
+        },
+        {
+          "stage": 6,
+          "task": "Py150",
+          "stage_seed": 11105,
+          "selected_samples": 1000,
+          "samples": 1000,
+          "training_ids_sha256": "bbca403294cba85a791b9e9c0ffcd0618e166aa40cea224d84cbd058807b5b31",
+          "updates": 315,
+          "target_tokens": 70630,
+          "padded_tokens": 3158050,
+          "microbatches": 566
+        },
+        {
+          "stage": 7,
+          "task": "MeetingBank",
+          "stage_seed": 11106,
+          "selected_samples": 1000,
+          "samples": 1000,
+          "training_ids_sha256": "03752b78dc17e6529e27593ef1c07d7e1e6ce1f8c69db75e7ecc5d17bf027e5a",
+          "updates": 315,
+          "target_tokens": 498790,
+          "padded_tokens": 6532988,
+          "microbatches": 903
+        },
+        {
+          "stage": 8,
+          "task": "ScienceQA",
+          "stage_seed": 11107,
+          "selected_samples": 1000,
+          "samples": 1000,
+          "training_ids_sha256": "dc07857181bd021076696e5be57d0fca63caff30a97cb98e027cea6656353a6f",
+          "updates": 315,
+          "target_tokens": 1077370,
+          "padded_tokens": 1592919,
+          "microbatches": 345
+        }
+      ],
+      "totals": {
+        "selected_samples": 7047,
+        "samples": 7047,
+        "updates": 2220,
+        "target_tokens": 2199155,
+        "padded_tokens": 18437091,
+        "microbatches": 3575
+      }
+    }
+  }
+}

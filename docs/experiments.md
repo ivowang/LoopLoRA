@@ -1,6 +1,6 @@
 # TRACE 实验记录
 
-主表比较 Ouro-1.4B 上的谱分段 LoopLoRA、顺序 LoRA、O-LoRA、InfLoRA 和 SD-LoRA。五种方法使用 TRACE 官方顺序 1、种子 11。 [结果](results/trace-order1-seed11.md) · [复现指南](reproduction.md)
+主表比较 Ouro-1.4B 上的谱分段 LoopLoRA、顺序 LoRA、O-LoRA、InfLoRA 和 SD-LoRA。五种方法使用 TRACE 作者的两条任务顺序，种子固定为 11。 [顺序 1 结果](results/trace-order1-seed11.md) · [顺序 2 结果](results/trace-order2-seed11.md) · [复现指南](reproduction.md)
 
 ## 数据与开发选择
 
@@ -20,7 +20,9 @@ TRACE 使用 `LLM-CL-Benchmark_5000` 发行包。按官方提示模板构造样�
 
 ## 工程验证与正式评测
 
+顺序 2 逐方法沿用顺序 1 的设置，从冻结底座独立训练。其任务依次为 NumGLUE-cm、NumGLUE-ds、FOMC、20Minuten、C-STANCE、Py150、MeetingBank 和 ScienceQA。每法的更新数与监督 token 按任务匹配两顺序。现有阶段种子随任务位置变化，顺序 2 的批次填充量经 CPU 重构并单独验证。 [顺序 2 配方](../experiments/trace-order2-seed11/README.md) · [批次记录](../experiments/trace-order2-seed11/logs/validation/training-budgets.json) · [顺序 2 审计](../experiments/trace-order2-seed11/report/audit.json)
+
 - 五种方法均通过真实 Ouro 的 MeetingBank 长批验证，覆盖 2,048 token、双深度损失与反传，以及缓存和无缓存贪心生成。顺序 LoRA 的长批阶段接续了首阶段恢复的因子。谱分段检查还覆盖了深度 2 和 4 的标定，InfLoRA 检查覆盖了投影输入能量与有效秩。 [长批验证日志](../experiments/trace-order1-seed11/logs/)
-- 五臂逐阶段匹配实际训练计数，每臂共 2,220 次更新、2,199,155 个目标 token 和 18,438,000 个 padded token。原两臂、O-LoRA 与顺序 LoRA 的首两阶段适配器均匹配选定开发候选。InfLoRA 的首阶段固定输入因子匹配，其独立训练的数值轨迹有差异。 [原两臂审计](../experiments/trace-order1-seed11/report/audit.json) · [O-LoRA 与 InfLoRA 审计](../experiments/trace-order1-seed11/report/additional-baselines-audit.json) · [顺序 LoRA 审计](../experiments/trace-order1-seed11/report/lora-audit.json) · [InfLoRA 首阶段核验](../experiments/trace-order1-seed11/logs/validation/inflora-prefix-arithmetic-audit.json)
+- 顺序 1 的五臂逐阶段匹配实际训练计数，每臂共 2,220 次更新、2,199,155 个目标 token 和 18,438,000 个 padded token。原两臂、O-LoRA 与顺序 LoRA 的首两阶段适配器均匹配选定开发候选。InfLoRA 的首阶段固定输入因子匹配，其独立训练的数值轨迹有差异。 [原两臂审计](../experiments/trace-order1-seed11/report/audit.json) · [O-LoRA 与 InfLoRA 审计](../experiments/trace-order1-seed11/report/additional-baselines-audit.json) · [顺序 LoRA 审计](../experiments/trace-order1-seed11/report/lora-audit.json) · [InfLoRA 首阶段核验](../experiments/trace-order1-seed11/logs/validation/inflora-prefix-arithmetic-audit.json)
 - 深度 4 用完整测试集。深度 2 使用按评测种子 3417 选出的同一配对面板，每任务至多 256 条。深度 4 同时记录面板分数。测试日志记录了评分输入的有序样本 ID 摘要、阶段检查点摘要和评测器身份。 [逐阶段日志](../experiments/trace-order1-seed11/reference/)
 - 五种方法共享冻结 Ouro 阶段 0。深度 2 与深度 4 的样本 ID 摘要和计数均经过核对。原冻结评测器缺少源码指纹。历次正式评测各有源码指纹，模型快照和依赖摘要一致。原两臂检查点由 O-LoRA 与 InfLoRA 的评测器重放的 20 个单元均匹配原档。 [冻结参考](../experiments/trace-order1-seed11/frozen-reference.json) · [跨版本重放核验](../experiments/trace-order1-seed11/logs/validation/baselines-old-checkpoint-replay.json)

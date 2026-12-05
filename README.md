@@ -1,32 +1,42 @@
 # LoopLoRA
 
-谱分段 LoopLoRA 在冻结的 Ouro 循环核上学习每个任务的低秩更新，按奇异值顺序将分量分配到四轮，用联合 Fisher 摘要约束后续任务的跨轮累计位移。主表比较 Ouro-1.4B 上的 LoopLoRA、顺序 LoRA、O-LoRA、InfLoRA 和 SD-LoRA，使用 TRACE 官方顺序 1、种子 11。 [论文主稿](paper.md)
+谱分段 LoopLoRA 在冻结的 Ouro 循环核上学习每个任务的低秩更新，按奇异值顺序将分量分配到四轮，用联合 Fisher 摘要约束后续任务的跨轮累计位移。主表比较 Ouro-1.4B 上的 LoopLoRA、顺序 LoRA、O-LoRA、InfLoRA 和 SD-LoRA，使用 TRACE 作者的两条任务顺序以及种子 11。 [论文主稿](paper.md)
 
-| 评测 | 方法 | 最终均分 ↑ | 即时习得 ↑ | BWT（百分点）↑ |
-|---|---|---:|---:|---:|
-| 深度 4，完整测试 | 顺序 LoRA | 39.05 | **57.77** | −21.40 |
-| 深度 4，完整测试 | O-LoRA | 51.23 | 56.63 | −6.17 |
-| 深度 4，完整测试 | InfLoRA | 55.10 | 55.81 | −0.81 |
-| 深度 4，完整测试 | SD-LoRA | 22.72 | 56.60 | −38.72 |
-| 深度 4，完整测试 | 谱分段 LoopLoRA | **56.26** | 56.51 | **−0.28** |
-| 深度 2，配对面板 | 顺序 LoRA | 38.53 | **54.04** | −17.72 |
-| 深度 2，配对面板 | O-LoRA | 47.16 | 52.48 | −6.08 |
-| 深度 2，配对面板 | InfLoRA | **52.65** | 52.15 | **0.58** |
-| 深度 2，配对面板 | SD-LoRA | 19.83 | 48.21 | −32.43 |
-| 深度 2，配对面板 | 谱分段 LoopLoRA | 49.96 | 50.07 | −0.13 |
+## 深度 4，完整测试
 
-每臂完成八个任务、2,220 次更新。主结果来自一个配对顺序和种子。 [逐阶段得分、资源与适用范围](docs/results/trace-order1-seed11.md)
+| 方法 | 顺序 1 最终 | 顺序 1 即时 | 顺序 1 BWT | 顺序 2 最终 | 顺序 2 即时 | 顺序 2 BWT |
+| --- | --- | --- | --- | --- | --- | --- |
+| 顺序 LoRA | 39.05 | 57.77 | −21.40 | 31.93 | 59.05 | −31.00 |
+| O-LoRA | 51.23 | 56.63 | −6.17 | 36.15 | 58.69 | −25.76 |
+| InfLoRA | 55.10 | 55.81 | −0.81 | 58.13 | 58.14 | −0.01 |
+| SD-LoRA | 22.72 | 56.60 | −38.72 | 22.41 | 57.52 | −40.12 |
+| 谱分段 LoopLoRA | 56.26 | 56.51 | −0.28 | 56.75 | 56.33 | 0.48 |
+
+## 深度 2，配对面板
+
+| 方法 | 顺序 1 最终 | 顺序 1 即时 | 顺序 1 BWT | 顺序 2 最终 | 顺序 2 即时 | 顺序 2 BWT |
+| --- | --- | --- | --- | --- | --- | --- |
+| 顺序 LoRA | 38.53 | 54.04 | −17.72 | 29.41 | 55.60 | −29.94 |
+| O-LoRA | 47.16 | 52.48 | −6.08 | 34.85 | 54.07 | −21.97 |
+| InfLoRA | 52.65 | 52.15 | 0.58 | 55.79 | 55.85 | −0.06 |
+| SD-LoRA | 19.83 | 48.21 | −32.43 | 20.70 | 53.29 | −37.24 |
+| 谱分段 LoopLoRA | 49.96 | 50.07 | −0.13 | 51.68 | 51.32 | 0.41 |
+
+最终及即时习得为百分制分数，BWT 用百分点计。
+
+每法在每条顺序上完成八个任务、2,220 次更新。 [顺序 1 阶段结果](docs/results/trace-order1-seed11.md) · [顺序 2 阶段结果](docs/results/trace-order2-seed11.md)
 
 ## 复现
 
-配齐 Python 环境后，可直接在 CPU 上核对归档结果和全部 80 份评测日志。
+配齐 Python 环境后，可直接在 CPU 上核对两条顺序的归档结果和 160 份阶段评测日志。
 
 ```bash
 python -m looplora.reproduce verify
+python -m looplora.reproduce verify --bundle experiments/trace-order2-seed11
 python -m pytest -q
 ```
 
-复现指南给出 TRACE 数据和模型准备、从底座训练、从正式检查点重跑评测的命令。正式检查点仍在数据盘，归档索引记录文件位置规则与 SHA-256。 [复现指南](docs/reproduction.md) · [归档索引](experiments/trace-order1-seed11/artifacts.json)
+复现指南给出 TRACE 数据和模型准备、从底座训练、从正式检查点重跑评测的命令。正式检查点仍在数据盘，归档索引记录文件位置规则与 SHA-256。 [复现指南](docs/reproduction.md) · [顺序 1 索引](experiments/trace-order1-seed11/artifacts.json) · [顺序 2 索引](experiments/trace-order2-seed11/artifacts.json)
 
 ## 仓库结构
 
@@ -37,6 +47,7 @@ python -m pytest -q
 | [docs/baselines.md](docs/baselines.md) | 顺序 LoRA、O-LoRA 与 InfLoRA 的 Ouro 实现、选参和核验 |
 | [docs/results/](docs/results/) | 两个推理深度的逐阶段结果 |
 | [experiments/trace-order1-seed11/](experiments/trace-order1-seed11/README.md) | 原始配置、数据清单、开发记录、评测和日志 |
+| [experiments/trace-order2-seed11/](experiments/trace-order2-seed11/README.md) | 同配方换序运行的配置、日志及配对报告 |
 | [looplora/](looplora/) | Ouro、适配器、训练、评测和复现入口 |
 | [tests/](tests/) | 训练、评分、检查点和归档核验 |
 

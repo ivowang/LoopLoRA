@@ -1,6 +1,6 @@
-# 复现 TRACE 顺序 1、种子 11
+# 复现 TRACE 两个任务顺序，种子 11
 
-本文覆盖谱分段 LoopLoRA、顺序 LoRA、O-LoRA、InfLoRA 和 SD-LoRA 的八任务正式对比。训练与检查点重放各自使用独立的输出目录。`--methods` 可以指定本次复现的方法子集。 [实验归档](../experiments/trace-order1-seed11/README.md) · [基线实现与选参](baselines.md)
+本文覆盖谱分段 LoopLoRA、顺序 LoRA、O-LoRA、InfLoRA 和 SD-LoRA 在 TRACE 作者两条八任务顺序上的正式对比。训练与检查点重放各自使用独立的输出目录。`--methods` 可以指定本次复现的方法子集。 [顺序 1 归档](../experiments/trace-order1-seed11/README.md) · [顺序 2 归档](../experiments/trace-order2-seed11/README.md) · [基线实现与选参](baselines.md)
 
 ## 环境与输入
 
@@ -52,14 +52,29 @@ OURO_CACHE=/root/.cache/looplora/hf/hub
 TRACE_CHECKPOINT_ROOT=/data0/ziyi/looplora/spectral-20261203/formal
 ```
 
-## 归档核验
-
-`verify` 在 CPU 上核对归档配置、模型版本、数据清单、冻结参考、结果与 80 份阶段评测日志。传入数据清单、模型缓存或 `--checkpoint-root` 可继续核验对应的外部文件。模型核验覆盖权重和快照实现，检查点核验覆盖五种方法的 40 个文件。 [摘要索引](../experiments/trace-order1-seed11/artifacts.json)
+所选归档决定任务顺序。两条顺序使用同一份数据清单，检查点根目录与运行输出按顺序指定。
 
 ```bash
-python -m looplora.reproduce verify
+TRACE_BUNDLE="$PWD/experiments/trace-order1-seed11"
+TRACE_RUN_ROOT="$PWD/runs/trace-order1-seed11"
+```
+
+复现顺序 2 时选用以下归档与输出根目录。示例的检查点根目录是原实验主机上的路径。 [顺序 2 归档](../experiments/trace-order2-seed11/README.md)
+
+```bash
+TRACE_BUNDLE="$PWD/experiments/trace-order2-seed11"
+TRACE_RUN_ROOT="$PWD/runs/trace-order2-seed11"
+TRACE_CHECKPOINT_ROOT=/data0/ziyi/looplora/trace-order2-seed11-20261205/formal
+```
+
+## 归档核验
+
+`verify` 在 CPU 上核对归档配置、模型版本、数据清单、冻结参考、结果与所选顺序的 80 份阶段评测日志。传入数据清单、模型缓存或 `--checkpoint-root` 可继续核验对应的外部文件。模型核验覆盖权重和快照实现，检查点核验覆盖五种方法的 40 个文件。 [顺序 1 索引](../experiments/trace-order1-seed11/artifacts.json) · [顺序 2 索引](../experiments/trace-order2-seed11/artifacts.json)
+
+```bash
+python -m looplora.reproduce verify --bundle "$TRACE_BUNDLE"
 TRACE_CHECKPOINT_ROOT="${TRACE_CHECKPOINT_ROOT:-/path/to/formal}"
-python -m looplora.reproduce verify \
+python -m looplora.reproduce verify --bundle "$TRACE_BUNDLE" \
   --manifest "$TRACE_MANIFEST" --cache-dir "$OURO_CACHE" --checkpoint-root "$TRACE_CHECKPOINT_ROOT"
 ```
 
@@ -68,11 +83,11 @@ python -m looplora.reproduce verify \
 将 `TRACE_CHECKPOINT_ROOT` 指向数据盘上的检查点根目录。其下使用索引提供的 `archive_dir` 目录名，各存放 `stage-1.pt` 至 `stage-8.pt`。`prepare` 校验检查点摘要，并在重放配置中引用数据盘路径。`evaluate` 分发深度 2 与 4 的评测，随后汇总结果并逐项比较。评测中断后可在相同评测器和配置下重用已有日志。切换评测器版本时选用新的输出目录。
 
 ```bash
-TRACE_REPLAY_OUT="$PWD/runs/trace-order1-seed11/replay-fresh"
+TRACE_REPLAY_OUT="$TRACE_RUN_ROOT/replay-fresh"
 
-python -m looplora.reproduce prepare --mode replay --output "$TRACE_REPLAY_OUT" \
+python -m looplora.reproduce prepare --bundle "$TRACE_BUNDLE" --mode replay --output "$TRACE_REPLAY_OUT" \
   --manifest "$TRACE_MANIFEST" --cache-dir "$OURO_CACHE" --checkpoint-root "$TRACE_CHECKPOINT_ROOT"
-python -m looplora.reproduce evaluate --output "$TRACE_REPLAY_OUT" --gpus 0 1 2 3
+python -m looplora.reproduce evaluate --bundle "$TRACE_BUNDLE" --output "$TRACE_REPLAY_OUT" --gpus 0 1 2 3
 ```
 
 ## 从头训练主表方法
@@ -80,13 +95,13 @@ python -m looplora.reproduce evaluate --output "$TRACE_REPLAY_OUT" --gpus 0 1 2 
 为从头训练选用空的输出目录。`prepare` 将归档配方重定位到当前的数据、模型缓存和运行目录。`sweep` 在前四张卡上分发训练，空闲的卡继续处理队列中的其他方法。训练完成后分发评测。
 
 ```bash
-TRACE_TRAIN_OUT="$PWD/runs/trace-order1-seed11/retrain"
+TRACE_TRAIN_OUT="$TRACE_RUN_ROOT/retrain"
 
 (
   set -e
   set -o pipefail
   export CUDA_DEVICE_ORDER=PCI_BUS_ID OMP_NUM_THREADS=2 TOKENIZERS_PARALLELISM=false HF_HUB_OFFLINE=1
-  python -m looplora.reproduce prepare --mode train --output "$TRACE_TRAIN_OUT" \
+  python -m looplora.reproduce prepare --bundle "$TRACE_BUNDLE" --mode train --output "$TRACE_TRAIN_OUT" \
     --manifest "$TRACE_MANIFEST" --cache-dir "$OURO_CACHE"
   mkdir -p "$TRACE_TRAIN_OUT/queue"
   slot=0
@@ -95,7 +110,7 @@ TRACE_TRAIN_OUT="$PWD/runs/trace-order1-seed11/retrain"
     slot=$((slot + 1))
   done
   python -m looplora.sweep --config-dir "$TRACE_TRAIN_OUT/queue" --gpus 0,1,2,3
-  python -m looplora.reproduce evaluate --output "$TRACE_TRAIN_OUT" --gpus 0 1 2 3
+  python -m looplora.reproduce evaluate --bundle "$TRACE_BUNDLE" --output "$TRACE_TRAIN_OUT" --gpus 0 1 2 3
 )
 ```
 
@@ -103,9 +118,9 @@ TRACE_TRAIN_OUT="$PWD/runs/trace-order1-seed11/retrain"
 
 ## 比较结果
 
-`evaluate` 先写出各方法的 `results.json`，再对照归档。可用 `python -m looplora.reproduce verify --results-root "$TRACE_TRAIN_OUT"` 独立比较结果，检查重放结果时传入 `"$TRACE_REPLAY_OUT"`。如果只跑了部分方法，给 `prepare`、`evaluate` 和带 `--results-root` 的 `verify` 传入同一个 `--methods` 列表。比较器逐项精确核对得分、样本数、样本 ID 摘要、面板得分和指标汇总，并核对每阶段的更新数、目标 token 数、padding token 数和训练状态字节数。耗时作为运行记录保留。不同硬件或数值后端可能使从头训练得到不同得分，比较器会报告差异所在。
+`evaluate` 先写出各方法的 `results.json`，再对照归档。可用 `python -m looplora.reproduce verify --bundle "$TRACE_BUNDLE" --results-root "$TRACE_TRAIN_OUT"` 独立比较结果，检查重放结果时传入 `"$TRACE_REPLAY_OUT"`。如果只跑了部分方法，给 `prepare`、`evaluate` 和带 `--results-root` 的 `verify` 传入同一个 `--methods` 列表。比较器逐项精确核对得分、样本数、样本 ID 摘要、面板得分和指标汇总，并核对每阶段的更新数、目标 token 数、padding token 数和训练状态字节数。耗时作为运行记录保留。不同硬件或数值后端可能使从头训练得到不同得分，比较器会报告差异所在。
 
-五种方法的阶段 0 均复用归档的冻结 Ouro 参考。它来自先前的深度 2 面板和深度 4 完整测试。原冻结评测使用了未提交的评测器版本，来源记录缺少源码摘要。正式日志记录各自的评测器指纹，历次正式评测的模型快照和依赖摘要相同。 [冻结参考及来源](../experiments/trace-order1-seed11/frozen-reference.json) · [O-LoRA 与 InfLoRA 审计](../experiments/trace-order1-seed11/report/additional-baselines-audit.json) · [顺序 LoRA 审计](../experiments/trace-order1-seed11/report/lora-audit.json)
+两条顺序中五种方法的阶段 0 均复用归档的冻结 Ouro 参考。它来自先前的深度 2 面板和深度 4 完整测试。原冻结评测使用了未提交的评测器版本，来源记录缺少源码摘要。正式日志记录各自的评测器指纹，历次正式评测的模型快照和依赖摘要相同。 [冻结参考及来源](../experiments/trace-order1-seed11/frozen-reference.json) · [O-LoRA 与 InfLoRA 审计](../experiments/trace-order1-seed11/report/additional-baselines-audit.json) · [顺序 LoRA 审计](../experiments/trace-order1-seed11/report/lora-audit.json)
 
 整理后已用固定 tokenizer 在 CPU 上重新构造原 LoopLoRA 与 SD-LoRA 的训练批次。八个阶段的更新次数、目标 token 数和填充 token 数逐项匹配原训练记录。新增 O-LoRA 与 InfLoRA 正式训练日志的计数也逐阶段匹配原两臂。 [训练预算核验日志](../experiments/trace-order1-seed11/logs/validation/reproduction-training-budget.log) · [新增基线审计](../experiments/trace-order1-seed11/report/additional-baselines-audit.json)
 
@@ -115,12 +130,11 @@ LoopLoRA 与 SD-LoRA 的从头训练核验覆盖 C-STANCE 的五遍、315 次更
 
 合入复现入口修复前，用含修复的代码重放了 O-LoRA 与 InfLoRA 首阶段的深度 4 正式检查点。四个得分单元的分数、样本数、有序样本 ID 和面板得分均与对应原始日志一致。 [新增基线首阶段重放](../experiments/trace-order1-seed11/logs/validation/additional-baselines-checkpoint-replay.json)
 
-顺序 LoRA 从冻结底座独立完成八阶段正式训练和 65 个评测单元。C-STANCE 和 FOMC 的检查点因子与选定开发配置逐位一致。真实 Ouro 的短验证还覆盖检查点恢复后继续训练，以及深度 2 与 4 的缓存生成。 [前两阶段核验](../experiments/trace-order1-seed11/logs/validation/lora-prefix-audit.json) · [长输入核验](../experiments/trace-order1-seed11/logs/validation/lora-ouro-long.log)
+顺序 1 的顺序 LoRA 从冻结底座独立完成八阶段正式训练和 65 个评测单元。C-STANCE 和 FOMC 的检查点因子与选定开发配置逐位一致。真实 Ouro 的短验证还覆盖检查点恢复后继续训练，以及深度 2 与 4 的缓存生成。 [前两阶段核验](../experiments/trace-order1-seed11/logs/validation/lora-prefix-audit.json) · [长输入核验](../experiments/trace-order1-seed11/logs/validation/lora-ouro-long.log)
 
-以下命令从五份原始结果重新生成主表及配对差值。用新运行的目录替换归档目录，即可汇总重跑结果。 [归档主表](../experiments/trace-order1-seed11/report/main-table.md)
+以下命令从所选顺序的五份原始结果重新生成主表及配对差值。用新运行的目录替换归档目录，即可汇总重跑结果。输入两份归档的全部结果路径可生成按顺序和深度分组的配对报告。 [顺序 1 主表](../experiments/trace-order1-seed11/report/main-table.md) · [顺序 2 主表](../experiments/trace-order2-seed11/report/main-table.md) · [两顺序配对报告](../experiments/trace-order2-seed11/report/paired-orders.md)
 
 ```bash
-TRACE_BUNDLE=experiments/trace-order1-seed11
 python -m looplora.report --scope main --expected-seed 11 \
   --compare looplora_spectral:lora --compare looplora_spectral:o_lora --compare looplora_spectral:inflora \
   --compare looplora_spectral:sd_lora --manifest "$TRACE_BUNDLE/trace-manifest.json" \

@@ -1,0 +1,177 @@
+{
+  "evaluator": {
+    "hf_snapshot_implementation_sha256": "9f1556bdab691d6d4779717054607ddddb79e4e7c1928c011f1b356fd09b78ef",
+    "hf_snapshot_weights_sha256": "58872a72616c736595b8b7662079c5b12c5a162ec16eae94f21c348dfa9885af",
+    "packages": {
+      "huggingface-hub": {
+        "record_sha256": "448958c014eb3d2d51bcc5a0a5743027e72fda7a9b080b47aee8860c9d9e97db",
+        "version": "0.36.2"
+      },
+      "rouge": {
+        "record_sha256": "0cf61047e7256bd470cbab6a1e2ce64a726733dbaa2f65a03f78fa0caddeba39",
+        "version": "1.0.1"
+      },
+      "sacrebleu": {
+        "record_sha256": "be3d2efaca9d34ddc9a14c564d6862aa059bd39d2f498dd89bb2ba243a543e9b",
+        "version": "2.6.0"
+      },
+      "safetensors": {
+        "record_sha256": "29123dd842fc7b66c97699a355e00c8df589f90044cbc81d75f9b87e479cc25e",
+        "version": "0.7.0"
+      },
+      "tokenizers": {
+        "record_sha256": "82872ec6d65c5c69510d15570fdd5c72b48297711b79b58c519555eca41d8bb3",
+        "version": "0.22.2"
+      },
+      "torch": {
+        "record_sha256": "b44f16ddabc2e695474f6bf0e496af4996d1418c99ee44b0e7f95186c385d3e1",
+        "version": "2.10.0"
+      },
+      "transformers": {
+        "record_sha256": "ff836c13f7050ccdfb2e71889d33a689f74f8f607963bb076f3ad0430db8e262",
+        "version": "4.57.6"
+      }
+    },
+    "source_sha256": "d8d8c5822bcab80f525317a077104db5f04a06fe3674e66723a75cca1b6ca877",
+    "torch_cuda": "12.8",
+    "torch_revision": "449b1768410104d3ed79d3bcfe4ba1d65c7f22c0",
+    "torch_version": "2.10.0+cu128"
+  },
+  "methods": {
+    "inflora": {
+      "checkpoints": 8,
+      "scored_cells": {
+        "2": 43,
+        "4": 22
+      },
+      "stage_trainable_parameters": [
+        786432,
+        786432,
+        786432,
+        786432,
+        786432,
+        786432,
+        786432,
+        786432
+      ],
+      "totals": {
+        "padded_tokens": 18437091,
+        "tokens": 2199155,
+        "updates": 2220
+      }
+    },
+    "looplora": {
+      "checkpoints": 8,
+      "scored_cells": {
+        "2": 43,
+        "4": 22
+      },
+      "stage_trainable_parameters": [
+        1573248,
+        1573248,
+        1573248,
+        1573248,
+        1573248,
+        1573248,
+        1573248,
+        1573248
+      ],
+      "totals": {
+        "padded_tokens": 18437091,
+        "tokens": 2199155,
+        "updates": 2220
+      }
+    },
+    "lora": {
+      "checkpoints": 8,
+      "scored_cells": {
+        "2": 43,
+        "4": 22
+      },
+      "stage_trainable_parameters": [
+        1572864,
+        1572864,
+        1572864,
+        1572864,
+        1572864,
+        1572864,
+        1572864,
+        1572864
+      ],
+      "totals": {
+        "padded_tokens": 18437091,
+        "tokens": 2199155,
+        "updates": 2220
+      }
+    },
+    "o-lora": {
+      "checkpoints": 8,
+      "scored_cells": {
+        "2": 43,
+        "4": 22
+      },
+      "stage_trainable_parameters": [
+        1572864,
+        1572864,
+        1572864,
+        1572864,
+        1572864,
+        1572864,
+        1572864,
+        1572864
+      ],
+      "totals": {
+        "padded_tokens": 18437091,
+        "tokens": 2199155,
+        "updates": 2220
+      }
+    },
+    "sd-lora": {
+      "checkpoints": 8,
+      "scored_cells": {
+        "2": 43,
+        "4": 22
+      },
+      "stage_trainable_parameters": [
+        1572865,
+        1572866,
+        1572867,
+        1572868,
+        1572869,
+        1572870,
+        1572871,
+        1572872
+      ],
+      "totals": {
+        "padded_tokens": 18437091,
+        "tokens": 2199155,
+        "updates": 2220
+      }
+    }
+  },
+  "order": [
+    "NumGLUE-cm",
+    "NumGLUE-ds",
+    "FOMC",
+    "20Minuten",
+    "C-STANCE",
+    "Py150",
+    "MeetingBank",
+    "ScienceQA"
+  ],
+  "same_eval_samples_by_task_and_depth_in_both_orders": true,
+  "same_training_samples_updates_target_tokens_by_task_in_both_orders": true,
+  "same_training_updates_target_and_padded_tokens_within_order2": true,
+  "seed": 11,
+  "source_commit": "d9a89b90e3f396d04343d56a29b3b41df4470c99",
+  "training_padding_delta_by_task": {
+    "20Minuten": -785,
+    "C-STANCE": 120,
+    "FOMC": -1896,
+    "MeetingBank": -1217,
+    "NumGLUE-cm": 0,
+    "NumGLUE-ds": -14,
+    "Py150": -93,
+    "ScienceQA": 2976
+  }
+}
