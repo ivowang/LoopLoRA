@@ -16,4 +16,4 @@
 
 ## 保存与推理
 
-任务结束时预先计算 \(V_k^\top=R_k^\top A_k\)。每阶段保存各任务的 \(U_k,\sigma_k,V_k^\top\)、名义谱段边界和当前 DualGPM 记忆。恢复后使用各已提交分支的硬谱段。同一轮的分支因子可预先拼接，沿用 LoopLoRA 的逐轮推理和缓存。深度 2 执行深度 4 轨迹的前两轮。检查点也保留训练与评测配置以及数据签名。 [运行与对照](../experiments/trace-spectral-inflora-seed11/README.md)
+任务结束时预先计算 \(V_k^\top=R_k^\top A_k\)。每阶段保存各任务的 \(U_k,\sigma_k,V_k^\top\)、名义谱段边界和当前 DualGPM 记忆。恢复后使用各已提交分支的硬谱段。同一轮的分支因子可预先拼接，沿用 LoopLoRA 的逐轮推理和缓存。深度 2 执行深度 4 轨迹的前两轮。检查点也保留训练与评测配置以及数据签名。 [运行与对照](../experiments/trace-spectral-inflora-seed11/README.md) · [InfLoRA 在循环模型上的分析](inflora-loop-analysis.md)
