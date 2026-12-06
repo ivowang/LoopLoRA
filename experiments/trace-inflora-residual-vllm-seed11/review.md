@@ -15,4 +15,6 @@
 
 四组均验证了 CUDA Graph 启用时的 A→B→A 阶段恢复。B 改变生成序列，第二次加载 A 逐条复现原 vLLM 序列。四轮合成残差的两个首 token 分歧出现在 FOMC，对应 HF 候选 logit 的差分别为 0.0625 与 0.125。各组使用 vLLM 的同一套生成和评分协议做正式比较。 [预检原始记录](preflight/)
 
+顺序 2 的实际新方法第 3 阶段检查点也通过了 A→B→A 恢复。两轮以 64 token 为生成上限，四轮以 192 token 为上限。各 40 条提示的首 token 分别有 37 和 39 条一致，目标 log probability 绝对差 P95 分别为 0.071 和 0.075。 [实际两轮检查点对照](preflight/actual-order2-stage3-depth-2.json) · [实际四轮检查点对照](preflight/actual-order2-stage3-depth-4.json)
+
 冻结模型的两轮和四轮评测与旧归档逐任务匹配样本数量和 ID。逐任务耗时之和从 334.75 秒降到 64.58 秒，以及从 2338.55 秒降到 432.50 秒。逐任务计时从 prompt 编码开始，包括评分和样本面板计算。冻结分数的单任务最大差分别为 0.32 和 0.09 个百分点。 [vLLM 冻结参考](frozen-reference.json) · [旧冻结参考](../trace-order1-seed11/frozen-reference.json)
