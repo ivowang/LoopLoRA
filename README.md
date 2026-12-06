@@ -30,6 +30,8 @@
 
 两条顺序的前两个任务还用于检验部分共享谱路由和读出敏感的 InfLoRA 历史保护。 [方法](docs/inflora-mechanisms.md) · [实验与归档](experiments/trace-inflora-mechanisms-seed11/README.md) · [机制结果](docs/results/trace-inflora-mechanisms-seed11.md)
 
+可学习谱路由在共享谱方向上逐轮学习权重，并与全共享和逐轮整体增益做八任务对照。 [方法](docs/learned-spectral-routing.md) · [实验配方](experiments/trace-learned-routing-seed11/README.md)
+
 ## 复现
 
 配齐 Python 环境后，可直接在 CPU 上核对两条顺序的归档结果和 160 份阶段评测日志。

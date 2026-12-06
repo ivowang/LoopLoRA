@@ -78,6 +78,7 @@ class Config:
     sd_amplitude_lr: float = 0.
     deferred_evaluation: bool = False
     spectral_gamma: float = 1.
+    spectral_route_lr: float = 0.
 
     def validate(self):
         if self.method not in METHODS:
@@ -104,17 +105,25 @@ class Config:
             raise ValueError("Auxiliary loss weight must be finite and nonnegative.")
         if self.auxiliary_depth_weight and self.train_depth <= 2 and self.method != "frozen":
             raise ValueError("Auxiliary depth-2 loss requires a deeper terminal readout.")
-        spectral = METHODS[self.method].adapter == "spectral"
-        if not 0 <= self.spectral_gamma <= 1 or (self.spectral_gamma != 1. and not spectral):
-            raise ValueError("Spectral gamma must lie in [0, 1] and is only configurable for spectral adapters.")
+        method = METHODS[self.method]
+        spectral = method.adapter == "spectral"
+        profile = method.spectral_routing != "fixed"
+        if not 0 <= self.spectral_gamma <= 1 or (self.spectral_gamma != 1. and (not spectral or profile)):
+            raise ValueError("Spectral gamma must lie in [0, 1] and is only configurable for fixed spectral routing.")
+        trainable_route = method.spectral_routing in {"gain", "learned"}
+        if (not math.isfinite(self.spectral_route_lr) or self.spectral_route_lr < 0
+                or bool(self.spectral_route_lr) != trainable_route):
+            raise ValueError("Spectral route learning rate must be positive for gain and learned routing and zero otherwise.")
         if spectral:
             if self.model not in {"ouro", "toy"} or self.train_depth != 4 or self.continuation != "zero":
                 raise ValueError("Spectral adapters require Ouro, four training loops and zero continuation.")
-            if self.rank < 4 or self.rank % 4:
-                raise ValueError("Spectral rank must be a positive multiple of four.")
+            if self.rank < 1 or (not profile and self.rank % 4):
+                raise ValueError("Spectral rank must be positive and divisible by four for fixed bands.")
+            if profile and self.spectral_ramp:
+                raise ValueError("Depth profiles use a zero spectral ramp.")
             if not (0 < self.spectral_warmup and 0 <= self.spectral_ramp
                     and self.spectral_warmup + self.spectral_ramp < 1):
-                raise ValueError("Spectral warm-up and ramp must leave a positive hard-routing budget.")
+                raise ValueError("Spectral warm-up and ramp must leave a positive spectral training budget.")
             if not math.isfinite(self.spectral_sigma_lr_scale) or self.spectral_sigma_lr_scale <= 0:
                 raise ValueError("Spectral amplitude learning-rate scale must be finite and positive.")
             if self.spectral_history_rank < 1 or self.probe_width < 1:
@@ -132,6 +141,8 @@ def configuration_recipe(config):
     payload = asdict(config)
     if config.spectral_gamma == 1.:
         del payload["spectral_gamma"]
+    if config.spectral_route_lr == 0.:
+        del payload["spectral_route_lr"]
     return payload
 
 
@@ -521,7 +532,7 @@ def run_locked(config: Config, rundir: Path):
                                   spectral_warmup=config.spectral_warmup, spectral_ramp=config.spectral_ramp,
                                   spectral_sigma_lr_scale=config.spectral_sigma_lr_scale,
                                   microbatch_tokens=config.microbatch_tokens, sd_amplitude_lr=config.sd_amplitude_lr,
-                                  spectral_gamma=config.spectral_gamma)
+                                  spectral_gamma=config.spectral_gamma, spectral_route_lr=config.spectral_route_lr)
             bank.finish_task(spectral_gamma=config.spectral_gamma)
             details["task"] = task
             if method.uses_inflora:

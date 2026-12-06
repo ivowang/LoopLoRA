@@ -43,7 +43,8 @@ def token_readout(teacher, student, labels):
 
 def _bank(config, checkpoint=None, *, calibrate=False):
     backend = load_backend(config.model, config.device, getattr(torch, config.dtype),
-                           cache_dir=config.cache_dir, checkpointing=calibrate and config.activation_checkpointing)
+                           cache_dir=config.cache_dir, checkpointing=calibrate and config.activation_checkpointing,
+                           toy_checkpoint=config.toy_checkpoint)
     bank = AdapterBank(backend, METHODS[config.method], config.train_depth, config.half_life,
                        config.continuation, config.survival)
     if checkpoint is not None:

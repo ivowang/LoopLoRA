@@ -30,7 +30,7 @@ def _nonnegative_isotonic(values: Tensor, *, descending: bool) -> Tensor:
 
 class _SpectralBranch(nn.Module):
     def __init__(self, in_features: int, out_features: int, rank: int, rank_budget: int, *,
-                 device, initialize: bool, directions: Tensor | None):
+                 device, initialize: bool, directions: Tensor | None, routing: str, depth: int):
         super().__init__()
         options = {"device": device, "dtype": torch.float32}
         fixed = None if directions is None else directions.detach().to(**options, copy=True)
@@ -44,6 +44,8 @@ class _SpectralBranch(nn.Module):
             self.a = nn.Parameter(torch.eye(rank, **options))
         self.b = nn.Parameter(torch.zeros(out_features, rank, **options))
         self.sigma = nn.Parameter(torch.zeros(rank, **options))
+        width = {"gain": 1, "learned": rank}.get(routing)
+        self.route_logits = None if width is None else nn.Parameter(torch.zeros(depth, width, **options))
         self.spectral = False
         self.gamma = 0.
 
@@ -56,20 +58,27 @@ class _SpectralBranch(nn.Module):
 
 
 class SpectralAdapter(nn.Module):
-    """A task's shared warm LoRA becomes contiguous, per-loop spectral bands."""
+    """Use a shared low-rank basis with a fixed or trainable depth profile."""
 
     def __init__(self, in_features: int, out_features: int, basis: Basis, *,
-                 device, order: str = "descending"):
+                 device, order: str | None = None, routing: str = "fixed"):
         super().__init__()
         if basis.kind != "independent" or basis.continuation != "zero":
             raise ValueError("Spectral routing requires an independent basis with zero continuation.")
+        if routing not in {"fixed", "shared", "gain", "learned"}:
+            raise ValueError(f"Unknown spectral routing: {routing}")
+        if order is None:
+            order = "descending" if routing == "fixed" else "free"
         if order not in {"descending", "ascending", "free"}:
             raise ValueError(f"Unknown spectral order: {order}")
+        if routing != "fixed" and order != "free":
+            raise ValueError("Trainable depth profiles use unsorted spectral directions.")
         self.in_features = in_features
         self.out_features = out_features
         self.basis = basis
         self.train_depth = basis.train_depth
         self.order = order
+        self.routing = routing
         self.branches = nn.ModuleList()
         self.history = []
         self.subspace = None
@@ -90,8 +99,10 @@ class SpectralAdapter(nn.Module):
 
     def _make_branch(self, budget: int, rank: int, *, initialize: bool,
                      directions: Tensor | None = None) -> _SpectralBranch:
-        if budget < 1 or budget % self.train_depth or budget > min(self.in_features, self.out_features):
-            raise ValueError("Spectral rank must be a positive multiple of depth and fit both dimensions.")
+        if not 1 <= budget <= min(self.in_features, self.out_features):
+            raise ValueError("Spectral rank must be positive and fit both dimensions.")
+        if self.routing == "fixed" and budget % self.train_depth:
+            raise ValueError("Fixed spectral bands require a rank divisible by depth.")
         if not 0 <= rank <= budget:
             raise ValueError("Available spectral rank must fit the rank budget.")
         if directions is not None and (directions.shape != (rank, self.in_features)
@@ -99,7 +110,7 @@ class SpectralAdapter(nn.Module):
             raise ValueError("Spectral InfLoRA directions must be a rank-by-input-width real matrix.")
         return _SpectralBranch(self.in_features, self.out_features, rank,
                                budget, device=self._anchor.device, initialize=initialize,
-                               directions=directions)
+                               directions=directions, routing=self.routing, depth=self.train_depth)
 
     def start_task(self, rank: int, *, directions: Tensor | None = None) -> None:
         if self._active:
@@ -133,11 +144,14 @@ class SpectralAdapter(nn.Module):
             a, b, sigma = a.flip(0), b.flip(1), sigma.flip(0)
         branch.a.copy_(a)
         branch.b.copy_(b)
-        branch.sigma.copy_(self.train_depth * sigma)
+        scale = self.train_depth if self.routing == "fixed" else math.sqrt(self.train_depth)
+        branch.sigma.copy_(scale * sigma)
         branch.spectral = True
         self._folded = None
 
     def set_transition(self, gamma: float) -> None:
+        if self.routing != "fixed":
+            raise ValueError("The gamma transition applies to fixed spectral routing.")
         if not 0 <= gamma <= 1:
             raise ValueError("Spectral transition must be in [0, 1].")
         branch = self.active
@@ -149,13 +163,18 @@ class SpectralAdapter(nn.Module):
     @torch.no_grad()
     def project_parameters(self) -> None:
         branch = self.active
-        if branch is None or not branch.spectral or not branch.sigma.numel() or self.order == "free":
+        if branch is None or not branch.spectral or not branch.sigma.numel():
+            return
+        if self.routing == "fixed" and self.order == "free":
             return
         with torch.autocast(device_type=self._anchor.device.type, enabled=False):
             branch.a.copy_(_signed_qr(branch.a.T.float()).T)
             branch.b.copy_(_signed_qr(branch.b.float()))
-            branch.sigma.copy_(_nonnegative_isotonic(branch.sigma,
-                                                     descending=self.order == "descending"))
+            if self.routing == "fixed":
+                branch.sigma.copy_(_nonnegative_isotonic(branch.sigma,
+                                                         descending=self.order == "descending"))
+            else:
+                branch.sigma.clamp_min_(0.)
         self._folded = None
 
     @torch.no_grad()
@@ -164,7 +183,8 @@ class SpectralAdapter(nn.Module):
         if branch is None:
             return
         self.begin_spectral()
-        self.set_transition(gamma)
+        if self.routing == "fixed":
+            self.set_transition(gamma)
         if branch.input_basis is not None:
             branch.a = nn.Parameter(branch.input_factor(), requires_grad=False)
             branch.input_basis = None
@@ -177,6 +197,13 @@ class SpectralAdapter(nn.Module):
         if not branch.spectral:
             a = branch.a if branch.input_basis is None else branch.input_basis
             return a, branch.b
+        if self.routing != "fixed":
+            if branch.route_logits is None:
+                amplitudes = branch.sigma / math.sqrt(self.train_depth)
+            else:
+                log_share = branch.route_logits.log_softmax(dim=0)
+                amplitudes = branch.sigma * (0.5 * log_share[step - 1]).exp()
+            return branch.input_factor(), branch.b * amplitudes
         size = branch.rank_budget // self.train_depth
         band = slice((step - 1) * size, step * size)
         if branch.gamma == 1.:
@@ -276,7 +303,7 @@ class SpectralAdapter(nn.Module):
                 "factors": {name: parameter.detach().cpu().clone()
                             for name, parameter in branch.named_parameters()},
                 "spectral": branch.spectral,
-                "gamma": branch.gamma,
+                **({"gamma": branch.gamma} if self.routing == "fixed" else {}),
                 **({"rank_budget": branch.rank_budget} if branch.rank_budget != branch.sigma.numel() else {}),
                 **({"input_basis": branch.input_basis.detach().cpu().clone()}
                    if branch.input_basis is not None else {}),
@@ -287,13 +314,16 @@ class SpectralAdapter(nn.Module):
                 "trace": float(record["trace"]),
             } for record in self.history],
         }
+        if self.routing != "fixed":
+            payload["routing"] = self.routing
         if self.subspace is not None:
             payload["subspace"] = self.subspace.export()
         return payload
 
     @torch.no_grad()
     def restore(self, payload: dict) -> None:
-        if payload["order"] != self.order or payload["depth"] != self.train_depth:
+        if (payload["order"] != self.order or payload["depth"] != self.train_depth
+                or payload.get("routing", "fixed") != self.routing):
             raise ValueError("Checkpoint uses different spectral routing.")
         active = payload["active"]
         branches = nn.ModuleList()
@@ -304,7 +334,8 @@ class SpectralAdapter(nn.Module):
                                        directions=record.get("input_basis"))
             branch.load_state_dict(factors)
             branch.spectral = record["spectral"]
-            branch.gamma = float(record["gamma"])
+            if self.routing == "fixed":
+                branch.gamma = float(record["gamma"])
             trainable = active and index == len(payload["branches"]) - 1
             if not 0 <= branch.gamma <= 1 or (not trainable and not branch.spectral):
                 raise ValueError("Invalid routing in a checkpoint spectral branch.")

@@ -1,5 +1,6 @@
 from collections.abc import Sequence
 from dataclasses import dataclass
+from functools import partial
 import math
 import random
 import time
@@ -25,6 +26,7 @@ class Method:
     regularizer: str = "none"
     recipe: str | None = None
     uses_inflora: bool = False
+    spectral_routing: str = "fixed"
 
 
 METHODS = {
@@ -32,6 +34,12 @@ METHODS = {
                                 recipe="descending singular bands and joint historical Fisher"),
     "spectral_inflora": Method("independent", "spectral", uses_inflora=True,
                                recipe="descending singular bands in the fixed InfLoRA input subspace"),
+    "spectral_inflora_shared": Method("independent", "spectral", uses_inflora=True, spectral_routing="shared",
+                                      recipe="uniform depth profiles in the fixed InfLoRA input subspace"),
+    "spectral_inflora_gain": Method("independent", "spectral", uses_inflora=True, spectral_routing="gain",
+                                    recipe="learned scalar depth profile in the fixed InfLoRA input subspace"),
+    "spectral_inflora_learned": Method("independent", "spectral", uses_inflora=True, spectral_routing="learned",
+                                       recipe="learned per-component depth profiles in the fixed InfLoRA input subspace"),
     "lora": Method("static", "lora", recipe="fixed-rank sequential LoRA with alpha=rank and dropout=0"),
     "sd_lora": Method("static", "sd_lora", recipe="paper-form Frobenius-normalized directions"),
     "o_lora": Method("static", "o_lora", "input_l1",
@@ -125,7 +133,8 @@ class AdapterBank:
                            "zero" if method.adapter == "spectral" else continuation)
         self.layers = {}
         self.inflora_projections = {}
-        projections = {"spectral": SpectralAdapter, "lora": LoRAAdapter, "o_lora": OLoRAAdapter,
+        projections = {"spectral": partial(SpectralAdapter, routing=method.spectral_routing),
+                       "lora": LoRAAdapter, "o_lora": OLoRAAdapter,
                        "sd_lora": SDLoRAAdapter, "frozen": SDLoRAAdapter}
         for target in list(backend.targets()):
             original = getattr(target.parent, target.attribute)
@@ -267,7 +276,7 @@ def microbatches(examples, batch_size, token_budget):
 def train_stage(bank, examples, *, device, depth, seed, micro_batch, effective_batch, epochs,
                 learning_rate, strength, stage, report=None, auxiliary_depth_weight=0.,
                 spectral_warmup=.10, spectral_ramp=.10, spectral_sigma_lr_scale=20., microbatch_tokens=0,
-                sd_amplitude_lr=0., spectral_gamma=1.):
+                sd_amplitude_lr=0., spectral_gamma=1., spectral_route_lr=0.):
     if not examples:
         raise ValueError("No viable training examples in this stage.")
     if micro_batch < 1 or effective_batch < micro_batch or epochs < 1:
@@ -279,32 +288,42 @@ def train_stage(bank, examples, *, device, depth, seed, micro_batch, effective_b
     params = [p for p in model.parameters() if p.requires_grad]
     trainable = sum(p.numel() for p in params)
     spectral_parts = bank.parts() if bank.method.adapter == "spectral" else []
+    routing = bank.method.spectral_routing
+    profile = routing != "fixed"
     optimizer_groups = params
     schedule = None
     amplitudes = []
+    routers = []
     if spectral_parts:
         total = epochs * math.ceil(len(examples) / effective_batch)
         if total < 2:
             raise ValueError("Spectral training requires at least two updates for warm-up and spectral routing.")
         warm = max(1, min(total - 1, round(total * spectral_warmup)))
-        requested_ramp = max(1, round(total * spectral_ramp)) if spectral_ramp else 0
+        requested_ramp = max(1, round(total * spectral_ramp)) if spectral_ramp and not profile else 0
         ramp = min(total - warm - 1, requested_ramp)
-        schedule = {"warmup_updates": warm, "ramp_updates": ramp, "hard_updates": total - warm - ramp,
+        schedule = {"warmup_updates": warm, "ramp_updates": ramp,
                     "sigma_learning_rate": learning_rate * spectral_sigma_lr_scale}
-        if spectral_gamma != 1.:
-            schedule["routed_updates"] = schedule.pop("hard_updates")
-            schedule["terminal_gamma"] = spectral_gamma
+        if profile:
+            schedule.update(routing=routing, profile_updates=total - warm, route_learning_rate=spectral_route_lr)
+            routers = [part.active.route_logits for part in spectral_parts if part.active.route_logits is not None]
+        else:
+            schedule["hard_updates"] = total - warm - ramp
+            if spectral_gamma != 1.:
+                schedule["routed_updates"] = schedule.pop("hard_updates")
+                schedule["terminal_gamma"] = spectral_gamma
         amplitudes = [part.active.sigma for part in spectral_parts]
         amplitude_lr = schedule["sigma_learning_rate"]
     elif bank.method.adapter == "sd_lora":
         amplitudes = [branch.c for branch in bank.parts()[0].branches if branch.c.requires_grad]
         amplitude_lr = sd_amplitude_lr or learning_rate
     if amplitudes:
-        ids = {id(parameter) for parameter in amplitudes}
+        ids = {id(parameter) for parameter in (*amplitudes, *routers)}
         optimizer_groups = [
             {"params": [parameter for parameter in params if id(parameter) not in ids]},
             {"params": amplitudes, "lr": amplitude_lr},
         ]
+        if routers:
+            optimizer_groups.append({"params": routers, "lr": spectral_route_lr})
     optimizer = torch.optim.AdamW(optimizer_groups, lr=learning_rate, weight_decay=0,
                                   fused=torch.device(device).type == "cuda")
     rng = random.Random(seed)
@@ -321,7 +340,7 @@ def train_stage(bank, examples, *, device, depth, seed, micro_batch, effective_b
                 for part in spectral_parts:
                     part.begin_spectral()
                 optimizer.state.clear()
-            if schedule and warm <= updates <= warm + ramp:
+            if schedule and not profile and warm <= updates <= warm + ramp:
                 gamma = spectral_gamma * (updates - warm + 1) / (ramp + 1)
                 for part in spectral_parts:
                     part.set_transition(gamma)
@@ -363,7 +382,9 @@ def train_stage(bank, examples, *, device, depth, seed, micro_batch, effective_b
                        "grad_norm": float(grad_norm), "epoch": epoch, "seconds": round(time.monotonic() - start, 2)}
                 if auxiliary_depth_weight:
                     row["auxiliary_loss"] = sum_auxiliary / tokens
-                if schedule:
+                if schedule and profile:
+                    row["routing"] = "warmup" if updates <= warm else routing
+                elif schedule:
                     final_routing = "hard" if spectral_gamma == 1. else "routed"
                     row["routing"] = "warmup" if updates <= warm else "ramp" if updates <= warm + ramp else final_routing
                     if updates > warm + ramp and boundary:
