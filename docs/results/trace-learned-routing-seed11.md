@@ -68,3 +68,5 @@ C-STANCE 的共同配比在两个读出都降低了 NLL。NumGLUE-cm 的差值�
 逐分量组在每个投影都学到了随轮次变化的方向配比。将每轮八个分量的平方强度归一化，计算各轮配比之间的平均总变差距离，再对 48 个投影取均值，逐任务结果为 0.066 到 0.305。整体增益和全共享在该度量上到达舍入精度。 [检查点索引及诊断](../../experiments/trace-learned-routing-seed11/artifacts.json)
 
 阶段评测共覆盖 96 份分片和 390 个已训练评分单元，逐项核对检查点 SHA-256、源码、模型快照、有序样本 ID 和计数。分数为种子 11 下两个任务顺序的配对点估计。同范数诊断的配对区间反映这两个开发面板的样本变化。 [结构化汇总和逐任务差值](../../experiments/trace-learned-routing-seed11/report/summary.json) · [运行与归档](../../experiments/trace-learned-routing-seed11/README.md)
+
+补充的首任务重放匹配切换前权重和后续数据，比较直接训练、仅重置 AdamW 和完整谱切换。固定检查点的推理对照还分别检验了合并方式和范数。 [静态 InfLoRA 差距定位](../../experiments/trace-learned-routing-seed11/diagnostics/static-gap/README.md)
