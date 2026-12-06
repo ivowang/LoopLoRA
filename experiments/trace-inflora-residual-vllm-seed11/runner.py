@@ -90,11 +90,10 @@ def jobs(output):
             pending.append(Job(f"frozen depth {depth}", cmd, output / f"frozen-depth-{depth}.log"))
     for order in ORDERS:
         root = run_dir(output, order, "inflora_residual")
-        if not (root / "training.json").is_file():
-            cmd = (sys.executable, "-m", "looplora.run", "--config", str(root / "config.json"))
-            pending.append(Job(f"{order} residual training", cmd, root / "train.log", reference))
+        cmd = (sys.executable, "-m", "looplora.run", "--config", str(root / "config.json"))
+        pending.append(Job(f"{order} residual training", cmd, root / "train.log", reference))
     for method in METHODS:
-        stages = ((1, 8),) if method == "inflora" else ((1, 4), (5, 8))
+        stages = ((1, 8),) if method == "inflora" else ((1, 2), (3, 3), (4, 4), (5, 6), (7, 7), (8, 8))
         for depth in reversed(DEPTHS):
             for first, last in stages:
                 for order in ORDERS:
@@ -120,8 +119,11 @@ def is_training(job):
     return job.command[1:3] == ("-m", "looplora.run")
 
 
-def training_is_locked(job):
-    lock_path = job.log.parent / "worker.lock"
+def gpu_lock_path(job):
+    return job.log.with_suffix(".gpu.lock")
+
+
+def lock_is_held(lock_path):
     if not lock_path.is_file():
         return False
     with lock_path.open("rb") as lock:
@@ -130,6 +132,14 @@ def training_is_locked(job):
         except BlockingIOError:
             return True
     return False
+
+
+def training_is_locked(job):
+    return lock_is_held(job.log.parent / "worker.lock")
+
+
+def job_is_locked(job):
+    return lock_is_held(gpu_lock_path(job)) or (is_training(job) and training_is_locked(job))
 
 
 def execute(output, limit):
@@ -149,29 +159,38 @@ def execute(output, limit):
                 merge_frozen(output)
                 frozen = True
 
-            # Live trainers can outlast a restarted supervisor. Count their GPU
-            # reservations and let their existing checkpoint writers finish.
-            pending = [job for job in pending
-                       if not (is_training(job) and (job.log.parent / "training.json").is_file())]
-            existing_trainers = {job for job in pending if is_training(job) and training_is_locked(job)}
+            # An inherited lock keeps the original worker counted after a supervisor restart.
+            existing = {job for job in pending if job_is_locked(job)}
+            pending = [job for job in pending if job in existing
+                       or not (is_training(job) and (job.log.parent / "training.json").is_file())]
+            leases = {path for path in output.rglob("*.gpu.lock") if lock_is_held(path)}
+            reserved = {int(path.read_text()) for path in leases}
+            counted = {gpu_lock_path(job) for job in existing}
+            counted.update(gpu_lock_path(job) for job, _ in active.values())
+            finishing = len(leases - counted)
             for gpu in idle_gpus():
-                if len(active) + len(existing_trainers) >= limit:
+                if len(active) + len(existing) + finishing >= limit:
                     break
-                if gpu in active:
+                if gpu in active or gpu in reserved:
                     continue
-                job = next((job for job in pending if job not in existing_trainers
+                job = next((job for job in pending if job not in existing
                             and (job.ready is None or job.ready.is_file())), None)
                 if job is None:
                     break
                 pending.remove(job)
-                with job.log.open("a", encoding="utf-8") as log:
+                with gpu_lock_path(job).open("a") as lock, job.log.open("a", encoding="utf-8") as log:
+                    fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                    lock.truncate(0)
+                    print(gpu, file=lock, flush=True)
                     print(f"{time.strftime('%FT%T%z')} GPU {gpu} {job.name}", file=log, flush=True)
                     process = subprocess.Popen(job.command, env=worker_env(gpu), stdout=log,
-                                               stderr=subprocess.STDOUT, start_new_session=True)
+                                               stderr=subprocess.STDOUT, start_new_session=True,
+                                               pass_fds=(lock.fileno(),))
                 active[gpu] = job, process
                 print(f"GPU {gpu} started {job.name} pid={process.pid}", flush=True)
 
-            if not active and pending and all(job.ready is not None and not job.ready.is_file() for job in pending):
+            if (not active and not existing and pending
+                    and all(job.ready is not None and not job.ready.is_file() for job in pending)):
                 missing = ", ".join(str(path) for path in sorted({job.ready for job in pending}))
                 raise RuntimeError(f"Required inputs are missing: {missing}. Failed jobs: {failures}.")
             if active or pending:

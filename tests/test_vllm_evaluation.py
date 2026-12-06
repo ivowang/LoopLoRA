@@ -1,6 +1,7 @@
 from copy import deepcopy
 import fcntl
 from importlib import import_module
+import os
 
 import pytest
 import torch
@@ -90,3 +91,17 @@ def test_formal_scheduler_detects_an_existing_trainer(tmp_path):
         fcntl.flock(lock, fcntl.LOCK_EX)
         assert runner.training_is_locked(job)
     assert not runner.training_is_locked(job)
+
+
+def test_formal_scheduler_reserves_a_gpu_for_an_inherited_evaluator_lock(tmp_path):
+    runner = import_module("experiments.trace-inflora-residual-vllm-seed11.runner")
+    job = runner.Job("evaluation", ("python", "-m", "looplora.deferred"), tmp_path / "evaluate.log")
+    assert not runner.job_is_locked(job)
+    with runner.gpu_lock_path(job).open("w") as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        inherited = os.dup(lock.fileno())
+    try:
+        assert runner.job_is_locked(job)
+    finally:
+        os.close(inherited)
+    assert not runner.job_is_locked(job)

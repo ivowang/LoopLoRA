@@ -3,6 +3,7 @@
 import argparse
 from pathlib import Path
 
+from looplora.data import ORDERS as TASK_ORDERS
 from looplora.deferred import _Run, _read_json
 from looplora.metrics import summarize_depth, summarize_run
 from looplora.run import Config, read_frozen_reference
@@ -20,7 +21,7 @@ def matching_panel(result):
     }
 
 
-def read_verified(root, method):
+def read_verified(root, order, method):
     config = Config(**_read_json(root / "config.json"))
     run = _Run(config)
     path = root / "results.json"
@@ -28,7 +29,7 @@ def read_verified(root, method):
     run.check_protocol(result["meta"], path)
     if result["meta"]["evaluator"] != run.evaluator or result["meta"]["order"] != run.order:
         raise ValueError(f"Unexpected evaluator or TRACE order in {path}.")
-    if len(run.order) != 8 or config.seed != 11:
+    if config.order != order or run.order != list(TASK_ORDERS["trace"][order]) or config.seed != 11:
         raise ValueError(f"Expected the complete eight-task seed-11 experiment in {path}.")
     if config.method != method or config.eval_backend != "vllm":
         raise ValueError(f"Unexpected method or engine in {path}.")
@@ -77,7 +78,7 @@ def report(root):
              "| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |"]
     tasks, costs = [], []
     for index, order in enumerate(ORDERS, 1):
-        baseline, residual = [read_verified(root / order / method, method) for method in METHODS]
+        baseline, residual = [read_verified(root / order / method, order, method) for method in METHODS]
         verify_pair(baseline, residual)
         run_order = baseline["meta"]["order"]
         pairs = [("2，配对面板", baseline["summary"]["2"], residual["summary"]["2"]),
