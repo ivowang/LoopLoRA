@@ -108,12 +108,28 @@ def jobs(output):
 
 
 def idle_gpus():
-    output = subprocess.check_output(["nvidia-smi", "--query-gpu=index,uuid,memory.used,utilization.gpu",
+    output = subprocess.check_output(["nvidia-smi", "--query-gpu=index,memory.used,utilization.gpu",
                                       "--format=csv,noheader,nounits"], text=True)
     for line in output.splitlines():
-        index, uuid, memory, utilization = [field.strip() for field in line.split(",")]
-        if int(memory) < 256 and int(utilization) == 0:
-            yield int(index), uuid
+        index, memory, utilization = map(int, line.split(","))
+        if memory < 256 and utilization == 0:
+            yield index
+
+
+def is_training(job):
+    return job.command[1:3] == ("-m", "looplora.run")
+
+
+def training_is_locked(job):
+    lock_path = job.log.parent / "worker.lock"
+    if not lock_path.is_file():
+        return False
+    with lock_path.open("rb") as lock:
+        try:
+            fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except BlockingIOError:
+            return True
+    return False
 
 
 def execute(output, limit):
@@ -133,18 +149,24 @@ def execute(output, limit):
                 merge_frozen(output)
                 frozen = True
 
-            for gpu, uuid in idle_gpus():
-                if len(active) == limit:
+            # Live trainers can outlast a restarted supervisor. Count their GPU
+            # reservations and let their existing checkpoint writers finish.
+            pending = [job for job in pending
+                       if not (is_training(job) and (job.log.parent / "training.json").is_file())]
+            existing_trainers = {job for job in pending if is_training(job) and training_is_locked(job)}
+            for gpu in idle_gpus():
+                if len(active) + len(existing_trainers) >= limit:
                     break
                 if gpu in active:
                     continue
-                job = next((job for job in pending if job.ready is None or job.ready.is_file()), None)
+                job = next((job for job in pending if job not in existing_trainers
+                            and (job.ready is None or job.ready.is_file())), None)
                 if job is None:
                     break
                 pending.remove(job)
                 with job.log.open("a", encoding="utf-8") as log:
                     print(f"{time.strftime('%FT%T%z')} GPU {gpu} {job.name}", file=log, flush=True)
-                    process = subprocess.Popen(job.command, env=worker_env(uuid), stdout=log,
+                    process = subprocess.Popen(job.command, env=worker_env(gpu), stdout=log,
                                                stderr=subprocess.STDOUT, start_new_session=True)
                 active[gpu] = job, process
                 print(f"GPU {gpu} started {job.name} pid={process.pid}", flush=True)

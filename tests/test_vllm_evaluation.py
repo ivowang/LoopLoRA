@@ -1,4 +1,6 @@
 from copy import deepcopy
+import fcntl
+from importlib import import_module
 
 import pytest
 import torch
@@ -71,3 +73,20 @@ def test_frozen_references_require_the_same_backend(tmp_path):
     with pytest.raises(ValueError, match="transformers"):
         read_frozen_reference(path, protocol)
     assert read_frozen_reference(path, protocol, backend="vllm") == payload["scores"]["0"]
+
+
+def test_formal_scheduler_selects_numeric_idle_gpu_ids(monkeypatch):
+    runner = import_module("experiments.trace-inflora-residual-vllm-seed11.runner")
+    monkeypatch.setattr(runner.subprocess, "check_output", lambda *args, **kwargs: "0, 100, 10\n3, 0, 0\n")
+    assert list(runner.idle_gpus()) == [3]
+
+
+def test_formal_scheduler_detects_an_existing_trainer(tmp_path):
+    runner = import_module("experiments.trace-inflora-residual-vllm-seed11.runner")
+    job = runner.Job("training", ("python", "-m", "looplora.run"), tmp_path / "train.log")
+    assert runner.is_training(job)
+    assert not runner.training_is_locked(job)
+    with (tmp_path / "worker.lock").open("w") as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        assert runner.training_is_locked(job)
+    assert not runner.training_is_locked(job)
