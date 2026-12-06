@@ -18,3 +18,7 @@
 顺序 2 的实际新方法第 3 阶段检查点也通过了 A→B→A 恢复。两轮以 64 token 为生成上限，四轮以 192 token 为上限。各 40 条提示的首 token 分别有 37 和 39 条一致，目标 log probability 绝对差 P95 分别为 0.071 和 0.075。 [实际两轮检查点对照](preflight/actual-order2-stage3-depth-2.json) · [实际四轮检查点对照](preflight/actual-order2-stage3-depth-4.json)
 
 冻结模型的两轮和四轮评测与旧归档逐任务匹配样本数量和 ID。逐任务耗时之和从 334.75 秒降到 64.58 秒，以及从 2338.55 秒降到 432.50 秒。逐任务计时从 prompt 编码开始，包括评分和样本面板计算。冻结分数的单任务最大差分别为 0.32 和 0.09 个百分点。 [vLLM 冻结参考](frozen-reference.json) · [旧冻结参考](../trace-order1-seed11/frozen-reference.json)
+
+## 正式结果复核
+
+独立复核从原始测试 JSONL 重建了 324 个任务分数和 92 个嵌套面板的有序样本 ID，并核对 64 个评测分片。四组均完成 8 个阶段和 2,220 次更新。相同顺序下，两组的逐阶段训练目标 token、补齐后 token、每遍训练目标 token 和冻结参考均匹配。复核从原始分数重算两轮配对面板、四轮完整测试和四轮配对面板的最终均值、即时习得及 BWT。 [正式结果](../../docs/results/trace-inflora-residual-vllm-seed11.md)

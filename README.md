@@ -34,7 +34,7 @@
 
 带逐轮残差的 InfLoRA 直接优化共享输出因子，并从各轮梯度差选择少量修正方向。 [方法与配置](docs/inflora-residual.md)
 
-两顺序逐轮残差实验使用 vLLM 评测 Ouro 的固定两轮和四轮读出。 [评测后端与复现](docs/vllm-evaluation.md)
+两顺序逐轮残差实验使用 vLLM 评测 Ouro 的固定两轮和四轮读出。顺序 1 四轮最终均分提高 1.55 个百分点，顺序 2 下降 1.33 个百分点。 [两顺序比较](docs/results/trace-inflora-residual-vllm-seed11.md) · [评测后端与复现](docs/vllm-evaluation.md)
 
 ## 复现
 

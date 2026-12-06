@@ -1,0 +1,95 @@
+GPU 0 started order1 residual training pid=3233241
+GPU 1 started order2 residual training pid=3233242
+GPU 2 started order1 inflora stages 1-8 depth 4 pid=3233243
+GPU 3 started order2 inflora stages 1-8 depth 4 pid=3233244
+GPU 3 exited 1 order2 inflora stages 1-8 depth 4
+GPU 3 started order1 inflora stages 1-8 depth 2 pid=3233290
+GPU 2 exited 1 order1 inflora stages 1-8 depth 4
+GPU 2 started order2 inflora stages 1-8 depth 2 pid=3233297
+GPU 3 exited 1 order1 inflora stages 1-8 depth 2
+GPU 2 exited 1 order2 inflora stages 1-8 depth 2
+
+Restart with numeric GPU IDs. Active trainers retain their locks.
+GPU 2 started order1 inflora stages 1-8 depth 4 pid=3233508
+GPU 3 started order2 inflora stages 1-8 depth 4 pid=3233509
+GPU 2 exited 0 order1 inflora stages 1-8 depth 4
+GPU 2 started order1 inflora stages 1-8 depth 2 pid=3234448
+GPU 3 exited 0 order2 inflora stages 1-8 depth 4
+GPU 3 started order2 inflora stages 1-8 depth 2 pid=3234652
+GPU 2 exited 0 order1 inflora stages 1-8 depth 2
+GPU 3 exited 0 order2 inflora stages 1-8 depth 2
+Traceback (most recent call last):
+  File "/root/LoopLoRA/experiments/trace-inflora-residual-vllm-seed11/runner.py", line 222, in <module>
+    parser.add_argument("--gpu-limit", type=int, choices=range(1, 5), default=4)
+    ^^^^^^
+  File "/root/LoopLoRA/experiments/trace-inflora-residual-vllm-seed11/runner.py", line 218, in main
+    parser.add_argument("--output", required=True, type=Path)
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/root/LoopLoRA/experiments/trace-inflora-residual-vllm-seed11/runner.py", line 178, in execute
+    if job is None:
+    ^^^^^^^^^^^^^
+  File "/root/LoopLoRA/experiments/trace-inflora-residual-vllm-seed11/runner.py", line 213, in stop
+
+KeyboardInterrupt
+
+Resume with stage-ready evaluation batches. Static evaluation has completed.
+GPU 2 started order1 inflora stages 1-8 depth 4 pid=3235020
+GPU 3 started order2 inflora stages 1-8 depth 4 pid=3235021
+GPU 2 exited 0 order1 inflora stages 1-8 depth 4
+GPU 3 exited 0 order2 inflora stages 1-8 depth 4
+GPU 2 started order1 inflora stages 1-8 depth 2 pid=3235038
+GPU 3 started order2 inflora stages 1-8 depth 2 pid=3235039
+GPU 2 exited 0 order1 inflora stages 1-8 depth 2
+GPU 3 exited 0 order2 inflora stages 1-8 depth 2
+GPU 2 started order1 inflora_residual stages 1-2 depth 4 pid=3235058
+GPU 3 started order2 inflora_residual stages 1-2 depth 4 pid=3235059
+GPU 3 exited 0 order2 inflora_residual stages 1-2 depth 4
+GPU 3 started order2 inflora_residual stages 3-3 depth 4 pid=3235260
+GPU 3 exited 0 order2 inflora_residual stages 3-3 depth 4
+GPU 3 started order1 inflora_residual stages 1-2 depth 2 pid=3235406
+GPU 2 exited 0 order1 inflora_residual stages 1-2 depth 4
+GPU 2 started order2 inflora_residual stages 1-2 depth 2 pid=3235500
+GPU 3 exited 0 order1 inflora_residual stages 1-2 depth 2
+GPU 3 started order2 inflora_residual stages 3-3 depth 2 pid=3235615
+GPU 2 exited 0 order2 inflora_residual stages 1-2 depth 2
+GPU 3 exited 0 order2 inflora_residual stages 3-3 depth 2
+GPU 0 started order1 inflora_residual stages 3-3 depth 4 pid=3240412
+GPU 1 started order1 inflora_residual stages 4-4 depth 4 pid=3240413
+GPU 1 exited 0 order1 inflora_residual stages 4-4 depth 4
+GPU 1 started order2 inflora_residual stages 4-4 depth 4 pid=3240679
+GPU 1 exited 0 order2 inflora_residual stages 4-4 depth 4
+GPU 1 started order1 inflora_residual stages 5-6 depth 4 pid=3240853
+GPU 0 exited 0 order1 inflora_residual stages 3-3 depth 4
+GPU 0 started order2 inflora_residual stages 5-6 depth 4 pid=3240872
+GPU 1 exited 0 order1 inflora_residual stages 5-6 depth 4
+GPU 1 started order1 inflora_residual stages 7-7 depth 4 pid=3241068
+GPU 1 exited 0 order1 inflora_residual stages 7-7 depth 4
+GPU 1 started order2 inflora_residual stages 7-7 depth 4 pid=3241213
+GPU 1 exited 0 order2 inflora_residual stages 7-7 depth 4
+GPU 1 started order1 inflora_residual stages 8-8 depth 4 pid=3241415
+GPU 0 exited 0 order2 inflora_residual stages 5-6 depth 4
+GPU 0 started order2 inflora_residual stages 8-8 depth 4 pid=3241514
+GPU 1 exited 0 order1 inflora_residual stages 8-8 depth 4
+GPU 1 started order1 inflora_residual stages 3-3 depth 2 pid=3241817
+GPU 0 exited 0 order2 inflora_residual stages 8-8 depth 4
+GPU 0 started order1 inflora_residual stages 4-4 depth 2 pid=3241922
+GPU 1 exited 0 order1 inflora_residual stages 3-3 depth 2
+GPU 1 started order2 inflora_residual stages 4-4 depth 2 pid=3242031
+GPU 0 exited 0 order1 inflora_residual stages 4-4 depth 2
+GPU 0 started order1 inflora_residual stages 5-6 depth 2 pid=3242131
+GPU 1 exited 0 order2 inflora_residual stages 4-4 depth 2
+GPU 1 started order2 inflora_residual stages 5-6 depth 2 pid=3242247
+GPU 0 exited 0 order1 inflora_residual stages 5-6 depth 2
+GPU 0 started order1 inflora_residual stages 7-7 depth 2 pid=3242385
+GPU 1 exited 0 order2 inflora_residual stages 5-6 depth 2
+GPU 1 started order2 inflora_residual stages 7-7 depth 2 pid=3242489
+GPU 0 exited 0 order1 inflora_residual stages 7-7 depth 2
+GPU 0 started order1 inflora_residual stages 8-8 depth 2 pid=3242608
+GPU 1 exited 0 order2 inflora_residual stages 7-7 depth 2
+GPU 1 started order2 inflora_residual stages 8-8 depth 2 pid=3242718
+GPU 0 exited 0 order1 inflora_residual stages 8-8 depth 2
+GPU 1 exited 0 order2 inflora_residual stages 8-8 depth 2
+{"event": "complete", "run": "/data0/ziyi/looplora/trace-inflora-residual-vllm-seed11-20261206/order1/inflora", "summary": {"2": {"average": 0.5272185315148844, "frozen_average": 0.09402633387936982, "bwt": 0.006397756564421415, "forgetting": -0.006397756564421415, "immediate": 0.5216204945210157, "acquisition": 0.3946282518220926, "forward_transfer": 0.03767532436520372, "per_task": {"C-STANCE": {"frozen": 0.0, "before": 0.0, "acquired": 0.453125, "final": 0.4453125}, "FOMC": {"frozen": 0.0, "before": 0.0, "acquired": 0.6484375, "final": 0.6875}, "MeetingBank": {"frozen": 0.18372608906382498, "before": 0.011436326796704236, "acquired": 0.5246492820773266, "final": 0.4996660240159309}, "Py150": {"frozen": 0.196484375, "before": 0.2167578125, "acquired": 0.5383203125, "final": 0.5449609375}, "ScienceQA": {"frozen": 0.0, "before": 0.10546875, "acquired": 0.6640625, "final": 0.67578125}, "NumGLUE-cm": {"frozen": 0.0, "before": 0.0, "acquired": 0.43209876543209874, "final": 0.4444444444444444}, "NumGLUE-ds": {"frozen": 0.0, "before": 0.3125, "acquired": 0.53515625, "final": 0.54296875}, "20Minuten": {"frozen": 0.3720002069711335, "before": 0.3697750522946803, "acquired": 0.37711434615870004, "final": 0.37711434615870004}}, "depth_comparison": "panel", "depth_gain": -0.019203651543434452, "bwt_shift": 0.013470115044791404}, "4": {"average": 0.5487113731542801, "frozen_average": 0.09899054456625725, "bwt": -0.009450038065301234, "forgetting": 0.009450038065301234, "immediate": 0.5569801564614186, "acquisition": 0.42182551117251527, "forward_transfer": 0.04133040082588125, "per_task": {"C-STANCE": {"frozen": 0.0, "before": 0.0, "acquired": 0.4385, "final": 0.4355}, "FOMC": {"frozen": 0.0, "before": 0.0, "acquired": 0.6290322580645161, "final": 0.6532258064516129}, "MeetingBank": {"frozen": 0.19234660722506078, "before": 0.003402072392407001, "acquired": 0.5721804280743749, "final": 0.5360874964210526}, "Py150": {"frozen": 0.22021000000000002, "before": 0.285715, "acquired": 0.5512849999999999, "final": 0.548725}, "ScienceQA": {"frozen": 0.0, "before": 0.112, "acquired": 0.758, "final": 0.7525}, "NumGLUE-cm": {"frozen": 0.0, "before": 0.0, "acquired": 0.5679012345679012, "final": 0.5308641975308642}, "NumGLUE-ds": {"frozen": 0.0, "before": 0.30153846153846153, "acquired": 0.5538461538461539, "final": 0.5476923076923077}, "20Minuten": {"frozen": 0.37936774930499717, "before": 0.3785816283803582, "acquired": 0.38509617713840294, "final": 0.38509617713840294}}, "depth_comparison": "primary", "depth_gain": 0.0, "bwt_shift": 0.0}}}
+{"event": "complete", "run": "/data0/ziyi/looplora/trace-inflora-residual-vllm-seed11-20261206/order2/inflora", "summary": {"2": {"average": 0.5595728448203943, "frozen_average": 0.09402633387936982, "bwt": -0.00022014639362464124, "forgetting": 0.00022014639362464124, "immediate": 0.5597654729148158, "acquisition": 0.30221144296353397, "forward_transfer": 0.1868887955107566, "per_task": {"NumGLUE-cm": {"frozen": 0.0, "before": 0.0, "acquired": 0.5925925925925926, "final": 0.5802469135802469}, "NumGLUE-ds": {"frozen": 0.0, "before": 0.265625, "acquired": 0.57421875, "final": 0.56640625}, "FOMC": {"frozen": 0.0, "before": 0.0, "acquired": 0.703125, "final": 0.703125}, "20Minuten": {"frozen": 0.3720002069711335, "before": 0.38001260919723384, "acquired": 0.3817473335225126, "final": 0.38725481128167805}, "C-STANCE": {"frozen": 0.0, "before": 0.3359375, "acquired": 0.46484375, "final": 0.484375}, "Py150": {"frozen": 0.196484375, "before": 0.215234375, "acquired": 0.5194921875, "final": 0.515703125}, "MeetingBank": {"frozen": 0.18372608906382498, "before": 0.1995602554130208, "acquired": 0.5155416697034211, "final": 0.5129091587012288}, "ScienceQA": {"frozen": 0.0, "before": 0.6640625, "acquired": 0.7265625, "final": 0.7265625}}, "depth_comparison": "panel", "depth_gain": -0.013078338048573668, "bwt_shift": 0.0006514885908253029}, "4": {"average": 0.5809278921772919, "frozen_average": 0.09899054456625725, "bwt": -0.0013099822759339139, "forgetting": 0.0013099822759339139, "immediate": 0.5820741266687341, "acquisition": 0.27976545978077705, "forward_transfer": 0.23236356836765693, "per_task": {"NumGLUE-cm": {"frozen": 0.0, "before": 0.0, "acquired": 0.5925925925925926, "final": 0.5925925925925926}, "NumGLUE-ds": {"frozen": 0.0, "before": 0.26153846153846155, "acquired": 0.5723076923076923, "final": 0.5661538461538461}, "FOMC": {"frozen": 0.0, "before": 0.2056451612903226, "acquired": 0.7096774193548387, "final": 0.7016129032258065}, "20Minuten": {"frozen": 0.37936774930499717, "before": 0.3763618029634797, "acquired": 0.39299090579069296, "final": 0.39289208091995576}, "C-STANCE": {"frozen": 0.0, "before": 0.35, "acquired": 0.487, "final": 0.491}, "Py150": {"frozen": 0.22021000000000002, "before": 0.25066499999999997, "acquired": 0.5568, "final": 0.5569}, "MeetingBank": {"frozen": 0.19234660722506078, "before": 0.22025890931139266, "acquired": 0.5637244033040565, "final": 0.5647717145261347}, "ScienceQA": {"frozen": 0.0, "before": 0.754, "acquired": 0.7815, "final": 0.7815}}, "depth_comparison": "primary", "depth_gain": 0.0, "bwt_shift": 0.0}}}
+{"event": "complete", "run": "/data0/ziyi/looplora/trace-inflora-residual-vllm-seed11-20261206/order1/inflora_residual", "summary": {"2": {"average": 0.5283467073734873, "frozen_average": 0.09402633387936982, "bwt": 0.005764270873174485, "forgetting": -0.005764270873174485, "immediate": 0.5233029703594597, "acquisition": 0.38974947148009087, "forward_transfer": 0.045173902857141714, "per_task": {"C-STANCE": {"frozen": 0.0, "before": 0.0, "acquired": 0.43359375, "final": 0.4453125}, "FOMC": {"frozen": 0.0, "before": 0.0, "acquired": 0.6875, "final": 0.6875}, "MeetingBank": {"frozen": 0.18372608906382498, "before": 0.016597667601214797, "acquired": 0.5246486655525154, "final": 0.5229243911400454}, "Py150": {"frozen": 0.196484375, "before": 0.19375, "acquired": 0.5241015625, "final": 0.525859375}, "ScienceQA": {"frozen": 0.0, "before": 0.2109375, "acquired": 0.6953125, "final": 0.703125}, "NumGLUE-cm": {"frozen": 0.0, "before": 0.0, "acquired": 0.43209876543209874, "final": 0.4567901234567901}, "NumGLUE-ds": {"frozen": 0.0, "before": 0.2734375, "acquired": 0.5078125, "final": 0.50390625}, "20Minuten": {"frozen": 0.3720002069711335, "before": 0.3737053234337357, "acquired": 0.3813560193910634, "final": 0.3813560193910634}}, "depth_comparison": "panel", "depth_gain": -0.03562025365655602, "bwt_shift": 0.005008735794824748}, "4": {"average": 0.5642499862476354, "frozen_average": 0.09899054456625725, "bwt": 0.004785713157906856, "forgetting": -0.004785713157906856, "immediate": 0.5600624872344669, "acquisition": 0.42016454554066446, "forward_transfer": 0.04675131100290885, "per_task": {"C-STANCE": {"frozen": 0.0, "before": 0.0, "acquired": 0.4165, "final": 0.408}, "FOMC": {"frozen": 0.0, "before": 0.0020161290322580645, "acquired": 0.6693548387096774, "final": 0.6733870967741935}, "MeetingBank": {"frozen": 0.19234660722506078, "before": 0.029729484277840095, "acquired": 0.5623338399372854, "final": 0.5618676138641572}, "Py150": {"frozen": 0.22021000000000002, "before": 0.24291, "acquired": 0.54914, "final": 0.54896}, "ScienceQA": {"frozen": 0.0, "before": 0.1705, "acquired": 0.774, "final": 0.7725}, "NumGLUE-cm": {"frozen": 0.0, "before": 0.0, "acquired": 0.5925925925925926, "final": 0.6296296296296297}, "NumGLUE-ds": {"frozen": 0.0, "before": 0.2953846153846154, "acquired": 0.5292307692307693, "final": 0.5323076923076923}, "20Minuten": {"frozen": 0.37936774930499717, "before": 0.37864330485570635, "acquired": 0.3873478574054111, "final": 0.3873478574054111}}, "depth_comparison": "primary", "depth_gain": 0.0, "bwt_shift": 0.0}}}
+{"event": "complete", "run": "/data0/ziyi/looplora/trace-inflora-residual-vllm-seed11-20261206/order2/inflora_residual", "summary": {"2": {"average": 0.5454547723861137, "frozen_average": 0.09402633387936982, "bwt": -0.012094066238435563, "forgetting": 0.012094066238435563, "immediate": 0.5560370803447449, "acquisition": 0.29728742836139554, "forward_transfer": 0.18825522069026224, "per_task": {"NumGLUE-cm": {"frozen": 0.0, "before": 0.0, "acquired": 0.5432098765432098, "final": 0.49382716049382713}, "NumGLUE-ds": {"frozen": 0.0, "before": 0.25, "acquired": 0.5625, "final": 0.55078125}, "FOMC": {"frozen": 0.0, "before": 0.0, "acquired": 0.6796875, "final": 0.671875}, "20Minuten": {"frozen": 0.3720002069711335, "before": 0.3790073809811151, "acquired": 0.3841839737407412, "final": 0.38513845732023533}, "C-STANCE": {"frozen": 0.0, "before": 0.33984375, "acquired": 0.484375, "final": 0.4765625}, "Py150": {"frozen": 0.196484375, "before": 0.2246875, "acquired": 0.5487109375, "final": 0.53703125}, "MeetingBank": {"frozen": 0.18372608906382498, "before": 0.20458358488567907, "acquired": 0.5112543549740077, "final": 0.5140475612748474}, "ScienceQA": {"frozen": 0.0, "before": 0.671875, "acquired": 0.734375, "final": 0.734375}}, "depth_comparison": "panel", "depth_gain": -0.013802205213316487, "bwt_shift": -0.012920862897083718}, "4": {"average": 0.567603654168943, "frozen_average": 0.09899054456625725, "bwt": -0.0017685925428775656, "forgetting": 0.0017685925428775656, "immediate": 0.5691511726439609, "acquisition": 0.29514261796753344, "forward_transfer": 0.2000205829830516, "per_task": {"NumGLUE-cm": {"frozen": 0.0, "before": 0.0, "acquired": 0.5185185185185185, "final": 0.5061728395061729}, "NumGLUE-ds": {"frozen": 0.0, "before": 0.24, "acquired": 0.5507692307692308, "final": 0.5507692307692308}, "FOMC": {"frozen": 0.0, "before": 0.008064516129032258, "acquired": 0.6754032258064516, "final": 0.6875}, "20Minuten": {"frozen": 0.37936774930499717, "before": 0.3796175191577308, "acquired": 0.3957476282285024, "final": 0.39319332305073096}, "C-STANCE": {"frozen": 0.0, "before": 0.349, "acquired": 0.493, "final": 0.486}, "Py150": {"frozen": 0.22021000000000002, "before": 0.25715499999999997, "acquired": 0.566655, "final": 0.563125}, "MeetingBank": {"frozen": 0.19234660722506078, "before": 0.2082314021246561, "acquired": 0.5691157778289833, "final": 0.570068840025409}, "ScienceQA": {"frozen": 0.0, "before": 0.75, "acquired": 0.784, "final": 0.784}}, "depth_comparison": "primary", "depth_gain": 0.0, "bwt_shift": 0.0}}}
