@@ -3,6 +3,7 @@
 import argparse
 from dataclasses import replace
 import gc
+import hashlib
 import json
 from pathlib import Path
 from statistics import median, quantiles
@@ -12,7 +13,7 @@ import torch
 from torch.nn import functional as F
 
 from looplora.backends import load_backend
-from looplora.run import Config, evaluation_records, write_json
+from looplora.run import Config, dataset_hash, evaluation_records, source_hash, write_json
 from looplora.training import AdapterBank, METHODS, prompt_ids
 from looplora.vllm_backend import VLLMBackend
 
@@ -51,13 +52,14 @@ def hf_predictions(config, state, depth, maximum):
         bank.restore(state)
     bank.set_folded(True)
     tokenizer = backend.tokenizer
-    prompts = []
+    prompts, request_ids = [], []
     for task in ("NumGLUE-cm", "FOMC", "MeetingBank", "Py150", "20Minuten"):
         rows = evaluation_records(config, Path(config.manifest), task, depth)
         indices = range(0, len(rows), max(1, len(rows) // 8))
-        prompts.extend(prompt_ids(tokenizer, rows[i]["prompt"], config.max_length - maximum)
-                       for i in list(indices)[:8])
-    predictions, forced, probabilities = [], [], []
+        for i in list(indices)[:8]:
+            prompts.append(prompt_ids(tokenizer, rows[i]["prompt"], config.max_length - maximum))
+            request_ids.append(f"{task}:{rows[i]['id']}")
+    predictions, forced, probabilities, first_logits = [], [], [], []
     pad, eos = tokenizer.pad_token_id, tokenizer.eos_token_id
     start = time.monotonic()
     for index in range(0, len(prompts), 8):
@@ -79,13 +81,15 @@ def hf_predictions(config, state, depth, maximum):
             targets = tokens[:4]
             logits = backend.project(hidden[row, -len(targets) - 1:-1]).float()
             logprobs = logits.log_softmax(dim=-1).gather(1, ids[row, -len(targets):, None])
+            first_logits.append(logits[0].cpu())
             forced.append(batch[row])
             probabilities.append(logprobs.flatten().tolist())
-    return prompts, predictions, forced, probabilities, eos, hf_seconds
+    return prompts, request_ids, predictions, forced, probabilities, first_logits, eos, hf_seconds
 
 
 def check(config, state, depth, maximum):
-    prompts, hf, forced, expected, eos, hf_seconds = hf_predictions(config, state, depth, maximum)
+    prompts, request_ids, hf, forced, expected, first_logits, eos, hf_seconds = hf_predictions(
+        config, state, depth, maximum)
     gc.collect()
     torch.cuda.empty_cache()
     engine = VLLMBackend(config, depth, tasks=8)
@@ -105,6 +109,8 @@ def check(config, state, depth, maximum):
                       in zip(ids[-len(reference):], entries, reference, strict=True))
     result = {
         "method": config.method, "depth": depth, "prompts": len(prompts),
+        "max_new_tokens": maximum,
+        "input_sha256": hashlib.sha256(json.dumps(list(zip(request_ids, prompts))).encode()).hexdigest(),
         "full_context_prompts": sum(len(prompt) + maximum == config.max_length for prompt in prompts),
         "exact_sequences": sum(a == b for a, b in zip(actual, hf, strict=True)),
         "identical_first_token": sum(a[0] == b[0] for a, b in zip(actual, hf, strict=True)),
@@ -113,6 +119,13 @@ def check(config, state, depth, maximum):
         "absolute_logprob_difference_max": max(errors),
         "hf_seconds": hf_seconds, "vllm_seconds": vllm_seconds,
     }
+    result["first_token_mismatches"] = [
+        {"id": request, "hf_logit_margin": float(logits[reference[0]] - logits[prediction[0]])}
+        for request, logits, reference, prediction in zip(request_ids, first_logits, hf, actual, strict=True)
+        if reference[0] != prediction[0]
+    ]
+    result["different_sequences"] = [request for request, reference, prediction in zip(request_ids, hf, actual)
+                                    if reference != prediction]
     if state is None:
         return result
     if config.method == "inflora_residual":
@@ -136,6 +149,7 @@ def main():
     parser.add_argument("--depth", type=int, choices=(2, 4), required=True)
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument("--residual", action="store_true")
+    parser.add_argument("--max-new-tokens", type=int, default=12)
     args = parser.parse_args()
     config = Config(**json.loads(args.config.read_text()))
     config = replace(config, eval_backend="vllm", method="inflora_residual" if args.residual else config.method)
@@ -144,7 +158,11 @@ def main():
         if state is None:
             parser.error("The synthetic residual probe needs a static InfLoRA checkpoint.")
         state = residual_probe(state)
-    result = check(config, state, args.depth, maximum=12)
+    if not 1 <= args.max_new_tokens < config.max_length:
+        parser.error("Generation budget must fit the configured context.")
+    result = check(config, state, args.depth, maximum=args.max_new_tokens)
+    result.update(checkpoint_sha256=dataset_hash(args.checkpoint) if args.checkpoint else None,
+                  synthetic_residual_probe=args.residual, source_sha256=source_hash())
     write_json(args.output, result)
     print(json.dumps(result), flush=True)
 
