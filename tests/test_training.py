@@ -8,7 +8,7 @@ from looplora.training import AdapterBank, METHODS, encode_pair, train_stage
 def test_registered_methods_cover_trace_comparisons_and_spectral_profiles():
     assert set(METHODS) == {
         "looplora_spectral", "spectral_inflora", "lora", "sd_lora", "o_lora", "inflora", "frozen",
-        "spectral_inflora_shared", "spectral_inflora_gain", "spectral_inflora_learned",
+        "spectral_inflora_shared", "spectral_inflora_gain", "spectral_inflora_learned", "inflora_residual",
     }
 
 

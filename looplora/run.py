@@ -79,11 +79,14 @@ class Config:
     deferred_evaluation: bool = False
     spectral_gamma: float = 1.
     spectral_route_lr: float = 0.
+    residual_rank: int = 2
+    residual_warmup: float = .20
+    residual_learning_rate: float = 0.
 
     def validate(self):
         if self.method not in METHODS:
             raise ValueError(f"Unknown method: {self.method}")
-        if self.method in {"lora", "o_lora", "inflora"} and self.rank < 1:
+        if self.method in {"lora", "o_lora", "inflora", "inflora_residual"} and self.rank < 1:
             raise ValueError("Adapter rank must be positive.")
         if self.method == "o_lora" and (not math.isfinite(self.strength) or self.strength < 0):
             raise ValueError("O-LoRA orthogonality strength must be finite and nonnegative.")
@@ -128,6 +131,17 @@ class Config:
                 raise ValueError("Spectral amplitude learning-rate scale must be finite and positive.")
             if self.spectral_history_rank < 1 or self.probe_width < 1:
                 raise ValueError("Spectral history rank and probe width must be positive.")
+        if method.adapter == "inflora_residual":
+            if self.model not in {"ouro", "toy"} or self.train_depth < 2:
+                raise ValueError("Loop corrections require Ouro or toy and at least two training loops.")
+            if type(self.residual_rank) is not int or self.residual_rank < 1:
+                raise ValueError("Loop correction rank must be a positive integer.")
+            if not 0 < self.residual_warmup < 1:
+                raise ValueError("Loop correction warm-up fraction must be between zero and one.")
+            if not math.isfinite(self.residual_learning_rate) or self.residual_learning_rate < 0:
+                raise ValueError("Loop correction learning rate must be finite and nonnegative.")
+        elif (self.residual_rank, self.residual_warmup, self.residual_learning_rate) != (2, .20, 0.):
+            raise ValueError("Loop correction settings only apply to inflora_residual.")
         if self.initial_stage_checkpoint is not None:
             raise ValueError("Start the run from its own checkpoint or the base model.")
         if (not math.isfinite(self.sd_amplitude_lr) or self.sd_amplitude_lr < 0
@@ -143,6 +157,9 @@ def configuration_recipe(config):
         del payload["spectral_gamma"]
     if config.spectral_route_lr == 0.:
         del payload["spectral_route_lr"]
+    if config.method != "inflora_residual":
+        for key in ("residual_rank", "residual_warmup", "residual_learning_rate"):
+            del payload[key]
     return payload
 
 
@@ -524,6 +541,12 @@ def run_locked(config: Config, rundir: Path):
                            "zero_rank_projections": ranks.count(0)}
             else:
                 bank.start_task(config.rank)
+            residual_options = {}
+            if method.adapter == "inflora_residual":
+                residual_options = dict(residual_calibration=calibration,
+                                        residual_calibration_batch=config.calibration_batch,
+                                        residual_rank=config.residual_rank, residual_warmup=config.residual_warmup,
+                                        residual_learning_rate=config.residual_learning_rate)
             details = train_stage(bank, train, device=config.device, depth=config.train_depth,
                                   seed=seed, micro_batch=config.micro_batch, effective_batch=config.effective_batch,
                                   epochs=config.epochs, learning_rate=config.learning_rate, strength=config.strength,
@@ -532,7 +555,8 @@ def run_locked(config: Config, rundir: Path):
                                   spectral_warmup=config.spectral_warmup, spectral_ramp=config.spectral_ramp,
                                   spectral_sigma_lr_scale=config.spectral_sigma_lr_scale,
                                   microbatch_tokens=config.microbatch_tokens, sd_amplitude_lr=config.sd_amplitude_lr,
-                                  spectral_gamma=config.spectral_gamma, spectral_route_lr=config.spectral_route_lr)
+                                  spectral_gamma=config.spectral_gamma, spectral_route_lr=config.spectral_route_lr,
+                                  **residual_options)
             bank.finish_task(spectral_gamma=config.spectral_gamma)
             details["task"] = task
             if method.uses_inflora:

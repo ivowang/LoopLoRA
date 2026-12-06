@@ -59,12 +59,18 @@ class InfLoRALinear(nn.Module):
         if enabled and self.output_factor is not None:
             raise RuntimeError("Commit the InfLoRA training update before folded evaluation.")
 
-    def forward(self, x):
+    def _committed_output(self, x):
         weight = self.base.weight if self.merged_weight is None else self.merged_weight
-        result = F.linear(x, weight, self.base.bias)
+        return F.linear(x, weight, self.base.bias)
+
+    def _active_output_factor(self):
+        return self.output_factor
+
+    def forward(self, x):
+        result = self._committed_output(x)
         if self.output_factor is not None:
             projected = F.linear(x, self.input_factor.to(x.dtype))
-            result = result + F.linear(projected, self.output_factor.to(x.dtype))
+            result = result + F.linear(projected, self._active_output_factor().to(x.dtype))
         return result
 
     def export(self):

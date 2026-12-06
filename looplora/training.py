@@ -12,6 +12,7 @@ from torch.nn import functional as F
 from looplora.adapters import AdaptedLinear, Basis
 from looplora.inflora import activation_covariances, input_basis, update_subspace
 from looplora.inflora_layer import InfLoRALinear
+from looplora.inflora_residual import ResidualInfLoRALinear, residual_directions
 from looplora.lora import LoRAAdapter
 from looplora.o_lora import OLoRAAdapter
 from looplora.sd_lora import SDLoRAAdapter
@@ -46,6 +47,8 @@ METHODS = {
                     recipe="released input-factor L1, lambda2=0, alpha=32, dropout=0.1"),
     "inflora": Method("static", "inflora", uses_inflora=True,
                      recipe="paper-form projected activation SVD with DualGPM"),
+    "inflora_residual": Method("static", "inflora_residual", uses_inflora=True,
+                               recipe="direct InfLoRA with gradient-selected, centered loop corrections"),
     "frozen": Method("static", "frozen"),
 }
 
@@ -142,13 +145,16 @@ class AdapterBank:
                 raise ValueError("InfLoRA uses individual Ouro Q/V projections.")
             if method.adapter == "inflora":
                 layer = InfLoRALinear(original)
+            elif method.adapter == "inflora_residual":
+                layer = ResidualInfLoRALinear(original, train_depth, self.current_step)
             else:
                 layer = AdaptedLinear(original, self.basis, self.current_step, target.slices,
                                       part_type=projections[method.adapter])
             setattr(target.parent, target.attribute, layer)
             self.layers[target.name] = layer
             if method.uses_inflora:
-                self.inflora_projections[target.name] = layer if method.adapter == "inflora" else layer.parts["all"]
+                self.inflora_projections[target.name] = (layer if isinstance(layer, InfLoRALinear)
+                                                         else layer.parts["all"])
 
     def current_step(self):
         return self.backend.step
@@ -168,7 +174,7 @@ class AdapterBank:
                 raise ValueError("InfLoRA requires current-task activations for every target projection.")
             for name, projection in self.inflora_projections.items():
                 directions = input_basis(covariances[name], projection.subspace, rank)
-                if adapter == "inflora":
+                if isinstance(projection, InfLoRALinear):
                     projection.start_task(directions)
                 else:
                     self.layers[name].start_task(rank, directions=directions)
@@ -212,9 +218,8 @@ class AdapterBank:
             layer.set_folded(enabled)
 
     def export(self):
-        if self.method.adapter == "inflora":
-            return {name: layer.export() for name, layer in self.layers.items()}
-        return {name: {key: part.export() for key, part in layer.parts.items()}
+        return {name: (layer.export() if isinstance(layer, InfLoRALinear)
+                       else {key: part.export() for key, part in layer.parts.items()})
                 for name, layer in self.layers.items()}
 
     def restore(self, state):
@@ -222,7 +227,7 @@ class AdapterBank:
             raise ValueError("Checkpoint contains a different target projection manifest.")
         self.set_folded(False)
         for name, layer in self.layers.items():
-            if self.method.adapter == "inflora":
+            if isinstance(layer, InfLoRALinear):
                 layer.restore(state[name])
                 continue
             if layer.parts.keys() != state[name].keys():
@@ -273,10 +278,50 @@ def microbatches(examples, batch_size, token_budget):
         start = end
 
 
+def _initialize_residual(bank, examples, *, device, depth, micro_batch, microbatch_tokens,
+                         auxiliary_depth_weight, rank):
+    layers = [layer for layer in bank.inflora_projections.values() if layer.active_rank]
+    model = bank.backend.model
+    modes = [(module, module.training) for module in model.modules()]
+    pad_id = bank.backend.tokenizer.pad_token_id
+    tokens = 0
+    try:
+        model.eval()
+        probes = [layer.start_probe() for layer in layers]
+        sums = [probe.new_zeros(probe.shape, dtype=torch.float64) for probe in probes]
+        with torch.enable_grad(), bank.backend.calibration_context():
+            for subset in microbatches(examples, micro_batch, microbatch_tokens):
+                batch = pack_examples(subset, pad_id, device)
+                with _autocast(bank, device):
+                    main, auxiliary = readout_losses(bank.backend, batch, depth, auxiliary_depth_weight)
+                    loss = main if auxiliary is None else main + auxiliary_depth_weight * auxiliary
+                gradients = torch.autograd.grad(loss, probes)
+                for summed, gradient in zip(sums, gradients, strict=True):
+                    summed.add_(gradient)
+                tokens += sum(len(example.target_ids) for example in subset)
+    finally:
+        for layer in layers:
+            layer.end_probe()
+        for module, training in modes:
+            module.training = training
+    if not tokens:
+        raise ValueError("Loop correction calibration requires labeled target tokens.")
+    parameters = []
+    for layer, summed in zip(layers, sums, strict=True):
+        if not torch.isfinite(summed).all():
+            raise FloatingPointError("Loop correction calibration produced nonfinite gradients.")
+        layer.start_residual(*residual_directions(summed.div_(tokens), rank))
+        if layer.residual_coefficients is not None:
+            parameters.append(layer.residual_coefficients)
+    return parameters, tokens
+
+
 def train_stage(bank, examples, *, device, depth, seed, micro_batch, effective_batch, epochs,
                 learning_rate, strength, stage, report=None, auxiliary_depth_weight=0.,
                 spectral_warmup=.10, spectral_ramp=.10, spectral_sigma_lr_scale=20., microbatch_tokens=0,
-                sd_amplitude_lr=0., spectral_gamma=1., spectral_route_lr=0.):
+                sd_amplitude_lr=0., spectral_gamma=1., spectral_route_lr=0.,
+                residual_calibration=None, residual_calibration_batch=1, residual_rank=2,
+                residual_warmup=.20, residual_learning_rate=0.):
     if not examples:
         raise ValueError("No viable training examples in this stage.")
     if micro_batch < 1 or effective_batch < micro_batch or epochs < 1:
@@ -292,6 +337,8 @@ def train_stage(bank, examples, *, device, depth, seed, micro_batch, effective_b
     profile = routing != "fixed"
     optimizer_groups = params
     schedule = None
+    residual = None
+    residual_parameters = []
     amplitudes = []
     routers = []
     if spectral_parts:
@@ -316,6 +363,14 @@ def train_stage(bank, examples, *, device, depth, seed, micro_batch, effective_b
     elif bank.method.adapter == "sd_lora":
         amplitudes = [branch.c for branch in bank.parts()[0].branches if branch.c.requires_grad]
         amplitude_lr = sd_amplitude_lr or learning_rate
+    elif bank.method.adapter == "inflora_residual":
+        total = epochs * math.ceil(len(examples) / effective_batch)
+        warmup = max(1, min(total - 1, round(total * residual_warmup)))
+        if total > 1 and (not residual_calibration or residual_calibration_batch < 1):
+            raise ValueError("Loop corrections require labeled calibration examples and a positive batch size.")
+        residual = {"warmup_updates": warmup, "updates": 0, "learning_rate": residual_learning_rate or learning_rate,
+                    "calibration_target_tokens": 0, "calibration_seconds": 0.,
+                    "projections": 0, "trainable_parameters": 0}
     if amplitudes:
         ids = {id(parameter) for parameter in (*amplitudes, *routers)}
         optimizer_groups = [
@@ -336,6 +391,18 @@ def train_stage(bank, examples, *, device, depth, seed, micro_batch, effective_b
     for epoch in range(1, epochs + 1):
         prior_loss, prior_auxiliary, prior_tokens = sum_loss, sum_auxiliary, tokens
         for group in batch_groups(examples, effective_batch, rng):
+            if residual is not None and updates == residual["warmup_updates"]:
+                started = time.monotonic()
+                residual_parameters, count = _initialize_residual(
+                    bank, residual_calibration, device=device, depth=depth, micro_batch=residual_calibration_batch,
+                    microbatch_tokens=microbatch_tokens, auxiliary_depth_weight=auxiliary_depth_weight,
+                    rank=residual_rank,
+                )
+                if residual_parameters:
+                    optimizer.add_param_group({"params": residual_parameters, "lr": residual["learning_rate"]})
+                residual.update(calibration_target_tokens=count, calibration_seconds=time.monotonic() - started,
+                                projections=len(residual_parameters),
+                                trainable_parameters=sum(p.numel() for p in residual_parameters))
             if schedule and updates == warm:
                 for part in spectral_parts:
                     part.begin_spectral()
@@ -364,6 +431,8 @@ def train_stage(bank, examples, *, device, depth, seed, micro_batch, effective_b
                     regularizer.backward()
                     losses[2] = regularizer.detach()
             grad_norm = torch.nn.utils.clip_grad_norm_(params, 1.0, error_if_nonfinite=True)
+            if residual_parameters:
+                torch.nn.utils.clip_grad_norm_(residual_parameters, 1.0, error_if_nonfinite=True)
             optimizer.step()
             if schedule and updates >= warm:
                 for part in spectral_parts:
@@ -376,7 +445,9 @@ def train_stage(bank, examples, *, device, depth, seed, micro_batch, effective_b
             tokens += n_tgt
             updates += 1
             boundary = schedule and updates in {warm, warm + 1, warm + ramp + 1}
-            if report and (boundary or updates == 1 or updates % 10 == 0):
+            residual_boundary = residual is not None and updates in {residual["warmup_updates"],
+                                                                      residual["warmup_updates"] + 1}
+            if report and (boundary or residual_boundary or updates == 1 or updates % 10 == 0):
                 row = {"update": updates, "target_tokens": tokens, "loss": sum_loss / tokens,
                        "batch_loss": main_value / n_tgt, "regularizer": regularizer_value,
                        "grad_norm": float(grad_norm), "epoch": epoch, "seconds": round(time.monotonic() - start, 2)}
@@ -390,6 +461,8 @@ def train_stage(bank, examples, *, device, depth, seed, micro_batch, effective_b
                     if updates > warm + ramp and boundary:
                         gradients = torch.stack([part.band_gradient_norms() for part in spectral_parts])
                         row["band_grad_norms"] = gradients.norm(dim=0).tolist()
+                if residual is not None:
+                    row["residual_phase"] = "corrected" if residual_parameters else "shared"
                 report(row)
         epoch_values = {"epoch": epoch, "target_tokens": tokens - prior_tokens,
                         "loss": (sum_loss - prior_loss) / (tokens - prior_tokens)}
@@ -406,6 +479,14 @@ def train_stage(bank, examples, *, device, depth, seed, micro_batch, effective_b
         per_projection = torch.stack([torch.as_tensor(part.phase_norms(), device=device) for part in spectral_parts])
         schedule["phase_norms"] = per_projection.norm(dim=0).tolist()
         result["spectral"] = schedule
+    if residual is not None:
+        if residual_parameters:
+            residual["updates"] = updates - residual["warmup_updates"]
+            centered = [layer.centered_coefficients().detach() for layer in bank.inflora_projections.values()
+                        if layer.residual_coefficients is not None]
+            residual["coefficient_norms"] = torch.cat(centered, dim=1).norm(dim=1).tolist()
+        result["residual"] = residual
+        result["trainable_parameters"] += residual["trainable_parameters"]
     if bank.method.adapter == "sd_lora":
         result["sd_lora"] = {"amplitude_learning_rate": amplitude_lr,
                              "amplitudes": [float(branch.c.detach()) for branch in bank.parts()[0].branches]}

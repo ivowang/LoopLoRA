@@ -32,6 +32,8 @@
 
 可学习谱路由在共享谱方向上逐轮学习权重，并与全共享和逐轮整体增益做八任务对照。逐分量组在两条顺序的最终得分均高于全共享，整体增益取得接近的表现。 [方法](docs/learned-spectral-routing.md) · [完整结果](docs/results/trace-learned-routing-seed11.md) · [实验配方和归档](experiments/trace-learned-routing-seed11/README.md)
 
+带逐轮残差的 InfLoRA 直接优化共享输出因子，并从各轮梯度差选择少量修正方向。 [方法与配置](docs/inflora-residual.md)
+
 ## 复现
 
 配齐 Python 环境后，可直接在 CPU 上核对两条顺序的归档结果和 160 份阶段评测日志。
