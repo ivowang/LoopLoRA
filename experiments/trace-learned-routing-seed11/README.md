@@ -55,3 +55,9 @@ done
 routing_out=/data0/ziyi/looplora/trace-learned-routing-seed11-20261206
 python "$bundle/report.py" "$routing_out" --output "$routing_out/report"
 ~~~
+
+## 结果与归档
+
+训练与评测源码提交为 `3b690a6`。六条轨迹各完成八项任务，两种读出共核验 390 个已训练得分单元。每条顺序的三组训练和评测记录位于 [顺序 1](reference/order1/) 与 [顺序 2](reference/order2/)。48 个阶段的检查点仍存放在数据盘，路径、SHA-256、有效秩和方向统计记录在 [归档索引](artifacts.json)。
+
+使用归档数据重算汇总时，将报告命令的输入路径换为 `"$bundle/reference"`。 [结果正文](../../docs/results/trace-learned-routing-seed11.md) · [配对报告](report/summary.md) · [同范数诊断](report/norm-matched-probe.json) · [调度日志](logs/scheduler/formal.log)

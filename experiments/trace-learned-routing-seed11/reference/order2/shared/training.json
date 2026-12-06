@@ -1,0 +1,810 @@
+{
+  "done": 8,
+  "meta": {
+    "config": {
+      "activation_checkpointing": true,
+      "auxiliary_depth_weight": 0.2,
+      "cache_dir": "/root/.cache/looplora/hf/hub",
+      "calibration_batch": 4,
+      "calibration_cap": 128,
+      "continuation": "zero",
+      "deferred_evaluation": true,
+      "depths": [
+        2,
+        4
+      ],
+      "device": "cuda",
+      "dtype": "bfloat16",
+      "effective_batch": 16,
+      "epochs": 5,
+      "eval_batch": 64,
+      "eval_cache_gib": 12.0,
+      "eval_cap": 0,
+      "eval_seed": 3417,
+      "eval_split": "test",
+      "frozen_reference": "/root/LoopLoRA/experiments/trace-order1-seed11/frozen-reference.json",
+      "half_life": 2.0,
+      "keep_stages": false,
+      "learning_rate": 0.0005,
+      "manifest": "/root/.cache/looplora/data/trace-seed11/manifest.json",
+      "max_length": 2048,
+      "max_new_tokens": 0,
+      "method": "spectral_inflora_shared",
+      "micro_batch": 16,
+      "microbatch_tokens": 8192,
+      "model": "ouro",
+      "order": "order2",
+      "panel_all_stages": true,
+      "panel_cap": 256,
+      "primary_depths": [
+        4
+      ],
+      "probe_width": 8,
+      "rank": 8,
+      "run_dir": "/data0/ziyi/looplora/trace-learned-routing-seed11-20261206/order2/shared",
+      "seed": 11,
+      "spectral_ramp": 0.0,
+      "spectral_sigma_lr_scale": 2.5,
+      "strength": 0.0,
+      "survival": 0.5,
+      "toy_checkpoint": null,
+      "train_cap": 1000,
+      "train_depth": 4
+    },
+    "cuda_visible_devices": "0",
+    "evaluation": {
+      "depths": [
+        2,
+        4
+      ],
+      "dtype": "bfloat16",
+      "eval_batch": 64,
+      "eval_cache_gib": 12.0,
+      "eval_cap": 0,
+      "eval_seed": 3417,
+      "eval_split": "test",
+      "manifest_sha256": "dc7b6f9002898510a68ff990957d3cc79d914a3667448c23b205813102be0531",
+      "max_length": 2048,
+      "max_new_tokens": 0,
+      "model": "ouro",
+      "model_revision": [
+        "ByteDance/Ouro-1.4B",
+        "574fa66cb8bf5abdc979642d01cf2b79b16bfab1"
+      ],
+      "panel_cap": 256,
+      "primary_depths": [
+        4
+      ]
+    },
+    "git": "3b690a68ec4bb21a64ac1b64fabfe92730df4894",
+    "method_recipe": "uniform depth profiles in the fixed InfLoRA input subspace",
+    "order": [
+      "NumGLUE-cm",
+      "NumGLUE-ds",
+      "FOMC",
+      "20Minuten",
+      "C-STANCE",
+      "Py150",
+      "MeetingBank",
+      "ScienceQA"
+    ],
+    "source_sha256": "5bf5da1a91aa93fa4daee8571c18a64893a7744e1d92ca4d7adf3172d420ddc7",
+    "torch": "2.10.0+cu128",
+    "train_model_revision": [
+      "ByteDance/Ouro-1.4B",
+      "574fa66cb8bf5abdc979642d01cf2b79b16bfab1"
+    ]
+  },
+  "scores": {
+    "0": {
+      "2": {
+        "20Minuten": {
+          "count": 200,
+          "ids_sha256": "44f720ee8659b1f0232cb95c3f59d4927b1a35711877a40611ae065b8a727272",
+          "score": 0.37048721177509253,
+          "seconds": 70.09011152386665
+        },
+        "C-STANCE": {
+          "count": 256,
+          "ids_sha256": "3ed9ee60db8bcee12dac8314a101f4eb60e44458a133be2bee2418ffd6450942",
+          "score": 0.0,
+          "seconds": 8.762495625764132
+        },
+        "FOMC": {
+          "count": 256,
+          "ids_sha256": "c98546ad65eb6d93707bcb6fe5c03f84ecefbdf1094133ecb4dfb0f320a18249",
+          "score": 0.0,
+          "seconds": 4.543392635881901
+        },
+        "MeetingBank": {
+          "count": 256,
+          "ids_sha256": "6c09e3819ee423524b568180694e6b8dc79157f24f204d4a6db745814464f891",
+          "score": 0.18216828516952624,
+          "seconds": 194.57046346366405
+        },
+        "NumGLUE-cm": {
+          "count": 81,
+          "ids_sha256": "510c979b1b6af7a17b68f038833b5e3d955658ff0ce41e58149c57fadf07682e",
+          "score": 0.0,
+          "seconds": 2.574361376464367
+        },
+        "NumGLUE-ds": {
+          "count": 256,
+          "ids_sha256": "d43d587bcbfffdc1dd494c0fe60d41f0b9be89fe52abc36e49f3c1ff9422d6ed",
+          "score": 0.0,
+          "seconds": 5.1692425310611725
+        },
+        "Py150": {
+          "count": 256,
+          "ids_sha256": "548e6fc2f97b5cb1e00b6aa99d24de363c344149df4ba8e15345d6c0b1a0380c",
+          "score": 0.1933203125,
+          "seconds": 45.470713935792446
+        },
+        "ScienceQA": {
+          "count": 256,
+          "ids_sha256": "8930cce74d70ed21dc87bfc4811e2cd7cbc19714f4bf35197716dff1caa6cf47",
+          "score": 0.0,
+          "seconds": 3.573476020246744
+        }
+      },
+      "4": {
+        "20Minuten": {
+          "count": 200,
+          "ids_sha256": "44f720ee8659b1f0232cb95c3f59d4927b1a35711877a40611ae065b8a727272",
+          "score": 0.3795629306306774,
+          "seconds": 256.1479056067765
+        },
+        "C-STANCE": {
+          "count": 2000,
+          "ids_sha256": "4da5e9efa5444d66fc0f7c2177037da4b845163578c04a68971565da6f7098e9",
+          "panel": {
+            "count": 256,
+            "ids_sha256": "3ed9ee60db8bcee12dac8314a101f4eb60e44458a133be2bee2418ffd6450942",
+            "score": 0.0
+          },
+          "score": 0.0,
+          "seconds": 96.54016127064824
+        },
+        "FOMC": {
+          "count": 496,
+          "ids_sha256": "040a620fcd9f086481128722486aa8535b662d87c73f97013a47db08952cd4a0",
+          "panel": {
+            "count": 256,
+            "ids_sha256": "c98546ad65eb6d93707bcb6fe5c03f84ecefbdf1094133ecb4dfb0f320a18249",
+            "score": 0.0
+          },
+          "score": 0.0,
+          "seconds": 12.648639664053917
+        },
+        "MeetingBank": {
+          "count": 692,
+          "ids_sha256": "332893080424d4ec0464ba8a75a476a0e6a207eb8742f772e10b45d86dc3f88e",
+          "panel": {
+            "count": 256,
+            "ids_sha256": "6c09e3819ee423524b568180694e6b8dc79157f24f204d4a6db745814464f891",
+            "score": 0.18971742175309447
+          },
+          "score": 0.19210831541645249,
+          "seconds": 1251.9573377594352
+        },
+        "NumGLUE-cm": {
+          "count": 81,
+          "ids_sha256": "510c979b1b6af7a17b68f038833b5e3d955658ff0ce41e58149c57fadf07682e",
+          "score": 0.0,
+          "seconds": 4.833386290818453
+        },
+        "NumGLUE-ds": {
+          "count": 325,
+          "ids_sha256": "9eab63c7d5e0faeec84b11e0d37206637b8b26961353e671057bb0df30e08146",
+          "panel": {
+            "count": 256,
+            "ids_sha256": "d43d587bcbfffdc1dd494c0fe60d41f0b9be89fe52abc36e49f3c1ff9422d6ed",
+            "score": 0.0
+          },
+          "score": 0.0,
+          "seconds": 15.018799182027578
+        },
+        "Py150": {
+          "count": 2000,
+          "ids_sha256": "a7e8a58906dd39dd3c78f9380c9f0b601258ebb3c25c482e6497870aa22a6789",
+          "panel": {
+            "count": 256,
+            "ids_sha256": "548e6fc2f97b5cb1e00b6aa99d24de363c344149df4ba8e15345d6c0b1a0380c",
+            "score": 0.2177734375
+          },
+          "score": 0.219315,
+          "seconds": 651.4718687012792
+        },
+        "ScienceQA": {
+          "count": 2000,
+          "ids_sha256": "2a6f278c1a52025057981b928bb3fa005dfbfa9ebe95e7e308b1de3a00b3de11",
+          "panel": {
+            "count": 256,
+            "ids_sha256": "8930cce74d70ed21dc87bfc4811e2cd7cbc19714f4bf35197716dff1caa6cf47",
+            "score": 0.0
+          },
+          "score": 0.0,
+          "seconds": 49.93294306099415
+        }
+      }
+    }
+  },
+  "steps": {
+    "1": {
+      "adapter_state_tensor_bytes": 689210880,
+      "auxiliary_loss": 1.1010724233623672,
+      "clip_fraction": 0.18,
+      "epochs": [
+        {
+          "auxiliary_loss": 1.8419772671467944,
+          "epoch": 1,
+          "loss": 1.4502831234758715,
+          "target_tokens": 523
+        },
+        {
+          "auxiliary_loss": 1.0352722007503472,
+          "epoch": 2,
+          "loss": 0.7574291521003096,
+          "target_tokens": 523
+        },
+        {
+          "auxiliary_loss": 0.9465603564027163,
+          "epoch": 3,
+          "loss": 0.655721051743108,
+          "target_tokens": 523
+        },
+        {
+          "auxiliary_loss": 0.8731724445496188,
+          "epoch": 4,
+          "loss": 0.5635686258057108,
+          "target_tokens": 523
+        },
+        {
+          "auxiliary_loss": 0.8083798479623594,
+          "epoch": 5,
+          "loss": 0.4841208576472266,
+          "target_tokens": 523
+        }
+      ],
+      "inflora": {
+        "initialize_seconds": 8.256939854472876,
+        "initialize_tokens": 28064,
+        "max_available_rank": 1506,
+        "max_rank": 8,
+        "memory_seconds": 7.192645136266947,
+        "memory_tokens": 28064,
+        "min_available_rank": 1019,
+        "min_rank": 8,
+        "threshold": 0.95,
+        "zero_rank_projections": 0
+      },
+      "loss": 0.7822245621544454,
+      "mean_weighted_regularizer": 0.0,
+      "padded_tokens": 45200,
+      "peak_bytes": 5377274368,
+      "seconds": 49.22617197781801,
+      "spectral": {
+        "phase_norms": [
+          1.3393027782440186,
+          1.3393027782440186,
+          1.3393027782440186,
+          1.3393027782440186
+        ],
+        "profile_updates": 45,
+        "ramp_updates": 0,
+        "route_learning_rate": 0.0,
+        "routing": "shared",
+        "sigma_learning_rate": 0.00125,
+        "warmup_updates": 5
+      },
+      "task": "NumGLUE-cm",
+      "tokens": 2615,
+      "trainable_parameters": 789888,
+      "updates": 50
+    },
+    "2": {
+      "adapter_state_tensor_bytes": 760155136,
+      "auxiliary_loss": 0.9598092678894279,
+      "clip_fraction": 0.125,
+      "epochs": [
+        {
+          "auxiliary_loss": 1.1288494047939137,
+          "epoch": 1,
+          "loss": 1.0371844319887058,
+          "target_tokens": 2976
+        },
+        {
+          "auxiliary_loss": 0.9788474035198971,
+          "epoch": 2,
+          "loss": 0.8575901454014163,
+          "target_tokens": 2976
+        },
+        {
+          "auxiliary_loss": 0.9364998443953453,
+          "epoch": 3,
+          "loss": 0.8020209717333958,
+          "target_tokens": 2976
+        },
+        {
+          "auxiliary_loss": 0.8982406420412884,
+          "epoch": 4,
+          "loss": 0.7479790387454853,
+          "target_tokens": 2976
+        },
+        {
+          "auxiliary_loss": 0.8566090446966951,
+          "epoch": 5,
+          "loss": 0.7027337787051996,
+          "target_tokens": 2976
+        }
+      ],
+      "inflora": {
+        "initialize_seconds": 9.02259237319231,
+        "initialize_tokens": 21396,
+        "max_available_rank": 1460,
+        "max_rank": 8,
+        "memory_seconds": 7.729080945253372,
+        "memory_tokens": 21396,
+        "min_available_rank": 885,
+        "min_rank": 8,
+        "threshold": 0.9562499999999999,
+        "zero_rank_projections": 0
+      },
+      "loss": 0.8295016733148406,
+      "mean_weighted_regularizer": 0.0,
+      "padded_tokens": 192268,
+      "peak_bytes": 5496607232,
+      "seconds": 272.96733110398054,
+      "spectral": {
+        "phase_norms": [
+          3.238922357559204,
+          3.238922357559204,
+          3.238922357559204,
+          3.238922357559204
+        ],
+        "profile_updates": 252,
+        "ramp_updates": 0,
+        "route_learning_rate": 0.0,
+        "routing": "shared",
+        "sigma_learning_rate": 0.00125,
+        "warmup_updates": 28
+      },
+      "task": "NumGLUE-ds",
+      "tokens": 14880,
+      "trainable_parameters": 789888,
+      "updates": 280
+    },
+    "3": {
+      "adapter_state_tensor_bytes": 612766208,
+      "auxiliary_loss": 0.3784070948123932,
+      "clip_fraction": 0.12698412698412698,
+      "epochs": [
+        {
+          "auxiliary_loss": 0.541510047197342,
+          "epoch": 1,
+          "loss": 0.43917224478721617,
+          "target_tokens": 2000
+        },
+        {
+          "auxiliary_loss": 0.3817543020248413,
+          "epoch": 2,
+          "loss": 0.3204662500619888,
+          "target_tokens": 2000
+        },
+        {
+          "auxiliary_loss": 0.3417755126953125,
+          "epoch": 3,
+          "loss": 0.2816135802268982,
+          "target_tokens": 2000
+        },
+        {
+          "auxiliary_loss": 0.32040867722034455,
+          "epoch": 4,
+          "loss": 0.2477085301876068,
+          "target_tokens": 2000
+        },
+        {
+          "auxiliary_loss": 0.3065869349241257,
+          "epoch": 5,
+          "loss": 0.21283706903457641,
+          "target_tokens": 2000
+        }
+      ],
+      "inflora": {
+        "initialize_seconds": 6.980274099856615,
+        "initialize_tokens": 41564,
+        "max_available_rank": 1307,
+        "max_rank": 8,
+        "memory_seconds": 7.767549101263285,
+        "memory_tokens": 41564,
+        "min_available_rank": 651,
+        "min_rank": 8,
+        "threshold": 0.9624999999999999,
+        "zero_rank_projections": 0
+      },
+      "loss": 0.3003595348596573,
+      "mean_weighted_regularizer": 0.0,
+      "padded_tokens": 430904,
+      "peak_bytes": 5770703360,
+      "seconds": 315.58579748123884,
+      "spectral": {
+        "phase_norms": [
+          3.2545855045318604,
+          3.2545855045318604,
+          3.2545855045318604,
+          3.2545855045318604
+        ],
+        "profile_updates": 283,
+        "ramp_updates": 0,
+        "route_learning_rate": 0.0,
+        "routing": "shared",
+        "sigma_learning_rate": 0.00125,
+        "warmup_updates": 32
+      },
+      "task": "FOMC",
+      "tokens": 10000,
+      "trainable_parameters": 789888,
+      "updates": 315
+    },
+    "4": {
+      "adapter_state_tensor_bytes": 370382848,
+      "auxiliary_loss": 1.8392473807955316,
+      "clip_fraction": 0.10476190476190476,
+      "epochs": [
+        {
+          "auxiliary_loss": 2.082695062892089,
+          "epoch": 1,
+          "loss": 1.5820782826456041,
+          "target_tokens": 102974
+        },
+        {
+          "auxiliary_loss": 1.8103947298741672,
+          "epoch": 2,
+          "loss": 1.4880887308894417,
+          "target_tokens": 102974
+        },
+        {
+          "auxiliary_loss": 1.7827722289121526,
+          "epoch": 3,
+          "loss": 1.4607582887276158,
+          "target_tokens": 102974
+        },
+        {
+          "auxiliary_loss": 1.7668946609380007,
+          "epoch": 4,
+          "loss": 1.4389031945317357,
+          "target_tokens": 102974
+        },
+        {
+          "auxiliary_loss": 1.7534802213612477,
+          "epoch": 5,
+          "loss": 1.420226517329693,
+          "target_tokens": 102974
+        }
+      ],
+      "inflora": {
+        "initialize_seconds": 32.0902948230505,
+        "initialize_tokens": 509428,
+        "max_available_rank": 971,
+        "max_rank": 8,
+        "memory_seconds": 32.02207363396883,
+        "memory_tokens": 509428,
+        "min_available_rank": 329,
+        "min_rank": 8,
+        "threshold": 0.96875,
+        "zero_rank_projections": 0
+      },
+      "loss": 1.4780110028248181,
+      "mean_weighted_regularizer": 0.0,
+      "padded_tokens": 5082298,
+      "peak_bytes": 8118993920,
+      "seconds": 1990.1191837191582,
+      "spectral": {
+        "phase_norms": [
+          4.844643592834473,
+          4.844643592834473,
+          4.844643592834473,
+          4.844643592834473
+        ],
+        "profile_updates": 283,
+        "ramp_updates": 0,
+        "route_learning_rate": 0.0,
+        "routing": "shared",
+        "sigma_learning_rate": 0.00125,
+        "warmup_updates": 32
+      },
+      "task": "20Minuten",
+      "tokens": 514870,
+      "trainable_parameters": 789888,
+      "updates": 315
+    },
+    "5": {
+      "adapter_state_tensor_bytes": 285908480,
+      "auxiliary_loss": 0.446755815243721,
+      "clip_fraction": 0.12698412698412698,
+      "epochs": [
+        {
+          "auxiliary_loss": 0.523400447845459,
+          "epoch": 1,
+          "loss": 0.45812724232673646,
+          "target_tokens": 2000
+        },
+        {
+          "auxiliary_loss": 0.4689535808563232,
+          "epoch": 2,
+          "loss": 0.35724563360214234,
+          "target_tokens": 2000
+        },
+        {
+          "auxiliary_loss": 0.438036815404892,
+          "epoch": 3,
+          "loss": 0.3078545317649841,
+          "target_tokens": 2000
+        },
+        {
+          "auxiliary_loss": 0.41045174527168277,
+          "epoch": 4,
+          "loss": 0.27289608895778655,
+          "target_tokens": 2000
+        },
+        {
+          "auxiliary_loss": 0.3929364868402481,
+          "epoch": 5,
+          "loss": 0.2346593967080116,
+          "target_tokens": 2000
+        }
+      ],
+      "inflora": {
+        "initialize_seconds": 8.722913317382336,
+        "initialize_tokens": 136840,
+        "max_available_rank": 836,
+        "max_rank": 8,
+        "memory_seconds": 8.64969041198492,
+        "memory_tokens": 136840,
+        "min_available_rank": 229,
+        "min_rank": 8,
+        "threshold": 0.975,
+        "zero_rank_projections": 0
+      },
+      "loss": 0.3261565786719322,
+      "mean_weighted_regularizer": 0.0,
+      "padded_tokens": 1402464,
+      "peak_bytes": 7527568896,
+      "seconds": 513.6091016307473,
+      "spectral": {
+        "phase_norms": [
+          3.352477550506592,
+          3.352477550506592,
+          3.352477550506592,
+          3.352477550506592
+        ],
+        "profile_updates": 283,
+        "ramp_updates": 0,
+        "route_learning_rate": 0.0,
+        "routing": "shared",
+        "sigma_learning_rate": 0.00125,
+        "warmup_updates": 32
+      },
+      "task": "C-STANCE",
+      "tokens": 10000,
+      "trainable_parameters": 789888,
+      "updates": 315
+    },
+    "6": {
+      "adapter_state_tensor_bytes": 229483520,
+      "auxiliary_loss": 0.8991605207499137,
+      "clip_fraction": 0.10793650793650794,
+      "epochs": [
+        {
+          "auxiliary_loss": 1.1689770096475471,
+          "epoch": 1,
+          "loss": 0.9486536374092778,
+          "target_tokens": 14126
+        },
+        {
+          "auxiliary_loss": 0.902258155603475,
+          "epoch": 2,
+          "loss": 0.7429445437663982,
+          "target_tokens": 14126
+        },
+        {
+          "auxiliary_loss": 0.8446909934050231,
+          "epoch": 3,
+          "loss": 0.6952424571245094,
+          "target_tokens": 14126
+        },
+        {
+          "auxiliary_loss": 0.8072643633792105,
+          "epoch": 4,
+          "loss": 0.6541931703781653,
+          "target_tokens": 14126
+        },
+        {
+          "auxiliary_loss": 0.7726120817143131,
+          "epoch": 5,
+          "loss": 0.6188958457116109,
+          "target_tokens": 14126
+        }
+      ],
+      "inflora": {
+        "initialize_seconds": 23.47314888611436,
+        "initialize_tokens": 277148,
+        "max_available_rank": 763,
+        "max_rank": 8,
+        "memory_seconds": 23.528304155915976,
+        "memory_tokens": 277148,
+        "min_available_rank": 173,
+        "min_rank": 8,
+        "threshold": 0.98125,
+        "zero_rank_projections": 0
+      },
+      "loss": 0.7319859308779924,
+      "mean_weighted_regularizer": 0.0,
+      "padded_tokens": 3158050,
+      "peak_bytes": 7788208128,
+      "seconds": 1225.170797880739,
+      "spectral": {
+        "phase_norms": [
+          4.589097499847412,
+          4.589097499847412,
+          4.589097499847412,
+          4.589097499847412
+        ],
+        "profile_updates": 283,
+        "ramp_updates": 0,
+        "route_learning_rate": 0.0,
+        "routing": "shared",
+        "sigma_learning_rate": 0.00125,
+        "warmup_updates": 32
+      },
+      "task": "Py150",
+      "tokens": 70630,
+      "trainable_parameters": 789888,
+      "updates": 315
+    },
+    "7": {
+      "adapter_state_tensor_bytes": 159263232,
+      "auxiliary_loss": 1.5872354104745985,
+      "clip_fraction": 0.0031746031746031746,
+      "epochs": [
+        {
+          "auxiliary_loss": 1.7654175656357918,
+          "epoch": 1,
+          "loss": 1.6051546830732717,
+          "target_tokens": 99758
+        },
+        {
+          "auxiliary_loss": 1.612870971236721,
+          "epoch": 2,
+          "loss": 1.4618496720559848,
+          "target_tokens": 99758
+        },
+        {
+          "auxiliary_loss": 1.5570252716652424,
+          "epoch": 3,
+          "loss": 1.3935255728531013,
+          "target_tokens": 99758
+        },
+        {
+          "auxiliary_loss": 1.518013843746006,
+          "epoch": 4,
+          "loss": 1.3411348725634786,
+          "target_tokens": 99758
+        },
+        {
+          "auxiliary_loss": 1.4828494000892316,
+          "epoch": 5,
+          "loss": 1.3028294127305657,
+          "target_tokens": 99758
+        }
+      ],
+      "inflora": {
+        "initialize_seconds": 42.145438365638256,
+        "initialize_tokens": 659180,
+        "max_available_rank": 494,
+        "max_rank": 8,
+        "memory_seconds": 42.119556080549955,
+        "memory_tokens": 659180,
+        "min_available_rank": 100,
+        "min_rank": 8,
+        "threshold": 0.9875,
+        "zero_rank_projections": 0
+      },
+      "loss": 1.4208988426552804,
+      "mean_weighted_regularizer": 0.0,
+      "padded_tokens": 6532988,
+      "peak_bytes": 8132647936,
+      "seconds": 2328.550963010639,
+      "spectral": {
+        "phase_norms": [
+          7.024517059326172,
+          7.024517059326172,
+          7.024517059326172,
+          7.024517059326172
+        ],
+        "profile_updates": 283,
+        "ramp_updates": 0,
+        "route_learning_rate": 0.0,
+        "routing": "shared",
+        "sigma_learning_rate": 0.00125,
+        "warmup_updates": 32
+      },
+      "task": "MeetingBank",
+      "tokens": 498790,
+      "trainable_parameters": 789888,
+      "updates": 315
+    },
+    "8": {
+      "adapter_state_tensor_bytes": 104968192,
+      "auxiliary_loss": 1.226913755208267,
+      "clip_fraction": 0.0,
+      "epochs": [
+        {
+          "auxiliary_loss": 1.343260706945429,
+          "epoch": 1,
+          "loss": 1.191720774209653,
+          "target_tokens": 215474
+        },
+        {
+          "auxiliary_loss": 1.2379861341961682,
+          "epoch": 2,
+          "loss": 1.075730242132969,
+          "target_tokens": 215474
+        },
+        {
+          "auxiliary_loss": 1.2070798180357063,
+          "epoch": 3,
+          "loss": 1.02845086984737,
+          "target_tokens": 215474
+        },
+        {
+          "auxiliary_loss": 1.1838085601893602,
+          "epoch": 4,
+          "loss": 0.9864070797477306,
+          "target_tokens": 215474
+        },
+        {
+          "auxiliary_loss": 1.1624335566746706,
+          "epoch": 5,
+          "loss": 0.9405164602225791,
+          "target_tokens": 215474
+        }
+      ],
+      "inflora": {
+        "initialize_seconds": 10.921758972108364,
+        "initialize_tokens": 160780,
+        "max_available_rank": 262,
+        "max_rank": 8,
+        "memory_seconds": 10.92151153087616,
+        "memory_tokens": 160780,
+        "min_available_rank": 47,
+        "min_rank": 8,
+        "threshold": 0.99375,
+        "zero_rank_projections": 0
+      },
+      "loss": 1.0445650852320603,
+      "mean_weighted_regularizer": 0.0,
+      "padded_tokens": 1592919,
+      "peak_bytes": 11575539200,
+      "seconds": 596.9792956449091,
+      "spectral": {
+        "phase_norms": [
+          8.022186279296875,
+          8.022186279296875,
+          8.022186279296875,
+          8.022186279296875
+        ],
+        "profile_updates": 283,
+        "ramp_updates": 0,
+        "route_learning_rate": 0.0,
+        "routing": "shared",
+        "sigma_learning_rate": 0.00125,
+        "warmup_updates": 32
+      },
+      "task": "ScienceQA",
+      "tokens": 1077370,
+      "trainable_parameters": 789888,
+      "updates": 315
+    }
+  }
+}
