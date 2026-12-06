@@ -125,6 +125,19 @@ def readout_losses(backend, batch, depth, auxiliary_depth_weight):
     return F.cross_entropy(logits.float(), gold, reduction="sum"), None
 
 
+def make_adapter(original, method, basis, current_step, slices=()):
+    if method.uses_inflora and slices:
+        raise ValueError("InfLoRA uses individual Ouro Q/V projections.")
+    if method.adapter == "inflora":
+        return InfLoRALinear(original)
+    if method.adapter == "inflora_residual":
+        return ResidualInfLoRALinear(original, basis.train_depth, current_step)
+    projections = {"spectral": partial(SpectralAdapter, routing=method.spectral_routing),
+                   "lora": LoRAAdapter, "o_lora": OLoRAAdapter,
+                   "sd_lora": SDLoRAAdapter, "frozen": SDLoRAAdapter}
+    return AdaptedLinear(original, basis, current_step, slices, part_type=projections[method.adapter])
+
+
 class AdapterBank:
     def __init__(self, backend, method: Method, train_depth: int, half_life: float,
                  continuation="last", survival=0.5):
@@ -136,20 +149,9 @@ class AdapterBank:
                            "zero" if method.adapter == "spectral" else continuation)
         self.layers = {}
         self.inflora_projections = {}
-        projections = {"spectral": partial(SpectralAdapter, routing=method.spectral_routing),
-                       "lora": LoRAAdapter, "o_lora": OLoRAAdapter,
-                       "sd_lora": SDLoRAAdapter, "frozen": SDLoRAAdapter}
         for target in list(backend.targets()):
             original = getattr(target.parent, target.attribute)
-            if method.uses_inflora and target.slices:
-                raise ValueError("InfLoRA uses individual Ouro Q/V projections.")
-            if method.adapter == "inflora":
-                layer = InfLoRALinear(original)
-            elif method.adapter == "inflora_residual":
-                layer = ResidualInfLoRALinear(original, train_depth, self.current_step)
-            else:
-                layer = AdaptedLinear(original, self.basis, self.current_step, target.slices,
-                                      part_type=projections[method.adapter])
+            layer = make_adapter(original, method, self.basis, self.current_step, target.slices)
             setattr(target.parent, target.attribute, layer)
             self.layers[target.name] = layer
             if method.uses_inflora:

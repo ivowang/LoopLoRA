@@ -14,18 +14,19 @@ import torch
 from looplora.backends import load_backend, ouro_snapshot
 from looplora.metrics import summarize_run
 from looplora.run import (
-    Config, configuration_settings, dataset_hash, eval_plan, evaluate, evaluation_records, event,
-    panel_indices, read_frozen_reference, signature_for_evaluation, source_hash, verify_split_hash, write_json,
+    Config, EVALUATOR_SETTINGS, configuration_settings, dataset_hash, eval_plan, evaluate, evaluate_scores,
+    evaluation_records, event, panel_indices, read_frozen_reference, signature_for_evaluation, source_hash,
+    verify_split_hash, write_json,
 )
 from looplora.training import AdapterBank, METHODS
 
 
-RELOCATABLE_PATHS = ("manifest", "run_dir", "cache_dir", "frozen_reference")
+REPLAY_OVERRIDES = ("manifest", "run_dir", "cache_dir", "frozen_reference", *EVALUATOR_SETTINGS)
 
 
 def matching_settings(left, right):
-    return ({key: value for key, value in left.items() if key not in RELOCATABLE_PATHS}
-            == {key: value for key, value in right.items() if key not in RELOCATABLE_PATHS})
+    return ({key: value for key, value in left.items() if key not in REPLAY_OVERRIDES}
+            == {key: value for key, value in right.items() if key not in REPLAY_OVERRIDES})
 
 
 def _read_json(path):
@@ -78,6 +79,8 @@ def _evaluator_identity(config):
     packages = ["torch", "rouge", "sacrebleu"]
     if config.model != "toy":
         packages.extend(["transformers", "tokenizers", "huggingface-hub", "safetensors"])
+    if config.eval_backend == "vllm":
+        packages.extend(["vllm", "flashinfer-python", "triton"])
     identity = {"source_sha256": source_hash(), "torch_version": str(torch.__version__),
                 "torch_cuda": torch.version.cuda, "torch_revision": torch.version.git_version,
                 "packages": {name: _distribution_identity(name) for name in packages},
@@ -85,6 +88,12 @@ def _evaluator_identity(config):
     if config.model == "ouro":
         weights = ouro_snapshot(config.cache_dir) / "model.safetensors"
         identity["hf_snapshot_weights_sha256"] = dataset_hash(weights)
+    if config.eval_backend == "vllm":
+        from looplora.vllm_backend import VLLM_WORKER_ENV
+
+        identity["backend"] = config.eval_backend
+        identity["engine"] = {key: getattr(config, key) for key in EVALUATOR_SETTINGS if key != "eval_backend"}
+        identity["worker_environment"] = VLLM_WORKER_ENV.copy()
     return identity
 
 
@@ -213,7 +222,7 @@ def evaluate_depth(config: Config, depth: int, *, first_stage: int = 1,
     if not 1 <= first_stage <= last_stage <= len(run.order):
         raise ValueError(f"Expected an inclusive stage range between 1 and {len(run.order)}.")
     run.root.mkdir(parents=True, exist_ok=True)
-    bank = None
+    bank = vllm = None
     for stage in range(first_stage, last_stage + 1):
         journal = run.journal(stage, depth)
         with journal.with_suffix(".lock").open("a") as lock:
@@ -232,19 +241,44 @@ def evaluate_depth(config: Config, depth: int, *, first_stage: int = 1,
             run.check_protocol(checkpoint, checkpoint_path, checkpoint=True)
             if checkpoint.get("done") != stage or "bank" not in checkpoint:
                 raise ValueError(f"Expected a complete stage {stage} checkpoint in {checkpoint_path}.")
-            if bank is None:
-                torch.manual_seed(config.seed)
-                backend = load_backend(config.model, config.device, getattr(torch, config.dtype),
-                                       cache_dir=config.cache_dir, toy_checkpoint=config.toy_checkpoint)
-                bank = AdapterBank(backend, METHODS[config.method], config.train_depth, config.half_life,
-                                   config.continuation, config.survival)
-            bank.restore(checkpoint["bank"])
+            if config.eval_backend == "vllm":
+                if vllm is None:
+                    from looplora.vllm_backend import VLLMBackend
+
+                    vllm = VLLMBackend(config, depth, len(run.order))
+                vllm.restore(checkpoint["bank"])
+            else:
+                if bank is None:
+                    torch.manual_seed(config.seed)
+                    backend = load_backend(config.model, config.device, getattr(torch, config.dtype),
+                                           cache_dir=config.cache_dir, toy_checkpoint=config.toy_checkpoint)
+                    bank = AdapterBank(backend, METHODS[config.method], config.train_depth, config.half_life,
+                                       config.continuation, config.survival)
+                bank.restore(checkpoint["bank"])
             del checkpoint
             if not journal.is_file():
                 write_json(journal, {"_meta": metadata, str(depth): {}})
-            evaluate(bank, config, run.manifest, {depth: tasks}, journal=journal)
+            if vllm is None:
+                evaluate(bank, config, run.manifest, {depth: tasks}, journal=journal)
+            else:
+                evaluate_scores(config, run.manifest, {depth: tasks}, vllm.predict, journal=journal)
             run.read_shard(stage, depth, metadata, complete=True)
             event("deferred_stage_evaluated", run=str(run.root), stage=stage, depth=depth)
+
+
+def frozen_depth(config, depth, output):
+    from looplora.vllm_backend import VLLMBackend
+
+    run = _Run(config)
+    if config.eval_backend != "vllm" or depth not in config.depths:
+        raise ValueError("Select a configured depth for the vLLM frozen reference.")
+    if output.exists():
+        raise FileExistsError(f"Frozen reference already exists in {output}.")
+    engine = VLLMBackend(config, depth, tasks=0)
+    scores = evaluate_scores(config, run.manifest, {depth: run.plans[0][depth]}, engine.predict)
+    run.validate_scores(scores[str(depth)], 0, depth, output, complete=True)
+    write_json(output, {"meta": {"evaluation": run.protocol, "evaluator": run.evaluator},
+                        "scores": {"0": scores}})
 
 
 def finalize(config: Config) -> dict:
@@ -265,10 +299,15 @@ def finalize(config: Config) -> dict:
     if not isinstance(recorded, dict) or recorded.keys() - {"0"}:
         raise ValueError(f"Expected at most frozen scores in {training_path}.")
     frozen = recorded.get("0")
-    if frozen is None:
-        frozen = read_frozen_reference(config.frozen_reference, run.protocol)
-        if frozen is None:
+    if frozen is None or config.eval_backend == "vllm":
+        reference = read_frozen_reference(config.frozen_reference, run.protocol, backend=config.eval_backend)
+        if reference is None:
             raise FileNotFoundError(f"Missing frozen stage-zero reference {config.frozen_reference}.")
+        if frozen is not None and frozen != reference:
+            raise ValueError("Training used a different frozen reference.")
+        if config.eval_backend == "vllm" and _read_json(Path(config.frozen_reference))["meta"]["evaluator"] != run.evaluator:
+            raise ValueError("Frozen reference uses a different vLLM evaluator identity.")
+        frozen = reference
     if not isinstance(frozen, dict) or frozen.keys() != {str(d) for d in config.depths}:
         raise ValueError("Frozen stage zero must cover each requested depth.")
     scores = {"0": frozen}
@@ -299,6 +338,10 @@ def main():
     evaluator.add_argument("--first-stage", type=int, default=1, help="First training stage to evaluate, inclusive.")
     evaluator.add_argument("--last-stage", type=int, help="Last training stage to evaluate, inclusive.")
     evaluator.add_argument("--poll-seconds", type=float, default=10.)
+    freezer = commands.add_parser("frozen", help="Generate one vLLM depth shard of the frozen reference.")
+    freezer.add_argument("--config", type=Path, required=True)
+    freezer.add_argument("--depth", type=int, required=True)
+    freezer.add_argument("--output", type=Path, required=True)
     merger = commands.add_parser("finalize", help="Combine complete depth shards with the frozen reference.")
     merger.add_argument("--config", type=Path, required=True)
     args = parser.parse_args()
@@ -306,6 +349,8 @@ def main():
     if args.action == "evaluate":
         evaluate_depth(config, args.depth, first_stage=args.first_stage, last_stage=args.last_stage,
                        poll_seconds=args.poll_seconds)
+    elif args.action == "frozen":
+        frozen_depth(config, args.depth, args.output)
     else:
         finalize(config)
 

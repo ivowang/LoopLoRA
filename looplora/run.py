@@ -24,6 +24,9 @@ from looplora.training import AdapterBank, METHODS, encode_pair, prompt_ids, tra
 EVAL_TOKENS = {"C-STANCE": 12, "FOMC": 12, "MeetingBank": 192,
                "Py150": 64, "ScienceQA": 12, "NumGLUE-cm": 24, "NumGLUE-ds": 24, "20Minuten": 128}
 
+EVALUATOR_SETTINGS = ("eval_backend", "vllm_gpu_memory_utilization",
+                      "vllm_max_num_seqs", "vllm_max_num_batched_tokens")
+
 
 @dataclass
 class Config:
@@ -82,6 +85,10 @@ class Config:
     residual_rank: int = 2
     residual_warmup: float = .20
     residual_learning_rate: float = 0.
+    eval_backend: str = "transformers"
+    vllm_gpu_memory_utilization: float = .85
+    vllm_max_num_seqs: int = 128
+    vllm_max_num_batched_tokens: int = 8192
 
     def validate(self):
         if self.method not in METHODS:
@@ -149,6 +156,17 @@ class Config:
             raise ValueError("SD-LoRA amplitude learning rate must be finite and only applies to SD-LoRA.")
         if self.deferred_evaluation and (self.method == "frozen" or not self.frozen_reference):
             raise ValueError("Deferred evaluation requires a trained method and a frozen reference.")
+        if self.eval_backend not in {"transformers", "vllm"}:
+            raise ValueError("Evaluation backend must be transformers or vllm.")
+        if self.eval_backend == "vllm":
+            if self.model != "ouro" or self.device not in {"cuda", "cuda:0"} or not self.deferred_evaluation:
+                raise ValueError("vLLM evaluation requires deferred Ouro evaluation on one visible CUDA device.")
+            if not 0. < self.vllm_gpu_memory_utilization < 1.:
+                raise ValueError("vLLM GPU memory utilization must be between zero and one.")
+            if (type(self.vllm_max_num_seqs) is not int or self.vllm_max_num_seqs < 1
+                    or type(self.vllm_max_num_batched_tokens) is not int
+                    or self.vllm_max_num_batched_tokens < self.vllm_max_num_seqs):
+                raise ValueError("vLLM batch token budget must accommodate the positive sequence limit.")
 
 
 def configuration_recipe(config):
@@ -159,6 +177,9 @@ def configuration_recipe(config):
         del payload["spectral_route_lr"]
     if config.method != "inflora_residual":
         for key in ("residual_rank", "residual_warmup", "residual_learning_rate"):
+            del payload[key]
+    if config.eval_backend == "transformers":
+        for key in EVALUATOR_SETTINGS:
             del payload[key]
     return payload
 
@@ -324,34 +345,41 @@ def measured_score(task, rows, predictions):
             "ids_sha256": digest.hexdigest()}
 
 
+def evaluate_scores(config, manifest, tasks_by_depth, predict, *, journal=None):
+    output = json.loads(journal.read_text(encoding="utf-8")) if journal and journal.is_file() else {}
+    for depth, tasks in tasks_by_depth.items():
+        result = output.setdefault(str(depth), {})
+        for task in dict.fromkeys(tasks):
+            if task in result:
+                continue
+            rows = evaluation_records(config, manifest, task, depth)
+            start = time.monotonic()
+            predictions = predict(rows, depth, task)
+            result[task] = measured_score(task, rows, predictions)
+            if config.panel_cap and len(rows) > config.panel_cap:
+                panel = panel_indices(rows, config.panel_cap, config.eval_seed)
+                result[task]["panel"] = measured_score(task, [rows[j] for j in panel],
+                                                       [predictions[j] for j in panel])
+            result[task]["seconds"] = time.monotonic() - start
+            event("evaluation", depth=depth, task=task, **result[task])
+            if journal:
+                write_json(journal, output)
+    return output
+
+
 @torch.inference_mode()
 def evaluate(bank, config, manifest, tasks_by_depth, *, fold=True, journal=None):
     bank.backend.model.eval()
-    output = json.loads(journal.read_text(encoding="utf-8")) if journal and journal.is_file() else {}
     bank.set_folded(fold)
     try:
-        for depth, tasks in tasks_by_depth.items():
-            result = output.setdefault(str(depth), {})
-            for task in dict.fromkeys(tasks):
-                if task in result:
-                    continue
-                rows = evaluation_records(config, manifest, task, depth)
-                start = time.monotonic()
-                predictions = generate_batched(bank.backend, rows, config, depth, task)
-                result[task] = measured_score(task, rows, predictions)
-                if config.panel_cap and len(rows) > config.panel_cap:
-                    panel = panel_indices(rows, config.panel_cap, config.eval_seed)
-                    result[task]["panel"] = measured_score(task, [rows[j] for j in panel],
-                                                           [predictions[j] for j in panel])
-                result[task]["seconds"] = time.monotonic() - start
-                event("evaluation", depth=depth, task=task, **result[task])
-                if journal:
-                    write_json(journal, output)
+        def predict(rows, depth, task):
+            return generate_batched(bank.backend, rows, config, depth, task)
+
+        return evaluate_scores(config, manifest, tasks_by_depth, predict, journal=journal)
     finally:
         bank.set_folded(False)
         if torch.device(config.device).type == "cuda":
             torch.cuda.empty_cache()
-    return output
 
 
 def encode_split(backend, path, task, split, cap, max_length):
@@ -384,13 +412,16 @@ def signature_for_evaluation(config, digest):
     return json.loads(json.dumps(values))
 
 
-def read_frozen_reference(path, expected):
+def read_frozen_reference(path, expected, *, backend="transformers"):
     reference_path = Path(path)
     if not reference_path.is_file():
         return None
     reference = json.loads(reference_path.read_text(encoding="utf-8"))
     if reference["meta"]["evaluation"] != expected:
         raise ValueError("Frozen reference does not match this evaluation protocol.")
+    reference_backend = reference["meta"].get("evaluator", {}).get("backend", "transformers")
+    if reference_backend != backend:
+        raise ValueError(f"Use a frozen reference generated with the {backend} evaluator.")
     return reference["scores"]["0"]
 
 
@@ -501,7 +532,7 @@ def run_locked(config: Config, rundir: Path):
 
     if "0" not in scores:
         if config.frozen_reference:
-            reference = read_frozen_reference(config.frozen_reference, eval_signature)
+            reference = read_frozen_reference(config.frozen_reference, eval_signature, backend=config.eval_backend)
             if reference is None:
                 raise FileNotFoundError(f"Missing frozen reference {config.frozen_reference}.")
             scores["0"] = reference

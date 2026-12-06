@@ -1,0 +1,73 @@
+from copy import deepcopy
+
+import pytest
+import torch
+from torch import nn
+from torch.nn import functional as F
+
+from looplora.adapters import Basis
+from looplora.deferred import matching_settings
+from looplora.inflora_layer import InfLoRALinear
+from looplora.inflora_residual import ResidualInfLoRALinear
+from looplora.run import Config, configuration_settings, read_frozen_reference, write_json
+from looplora.training import METHODS
+from looplora.vllm_backend import projection_state, copy_loop_factors
+
+
+@pytest.mark.parametrize("method", ["inflora", "inflora_residual"])
+def test_worker_projection_keeps_shared_updates_and_phase_specific_residuals(method):
+    step = 1
+    base = nn.Linear(5, 4, bias=False)
+    layer = (ResidualInfLoRALinear(deepcopy(base), 4, lambda: step)
+             if method == "inflora_residual" else InfLoRALinear(deepcopy(base)))
+    for task in range(2):
+        layer.start_task(torch.eye(5)[2:])
+        with torch.no_grad():
+            layer.output_factor.fill_(.1 * (task + 1))
+        if method == "inflora_residual":
+            layer.start_residual(torch.eye(4)[:, :2], torch.eye(3)[:, :2])
+            with torch.no_grad():
+                layer.residual_coefficients.copy_(torch.arange(8).reshape(4, 2) / (task + 1))
+        layer.finish_task()
+    state = layer.export()
+    input_factors = torch.ones(5, 6, 5)
+    output_factors = torch.ones(5, 4, 6)
+    shared, corrections = projection_state(base.weight, state, METHODS[method], Basis("static", 4), 5)
+    copy_loop_factors(input_factors, output_factors, corrections)
+    x = torch.randn(3, 5)
+    for step in range(1, 6):
+        a, b = input_factors[step - 1], output_factors[step - 1]
+        replayed = F.linear(x, shared) + F.linear(F.linear(x, a), b)
+        torch.testing.assert_close(replayed, layer(x))
+    assert torch.count_nonzero(input_factors[-1]) == 0
+    copy_loop_factors(input_factors, output_factors, (None,) * 5)
+    assert not torch.count_nonzero(input_factors) and not torch.count_nonzero(output_factors)
+
+
+def test_backend_settings_can_replay_a_legacy_training_checkpoint():
+    old = Config("manifest.json", "reference", "order1", method="inflora", deferred_evaluation=True,
+                 frozen_reference="reference.json")
+    new = Config("manifest.json", "replay", "order1", method="inflora", deferred_evaluation=True,
+                 frozen_reference="new-reference.json", eval_backend="vllm", vllm_max_num_seqs=96)
+    new.validate()
+    old_settings, new_settings = configuration_settings(old), configuration_settings(new)
+    assert "eval_backend" not in old_settings
+    assert new_settings["eval_backend"] == "vllm"
+    assert matching_settings(old_settings, new_settings)
+    new_settings["rank"] += 1
+    assert not matching_settings(old_settings, new_settings)
+
+
+def test_frozen_references_require_the_same_backend(tmp_path):
+    path = tmp_path / "frozen.json"
+    protocol = {"depths": [2, 4]}
+    payload = {"meta": {"evaluation": protocol}, "scores": {"0": {"2": {}, "4": {}}}}
+    write_json(path, payload)
+    assert read_frozen_reference(path, protocol) == payload["scores"]["0"]
+    with pytest.raises(ValueError, match="vLLM|vllm"):
+        read_frozen_reference(path, protocol, backend="vllm")
+    payload["meta"]["evaluator"] = {"backend": "vllm"}
+    write_json(path, payload)
+    with pytest.raises(ValueError, match="transformers"):
+        read_frozen_reference(path, protocol)
+    assert read_frozen_reference(path, protocol, backend="vllm") == payload["scores"]["0"]
