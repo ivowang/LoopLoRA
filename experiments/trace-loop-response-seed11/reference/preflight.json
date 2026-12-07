@@ -1,0 +1,154 @@
+{
+  "device": "NVIDIA A800-SXM4-40GB",
+  "manifest_sha256": "dc7b6f9002898510a68ff990957d3cc79d914a3667448c23b205813102be0531",
+  "peak_torch_bytes": 11499426304,
+  "source_sha256": "f28ac498168ddb0efa89bfc299a2b0050603a7d5c1b27e92ef231535c7c043e8",
+  "stages": [
+    {
+      "calibration": {
+        "batches": 1,
+        "seconds": 9.897616513073444,
+        "snapshot_bytes": 12976128,
+        "tokens": 385,
+        "tokens_by_depth": {
+          "2": 385,
+          "4": 385
+        },
+        "width": 16
+      },
+      "initialization": {
+        "batches": 1,
+        "gradient_energy_by_round": [
+          15.799778794347556,
+          7.4120605828865065,
+          5.290756343045526,
+          7.412022894683788
+        ],
+        "gradient_tied_to_diagonal": 1.6487642729570395,
+        "rank": 8,
+        "seconds": 7.795196034014225,
+        "tokens": 385,
+        "width": 16
+      },
+      "longest_example": 2048,
+      "task": "MeetingBank",
+      "training": {
+        "auxiliary_loss": 2.623138817320479,
+        "clip_fraction": 1.0,
+        "epochs": [
+          {
+            "auxiliary_loss": 2.623138817320479,
+            "epoch": 1,
+            "loss": 2.1029476084607714,
+            "target_tokens": 235
+          }
+        ],
+        "loss": 2.1029476084607714,
+        "mean_weighted_regularizer": 0.0,
+        "padded_tokens": 8192,
+        "response": {
+          "coefficient_parameters": 1536,
+          "diagonal_kl": [],
+          "final_predicted_kl": [],
+          "final_update_rms": 0.014140442945063114,
+          "joint_kl": [],
+          "min_scale": 1.0,
+          "peak_predicted_kl": 0.0,
+          "retracted_steps": 0
+        },
+        "seconds": 2.7043271996080875,
+        "tokens": 235,
+        "trainable_parameters": 1574400,
+        "updates": 1
+      }
+    },
+    {
+      "calibration": {
+        "batches": 1,
+        "seconds": 4.725126132369041,
+        "snapshot_bytes": 12976128,
+        "tokens": 1545,
+        "tokens_by_depth": {
+          "2": 1545,
+          "4": 1545
+        },
+        "width": 16
+      },
+      "initialization": {
+        "batches": 1,
+        "gradient_energy_by_round": [
+          1.190728959083815,
+          0.9431868669485962,
+          0.38687407495201576,
+          0.7297988678265457
+        ],
+        "gradient_tied_to_diagonal": 1.7327974376045834,
+        "rank": 8,
+        "seconds": 3.469175297766924,
+        "tokens": 1545,
+        "width": 16
+      },
+      "longest_example": 512,
+      "task": "ScienceQA",
+      "training": {
+        "auxiliary_loss": 1.4503236277406313,
+        "clip_fraction": 0.0,
+        "epochs": [
+          {
+            "auxiliary_loss": 1.4503236277406313,
+            "epoch": 1,
+            "loss": 1.2500426705119732,
+            "target_tokens": 6431
+          }
+        ],
+        "loss": 1.2500426705119732,
+        "mean_weighted_regularizer": 0.0,
+        "padded_tokens": 8192,
+        "response": {
+          "coefficient_parameters": 1536,
+          "diagonal_kl": [
+            [
+              0.0002834489569067955,
+              2.1550795281655155e-05
+            ]
+          ],
+          "final_predicted_kl": [
+            [
+              0.0005518012912943959,
+              2.8941089112777263e-05
+            ]
+          ],
+          "final_update_rms": 0.014140824787318707,
+          "joint_kl": [
+            [
+              0.0005518012912943959,
+              2.8941089112777263e-05
+            ]
+          ],
+          "min_scale": 1.0,
+          "peak_predicted_kl": 0.0005518012912943959,
+          "retracted_steps": 0
+        },
+        "seconds": 2.774574153125286,
+        "tokens": 6431,
+        "trainable_parameters": 1574400,
+        "updates": 1
+      }
+    }
+  ],
+  "status": "passed",
+  "vllm": {
+    "2": {
+      "changed_stage_max_logprob_difference": 6.479820306412876,
+      "hf_max_logprob_error": 0.1114816665649414,
+      "late_only_max_logprob_difference": 0.0,
+      "reload_max_logprob_error": 0.0
+    },
+    "4": {
+      "changed_stage_max_logprob_difference": 6.824525833129883,
+      "hf_max_logprob_error": 0.10658276081085205,
+      "late_only_max_logprob_difference": 6.6019774079322815,
+      "reload_max_logprob_error": 0.0
+    }
+  }
+}

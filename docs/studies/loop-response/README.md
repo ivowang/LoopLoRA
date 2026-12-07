@@ -1,6 +1,6 @@
 # 跨轮读出响应的 TRACE 八任务实验
 
-[文档索引](../../README.md) · [方法](method.md) · [运行与归档](../../../experiments/trace-loop-response-seed11/README.md)
+[文档索引](../../README.md) · [方法](method.md) · [实验结果](results.md) · [顺序 1 矩阵](order-1.md) · [顺序 2 矩阵](order-2.md) · [运行与归档](../../../experiments/trace-loop-response-seed11/README.md)
 
 四组方法都在 Ouro-1.4B 上完整训练 TRACE 官方顺序 1 和 2。每条轨迹固定种子 11，按顺序训练八任务，每任务五遍。按训练阶段逐一测试八项任务。
 

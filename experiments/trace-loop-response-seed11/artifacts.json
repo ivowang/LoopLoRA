@@ -1,0 +1,622 @@
+{
+  "coverage": {
+    "evaluated_stage_depths": 128,
+    "runs": 8,
+    "scores": 1024,
+    "training_stages": 64
+  },
+  "depths": [
+    2,
+    4
+  ],
+  "files": {
+    "logs/frozen-depth-2.log": "e9b0eb345eac98b1cb5f540df385f4b93d3b00aec9cf94be15b198736d5fccfa",
+    "logs/frozen-depth-4.log": "141aabb7e799639aafbbab2a8660e60239f1ddc5ad09f2434d96ea4e12788df4",
+    "logs/order1/loop_response/diagnostics.log": "2ff5f5cbf009426701cc77041725b14019462e5c1f6ba5db3316d3c2e8057458",
+    "logs/order1/loop_response/evaluate-1-4-depth-2.log": "cefacad21e01445965840748d6244ee79aa173ed73daf1a337210967bec705b7",
+    "logs/order1/loop_response/evaluate-1-4-depth-4.log": "c1cf882893e59663587861e5279f85b266266c685017381b63199155f0691cdd",
+    "logs/order1/loop_response/evaluate-5-8-depth-2.log": "c7ddd201fe2a0882f5fe3f30dac3ce7801d6fa7e965ff2c3deee2f7c5ca44310",
+    "logs/order1/loop_response/evaluate-5-8-depth-4.log": "30e15a79d79f6b0d55a4f7f8e1e490f844fff49759d9eb8b05e740af94b4f5fb",
+    "logs/order1/loop_response/train.log": "dd248d77ebfb4c0e13a71466b7419cb93272076503d218cfa9d86fc5d6b60eab",
+    "logs/order1/loop_response_diagonal/diagnostics.log": "ff3fa18c497e097649f70fcca229d7714e3a082f369f09bd5beb58c202492af0",
+    "logs/order1/loop_response_diagonal/evaluate-1-4-depth-2.log": "05dafdeaf07d0fb3e3c0e32a9eb315e4d22a8b14c4f2c1a0fd61753d19eb4c4c",
+    "logs/order1/loop_response_diagonal/evaluate-1-4-depth-4.log": "7f7bacf1e9c4727700444b35dfb03ef51eaff924afa412803001b0fd22d400ae",
+    "logs/order1/loop_response_diagonal/evaluate-5-8-depth-2.log": "84ed3d70cb676d2e02350f9999e2341b05a47be08ccb6504c2fac22f448a9762",
+    "logs/order1/loop_response_diagonal/evaluate-5-8-depth-4.log": "7ff90780d7832f182a2b973f4da18896285d3454e5b0711ab6e982fc4921945e",
+    "logs/order1/loop_response_diagonal/train.log": "b8b7a8397b782c2a1133e7d641973729c9bb4496db4505ae3c49d69f492612c9",
+    "logs/order1/loop_response_tied/diagnostics.log": "6ce1e8ba610a5179d9a2f517dd3ed4223ab0197f758ba554f22e4f2c97250a90",
+    "logs/order1/loop_response_tied/evaluate-1-4-depth-2.log": "f7fd3087ac5e382d7401aefd90febd294a7e11814f92fa7c91815d50e79f5bf1",
+    "logs/order1/loop_response_tied/evaluate-1-4-depth-4.log": "455196619377b286dc69da6f9d44ffc8764a11c7233d853309c10c2e254d5fcc",
+    "logs/order1/loop_response_tied/evaluate-5-8-depth-2.log": "4036fd68d6bc1ac7a06f47246f6a8b1a6e71de449bffe305d4f3c169ed30c59d",
+    "logs/order1/loop_response_tied/evaluate-5-8-depth-4.log": "6839e58a5a55129cd31fbab45f565049eac53a13f55932336b9f683ce70256ff",
+    "logs/order1/loop_response_tied/train.log": "a4b0a2bf85e0e06513d1911c4ffdfadb4a83cb1984e1ad1218a036f711c6519d",
+    "logs/order1/loop_response_tied_diagonal/diagnostics.log": "0f6c7cec3bef6401ebf7332a6d4070297b6d1be7f3ce1376f43bf374f2c0266b",
+    "logs/order1/loop_response_tied_diagonal/evaluate-1-4-depth-2.log": "725e0ad5d4d6904af25bc39d506741a4b517644071a544e4a47e961924e4710a",
+    "logs/order1/loop_response_tied_diagonal/evaluate-1-4-depth-4.log": "ef16f39632bdc4bacb65aa201f2f2740cf04a880deef159e9b4f8cc18d161f04",
+    "logs/order1/loop_response_tied_diagonal/evaluate-5-8-depth-2.log": "7aab6cadbfe14f2b888603c2b02d34c03441476b865f012571c21d317aea8276",
+    "logs/order1/loop_response_tied_diagonal/evaluate-5-8-depth-4.log": "da37383c781c0288796ea71ed966b50d4e69088b0d9e223929c16d6a841b13e6",
+    "logs/order1/loop_response_tied_diagonal/train.log": "dfa85e7dfe5b820ea4a7ba5f31dc698a3f824b1a62666e6afb47a5d62d8b9bb9",
+    "logs/order2/loop_response/diagnostics.log": "d5422ce100da1be8c0eb5741aab352dcc0415f53a4edcafabe6a63ce25b7c978",
+    "logs/order2/loop_response/evaluate-1-4-depth-2.log": "6c7af1d5f73420e929fe25598b0dabfd7dbf40369ba4653fcf1039b8a05ca15f",
+    "logs/order2/loop_response/evaluate-1-4-depth-4.log": "9195a7ba805300913c5a5f891f3ad2fd27500270fd84f82cbe882723176aa4e2",
+    "logs/order2/loop_response/evaluate-5-8-depth-2.log": "58f5897c3c911be04da84da306d08cf8dd9032f53e264247f7adc414675864a4",
+    "logs/order2/loop_response/evaluate-5-8-depth-4.log": "e56b6b5452168e6d0252b6533a3510a07b1f2c0c8bc171ca226b80773cda2fac",
+    "logs/order2/loop_response/train.log": "794163879141967da841d7bf75031788b39035dad17dfd80f4dd51305d1e70fa",
+    "logs/order2/loop_response_diagonal/diagnostics.log": "0f76429ee0a75bb200607488f57f8b6427c6b75b89bf40f75bc38364d059d047",
+    "logs/order2/loop_response_diagonal/evaluate-1-4-depth-2.log": "03f38b9fd5af36dab4ffeff9df52f34b5c3ac0bebaa44902778f3f268cb249df",
+    "logs/order2/loop_response_diagonal/evaluate-1-4-depth-4.log": "f7ab90bd827bf88f8df2c2898c2ec95de99bd5f81223a2b91ec6b284cb0482c9",
+    "logs/order2/loop_response_diagonal/evaluate-5-8-depth-2.log": "7c53b9b738d0d7d3b79fbd7520454e839b6e15a56ff542c7604bb4ffc9d6be70",
+    "logs/order2/loop_response_diagonal/evaluate-5-8-depth-4.log": "0b12dee85b2cd775101392584202c957abc0fbcaefc1c688260b57e5377362b3",
+    "logs/order2/loop_response_diagonal/train.log": "0043baa4fe9131e97dc7643b540de9baa2426180ab6cc755a27c0219d2098cb2",
+    "logs/order2/loop_response_tied/diagnostics.log": "02fc5c17e069cac2a988aadd45d133fd980f53f9670d9ccee3a50cd4265f3f24",
+    "logs/order2/loop_response_tied/evaluate-1-4-depth-2.log": "c235fa382ba947d0aa9de71e10e12c89d8f71e556158c47789d6059f481be3a6",
+    "logs/order2/loop_response_tied/evaluate-1-4-depth-4.log": "fa8a8f787fa4e7ef24a0fa8f18da5cd881b3bc3dde08ac7db4c791de928b4786",
+    "logs/order2/loop_response_tied/evaluate-5-8-depth-2.log": "cf35abea17c38652365915d0ba418246e2ae75220a100b4722e0e1fcfb634908",
+    "logs/order2/loop_response_tied/evaluate-5-8-depth-4.log": "03e2e8d0fade9805473d5f6779abbd6e991b456a7933ada4c4b1b1597ad636fb",
+    "logs/order2/loop_response_tied/train.log": "a2ffc4b3b12bc76e5544fe3ba2608d76c2bc6efb88f11c2603b0d5f94616aaaf",
+    "logs/order2/loop_response_tied_diagonal/diagnostics.log": "ddaeb93e86366523d5e88d503fe174c1030537b9f9c3da75dba97eef5eb8875a",
+    "logs/order2/loop_response_tied_diagonal/evaluate-1-4-depth-2.log": "23215b0936f7b76922065cfd187e0ddf93bb0acd1253d2622c95fa50edd75021",
+    "logs/order2/loop_response_tied_diagonal/evaluate-1-4-depth-4.log": "f4c1f54e34ae7dc45314d80ffbab31aae2183d7e0800d88cc069398726f812ef",
+    "logs/order2/loop_response_tied_diagonal/evaluate-5-8-depth-2.log": "fc3ae4ee9ece5161bc0f34ddae2f57bc92c07e5ad09f31d705c1c93538641f59",
+    "logs/order2/loop_response_tied_diagonal/evaluate-5-8-depth-4.log": "680b56d0c48ea9c82136681ca35af4da3047912e91658bf8e979153318c1d57e",
+    "logs/order2/loop_response_tied_diagonal/train.log": "344f0369b848fef96bcd6bded9fdcc60e96d9634ac874d69180c6ea2ce80d725",
+    "logs/preflight.log": "6be521158e752ad055c4c62affd18ca83950716fa3ee5ddd36a03d0c90424bf2",
+    "logs/runner.log": "c5da148ff5dbb83ec0412316cc3a5e43604735642fba4b3894adeccb25a05237",
+    "reference/frozen-depth-2.json": "34bf35a3fbf5e740d94bdddb784a49474ac390a9a15a1de488285579cc377da5",
+    "reference/frozen-depth-4.json": "a198f10477f85bd0001d3938a0bc3b6bd5cfaa9697ad335d96ae84bceb8aaf26",
+    "reference/frozen-reference.json": "9c15994f41794313226f0fa68b81faf498c6862fd42dbc7647353f3140a36824",
+    "reference/order1/loop_response/config.json": "adfd5efb72f01b56f180a7ded2d177703422c7d9c3b714bda04e5085cfc59195",
+    "reference/order1/loop_response/diagnostics.json": "9e73d03c9efbdb1baa182b2250267fd8e2299979b19aa25382b03cecf099e305",
+    "reference/order1/loop_response/evaluation-1-depth-2.json": "68e9e876e1ac85f88f00a0f6435c63abca24c3934fe3c353bf4fe70e6dd57223",
+    "reference/order1/loop_response/evaluation-1-depth-4.json": "5e823b03de09b207f24aa8f230ab16c8087724df0bc2d99f83b30b2221c813f5",
+    "reference/order1/loop_response/evaluation-2-depth-2.json": "58757233a06041993d5d96c422455fdef877915e6a24207ea49fbd8753470cdb",
+    "reference/order1/loop_response/evaluation-2-depth-4.json": "c08aebb00cdc55ac2ffefbf9d28981b9cbd82b4fe08d561850cfcdedd1ae36a0",
+    "reference/order1/loop_response/evaluation-3-depth-2.json": "998ec1178ba9065c64e776ca403fba1223a4ca894feb94cc22c085e9cd3cce45",
+    "reference/order1/loop_response/evaluation-3-depth-4.json": "0adef137ab042fcda05cebdd4b0c5881d61ca15d07c80246dd53ac043710152a",
+    "reference/order1/loop_response/evaluation-4-depth-2.json": "f43fb6203d177ef7840b65f645f1701dafe6ddd4a44d3c375636167abdfbd9f7",
+    "reference/order1/loop_response/evaluation-4-depth-4.json": "0cebe91024688667113bbc42d4621b3e47caee80ff96b0e66595e35450880ff6",
+    "reference/order1/loop_response/evaluation-5-depth-2.json": "4c69e5f8321fb7c5cf0cd3cc4093efdc0a3b14b8a8cf6802219fc84317e73ec8",
+    "reference/order1/loop_response/evaluation-5-depth-4.json": "267172a85862df94f97ac1f5e0f7e5a2154d13b74d9b04e8a06e7744c1a7dc02",
+    "reference/order1/loop_response/evaluation-6-depth-2.json": "2d79c282b8fb3a1658ed7cf003df99ce714741219bf9509cda2bb86231c667db",
+    "reference/order1/loop_response/evaluation-6-depth-4.json": "0a03bef236ce695c5e0c318c474dffcf59348316415ab9c0a32b0ec4e1265ce6",
+    "reference/order1/loop_response/evaluation-7-depth-2.json": "a65990db67f359692ad437af5f811797e88e8a70fa95403753f7aa855fb69610",
+    "reference/order1/loop_response/evaluation-7-depth-4.json": "841205149172c6af75f66785c2c76b03f5917355c5607bc9540de103091cbd5e",
+    "reference/order1/loop_response/evaluation-8-depth-2.json": "86c654da32d59355800fca27af5b293e755cd7b320f7f7d43d0115938ba1b37e",
+    "reference/order1/loop_response/evaluation-8-depth-4.json": "0bc8d69c74ef109c1ed766ebf8dffbe8feed53316d488394c2b453b1b5f07050",
+    "reference/order1/loop_response/results.json": "9d6432c302d86f1eb16f38a61b2b8c69d81dc10e3f31cb1ae593792cc77c773c",
+    "reference/order1/loop_response/started.json": "8c56cb3f12217ebe991026cac8df69520b087c8d531ce70b949522974c229359",
+    "reference/order1/loop_response/training.json": "5b6b0d4e121153bcedea44713b39df54d73be46e0234e07180eaf3431212f4b6",
+    "reference/order1/loop_response_diagonal/config.json": "ba120cb41b30a41f6012735fe62f9b60d200e3e5ed5c5060ff10ae3bc2cdcf95",
+    "reference/order1/loop_response_diagonal/diagnostics.json": "187dbb8c5bba1268e93300019e45f8205fbd3dd3231251ed7ac0c94107885230",
+    "reference/order1/loop_response_diagonal/evaluation-1-depth-2.json": "71c2d0f30ac345d30dea9b7b06b5ec6cfb89e5b37e60c8fa1976d01e345052b3",
+    "reference/order1/loop_response_diagonal/evaluation-1-depth-4.json": "09ec02468e6a292251c5755f3b556dbde8da464c1118ece1a7ca1da3b03fc982",
+    "reference/order1/loop_response_diagonal/evaluation-2-depth-2.json": "8ee7415072da2e8370d4707b15e71a836ffa1dd4e14dd6f2202ffc91a232af56",
+    "reference/order1/loop_response_diagonal/evaluation-2-depth-4.json": "080b96c65b859acc380ac4f15ddf0202d474ae15a65c33576e5d303470e1e7c6",
+    "reference/order1/loop_response_diagonal/evaluation-3-depth-2.json": "72e5e5a263a2647a480c34fd8fef2719817367036a7dac2af0ec4d3c82b098dd",
+    "reference/order1/loop_response_diagonal/evaluation-3-depth-4.json": "3da294d0007dd9b0aa9bc7284f1796b610cebe2c2f802b06a466685963fb80d8",
+    "reference/order1/loop_response_diagonal/evaluation-4-depth-2.json": "5f4a5d14111d5b4967b8ce78dcb1542c719d7b097b343201b9a6b0d1cd342307",
+    "reference/order1/loop_response_diagonal/evaluation-4-depth-4.json": "366f034ebd4ac20cd7b4315cc08106ce42df7886b1400d1794acedf694f9d139",
+    "reference/order1/loop_response_diagonal/evaluation-5-depth-2.json": "80067d38d9430b6783c4d9a519d8ae056c688af34c4b8d90a5e21950255d3e70",
+    "reference/order1/loop_response_diagonal/evaluation-5-depth-4.json": "97cb42c3a7b053b3975683677b3e7066b13b47a2f148084aeee9915a6f84358f",
+    "reference/order1/loop_response_diagonal/evaluation-6-depth-2.json": "0c0ff6d8384b79cbd2f720c1a6d7d44b6fce782cefb75797fc565837ce2ebdfb",
+    "reference/order1/loop_response_diagonal/evaluation-6-depth-4.json": "72db523481c5004dd8c262169ab6d58a6f091a9a8b791f823a5098d031af8e9d",
+    "reference/order1/loop_response_diagonal/evaluation-7-depth-2.json": "cb600d38e9441baedbc1eca90e23a2ee74d5fbe17080a7b5b71c0fa31f62a3d5",
+    "reference/order1/loop_response_diagonal/evaluation-7-depth-4.json": "87b6cc927c354fed34196ec119548bc986d8fd4ed4f4ad1aaa110e5b78320f19",
+    "reference/order1/loop_response_diagonal/evaluation-8-depth-2.json": "9ea47bc7185469be76d12d25f8b57096fc8f610764bc541f194cda0714f6c948",
+    "reference/order1/loop_response_diagonal/evaluation-8-depth-4.json": "f5a26b99056fd91145ca441400d612538affe0e4d30bace0a992430c19fbb07c",
+    "reference/order1/loop_response_diagonal/results.json": "2f7996624f859d98964cf85c0d0775b6819bee9483b719e7889b27cd1f8bd75b",
+    "reference/order1/loop_response_diagonal/started.json": "2b26a09f70ba81d0219972e1cb88f8fb73317371c69e80c850807b0d1289b841",
+    "reference/order1/loop_response_diagonal/training.json": "c7630e9f133677362d175a5dcf967d8137b391d06a930dc05e78bb42a2c63790",
+    "reference/order1/loop_response_tied/config.json": "03fa437c497d5fbd41c4bf94599992bc4579d661222abb66af178a9de726112b",
+    "reference/order1/loop_response_tied/diagnostics.json": "e25e5fcc00a221b314207c00a115a92b3432aba24aee0dd212cb3e6e253b1664",
+    "reference/order1/loop_response_tied/evaluation-1-depth-2.json": "9bf5640d70b000a28db7783f9a3f64f59741245502368b0536d6b805642d61e7",
+    "reference/order1/loop_response_tied/evaluation-1-depth-4.json": "70bf43b84068e5a545d249e77fef081d3183c444df0d0ae0b41e219f301d03e8",
+    "reference/order1/loop_response_tied/evaluation-2-depth-2.json": "70d9c9546f8ebb0899e2fd2e8a2bdcafe88cec088b373259b257a494be0e2629",
+    "reference/order1/loop_response_tied/evaluation-2-depth-4.json": "56419936b0d554bf421ad19f5030118072b8b544972c9b2c880187030b8fadc2",
+    "reference/order1/loop_response_tied/evaluation-3-depth-2.json": "3e814c7d12d2f5ba535f15f1d8c6778dd011af51621ddd1ef472c167136930f3",
+    "reference/order1/loop_response_tied/evaluation-3-depth-4.json": "1c984a9f67048d0b2b27fcb60e044ae4696b443da600ca974221e9ae19aed735",
+    "reference/order1/loop_response_tied/evaluation-4-depth-2.json": "4749a23fc9f80fcdc7a94c70239b4ebcff9629dddcc2d2567e6f8637b1fbab6d",
+    "reference/order1/loop_response_tied/evaluation-4-depth-4.json": "5e43053cc55362ff18027e870cd3e3a865f358f12f6a74747be7739c129073ad",
+    "reference/order1/loop_response_tied/evaluation-5-depth-2.json": "190c7f9968d6ad51797807033ac582c0e6be4e1e168d290425427e2b9a543ba0",
+    "reference/order1/loop_response_tied/evaluation-5-depth-4.json": "e7426861bf019fb03c3ea3891654606567d164233fb68c96c79d65122de888fc",
+    "reference/order1/loop_response_tied/evaluation-6-depth-2.json": "7e07f2df2b82a0ceddcb328dfeaf14816d6bd7da621142dff95855021635ed13",
+    "reference/order1/loop_response_tied/evaluation-6-depth-4.json": "c23025764419dfd1e128235f750bd3dbafbb53b7817d4885060391b2500cfccf",
+    "reference/order1/loop_response_tied/evaluation-7-depth-2.json": "b0b61a7a4757c7019393f318a006543017b8b93a3ba00fabb3f361efe4614573",
+    "reference/order1/loop_response_tied/evaluation-7-depth-4.json": "b36fe669412132e75d547b5f9f2019688220591c01870a4d9009e138271e4c63",
+    "reference/order1/loop_response_tied/evaluation-8-depth-2.json": "7bbc5f4da607228cf279bee17ab2fd5045ffa7be08aefbe0e04c0013f95b27d6",
+    "reference/order1/loop_response_tied/evaluation-8-depth-4.json": "bcb6d75f35aa11949dc76198548864f44807024bf96897be821f81b09c211329",
+    "reference/order1/loop_response_tied/results.json": "8a913efed53afef75b72189782dbb499ea717f162a7ef2684fce41d912218999",
+    "reference/order1/loop_response_tied/started.json": "ed60f9f79521f6d19d8e1df0177dd0fe446e0481742498558d78a63127001750",
+    "reference/order1/loop_response_tied/training.json": "b27f3ad6492d773f795418fd632f63331e8d0b2e4d715bba079ba461acfd0593",
+    "reference/order1/loop_response_tied_diagonal/config.json": "4144ae4f31742c2c15938ed712a69113e8c3ecc83dbb3f0d1d12f910158091e0",
+    "reference/order1/loop_response_tied_diagonal/diagnostics.json": "1a8e2f6f2afc03a0c5e6f5801896337198ae639f27940cb29d1e31677151b529",
+    "reference/order1/loop_response_tied_diagonal/evaluation-1-depth-2.json": "79d67154feb483e7a36d545b7c9b45db002756847c6086cdc059962f8e4c1a8f",
+    "reference/order1/loop_response_tied_diagonal/evaluation-1-depth-4.json": "22004c7df4141e6d5ec0b247c210d80a6a57a9b62cd7c1f85f310a100f123088",
+    "reference/order1/loop_response_tied_diagonal/evaluation-2-depth-2.json": "736401e0aac6bf3b87583a7c7d3bfa396a24094dd4f9917c3d0086f9f13bbc0d",
+    "reference/order1/loop_response_tied_diagonal/evaluation-2-depth-4.json": "65e7304d7c24bd53d963d88d207945baaa4022351a319f34e1e6293a03569d51",
+    "reference/order1/loop_response_tied_diagonal/evaluation-3-depth-2.json": "4d1b0cab33c8397107ec11b5f6dde65c667eb0ef54861fd0dd9bdadf1bfa351c",
+    "reference/order1/loop_response_tied_diagonal/evaluation-3-depth-4.json": "ee495003d7c899cf16a295569a07d3196ff71ead3817588e6b05e91834de6b6e",
+    "reference/order1/loop_response_tied_diagonal/evaluation-4-depth-2.json": "eae39c22ac9f77c12b0e96e75026e8907ab19d731c8e4e833b0d88f22232d8d4",
+    "reference/order1/loop_response_tied_diagonal/evaluation-4-depth-4.json": "85e4719e4a9d1db485f8a468a44aa1760d548571f79096033ed367f31af6edb1",
+    "reference/order1/loop_response_tied_diagonal/evaluation-5-depth-2.json": "3c785017697c7c5d03b1488c7a3c7fd8e1d2ba9a1113397bb62903277c50f728",
+    "reference/order1/loop_response_tied_diagonal/evaluation-5-depth-4.json": "f570cd8d37d5d61d567abdd133ef8b615b0006bf434e7df8e3fe256e68f123cf",
+    "reference/order1/loop_response_tied_diagonal/evaluation-6-depth-2.json": "422a37beba24dea162d084da3ba6019a65004b18b8f0197f1d048b05469f380a",
+    "reference/order1/loop_response_tied_diagonal/evaluation-6-depth-4.json": "3ec41497a00a0adabf4ce3521d8e4226951c1e03258fa93ee77959b0cd6b45ff",
+    "reference/order1/loop_response_tied_diagonal/evaluation-7-depth-2.json": "c71f4da7d85ad8d5097845ba663b3305d12bb2d16599364eb8513e2e2fa6398a",
+    "reference/order1/loop_response_tied_diagonal/evaluation-7-depth-4.json": "47b8723aa00b4ed30d407708787d2e822cbbec8c890a0fd4a5c6238f4505b4a3",
+    "reference/order1/loop_response_tied_diagonal/evaluation-8-depth-2.json": "ee883aeb305d338f3d14b0895bf3bed03fa34c3d56f7a3dcd8069b70437039ee",
+    "reference/order1/loop_response_tied_diagonal/evaluation-8-depth-4.json": "bb12bd16b58386c49be0810d7ccba7ce649cfa75cac802ff98f4a8122c66e52a",
+    "reference/order1/loop_response_tied_diagonal/results.json": "921ad610d0a20939f580dfc2aeb6a59dfce618e9432be6ebded3ea3c35d7de8b",
+    "reference/order1/loop_response_tied_diagonal/started.json": "4797a14966b51be7318bec061a7c072345594a55928c39ef89c6af5e0f338a22",
+    "reference/order1/loop_response_tied_diagonal/training.json": "1c5f012a15f3eaa46900173c82e6e251d76aacb9c47b3e17ff25fb936fa99e25",
+    "reference/order2/loop_response/config.json": "3ab75a9053ff9eda3ffcb672633cdf4b0a06981919bfbc26f1bf1df9ca17e1a5",
+    "reference/order2/loop_response/diagnostics.json": "fdfc8f0d5f53adafe8d8a8afff33b0944a8b57124a921399bf1eb73b4648814f",
+    "reference/order2/loop_response/evaluation-1-depth-2.json": "e0c351a1ebbb4996395db93f4055bec49537b8759869c597542a0edcb22206f9",
+    "reference/order2/loop_response/evaluation-1-depth-4.json": "c888a5e8c387469879f1448ecb90d4800bf0776179b2227ffe76320d509591bc",
+    "reference/order2/loop_response/evaluation-2-depth-2.json": "7fb33ebb644a7ddedf2ba6174b1b17cbfdd276ee0185a37569da366320552254",
+    "reference/order2/loop_response/evaluation-2-depth-4.json": "1dc8469feeb8335aff46e172ac20e8313e79ab416144b4e2b7f341c841c7166f",
+    "reference/order2/loop_response/evaluation-3-depth-2.json": "3221a7364012be2bc12133fa02bdeb041413425b98785ba26d8490746aa8ae06",
+    "reference/order2/loop_response/evaluation-3-depth-4.json": "378a74c62c3f241c46bfa94bee02a4ae7a4c7a2dbc7fffcacb17f03deac2c7b0",
+    "reference/order2/loop_response/evaluation-4-depth-2.json": "3586a39564a592b334a44ca1f9408d42ff47d5fc1b5b1b5eebd7f9484fd9f67b",
+    "reference/order2/loop_response/evaluation-4-depth-4.json": "235c202c52cda387d5e3f739ce9d7865f67e0af76f6fcc66ca6c15d5defaa47a",
+    "reference/order2/loop_response/evaluation-5-depth-2.json": "7b2cff5db6890c065d2884ec153969957619295709ceda8fe322b2d9b1d53e4e",
+    "reference/order2/loop_response/evaluation-5-depth-4.json": "9dde2783eabbb7e2d7f9f4ed28c113317cae15c814a0cc9007755b492e39abd2",
+    "reference/order2/loop_response/evaluation-6-depth-2.json": "f46ec04f069394b24e983fff47144ecd2248ccb073cbde59964a74a80eb5543c",
+    "reference/order2/loop_response/evaluation-6-depth-4.json": "9470d16fd2ac5f173c8cc1c1491967eee31ea58218ecdb6672b48136fd798f35",
+    "reference/order2/loop_response/evaluation-7-depth-2.json": "fbc0759a074384fe11e01791299375d96539712f3a53190bc9e16ae04b3c708a",
+    "reference/order2/loop_response/evaluation-7-depth-4.json": "bc89548453809f42831d67866aa75c29bdb2b0544b75835ba360ec61cbf88f1f",
+    "reference/order2/loop_response/evaluation-8-depth-2.json": "d402af07442f14e5995a345a4e240f6554362ac500b14c5c8b4ca53147b0b401",
+    "reference/order2/loop_response/evaluation-8-depth-4.json": "1264c631bf6275dc9697931649de813df9e553c71d8951a8dffddc6092f9a61b",
+    "reference/order2/loop_response/results.json": "31551e9e6d6b91fc0792e0520039586cfdb41520e90ad920894d567948dbb37c",
+    "reference/order2/loop_response/started.json": "8089b21fc53e1e0779e2ec5d15d4306da3769769f0c42159ab1d0445d578ed7b",
+    "reference/order2/loop_response/training.json": "4558ec7c746e1b0345c4fd9ebaaa0731209e707f313c5de642322e6888d172dc",
+    "reference/order2/loop_response_diagonal/config.json": "98645034a68c6fb9cf91a5daa220e546120cb2a70c0e2ec59fca82bbb186f370",
+    "reference/order2/loop_response_diagonal/diagnostics.json": "fa1261cea6e3a7bc81a62780cc712bd96cab091f0c218c62e6e63db37e22c837",
+    "reference/order2/loop_response_diagonal/evaluation-1-depth-2.json": "0f20eac370ed80dd7c42fd53914aca894605797419f589aa573886eaf57c832d",
+    "reference/order2/loop_response_diagonal/evaluation-1-depth-4.json": "a49a3349642f3ce8c54f9054b6ee96bfe2ca3351980e70d564eb701acc97afa6",
+    "reference/order2/loop_response_diagonal/evaluation-2-depth-2.json": "89e10bd61c70d9d1dad718c625eb43572fb780f8762410abda4977e4c951deff",
+    "reference/order2/loop_response_diagonal/evaluation-2-depth-4.json": "558b5d573a4ce505b6be5f74116d7931d2de5a66a873cf8bce13a8bc6ac7c444",
+    "reference/order2/loop_response_diagonal/evaluation-3-depth-2.json": "1a2e332d857718ce95d07903dd1c51ef96227fdb44031206c0bd26831db19cf8",
+    "reference/order2/loop_response_diagonal/evaluation-3-depth-4.json": "25cc79fbe8f73864e05e9dfd0f05b677f9bcff8e0892e4ba658556abcc9b4009",
+    "reference/order2/loop_response_diagonal/evaluation-4-depth-2.json": "c193eee14b7138e2ea09a581f8a5dd49b9f4733c6a7c0e5aa23d63eb10b29313",
+    "reference/order2/loop_response_diagonal/evaluation-4-depth-4.json": "2f4d52127dae1daad85413b50ac50e08d5432edbf152fbeebb89e3d5f3d7740b",
+    "reference/order2/loop_response_diagonal/evaluation-5-depth-2.json": "21bb6d60c2567b14a846989acfe82956823026454b5981f6d43cbf94077dcd92",
+    "reference/order2/loop_response_diagonal/evaluation-5-depth-4.json": "e6682586d3e247762b256809cea36d5b5ad57213e1061323fd54561ed0c0a88c",
+    "reference/order2/loop_response_diagonal/evaluation-6-depth-2.json": "a73059fbbd1903b09f96e85418c6e36f5ee467769e04286e500b158517ff5536",
+    "reference/order2/loop_response_diagonal/evaluation-6-depth-4.json": "17c36770a538c400079080fd93b6f9c63544b27334cf4807fd604ffcb2b69176",
+    "reference/order2/loop_response_diagonal/evaluation-7-depth-2.json": "b34aeee3dbaa8534f77252b793244f0994503d988628299be3285c06d64573f7",
+    "reference/order2/loop_response_diagonal/evaluation-7-depth-4.json": "60308da15c6fe76eded890ad35cffd74ce407b7180bd15d2d0fcaa32f72785d0",
+    "reference/order2/loop_response_diagonal/evaluation-8-depth-2.json": "939a54bff94652de7fda42b496077c860e70e02d2086db2d008f58c3d54bcd35",
+    "reference/order2/loop_response_diagonal/evaluation-8-depth-4.json": "eb832df95bf7a2edf087579b63a6f905d52cd4f7c8d9e1103a28b8c9549b378c",
+    "reference/order2/loop_response_diagonal/results.json": "7c01aa547e26cfd7c642b5f6cf6094dfa779ac5fe33480895f4c7cebeaff9aa7",
+    "reference/order2/loop_response_diagonal/started.json": "e7b3788be54405a0b61cea71bec531b2ad65cf53e79efdaf7ee4e5646ce6b474",
+    "reference/order2/loop_response_diagonal/training.json": "e2c7a1e33bad4b840088ad4092516d76826c371ead62da86368ae040a0fc5baa",
+    "reference/order2/loop_response_tied/config.json": "527696e797e137b06f6ef45929c1d4876d36fce50a5ca1bb66b8bc5af3c795e7",
+    "reference/order2/loop_response_tied/diagnostics.json": "efa3f48a7fba1c2d90d0bbe6d322b30182654133291d44d58e451b793b9ac9ba",
+    "reference/order2/loop_response_tied/evaluation-1-depth-2.json": "99ec9631d9fd489912c89e6b2d5631519f7c85478909ddbc006e9f6286aa4977",
+    "reference/order2/loop_response_tied/evaluation-1-depth-4.json": "9b49a4216950ce24a2504b5d882d590d35ca99067efd47f9f6f3006fbfe07a8d",
+    "reference/order2/loop_response_tied/evaluation-2-depth-2.json": "9424f411305751c2194d530d9b29b60fc5cd7bbb7bec75b1a5fbcd3f36c356a4",
+    "reference/order2/loop_response_tied/evaluation-2-depth-4.json": "5d2ec606c0d43b7bae5fcb0d97cd61371bdf029e8ccc04d611852834e31c9203",
+    "reference/order2/loop_response_tied/evaluation-3-depth-2.json": "4cf1c1dd5bc5c87b11e8d80b91e7cf79d90b79609d0c21cd1d50873580ef5580",
+    "reference/order2/loop_response_tied/evaluation-3-depth-4.json": "1bfe28e44265e8d02091f8e1ca0374b9965c15c165a82e6e26a2f495076c994f",
+    "reference/order2/loop_response_tied/evaluation-4-depth-2.json": "1e42e1902c3109046fa861cc59b23ab2dea86c3d88d651c3df9f53c5e871cb04",
+    "reference/order2/loop_response_tied/evaluation-4-depth-4.json": "b5ac01a9b377e9b81c377c98d3f4925d62a66a60bf6305d60269238c2f57f32d",
+    "reference/order2/loop_response_tied/evaluation-5-depth-2.json": "8490c423dd0dd5d907e99838fac8205943db649b70784ac0bcf797fa1263986a",
+    "reference/order2/loop_response_tied/evaluation-5-depth-4.json": "57798b57ef548f1406bd840ece5cb7828e7f9e5658bf61f4782a7d887d7f3fdc",
+    "reference/order2/loop_response_tied/evaluation-6-depth-2.json": "1efa33b479aca799fe64d756782583b2a979b6eb6c16e02ce57ee65a4dc1a8d8",
+    "reference/order2/loop_response_tied/evaluation-6-depth-4.json": "16056e6d6701184ad48fa8a21f265da2e638dadd64f73929e85b3b7a9b5be3f9",
+    "reference/order2/loop_response_tied/evaluation-7-depth-2.json": "e5f04a5a499239ee0bb1a9137e6545e22bd5b00251147f89694bc8e0bdef5289",
+    "reference/order2/loop_response_tied/evaluation-7-depth-4.json": "b02c0c9f8fcb687fba0d1ca253091ae35900605ba268119fe9a819a2396e9f82",
+    "reference/order2/loop_response_tied/evaluation-8-depth-2.json": "0ab16c484ac95f3ae0ba1ceeeedf3a26ef6ee16c478e3e0c3c34a5e18d4cb166",
+    "reference/order2/loop_response_tied/evaluation-8-depth-4.json": "fad1ededc217db32181247422b80394c8411aa33df77122eb55d5e558cc37d9b",
+    "reference/order2/loop_response_tied/results.json": "8cc935e053b078f65b00db35cc503ebd4cc8fd7ec22efd52d8de2d27a3e538db",
+    "reference/order2/loop_response_tied/started.json": "b467cbe71e9cdd250d387b75e1c28499d1eb639b016782b084a258e4b90529bb",
+    "reference/order2/loop_response_tied/training.json": "236650fef25754e5524966faf6ee42a51771b818b867f32089dd1e6b1bf7a790",
+    "reference/order2/loop_response_tied_diagonal/config.json": "13f5e5de0ffccf8dd7a91cd7817bbfa55303bc876c765b98de536acf516e1c19",
+    "reference/order2/loop_response_tied_diagonal/diagnostics.json": "1333a47edbec67e2801bd8c925aa8684eeced5f0d26b9c2932105a5259a7d192",
+    "reference/order2/loop_response_tied_diagonal/evaluation-1-depth-2.json": "fd5fb09e2eb57bb34820ab89b3e31ca3061b4fedfec2fabe2bad17029ce59ecc",
+    "reference/order2/loop_response_tied_diagonal/evaluation-1-depth-4.json": "9e38b6208bb17110078873f97f17c5ede1cb1406feec552d0b8a4b657b3789a9",
+    "reference/order2/loop_response_tied_diagonal/evaluation-2-depth-2.json": "882517ef0e22b2eb5f158e70b3c1150d21485b88cd2697a763a715e237761e6c",
+    "reference/order2/loop_response_tied_diagonal/evaluation-2-depth-4.json": "dda659d78171b48ae6f806e89351d681c5ebb1b30881a8ea88e9b389924df33f",
+    "reference/order2/loop_response_tied_diagonal/evaluation-3-depth-2.json": "1b68b63eae6d61e542905f3ed17f031978c452a65b60edca82533f751d09dc5e",
+    "reference/order2/loop_response_tied_diagonal/evaluation-3-depth-4.json": "ba4edd351a1bd195d80765109670ddb2f7be013c6c8627077826e8723e91ded9",
+    "reference/order2/loop_response_tied_diagonal/evaluation-4-depth-2.json": "0daf967cae6b027e1483eff3afdb75e23001a51a14a93a8c45a4cee2821bfc32",
+    "reference/order2/loop_response_tied_diagonal/evaluation-4-depth-4.json": "5cc01357f2b0930d1b90fd7a6be17bc2cebf27084249bd4c5a5f2fb106f836e9",
+    "reference/order2/loop_response_tied_diagonal/evaluation-5-depth-2.json": "486f77562e83317925e9bcc18fa1900ca09e1cb50b12b9ac90cdb488f561b9d7",
+    "reference/order2/loop_response_tied_diagonal/evaluation-5-depth-4.json": "5f819cdcf7f9b14992be7644ceeb40a16ad9f5ebb550da81774f6a92ea2773f1",
+    "reference/order2/loop_response_tied_diagonal/evaluation-6-depth-2.json": "d3c8c8129b31315eaecfd0f117e608ecd3cc40568f9ba5d96c66e226118d22fc",
+    "reference/order2/loop_response_tied_diagonal/evaluation-6-depth-4.json": "88d3d34fd8c356e8986216f5e193d2d87b6b0d82d61e7911c49dbd67b55e3fc2",
+    "reference/order2/loop_response_tied_diagonal/evaluation-7-depth-2.json": "ba478f0a91b794134dedf9f884124089dea2a89b7be7bb2781680f7cdb9a5b81",
+    "reference/order2/loop_response_tied_diagonal/evaluation-7-depth-4.json": "f4f976034d6b3db09f1388fb535dfc03fb967486787dd93c507b49268838ded0",
+    "reference/order2/loop_response_tied_diagonal/evaluation-8-depth-2.json": "bd045eacb3d8dcca2994a5d5a345963988a3f72cd95096570aeb67fde2e516ac",
+    "reference/order2/loop_response_tied_diagonal/evaluation-8-depth-4.json": "f0e976e9f0f87056c99581a56a3cb81dd7722c6e068ebbb50580a0edbf95639b",
+    "reference/order2/loop_response_tied_diagonal/results.json": "9c6e67dc16ce5ec50bfbbaf0a153a335b6a5ea397591ed32b8fd276a9a6536a2",
+    "reference/order2/loop_response_tied_diagonal/started.json": "79457480494832b9b612b0f41103b4267a9d58ca2361306ce166e4b5392b34c8",
+    "reference/order2/loop_response_tied_diagonal/training.json": "fab2c2efa2e5a2074fb3a1c689fc39f6e3613b294d6c962a88d2de88e5f76c2a",
+    "reference/preflight.json": "9e44a90f507d4dd1305886548eca7bf445d9adc47cfe8160141c26a0253d0986",
+    "reference/preparation.json": "1d6cd916a28adc268523c8b8670611fa037a5849fb35537d5411cbcb7510a81a",
+    "report/summary.json": "38184a9a0e25f52dbc565b6eda53e0fc3c6c736e303926ca9947a2f6e616858e",
+    "report/summary.md": "70a49dfbd97f19a9959e9bfc3d13e08fb731fbbff71bb09080d57f3727bcc707"
+  },
+  "git": "2bbf1ab3f1bff89151755fbcb7ecbc7476f1091c",
+  "manifest_sha256": "dc7b6f9002898510a68ff990957d3cc79d914a3667448c23b205813102be0531",
+  "matrices": {
+    "1": {
+      "path": "docs/studies/loop-response/order-1.md",
+      "sha256": "bb46f176224eaaa3079b321ac368ba218233888a89384f5f2bdfe661b2be8851"
+    },
+    "2": {
+      "path": "docs/studies/loop-response/order-2.md",
+      "sha256": "29b0e41e76eca4443c6ff90a5ea8aa5c4c037a4d1c9aa9e42e4d1b4038e9e265"
+    }
+  },
+  "run_directory": "/data0/ziyi/looplora/trace-loop-response-seed11-20261207",
+  "runs": {
+    "order1": {
+      "loop_response": {
+        "checkpoints": {
+          "1": {
+            "file": "stage-1.pt",
+            "sha256": "071c628446bf53dc51692170f9fd8f80631ae0306a7619a2c330dca0428ac11d",
+            "size_bytes": 31567671
+          },
+          "2": {
+            "file": "stage-2.pt",
+            "sha256": "fdb2fed6f2e6ad2ea9737fa6d000aad65b7e9706cc4e33fe10b4811cd2a0e191",
+            "size_bytes": 63126295
+          },
+          "3": {
+            "file": "stage-3.pt",
+            "sha256": "3a741c295304b4ef8a8836c654150acca228d353c3ae533a2941877656d26aea",
+            "size_bytes": 94684927
+          },
+          "4": {
+            "file": "stage-4.pt",
+            "sha256": "40fe770a74076d55237c6ad5255a3d92126b3346404c779dbe62dcf15a42d312",
+            "size_bytes": 126244271
+          },
+          "5": {
+            "file": "stage-5.pt",
+            "sha256": "cd82c90aafe4e34e7b43caae0c82a82f4d78c0d8617fa31798f8dd99c1be8b61",
+            "size_bytes": 157803743
+          },
+          "6": {
+            "file": "stage-6.pt",
+            "sha256": "6b77e80c8750ed4b370c7035a0386ff993888a1f1cffa018d896e760590e5308",
+            "size_bytes": 189364111
+          },
+          "7": {
+            "file": "stage-7.pt",
+            "sha256": "99231268fe94906df9f22a68afb78e3bbe7115add1e314fa95455258f107cea3",
+            "size_bytes": 220923967
+          },
+          "8": {
+            "file": "stage-8.pt",
+            "sha256": "284aecf389494b08a49df8ed0ff0ac1a283d2831382015600d210e9ac81f22d9",
+            "size_bytes": 252483759
+          }
+        },
+        "directory": "/data0/ziyi/looplora/trace-loop-response-seed11-20261207/order1/loop_response"
+      },
+      "loop_response_diagonal": {
+        "checkpoints": {
+          "1": {
+            "file": "stage-1.pt",
+            "sha256": "353364e29859b94ec75428c8262359b420c79afd4360c4b85424357e4d4fef5f",
+            "size_bytes": 31567735
+          },
+          "2": {
+            "file": "stage-2.pt",
+            "sha256": "5f108c09f138b9403b59276eb4a1bfc3c84f582cfdc4d793e33a7b27f86910fb",
+            "size_bytes": 63126295
+          },
+          "3": {
+            "file": "stage-3.pt",
+            "sha256": "ea7773cae6ca5bc87a763241371ff748126f56fff924226250a5a2a4444f6861",
+            "size_bytes": 94684927
+          },
+          "4": {
+            "file": "stage-4.pt",
+            "sha256": "b9104e87eb32dc5c77d1bc67cbe01593aec712f4ea38c97905f6faf82a27ff21",
+            "size_bytes": 126244335
+          },
+          "5": {
+            "file": "stage-5.pt",
+            "sha256": "e1e08177906a900d86208a96f133ee163291959f83c9b57fb51d9d8980b0a96f",
+            "size_bytes": 157804511
+          },
+          "6": {
+            "file": "stage-6.pt",
+            "sha256": "37fbed28319de3f69bd8684bd32ecbc6211ee2f6be45fe1f200a971eaa5d8e33",
+            "size_bytes": 189364751
+          },
+          "7": {
+            "file": "stage-7.pt",
+            "sha256": "159c17c244c10d430fbc52b76d854759c125d90fd51639c4ffa4603ad7ef12fa",
+            "size_bytes": 220925759
+          },
+          "8": {
+            "file": "stage-8.pt",
+            "sha256": "e11087e2260aa2b8f6feeeb0ff25415cdcc829996d4aa09bb2d39346e29cf70d",
+            "size_bytes": 252485551
+          }
+        },
+        "directory": "/data0/ziyi/looplora/trace-loop-response-seed11-20261207/order1/loop_response_diagonal"
+      },
+      "loop_response_tied": {
+        "checkpoints": {
+          "1": {
+            "file": "stage-1.pt",
+            "sha256": "b5f0404a258acaab80996d15757d27f647efa3888526b8725da936da05f878a4",
+            "size_bytes": 31561591
+          },
+          "2": {
+            "file": "stage-2.pt",
+            "sha256": "b021d8321c81b16a8b0a861f491c02a82cfe9118695266528ec2535f1e75b0eb",
+            "size_bytes": 63114007
+          },
+          "3": {
+            "file": "stage-3.pt",
+            "sha256": "43c3588530d3c79fb1d4ffd1798dfa8fc2df718971ef9cf5cbbb79891da45f4d",
+            "size_bytes": 94666495
+          },
+          "4": {
+            "file": "stage-4.pt",
+            "sha256": "3639c13b6568bde096815385a259fe52bfbc413df06cedfb478c71e08ffc8289",
+            "size_bytes": 126219695
+          },
+          "5": {
+            "file": "stage-5.pt",
+            "sha256": "f7becd26389bee965627a7502293f8bfad5496f196057da32c5211c0171ec039",
+            "size_bytes": 157773023
+          },
+          "6": {
+            "file": "stage-6.pt",
+            "sha256": "fa2da8cfe0ab82dbe4b090e956a82592dc9c70e12855ce75023f5eca07a6b306",
+            "size_bytes": 189327247
+          },
+          "7": {
+            "file": "stage-7.pt",
+            "sha256": "e7618d17317773a2033e0f1ef7ea567e2d92eee88b1a1998e74ecc7bcbeb092f",
+            "size_bytes": 220880959
+          },
+          "8": {
+            "file": "stage-8.pt",
+            "sha256": "87cd26240488c00ec7a070344b205855beb03f7eb2354eb583267383789c6395",
+            "size_bytes": 252434671
+          }
+        },
+        "directory": "/data0/ziyi/looplora/trace-loop-response-seed11-20261207/order1/loop_response_tied"
+      },
+      "loop_response_tied_diagonal": {
+        "checkpoints": {
+          "1": {
+            "file": "stage-1.pt",
+            "sha256": "51569e6fa8e3d53d4a89e39d33d3ad5340512a9307aee8e061a80a97d9d4d82a",
+            "size_bytes": 31561591
+          },
+          "2": {
+            "file": "stage-2.pt",
+            "sha256": "60dd0138cb4bcc520c079fc49cc58e9c421766469430eaf5e1c695bf45c85319",
+            "size_bytes": 63114071
+          },
+          "3": {
+            "file": "stage-3.pt",
+            "sha256": "7d04bc5c661a0af9165a3a3df67a599f1121ff15d17cf0799cfc4ef25ce04b3b",
+            "size_bytes": 94666559
+          },
+          "4": {
+            "file": "stage-4.pt",
+            "sha256": "7d688eca59035a5d5e32d8659b052acb8742b9013fcc23e6792ba5e520ebc691",
+            "size_bytes": 126219759
+          },
+          "5": {
+            "file": "stage-5.pt",
+            "sha256": "fef423e91076078aba914a43cc746f7721c2ecbc3bef2411fd3d96a945deb0c7",
+            "size_bytes": 157773023
+          },
+          "6": {
+            "file": "stage-6.pt",
+            "sha256": "6bee9a1dfcf4cee5f1056eaf63fd156f542dc2998f2c030d9ca522efbbbfa490",
+            "size_bytes": 189327247
+          },
+          "7": {
+            "file": "stage-7.pt",
+            "sha256": "818218508f16409803a7ddbc154ca86d9efb8391efd2282b4065180452ca756d",
+            "size_bytes": 220880959
+          },
+          "8": {
+            "file": "stage-8.pt",
+            "sha256": "1948bd0f598513a282e2b7654e76759b10f701fd9fb593e9c8ebebab901033b7",
+            "size_bytes": 252434671
+          }
+        },
+        "directory": "/data0/ziyi/looplora/trace-loop-response-seed11-20261207/order1/loop_response_tied_diagonal"
+      }
+    },
+    "order2": {
+      "loop_response": {
+        "checkpoints": {
+          "1": {
+            "file": "stage-1.pt",
+            "sha256": "2de039ceb8d190ce6f71862b31ab6ae1d4336a06dde3218c5fe34f292bdf5865",
+            "size_bytes": 31567671
+          },
+          "2": {
+            "file": "stage-2.pt",
+            "sha256": "adccd54636432915eb3c051481f73d9bac8a9a1c16865595412adf02b4eb1943",
+            "size_bytes": 63126295
+          },
+          "3": {
+            "file": "stage-3.pt",
+            "sha256": "b4d2a8ed91823f46bfe7b097866160e4ba372afbd416c8278c2bacbfb4176caa",
+            "size_bytes": 94684927
+          },
+          "4": {
+            "file": "stage-4.pt",
+            "sha256": "9ccc99b0f613b6d234441af4e79e55f3e4b86da9585dca8986993f253e0cdae3",
+            "size_bytes": 126244271
+          },
+          "5": {
+            "file": "stage-5.pt",
+            "sha256": "0d05583c3616ca0aff99659ac2dd9654c6660349ef27ec09373b0d9a1e741eaf",
+            "size_bytes": 157803743
+          },
+          "6": {
+            "file": "stage-6.pt",
+            "sha256": "8f59ef9491970e7a781e492013c4c5a72f4ae03d026399caeee19051a95f9ed8",
+            "size_bytes": 189364111
+          },
+          "7": {
+            "file": "stage-7.pt",
+            "sha256": "00cfcebb053dd6a79e1c34b90b50dd317911726db3d9de4eee5b95456b43d0f4",
+            "size_bytes": 220923967
+          },
+          "8": {
+            "file": "stage-8.pt",
+            "sha256": "3669472967d15fcff5aa65591831d17a6872ab51ec0256a22104d553c6833b28",
+            "size_bytes": 252483759
+          }
+        },
+        "directory": "/data0/ziyi/looplora/trace-loop-response-seed11-20261207/order2/loop_response"
+      },
+      "loop_response_diagonal": {
+        "checkpoints": {
+          "1": {
+            "file": "stage-1.pt",
+            "sha256": "d5acaaab9785cc0f765838c257e6655f3ad43eb75e55619f0241ea1fcba9c293",
+            "size_bytes": 31567735
+          },
+          "2": {
+            "file": "stage-2.pt",
+            "sha256": "1682aef3caf0506eecf820d26e58ec933d5a63be121cd62a3a2204b084f237c3",
+            "size_bytes": 63126359
+          },
+          "3": {
+            "file": "stage-3.pt",
+            "sha256": "7673ad56c5ede89499b19b8b478217614d74107678ba8ce09f2eb1b547e9d599",
+            "size_bytes": 94684927
+          },
+          "4": {
+            "file": "stage-4.pt",
+            "sha256": "81bc719b59590ea8035fc37ba813bcc35e5a3436f50d16afeee76ae5f9e78f8f",
+            "size_bytes": 126244335
+          },
+          "5": {
+            "file": "stage-5.pt",
+            "sha256": "e94919d9b647560d69659ec53e5531607bb61413584e29966460e91e8a0c0d7a",
+            "size_bytes": 157803743
+          },
+          "6": {
+            "file": "stage-6.pt",
+            "sha256": "70282503bb4e24e96de58a63aaa1caacd7099b209421311585ac754d8691336f",
+            "size_bytes": 189364111
+          },
+          "7": {
+            "file": "stage-7.pt",
+            "sha256": "385cbbcda5dd502e2a217251a1a82e9b076f3b1304beab6012ab837dfb297f32",
+            "size_bytes": 220923967
+          },
+          "8": {
+            "file": "stage-8.pt",
+            "sha256": "7b8b4f047ed1d64d49eceb7c168266690fcc5ffebf0c07ed27de755515592829",
+            "size_bytes": 252483823
+          }
+        },
+        "directory": "/data0/ziyi/looplora/trace-loop-response-seed11-20261207/order2/loop_response_diagonal"
+      },
+      "loop_response_tied": {
+        "checkpoints": {
+          "1": {
+            "file": "stage-1.pt",
+            "sha256": "108d5f0f739923eea0251818a3bc6564a7169b6536ccb8aca84465f207f6baa0",
+            "size_bytes": 31561591
+          },
+          "2": {
+            "file": "stage-2.pt",
+            "sha256": "a3611296e2955dbd51dead0f1c6b1cc903ae5c8118a7442b98df694886359363",
+            "size_bytes": 63114007
+          },
+          "3": {
+            "file": "stage-3.pt",
+            "sha256": "2772a48676c0aa17f640c5e568a3a90788c0471e880cfb86ed2ab851d0b769f3",
+            "size_bytes": 94666495
+          },
+          "4": {
+            "file": "stage-4.pt",
+            "sha256": "ae40862c36bf6d054fdfe890890251ecf3765d11e5d453dda73ff8d505240702",
+            "size_bytes": 126219695
+          },
+          "5": {
+            "file": "stage-5.pt",
+            "sha256": "2e9257227567b398542c91c72586820a54107af64828d8ba1cab7293070d9cc3",
+            "size_bytes": 157773023
+          },
+          "6": {
+            "file": "stage-6.pt",
+            "sha256": "323e55303738513e0316ed7a147520f540f349e77fe6c336770b0ee755e648ff",
+            "size_bytes": 189327247
+          },
+          "7": {
+            "file": "stage-7.pt",
+            "sha256": "4ebdc06004ebc0449508af1afb0b692d20e9b7362cbf7be258c2aac2cacc7329",
+            "size_bytes": 220880959
+          },
+          "8": {
+            "file": "stage-8.pt",
+            "sha256": "4d254e06af0c0d1244c64366b78b335bc390eb01ae7760124e3a2083315b3180",
+            "size_bytes": 252434671
+          }
+        },
+        "directory": "/data0/ziyi/looplora/trace-loop-response-seed11-20261207/order2/loop_response_tied"
+      },
+      "loop_response_tied_diagonal": {
+        "checkpoints": {
+          "1": {
+            "file": "stage-1.pt",
+            "sha256": "1f5c12318dda239f63408ce128191010cc6e3b8977f289462e50a7de778c132f",
+            "size_bytes": 31561591
+          },
+          "2": {
+            "file": "stage-2.pt",
+            "sha256": "07f658105e16030b9ae09ec89e3092ea160a44f49e31f458a9ad6c56be5f664a",
+            "size_bytes": 63114071
+          },
+          "3": {
+            "file": "stage-3.pt",
+            "sha256": "5143a9c51cae6b23e1a1058b661e88936103cd161252afdecc2eb7d2e1ed6194",
+            "size_bytes": 94666495
+          },
+          "4": {
+            "file": "stage-4.pt",
+            "sha256": "6459ffbaba2f8c0239482410ccb140a864991dd070a9ce6227925778c577f96a",
+            "size_bytes": 126219759
+          },
+          "5": {
+            "file": "stage-5.pt",
+            "sha256": "d1b2299baa3a43ae075a4ecdf8972101b6f51761499dc10f12297c554fcd6026",
+            "size_bytes": 157773023
+          },
+          "6": {
+            "file": "stage-6.pt",
+            "sha256": "a32d12b8672fc9f3236303757c72593a39e14487570631dfc6a548e71fbba8f9",
+            "size_bytes": 189327247
+          },
+          "7": {
+            "file": "stage-7.pt",
+            "sha256": "3db7fb9622edbeb7949f6de0d3d04f5e8ecca517e05bdf40a761af1bc69f7b4b",
+            "size_bytes": 220880959
+          },
+          "8": {
+            "file": "stage-8.pt",
+            "sha256": "b1d8f7fcc08dc79994319d36f8edabd3ae979a5dd8e9418c7c22e4a41c32ce72",
+            "size_bytes": 252434671
+          }
+        },
+        "directory": "/data0/ziyi/looplora/trace-loop-response-seed11-20261207/order2/loop_response_tied_diagonal"
+      }
+    }
+  },
+  "seed": 11,
+  "source_sha256": "f28ac498168ddb0efa89bfc299a2b0050603a7d5c1b27e92ef231535c7c043e8"
+}
