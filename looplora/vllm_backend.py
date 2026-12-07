@@ -43,7 +43,7 @@ def projection_state(weight, state, method, basis, depth):
         part.restore(state["all"])
         layer.set_folded(True)
         shared = weight if layer._merged_base is None else layer._merged_base
-        factors = (part._folded or ()) if method.adapter == "spectral" else ()
+        factors = (part._folded or ()) if method.adapter in {"spectral", "loop_response"} else ()
     return shared, (factors + (None,) * depth)[:depth]
 
 
@@ -116,7 +116,8 @@ class VLLMBackend:
                                                        local_files_only=True)
         self.sampling_params = SamplingParams
         method = METHODS[config.method]
-        width = {"inflora_residual": config.residual_rank, "spectral": config.rank}.get(method.adapter, 0) * tasks
+        width = {"inflora_residual": config.residual_rank, "spectral": config.rank,
+                 "loop_response": config.rank}.get(method.adapter, 0) * tasks
         overrides = {"total_ut_steps": depth}
         if width:
             if LOOP_ARCHITECTURE not in ModelRegistry.get_supported_archs():

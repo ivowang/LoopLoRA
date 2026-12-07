@@ -14,6 +14,7 @@ from looplora.inflora import activation_covariances, input_basis, update_subspac
 from looplora.inflora_layer import InfLoRALinear
 from looplora.inflora_residual import ResidualInfLoRALinear, residual_directions
 from looplora.lora import LoRAAdapter
+from looplora.loop_response import ResponseAdapter, ResponseHistory
 from looplora.o_lora import OLoRAAdapter
 from looplora.sd_lora import SDLoRAAdapter
 from looplora.spectral import SpectralAdapter
@@ -28,6 +29,7 @@ class Method:
     recipe: str | None = None
     uses_inflora: bool = False
     spectral_routing: str = "fixed"
+    response_tied: bool = False
 
 
 METHODS = {
@@ -49,6 +51,14 @@ METHODS = {
                      recipe="paper-form projected activation SVD with DualGPM"),
     "inflora_residual": Method("static", "inflora_residual", uses_inflora=True,
                                recipe="direct InfLoRA with gradient-selected, centered loop corrections"),
+    "loop_response": Method("independent", "loop_response", "response_joint",
+                             recipe="signed loop schedules with joint readout budgets"),
+    "loop_response_diagonal": Method("independent", "loop_response", "response_diagonal",
+                                      recipe="signed loop schedules with per-round readout budgets"),
+    "loop_response_tied": Method("independent", "loop_response", "response_joint", response_tied=True,
+                                 recipe="tied loop schedules with joint readout budgets"),
+    "loop_response_tied_diagonal": Method("independent", "loop_response", "response_diagonal",
+                                          response_tied=True, recipe="tied schedules with per-round readout budgets"),
     "frozen": Method("static", "frozen"),
 }
 
@@ -133,6 +143,7 @@ def make_adapter(original, method, basis, current_step, slices=()):
     if method.adapter == "inflora_residual":
         return ResidualInfLoRALinear(original, basis.train_depth, current_step)
     projections = {"spectral": partial(SpectralAdapter, routing=method.spectral_routing),
+                   "loop_response": partial(ResponseAdapter, tied=method.response_tied),
                    "lora": LoRAAdapter, "o_lora": OLoRAAdapter,
                    "sd_lora": SDLoRAAdapter, "frozen": SDLoRAAdapter}
     return AdaptedLinear(original, basis, current_step, slices, part_type=projections[method.adapter])
@@ -167,7 +178,7 @@ class AdapterBank:
     def requires_calibration(self):
         return self.method.regularizer == "spectral_joint"
 
-    def start_task(self, rank, *, covariances=None):
+    def start_task(self, rank, *, covariances=None, directions=None):
         adapter = self.method.adapter
         if adapter == "frozen":
             raise ValueError("Frozen evaluation has no trainable adapters.")
@@ -182,6 +193,13 @@ class AdapterBank:
                     self.layers[name].start_task(rank, directions=directions)
             if not any(projection.active_rank for projection in self.inflora_projections.values()):
                 raise ValueError("InfLoRA has no available activation directions in any Q/V projection.")
+        elif adapter == "loop_response":
+            if directions is None or len(directions) != len(self.parts()):
+                raise ValueError("Initialize one response direction basis per projection.")
+            for layer in self.layers.values():
+                layer.set_folded(False)
+            for part, basis in zip(self.parts(), directions, strict=True):
+                part.start_task(rank, directions=basis)
         elif adapter == "sd_lora":
             parts = self.parts()
             amplitude = nn.Parameter(parts[0].history.new_zeros(1, dtype=torch.float32))
@@ -323,7 +341,8 @@ def train_stage(bank, examples, *, device, depth, seed, micro_batch, effective_b
                 spectral_warmup=.10, spectral_ramp=.10, spectral_sigma_lr_scale=20., microbatch_tokens=0,
                 sd_amplitude_lr=0., spectral_gamma=1., spectral_route_lr=0.,
                 residual_calibration=None, residual_calibration_batch=1, residual_rank=2,
-                residual_warmup=.20, residual_learning_rate=0.):
+                residual_warmup=.20, residual_learning_rate=0.,
+                response_budget=.02, response_radius=3.5, response_coefficient_lr=.005):
     if not examples:
         raise ValueError("No viable training examples in this stage.")
     if micro_batch < 1 or effective_batch < micro_batch or epochs < 1:
@@ -340,6 +359,8 @@ def train_stage(bank, examples, *, device, depth, seed, micro_batch, effective_b
     optimizer_groups = params
     schedule = None
     residual = None
+    response = None
+    response_metrics = None
     residual_parameters = []
     amplitudes = []
     routers = []
@@ -362,6 +383,13 @@ def train_stage(bank, examples, *, device, depth, seed, micro_batch, effective_b
                 schedule["terminal_gamma"] = spectral_gamma
         amplitudes = [part.active.sigma for part in spectral_parts]
         amplitude_lr = schedule["sigma_learning_rate"]
+    elif bank.method.adapter == "loop_response":
+        response = ResponseHistory(bank.parts(), diagonal=bank.method.regularizer == "response_diagonal",
+                                   budget=response_budget, radius=response_radius)
+        amplitudes = [part.active.coefficients for part in bank.parts()]
+        amplitude_lr = response_coefficient_lr
+        response_metrics = {"retracted_steps": 0, "min_scale": 1., "peak_predicted_kl": 0.,
+                            "coefficient_parameters": sum(p.numel() for p in amplitudes)}
     elif bank.method.adapter == "sd_lora":
         amplitudes = [branch.c for branch in bank.parts()[0].branches if branch.c.requires_grad]
         amplitude_lr = sd_amplitude_lr or learning_rate
@@ -427,7 +455,7 @@ def train_stage(bank, examples, *, device, depth, seed, micro_batch, effective_b
                     losses[1] += auxiliary.detach()
                 processed_tokens += batch.ids.numel()
             if strength and stage > 1 and bank.method.regularizer != "none":
-                regularizer = bank.penalty()
+                regularizer = response.penalty() if response is not None else bank.penalty()
                 if regularizer.requires_grad:
                     regularizer = strength * regularizer / history_scale
                     regularizer.backward()
@@ -436,6 +464,12 @@ def train_stage(bank, examples, *, device, depth, seed, micro_batch, effective_b
             if residual_parameters:
                 torch.nn.utils.clip_grad_norm_(residual_parameters, 1.0, error_if_nonfinite=True)
             optimizer.step()
+            if response is not None:
+                response_step = response.retract()
+                response_metrics["retracted_steps"] += int(response_step["scale"] < 1.)
+                response_metrics["min_scale"] = min(response_metrics["min_scale"], response_step["scale"])
+                response_metrics["peak_predicted_kl"] = max(response_metrics["peak_predicted_kl"],
+                                                           response_step["max_predicted_kl"])
             if schedule and updates >= warm:
                 for part in spectral_parts:
                     part.project_parameters()
@@ -465,6 +499,8 @@ def train_stage(bank, examples, *, device, depth, seed, micro_batch, effective_b
                         row["band_grad_norms"] = gradients.norm(dim=0).tolist()
                 if residual is not None:
                     row["residual_phase"] = "corrected" if residual_parameters else "shared"
+                if response is not None:
+                    row["response"] = response_step
                 report(row)
         epoch_values = {"epoch": epoch, "target_tokens": tokens - prior_tokens,
                         "loss": (sum_loss - prior_loss) / (tokens - prior_tokens)}
@@ -489,6 +525,11 @@ def train_stage(bank, examples, *, device, depth, seed, micro_batch, effective_b
             residual["coefficient_norms"] = torch.cat(centered, dim=1).norm(dim=1).tolist()
         result["residual"] = residual
         result["trainable_parameters"] += residual["trainable_parameters"]
+    if response is not None:
+        result["response"] = response_metrics | {
+            "final_update_rms": response_step["update_rms"],
+            "final_predicted_kl": response.risks().detach().reshape(-1, 2).tolist(),
+        } | response.diagnostics()
     if bank.method.adapter == "sd_lora":
         result["sd_lora"] = {"amplitude_learning_rate": amplitude_lr,
                              "amplitudes": [float(branch.c.detach()) for branch in bank.parts()[0].branches]}

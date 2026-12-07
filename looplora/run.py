@@ -89,6 +89,11 @@ class Config:
     vllm_gpu_memory_utilization: float = .85
     vllm_max_num_seqs: int = 128
     vllm_max_num_batched_tokens: int = 8192
+    full_task_grid: bool = False
+    response_budget: float = .02
+    response_radius: float = 3.5
+    response_coefficient_lr: float = .005
+    response_sketch_width: int = 16
 
     def validate(self):
         if self.method not in METHODS:
@@ -149,6 +154,18 @@ class Config:
                 raise ValueError("Loop correction learning rate must be finite and nonnegative.")
         elif (self.residual_rank, self.residual_warmup, self.residual_learning_rate) != (2, .20, 0.):
             raise ValueError("Loop correction settings only apply to inflora_residual.")
+        response = (self.response_budget, self.response_radius, self.response_coefficient_lr)
+        if method.adapter == "loop_response":
+            if (self.model not in {"ouro", "toy"} or self.train_depth != 4 or self.continuation != "zero"
+                    or set(self.depths) != {2, 4} or self.calibration_batch < 1
+                    or type(self.response_sketch_width) is not int
+                    or not 1 <= self.rank <= self.response_sketch_width
+                    or not math.isfinite(self.strength) or self.strength < 0
+                    or any(not math.isfinite(value) or value <= 0 for value in response)):
+                raise ValueError("Response schedules require four loops, ranks fitting the sketch, "
+                                 "valid history budgets and depths 2 and 4.")
+        elif response != (.02, 3.5, .005) or self.response_sketch_width != 16:
+            raise ValueError("Response settings require a loop-response method.")
         if self.initial_stage_checkpoint is not None:
             raise ValueError("Start the run from its own checkpoint or the base model.")
         if (not math.isfinite(self.sd_amplitude_lr) or self.sd_amplitude_lr < 0
@@ -178,6 +195,11 @@ def configuration_recipe(config):
     if config.method != "inflora_residual":
         for key in ("residual_rank", "residual_warmup", "residual_learning_rate"):
             del payload[key]
+    if METHODS[config.method].adapter != "loop_response":
+        for key in ("response_budget", "response_radius", "response_coefficient_lr", "response_sketch_width"):
+            del payload[key]
+    if not config.full_task_grid:
+        del payload["full_task_grid"]
     if config.eval_backend == "transformers":
         for key in EVALUATOR_SETTINGS:
             del payload[key]
@@ -391,7 +413,7 @@ def encode_split(backend, path, task, split, cap, max_length):
 
 
 def eval_plan(config, order, stage):
-    if stage in (0, len(order)):
+    if config.full_task_grid or stage in (0, len(order)):
         return {depth: order for depth in config.depths}
     acquire_and_next = order[stage - 1:stage + 1]
     return {d: order[:stage + 1] if config.eval_all_stages
@@ -556,6 +578,7 @@ def run_locked(config: Config, rundir: Path):
                 torch.cuda.reset_peak_memory_stats()
             verify_split_hash(path, data, task, "train")
             train = encode_split(backend, path, task, "train", config.train_cap, config.max_length)
+            response_calibration = None
             if method.uses_inflora:
                 verify_split_hash(path, data, task, "calibration")
                 calibration = encode_split(backend, path, task, "calibration", config.calibration_cap,
@@ -570,6 +593,19 @@ def run_locked(config: Config, rundir: Path):
                 inflora = {"initialize_tokens": count, "initialize_seconds": time.monotonic() - start,
                            "min_rank": min(ranks), "max_rank": max(ranks),
                            "zero_rank_projections": ranks.count(0)}
+            elif method.adapter == "loop_response":
+                from looplora.loop_response_calibration import calibrate_response, initialize_response_atoms
+
+                verify_split_hash(path, data, task, "calibration")
+                calibration = encode_split(backend, path, task, "calibration", config.calibration_cap,
+                                           config.max_length)
+                response_calibration = dict(width=config.response_sketch_width, device=config.device,
+                                            depth=config.train_depth, micro_batch=config.calibration_batch,
+                                            microbatch_tokens=config.microbatch_tokens)
+                directions, initialization = initialize_response_atoms(
+                    bank, calibration, rank=config.rank, seed=seed + 1,
+                    auxiliary_depth_weight=config.auxiliary_depth_weight, **response_calibration)
+                bank.start_task(config.rank, directions=directions)
             else:
                 bank.start_task(config.rank)
             residual_options = {}
@@ -587,6 +623,8 @@ def run_locked(config: Config, rundir: Path):
                                   spectral_sigma_lr_scale=config.spectral_sigma_lr_scale,
                                   microbatch_tokens=config.microbatch_tokens, sd_amplitude_lr=config.sd_amplitude_lr,
                                   spectral_gamma=config.spectral_gamma, spectral_route_lr=config.spectral_route_lr,
+                                  response_budget=config.response_budget, response_radius=config.response_radius,
+                                  response_coefficient_lr=config.response_coefficient_lr,
                                   **residual_options)
             bank.finish_task(spectral_gamma=config.spectral_gamma)
             details["task"] = task
@@ -605,6 +643,13 @@ def run_locked(config: Config, rundir: Path):
                                threshold=threshold, min_available_rank=min(available),
                                max_available_rank=max(available))
                 details["inflora"] = inflora
+            elif response_calibration is not None:
+                memory, calibration_stats = calibrate_response(
+                    bank, calibration, seed=seed + 7, **response_calibration)
+                for part, sketch in zip(bank.parts(), memory, strict=True):
+                    part.history.append(sketch)
+                details["response_initialization"] = initialization
+                details["response_calibration"] = calibration_stats
             elif bank.requires_calibration():
                 verify_split_hash(path, data, task, "calibration")
                 calibration = encode_split(backend, path, task, "calibration", config.calibration_cap,
