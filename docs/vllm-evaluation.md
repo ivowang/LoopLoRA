@@ -28,3 +28,5 @@ python "$runner" run --output "$output" --gpu-limit 4
 准备阶段核验原始模型及静态 InfLoRA 的阶段文件 SHA-256。运行器生成两种深度的冻结参考，安排顺序训练和已完成阶段的评测，并汇总每组 `results.json`。评测记录 vLLM 版本、权重及源码摘要、样本 ID、生成 token 数和耗时。重启运行器时，已提交的阶段和完成的评测分片可继续复用。
 
 GPU 对照用同一检查点和真实 TRACE 提示计算 HF 和 vLLM 的贪心序列及目标 log probability 差异。逐轮探针还检查同一 vLLM 引擎切换阶段后能复原输出。不同 attention、归一化和矩阵乘内核会带来 BF16 数值差异，正式比较统一使用 vLLM。
+
+两条顺序各有一份阶段评测文档，覆盖两种方法和两个推理深度的全部阶段 × 任务组合。 [结果与阶段矩阵](results/trace-inflora-residual-vllm-seed11/README.md) · [从归档重建或补评](../experiments/trace-inflora-residual-vllm-seed11/README.md#完整阶段矩阵)

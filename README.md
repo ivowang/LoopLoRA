@@ -34,7 +34,7 @@
 
 带逐轮残差的 InfLoRA 直接优化共享输出因子，并从各轮梯度差选择少量修正方向。 [方法与配置](docs/inflora-residual.md)
 
-两顺序逐轮残差实验使用 vLLM 评测 Ouro 的固定两轮和四轮读出。顺序 1 四轮最终均分提高 1.55 个百分点，顺序 2 下降 1.33 个百分点。 [两顺序比较](docs/results/trace-inflora-residual-vllm-seed11.md) · [评测后端与复现](docs/vllm-evaluation.md)
+两顺序逐轮残差实验使用 vLLM 评测 Ouro 的固定两轮和四轮读出。顺序 1 四轮最终均分提高 1.55 个百分点，顺序 2 下降 1.33 个百分点。 [逐轮残差结果与阶段矩阵](docs/results/trace-inflora-residual-vllm-seed11/README.md) · [评测后端与复现](docs/vllm-evaluation.md)
 
 ## 复现
 
@@ -55,7 +55,7 @@ python -m pytest -q
 | [paper.md](paper.md) | 方法、主实验与局限 |
 | [docs/experiments.md](docs/experiments.md) | 数据约定、开发集选择和正式运行证据 |
 | [docs/baselines.md](docs/baselines.md) | 顺序 LoRA、O-LoRA 与 InfLoRA 的 Ouro 实现、选参和核验 |
-| [docs/results/](docs/results/) | 两个推理深度的逐阶段结果 |
+| [docs/results/](docs/results/README.md) | TRACE 实验索引、各方法的结果与阶段评测 |
 | [experiments/trace-order1-seed11/](experiments/trace-order1-seed11/README.md) | 原始配置、数据清单、开发记录、评测和日志 |
 | [experiments/trace-order2-seed11/](experiments/trace-order2-seed11/README.md) | 同配方换序运行的配置、日志及配对报告 |
 | [looplora/](looplora/) | Ouro、适配器、训练、评测和复现入口 |

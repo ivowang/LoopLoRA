@@ -21,4 +21,10 @@
 
 ## 正式结果复核
 
-独立复核从原始测试 JSONL 重建了 324 个任务分数和 92 个嵌套面板的有序样本 ID，并核对 64 个评测分片。四组均完成 8 个阶段和 2,220 次更新。相同顺序下，两组的逐阶段训练目标 token、补齐后 token、每遍训练目标 token 和冻结参考均匹配。复核从原始分数重算两轮配对面板、四轮完整测试和四轮配对面板的最终均值、即时习得及 BWT。 [正式结果](../../docs/results/trace-inflora-residual-vllm-seed11.md)
+独立复核从原始测试 JSONL 重建了 324 个任务分数和 92 个嵌套面板的有序样本 ID，并核对 64 个评测分片。四组均完成 8 个阶段和 2,220 次更新。相同顺序下，两组的逐阶段训练目标 token、补齐后 token、每遍训练目标 token 和冻结参考均匹配。复核从原始分数重算两轮配对面板、四轮完整测试和四轮配对面板的最终均值、即时习得及 BWT。 [正式结果](../../docs/results/trace-inflora-residual-vllm-seed11/README.md)
+
+## 完整阶段表与顺序诊断
+
+独立审查对照阶段分片、补评日志、检查点和逐任务样本摘要，核对了八张表中的 260 个原评分、252 个补评分数以及 64 个当期任务的加粗位置。阶段表按顺序分别保存。全部补评进程正常退出。 [顺序 1](../../docs/results/trace-inflora-residual-vllm-seed11/order-1-stage-task-matrices.md) · [顺序 2](../../docs/results/trace-inflora-residual-vllm-seed11/order-2-stage-task-matrices.md)
+
+另一位审查员从原始正式分数、回放答对样本 ID 和阶段检查点复算了顺序差分解、按题重抽样区间与共享更新几何。顺序 2 首任务还在同一原生引擎中对照了两组共享更新，独立核验对照的样本身份、正确数和 NLL。 [顺序诊断](../../docs/results/trace-inflora-residual-vllm-seed11/order-sensitivity.md)
