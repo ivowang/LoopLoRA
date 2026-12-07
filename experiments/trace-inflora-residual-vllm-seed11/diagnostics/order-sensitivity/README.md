@@ -1,6 +1,6 @@
 # TRACE 四轮顺序敏感性诊断
 
-本目录保存宏均分分解、适配器检查点统计，以及 NumGLUE-cm 的独立推理回放。正式阶段表沿用原评测，加上同协议下缺失的任务补评。 [分析正文](../../../../docs/results/trace-inflora-residual-vllm-seed11/order-sensitivity.md) · [总表](../../../../docs/results/trace-inflora-residual-vllm-seed11/README.md)
+本目录保存宏均分分解、适配器检查点统计，以及 NumGLUE-cm 的独立推理回放。正式阶段表沿用原评测，加上同协议下缺失的任务补评。 [分析正文](../../../../docs/studies/residual-inflora/order-sensitivity.md) · [总表](../../../../docs/studies/residual-inflora/README.md)
 
 | 文件 | 数据 |
 | --- | --- |

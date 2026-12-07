@@ -1,9 +1,9 @@
-# TRACE 顺序 1 的逐阶段评测
+# 逐轮残差 InfLoRA 对照 · TRACE 顺序 1
 
 Ouro-1.4B，种子 11。行表示完成该任务训练后的检查点，粗体标出刚训练完的任务得分。
 任务列在两个顺序中均按官方顺序 1 排列。分数以百分制呈现，保留两位小数。
 
-[汇总与样本定义](README.md) · [顺序敏感性分析](order-sensitivity.md)
+[文档索引](../../README.md) · [实验总览](README.md) · [顺序敏感性分析](order-sensitivity.md)
 
 ## 深度 2，固定测试子集
 

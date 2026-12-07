@@ -1,6 +1,8 @@
 # Ouro 上的谱路由和 InfLoRA 记忆机制实验
 
-在 Ouro-1.4B 上使用种子 11 和 TRACE 两条官方顺序的前两个任务。顺序 1 为 C-STANCE → FOMC，顺序 2 为 NumGLUE-cm → NumGLUE-ds。两组使用 48 个 Q/V 投影、秩 8、每任务五遍训练和同一套阶段配方。顺序 1 的两阶段分别为 315、315 次有效更新，顺序 2 为 50、280 次。历史组共用现有静态 InfLoRA 的首阶段检查点，谱路由组在各自终点下训练两个阶段。 [方法](../inflora-mechanisms.md) · [实验配方](../../experiments/trace-inflora-mechanisms-seed11/README.md)
+[文档索引](../../README.md)
+
+在 Ouro-1.4B 上使用种子 11 和 TRACE 两条官方顺序的前两个任务。顺序 1 为 C-STANCE → FOMC，顺序 2 为 NumGLUE-cm → NumGLUE-ds。两组使用 48 个 Q/V 投影、秩 8、每任务五遍训练和同一套阶段配方。顺序 1 的两阶段分别为 315、315 次有效更新，顺序 2 为 50、280 次。历史组共用现有静态 InfLoRA 的首阶段检查点，谱路由组在各自终点下训练两个阶段。 [方法](method.md) · [实验配方](../../../experiments/trace-inflora-mechanisms-seed11/README.md)
 
 结果使用两轮、四轮共享的有序开发样本。C-STANCE、FOMC、NumGLUE-cm、NumGLUE-ds 分别有 256、256、41 和 162 个样本。NLL 和正向 KL 单位均为每个有效目标 token 的 nats，含 EOS。得分为百分制，BWT 是旧任务在第二阶段结束时相对首阶段的分数变化，以百分点计。配对区间在相同提示分组上抽样 2,000 次，衡量给定训练种子的开发面板不确定性。
 
@@ -78,4 +80,4 @@
 
 ## 核验与适用范围
 
-四组作业全部正常退出。逐臂核对了训练更新与监督 token 计数、开发样本身份、检查点 SHA-256 和汇总分数。路由组的首任务输入子空间相对硬分段的最大行残差小于 \(10^{-7}\)。所有历史分支在第二阶段逐张量保持相同，路由组各分支均保有八个非零奇异值。结论适用于这两条两任务前缀、两个读出和固定的训练种子。 [结构化汇总](../../experiments/trace-inflora-mechanisms-seed11/report/summary.json) · [评审记录](../../experiments/trace-inflora-mechanisms-seed11/review.md) · [检查点索引](../../experiments/trace-inflora-mechanisms-seed11/artifacts.json)
+四组作业全部正常退出。逐臂核对了训练更新与监督 token 计数、开发样本身份、检查点 SHA-256 和汇总分数。路由组的首任务输入子空间相对硬分段的最大行残差小于 \(10^{-7}\)。所有历史分支在第二阶段逐张量保持相同，路由组各分支均保有八个非零奇异值。结论适用于这两条两任务前缀、两个读出和固定的训练种子。 [结构化汇总](../../../experiments/trace-inflora-mechanisms-seed11/report/summary.json) · [评审记录](../../../experiments/trace-inflora-mechanisms-seed11/review.md) · [检查点索引](../../../experiments/trace-inflora-mechanisms-seed11/artifacts.json)

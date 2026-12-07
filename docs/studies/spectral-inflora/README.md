@@ -1,6 +1,8 @@
 # 谱分段＋InfLoRA 的 TRACE 结果
 
-Ouro-1.4B 使用两条官方任务顺序和种子 11。每条顺序训练 8 个任务、2,220 次有效更新，覆盖 2,199,155 个监督 token。组合方法以静态 InfLoRA 的配方为主要对照，两者共用数据、DualGPM、基础学习率 \(5\times10^{-4}\) 和两种深度的评测样本。谱分段＋Fisher 沿用其归档配方，基础学习率为 \(3\times10^{-4}\)。 [方法](../spectral-inflora.md) · [配方与运行](../../experiments/trace-spectral-inflora-seed11/README.md)
+[文档索引](../../README.md) · [循环共享约束分析](loop-analysis.md)
+
+Ouro-1.4B 使用两条官方任务顺序和种子 11。每条顺序训练 8 个任务、2,220 次有效更新，覆盖 2,199,155 个监督 token。组合方法以静态 InfLoRA 的配方为主要对照，两者共用数据、DualGPM、基础学习率 \(5\times10^{-4}\) 和两种深度的评测样本。谱分段＋Fisher 沿用其归档配方，基础学习率为 \(3\times10^{-4}\)。 [方法](method.md) · [配方与运行](../../../experiments/trace-spectral-inflora-seed11/README.md)
 
 ## 即时习得、最终均分与保持
 
@@ -30,7 +32,7 @@ Ouro-1.4B 使用两条官方任务顺序和种子 11。每条顺序训练 8 个�
 | 2 | 4 | −0.69 | −0.57 | −0.14 |
 | 2 | 2 | −3.27 | −3.32 | +0.05 |
 
-在相同 InfLoRA 历史规则下，谱分段在两条顺序的最终均分均下降。四轮差距为 1.05 和 0.69 个百分点，两轮差距为 4.89 和 3.27 个百分点。两轮的即时差距接近最终差距，BWT 差值仅为 +0.02 和 +0.05 个百分点。四轮的 BWT 差值随顺序改变符号。组合的可训练性和历史子空间约束通过了验证，本配方的谱分段未带来稳定的表现收益。 [配对报告](../../experiments/trace-spectral-inflora-seed11/report/paired.md)
+在相同 InfLoRA 历史规则下，谱分段在两条顺序的最终均分均下降。四轮差距为 1.05 和 0.69 个百分点，两轮差距为 4.89 和 3.27 个百分点。两轮的即时差距接近最终差距，BWT 差值仅为 +0.02 和 +0.05 个百分点。四轮的 BWT 差值随顺序改变符号。组合的可训练性和历史子空间约束通过了验证，本配方的谱分段未带来稳定的表现收益。 [配对报告](../../../experiments/trace-spectral-inflora-seed11/report/paired.md)
 
 ## 同一测试面板上的两轮到四轮增幅
 
@@ -42,7 +44,7 @@ Ouro-1.4B 使用两条官方任务顺序和种子 11。每条顺序训练 8 个�
 
 相对静态 InfLoRA，组合方法在同一面板上对额外两轮计算更敏感，同时两轮和四轮的绝对均分都较低。
 
-首任务配对、逐任务即时差值和检查点输入基重合度见 [InfLoRA 在循环模型上的分析](../inflora-loop-analysis.md)。
+首任务配对、逐任务即时差值和检查点输入基重合度见 [InfLoRA 在循环模型上的分析](loop-analysis.md)。
 
 ## 组合方法的阶段得分
 
@@ -106,4 +108,4 @@ Ouro-1.4B 使用两条官方任务顺序和种子 11。每条顺序训练 8 个�
 
 ## 核验与归档
 
-核对了 16 个训练阶段、130 个已训练得分单元及对应的 32 份阶段评测日志。所有 48 个投影在各阶段的实际秩均为 8，历史分支逐张量冻结。新分支在前一阶段受保护子空间上的最大行残差为 \( 6.24\times10^{-8} \)。训练期间一次评测因显卡被占用而中断，从已提交检查点恢复。 [检查点与日志摘要](../../experiments/trace-spectral-inflora-seed11/artifacts.json) · [恢复记录](../../experiments/trace-spectral-inflora-seed11/logs/validation/runtime.md)
+核对了 16 个训练阶段、130 个已训练得分单元及对应的 32 份阶段评测日志。所有 48 个投影在各阶段的实际秩均为 8，历史分支逐张量冻结。新分支在前一阶段受保护子空间上的最大行残差为 \( 6.24\times10^{-8} \)。训练期间一次评测因显卡被占用而中断，从已提交检查点恢复。 [检查点与日志摘要](../../../experiments/trace-spectral-inflora-seed11/artifacts.json) · [恢复记录](../../../experiments/trace-spectral-inflora-seed11/logs/validation/runtime.md)

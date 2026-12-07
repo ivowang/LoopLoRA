@@ -1,6 +1,6 @@
 # TRACE 谱分段与 InfLoRA，种子 11
 
-本组在 TRACE 两条官方任务顺序各训练一个新方法。主要对照为同顺序归档的静态 InfLoRA。已有谱分段＋Fisher 作为参照，两者的基础学习率分别沿用此前配方。 [方法设计](../../docs/spectral-inflora.md) · [顺序 1](../trace-order1-seed11/README.md) · [顺序 2](../trace-order2-seed11/README.md)
+本组在 TRACE 两条官方任务顺序各训练一个新方法。主要对照为同顺序归档的静态 InfLoRA。已有谱分段＋Fisher 作为参照，两者的基础学习率分别沿用此前配方。 [方法设计](../../docs/studies/spectral-inflora/method.md) · [顺序 1](../trace-order1-seed11/README.md) · [顺序 2](../trace-order2-seed11/README.md)
 
 ## 实验配方
 
@@ -20,7 +20,7 @@
 
 ## 运行
 
-在仓库根目录执行。首次复现使用新的输出目录；迁移主机时在两份配置中同时替换数据清单、模型缓存、冻结参考和输出路径。 [环境和固定快照](../../docs/reproduction.md#环境与输入)
+在仓库根目录执行。首次复现使用新的输出目录；迁移主机时在两份配置中同时替换数据清单、模型缓存、冻结参考和输出路径。 [环境和固定快照](../../docs/guides/reproduce-spectral-looplora.md#环境与输入)
 
 ~~~bash
 source /root/miniconda3/etc/profile.d/conda.sh
@@ -36,6 +36,6 @@ python -m looplora.baseline_runner \
 
 ## 结果与证据
 
-两条顺序各完成 8 个训练阶段和 65 个已训练得分单元。 [逐阶段结果](../../docs/results/trace-spectral-inflora-seed11.md) · [配对报告](report/paired.md) · [配对数据](report/paired.json)
+两条顺序各完成 8 个训练阶段和 65 个已训练得分单元。 [逐阶段结果](../../docs/studies/spectral-inflora/README.md) · [配对报告](report/paired.md) · [配对数据](report/paired.json)
 
 每条顺序的原始得分、训练记录和评测日志分别保存在 [顺序 1](reference/order1/) 与 [顺序 2](reference/order2/)。检查点仍在数据盘，文件名和 SHA-256 见 [检查点索引](artifacts.json)。在相同配置下可用 `python -m looplora.deferred evaluate --config 配置路径 --depth 2` 或 `--depth 4` 核验并继续阶段评测，然后用 `python -m looplora.deferred finalize --config 配置路径` 汇总。 [启动前核验](logs/validation/preflight.md) · [断点恢复](logs/validation/runtime.md) · [正式调度记录](logs/scheduler/formal.log)

@@ -1,6 +1,6 @@
 # TRACE 的谱路由与历史记忆机制对照
 
-在 Ouro-1.4B 上使用种子 11 和 TRACE 两条官方顺序的前两项。顺序 1 是 C-STANCE → FOMC，顺序 2 是 NumGLUE-cm → NumGLUE-ds。沿用冻结模型快照、48 个 Q/V 投影、秩 8、五遍训练、学习率 \(5\times10^{-4}\)、有效批 16、标定上限 128 和四轮 CE 加 0.2 倍两轮 CE。保持官方八阶段 DualGPM 阈值日程。 [方法设计](../../docs/inflora-mechanisms.md) · [已有组合配方](../trace-spectral-inflora-seed11/README.md)
+在 Ouro-1.4B 上使用种子 11 和 TRACE 两条官方顺序的前两项。顺序 1 是 C-STANCE → FOMC，顺序 2 是 NumGLUE-cm → NumGLUE-ds。沿用冻结模型快照、48 个 Q/V 投影、秩 8、五遍训练、学习率 \(5\times10^{-4}\)、有效批 16、标定上限 128 和四轮 CE 加 0.2 倍两轮 CE。保持官方八阶段 DualGPM 阈值日程。 [方法设计](../../docs/studies/inflora-mechanisms/method.md) · [已有组合配方](../trace-spectral-inflora-seed11/README.md)
 
 | 对照 | 三臂 | 相同起点 | 主要比较 |
 | --- | --- | --- | --- |
@@ -41,4 +41,4 @@ CUDA_VISIBLE_DEVICES='' python experiments/trace-inflora-mechanisms-seed11/repor
 
 ## 结果与归档
 
-训练代码提交为 `6b98a2f`。`reference/` 保留每组的运行配方、各臂阶段得分、逐样本读出和机制诊断。四张卡的进程退出状态及运行日志位于 `logs/`。索引记录数据盘检查点位置、训练提交及两个阶段的 SHA-256。 [机制结果](../../docs/results/trace-inflora-mechanisms-seed11.md) · [结构化汇总](report/summary.json) · [检查点索引](artifacts.json) · [评审记录](review.md)
+训练代码提交为 `6b98a2f`。`reference/` 保留每组的运行配方、各臂阶段得分、逐样本读出和机制诊断。四张卡的进程退出状态及运行日志位于 `logs/`。索引记录数据盘检查点位置、训练提交及两个阶段的 SHA-256。 [机制结果](../../docs/studies/inflora-mechanisms/README.md) · [结构化汇总](report/summary.json) · [检查点索引](artifacts.json) · [评审记录](review.md)

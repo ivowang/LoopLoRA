@@ -1,6 +1,8 @@
 # 带逐轮残差的 InfLoRA
 
-TRACE 的配对结果显示，逐分量谱路由在两轮读出上的最终均分比静态 InfLoRA 低 4.22 和 2.46 个百分点。在顺序 2 的 NumGLUE-cm 首任务，从相同热身点继续直接优化 \(B\) 得到 .438 的末遍两轮训练 CE，切到共享谱坐标后为 .808。单独清空 AdamW 状态的直接优化组为 .383。切换组同时改变了坐标、正交投影和分组学习率。新方法保留直接优化的共享更新，只给 Ouro 的各轮增加一组可学习的修正。 [正式结果](results/trace-learned-routing-seed11.md) · [静态差距诊断](../experiments/trace-learned-routing-seed11/diagnostics/static-gap/README.md)
+[两顺序对照结果](README.md) · [检查点诊断](order-sensitivity.md) · [vLLM 运行](../../guides/ouro-vllm.md)
+
+TRACE 的配对结果显示，逐分量谱路由在两轮读出上的最终均分比静态 InfLoRA 低 4.22 和 2.46 个百分点。在顺序 2 的 NumGLUE-cm 首任务，从相同热身点继续直接优化 \(B\) 得到 .438 的末遍两轮训练 CE，切到共享谱坐标后为 .808。单独清空 AdamW 状态的直接优化组为 .383。切换组同时改变了坐标、正交投影和分组学习率。新方法保留直接优化的共享更新，只给 Ouro 的各轮增加一组可学习的修正。 [先前的可学习谱路由实验](../learned-spectral-routing/README.md) · [静态差距诊断](../../../experiments/trace-learned-routing-seed11/diagnostics/static-gap/README.md)
 
 ## 共享更新与逐轮系数
 
@@ -17,7 +19,7 @@ TRACE 的配对结果显示，逐分量谱路由在两轮读出上的最终均�
 
 \(D=4\) 是训练轮数，\(U_k\in\mathbb R^{d_{\mathrm{out}}\times q_k}\) 和 \(R_k\in\mathbb R^{r_k\times q_k}\) 定义 \(q_k\) 个方向。\(c_{k,tj}\) 为逐轮、逐方向的可训练标量，同一轮的所有输入共用这一组标量。系数可以取正负值，方向的使用强度由监督损失决定。由于 \(\sum_t\delta_{k,t}=0\)，各轮增量的均值为 \(B_kA_k\)。每投影每任务新增 \(Dq_k\) 个可训练标量，其中 \((D-1)q_k\) 个为有效自由度。
 
-每轮单个任务的有效增量秩至多为 \(r_k\)。若历史保护投影为 \(P_{k-1}\)，固定输入基满足 \(A_kP_{k-1}=0\)，因此 \(\Delta W_{k,t}P_{k-1}=0\) 对所有系数均成立。该性质针对单个投影的历史输入空间。实际轨迹的保持用完整的逐阶段评测衡量。 [InfLoRA 输入空间与 DualGPM](spectral-inflora.md#当前任务的固定输入子空间)
+每轮单个任务的有效增量秩至多为 \(r_k\)。若历史保护投影为 \(P_{k-1}\)，固定输入基满足 \(A_kP_{k-1}=0\)，因此 \(\Delta W_{k,t}P_{k-1}=0\) 对所有系数均成立。该性质针对单个投影的历史输入空间。实际轨迹的保持用完整的逐阶段评测衡量。 [InfLoRA 输入空间与 DualGPM](../spectral-inflora/method.md#当前任务的固定输入子空间)
 
 ## 从逐轮梯度选择方向
 
@@ -41,7 +43,7 @@ M=\sum_{t=1}^{D}H_t^\top H_t
 
 选出方向后丢弃探针，并冻结 \(U_k,R_k\)。系数 \(c_k\) 从零开始，因此启用残差时各轮的有效更新仍为热身得到的 \(B_kA_k\)。同一个 AdamW 继续更新 \(B_k\)，保留其学习率、步数和动量，并增加一个系数参数组。两组梯度各自按范数 1 裁剪。校准增加一次遍历与反传，优化器更新次数保持为 \(N\)。当 \(M\) 无非零支持时，该投影继续使用共享更新。
 
-两组使用同一份来自 TRACE 官方训练集的校准记录，仓库清单将其与普通训练、开发和测试记录分开。静态组用校准文本统计激活，残差组还用校准目标 token 构造监督梯度。顺序 2 首任务 NumGLUE-cm 的清单含 128 条校准记录和 154 条普通训练记录。 [数据清单](../experiments/trace-order2-seed11/trace-manifest.json)
+两组使用同一份来自 TRACE 官方训练集的校准记录，仓库清单将其与普通训练、开发和测试记录分开。静态组用校准文本统计激活，残差组还用校准目标 token 构造监督梯度。顺序 2 首任务 NumGLUE-cm 的清单含 128 条校准记录和 154 条普通训练记录。 [数据清单](../../../experiments/trace-order2-seed11/trace-manifest.json)
 
 ## 提交、推理与下一任务
 
@@ -53,7 +55,7 @@ M=\sum_{t=1}^{D}H_t^\top H_t
 
 ## 配置与配对验证
 
-在同顺序的静态 InfLoRA 配置上设置 `method` 为 `inflora_residual`，并使用新的运行目录。沿用相应静态组的数据清单、`auxiliary_depth_weight: 0.2` 和其他训练评测设置。迁移配置时，将 `manifest` 指向本机准备的数据清单，将 `frozen_reference` 指向仓库中该顺序的 `frozen-reference.json`。 [顺序 1](../experiments/trace-order1-seed11/configs/inflora.json) · [顺序 2](../experiments/trace-order2-seed11/configs/inflora.json) · [数据准备](reproduction.md)
+在同顺序的静态 InfLoRA 配置上设置 `method` 为 `inflora_residual`，并使用新的运行目录。沿用相应静态组的数据清单、`auxiliary_depth_weight: 0.2` 和其他训练评测设置。迁移配置时，将 `manifest` 指向本机准备的数据清单，将 `frozen_reference` 指向仓库中该顺序的 `frozen-reference.json`。 [顺序 1](../../../experiments/trace-order1-seed11/configs/inflora.json) · [顺序 2](../../../experiments/trace-order2-seed11/configs/inflora.json) · [数据准备](../../guides/reproduce-spectral-looplora.md)
 
 | 字段 | 默认值 | 含义 |
 | --- | ---: | --- |
@@ -63,6 +65,6 @@ M=\sum_{t=1}^{D}H_t^\top H_t
 
 普通训练入口为 `looplora.run`，阶段推理和汇总沿用 `looplora.deferred`。每阶段记录残差热身步数、系数更新步数、校准 token 数和耗时、启用的投影数及额外可训练参数数。启用修正时还记录逐轮系数范数，汇总各投影的当前任务残差在 \(B_k\) 坐标中的大小。
 
-后续可先在顺序 2 首任务 NumGLUE-cm 的原开发面板上，对齐静态组的 154 条普通训练记录及 50 次更新，比较两轮 NLL、任务得分和末遍训练 CE。两组共享因子学习率都为 \(5\times10^{-4}\)，系数学习率可在开发集对照 \(5\times10^{-4}\) 与 \(2.5\times10^{-3}\)。开发配对将 `stage_limit` 设为 1，`eval_split` 设为 `dev`，两深度都设为主评测深度，`eval_cap` 设为 256，并开启 `exclude_test_prompt_duplicates`。令 `frozen_reference: null`、`deferred_evaluation: false` 和 `keep_stages: true`，两组会在开发面板上生成冻结参考并保留阶段检查点。开发 NLL 按归档诊断中 `measure` 的方式在已提交的检查点上计算。 [开发集诊断配方](../experiments/trace-learned-routing-seed11/diagnostics/static-gap/README.md) · [NLL 实现](../experiments/trace-learned-routing-seed11/diagnostics/static-gap/diagnose.py#L57)
+后续可先在顺序 2 首任务 NumGLUE-cm 的原开发面板上，对齐静态组的 154 条普通训练记录及 50 次更新，比较两轮 NLL、任务得分和末遍训练 CE。两组共享因子学习率都为 \(5\times10^{-4}\)，系数学习率可在开发集对照 \(5\times10^{-4}\) 与 \(2.5\times10^{-3}\)。开发配对将 `stage_limit` 设为 1，`eval_split` 设为 `dev`，两深度都设为主评测深度，`eval_cap` 设为 256，并开启 `exclude_test_prompt_duplicates`。令 `frozen_reference: null`、`deferred_evaluation: false` 和 `keep_stages: true`，两组会在开发面板上生成冻结参考并保留阶段检查点。开发 NLL 按归档诊断中 `measure` 的方式在已提交的检查点上计算。 [开发集诊断配方](../../../experiments/trace-learned-routing-seed11/diagnostics/static-gap/README.md) · [NLL 实现](../../../experiments/trace-learned-routing-seed11/diagnostics/static-gap/diagnose.py#L57)
 
 冻结选择后，用种子 11、相同任务顺序和样本面板按阶段比较两轮和四轮的即时习得、最终均分及 BWT。四轮同时使用与两轮相同的配对面板和完整测试集。单列报告额外的有标签校准 token、校准耗时和阶段显存峰值。若要检验梯度差选方向的作用，可增加一个复用同一校准反传的等秩对照，让其从跨轮均值梯度选方向，再用相同方式学习居中的逐轮系数。

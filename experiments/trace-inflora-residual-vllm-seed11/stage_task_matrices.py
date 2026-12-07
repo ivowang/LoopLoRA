@@ -137,10 +137,11 @@ def render_matrices(supplement_dir, output_dir):
     columns = TASK_ORDERS["trace"]["order1"]
     for number, order in enumerate(ORDERS, 1):
         lines = [
-            f"# TRACE 顺序 {number} 的逐阶段评测", "",
+            f"# 逐轮残差 InfLoRA 对照 · TRACE 顺序 {number}", "",
             "Ouro-1.4B，种子 11。行表示完成该任务训练后的检查点，粗体标出刚训练完的任务得分。",
             "任务列在两个顺序中均按官方顺序 1 排列。分数以百分制呈现，保留两位小数。", "",
-            "[汇总与样本定义](README.md) · [顺序敏感性分析](order-sensitivity.md)", "",
+            "[文档索引](../../README.md) · [实验总览](README.md) · "
+            "[顺序敏感性分析](order-sensitivity.md)", "",
         ]
         for depth in DEPTHS:
             lines.extend([f"## 深度 {depth}，{DEPTH_LABELS[depth]}", ""])
@@ -156,7 +157,7 @@ def render_matrices(supplement_dir, output_dir):
                     lines.append(f"| {stage} · {trained} | " + " | ".join(cells) + " |")
                 lines.append("")
         output_dir.mkdir(parents=True, exist_ok=True)
-        output = output_dir / f"order-{number}-stage-task-matrices.md"
+        output = output_dir / f"order-{number}.md"
         output.write_text("\n".join(lines), encoding="utf-8")
         print(f"Wrote four 8 × 8 score matrices to {output}.")
 

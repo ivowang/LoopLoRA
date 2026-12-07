@@ -108,17 +108,17 @@ return SharedLMHead(state)
 
 ### 4.1 对比基线
 
-顺序 LoRA 在每个 Q/V 投影上维护一组秩 8 的因子，第一次以 Kaiming-uniform 初始化输入因子，输出因子置零。取 $\alpha=r$，每轮使用同一个 $BA$ 增量。各阶段从上一阶段的适配器权重开始，在当前任务上继续更新同一组因子。 [LoRA](https://arxiv.org/abs/2106.09685) · [顺序训练设置](docs/baselines.md#顺序-lora)
+顺序 LoRA 在每个 Q/V 投影上维护一组秩 8 的因子，第一次以 Kaiming-uniform 初始化输入因子，输出因子置零。取 $\alpha=r$，每轮使用同一个 $BA$ 增量。各阶段从上一阶段的适配器权重开始，在当前任务上继续更新同一组因子。 [LoRA](https://arxiv.org/abs/2106.09685) · [顺序训练设置](docs/studies/spectral-looplora/baselines.md#顺序-lora)
 
-SD-LoRA 采用论文式（4）在 Ouro 上的生成式移植。对每个任务 $i$ 和投影 $\ell$ 学习单位 Frobenius 范数的方向 $\widehat Z_{i,\ell}=B_{i,\ell}A_{i,\ell}/\|B_{i,\ell}A_{i,\ell}\|_F$。配置为每任务每投影秩 8。在阶段 $k$，每个投影的增量为 $\sum_{i=1}^{k}\alpha_i \widehat Z_{i,\ell}$，在所有轮次复用。每任务用一个跨全部 Q/V 投影共享的实数幅度 $\alpha_i$。当前方向以非零因子初始化，新增幅度初始化为零，阶段起点保持既有函数。训练更新当前方向和全部已见任务的幅度，历史方向固定。监督目标使用共同的冻结词表头。静态增量在推理前合并至底座投影。作者发布的视觉版采用不同的方向归一化、初始化与训练设置。 [SD-LoRA 原文](https://arxiv.org/html/2501.13198v3#S3.SS2) · [移植与核验](docs/results/sd-lora-audit.md)
+SD-LoRA 采用论文式（4）在 Ouro 上的生成式移植。对每个任务 $i$ 和投影 $\ell$ 学习单位 Frobenius 范数的方向 $\widehat Z_{i,\ell}=B_{i,\ell}A_{i,\ell}/\|B_{i,\ell}A_{i,\ell}\|_F$。配置为每任务每投影秩 8。在阶段 $k$，每个投影的增量为 $\sum_{i=1}^{k}\alpha_i \widehat Z_{i,\ell}$，在所有轮次复用。每任务用一个跨全部 Q/V 投影共享的实数幅度 $\alpha_i$。当前方向以非零因子初始化，新增幅度初始化为零，阶段起点保持既有函数。训练更新当前方向和全部已见任务的幅度，历史方向固定。监督目标使用共同的冻结词表头。静态增量在推理前合并至底座投影。作者发布的视觉版采用不同的方向归一化、初始化与训练设置。 [SD-LoRA 原文](https://arxiv.org/html/2501.13198v3#S3.SS2) · [移植与核验](docs/studies/spectral-looplora/sd-lora-audit.md)
 
 O-LoRA 保存每个任务的输入、输出因子，训练当前任务时冻结已归档分支。每个投影在所有轮次使用各分支之和 $\sum_{i\le k}(32/r)B_{i,\ell}A_{i,\ell}$。采用发布实现的输入 dropout 0.1，并对新旧输入因子的交叉积加入逐元素 L1 损失，系数为 0.5。历史损失按旧任务与投影求和。发布版使用 L1，论文 Eq. 8 写为平方形式。 [O-LoRA 论文](https://arxiv.org/abs/2310.14152) · [发布版损失](https://github.com/cmnfriend/O-LoRA/blob/07117e1fc4a5f5ad9308a815a42cee8f46502dc8/src/uie_trainer_lora.py#L90-L109)
 
-InfLoRA 在阶段开始时采集当前任务标定样本在四轮的非 padding 投影输入。对输入 Gram 矩阵 $C$ 计算 $PCP$，其中 $P$ 投影到 DualGPM 未保护的空间。取主特征方向构成冻结的输入因子，只优化零初始化的输出因子。阶段结束后合并增量，再以当前阶段模型重估标定激活及历史空间。采用论文的激活迹能量定义，阈值为 $0.95+0.05(i-1)/K$。四种基线共用冻结语言模型头，无需任务 ID。 [InfLoRA 论文](https://arxiv.org/html/2404.00228v3#S3.SS2.SSS2) · [Ouro 移植细节](docs/baselines.md)
+InfLoRA 在阶段开始时采集当前任务标定样本在四轮的非 padding 投影输入。对输入 Gram 矩阵 $C$ 计算 $PCP$，其中 $P$ 投影到 DualGPM 未保护的空间。取主特征方向构成冻结的输入因子，只优化零初始化的输出因子。阶段结束后合并增量，再以当前阶段模型重估标定激活及历史空间。采用论文的激活迹能量定义，阈值为 $0.95+0.05(i-1)/K$。四种基线共用冻结语言模型头，无需任务 ID。 [InfLoRA 论文](https://arxiv.org/html/2404.00228v3#S3.SS2.SSS2) · [Ouro 移植细节](docs/studies/spectral-looplora/baselines.md)
 
 ### 4.2 锁定配置与评测
 
-底座为 `ByteDance/Ouro-1.4B` 的 `574fa66cb8bf5abdc979642d01cf2b79b16bfab1` 版本。TRACE 使用 `LLM-CL-Benchmark_5000` 发行数据，训练种子为 11，顺序 1 依次为 C-STANCE、FOMC、MeetingBank、Py150、ScienceQA、NumGLUE-cm、NumGLUE-ds 和 20Minuten。原论文附录的顺序 2 依次为 NumGLUE-cm、NumGLUE-ds、FOMC、20Minuten、C-STANCE、Py150、MeetingBank 和 ScienceQA。两条顺序和五种方法使用同一切分清单，其 SHA-256 为 `dc7b6f9002898510a68ff990957d3cc79d914a3667448c23b205813102be0531`。每任务选取至多 1,000 条监督样本，另从训练源留出至多 128 条用于校准。由于 FOMC 官方开发与测试记录重叠，FOMC 开发样本从训练源留出。开发评测排除与测试提示在 Unicode NFKC 规范化与空白折叠后相同的记录，测试评分沿用官方清单。 [固定模型版本](https://huggingface.co/ByteDance/Ouro-1.4B/tree/574fa66cb8bf5abdc979642d01cf2b79b16bfab1) · [TRACE 论文](https://arxiv.org/abs/2310.06762) · [复现记录](docs/reproduction.md)
+底座为 `ByteDance/Ouro-1.4B` 的 `574fa66cb8bf5abdc979642d01cf2b79b16bfab1` 版本。TRACE 使用 `LLM-CL-Benchmark_5000` 发行数据，训练种子为 11，顺序 1 依次为 C-STANCE、FOMC、MeetingBank、Py150、ScienceQA、NumGLUE-cm、NumGLUE-ds 和 20Minuten。原论文附录的顺序 2 依次为 NumGLUE-cm、NumGLUE-ds、FOMC、20Minuten、C-STANCE、Py150、MeetingBank 和 ScienceQA。两条顺序和五种方法使用同一切分清单，其 SHA-256 为 `dc7b6f9002898510a68ff990957d3cc79d914a3667448c23b205813102be0531`。每任务选取至多 1,000 条监督样本，另从训练源留出至多 128 条用于校准。由于 FOMC 官方开发与测试记录重叠，FOMC 开发样本从训练源留出。开发评测排除与测试提示在 Unicode NFKC 规范化与空白折叠后相同的记录，测试评分沿用官方清单。 [固定模型版本](https://huggingface.co/ByteDance/Ouro-1.4B/tree/574fa66cb8bf5abdc979642d01cf2b79b16bfab1) · [TRACE 论文](https://arxiv.org/abs/2310.06762) · [复现记录](docs/guides/reproduce-spectral-looplora.md)
 
 共同设置为 48 个循环核 Q/V 投影、每任务每投影秩预算 8、五遍四轮训练以及有效批 16。微批最多 16 条且最多 8,192 个填充后 token，最大长度为 2,048，使用 BF16 前向、FP32 训练因子和非重入梯度检查点。所有方法用 AdamW，权重衰减为 0，梯度范数裁剪为 1，监督目标为四轮 CE 加 0.2 倍两轮 CE。
 
@@ -159,11 +159,11 @@ BWT 用百分点表示，本文取前 $K-1$ 项已学任务的平均变化。配
 | 深度 2，配对面板 | SD-LoRA | 19.83 | 48.21 | −32.43 |
 | 深度 2，配对面板 | 谱分段 LoopLoRA | 49.96 | 50.07 | −0.13 |
 
-四轮完整测试中，顺序 LoRA 的即时习得均分最高，比谱分段 LoopLoRA 高 1.26 个百分点。谱分段 LoopLoRA 的最终均分和 BWT 最高，分别比顺序 LoRA 高 17.21 和 21.11 个百分点，比最强基线 InfLoRA 高 1.16 和 0.53 个百分点。顺序 LoRA 在 FOMC 的回落最大，从习得时的 68.95 降到训练终点的 10.08。差值按舍入前的分数计算。 [逐阶段得分与配对审计](docs/results/trace-order1-seed11.md)
+四轮完整测试中，顺序 LoRA 的即时习得均分最高，比谱分段 LoopLoRA 高 1.26 个百分点。谱分段 LoopLoRA 的最终均分和 BWT 最高，分别比顺序 LoRA 高 17.21 和 21.11 个百分点，比最强基线 InfLoRA 高 1.16 和 0.53 个百分点。顺序 LoRA 在 FOMC 的回落最大，从习得时的 68.95 降到训练终点的 10.08。差值按舍入前的分数计算。 [逐阶段得分与配对审计](docs/studies/spectral-looplora/order-1.md)
 
-两轮面板上，InfLoRA 的最终均分为 52.65，BWT 为 +0.58 个百分点，分别高出 LoopLoRA 2.69 和 0.71 个百分点。顺序 LoRA 的即时习得均分最高，为 54.04，最终均分为 38.53，BWT 为 −17.72 个百分点。在同一配对面板上，从两轮增加至四轮的最终均分增量分别为 LoopLoRA 的 5.73、InfLoRA 的 2.51 和顺序 LoRA 的 0.08 个百分点。 [配对面板结果](docs/results/trace-order1-seed11.md#同一面板上的深度比较)
+两轮面板上，InfLoRA 的最终均分为 52.65，BWT 为 +0.58 个百分点，分别高出 LoopLoRA 2.69 和 0.71 个百分点。顺序 LoRA 的即时习得均分最高，为 54.04，最终均分为 38.53，BWT 为 −17.72 个百分点。在同一配对面板上，从两轮增加至四轮的最终均分增量分别为 LoopLoRA 的 5.73、InfLoRA 的 2.51 和顺序 LoRA 的 0.08 个百分点。 [配对面板结果](docs/studies/spectral-looplora/order-1.md#同一面板上的深度比较)
 
-SD-LoRA 的最大回退发生在最后训练 20Minuten 时。七个历史更新的合计 Frobenius 范数降低 59.52%。保留终点检查点的全部方向与最后任务幅度，只恢复前七个历史幅度，四轮同一面板上的旧任务均分由 19.39 回到 43.68，挽回最后阶段约 82% 的跌幅。 [SD-LoRA 检查点诊断](docs/results/sd-lora-audit.md#共享幅度干预)
+SD-LoRA 的最大回退发生在最后训练 20Minuten 时。七个历史更新的合计 Frobenius 范数降低 59.52%。保留终点检查点的全部方向与最后任务幅度，只恢复前七个历史幅度，四轮同一面板上的旧任务均分由 19.39 回到 43.68，挽回最后阶段约 82% 的跌幅。 [SD-LoRA 检查点诊断](docs/studies/spectral-looplora/sd-lora-audit.md#共享幅度干预)
 
 | 方法 | SFT 时间（min） | 标定时间（min） | 峰值分配显存（GiB） | 最终训练状态（MiB） |
 |---|---:|---:|---:|---:|
@@ -173,7 +173,7 @@ SD-LoRA 的最大回退发生在最后训练 20Minuten 时。七个历史更新�
 | SD-LoRA | 125.81 | 0.00 | 10.72 | 48.00 |
 | 谱分段 LoopLoRA | 132.63 | 10.56 | 10.84 | 336.05 |
 
-计时和显存在 NVIDIA A800-SXM4-40GB 上记录，显存为训练及标定中分配量的峰值。最终训练状态包含续训所需的适配器张量与历史统计。LoopLoRA 每阶段可训练参数为 1,573,248，顺序 LoRA 和 O-LoRA 均为 1,572,864，SD-LoRA 为 1,572,864 加当期累计任务数。顺序 LoRA 的累计适配秩始终为 8，训练状态中的适配器张量保持在 6 MiB。InfLoRA 的 48 个投影均使用 8 个有效输入方向，输入因子固定，每阶段训练 786,432 个参数。LoopLoRA 的第四谱段在各阶段均有 96 个非零奇异值，Fisher 摘要保留的输入侧迹比例为 73.96% 至 88.99%。 [训练与资源审计](docs/results/trace-order1-seed11.md#训练与校验)
+计时和显存在 NVIDIA A800-SXM4-40GB 上记录，显存为训练及标定中分配量的峰值。最终训练状态包含续训所需的适配器张量与历史统计。LoopLoRA 每阶段可训练参数为 1,573,248，顺序 LoRA 和 O-LoRA 均为 1,572,864，SD-LoRA 为 1,572,864 加当期累计任务数。顺序 LoRA 的累计适配秩始终为 8，训练状态中的适配器张量保持在 6 MiB。InfLoRA 的 48 个投影均使用 8 个有效输入方向，输入因子固定，每阶段训练 786,432 个参数。LoopLoRA 的第四谱段在各阶段均有 96 个非零奇异值，Fisher 摘要保留的输入侧迹比例为 73.96% 至 88.99%。 [训练与资源审计](docs/studies/spectral-looplora/order-1.md#训练与校验)
 
 #### 顺序 2
 
@@ -190,12 +190,12 @@ SD-LoRA 的最大回退发生在最后训练 20Minuten 时。七个历史更新�
 | 深度 2，配对面板 | SD-LoRA | 20.70 | 53.29 | −37.24 |
 | 深度 2，配对面板 | 谱分段 LoopLoRA | 51.68 | 51.32 | **0.41** |
 
-四轮完整测试中，InfLoRA 的最终均分为 58.13，比 LoopLoRA 高 1.38 个百分点。LoopLoRA 比自身在顺序 1 的结果高 0.49 个百分点。顺序 2 的四轮 BWT 为 LoopLoRA 的 +0.48 和 InfLoRA 的 −0.01 个百分点。两轮配对面板中，InfLoRA 的最终均分为 55.79，LoopLoRA 为 51.68。在同一面板上将推理深度从两轮增加到四轮时，两者的最终均分分别提高 1.83 和 5.37 个百分点。 [顺序 2 阶段得分](docs/results/trace-order2-seed11.md) · [两顺序配对结果](experiments/trace-order2-seed11/report/paired-orders.md)
+四轮完整测试中，InfLoRA 的最终均分为 58.13，比 LoopLoRA 高 1.38 个百分点。LoopLoRA 比自身在顺序 1 的结果高 0.49 个百分点。顺序 2 的四轮 BWT 为 LoopLoRA 的 +0.48 和 InfLoRA 的 −0.01 个百分点。两轮配对面板中，InfLoRA 的最终均分为 55.79，LoopLoRA 为 51.68。在同一面板上将推理深度从两轮增加到四轮时，两者的最终均分分别提高 1.83 和 5.37 个百分点。 [顺序 2 阶段得分](docs/studies/spectral-looplora/order-2.md) · [两顺序配对结果](experiments/trace-order2-seed11/report/paired-orders.md)
 
 ## 5. 讨论与局限
 
-结果来自 Ouro-1.4B 上配对的两个任务顺序和同一个种子，比较覆盖五套完整方法。BWT 对每个顺序分别排除其末任务。各方法在每任务每投影的秩预算相同，顺序 LoRA 的累计适配秩固定，其他方法随任务保留额外分量。谱段顺序、历史保护和优化参数各自对保持差异的贡献仍待机制对照识别。分段反序或固定置换、预算匹配的独立逐轮适配、联合与逐轮 Fisher，以及 SD-LoRA 历史幅度冻结，可以分别检验这些因素。深度证据限于两轮和四轮固定读出。待验证的范围还包括更深循环、自适应退出、其他任务顺序与底座，以及较长上下文下的表现。 [正式结果与适用范围](docs/results/trace-order1-seed11.md) · [顺序 2 结果](docs/results/trace-order2-seed11.md)
+结果来自 Ouro-1.4B 上配对的两个任务顺序和同一个种子，比较覆盖五套完整方法。BWT 对每个顺序分别排除其末任务。各方法在每任务每投影的秩预算相同，顺序 LoRA 的累计适配秩固定，其他方法随任务保留额外分量。谱段顺序、历史保护和优化参数各自对保持差异的贡献仍待机制对照识别。分段反序或固定置换、预算匹配的独立逐轮适配、联合与逐轮 Fisher，以及 SD-LoRA 历史幅度冻结，可以分别检验这些因素。深度证据限于两轮和四轮固定读出。待验证的范围还包括更深循环、自适应退出、其他任务顺序与底座，以及较长上下文下的表现。 [正式结果与适用范围](docs/studies/spectral-looplora/order-1.md) · [顺序 2 结果](docs/studies/spectral-looplora/order-2.md)
 
-正式配方由开发数据选择，项目更早的探索已接触部分 TRACE 官方测试数据，因此这里报告已接触测试集背景下的两条配对轨迹。沿用的冻结参考已核对测试样本 ID 和计数，其原评测器含未提交改动，缺少源码指纹。依赖冻结参考的前向迁移和深度调整分数承继这一来源限制。各批正式评测的模型快照、依赖摘要与评分样本一致。用 O-LoRA 和 InfLoRA 的评测器重放原两臂的 20 个单元时，分数与原归档一致。 [数据与评测来源](docs/reproduction.md) · [跨版本重放核验](experiments/trace-order1-seed11/logs/validation/baselines-old-checkpoint-replay.json) · [两顺序源码核验](experiments/trace-order2-seed11/logs/validation/source-alignment-review.md)
+正式配方由开发数据选择，项目更早的探索已接触部分 TRACE 官方测试数据，因此这里报告已接触测试集背景下的两条配对轨迹。沿用的冻结参考已核对测试样本 ID 和计数，其原评测器含未提交改动，缺少源码指纹。依赖冻结参考的前向迁移和深度调整分数承继这一来源限制。各批正式评测的模型快照、依赖摘要与评分样本一致。用 O-LoRA 和 InfLoRA 的评测器重放原两臂的 20 个单元时，分数与原归档一致。 [数据与评测来源](docs/guides/reproduce-spectral-looplora.md) · [跨版本重放核验](experiments/trace-order1-seed11/logs/validation/baselines-old-checkpoint-replay.json) · [两顺序源码核验](experiments/trace-order2-seed11/logs/validation/source-alignment-review.md)
 
-另在相同数据和训练预算下，将谱分段限制在 InfLoRA 选出的输入子空间中，用 DualGPM 保护历史方向。与同顺序的静态 InfLoRA 相比，两条顺序的四轮最终均分分别下降 1.05 和 0.69 个百分点，两轮分别下降 4.89 和 3.27 个百分点。两轮的即时习得差距与最终差距接近。谱分段可以在保留输入子空间约束的条件下训练和推理。 [组合方法](docs/spectral-inflora.md) · [两顺序配对结果](docs/results/trace-spectral-inflora-seed11.md)
+另在相同数据和训练预算下，将谱分段限制在 InfLoRA 选出的输入子空间中，用 DualGPM 保护历史方向。与同顺序的静态 InfLoRA 相比，两条顺序的四轮最终均分分别下降 1.05 和 0.69 个百分点，两轮分别下降 4.89 和 3.27 个百分点。两轮的即时习得差距与最终差距接近。谱分段可以在保留输入子空间约束的条件下训练和推理。 [组合方法](docs/studies/spectral-inflora/method.md) · [两顺序配对结果](docs/studies/spectral-inflora/README.md)

@@ -1,6 +1,8 @@
-# Ouro-1.4B 上的 TRACE 顺序 2
+# 谱分段 LoopLoRA 主实验 · TRACE 顺序 2
 
-五种方法使用 TRACE 作者的第二条训练顺序和种子 11，沿用顺序 1 的已锁定配方。阶段 1 至 8 依次为 NumGLUE-cm、NumGLUE-ds、FOMC、20Minuten、C-STANCE、Py150、MeetingBank 和 ScienceQA。 [实验配置](../../experiments/trace-order2-seed11/README.md)
+[主实验总览](README.md) · [顺序 1](order-1.md) · [训练阶段 × 测试任务](#训练阶段--测试任务)
+
+五种方法使用 TRACE 作者的第二条训练顺序和种子 11，沿用顺序 1 的已锁定配方。阶段 1 至 8 依次为 NumGLUE-cm、NumGLUE-ds、FOMC、20Minuten、C-STANCE、Py150、MeetingBank 和 ScienceQA。 [实验配置](../../../experiments/trace-order2-seed11/README.md)
 
 ## 正式评测
 
@@ -23,7 +25,7 @@
 
 ## 两个任务顺序
 
-两个顺序共用训练样本、更新数与监督 token。阶段种子沿用 `11 × 1009 + stage`，任务换位会变更批次分组。BWT 对两个顺序分别排除末任务，对顺序 1 排除 20Minuten，对顺序 2 排除 ScienceQA。 [配对报告](../../experiments/trace-order2-seed11/report/paired-orders.md)
+两个顺序共用训练样本、更新数与监督 token。阶段种子沿用 `11 × 1009 + stage`，任务换位会变更批次分组。BWT 对两个顺序分别排除末任务，对顺序 1 排除 20Minuten，对顺序 2 排除 ScienceQA。 [配对报告](../../../experiments/trace-order2-seed11/report/paired-orders.md)
 
 ### 深度 4，完整测试
 
@@ -209,4 +211,4 @@
 | SD-LoRA | 127.30 | 0.00 | 10.71 | 48.00 |
 | 谱分段 LoopLoRA | 135.69 | 10.93 | 10.92 | 336.05 |
 
-五种方法各完成 2,220 次更新、2,199,155 个监督目标 token 和 18,437,091 个填充后 token。前两项按任务与顺序 1 一致。顺序 2 的实际填充量逐任务匹配 CPU 重构，比顺序 1 总计少 909 个 token。每法的 16 份阶段评测日志和八份检查点均经摘要核验。 [批次重构](../../experiments/trace-order2-seed11/logs/validation/training-budgets.json) · [正式核验](../../experiments/trace-order2-seed11/report/audit.json)
+五种方法各完成 2,220 次更新、2,199,155 个监督目标 token 和 18,437,091 个填充后 token。前两项按任务与顺序 1 一致。顺序 2 的实际填充量逐任务匹配 CPU 重构，比顺序 1 总计少 909 个 token。每法的 16 份阶段评测日志和八份检查点均经摘要核验。 [批次重构](../../../experiments/trace-order2-seed11/logs/validation/training-budgets.json) · [正式核验](../../../experiments/trace-order2-seed11/report/audit.json)

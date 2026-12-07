@@ -1,13 +1,13 @@
 # TRACE 上逐轮残差 InfLoRA 与静态 InfLoRA 的对照
 
-Ouro-1.4B，种子 11，两条官方顺序各八个任务。Ours 表示逐轮残差 InfLoRA。两种方法均用 vLLM 0.18.0 做固定深度评测。 [方法定义](../../inflora-residual.md) · [配方、检查点与日志](../../../experiments/trace-inflora-residual-vllm-seed11/README.md)
+Ouro-1.4B，种子 11，两条官方顺序各八个任务。Ours 表示逐轮残差 InfLoRA。两种方法均用 vLLM 0.18.0 做固定深度评测。 [文档索引](../../README.md) · [方法定义](method.md) · [vLLM 运行](../../guides/ouro-vllm.md) · [配方、检查点与日志](../../../experiments/trace-inflora-residual-vllm-seed11/README.md)
 
 ## 阶段评测表
 
 每条顺序有四张表。深度 2 和深度 4 各有静态 InfLoRA 与 Ours 一张。行按该顺序实际训练的八个任务排列，任务列统一采用官方顺序 1，便于换序对照。每张表均包含 64 个实测得分。
 
-- [顺序 1 的 8 × 8 矩阵](order-1-stage-task-matrices.md)
-- [顺序 2 的 8 × 8 矩阵](order-2-stage-task-matrices.md)
+- [顺序 1 的 8 × 8 矩阵](order-1.md)
+- [顺序 2 的 8 × 8 矩阵](order-2.md)
 - [四轮结果的顺序敏感性分析](order-sensitivity.md)
 
 ## 最终均分、即时得分与 BWT

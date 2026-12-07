@@ -1,10 +1,12 @@
-# Ouro-1.4B 上的 TRACE 持续学习对比
+# 谱分段 LoopLoRA 主实验 · TRACE 顺序 1
 
-五方法主表于 2026 年 12 月 4 日完成。谱分段 LoopLoRA、顺序 LoRA、O-LoRA、InfLoRA 和 SD-LoRA 共同使用冻结的 Ouro-1.4B、TRACE 官方顺序 1、种子 11、48 个循环核 Q/V 投影和每任务每投影 rank 8。每任务训练五遍，监督目标为深度 4 的 CE 加 0.2 倍深度 2 的 CE。每种方法完成八任务、2,220 次更新、2,199,155 个目标 token 和 18,438,000 个 padded token。学习率在 C-STANCE → FOMC 开发集上锁定。 [开发与设置](../experiments.md) · [新增基线实现](../baselines.md)
+[主实验总览](README.md) · [顺序 2](order-2.md) · [训练阶段 × 测试任务](#训练阶段--测试任务)
+
+五方法主表于 2026 年 12 月 4 日完成。谱分段 LoopLoRA、顺序 LoRA、O-LoRA、InfLoRA 和 SD-LoRA 共同使用冻结的 Ouro-1.4B、TRACE 官方顺序 1、种子 11、48 个循环核 Q/V 投影和每任务每投影 rank 8。每任务训练五遍，监督目标为深度 4 的 CE 加 0.2 倍深度 2 的 CE。每种方法完成八任务、2,220 次更新、2,199,155 个目标 token 和 18,438,000 个 padded token。学习率在 C-STANCE → FOMC 开发集上锁定。 [开发与设置](protocol.md) · [新增基线实现](baselines.md)
 
 ## 正式评测
 
-最终均分为学完八项任务后的宏平均。即时习得为八个任务各自在习得阶段的得分均值。BWT 用百分点表示，取前七项任务从各自习得时到训练终点的平均变化。深度 4 的最终阶段覆盖完整测试集 7,794 条，深度 2 覆盖配对面板 1,817 条。 [结果数据与逐对差值](../../experiments/trace-order1-seed11/report/main-table.json)
+最终均分为学完八项任务后的宏平均。即时习得为八个任务各自在习得阶段的得分均值。BWT 用百分点表示，取前七项任务从各自习得时到训练终点的平均变化。深度 4 的最终阶段覆盖完整测试集 7,794 条，深度 2 覆盖配对面板 1,817 条。 [结果数据与逐对差值](../../../experiments/trace-order1-seed11/report/main-table.json)
 
 | 评测 | 方法 | 最终均分 ↑ | 即时习得 ↑ | BWT（百分点）↑ |
 |---|---|---:|---:|---:|
@@ -23,7 +25,7 @@
 
 深度 2 面板上，InfLoRA 的最终均分和 BWT 比 LoopLoRA 分别高 2.69 和 0.71 个百分点。顺序 LoRA 的即时习得均分最高，为 54.04。LoopLoRA 的最终均分和 BWT 比顺序 LoRA 分别高 11.42 和 17.59 个百分点。差值按原始精度计算。
 
-深度 4 的即时习得均分在 55.81 至 57.77 之间。按当期任务学习前后的同一任务得分差计算，LoopLoRA、顺序 LoRA、O-LoRA、InfLoRA 和 SD-LoRA 的平均净习得为 32.06、37.14、36.30、42.34 和 36.46 个百分点。 [各任务分数及指标](../../experiments/trace-order1-seed11/report/main-table.md)
+深度 4 的即时习得均分在 55.81 至 57.77 之间。按当期任务学习前后的同一任务得分差计算，LoopLoRA、顺序 LoRA、O-LoRA、InfLoRA 和 SD-LoRA 的平均净习得为 32.06、37.14、36.30、42.34 和 36.46 个百分点。 [各任务分数及指标](../../../experiments/trace-order1-seed11/report/main-table.md)
 
 ## 同一面板上的深度比较
 
@@ -208,14 +210,14 @@
 | SD-LoRA | 125.81 | 0.00 | 10.72 | 48.00 |
 | 谱分段 LoopLoRA | 132.63 | 10.56 | 10.84 | 336.05 |
 
-峰值显存为 NVIDIA A800-SXM4-40GB 上训练与标定过程中的分配量。最终训练状态包含续训所需的历史量，LoopLoRA 额外保存 Fisher 摘要，InfLoRA 保存 DualGPM 空间。每任务每投影的秩预算均为 8。LoopLoRA 每阶段训练 1,573,248 个参数，顺序 LoRA 和 O-LoRA 均为 1,572,864，SD-LoRA 为 1,572,864 加当期累计任务数，InfLoRA 固定输入因子并训练 786,432 个输出参数。顺序 LoRA 在八个阶段的累计适配秩保持为 8，适配器张量共占 6 MiB。O-LoRA 使用发布版正交强度 0.5，在共同的梯度裁剪阈值 1.0 下有 2,217 次更新触发裁剪。 [训练日志](../../experiments/trace-order1-seed11/reference/) · [新增基线核验](../baselines.md#实现核验)
+峰值显存为 NVIDIA A800-SXM4-40GB 上训练与标定过程中的分配量。最终训练状态包含续训所需的历史量，LoopLoRA 额外保存 Fisher 摘要，InfLoRA 保存 DualGPM 空间。每任务每投影的秩预算均为 8。LoopLoRA 每阶段训练 1,573,248 个参数，顺序 LoRA 和 O-LoRA 均为 1,572,864，SD-LoRA 为 1,572,864 加当期累计任务数，InfLoRA 固定输入因子并训练 786,432 个输出参数。顺序 LoRA 在八个阶段的累计适配秩保持为 8，适配器张量共占 6 MiB。O-LoRA 使用发布版正交强度 0.5，在共同的梯度裁剪阈值 1.0 下有 2,217 次更新触发裁剪。 [训练日志](../../../experiments/trace-order1-seed11/reference/) · [新增基线核验](baselines.md#实现核验)
 
-五种方法的更新次数、目标 token 和 padding 逐阶段配对。顺序 LoRA 相邻阶段的 48 组因子全部更新，且各阶段训练损失逐遍下降。LoopLoRA 的每个阶段第四谱段均有 96 个非零奇异值，Fisher 摘要保留的迹比例在 73.96% 至 88.99% 之间。旧谱段和摘要在后续任务中逐位保留。SD-LoRA 的旧方向逐位保留，共享幅度随训练更新。O-LoRA 和 InfLoRA 的旧低秩因子逐位保留。InfLoRA 新输入因子在历史保护空间的最大绝对分量约为 `6.35e-9`。 [原两臂审计](../../experiments/trace-order1-seed11/report/audit.json) · [O-LoRA 与 InfLoRA 检查点](../../experiments/trace-order1-seed11/logs/validation/additional-baselines-checkpoints.json) · [顺序 LoRA 正式核验](../../experiments/trace-order1-seed11/report/lora-audit.json)
+五种方法的更新次数、目标 token 和 padding 逐阶段配对。顺序 LoRA 相邻阶段的 48 组因子全部更新，且各阶段训练损失逐遍下降。LoopLoRA 的每个阶段第四谱段均有 96 个非零奇异值，Fisher 摘要保留的迹比例在 73.96% 至 88.99% 之间。旧谱段和摘要在后续任务中逐位保留。SD-LoRA 的旧方向逐位保留，共享幅度随训练更新。O-LoRA 和 InfLoRA 的旧低秩因子逐位保留。InfLoRA 新输入因子在历史保护空间的最大绝对分量约为 `6.35e-9`。 [原两臂审计](../../../experiments/trace-order1-seed11/report/audit.json) · [O-LoRA 与 InfLoRA 检查点](../../../experiments/trace-order1-seed11/logs/validation/additional-baselines-checkpoints.json) · [顺序 LoRA 正式核验](../../../experiments/trace-order1-seed11/report/lora-audit.json)
 
-SD-LoRA 最终检查点的折叠验证在 C-STANCE、FOMC、NumGLUE-cm 和 NumGLUE-ds 各取 16 个固定样本。两条推理路径在四项任务的得分一致，64 条生成文本有 49 条完全相同。 [折叠核验](../../experiments/trace-order1-seed11/logs/validation/sd-final-fold-verification.log)
+SD-LoRA 最终检查点的折叠验证在 C-STANCE、FOMC、NumGLUE-cm 和 NumGLUE-ds 各取 16 个固定样本。两条推理路径在四项任务的得分一致，64 条生成文本有 49 条完全相同。 [折叠核验](../../../experiments/trace-order1-seed11/logs/validation/sd-final-fold-verification.log)
 
 ## 复现与解释范围
 
-五种方法的配置、训练记录、80 份阶段评测日志及样本核验均在仓库。归档索引记录数据盘上 40 个阶段检查点的文件名和 SHA-256。各批正式评测的模型快照、依赖和评分样本一致。用 O-LoRA 和 InfLoRA 的评测器重放原两臂的 20 个单元时，结果与原档一致。O-LoRA 和 InfLoRA 首阶段还有 4 个单元已在含复现修复的代码上重放，分数及样本身份均一致。 [实验归档](../../experiments/trace-order1-seed11/README.md) · [复现指南](../reproduction.md)
+五种方法的配置、训练记录、80 份阶段评测日志及样本核验均在仓库。归档索引记录数据盘上 40 个阶段检查点的文件名和 SHA-256。各批正式评测的模型快照、依赖和评分样本一致。用 O-LoRA 和 InfLoRA 的评测器重放原两臂的 20 个单元时，结果与原档一致。O-LoRA 和 InfLoRA 首阶段还有 4 个单元已在含复现修复的代码上重放，分数及样本身份均一致。 [实验归档](../../../experiments/trace-order1-seed11/README.md) · [复现指南](../../guides/reproduce-spectral-looplora.md)
 
-表中是一个任务顺序、一个种子的配对点估计。该比较覆盖五套完整适配方法，谱段顺序与历史保护各自的贡献需要机制对照。本轮配方由开发集决定，项目早期探索接触过部分官方测试数据。冻结参考缺少原评测器的源码指纹，使用冻结分数的指标承继该来源。 [数据和评测来源](../experiments.md#工程验证与正式评测)
+表中是一个任务顺序、一个种子的配对点估计。该比较覆盖五套完整适配方法，谱段顺序与历史保护各自的贡献需要机制对照。本轮配方由开发集决定，项目早期探索接触过部分官方测试数据。冻结参考缺少原评测器的源码指纹，使用冻结分数的指标承继该来源。 [数据和评测来源](protocol.md#工程验证与正式评测)
