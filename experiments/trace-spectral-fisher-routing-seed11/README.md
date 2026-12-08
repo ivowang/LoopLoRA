@@ -27,3 +27,16 @@ CUDA_VISIBLE_DEVICES='' python "$bundle/report.py" --root "$output"
 ```
 
 用 `runner.py status --output "$output"` 查看完成的训练和评测。备份配置、训练记录、分数和检查点摘要后，可在 CPU 上重建两条顺序的汇总与完整阶段矩阵。
+
+## 结果与归档
+
+正式运行保存在 `/data0/ziyi/looplora/trace-spectral-fisher-routing-seed11-20261208`，代码提交为 `a994045`。仓库中保存配置、冻结参考、预检、64 份正式评测分片和训练与评测日志。数据盘上 32 个正式阶段检查点和 4 个预检检查点通过 SHA-256 核验。 [结果总览](../../docs/studies/spectral-fisher-routing/README.md) · [归档索引](artifacts.json) · [汇总数据](report/summary.json)
+
+用已有 JSON 复算汇总时，指定 `reference/` 为输入目录。
+
+```bash
+bundle=experiments/trace-spectral-fisher-routing-seed11
+archive_report=$(mktemp -d)
+CUDA_VISIBLE_DEVICES='' python "$bundle/report.py" --root "$bundle/reference" --output "$archive_report"
+cmp "$bundle/report/summary.json" "$archive_report/summary.json"
+```
