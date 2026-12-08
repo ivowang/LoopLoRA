@@ -21,7 +21,7 @@ from looplora.run import (
 from looplora.training import AdapterBank, METHODS
 
 
-REPLAY_OVERRIDES = ("manifest", "run_dir", "cache_dir", "frozen_reference", *EVALUATOR_SETTINGS)
+REPLAY_OVERRIDES = ("manifest", "run_dir", "cache_dir", "frozen_reference", "full_task_grid", *EVALUATOR_SETTINGS)
 
 
 def matching_settings(left, right):

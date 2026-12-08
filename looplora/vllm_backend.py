@@ -25,6 +25,15 @@ VLLM_WORKER_ENV = {
 }
 
 
+def loop_correction_rank(config, tasks):
+    method = METHODS[config.method]
+    rank = {"inflora_residual": config.residual_rank, "spectral": config.rank,
+            "loop_response": config.rank}.get(method.adapter, 0)
+    if method.adapter == "spectral" and method.spectral_routing == "fixed" and config.spectral_gamma == 1.:
+        rank //= config.train_depth
+    return rank * tasks
+
+
 @torch.inference_mode()
 def projection_state(weight, state, method, basis, depth):
     """Use the same fold as Transformers, with depth-indexed low-rank corrections."""
@@ -115,9 +124,7 @@ class VLLMBackend:
         self.tokenizer = AutoTokenizer.from_pretrained(str(snapshot), trust_remote_code=True,
                                                        local_files_only=True)
         self.sampling_params = SamplingParams
-        method = METHODS[config.method]
-        width = {"inflora_residual": config.residual_rank, "spectral": config.rank,
-                 "loop_response": config.rank}.get(method.adapter, 0) * tasks
+        width = loop_correction_rank(config, tasks)
         overrides = {"total_ut_steps": depth}
         if width:
             if LOOP_ARCHITECTURE not in ModelRegistry.get_supported_archs():

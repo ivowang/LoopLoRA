@@ -1,6 +1,6 @@
-# 复现谱分段 LoopLoRA 的 TRACE 五方法实验
+# 核验早期 Transformers 结果与准备复现输入
 
-本文覆盖谱分段 LoopLoRA、顺序 LoRA、O-LoRA、InfLoRA 和 SD-LoRA 在 TRACE 作者两条八任务顺序上的正式对比，训练种子为 11。训练与检查点重放各自使用独立的输出目录。`--methods` 可以指定本次复现的方法子集。 [文档索引](../README.md) · [主实验](../studies/spectral-looplora/README.md) · [顺序 1 归档](../../experiments/trace-order1-seed11/README.md) · [顺序 2 归档](../../experiments/trace-order2-seed11/README.md) · [基线实现与选参](../studies/spectral-looplora/baselines.md)
+本文记录固定数据、模型快照和原检查点的准备方式，以及 Transformers 归档的复现命令。当前主实验以同样的输入在 vLLM 上重跑。 [主实验复现](../../experiments/trace-spectral-vllm-seed11/README.md) · [历史顺序 1](../../experiments/trace-order1-seed11/README.md) · [历史顺序 2](../../experiments/trace-order2-seed11/README.md)
 
 ## 环境与输入
 

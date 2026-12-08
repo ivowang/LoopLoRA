@@ -106,6 +106,8 @@ return SharedLMHead(state)
 
 ## 4. TRACE 实验
 
+谱分段 LoopLoRA 的统一 vLLM 复现沿用下述训练配方。两条顺序从冻结 Ouro 重新训练谱分段，各历史方法的原检查点同时在 vLLM 上重放。 [vLLM 复现入口](experiments/trace-spectral-vllm-seed11/README.md)
+
 ### 4.1 对比基线
 
 顺序 LoRA 在每个 Q/V 投影上维护一组秩 8 的因子，第一次以 Kaiming-uniform 初始化输入因子，输出因子置零。取 $\alpha=r$，每轮使用同一个 $BA$ 增量。各阶段从上一阶段的适配器权重开始，在当前任务上继续更新同一组因子。 [LoRA](https://arxiv.org/abs/2106.09685) · [顺序训练设置](docs/studies/spectral-looplora/baselines.md#顺序-lora)
@@ -142,7 +144,7 @@ $$
 
 BWT 用百分点表示，本文取前 $K-1$ 项已学任务的平均变化。配对报告也列出 TRACE 原文以 $K$ 为分母的变体 $\operatorname{BWT}_{\mathrm{TRACE}}=(K-1)\operatorname{BWT}/K$。净习得以同一任务学习前后的得分差度量，先取 $P_{i,i}^{(d)}-P_{i-1,i}^{(d)}$ 再对任务平均。 [TRACE 指标定义](https://arxiv.org/html/2310.06762#S3) · [两顺序配对报告](experiments/trace-order2-seed11/report/paired-orders.md)
 
-### 4.3 结果
+### 4.3 原始 Transformers 结果
 
 #### 顺序 1
 

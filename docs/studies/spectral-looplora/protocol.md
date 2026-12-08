@@ -1,6 +1,6 @@
 # 谱分段 LoopLoRA 主实验的数据与评测协议
 
-主表比较 Ouro-1.4B 上的谱分段 LoopLoRA、顺序 LoRA、O-LoRA、InfLoRA 和 SD-LoRA。五种方法使用 TRACE 作者的两条任务顺序，种子固定为 11。 [主实验总览](README.md) · [顺序 1 结果](order-1.md) · [顺序 2 结果](order-2.md) · [复现指南](../../guides/reproduce-spectral-looplora.md)
+主表比较 Ouro-1.4B 上的谱分段 LoopLoRA、顺序 LoRA、O-LoRA、InfLoRA 和 SD-LoRA。五种方法使用 TRACE 作者的两条任务顺序，种子固定为 11。 [主实验总览](README.md) · [vLLM 主实验复现](../../../experiments/trace-spectral-vllm-seed11/README.md)
 
 ## 数据与开发选择
 
@@ -21,6 +21,10 @@ TRACE 使用 `LLM-CL-Benchmark_5000` 发行包。按官方提示模板构造样�
 ## 工程验证与正式评测
 
 顺序 2 逐方法沿用顺序 1 的设置，从冻结底座独立训练。其任务依次为 NumGLUE-cm、NumGLUE-ds、FOMC、20Minuten、C-STANCE、Py150、MeetingBank 和 ScienceQA。每法的更新数与监督 token 按任务匹配两顺序。现有阶段种子随任务位置变化，顺序 2 的批次填充量经 CPU 重构并单独验证。 [顺序 2 配方](../../../experiments/trace-order2-seed11/README.md) · [批次记录](../../../experiments/trace-order2-seed11/logs/validation/training-budgets.json) · [顺序 2 审计](../../../experiments/trace-order2-seed11/report/audit.json)
+
+主实验使用新训练的谱分段 LoopLoRA 和四个原始基线检查点。原始谱分段检查点也用同一冻结参考、同一 vLLM 和同一任务样本重放。每条轨迹保留深度 2 和 4 的完整阶段矩阵，以及最终、即时、净习得和 BWT。 [运行及汇总](../../../experiments/trace-spectral-vllm-seed11/README.md)
+
+### 原训练和 Transformers 归档核验
 
 - 五种方法均通过真实 Ouro 的 MeetingBank 长批验证，覆盖 2,048 token、双深度损失与反传，以及缓存和无缓存贪心生成。顺序 LoRA 的长批阶段接续了首阶段恢复的因子。谱分段检查还覆盖了深度 2 和 4 的标定，InfLoRA 检查覆盖了投影输入能量与有效秩。 [长批验证日志](../../../experiments/trace-order1-seed11/logs/)
 - 顺序 1 的五臂逐阶段匹配实际训练计数，每臂共 2,220 次更新、2,199,155 个目标 token 和 18,438,000 个 padded token。原两臂、O-LoRA 与顺序 LoRA 的首两阶段适配器均匹配选定开发候选。InfLoRA 的首阶段固定输入因子匹配，其独立训练的数值轨迹有差异。 [原两臂审计](../../../experiments/trace-order1-seed11/report/audit.json) · [O-LoRA 与 InfLoRA 审计](../../../experiments/trace-order1-seed11/report/additional-baselines-audit.json) · [顺序 LoRA 审计](../../../experiments/trace-order1-seed11/report/lora-audit.json) · [InfLoRA 首阶段核验](../../../experiments/trace-order1-seed11/logs/validation/inflora-prefix-arithmetic-audit.json)

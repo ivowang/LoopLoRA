@@ -13,7 +13,7 @@ from looplora.deferred import matching_settings
 from looplora.inflora_layer import InfLoRALinear
 from looplora.inflora_residual import ResidualInfLoRALinear
 from looplora.run import Config, configuration_settings, read_frozen_reference, write_json
-from looplora.training import METHODS
+from looplora.training import METHODS, make_adapter
 from looplora.vllm_backend import projection_state, copy_loop_factors
 
 
@@ -51,7 +51,8 @@ def test_backend_settings_can_replay_a_legacy_training_checkpoint():
     old = Config("manifest.json", "reference", "order1", method="inflora", deferred_evaluation=True,
                  frozen_reference="reference.json")
     new = Config("manifest.json", "replay", "order1", method="inflora", deferred_evaluation=True,
-                 frozen_reference="new-reference.json", eval_backend="vllm", vllm_max_num_seqs=96)
+                 frozen_reference="new-reference.json", eval_backend="vllm", vllm_max_num_seqs=96,
+                 full_task_grid=True)
     new.validate()
     old_settings, new_settings = configuration_settings(old), configuration_settings(new)
     assert "eval_backend" not in old_settings
@@ -59,6 +60,38 @@ def test_backend_settings_can_replay_a_legacy_training_checkpoint():
     assert matching_settings(old_settings, new_settings)
     new_settings["rank"] += 1
     assert not matching_settings(old_settings, new_settings)
+
+
+@pytest.mark.parametrize(("gamma", "rank"), [(1., 4), (.25, 16)])
+def test_worker_packs_committed_spectral_bands_per_loop(gamma, rank):
+    from looplora.vllm_backend import loop_correction_rank
+
+    method = METHODS["looplora_spectral"]
+    config = Config("manifest.json", "replay", "order1", method="looplora_spectral", continuation="zero",
+                    spectral_gamma=gamma)
+    base = nn.Linear(8, 8, bias=False)
+    basis = Basis("independent", 4, continuation="zero")
+    part = make_adapter(base, method, basis, lambda: 1).parts["all"]
+    for task in range(2):
+        part.start_task(8)
+        part.begin_spectral()
+        with torch.no_grad():
+            part.active.a.copy_(torch.eye(8).roll(task, dims=1))
+            part.active.b.copy_(torch.eye(8))
+            part.active.sigma.copy_(torch.arange(8, 0, -1) / (task + 1))
+        part.finish_task(gamma=gamma)
+    assert loop_correction_rank(config, tasks=2) == rank
+    assert loop_correction_rank(config, tasks=0) == 0
+    shared, corrections = projection_state(base.weight, {"all": part.export()}, method, basis, 5)
+    down = torch.zeros(5, rank, 8)
+    up = torch.zeros(5, 8, rank)
+    copy_loop_factors(down, up, corrections)
+    x = torch.arange(1, 9, dtype=torch.float32).reshape(1, 8)
+    for index in range(5):
+        replayed = F.linear(x, shared) + F.linear(F.linear(x, down[index]), up[index])
+        torch.testing.assert_close(replayed, base(x) + part(x, index + 1))
+    assert corrections[-1] is None
+    assert [a.shape[0] for a, _ in corrections[:4]] == [rank] * 4
 
 
 def test_frozen_references_require_the_same_backend(tmp_path):

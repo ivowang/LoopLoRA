@@ -2,9 +2,9 @@
 
 Ouro-1.4B，TRACE 官方两条顺序，种子 11。每种方法在每条顺序训练八个任务，合计 2,220 次更新。
 
-[文档索引](../../README.md) · [论文方法](../../../paper.md#3-方法) · [训练与评测口径](protocol.md) · [基线实现](baselines.md) · [复现命令](../../guides/reproduce-spectral-looplora.md)
+[文档索引](../../README.md) · [论文方法](../../../paper.md#3-方法) · [训练与评测口径](protocol.md) · [基线实现](baselines.md) · [vLLM 主实验复现](../../../experiments/trace-spectral-vllm-seed11/README.md)
 
-## 逐阶段得分
+## 原始 Transformers 评测
 
 两份顺序报告记录训练阶段 × 测试任务的原始评测覆盖、终点分数和训练核验。 [官方顺序 1](order-1.md) · [官方顺序 2](order-2.md)
 
