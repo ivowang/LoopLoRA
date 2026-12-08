@@ -1,0 +1,86 @@
+{
+  "config": {
+    "activation_checkpointing": true,
+    "auxiliary_depth_weight": 0.2,
+    "cache_dir": "/root/.cache/looplora/hf/hub",
+    "calibration_batch": 4,
+    "calibration_cap": 128,
+    "continuation": "last",
+    "deferred_evaluation": true,
+    "depths": [
+      2,
+      4
+    ],
+    "device": "cuda",
+    "dtype": "bfloat16",
+    "effective_batch": 16,
+    "epochs": 5,
+    "eval_batch": 64,
+    "eval_cache_gib": 12.0,
+    "eval_cap": 0,
+    "eval_seed": 3417,
+    "eval_split": "test",
+    "frozen_reference": "/root/.config/superpowers/worktrees/LoopLoRA/trace-plain-lora/experiments/trace-order1-seed11/frozen-reference.json",
+    "half_life": 2.0,
+    "keep_stages": false,
+    "learning_rate": 0.0003,
+    "manifest": "/root/.cache/looplora/data/trace-seed11/manifest.json",
+    "max_length": 2048,
+    "max_new_tokens": 0,
+    "method": "lora",
+    "micro_batch": 16,
+    "microbatch_tokens": 8192,
+    "model": "ouro",
+    "order": "order1",
+    "panel_all_stages": true,
+    "panel_cap": 256,
+    "primary_depths": [
+      4
+    ],
+    "probe_width": 8,
+    "rank": 8,
+    "run_dir": "/data0/ziyi/looplora/spectral-20261203/formal/trace-order1-seed11-lora",
+    "seed": 11,
+    "spectral_sigma_lr_scale": 5.0,
+    "strength": 0.0,
+    "survival": 0.5,
+    "toy_checkpoint": null,
+    "train_cap": 1000,
+    "train_depth": 4
+  },
+  "directory": "/data0/ziyi/looplora/spectral-20261203/formal/trace-order1-seed11-lora",
+  "stages": {
+    "1": {
+      "file": "stage-1.pt",
+      "sha256": "aae08fe9e766c75c5e52a92c4de8bb54f1294b2aea6b9a5be76ee8f61d5d27dc"
+    },
+    "2": {
+      "file": "stage-2.pt",
+      "sha256": "799bc4c772be1a8bef679bdbb5f84f254148b96243e8713f8e97d30667ad6ef9"
+    },
+    "3": {
+      "file": "stage-3.pt",
+      "sha256": "51dc0d9c0f770422aea87d380cd96584f00b38a92f96d3d6f2eadf0333445abd"
+    },
+    "4": {
+      "file": "stage-4.pt",
+      "sha256": "0527de4b3ba4d005e716a3a9d6c4f813f11cda7e8c3603ce348f53fa002e5fe2"
+    },
+    "5": {
+      "file": "stage-5.pt",
+      "sha256": "9a3bb3fd97e49c7c1d078572e4a3d4463e490f81fc62045ca1bb1924348fdb8a"
+    },
+    "6": {
+      "file": "stage-6.pt",
+      "sha256": "4a3a55397789bb729dd4f3ada91dd8c4266bdf66efb70d9ada7a0d2c7bdfee47"
+    },
+    "7": {
+      "file": "stage-7.pt",
+      "sha256": "b9d313da479a122c54c39122aba46b1b5f64295376750a47dc20c08ec76ee223"
+    },
+    "8": {
+      "file": "stage-8.pt",
+      "sha256": "34c673db93261317d259dd1e60d09d0760c374ca8d1ec76258e3cd630da21de2"
+    }
+  }
+}

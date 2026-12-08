@@ -4,7 +4,7 @@
 
 | 想查什么 | 入口 |
 | --- | --- |
-| 谱分段 LoopLoRA 与主实验 | [论文方法](../paper.md#3-方法) · [两顺序结果](studies/spectral-looplora/README.md) |
+| 谱分段 LoopLoRA 与主实验 | [论文方法](../paper.md#3-方法) · [五方法结果](studies/spectral-looplora/README.md) · [顺序 1 矩阵](studies/spectral-looplora/vllm-order-1.md) · [顺序 2 矩阵](studies/spectral-looplora/vllm-order-2.md) |
 | TRACE 数据、任务顺序和评分 | [实验协议](studies/spectral-looplora/protocol.md) · [基线实现](studies/spectral-looplora/baselines.md) |
 | 在 vLLM 上复现主实验 | [准备、训练、重放与汇总](../experiments/trace-spectral-vllm-seed11/README.md) · [Ouro 后端](guides/ouro-vllm.md) |
 | 核对原始评测 | [Transformers 归档复现](guides/reproduce-spectral-looplora.md) |
@@ -15,7 +15,7 @@
 
 | 研究线 | 训练范围 | 方法、结果与分析 |
 | --- | --- | --- |
-| 原谱分段 LoopLoRA 的 Transformers 评测 | 两顺序各八任务 | [顺序 1](studies/spectral-looplora/order-1.md) · [顺序 2](studies/spectral-looplora/order-2.md) · [SD-LoRA 检查点诊断](studies/spectral-looplora/sd-lora-audit.md) |
+| 原谱分段 LoopLoRA 的 Transformers 评测 | 两顺序各八任务 | [两顺序汇总](studies/spectral-looplora/transformers-results.md) · [SD-LoRA 检查点诊断](studies/spectral-looplora/sd-lora-audit.md) |
 | 逐轮残差 InfLoRA 与静态 InfLoRA，vLLM | 两顺序各八任务 | [方法](studies/residual-inflora/method.md) · [结果与矩阵](studies/residual-inflora/README.md) · [顺序差分解](studies/residual-inflora/order-sensitivity.md) |
 | 逐轮系数与历史读出响应的四组对照 | 两顺序各八任务 | [方法](studies/loop-response/method.md) · [实验协议](studies/loop-response/README.md) · [结果及机制诊断](studies/loop-response/results.md) |
 | 谱分段 InfLoRA 与静态 InfLoRA | 两顺序各八任务 | [方法](studies/spectral-inflora/method.md) · [结果](studies/spectral-inflora/README.md) · [循环共享约束分析](studies/spectral-inflora/loop-analysis.md) |

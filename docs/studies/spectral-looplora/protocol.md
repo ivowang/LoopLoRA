@@ -22,7 +22,7 @@ TRACE 使用 `LLM-CL-Benchmark_5000` 发行包。按官方提示模板构造样�
 
 顺序 2 逐方法沿用顺序 1 的设置，从冻结底座独立训练。其任务依次为 NumGLUE-cm、NumGLUE-ds、FOMC、20Minuten、C-STANCE、Py150、MeetingBank 和 ScienceQA。每法的更新数与监督 token 按任务匹配两顺序。现有阶段种子随任务位置变化，顺序 2 的批次填充量经 CPU 重构并单独验证。 [顺序 2 配方](../../../experiments/trace-order2-seed11/README.md) · [批次记录](../../../experiments/trace-order2-seed11/logs/validation/training-budgets.json) · [顺序 2 审计](../../../experiments/trace-order2-seed11/report/audit.json)
 
-主实验使用新训练的谱分段 LoopLoRA 和四个原始基线检查点。原始谱分段检查点也用同一冻结参考、同一 vLLM 和同一任务样本重放。每条轨迹保留深度 2 和 4 的完整阶段矩阵，以及最终、即时、净习得和 BWT。 [运行及汇总](../../../experiments/trace-spectral-vllm-seed11/README.md)
+主实验使用新训练的谱分段 LoopLoRA 和四个原始基线检查点。原始谱分段检查点也用同一冻结参考、同一 vLLM 和同一任务样本重放。每个训练阶段后都评测全部八项任务，覆盖深度 2 的 1,817 条配对子集和深度 4 的 7,794 条完整测试。深度 4 同时记录同一子集的得分。每条轨迹保留两个深度的完整阶段矩阵，以及最终、即时、净习得和 BWT。 [运行及汇总](../../../experiments/trace-spectral-vllm-seed11/README.md)
 
 ### 原训练和 Transformers 归档核验
 

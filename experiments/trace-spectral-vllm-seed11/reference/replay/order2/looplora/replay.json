@@ -1,0 +1,86 @@
+{
+  "config": {
+    "activation_checkpointing": true,
+    "auxiliary_depth_weight": 0.2,
+    "cache_dir": "/root/.cache/looplora/hf/hub",
+    "calibration_batch": 4,
+    "calibration_cap": 128,
+    "continuation": "zero",
+    "deferred_evaluation": true,
+    "depths": [
+      2,
+      4
+    ],
+    "device": "cuda",
+    "dtype": "bfloat16",
+    "effective_batch": 16,
+    "epochs": 5,
+    "eval_batch": 64,
+    "eval_cache_gib": 12.0,
+    "eval_cap": 0,
+    "eval_seed": 3417,
+    "eval_split": "test",
+    "frozen_reference": "/root/.config/superpowers/worktrees/LoopLoRA/trace-order2-seed11/experiments/trace-order1-seed11/frozen-reference.json",
+    "half_life": 2.0,
+    "keep_stages": false,
+    "learning_rate": 0.0003,
+    "manifest": "/root/.cache/looplora/data/trace-seed11/manifest.json",
+    "max_length": 2048,
+    "max_new_tokens": 0,
+    "method": "looplora_spectral",
+    "micro_batch": 16,
+    "microbatch_tokens": 8192,
+    "model": "ouro",
+    "order": "order2",
+    "panel_all_stages": true,
+    "panel_cap": 256,
+    "primary_depths": [
+      4
+    ],
+    "probe_width": 8,
+    "rank": 8,
+    "run_dir": "/data0/ziyi/looplora/trace-order2-seed11-20261205/formal/trace-order2-seed11-looplora",
+    "seed": 11,
+    "spectral_sigma_lr_scale": 5.0,
+    "strength": 0.1,
+    "survival": 0.5,
+    "toy_checkpoint": null,
+    "train_cap": 1000,
+    "train_depth": 4
+  },
+  "directory": "/data0/ziyi/looplora/trace-order2-seed11-20261205/formal/trace-order2-seed11-looplora",
+  "stages": {
+    "1": {
+      "file": "stage-1.pt",
+      "sha256": "443e20833164b7d08ecd35ab90d802af272f557f56b120f524e8696f464fe23a"
+    },
+    "2": {
+      "file": "stage-2.pt",
+      "sha256": "fac289c615bf95cbc1200d5800cfadd1a6e17914979951e2522a25c021025a42"
+    },
+    "3": {
+      "file": "stage-3.pt",
+      "sha256": "574f221f3dd5829d0f9af1a56b2c9457cdc3b4cc67f46fa8cf345414834f9a61"
+    },
+    "4": {
+      "file": "stage-4.pt",
+      "sha256": "1247f3b6640aaa84c38d2ef05344ca46eca68bc024143264720632e627fb9c89"
+    },
+    "5": {
+      "file": "stage-5.pt",
+      "sha256": "912bdd7472b824989c60359e6ee8f285ecccd6c7d28ca2eb145b91ac02f9dcea"
+    },
+    "6": {
+      "file": "stage-6.pt",
+      "sha256": "f95e5f8bc44c95ee2bcf57f509143b0f09188e3c907ec271b9aee19b47b923a3"
+    },
+    "7": {
+      "file": "stage-7.pt",
+      "sha256": "5a781b54ce0784e105cc43ad6f406fa8dc95d335b9007e48b66ac50f8f88439d"
+    },
+    "8": {
+      "file": "stage-8.pt",
+      "sha256": "b407d6cd9040dc06745bd7305188958cac7bf116e559cadef31b84d1d470ec98"
+    }
+  }
+}

@@ -22,4 +22,13 @@ CUDA_VISIBLE_DEVICES='' python "$bundle/report.py" --root "$output"
 
 ## 运行产物
 
-新训练的谱分段结果位于 `train/order*/looplora/`，重放结果位于 `replay/order*/<方法>/`。汇总核验 192 份阶段与深度分片的样本标识、检查点身份和训练计数，生成五方法主表、复现前后差值和完整阶段矩阵。 [原顺序 1 配方与检查点索引](../trace-order1-seed11/README.md) · [原顺序 2 配方与检查点索引](../trace-order2-seed11/README.md)
+正式运行保存在 `/data0/ziyi/looplora/trace-spectral-vllm-seed11-20261208`，源码提交为 `35ffab2`。新训练的谱分段结果位于 `train/order*/looplora/`，重放结果位于 `replay/order*/<方法>/`。配置、冻结参考、训练统计、192 份阶段与深度分片及日志已归档于仓库。新训练权重保存在数据盘，文件路径与 SHA-256 见索引。 [归档索引](artifacts.json) · [原顺序 1 配方与检查点索引](../trace-order1-seed11/README.md) · [原顺序 2 配方与检查点索引](../trace-order2-seed11/README.md)
+
+汇总核验样本标识、检查点摘要、评测器和训练计数。已有归档可在 CPU 上重建主表、复现差值和两份完整矩阵。 [五方法主表](../../docs/studies/spectral-looplora/README.md) · [汇总数据](report/summary.json) · [顺序 1 矩阵](../../docs/studies/spectral-looplora/vllm-order-1.md) · [顺序 2 矩阵](../../docs/studies/spectral-looplora/vllm-order-2.md)
+
+```bash
+bundle=experiments/trace-spectral-vllm-seed11
+archive_report=$(mktemp -d)
+CUDA_VISIBLE_DEVICES='' python "$bundle/report.py" --root "$bundle/reference" --output "$archive_report"
+cmp "$bundle/report/summary.json" "$archive_report/summary.json"
+```
