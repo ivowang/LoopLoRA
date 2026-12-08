@@ -35,6 +35,10 @@ class Method:
 METHODS = {
     "looplora_spectral": Method("independent", "spectral", "spectral_joint",
                                 recipe="descending singular bands and joint historical Fisher"),
+    "looplora_spectral_gain": Method("independent", "spectral", "spectral_joint", spectral_routing="gain",
+                                     recipe="learned scalar depth profile and joint historical Fisher"),
+    "looplora_spectral_learned": Method("independent", "spectral", "spectral_joint", spectral_routing="learned",
+                                        recipe="learned per-component depth profiles and joint historical Fisher"),
     "spectral_inflora": Method("independent", "spectral", uses_inflora=True,
                                recipe="descending singular bands in the fixed InfLoRA input subspace"),
     "spectral_inflora_shared": Method("independent", "spectral", uses_inflora=True, spectral_routing="shared",

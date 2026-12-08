@@ -62,12 +62,15 @@ def test_backend_settings_can_replay_a_legacy_training_checkpoint():
     assert not matching_settings(old_settings, new_settings)
 
 
-@pytest.mark.parametrize(("gamma", "rank"), [(1., 4), (.25, 16)])
-def test_worker_packs_committed_spectral_bands_per_loop(gamma, rank):
+@pytest.mark.parametrize(("method_name", "gamma", "rank"), [
+    ("looplora_spectral", 1., 4), ("looplora_spectral", .25, 16),
+    ("looplora_spectral_gain", 1., 16), ("looplora_spectral_learned", 1., 16),
+])
+def test_worker_packs_committed_spectral_factors_per_loop(method_name, gamma, rank):
     from looplora.vllm_backend import loop_correction_rank
 
-    method = METHODS["looplora_spectral"]
-    config = Config("manifest.json", "replay", "order1", method="looplora_spectral", continuation="zero",
+    method = METHODS[method_name]
+    config = Config("manifest.json", "replay", "order1", method=method_name, continuation="zero",
                     spectral_gamma=gamma)
     base = nn.Linear(8, 8, bias=False)
     basis = Basis("independent", 4, continuation="zero")
@@ -79,8 +82,12 @@ def test_worker_packs_committed_spectral_bands_per_loop(gamma, rank):
             part.active.a.copy_(torch.eye(8).roll(task, dims=1))
             part.active.b.copy_(torch.eye(8))
             part.active.sigma.copy_(torch.arange(8, 0, -1) / (task + 1))
+            logits = part.active.route_logits
+            if logits is not None:
+                logits.copy_(torch.arange(logits.numel()).reshape_as(logits).float().sin())
         part.finish_task(gamma=gamma)
     assert loop_correction_rank(config, tasks=2) == rank
+    assert loop_correction_rank(config, tasks=8) == 4 * rank
     assert loop_correction_rank(config, tasks=0) == 0
     shared, corrections = projection_state(base.weight, {"all": part.export()}, method, basis, 5)
     down = torch.zeros(5, rank, 8)
