@@ -217,7 +217,7 @@ def check_depth_proof(job, receipt, depth, training_digest):
     if training_digest is None:
         raise ValueError(f"The rank-32 training proof is missing for {path}.")
     return read_proof(path, receipt, depth=depth, training_proof_sha256=training_digest,
-                      rank_capacity_per_projection=64) is not None
+                      rank_capacity_per_projection=64, transformers_reference_sdpa_kernel="MATH") is not None
 
 
 def validate_formal_state(config, receipt):

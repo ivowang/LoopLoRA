@@ -8,6 +8,7 @@ from pathlib import Path
 from types import SimpleNamespace
 
 import torch
+from torch.nn.attention import SDPBackend, sdpa_kernel
 from transformers import AutoTokenizer
 
 from looplora.backends import ouro_snapshot
@@ -124,7 +125,10 @@ def evaluate_canary(formal, config_path, proof, depth, identity):
               for name, stage in (("first", 1), ("last", config.stage_limit))}
     states["early_bands"] = READOUTS.without_late_bands(states["last"])
     tasks = len(ORDERS["trace"][config.order])
-    prompts, expected = READOUTS.transformer_readouts(formal, depth, states)
+    # A fused HF SDPA kernel can accumulate BF16 rounding differently from
+    # the math reference across repeated Ouro passes.
+    with sdpa_kernel(SDPBackend.MATH):
+        prompts, expected = READOUTS.transformer_readouts(formal, depth, states)
     gc.collect()
     torch.cuda.empty_cache()
     actual = READOUTS.vllm_readouts(formal, depth, states, prompts, tasks)
@@ -139,6 +143,7 @@ def evaluate_canary(formal, config_path, proof, depth, identity):
                          f"{reload_error=}, {late_change=}, {rank=}.")
     return identity | {
         "status": "passed", "depth": depth, "rank_capacity_per_projection": rank,
+        "transformers_reference_sdpa_kernel": "MATH",
         "training_proof_sha256": dataset_hash(proof),
         "prompt_count": len(prompts), "target_count": sum(len(targets) for _, targets in prompts),
         "hf_max_logprob_errors": errors, "reload_max_logprob_error": reload_error,
