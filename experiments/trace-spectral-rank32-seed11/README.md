@@ -23,3 +23,19 @@ CUDA_VISIBLE_DEVICES='' python "$bundle/report.py" --root "$output"
 ~~~
 
 用 `runner.py status --output "$output"` 检查预检、训练和评测。使用相同源码和输出目录可从已提交的检查点和评测分片续跑。
+
+## 结果与归档
+
+正式运行保存在 `/data0/ziyi/looplora/trace-spectral-rank32-seed11-20261209-math-preflight`，运行源码提交为 `6da0f48`。仓库中保存了两份训练配方、冻结参考、预检、32 份正式评测分片及日志。数据盘上的 16 个正式检查点和 3 个通过预检的检查点可按 SHA-256 核验。 [结果总览](../../docs/studies/spectral-rank32/README.md) · [归档索引](artifacts.json) · [顺序 1 矩阵](report/order1-matrices.md) · [顺序 2 矩阵](report/order2-matrices.md)
+
+从已归档的 JSON 在 CPU 上重建汇总和矩阵。
+
+~~~bash
+bundle=experiments/trace-spectral-rank32-seed11
+archive_report=$(mktemp -d)
+CUDA_VISIBLE_DEVICES='' python "$bundle/report.py" --root "$bundle/reference" --output "$archive_report" &&
+cmp "$bundle/report/summary.json" "$archive_report/summary.json" &&
+cmp "$bundle/report/summary.md" "$archive_report/summary.md" &&
+cmp "$bundle/report/order1-matrices.md" "$archive_report/order1-matrices.md" &&
+cmp "$bundle/report/order2-matrices.md" "$archive_report/order2-matrices.md"
+~~~
