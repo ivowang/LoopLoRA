@@ -33,3 +33,5 @@ CUDA_VISIBLE_DEVICES='' PYTHONPATH="$PWD:/root/.cache/looplora/vendor" \
 ~~~
 
 每份阶段矩阵按训练阶段为行、评测任务为列。 [顺序 1 矩阵](report/order1-matrices.md) · [顺序 2 矩阵](report/order2-matrices.md) · [汇总](report/summary.md) · [原始分片](reference/) · [日志](logs/)
+
+归档支持重建逐阶段曲线、深度增益、即时学习与历史变化、逐任务差值、顺序差和 pass@1 图。另用数据盘上的前两阶段检查点计算 Fisher 摘要和更新的交叉评分。 [可视化与复现](../../docs/studies/spectral-fisher-all-depths/visual-analysis.md)

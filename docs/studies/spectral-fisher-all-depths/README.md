@@ -2,6 +2,8 @@
 
 Ours 在 Ouro-1.4B 上用硬谱分段和等权 Fisher(1,2,3,4) 从冻结底座训练。静态 InfLoRA 重放原主实验的检查点。两条官方顺序均使用种子 11，两组每任务每投影的总秩均为 8。每个阶段和推理深度用 vLLM 0.18.0 评测同一组 7,794 条完整测试样本。 [方法与训练配方](method.md) · [实验归档](../../../experiments/trace-spectral-fisher-all-depths-seed11/README.md)
 
+逐阶段曲线、深度增益、学前分数与遗忘、顺序敏感性和 Fisher 摘要诊断可一起浏览。 [可视化分析](visual-analysis.md) · [矢量 PDF](figures/trace-visual-analysis.pdf)
+
 ## 终点 TRACE 宏平均
 
 成绩是第八阶段的八任务宏平均，单位为百分比。差值是 Ours 减 InfLoRA，单位为百分点。
