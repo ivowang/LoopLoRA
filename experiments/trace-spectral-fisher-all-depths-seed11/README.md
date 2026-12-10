@@ -1,0 +1,21 @@
+# TRACE 四读出 Fisher 与静态 InfLoRA
+
+Ouro-1.4B，TRACE 两条官方八任务顺序，种子 11。两组每任务每投影的总秩均为 8。Ours 用硬谱分段和深度 1、2、3、4 的等权联合 Fisher 从冻结底座训练。静态 InfLoRA 从原主实验的检查点重放。 [方法](../../docs/studies/spectral-fisher-all-depths/method.md) · [原主实验](../trace-spectral-vllm-seed11/README.md)
+
+四种推理深度和两组方法共用 7,794 条完整测试样本。每个训练阶段都评测全部八项任务。结果同时保留原固定子集和五项准确率任务的贪心 pass@1。 [评分口径](../../docs/studies/spectral-fisher-all-depths/method.md#实验配方)
+
+## 复现
+
+从仓库根目录使用 Python 3.11。调度器验证真实 Ouro 的标定、原检查点和两个方法在四种深度的读出。全部预检通过后，最多租用四张闲置 GPU 训练和评测。 [数据和模型](../../docs/guides/reproduce-spectral-looplora.md#环境与输入) · [vLLM 后端](../../docs/guides/ouro-vllm.md)
+
+~~~bash
+export PYTHONPATH="$PWD:/root/.cache/looplora/vendor"
+export HF_HUB_OFFLINE=1 TOKENIZERS_PARALLELISM=false OMP_NUM_THREADS=2
+bundle=experiments/trace-spectral-fisher-all-depths-seed11
+output=/data0/ziyi/looplora/trace-spectral-fisher-all-depths-seed11-repro
+python "$bundle/runner.py" prepare --output "$output"
+python "$bundle/runner.py" run --output "$output" --gpu-limit 4
+CUDA_VISIBLE_DEVICES='' python "$bundle/report.py" --root "$output"
+~~~
+
+用 `runner.py status --output "$output"` 查看进度。同一源码和输出目录可从已提交的阶段和分片续跑。

@@ -137,6 +137,28 @@ def test_fisher_readout_recipe_keeps_legacy_defaults_and_rejects_invalid_depths(
             config.validate()
 
 
+def test_all_four_readouts_keep_the_previous_three_probe_streams():
+    previous, expanded = ProbeBank(), ProbeBank()
+    examples = [Encoded([3, 1], [1]), Encoded([3, 4, 1], [1])]
+    kwargs = dict(device="cpu", depth=4, seed=17, micro_batch=1, width=11, sketch_rank=4)
+    calibrate_spectral(previous, examples, readout_depths=(2, 3, 4), **kwargs)
+    info = calibrate_spectral(expanded, examples, readout_depths=(1, 2, 3, 4), **kwargs)
+
+    prefixes = torch.ones(4, 4).tril()
+    snapshot, = expanded.part.history
+    basis, values = snapshot["basis"], snapshot["values"]
+    torch.testing.assert_close((basis * values) @ basis.T, prefixes.T @ prefixes / 4)
+    assert info["tokens"] == 2
+    assert info["tokens_by_depth"] == {1: 2, 2: 2, 3: 2, 4: 2}
+    assert info["trace_sum"] == pytest.approx(2.5)
+    assert expanded.backend.depths == [1, 2, 3, 4, 1, 2, 3, 4]
+
+    retained = [probe for depth, probe in zip(expanded.backend.depths, expanded.backend.output_probes, strict=True)
+                if depth != 1]
+    for before, after in zip(previous.backend.output_probes, retained, strict=True):
+        torch.testing.assert_close(before, after, atol=0, rtol=0)
+
+
 def test_streamed_calibration_reports_truncation_and_repeats_with_same_seed():
     first_bank, second_bank = ProbeBank(), ProbeBank()
     examples = [Encoded([3, 1], [1])] * 4

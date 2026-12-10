@@ -103,15 +103,18 @@ def calibrate_spectral(bank, examples, *, device, depth, seed, micro_batch, widt
     bank.set_folded(False)
     pad_id = bank.backend.tokenizer.pad_token_id
     generator = torch.Generator(device=device).manual_seed(seed)
-    # A new readout must leave the draws at the original depths reproducible.
-    extra_generator = torch.Generator(device=device).manual_seed(seed ^ (1 << 31))
+    generators = dict.fromkeys(DEFAULT_READOUT_DEPTHS, generator)
+    # Keep the original stream at depths 2 and 4, and the established stream at depth 3.
+    for readout_depth, seed_bit in ((1, 30), (3, 31)):
+        if readout_depth in readout_depths:
+            generators[readout_depth] = torch.Generator(device=device).manual_seed(seed ^ (1 << seed_bit))
     tokens = dict.fromkeys(readout_depths, 0)
     groups = {}
     start = time.monotonic()
     for offset in range(0, len(examples), micro_batch):
         batch = pack_examples(examples[offset:offset + micro_batch], pad_id, device)
         for readout_depth in readout_depths:
-            readout_generator = generator if readout_depth in DEFAULT_READOUT_DEPTHS else extra_generator
+            readout_generator = generators[readout_depth]
             try:
                 for part in parts:
                     part.prepare_output_probe(width, generator=readout_generator)
