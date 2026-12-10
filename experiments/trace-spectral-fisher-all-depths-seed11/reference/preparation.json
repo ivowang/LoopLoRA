@@ -1,0 +1,106 @@
+{
+  "archive_sha256": "68b889c196efecc656afbf7660511d985326ffb3bf121f896672cb4e466f8282",
+  "configs": {
+    "replay/order1/inflora/config.json": "d086a20c8ac98cd06c1ed67214f2fbe8da2e61adc2fc99ad45460518f459ee45",
+    "replay/order2/inflora/config.json": "c11a93f8b71f7bcba5d8c1b0a6a483cb9a81d031ef5574cb6aa25d9906990381",
+    "train/order1/fisher1234/config.json": "af1272e7f6168e088a82a5584911c1ed172af2ec577fb78902f03a356ad8ed43",
+    "train/order2/fisher1234/config.json": "88e0ed68a205dcea63180da8e84eaedfe2b78891ff7c6e6c2492c0e8a77d2e1c"
+  },
+  "evaluator": {
+    "backend": "vllm",
+    "engine": {
+      "vllm_gpu_memory_utilization": 0.85,
+      "vllm_max_num_batched_tokens": 8192,
+      "vllm_max_num_seqs": 128
+    },
+    "hf_snapshot_implementation_sha256": "9f1556bdab691d6d4779717054607ddddb79e4e7c1928c011f1b356fd09b78ef",
+    "hf_snapshot_weights_sha256": "58872a72616c736595b8b7662079c5b12c5a162ec16eae94f21c348dfa9885af",
+    "packages": {
+      "flashinfer-python": {
+        "record_sha256": "2cdc9094f7b7b8afb775fb9e05b4f91eaa828ba33b86bd47a68adfb8abfddbc7",
+        "version": "0.6.6"
+      },
+      "huggingface-hub": {
+        "record_sha256": "448958c014eb3d2d51bcc5a0a5743027e72fda7a9b080b47aee8860c9d9e97db",
+        "version": "0.36.2"
+      },
+      "rouge": {
+        "record_sha256": "0cf61047e7256bd470cbab6a1e2ce64a726733dbaa2f65a03f78fa0caddeba39",
+        "version": "1.0.1"
+      },
+      "sacrebleu": {
+        "record_sha256": "be3d2efaca9d34ddc9a14c564d6862aa059bd39d2f498dd89bb2ba243a543e9b",
+        "version": "2.6.0"
+      },
+      "safetensors": {
+        "record_sha256": "29123dd842fc7b66c97699a355e00c8df589f90044cbc81d75f9b87e479cc25e",
+        "version": "0.7.0"
+      },
+      "tokenizers": {
+        "record_sha256": "82872ec6d65c5c69510d15570fdd5c72b48297711b79b58c519555eca41d8bb3",
+        "version": "0.22.2"
+      },
+      "torch": {
+        "record_sha256": "b44f16ddabc2e695474f6bf0e496af4996d1418c99ee44b0e7f95186c385d3e1",
+        "version": "2.10.0"
+      },
+      "transformers": {
+        "record_sha256": "ff836c13f7050ccdfb2e71889d33a689f74f8f607963bb076f3ad0430db8e262",
+        "version": "4.57.6"
+      },
+      "triton": {
+        "record_sha256": "f96c13e054d87ebdfda3979183acef8f5d2e91593b1bcba8b4ce40d6b4cadb20",
+        "version": "3.6.0"
+      },
+      "vllm": {
+        "record_sha256": "f2077305ce43fe9d1976fe0304a95f824f105b675e5abc45a0a5c182cb12dd72",
+        "version": "0.18.0"
+      }
+    },
+    "source_sha256": "6a13f9787f55823cf7e2dff9940a8da8c8cd50bfcfc081e737d1ac4547ec9a8d",
+    "torch_cuda": "12.8",
+    "torch_revision": "449b1768410104d3ed79d3bcfe4ba1d65c7f22c0",
+    "torch_version": "2.10.0+cu128",
+    "worker_environment": {
+      "VLLM_BATCH_INVARIANT": "0",
+      "VLLM_ENABLE_V1_MULTIPROCESSING": "0",
+      "VLLM_FLOAT32_MATMUL_PRECISION": "highest"
+    }
+  },
+  "files": {
+    "replay/order1/inflora/replay.json": "64a187e93a34587b2ce7df36e65370baa5973f693df03056ff494211ab55befd",
+    "replay/order1/inflora/training.json": "e33e9623e582d8f07ac952ea033d7e86d96eb00b0b88f71905ad3c95deaded13",
+    "replay/order2/inflora/replay.json": "8278f6054a4358e0ddc3e4e68c0d64cfcd20202f7c3780332b82210f061d3033",
+    "replay/order2/inflora/training.json": "bb26397a9d9533478bb09641e67785843625c1b1a8795603fbb499cb2c302a8e"
+  },
+  "manifest_sha256": "dc7b6f9002898510a68ff990957d3cc79d914a3667448c23b205813102be0531",
+  "preflight_helpers_sha256": {
+    "trace-spectral-fisher-depths-seed11/preflight.py": "18725468e9be33d66b46825a8a02083602687a985d9bac8fc9b95147a3b86cab",
+    "trace-spectral-fisher-routing-seed11/preflight.py": "03ee2b267c1a4144d8e215b4cab528c56f8719a3e68acafe7d4a8362567adaf2",
+    "trace-spectral-rank32-seed11/preflight.py": "22c2b7318ecf8c63a037273cf0cd3e2ddddbf3ea8c9a05640043ffdc4297bb96",
+    "trace-spectral-vllm-seed11/preflight.py": "8458b1d4171a4e5e86e2f2d581b544882c2898b3269c58bc14f2381bd8568874"
+  },
+  "preflight_sha256": "02cc8634ea7dea73ee09fdbf3bffd29e1d0b4977936eef1445360b6e2471b012",
+  "replay_sources": {
+    "order1": {
+      "config_sha256": "56aa5326245e2f72b502c0386f7994cf7add6e9f1ce5c86cd2c99d1aa2d6be86",
+      "replay_sha256": "4f20887482e09d7ac4a9a69330434b8469d265ffaeb55a04f169aaf2715d5e9a",
+      "results_sha256": "04b5a14c5fef63897143267cca4738e096e58d48630c141b03639ea0b11f33a2",
+      "training_sha256": "40997d7b7ce6c1f81182c7cf7ded476f16fa4a879fcf5b3bd546df88f824b38c"
+    },
+    "order2": {
+      "config_sha256": "85770e4591c60aa16bbadeb1ba3a7e72569701a00025769c74853d83d7b26253",
+      "replay_sha256": "8e26b875ccb682c802ba560bf88fe50409b9f28a47861301cd635cd563ec2966",
+      "results_sha256": "7e985ba62e4dbe248d51fe27f8e8d996fee23a90cb4a701ef4cf9778a2c104e1",
+      "training_sha256": "75f4d4072c2a7bb872466339bcea5dd40a179f8c015b855bc80e8162ad6f4b4e"
+    }
+  },
+  "runner_sha256": "21c71aa0b060430f8f1a75b9351d9b783607420cba54fd3ad5ca5dc7f4693b4d",
+  "source_sha256": "6a13f9787f55823cf7e2dff9940a8da8c8cd50bfcfc081e737d1ac4547ec9a8d",
+  "template_archive_sha256": "54b15efcce0c10f2edd73237008280dda94c3b383eb8d890a67a024b4744a3ee",
+  "templates": {
+    "order1": "44880017cee1949a5b9cafd8818ec0274f65b7f3040d3d32eab2c1821ca48cde",
+    "order2": "f1142137dcb79fafeb1482d8f77f4963376321a8e88631c1790ffbbff941ea0e"
+  },
+  "version": 1
+}

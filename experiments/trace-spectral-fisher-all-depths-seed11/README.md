@@ -19,3 +19,17 @@ CUDA_VISIBLE_DEVICES='' python "$bundle/report.py" --root "$output"
 ~~~
 
 用 `runner.py status --output "$output"` 查看进度。同一源码和输出目录可从已提交的阶段和分片续跑。
+
+## 结果归档
+
+两种方法在两条顺序、八个训练阶段和四种推理深度上的 128 份评测分片已归档。检查点保存在数据盘，归档索引记录路径和 SHA-256。正式运行源码为 `68fe63b81483cb02423426c29c0c1b229bdef78c`。 [中文结果](../../docs/studies/spectral-fisher-all-depths/README.md) · [归档索引](artifacts.json) · [核验](review.md)
+
+CPU 可从 `reference/` 重建两份阶段矩阵和汇总 JSON、Markdown。
+
+~~~bash
+bundle=experiments/trace-spectral-fisher-all-depths-seed11
+CUDA_VISIBLE_DEVICES='' PYTHONPATH="$PWD:/root/.cache/looplora/vendor" \
+  python "$bundle/report.py" --root "$bundle/reference" --output /tmp/looplora-fisher1234-report
+~~~
+
+每份阶段矩阵按训练阶段为行、评测任务为列。 [顺序 1 矩阵](report/order1-matrices.md) · [顺序 2 矩阵](report/order2-matrices.md) · [汇总](report/summary.md) · [原始分片](reference/) · [日志](logs/)

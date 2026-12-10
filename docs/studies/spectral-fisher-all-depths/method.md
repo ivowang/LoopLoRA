@@ -14,6 +14,8 @@ $$
 
 Ours 在 TRACE 两条官方八任务顺序上各从冻结底座训练，种子 11。原始静态 InfLoRA 使用主实验的秩 8 检查点，各轮复用合并后的权重。四条轨迹用同一 vLLM 0.18.0 和四深度冻结参考。每阶段、每深度都评测同一组 7,794 条完整测试样本，另保留已归档的 1,817 条子集。 [InfLoRA 实现及训练](../spectral-looplora/baselines.md) · [复现入口](../../../experiments/trace-spectral-fisher-all-depths-seed11/README.md)
 
+两种方法沿用每任务最多 1,000 条训练样本、5 个 epoch 和相同的深度 4 主监督与深度 2 辅助监督。Ours 与 InfLoRA 各自保留原学习率 0.0003 和 0.0005。每阶段可训练参数分别为 1,573,248 和 786,432。
+
 每份矩阵覆盖八个训练阶段和八个评测任务。官方 TRACE 宏平均使用八项任务各自的指标。五项准确率任务以一次贪心生成的答案统计 pass@1，共 4,902 条样本。汇总记录逐任务正确数、宏平均和微平均。 [指标口径](../spectral-fisher-depths/method.md#一轮推理与-pass1)
 
 正式运行前，先验证真实 Ouro 的三阶段短训练、四深度标定和历史冻结。两种方法的四种推理深度都对照 Transformers 的 math SDPA 读出核验。训练和重放共用最多四张空闲 GPU 的租约。 [原评测协议](../spectral-looplora/protocol.md)

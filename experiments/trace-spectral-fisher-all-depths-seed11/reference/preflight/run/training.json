@@ -1,0 +1,420 @@
+{
+  "done": 3,
+  "meta": {
+    "config": {
+      "activation_checkpointing": true,
+      "auxiliary_depth_weight": 0.2,
+      "cache_dir": "/root/.cache/looplora/hf/hub",
+      "calibration_batch": 4,
+      "calibration_cap": 8,
+      "continuation": "zero",
+      "deferred_evaluation": true,
+      "depths": [
+        1,
+        2,
+        3,
+        4
+      ],
+      "device": "cuda",
+      "dtype": "bfloat16",
+      "effective_batch": 16,
+      "epochs": 2,
+      "eval_backend": "vllm",
+      "eval_batch": 64,
+      "eval_cache_gib": 12.0,
+      "eval_cap": 0,
+      "eval_seed": 3417,
+      "eval_split": "test",
+      "frozen_reference": "/data0/ziyi/looplora/trace-spectral-fisher-all-depths-seed11-20261210/preflight/run/frozen-reference.json",
+      "full_task_grid": true,
+      "half_life": 2.0,
+      "keep_stages": false,
+      "learning_rate": 0.0003,
+      "manifest": "/root/.cache/looplora/data/trace-seed11/manifest.json",
+      "max_length": 2048,
+      "max_new_tokens": 0,
+      "method": "looplora_spectral",
+      "micro_batch": 16,
+      "microbatch_tokens": 8192,
+      "model": "ouro",
+      "order": "order1",
+      "panel_all_stages": true,
+      "panel_cap": 256,
+      "primary_depths": [
+        1,
+        2,
+        3,
+        4
+      ],
+      "probe_width": 8,
+      "rank": 8,
+      "run_dir": "/data0/ziyi/looplora/trace-spectral-fisher-all-depths-seed11-20261210/preflight/run",
+      "seed": 11,
+      "spectral_fisher_depths": [
+        1,
+        2,
+        3,
+        4
+      ],
+      "spectral_sigma_lr_scale": 5.0,
+      "stage_limit": 3,
+      "strength": 0.1,
+      "survival": 0.5,
+      "toy_checkpoint": null,
+      "train_cap": 32,
+      "train_depth": 4,
+      "vllm_gpu_memory_utilization": 0.85,
+      "vllm_max_num_batched_tokens": 8192,
+      "vllm_max_num_seqs": 128
+    },
+    "cuda_visible_devices": "0",
+    "evaluation": {
+      "depths": [
+        1,
+        2,
+        3,
+        4
+      ],
+      "dtype": "bfloat16",
+      "eval_batch": 64,
+      "eval_cache_gib": 12.0,
+      "eval_cap": 0,
+      "eval_seed": 3417,
+      "eval_split": "test",
+      "manifest_sha256": "dc7b6f9002898510a68ff990957d3cc79d914a3667448c23b205813102be0531",
+      "max_length": 2048,
+      "max_new_tokens": 0,
+      "model": "ouro",
+      "model_revision": [
+        "ByteDance/Ouro-1.4B",
+        "574fa66cb8bf5abdc979642d01cf2b79b16bfab1"
+      ],
+      "panel_cap": 256,
+      "primary_depths": [
+        1,
+        2,
+        3,
+        4
+      ],
+      "stage_limit": 3
+    },
+    "git": "68fe63b81483cb02423426c29c0c1b229bdef78c",
+    "method_recipe": "descending singular bands and joint historical Fisher",
+    "order": [
+      "C-STANCE",
+      "FOMC",
+      "MeetingBank"
+    ],
+    "source_sha256": "6a13f9787f55823cf7e2dff9940a8da8c8cd50bfcfc081e737d1ac4547ec9a8d",
+    "torch": "2.10.0+cu128",
+    "train_model_revision": [
+      "ByteDance/Ouro-1.4B",
+      "574fa66cb8bf5abdc979642d01cf2b79b16bfab1"
+    ]
+  },
+  "scores": {
+    "0": {
+      "1": {
+        "C-STANCE": {
+          "count": 2000,
+          "ids_sha256": "4da5e9efa5444d66fc0f7c2177037da4b845163578c04a68971565da6f7098e9",
+          "panel": {
+            "count": 256,
+            "ids_sha256": "3ed9ee60db8bcee12dac8314a101f4eb60e44458a133be2bee2418ffd6450942",
+            "score": 0.0
+          },
+          "score": 0.0,
+          "seconds": 10.072569109499454
+        },
+        "FOMC": {
+          "count": 496,
+          "ids_sha256": "040a620fcd9f086481128722486aa8535b662d87c73f97013a47db08952cd4a0",
+          "panel": {
+            "count": 256,
+            "ids_sha256": "c98546ad65eb6d93707bcb6fe5c03f84ecefbdf1094133ecb4dfb0f320a18249",
+            "score": 0.0
+          },
+          "score": 0.0,
+          "seconds": 0.998971238732338
+        },
+        "MeetingBank": {
+          "count": 692,
+          "ids_sha256": "332893080424d4ec0464ba8a75a476a0e6a207eb8742f772e10b45d86dc3f88e",
+          "panel": {
+            "count": 256,
+            "ids_sha256": "6c09e3819ee423524b568180694e6b8dc79157f24f204d4a6db745814464f891",
+            "score": 0.13919205164766885
+          },
+          "score": 0.13468916270564507,
+          "seconds": 53.814150646328926
+        }
+      },
+      "2": {
+        "C-STANCE": {
+          "count": 2000,
+          "ids_sha256": "4da5e9efa5444d66fc0f7c2177037da4b845163578c04a68971565da6f7098e9",
+          "panel": {
+            "count": 256,
+            "ids_sha256": "3ed9ee60db8bcee12dac8314a101f4eb60e44458a133be2bee2418ffd6450942",
+            "score": 0.0
+          },
+          "score": 0.0,
+          "seconds": 18.929270807653666
+        },
+        "FOMC": {
+          "count": 496,
+          "ids_sha256": "040a620fcd9f086481128722486aa8535b662d87c73f97013a47db08952cd4a0",
+          "panel": {
+            "count": 256,
+            "ids_sha256": "c98546ad65eb6d93707bcb6fe5c03f84ecefbdf1094133ecb4dfb0f320a18249",
+            "score": 0.0
+          },
+          "score": 0.0,
+          "seconds": 1.8399831354618073
+        },
+        "MeetingBank": {
+          "count": 692,
+          "ids_sha256": "332893080424d4ec0464ba8a75a476a0e6a207eb8742f772e10b45d86dc3f88e",
+          "panel": {
+            "count": 256,
+            "ids_sha256": "6c09e3819ee423524b568180694e6b8dc79157f24f204d4a6db745814464f891",
+            "score": 0.18383383926552196
+          },
+          "score": 0.1784285425596357,
+          "seconds": 86.68999430909753
+        }
+      },
+      "3": {
+        "C-STANCE": {
+          "count": 2000,
+          "ids_sha256": "4da5e9efa5444d66fc0f7c2177037da4b845163578c04a68971565da6f7098e9",
+          "panel": {
+            "count": 256,
+            "ids_sha256": "3ed9ee60db8bcee12dac8314a101f4eb60e44458a133be2bee2418ffd6450942",
+            "score": 0.0
+          },
+          "score": 0.0,
+          "seconds": 27.74583936482668
+        },
+        "FOMC": {
+          "count": 496,
+          "ids_sha256": "040a620fcd9f086481128722486aa8535b662d87c73f97013a47db08952cd4a0",
+          "panel": {
+            "count": 256,
+            "ids_sha256": "c98546ad65eb6d93707bcb6fe5c03f84ecefbdf1094133ecb4dfb0f320a18249",
+            "score": 0.0
+          },
+          "score": 0.0,
+          "seconds": 2.425342809408903
+        },
+        "MeetingBank": {
+          "count": 692,
+          "ids_sha256": "332893080424d4ec0464ba8a75a476a0e6a207eb8742f772e10b45d86dc3f88e",
+          "panel": {
+            "count": 256,
+            "ids_sha256": "6c09e3819ee423524b568180694e6b8dc79157f24f204d4a6db745814464f891",
+            "score": 0.1964135301060395
+          },
+          "score": 0.19002904244848678,
+          "seconds": 140.91137336939573
+        }
+      },
+      "4": {
+        "C-STANCE": {
+          "count": 2000,
+          "ids_sha256": "4da5e9efa5444d66fc0f7c2177037da4b845163578c04a68971565da6f7098e9",
+          "panel": {
+            "count": 256,
+            "ids_sha256": "3ed9ee60db8bcee12dac8314a101f4eb60e44458a133be2bee2418ffd6450942",
+            "score": 0.0
+          },
+          "score": 0.0,
+          "seconds": 37.298600539565086
+        },
+        "FOMC": {
+          "count": 496,
+          "ids_sha256": "040a620fcd9f086481128722486aa8535b662d87c73f97013a47db08952cd4a0",
+          "panel": {
+            "count": 256,
+            "ids_sha256": "c98546ad65eb6d93707bcb6fe5c03f84ecefbdf1094133ecb4dfb0f320a18249",
+            "score": 0.0
+          },
+          "score": 0.0,
+          "seconds": 3.2506615929305553
+        },
+        "MeetingBank": {
+          "count": 692,
+          "ids_sha256": "332893080424d4ec0464ba8a75a476a0e6a207eb8742f772e10b45d86dc3f88e",
+          "panel": {
+            "count": 256,
+            "ids_sha256": "6c09e3819ee423524b568180694e6b8dc79157f24f204d4a6db745814464f891",
+            "score": 0.19204038086308967
+          },
+          "score": 0.19114652459801287,
+          "seconds": 196.71944722160697
+        }
+      }
+    }
+  },
+  "steps": {
+    "1": {
+      "adapter_state_tensor_bytes": 44046336,
+      "auxiliary_loss": 5.273160696029663,
+      "calibration": {
+        "captured_trace_sum": 6779.4169921875,
+        "rank": 24,
+        "seconds": 4.356646411120892,
+        "tokens": 16,
+        "tokens_by_depth": {
+          "1": 16,
+          "2": 16,
+          "3": 16,
+          "4": 16
+        },
+        "trace_sum": 7095.060145735741
+      },
+      "clip_fraction": 1.0,
+      "epochs": [
+        {
+          "auxiliary_loss": 5.425146818161011,
+          "epoch": 1,
+          "loss": 5.20694637298584,
+          "target_tokens": 64
+        },
+        {
+          "auxiliary_loss": 5.121174573898315,
+          "epoch": 2,
+          "loss": 5.000729560852051,
+          "target_tokens": 64
+        }
+      ],
+      "loss": 5.103837966918945,
+      "mean_weighted_regularizer": 0.0,
+      "padded_tokens": 22208,
+      "peak_bytes": 6809054720,
+      "seconds": 8.443333603441715,
+      "spectral": {
+        "hard_updates": 2,
+        "phase_norms": [
+          0.5106237530708313,
+          0.32348325848579407,
+          0.2637539505958557,
+          0.2220175713300705
+        ],
+        "ramp_updates": 1,
+        "sigma_learning_rate": 0.0014999999999999998,
+        "warmup_updates": 1
+      },
+      "task": "C-STANCE",
+      "tokens": 128,
+      "trainable_parameters": 1573248,
+      "updates": 4
+    },
+    "2": {
+      "adapter_state_tensor_bytes": 88092672,
+      "auxiliary_loss": 5.195773601531982,
+      "calibration": {
+        "captured_trace_sum": 10323.79296875,
+        "rank": 24,
+        "seconds": 5.149721961468458,
+        "tokens": 16,
+        "tokens_by_depth": {
+          "1": 16,
+          "2": 16,
+          "3": 16,
+          "4": 16
+        },
+        "trace_sum": 10552.571472167969
+      },
+      "clip_fraction": 1.0,
+      "epochs": [
+        {
+          "auxiliary_loss": 5.294026851654053,
+          "epoch": 1,
+          "loss": 4.473348379135132,
+          "target_tokens": 64
+        },
+        {
+          "auxiliary_loss": 5.097520351409912,
+          "epoch": 2,
+          "loss": 4.29248833656311,
+          "target_tokens": 64
+        }
+      ],
+      "loss": 4.382918357849121,
+      "mean_weighted_regularizer": 0.001962008944246918,
+      "padded_tokens": 10112,
+      "peak_bytes": 5053800960,
+      "seconds": 4.844987567514181,
+      "spectral": {
+        "hard_updates": 2,
+        "phase_norms": [
+          0.5170993208885193,
+          0.31852298974990845,
+          0.2590081989765167,
+          0.2122814655303955
+        ],
+        "ramp_updates": 1,
+        "sigma_learning_rate": 0.0014999999999999998,
+        "warmup_updates": 1
+      },
+      "task": "FOMC",
+      "tokens": 128,
+      "trainable_parameters": 1573248,
+      "updates": 4
+    },
+    "3": {
+      "adapter_state_tensor_bytes": 132139008,
+      "auxiliary_loss": 2.275075380351057,
+      "calibration": {
+        "captured_trace_sum": 5732.8583984375,
+        "rank": 24,
+        "seconds": 17.023044861853123,
+        "tokens": 693,
+        "tokens_by_depth": {
+          "1": 693,
+          "2": 693,
+          "3": 693,
+          "4": 693
+        },
+        "trace_sum": 6523.232652783394
+      },
+      "clip_fraction": 0.0,
+      "epochs": [
+        {
+          "auxiliary_loss": 2.288867577479517,
+          "epoch": 1,
+          "loss": 1.9097303654726658,
+          "target_tokens": 3631
+        },
+        {
+          "auxiliary_loss": 2.2612831832225972,
+          "epoch": 2,
+          "loss": 1.8998461329093226,
+          "target_tokens": 3631
+        }
+      ],
+      "loss": 1.9047882491909942,
+      "mean_weighted_regularizer": 0.004030986689031124,
+      "padded_tokens": 88794,
+      "peak_bytes": 7730506240,
+      "seconds": 32.698827121406794,
+      "spectral": {
+        "hard_updates": 2,
+        "phase_norms": [
+          0.47174492478370667,
+          0.33394676446914673,
+          0.28460103273391724,
+          0.24649561941623688
+        ],
+        "ramp_updates": 1,
+        "sigma_learning_rate": 0.0014999999999999998,
+        "warmup_updates": 1
+      },
+      "task": "MeetingBank",
+      "tokens": 7262,
+      "trainable_parameters": 1573248,
+      "updates": 4
+    }
+  }
+}

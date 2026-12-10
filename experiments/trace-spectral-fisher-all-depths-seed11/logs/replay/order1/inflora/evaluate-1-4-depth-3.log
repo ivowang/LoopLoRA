@@ -1,0 +1,144 @@
+
+2026-12-10T19:56:48+0800 GPU 2 started order1 inflora stages 1-4 depth 3
+INFO 12-10 19:57:01 [utils.py:233] non-default args: {'tokenizer': '/root/.cache/looplora/hf/hub/models--ByteDance--Ouro-1.4B/snapshots/574fa66cb8bf5abdc979642d01cf2b79b16bfab1', 'trust_remote_code': True, 'dtype': 'bfloat16', 'max_model_len': 2048, 'enable_prefix_caching': False, 'gpu_memory_utilization': 0.85, 'max_num_batched_tokens': 8192, 'max_num_seqs': 128, 'disable_log_stats': True, 'hf_overrides': {'total_ut_steps': 3}, 'enable_chunked_prefill': True, 'generation_config': 'vllm', 'model': '/root/.cache/looplora/hf/hub/models--ByteDance--Ouro-1.4B/snapshots/574fa66cb8bf5abdc979642d01cf2b79b16bfab1'}
+WARNING 12-10 19:57:01 [envs.py:1717] Unknown vLLM environment variable detected: VLLM_BATCH_INVARIANT
+WARNING 12-10 19:57:01 [arg_utils.py:1352] The global random seed is set to 0. Since VLLM_ENABLE_V1_MULTIPROCESSING is set to False, this may affect the random state of the Python process that launched vLLM.
+INFO 12-10 19:57:01 [model.py:533] Resolved architecture: OuroForCausalLM
+INFO 12-10 19:57:01 [model.py:1582] Using max model len 2048
+INFO 12-10 19:57:01 [scheduler.py:231] Chunked prefill is enabled with max_num_batched_tokens=8192.
+INFO 12-10 19:57:01 [vllm.py:754] Asynchronous scheduling is enabled.
+INFO 12-10 19:57:03 [core.py:103] Initializing a V1 LLM engine (v0.18.0) with config: model='/root/.cache/looplora/hf/hub/models--ByteDance--Ouro-1.4B/snapshots/574fa66cb8bf5abdc979642d01cf2b79b16bfab1', speculative_config=None, tokenizer='/root/.cache/looplora/hf/hub/models--ByteDance--Ouro-1.4B/snapshots/574fa66cb8bf5abdc979642d01cf2b79b16bfab1', skip_tokenizer_init=False, tokenizer_mode=auto, revision=None, tokenizer_revision=None, trust_remote_code=True, dtype=torch.bfloat16, max_seq_len=2048, download_dir=None, load_format=auto, tensor_parallel_size=1, pipeline_parallel_size=1, data_parallel_size=1, decode_context_parallel_size=1, dcp_comm_backend=ag_rs, disable_custom_all_reduce=False, quantization=None, enforce_eager=False, enable_return_routed_experts=False, kv_cache_dtype=auto, device_config=cuda, structured_outputs_config=StructuredOutputsConfig(backend='auto', disable_any_whitespace=False, disable_additional_properties=False, reasoning_parser='', reasoning_parser_plugin='', enable_in_reasoning=False), observability_config=ObservabilityConfig(show_hidden_metrics_for_version=None, otlp_traces_endpoint=None, collect_detailed_traces=None, kv_cache_metrics=False, kv_cache_metrics_sample=0.01, cudagraph_metrics=False, enable_layerwise_nvtx_tracing=False, enable_mfu_metrics=False, enable_mm_processor_stats=False, enable_logging_iteration_details=False), seed=0, served_model_name=/root/.cache/looplora/hf/hub/models--ByteDance--Ouro-1.4B/snapshots/574fa66cb8bf5abdc979642d01cf2b79b16bfab1, enable_prefix_caching=False, enable_chunked_prefill=True, pooler_config=None, compilation_config={'mode': <CompilationMode.VLLM_COMPILE: 3>, 'debug_dump_path': None, 'cache_dir': '', 'compile_cache_save_format': 'binary', 'backend': 'inductor', 'custom_ops': ['none'], 'splitting_ops': ['vllm::unified_attention', 'vllm::unified_attention_with_output', 'vllm::unified_mla_attention', 'vllm::unified_mla_attention_with_output', 'vllm::mamba_mixer2', 'vllm::mamba_mixer', 'vllm::short_conv', 'vllm::linear_attention', 'vllm::plamo2_mamba_mixer', 'vllm::gdn_attention_core', 'vllm::olmo_hybrid_gdn_full_forward', 'vllm::kda_attention', 'vllm::sparse_attn_indexer', 'vllm::rocm_aiter_sparse_attn_indexer', 'vllm::unified_kv_cache_update', 'vllm::unified_mla_kv_cache_update'], 'compile_mm_encoder': False, 'compile_sizes': [], 'compile_ranges_endpoints': [8192], 'inductor_compile_config': {'enable_auto_functionalized_v2': False, 'combo_kernels': True, 'benchmark_combo_kernel': True}, 'inductor_passes': {}, 'cudagraph_mode': <CUDAGraphMode.FULL_AND_PIECEWISE: (2, 1)>, 'cudagraph_num_of_warmups': 1, 'cudagraph_capture_sizes': [1, 2, 4, 8, 16, 24, 32, 40, 48, 56, 64, 72, 80, 88, 96, 104, 112, 120, 128, 136, 144, 152, 160, 168, 176, 184, 192, 200, 208, 216, 224, 232, 240, 248, 256], 'cudagraph_copy_inputs': False, 'cudagraph_specialize_lora': True, 'use_inductor_graph_partition': False, 'pass_config': {'fuse_norm_quant': False, 'fuse_act_quant': False, 'fuse_attn_quant': False, 'enable_sp': False, 'fuse_gemm_comms': False, 'fuse_allreduce_rms': False}, 'max_cudagraph_capture_size': 256, 'dynamic_shapes_config': {'type': <DynamicShapesType.BACKED: 'backed'>, 'evaluate_guards': False, 'assume_32_bit_indexing': False}, 'local_cache_dir': None, 'fast_moe_cold_start': True, 'static_all_moe_layers': []}
+INFO 12-10 19:57:04 [parallel_state.py:1395] world_size=1 rank=0 local_rank=0 distributed_init_method=tcp://172.17.0.3:52133 backend=nccl
+INFO 12-10 19:57:04 [parallel_state.py:1717] rank 0 in world size 1 is assigned as DP rank 0, PP rank 0, PCP rank 0, TP rank 0, EP rank N/A, EPLB rank N/A
+INFO 12-10 19:57:04 [gpu_model_runner.py:4481] Starting to load model /root/.cache/looplora/hf/hub/models--ByteDance--Ouro-1.4B/snapshots/574fa66cb8bf5abdc979642d01cf2b79b16bfab1...
+INFO 12-10 19:57:05 [cuda.py:317] Using FLASH_ATTN attention backend out of potential backends: ['FLASH_ATTN', 'FLASHINFER', 'TRITON_ATTN', 'FLEX_ATTENTION'].
+INFO 12-10 19:57:05 [flash_attn.py:598] Using FlashAttention version 2
+<frozen importlib._bootstrap_external>:1241: FutureWarning: The cuda.cudart module is deprecated and will be removed in a future release, please switch to use the cuda.bindings.runtime module instead.
+<frozen importlib._bootstrap_external>:1241: FutureWarning: The cuda.nvrtc module is deprecated and will be removed in a future release, please switch to use the cuda.bindings.nvrtc module instead.
+
+Loading safetensors checkpoint shards:   0% Completed | 0/1 [00:00<?, ?it/s]
+
+Loading safetensors checkpoint shards: 100% Completed | 1/1 [00:00<00:00,  1.18it/s]
+
+Loading safetensors checkpoint shards: 100% Completed | 1/1 [00:00<00:00,  1.18it/s]
+
+INFO 12-10 19:57:06 [default_loader.py:384] Loading weights took 1.00 seconds
+INFO 12-10 19:57:07 [gpu_model_runner.py:4566] Model loading took 2.69 GiB memory and 1.630725 seconds
+INFO 12-10 19:57:14 [backends.py:988] Using cache directory: /root/.cache/vllm/torch_compile_cache/56b1cb94fd/rank_0_0/backbone for vLLM's torch.compile
+INFO 12-10 19:57:14 [backends.py:1048] Dynamo bytecode transform time: 6.33 s
+INFO 12-10 19:57:19 [backends.py:284] Directly load the compiled graph(s) for compile range (1, 8192) from the cache, took 3.114 s
+INFO 12-10 19:57:19 [monitor.py:48] torch.compile took 10.84 s in total
+INFO 12-10 19:57:19 [decorators.py:296] Directly load AOT compilation from path /root/.cache/vllm/torch_compile_cache/torch_aot_compile/bebe708463a4fb4e67764eec920987596919dac0c39f20dd3322465ee330e0e7/rank_0_0/model
+INFO 12-10 19:57:20 [monitor.py:76] Initial profiling/warmup run took 0.91 s
+INFO 12-10 19:57:20 [kv_cache_utils.py:826] Overriding num_gpu_blocks=0 with num_gpu_blocks_override=256
+INFO 12-10 19:57:20 [gpu_model_runner.py:5607] Profiling CUDA graph memory: PIECEWISE=35 (largest=256), FULL=19 (largest=128)
+INFO 12-10 19:57:22 [gpu_model_runner.py:5686] Estimated CUDA graph memory: 0.50 GiB total
+INFO 12-10 19:57:23 [gpu_worker.py:456] Available KV cache memory: 30.38 GiB
+INFO 12-10 19:57:23 [gpu_worker.py:490] In v0.19, CUDA graph memory profiling will be enabled by default (VLLM_MEMORY_PROFILER_ESTIMATE_CUDAGRAPHS=1), which more accurately accounts for CUDA graph memory during KV cache allocation. To try it now, set VLLM_MEMORY_PROFILER_ESTIMATE_CUDAGRAPHS=1 and increase --gpu-memory-utilization from 0.8500 to 0.8626 to maintain the same effective KV cache size.
+INFO 12-10 19:57:23 [kv_cache_utils.py:1316] GPU KV cache size: 55,296 tokens
+INFO 12-10 19:57:23 [kv_cache_utils.py:1321] Maximum concurrency for 2,048 tokens per request: 27.00x
+
+Capturing CUDA graphs (mixed prefill-decode, PIECEWISE):   0%|          | 0/35 [00:00<?, ?it/s]
+Capturing CUDA graphs (mixed prefill-decode, PIECEWISE):   6%|▌         | 2/35 [00:00<00:02, 15.23it/s]
+Capturing CUDA graphs (mixed prefill-decode, PIECEWISE):  11%|█▏        | 4/35 [00:00<00:02, 15.03it/s]
+Capturing CUDA graphs (mixed prefill-decode, PIECEWISE):  17%|█▋        | 6/35 [00:00<00:01, 14.58it/s]
+Capturing CUDA graphs (mixed prefill-decode, PIECEWISE):  23%|██▎       | 8/35 [00:00<00:01, 14.38it/s]
+Capturing CUDA graphs (mixed prefill-decode, PIECEWISE):  29%|██▊       | 10/35 [00:00<00:01, 14.34it/s]
+Capturing CUDA graphs (mixed prefill-decode, PIECEWISE):  34%|███▍      | 12/35 [00:00<00:01, 14.17it/s]
+Capturing CUDA graphs (mixed prefill-decode, PIECEWISE):  40%|████      | 14/35 [00:00<00:01, 14.17it/s]
+Capturing CUDA graphs (mixed prefill-decode, PIECEWISE):  46%|████▌     | 16/35 [00:01<00:01, 14.12it/s]
+Capturing CUDA graphs (mixed prefill-decode, PIECEWISE):  51%|█████▏    | 18/35 [00:01<00:01, 13.98it/s]
+Capturing CUDA graphs (mixed prefill-decode, PIECEWISE):  57%|█████▋    | 20/35 [00:01<00:01, 13.90it/s]
+Capturing CUDA graphs (mixed prefill-decode, PIECEWISE):  63%|██████▎   | 22/35 [00:01<00:00, 13.82it/s]
+Capturing CUDA graphs (mixed prefill-decode, PIECEWISE):  69%|██████▊   | 24/35 [00:01<00:00, 13.41it/s]
+Capturing CUDA graphs (mixed prefill-decode, PIECEWISE):  74%|███████▍  | 26/35 [00:01<00:00, 13.45it/s]
+Capturing CUDA graphs (mixed prefill-decode, PIECEWISE):  80%|████████  | 28/35 [00:02<00:00, 13.46it/s]
+Capturing CUDA graphs (mixed prefill-decode, PIECEWISE):  86%|████████▌ | 30/35 [00:02<00:00, 13.47it/s]
+Capturing CUDA graphs (mixed prefill-decode, PIECEWISE):  91%|█████████▏| 32/35 [00:02<00:00, 12.84it/s]
+Capturing CUDA graphs (mixed prefill-decode, PIECEWISE):  97%|█████████▋| 34/35 [00:02<00:00, 12.89it/s]
+Capturing CUDA graphs (mixed prefill-decode, PIECEWISE): 100%|██████████| 35/35 [00:02<00:00, 13.45it/s]
+
+Capturing CUDA graphs (decode, FULL):   0%|          | 0/19 [00:00<?, ?it/s]
+Capturing CUDA graphs (decode, FULL):  11%|█         | 2/19 [00:00<00:01, 17.00it/s]
+Capturing CUDA graphs (decode, FULL):  21%|██        | 4/19 [00:00<00:00, 17.19it/s]
+Capturing CUDA graphs (decode, FULL):  32%|███▏      | 6/19 [00:00<00:00, 17.24it/s]
+Capturing CUDA graphs (decode, FULL):  42%|████▏     | 8/19 [00:00<00:00, 17.23it/s]
+Capturing CUDA graphs (decode, FULL):  53%|█████▎    | 10/19 [00:00<00:00, 17.16it/s]
+Capturing CUDA graphs (decode, FULL):  63%|██████▎   | 12/19 [00:00<00:00, 17.29it/s]
+Capturing CUDA graphs (decode, FULL):  74%|███████▎  | 14/19 [00:00<00:00, 17.49it/s]
+Capturing CUDA graphs (decode, FULL):  84%|████████▍ | 16/19 [00:00<00:00, 17.42it/s]
+Capturing CUDA graphs (decode, FULL):  95%|█████████▍| 18/19 [00:01<00:00, 17.31it/s]
+Capturing CUDA graphs (decode, FULL): 100%|██████████| 19/19 [00:01<00:00, 17.32it/s]
+INFO 12-10 19:57:28 [gpu_model_runner.py:5746] Graph capturing finished in 5 secs, took 0.53 GiB
+INFO 12-10 19:57:28 [gpu_worker.py:617] CUDA graph pool memory: 0.53 GiB (actual), 0.5 GiB (estimated), difference: 0.03 GiB (5.6%).
+INFO 12-10 19:57:28 [core.py:281] init engine (profile, create kv cache, warmup model) took 20.49 seconds
+INFO 12-10 19:57:29 [llm.py:391] Supported tasks: ('generate',)
+{"event": "vllm_generation", "depth": 3, "task": "C-STANCE", "requests": 2000, "prompt_tokens": 597333, "generated_tokens": 4000, "seconds": 22.876404605805874, "generated_tokens_per_second": 174.85265140767913}
+{"event": "evaluation", "depth": 3, "task": "C-STANCE", "score": 0.4305, "count": 2000, "ids_sha256": "4da5e9efa5444d66fc0f7c2177037da4b845163578c04a68971565da6f7098e9", "panel": {"score": 0.45703125, "count": 256, "ids_sha256": "3ed9ee60db8bcee12dac8314a101f4eb60e44458a133be2bee2418ffd6450942"}, "seconds": 23.422716103494167}
+{"event": "vllm_generation", "depth": 3, "task": "FOMC", "requests": 496, "prompt_tokens": 40220, "generated_tokens": 992, "seconds": 1.671502623707056, "generated_tokens_per_second": 593.4779795917663}
+{"event": "evaluation", "depth": 3, "task": "FOMC", "score": 0.0, "count": 496, "ids_sha256": "040a620fcd9f086481128722486aa8535b662d87c73f97013a47db08952cd4a0", "panel": {"score": 0.0, "count": 256, "ids_sha256": "c98546ad65eb6d93707bcb6fe5c03f84ecefbdf1094133ecb4dfb0f320a18249"}, "seconds": 1.8051181063055992}
+{"event": "vllm_generation", "depth": 3, "task": "MeetingBank", "requests": 692, "prompt_tokens": 823430, "generated_tokens": 8126, "seconds": 38.78277684748173, "generated_tokens_per_second": 209.5259973765299}
+{"event": "evaluation", "depth": 3, "task": "MeetingBank", "score": 0.06573920531643151, "count": 692, "ids_sha256": "332893080424d4ec0464ba8a75a476a0e6a207eb8742f772e10b45d86dc3f88e", "panel": {"score": 0.06634421945973207, "count": 256, "ids_sha256": "6c09e3819ee423524b568180694e6b8dc79157f24f204d4a6db745814464f891"}, "seconds": 48.16216618195176}
+{"event": "vllm_generation", "depth": 3, "task": "Py150", "requests": 2000, "prompt_tokens": 1122014, "generated_tokens": 62454, "seconds": 71.2529491148889, "generated_tokens_per_second": 876.511088675061}
+{"event": "evaluation", "depth": 3, "task": "Py150", "score": 0.27802499999999997, "count": 2000, "ids_sha256": "a7e8a58906dd39dd3c78f9380c9f0b601258ebb3c25c482e6497870aa22a6789", "panel": {"score": 0.2859765625, "count": 256, "ids_sha256": "548e6fc2f97b5cb1e00b6aa99d24de363c344149df4ba8e15345d6c0b1a0380c"}, "seconds": 78.82986352965236}
+{"event": "vllm_generation", "depth": 3, "task": "ScienceQA", "requests": 2000, "prompt_tokens": 169094, "generated_tokens": 4000, "seconds": 7.008354399353266, "generated_tokens_per_second": 570.7473926217433}
+{"event": "evaluation", "depth": 3, "task": "ScienceQA", "score": 0.0, "count": 2000, "ids_sha256": "2a6f278c1a52025057981b928bb3fa005dfbfa9ebe95e7e308b1de3a00b3de11", "panel": {"score": 0.0, "count": 256, "ids_sha256": "8930cce74d70ed21dc87bfc4811e2cd7cbc19714f4bf35197716dff1caa6cf47"}, "seconds": 7.880250476300716}
+{"event": "vllm_generation", "depth": 3, "task": "NumGLUE-cm", "requests": 81, "prompt_tokens": 4192, "generated_tokens": 486, "seconds": 0.409963920712471, "generated_tokens_per_second": 1185.4701729737262}
+{"event": "evaluation", "depth": 3, "task": "NumGLUE-cm", "score": 0.0, "count": 81, "ids_sha256": "510c979b1b6af7a17b68f038833b5e3d955658ff0ce41e58149c57fadf07682e", "seconds": 0.43602385744452477}
+{"event": "vllm_generation", "depth": 3, "task": "NumGLUE-ds", "requests": 325, "prompt_tokens": 12019, "generated_tokens": 1527, "seconds": 0.8859736658632755, "generated_tokens_per_second": 1723.527525518629}
+{"event": "evaluation", "depth": 3, "task": "NumGLUE-ds", "score": 0.0, "count": 325, "ids_sha256": "9eab63c7d5e0faeec84b11e0d37206637b8b26961353e671057bb0df30e08146", "panel": {"score": 0.0, "count": 256, "ids_sha256": "d43d587bcbfffdc1dd494c0fe60d41f0b9be89fe52abc36e49f3c1ff9422d6ed"}, "seconds": 0.9580586180090904}
+{"event": "vllm_generation", "depth": 3, "task": "20Minuten", "requests": 200, "prompt_tokens": 180035, "generated_tokens": 1371, "seconds": 8.105085026472807, "generated_tokens_per_second": 169.1530681691856}
+{"event": "evaluation", "depth": 3, "task": "20Minuten", "score": 0.37137271981617614, "count": 200, "ids_sha256": "44f720ee8659b1f0232cb95c3f59d4927b1a35711877a40611ae065b8a727272", "seconds": 9.67350110784173}
+{"event": "deferred_stage_evaluated", "run": "/data0/ziyi/looplora/trace-spectral-fisher-all-depths-seed11-20261210/replay/order1/inflora", "stage": 1, "depth": 3}
+{"event": "vllm_generation", "depth": 3, "task": "C-STANCE", "requests": 2000, "prompt_tokens": 597333, "generated_tokens": 4000, "seconds": 23.20583901181817, "generated_tokens_per_second": 172.37041065237491}
+{"event": "evaluation", "depth": 3, "task": "C-STANCE", "score": 0.4275, "count": 2000, "ids_sha256": "4da5e9efa5444d66fc0f7c2177037da4b845163578c04a68971565da6f7098e9", "panel": {"score": 0.44140625, "count": 256, "ids_sha256": "3ed9ee60db8bcee12dac8314a101f4eb60e44458a133be2bee2418ffd6450942"}, "seconds": 24.15360813960433}
+{"event": "vllm_generation", "depth": 3, "task": "FOMC", "requests": 496, "prompt_tokens": 40220, "generated_tokens": 992, "seconds": 1.836533561348915, "generated_tokens_per_second": 540.1480380632881}
+{"event": "evaluation", "depth": 3, "task": "FOMC", "score": 0.6491935483870968, "count": 496, "ids_sha256": "040a620fcd9f086481128722486aa8535b662d87c73f97013a47db08952cd4a0", "panel": {"score": 0.66796875, "count": 256, "ids_sha256": "c98546ad65eb6d93707bcb6fe5c03f84ecefbdf1094133ecb4dfb0f320a18249"}, "seconds": 2.0640289038419724}
+{"event": "vllm_generation", "depth": 3, "task": "MeetingBank", "requests": 692, "prompt_tokens": 823430, "generated_tokens": 2663, "seconds": 33.433276522904634, "generated_tokens_per_second": 79.65118220392246}
+{"event": "evaluation", "depth": 3, "task": "MeetingBank", "score": 0.005739425019844565, "count": 692, "ids_sha256": "332893080424d4ec0464ba8a75a476a0e6a207eb8742f772e10b45d86dc3f88e", "panel": {"score": 0.0037611952606521623, "count": 256, "ids_sha256": "6c09e3819ee423524b568180694e6b8dc79157f24f204d4a6db745814464f891"}, "seconds": 48.43387996405363}
+{"event": "vllm_generation", "depth": 3, "task": "Py150", "requests": 2000, "prompt_tokens": 1122014, "generated_tokens": 33974, "seconds": 57.27910590916872, "generated_tokens_per_second": 593.1307666337325}
+{"event": "evaluation", "depth": 3, "task": "Py150", "score": 0.260745, "count": 2000, "ids_sha256": "a7e8a58906dd39dd3c78f9380c9f0b601258ebb3c25c482e6497870aa22a6789", "panel": {"score": 0.2656640625, "count": 256, "ids_sha256": "548e6fc2f97b5cb1e00b6aa99d24de363c344149df4ba8e15345d6c0b1a0380c"}, "seconds": 64.95463516935706}
+{"event": "vllm_generation", "depth": 3, "task": "ScienceQA", "requests": 2000, "prompt_tokens": 169094, "generated_tokens": 4000, "seconds": 7.204603519290686, "generated_tokens_per_second": 555.2005727018566}
+{"event": "evaluation", "depth": 3, "task": "ScienceQA", "score": 0.109, "count": 2000, "ids_sha256": "2a6f278c1a52025057981b928bb3fa005dfbfa9ebe95e7e308b1de3a00b3de11", "panel": {"score": 0.1015625, "count": 256, "ids_sha256": "8930cce74d70ed21dc87bfc4811e2cd7cbc19714f4bf35197716dff1caa6cf47"}, "seconds": 7.786822557449341}
+{"event": "vllm_generation", "depth": 3, "task": "NumGLUE-cm", "requests": 81, "prompt_tokens": 4192, "generated_tokens": 221, "seconds": 0.2448030449450016, "generated_tokens_per_second": 902.7665487153181}
+{"event": "evaluation", "depth": 3, "task": "NumGLUE-cm", "score": 0.0, "count": 81, "ids_sha256": "510c979b1b6af7a17b68f038833b5e3d955658ff0ce41e58149c57fadf07682e", "seconds": 0.27226217091083527}
+{"event": "vllm_generation", "depth": 3, "task": "NumGLUE-ds", "requests": 325, "prompt_tokens": 12019, "generated_tokens": 664, "seconds": 0.7336279489099979, "generated_tokens_per_second": 905.0909265201128}
+{"event": "evaluation", "depth": 3, "task": "NumGLUE-ds", "score": 0.0, "count": 325, "ids_sha256": "9eab63c7d5e0faeec84b11e0d37206637b8b26961353e671057bb0df30e08146", "panel": {"score": 0.0, "count": 256, "ids_sha256": "d43d587bcbfffdc1dd494c0fe60d41f0b9be89fe52abc36e49f3c1ff9422d6ed"}, "seconds": 0.7969656512141228}
+{"event": "vllm_generation", "depth": 3, "task": "20Minuten", "requests": 200, "prompt_tokens": 180035, "generated_tokens": 404, "seconds": 7.099276710301638, "generated_tokens_per_second": 56.90720568952646}
+{"event": "evaluation", "depth": 3, "task": "20Minuten", "score": 0.3701007526306204, "count": 200, "ids_sha256": "44f720ee8659b1f0232cb95c3f59d4927b1a35711877a40611ae065b8a727272", "seconds": 8.721837803721428}
+{"event": "deferred_stage_evaluated", "run": "/data0/ziyi/looplora/trace-spectral-fisher-all-depths-seed11-20261210/replay/order1/inflora", "stage": 2, "depth": 3}
+{"event": "vllm_generation", "depth": 3, "task": "C-STANCE", "requests": 2000, "prompt_tokens": 597333, "generated_tokens": 4000, "seconds": 23.186515156179667, "generated_tokens_per_second": 172.5140657428169}
+{"event": "evaluation", "depth": 3, "task": "C-STANCE", "score": 0.4325, "count": 2000, "ids_sha256": "4da5e9efa5444d66fc0f7c2177037da4b845163578c04a68971565da6f7098e9", "panel": {"score": 0.45703125, "count": 256, "ids_sha256": "3ed9ee60db8bcee12dac8314a101f4eb60e44458a133be2bee2418ffd6450942"}, "seconds": 24.177033554762602}
+{"event": "vllm_generation", "depth": 3, "task": "FOMC", "requests": 496, "prompt_tokens": 40220, "generated_tokens": 992, "seconds": 1.6908844038844109, "generated_tokens_per_second": 586.6752320389924}
+{"event": "evaluation", "depth": 3, "task": "FOMC", "score": 0.655241935483871, "count": 496, "ids_sha256": "040a620fcd9f086481128722486aa8535b662d87c73f97013a47db08952cd4a0", "panel": {"score": 0.66796875, "count": 256, "ids_sha256": "c98546ad65eb6d93707bcb6fe5c03f84ecefbdf1094133ecb4dfb0f320a18249"}, "seconds": 1.8399419374763966}
+{"event": "vllm_generation", "depth": 3, "task": "MeetingBank", "requests": 692, "prompt_tokens": 823430, "generated_tokens": 43091, "seconds": 66.21146207302809, "generated_tokens_per_second": 650.8087671055002}
+{"event": "evaluation", "depth": 3, "task": "MeetingBank", "score": 0.5619432041139688, "count": 692, "ids_sha256": "332893080424d4ec0464ba8a75a476a0e6a207eb8742f772e10b45d86dc3f88e", "panel": {"score": 0.5579753530899597, "count": 256, "ids_sha256": "6c09e3819ee423524b568180694e6b8dc79157f24f204d4a6db745814464f891"}, "seconds": 78.47907795011997}
+{"event": "vllm_generation", "depth": 3, "task": "Py150", "requests": 2000, "prompt_tokens": 1122014, "generated_tokens": 66765, "seconds": 76.35482482984662, "generated_tokens_per_second": 874.4044682020144}
+{"event": "evaluation", "depth": 3, "task": "Py150", "score": 0.278665, "count": 2000, "ids_sha256": "a7e8a58906dd39dd3c78f9380c9f0b601258ebb3c25c482e6497870aa22a6789", "panel": {"score": 0.255625, "count": 256, "ids_sha256": "548e6fc2f97b5cb1e00b6aa99d24de363c344149df4ba8e15345d6c0b1a0380c"}, "seconds": 83.97291390225291}
+{"event": "vllm_generation", "depth": 3, "task": "ScienceQA", "requests": 2000, "prompt_tokens": 169094, "generated_tokens": 4000, "seconds": 7.5335417203605175, "generated_tokens_per_second": 530.9587639488881}
+{"event": "evaluation", "depth": 3, "task": "ScienceQA", "score": 0.12, "count": 2000, "ids_sha256": "2a6f278c1a52025057981b928bb3fa005dfbfa9ebe95e7e308b1de3a00b3de11", "panel": {"score": 0.125, "count": 256, "ids_sha256": "8930cce74d70ed21dc87bfc4811e2cd7cbc19714f4bf35197716dff1caa6cf47"}, "seconds": 8.408805526793003}
+{"event": "vllm_generation", "depth": 3, "task": "NumGLUE-cm", "requests": 81, "prompt_tokens": 4192, "generated_tokens": 272, "seconds": 0.3989605978131294, "generated_tokens_per_second": 681.7715871966961}
+{"event": "evaluation", "depth": 3, "task": "NumGLUE-cm", "score": 0.0, "count": 81, "ids_sha256": "510c979b1b6af7a17b68f038833b5e3d955658ff0ce41e58149c57fadf07682e", "seconds": 0.4310839958488941}
+{"event": "vllm_generation", "depth": 3, "task": "NumGLUE-ds", "requests": 325, "prompt_tokens": 12019, "generated_tokens": 755, "seconds": 0.6374631188809872, "generated_tokens_per_second": 1184.3822452432055}
+{"event": "evaluation", "depth": 3, "task": "NumGLUE-ds", "score": 0.0, "count": 325, "ids_sha256": "9eab63c7d5e0faeec84b11e0d37206637b8b26961353e671057bb0df30e08146", "panel": {"score": 0.0, "count": 256, "ids_sha256": "d43d587bcbfffdc1dd494c0fe60d41f0b9be89fe52abc36e49f3c1ff9422d6ed"}, "seconds": 0.7148826532065868}
+{"event": "vllm_generation", "depth": 3, "task": "20Minuten", "requests": 200, "prompt_tokens": 180035, "generated_tokens": 484, "seconds": 7.316222034394741, "generated_tokens_per_second": 66.15436187210256}
+{"event": "evaluation", "depth": 3, "task": "20Minuten", "score": 0.3705224661151959, "count": 200, "ids_sha256": "44f720ee8659b1f0232cb95c3f59d4927b1a35711877a40611ae065b8a727272", "seconds": 8.738873973488808}
+{"event": "deferred_stage_evaluated", "run": "/data0/ziyi/looplora/trace-spectral-fisher-all-depths-seed11-20261210/replay/order1/inflora", "stage": 3, "depth": 3}
+{"event": "vllm_generation", "depth": 3, "task": "C-STANCE", "requests": 2000, "prompt_tokens": 597333, "generated_tokens": 4000, "seconds": 23.157623399049044, "generated_tokens_per_second": 172.7292965721283}
+{"event": "evaluation", "depth": 3, "task": "C-STANCE", "score": 0.4355, "count": 2000, "ids_sha256": "4da5e9efa5444d66fc0f7c2177037da4b845163578c04a68971565da6f7098e9", "panel": {"score": 0.45703125, "count": 256, "ids_sha256": "3ed9ee60db8bcee12dac8314a101f4eb60e44458a133be2bee2418ffd6450942"}, "seconds": 24.108203623443842}
+{"event": "vllm_generation", "depth": 3, "task": "FOMC", "requests": 496, "prompt_tokens": 40220, "generated_tokens": 992, "seconds": 1.7025211676955223, "generated_tokens_per_second": 582.6652959285899}
+{"event": "evaluation", "depth": 3, "task": "FOMC", "score": 0.657258064516129, "count": 496, "ids_sha256": "040a620fcd9f086481128722486aa8535b662d87c73f97013a47db08952cd4a0", "panel": {"score": 0.66796875, "count": 256, "ids_sha256": "c98546ad65eb6d93707bcb6fe5c03f84ecefbdf1094133ecb4dfb0f320a18249"}, "seconds": 1.9559881575405598}
+{"event": "vllm_generation", "depth": 3, "task": "MeetingBank", "requests": 692, "prompt_tokens": 823430, "generated_tokens": 42649, "seconds": 66.33939799293876, "generated_tokens_per_second": 642.8909711321108}
+{"event": "evaluation", "depth": 3, "task": "MeetingBank", "score": 0.5636873487172455, "count": 692, "ids_sha256": "332893080424d4ec0464ba8a75a476a0e6a207eb8742f772e10b45d86dc3f88e", "panel": {"score": 0.561121852932889, "count": 256, "ids_sha256": "6c09e3819ee423524b568180694e6b8dc79157f24f204d4a6db745814464f891"}, "seconds": 83.87574644386768}
+{"event": "vllm_generation", "depth": 3, "task": "Py150", "requests": 2000, "prompt_tokens": 1122014, "generated_tokens": 27323, "seconds": 55.106617998331785, "generated_tokens_per_second": 495.8206653296549}
+{"event": "evaluation", "depth": 3, "task": "Py150", "score": 0.5532050000000001, "count": 2000, "ids_sha256": "a7e8a58906dd39dd3c78f9380c9f0b601258ebb3c25c482e6497870aa22a6789", "panel": {"score": 0.56140625, "count": 256, "ids_sha256": "548e6fc2f97b5cb1e00b6aa99d24de363c344149df4ba8e15345d6c0b1a0380c"}, "seconds": 62.235044687986374}
+{"event": "vllm_generation", "depth": 3, "task": "ScienceQA", "requests": 2000, "prompt_tokens": 169094, "generated_tokens": 4000, "seconds": 7.0686189122498035, "generated_tokens_per_second": 565.8814047915448}
+{"event": "evaluation", "depth": 3, "task": "ScienceQA", "score": 0.1265, "count": 2000, "ids_sha256": "2a6f278c1a52025057981b928bb3fa005dfbfa9ebe95e7e308b1de3a00b3de11", "panel": {"score": 0.1328125, "count": 256, "ids_sha256": "8930cce74d70ed21dc87bfc4811e2cd7cbc19714f4bf35197716dff1caa6cf47"}, "seconds": 7.556389585137367}
+{"event": "vllm_generation", "depth": 3, "task": "NumGLUE-cm", "requests": 81, "prompt_tokens": 4192, "generated_tokens": 296, "seconds": 0.4483940079808235, "generated_tokens_per_second": 660.1337099327586}
+{"event": "evaluation", "depth": 3, "task": "NumGLUE-cm", "score": 0.0, "count": 81, "ids_sha256": "510c979b1b6af7a17b68f038833b5e3d955658ff0ce41e58149c57fadf07682e", "seconds": 0.4657326303422451}
+{"event": "vllm_generation", "depth": 3, "task": "NumGLUE-ds", "requests": 325, "prompt_tokens": 12019, "generated_tokens": 784, "seconds": 0.9122053273022175, "generated_tokens_per_second": 859.4556253235489}
+{"event": "evaluation", "depth": 3, "task": "NumGLUE-ds", "score": 0.003076923076923077, "count": 325, "ids_sha256": "9eab63c7d5e0faeec84b11e0d37206637b8b26961353e671057bb0df30e08146", "panel": {"score": 0.00390625, "count": 256, "ids_sha256": "d43d587bcbfffdc1dd494c0fe60d41f0b9be89fe52abc36e49f3c1ff9422d6ed"}, "seconds": 0.9611867368221283}
+{"event": "vllm_generation", "depth": 3, "task": "20Minuten", "requests": 200, "prompt_tokens": 180035, "generated_tokens": 881, "seconds": 8.444693896919489, "generated_tokens_per_second": 104.32586553804833}
+{"event": "evaluation", "depth": 3, "task": "20Minuten", "score": 0.370470896866135, "count": 200, "ids_sha256": "44f720ee8659b1f0232cb95c3f59d4927b1a35711877a40611ae065b8a727272", "seconds": 9.304472342133522}
+{"event": "deferred_stage_evaluated", "run": "/data0/ziyi/looplora/trace-spectral-fisher-all-depths-seed11-20261210/replay/order1/inflora", "stage": 4, "depth": 3}
+[rank0]:[W1210 20:09:41.147040386 ProcessGroupNCCL.cpp:1553] Warning: WARNING: destroy_process_group() was not called before program exit, which can leak resources. For more info, please see https://pytorch.org/docs/stable/distributed.html#shutdown (function operator())
