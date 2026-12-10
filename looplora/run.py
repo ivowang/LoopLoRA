@@ -17,7 +17,7 @@ from looplora.backends import MODEL_REVISIONS, load_backend
 from looplora.inflora import energy_threshold
 from looplora.metrics import summarize_run
 from looplora.scoring import score_task
-from looplora.spectral_fisher import calibrate_spectral
+from looplora.spectral_fisher import DEFAULT_READOUT_DEPTHS, calibrate_spectral, validate_readout_depths
 from looplora.training import AdapterBank, METHODS, encode_pair, prompt_ids, train_stage
 
 
@@ -74,6 +74,7 @@ class Config:
     spectral_warmup: float = .10
     spectral_ramp: float = .10
     spectral_history_rank: int = 24
+    spectral_fisher_depths: tuple[int, ...] = DEFAULT_READOUT_DEPTHS
     eval_all_stages: bool = False
     exclude_test_prompt_duplicates: bool = False
     microbatch_tokens: int = 0
@@ -123,6 +124,10 @@ class Config:
         method = METHODS[self.method]
         spectral = method.adapter == "spectral"
         profile = method.spectral_routing != "fixed"
+        if method.regularizer == "spectral_joint":
+            validate_readout_depths(self.spectral_fisher_depths, self.train_depth)
+        elif self.spectral_fisher_depths not in (DEFAULT_READOUT_DEPTHS, list(DEFAULT_READOUT_DEPTHS)):
+            raise ValueError("Fisher readout depths only apply to spectral methods with joint Fisher.")
         if not 0 <= self.spectral_gamma <= 1 or (self.spectral_gamma != 1. and (not spectral or profile)):
             raise ValueError("Spectral gamma must lie in [0, 1] and is only configurable for fixed spectral routing.")
         trainable_route = method.spectral_routing in {"gain", "learned"}
@@ -188,6 +193,8 @@ class Config:
 
 def configuration_recipe(config):
     payload = asdict(config)
+    if tuple(config.spectral_fisher_depths) == DEFAULT_READOUT_DEPTHS:
+        del payload["spectral_fisher_depths"]
     if config.spectral_gamma == 1.:
         del payload["spectral_gamma"]
     if config.spectral_route_lr == 0.:
@@ -657,7 +664,7 @@ def run_locked(config: Config, rundir: Path):
                 details["calibration"] = calibrate_spectral(
                     bank, calibration, device=config.device, depth=config.train_depth, seed=seed + 7,
                     micro_batch=config.calibration_batch, width=config.probe_width,
-                    sketch_rank=config.spectral_history_rank)
+                    sketch_rank=config.spectral_history_rank, readout_depths=config.spectral_fisher_depths)
             steps[str(i)] = details
             if torch.device(config.device).type == "cuda":
                 details["peak_bytes"] = torch.cuda.max_memory_allocated()

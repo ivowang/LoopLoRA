@@ -22,11 +22,13 @@ from looplora.training import AdapterBank, METHODS
 
 
 REPLAY_OVERRIDES = ("manifest", "run_dir", "cache_dir", "frozen_reference", "full_task_grid", *EVALUATOR_SETTINGS)
+REPLAY_DEPTH_SETTINGS = ("depths", "primary_depths")
 
 
-def matching_settings(left, right):
-    return ({key: value for key, value in left.items() if key not in REPLAY_OVERRIDES}
-            == {key: value for key, value in right.items() if key not in REPLAY_OVERRIDES})
+def matching_settings(left, right, *, different_depths=False):
+    overrides = REPLAY_OVERRIDES + REPLAY_DEPTH_SETTINGS if different_depths else REPLAY_OVERRIDES
+    return ({key: value for key, value in left.items() if key not in overrides}
+            == {key: value for key, value in right.items() if key not in overrides})
 
 
 def _read_json(path):
@@ -121,11 +123,19 @@ class _Run:
                 verify_split_hash(self.manifest, data, task, split)
         self.settings = json.loads(json.dumps(configuration_settings(config)))
         self.protocol = signature_for_evaluation(config, dataset_hash(self.manifest))
+        self.checkpoint_protocol = self.protocol
         replay_path = self.root / "replay.json"
         self.replay = _read_json(replay_path) if replay_path.is_file() else None
         if self.replay is not None:
-            if not matching_settings(self.replay["config"], self.settings):
+            original_settings = self.replay["config"]
+            different_depths = "evaluation" in self.replay
+            if not matching_settings(original_settings, self.settings, different_depths=different_depths):
                 raise ValueError(f"Archived configuration differs from the replay configuration in {replay_path}.")
+            if different_depths:
+                original_depths = {key: original_settings[key] for key in REPLAY_DEPTH_SETTINGS}
+                self.checkpoint_protocol = self.protocol | original_depths
+                if self.replay["evaluation"] != self.checkpoint_protocol:
+                    raise ValueError(f"The archived evaluation protocol is inconsistent in {replay_path}.")
             expected = {str(stage): f"stage-{stage}.pt" for stage in range(1, len(self.order) + 1)}
             actual = {stage: item["file"] for stage, item in self.replay["stages"].items()}
             if actual != expected:
@@ -136,8 +146,9 @@ class _Run:
 
     def check_protocol(self, metadata, location, *, checkpoint=False):
         settings = self.replay["config"] if checkpoint and self.replay else self.settings
+        protocol = self.checkpoint_protocol if checkpoint else self.protocol
         if (not isinstance(metadata, dict) or metadata.get("config") != settings
-                or metadata.get("evaluation") != self.protocol):
+                or metadata.get("evaluation") != protocol):
             raise ValueError(f"Incompatible configuration or evaluation protocol in {location}.")
 
     def checkpoint(self, stage):

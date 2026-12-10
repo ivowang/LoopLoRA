@@ -2,12 +2,14 @@ from contextlib import contextmanager
 from types import SimpleNamespace
 from weakref import ref
 
+import pytest
 import torch
 from torch import nn
 from torch.utils.checkpoint import checkpoint
 
 from looplora.spectral_fisher import calibrate_spectral, penalty
 from looplora.training import Encoded
+from looplora.run import Config, configuration_recipe
 
 
 class ProbePart(nn.Module):
@@ -37,6 +39,7 @@ class CheckpointedBackend:
         self.model = nn.Sequential(nn.Linear(1, 1), part).requires_grad_(False)
         self.tokenizer = SimpleNamespace(pad_token_id=0)
         self.depths = []
+        self.output_probes = []
         self.calibrating = False
         self.previous_logits = None
 
@@ -51,6 +54,7 @@ class CheckpointedBackend:
     def hidden(self, ids, _attention, depth):
         assert self.calibrating
         self.depths.append(depth)
+        self.output_probes.append(self.part.probe_outputs.clone())
         state = self.part._anchor.new_ones((*ids.shape, 1))
         for step in range(1, depth + 1):
             state = state + checkpoint(self.part, state, step, use_reentrant=False)
@@ -95,6 +99,42 @@ def test_calibration_averages_the_two_depths_and_normalizes_width_and_tokens():
     assert snapshot["trace"] == info["trace_sum"]
     assert bank.backend.depths == [2, 4, 2, 4]
     assert bank.part.probe is None and not bank.backend.calibrating and not bank.folded
+
+
+def test_calibration_adds_a_third_readout_to_the_joint_fisher():
+    bank, original = ProbeBank(), ProbeBank()
+    examples = [Encoded([3, 1], [1]), Encoded([3, 4, 1], [1])]
+    kwargs = dict(device="cpu", depth=4, seed=17, micro_batch=1, width=3, sketch_rank=4)
+    info = calibrate_spectral(bank, examples, readout_depths=(2, 3, 4), **kwargs)
+    calibrate_spectral(original, examples, **kwargs)
+
+    prefix = torch.ones(4, 4).tril()[1:]
+    expected = prefix.T @ prefix / 3
+    snapshot, = bank.part.history
+    basis, values = snapshot["basis"], snapshot["values"]
+    torch.testing.assert_close((basis * values) @ basis.T, expected)
+    assert info["tokens"] == 2
+    assert info["tokens_by_depth"] == {2: 2, 3: 2, 4: 2}
+    assert info["trace_sum"] == pytest.approx(3.)
+    assert bank.backend.depths == [2, 3, 4, 2, 3, 4]
+    retained = [probe for depth, probe in zip(bank.backend.depths, bank.backend.output_probes, strict=True)
+                if depth in (2, 4)]
+    for before, after in zip(original.backend.output_probes, retained, strict=True):
+        torch.testing.assert_close(before, after)
+
+
+def test_fisher_readout_recipe_keeps_legacy_defaults_and_rejects_invalid_depths():
+    settings = dict(manifest="manifest.json", run_dir="run", order="order1",
+                    method="looplora_spectral", continuation="zero")
+    config = Config(**settings)
+    assert "spectral_fisher_depths" not in configuration_recipe(config)
+    config.spectral_fisher_depths = [2, 3, 4]
+    config.validate()
+    assert configuration_recipe(config)["spectral_fisher_depths"] == [2, 3, 4]
+    for depths in [[], [2, 2, 4], [2, 4, 3], [2, 5], [2, True, 4]]:
+        config.spectral_fisher_depths = depths
+        with pytest.raises(ValueError, match="Fisher readout depths"):
+            config.validate()
 
 
 def test_streamed_calibration_reports_truncation_and_repeats_with_same_seed():

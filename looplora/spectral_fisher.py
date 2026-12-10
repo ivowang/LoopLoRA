@@ -8,6 +8,17 @@ from torch import Tensor
 from torch.nn import functional as F
 
 
+DEFAULT_READOUT_DEPTHS = (2, 4)
+
+
+def validate_readout_depths(depths, train_depth):
+    if (not isinstance(depths, (list, tuple)) or not depths
+            or any(type(depth) is not int or not 1 <= depth <= train_depth for depth in depths)
+            or list(depths) != sorted(set(depths))):
+        raise ValueError("Fisher readout depths must be a nonempty increasing sequence of trained depths.")
+    return tuple(depths)
+
+
 def penalty(parts, *, diagonal=False) -> Tensor:
     """Sum the displacement penalty over projections and historical snapshots."""
     parts = list(parts)
@@ -73,10 +84,12 @@ def _score_gradients(bank, batch, probes, *, device, depth, generator):
 
 
 @torch.no_grad()
-def calibrate_spectral(bank, examples, *, device, depth, seed, micro_batch, width, sketch_rank):
-    """Store equally weighted, token-normalized depth-2 and depth-4 sketches."""
+def calibrate_spectral(bank, examples, *, device, depth, seed, micro_batch, width, sketch_rank,
+                       readout_depths=DEFAULT_READOUT_DEPTHS):
+    """Store one token-normalized joint sketch with equal weight for each readout."""
     if depth != 4:
-        raise ValueError("Spectral Fisher requires four training loops and readouts at depths 2 and 4.")
+        raise ValueError("Spectral Fisher requires four training loops.")
+    readout_depths = validate_readout_depths(readout_depths, depth)
     if not examples or min(micro_batch, width, sketch_rank) < 1:
         raise ValueError("Spectral Fisher requires examples and positive batch, probe and sketch sizes.")
 
@@ -90,18 +103,21 @@ def calibrate_spectral(bank, examples, *, device, depth, seed, micro_batch, widt
     bank.set_folded(False)
     pad_id = bank.backend.tokenizer.pad_token_id
     generator = torch.Generator(device=device).manual_seed(seed)
-    tokens = {2: 0, 4: 0}
+    # A new readout must leave the draws at the original depths reproducible.
+    extra_generator = torch.Generator(device=device).manual_seed(seed ^ (1 << 31))
+    tokens = dict.fromkeys(readout_depths, 0)
     groups = {}
     start = time.monotonic()
     for offset in range(0, len(examples), micro_batch):
         batch = pack_examples(examples[offset:offset + micro_batch], pad_id, device)
-        for readout_depth in tokens:
+        for readout_depth in readout_depths:
+            readout_generator = generator if readout_depth in DEFAULT_READOUT_DEPTHS else extra_generator
             try:
                 for part in parts:
-                    part.prepare_output_probe(width, generator=generator)
+                    part.prepare_output_probe(width, generator=readout_generator)
                 grads, count = _score_gradients(bank, batch, [part.probe for part in parts],
                                                  device=device, depth=readout_depth,
-                                                 generator=generator)
+                                                 generator=readout_generator)
                 if not count:
                     continue
                 if not groups:
@@ -119,9 +135,10 @@ def calibrate_spectral(bank, examples, *, device, depth, seed, micro_batch, widt
                 for part in parts:
                     part.clear_probe()
 
-    if not tokens[depth] or tokens[2] != tokens[4]:
-        raise ValueError("Spectral Fisher requires matching nonempty targets at both readout depths.")
-    scale = 1 / (len(tokens) * width * tokens[depth])
+    target_count = tokens[readout_depths[0]]
+    if not target_count or any(count != target_count for count in tokens.values()):
+        raise ValueError("Spectral Fisher requires matching nonempty targets at all readout depths.")
+    scale = 1 / (len(readout_depths) * width * target_count)
     snapshots = []
     captured_trace_sum = 0.
     for indices, sketch in groups.values():
@@ -134,7 +151,7 @@ def calibrate_spectral(bank, examples, *, device, depth, seed, micro_batch, widt
         raise FloatingPointError("Nonfinite spectral Fisher sketch.")
     for index, snapshot in snapshots:
         parts[index].history.append(snapshot)
-    return {"tokens": tokens[depth], "tokens_by_depth": tokens, "trace_sum": trace_sum,
+    return {"tokens": target_count, "tokens_by_depth": tokens, "trace_sum": trace_sum,
             "captured_trace_sum": captured_trace_sum,
             "rank": max(snapshot["values"].numel() for _, snapshot in snapshots),
             "seconds": time.monotonic() - start}

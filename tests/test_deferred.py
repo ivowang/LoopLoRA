@@ -88,6 +88,48 @@ def test_archived_checkpoints_replay_in_a_relocated_run(completed_training, tmp_
         finalize(config)
 
 
+def test_replay_expands_depths_with_the_original_checkpoint_protocol(completed_training, tmp_path):
+    from looplora.deferred import evaluate_depth, finalize
+
+    original, archive = completed_training
+    root = tmp_path / "all-depths"
+    root.mkdir()
+    reference = root / "frozen.json"
+    config = replace(original, run_dir=str(root), frozen_reference=str(reference),
+                     depths=(2, 3, 4), primary_depths=(2, 3, 4), full_task_grid=True)
+    training = _read(archive / "training.json")
+    original_meta = training["meta"].copy()
+    stages = {str(i): {"file": f"stage-{i}.pt", "sha256": dataset_hash(archive / f"stage-{i}.pt")}
+              for i in (1, 2)}
+    descriptor = {"directory": str(archive), "config": original_meta["config"], "stages": stages,
+                  "evaluation": original_meta["evaluation"]}
+    write_json(root / "replay.json", descriptor)
+    manifest = Path(config.manifest)
+    signature = signature_for_evaluation(config, dataset_hash(manifest))
+    training["meta"].update(config=configuration_settings(config), evaluation=signature)
+    write_json(root / "training.json", training)
+    backend = load_backend("toy", "cpu", torch.float32)
+    bank = AdapterBank(backend, METHODS[config.method], config.train_depth, config.half_life)
+    scores = evaluate(bank, config, manifest, eval_plan(config, original_meta["order"], 0), fold=False)
+    write_json(reference, {"meta": {"evaluation": signature}, "scores": {"0": scores}})
+
+    for depth in config.depths:
+        evaluate_depth(config, depth)
+    final = finalize(config)
+    assert final["meta"]["evaluation"] == signature
+    for stage in final["scores"].values():
+        assert stage.keys() == {"2", "3", "4"}
+        assert {row["C-STANCE"]["ids_sha256"] for row in stage.values()} == {scores["2"]["C-STANCE"]["ids_sha256"]}
+        assert stage["3"]["C-STANCE"]["count"] == 2
+    assert _read(archive / "training.json")["meta"] == original_meta
+
+    with pytest.raises(ValueError, match="Archived configuration"):
+        evaluate_depth(replace(config, rank=4), 3)
+    write_json(root / "replay.json", descriptor | {"evaluation": signature})
+    with pytest.raises(ValueError, match="archived evaluation protocol"):
+        evaluate_depth(config, 3)
+
+
 def test_two_depths_resume_partial_scores_and_finalize_full_and_panel(completed_training, monkeypatch):
     from looplora.deferred import evaluate_depth, finalize, main
 
