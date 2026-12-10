@@ -16,6 +16,10 @@ output=/data0/ziyi/looplora/trace-spectral-fisher-depths-seed11-repro
 python "$bundle/runner.py" prepare --output "$output"
 python "$bundle/runner.py" run --output "$output" --gpu-limit 4
 CUDA_VISIBLE_DEVICES='' python "$bundle/report.py" --root "$output"
+python "$bundle/depth1.py" run --root "$output" --gpu-limit 4
+CUDA_VISIBLE_DEVICES='' python "$bundle/four_depth_report.py" --root "$output"
 ~~~
 
 用 `runner.py status --output "$output"` 查看进度。同一源码和输出目录可续跑已提交的阶段和分片。
+
+一轮评测会校验两条新轨迹的完整训练记录和全部检查点，然后用同样本重放两组。可在两份新训练的 `training.json` 写完后单独启动。训练和评测调度器使用相同的物理 GPU 租约。一轮预检以及分片记录在输出目录的 `depth1/`。四深度汇总同时给出官方八任务成绩和五项准确率任务的单次生成 pass@1。 [指标定义](../../docs/studies/spectral-fisher-depths/method.md#一轮推理与-pass1)
