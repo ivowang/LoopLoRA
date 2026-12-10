@@ -23,3 +23,17 @@ CUDA_VISIBLE_DEVICES='' python "$bundle/four_depth_report.py" --root "$output"
 用 `runner.py status --output "$output"` 查看进度。同一源码和输出目录可续跑已提交的阶段和分片。
 
 一轮评测会校验两条新轨迹的完整训练记录和全部检查点，然后用同样本重放两组。可在两份新训练的 `training.json` 写完后单独启动。训练和评测调度器使用相同的物理 GPU 租约。一轮预检以及分片记录在输出目录的 `depth1/`。四深度汇总同时给出官方八任务成绩和五项准确率任务的单次生成 pass@1。 [指标定义](../../docs/studies/spectral-fisher-depths/method.md#一轮推理与-pass1)
+
+## 结果与归档
+
+正式运行保存在 `/data0/ziyi/looplora/trace-spectral-fisher-depths-seed11-20261210`。训练和深度 2 至 4 的评测用 `1b924ff`，一轮补测用 `405e93d`。归档记录了共同底座、四个深度的预检和 128 份评测分片。数据盘上的 32 个正式检查点和 3 个预检检查点已通过 SHA-256 核验。 [四深度结果与矩阵](../../docs/studies/spectral-fisher-depths/README.md) · [归档索引](artifacts.json) · [核验记录](review.md)
+
+从已归档的 JSON 在 CPU 上重建两个汇总和全部矩阵。
+
+~~~bash
+bundle=experiments/trace-spectral-fisher-depths-seed11
+archive_report=$(mktemp -d)
+CUDA_VISIBLE_DEVICES='' python "$bundle/report.py" --root "$bundle/reference" --output "$archive_report" &&
+CUDA_VISIBLE_DEVICES='' python "$bundle/four_depth_report.py" --root "$bundle/reference" --output "$archive_report" &&
+cmp "$bundle/report/four-depth-summary.json" "$archive_report/four-depth-summary.json"
+~~~

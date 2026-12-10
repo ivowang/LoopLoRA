@@ -18,7 +18,7 @@
 | 原谱分段 LoopLoRA 的 Transformers 评测 | 两顺序各八任务 | [两顺序汇总](studies/spectral-looplora/transformers-results.md) · [SD-LoRA 检查点诊断](studies/spectral-looplora/sd-lora-audit.md) |
 | 逐分量谱路由与整体增益，联合 Fisher | 两顺序各八任务 | [方法](studies/spectral-fisher-routing/method.md) · [结果与矩阵](studies/spectral-fisher-routing/README.md) |
 | 每轮秩 8 的硬谱分段 | 两顺序各八任务 | [方法](studies/spectral-rank32/method.md) · [结果与矩阵](studies/spectral-rank32/README.md) · [实验配方](../experiments/trace-spectral-rank32-seed11/README.md) |
-| 深度 2、3、4 的联合 Fisher，硬分段总秩 8 | 两顺序各八任务 | [方法](studies/spectral-fisher-depths/method.md) · [实验配方](../experiments/trace-spectral-fisher-depths-seed11/README.md) |
+| 深度 2、3、4 的联合 Fisher，硬分段总秩 8 | 两顺序各八任务 | [方法](studies/spectral-fisher-depths/method.md) · [四深度结果、pass@1 与矩阵](studies/spectral-fisher-depths/README.md) · [实验配方](../experiments/trace-spectral-fisher-depths-seed11/README.md) |
 | 逐轮残差 InfLoRA 与静态 InfLoRA，vLLM | 两顺序各八任务 | [方法](studies/residual-inflora/method.md) · [结果与矩阵](studies/residual-inflora/README.md) · [顺序差分解](studies/residual-inflora/order-sensitivity.md) |
 | 逐轮系数与历史读出响应的四组对照 | 两顺序各八任务 | [方法](studies/loop-response/method.md) · [实验协议](studies/loop-response/README.md) · [结果及机制诊断](studies/loop-response/results.md) |
 | 谱分段 InfLoRA 与静态 InfLoRA | 两顺序各八任务 | [方法](studies/spectral-inflora/method.md) · [结果](studies/spectral-inflora/README.md) · [循环共享约束分析](studies/spectral-inflora/loop-analysis.md) |

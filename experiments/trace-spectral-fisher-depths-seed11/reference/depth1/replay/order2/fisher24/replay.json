@@ -1,0 +1,115 @@
+{
+  "config": {
+    "activation_checkpointing": true,
+    "auxiliary_depth_weight": 0.2,
+    "cache_dir": "/root/.cache/looplora/hf/hub",
+    "calibration_batch": 4,
+    "calibration_cap": 128,
+    "continuation": "zero",
+    "deferred_evaluation": true,
+    "depths": [
+      2,
+      4
+    ],
+    "device": "cuda",
+    "dtype": "bfloat16",
+    "effective_batch": 16,
+    "epochs": 5,
+    "eval_backend": "vllm",
+    "eval_batch": 64,
+    "eval_cache_gib": 12.0,
+    "eval_cap": 0,
+    "eval_seed": 3417,
+    "eval_split": "test",
+    "frozen_reference": "/data0/ziyi/looplora/trace-spectral-vllm-seed11-20261208/frozen-reference.json",
+    "full_task_grid": true,
+    "half_life": 2.0,
+    "keep_stages": false,
+    "learning_rate": 0.0003,
+    "manifest": "/root/.cache/looplora/data/trace-seed11/manifest.json",
+    "max_length": 2048,
+    "max_new_tokens": 0,
+    "method": "looplora_spectral",
+    "micro_batch": 16,
+    "microbatch_tokens": 8192,
+    "model": "ouro",
+    "order": "order2",
+    "panel_all_stages": true,
+    "panel_cap": 256,
+    "primary_depths": [
+      4
+    ],
+    "probe_width": 8,
+    "rank": 8,
+    "run_dir": "/data0/ziyi/looplora/trace-spectral-vllm-seed11-20261208/train/order2/looplora",
+    "seed": 11,
+    "spectral_sigma_lr_scale": 5.0,
+    "strength": 0.1,
+    "survival": 0.5,
+    "toy_checkpoint": null,
+    "train_cap": 1000,
+    "train_depth": 4,
+    "vllm_gpu_memory_utilization": 0.85,
+    "vllm_max_num_batched_tokens": 8192,
+    "vllm_max_num_seqs": 128
+  },
+  "directory": "/data0/ziyi/looplora/trace-spectral-vllm-seed11-20261208/train/order2/looplora",
+  "evaluation": {
+    "depths": [
+      2,
+      4
+    ],
+    "dtype": "bfloat16",
+    "eval_batch": 64,
+    "eval_cache_gib": 12.0,
+    "eval_cap": 0,
+    "eval_seed": 3417,
+    "eval_split": "test",
+    "manifest_sha256": "dc7b6f9002898510a68ff990957d3cc79d914a3667448c23b205813102be0531",
+    "max_length": 2048,
+    "max_new_tokens": 0,
+    "model": "ouro",
+    "model_revision": [
+      "ByteDance/Ouro-1.4B",
+      "574fa66cb8bf5abdc979642d01cf2b79b16bfab1"
+    ],
+    "panel_cap": 256,
+    "primary_depths": [
+      4
+    ]
+  },
+  "stages": {
+    "1": {
+      "file": "stage-1.pt",
+      "sha256": "6654069c867a92a786190defe88b4b4f2fc22aba87df61ebe0e38e4217f3e7ad"
+    },
+    "2": {
+      "file": "stage-2.pt",
+      "sha256": "1df036ca1e3f9917aa6b1dae2bba21749d7c7a47f545fca12832404ccf525349"
+    },
+    "3": {
+      "file": "stage-3.pt",
+      "sha256": "4c7c51792268c47fae452add5ca067a3d59b200f63675ec431fa9394140be60e"
+    },
+    "4": {
+      "file": "stage-4.pt",
+      "sha256": "8e3b1efbb6b5c9a710500a686e51c20c7714cdd0940d51d69d5420219207b685"
+    },
+    "5": {
+      "file": "stage-5.pt",
+      "sha256": "ed2e41081fbdf31ab90ec7548082fe74bdec2f80cacf64e38090f0d58338418c"
+    },
+    "6": {
+      "file": "stage-6.pt",
+      "sha256": "419e301f6a6d7528c2db6b2e4154ff0e1e3aa8154c769a7a72f177636bc951b4"
+    },
+    "7": {
+      "file": "stage-7.pt",
+      "sha256": "50e8f47fee1c03386f3da43c57ebd0ade8c9d3ad4bf0008a5601624d91e43787"
+    },
+    "8": {
+      "file": "stage-8.pt",
+      "sha256": "cd717665f359ed67592a877fc56582219d64bb74f65c28172731a9bbb41be29c"
+    }
+  }
+}

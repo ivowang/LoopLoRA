@@ -1,0 +1,99 @@
+{
+  "archive_sha256": "68b889c196efecc656afbf7660511d985326ffb3bf121f896672cb4e466f8282",
+  "configs": {
+    "replay/order1/fisher24/config.json": "bef804288c98a9b8b97ac5e68310119e5107727638cf5983631ba1bc20fb54bf",
+    "replay/order2/fisher24/config.json": "7948dc77074235c722b93edbd932b46e338fd09a7dd4a3944c2d358c7cfa044e",
+    "train/order1/fisher234/config.json": "44880017cee1949a5b9cafd8818ec0274f65b7f3040d3d32eab2c1821ca48cde",
+    "train/order2/fisher234/config.json": "f1142137dcb79fafeb1482d8f77f4963376321a8e88631c1790ffbbff941ea0e"
+  },
+  "evaluator": {
+    "backend": "vllm",
+    "engine": {
+      "vllm_gpu_memory_utilization": 0.85,
+      "vllm_max_num_batched_tokens": 8192,
+      "vllm_max_num_seqs": 128
+    },
+    "hf_snapshot_implementation_sha256": "9f1556bdab691d6d4779717054607ddddb79e4e7c1928c011f1b356fd09b78ef",
+    "hf_snapshot_weights_sha256": "58872a72616c736595b8b7662079c5b12c5a162ec16eae94f21c348dfa9885af",
+    "packages": {
+      "flashinfer-python": {
+        "record_sha256": "2cdc9094f7b7b8afb775fb9e05b4f91eaa828ba33b86bd47a68adfb8abfddbc7",
+        "version": "0.6.6"
+      },
+      "huggingface-hub": {
+        "record_sha256": "448958c014eb3d2d51bcc5a0a5743027e72fda7a9b080b47aee8860c9d9e97db",
+        "version": "0.36.2"
+      },
+      "rouge": {
+        "record_sha256": "0cf61047e7256bd470cbab6a1e2ce64a726733dbaa2f65a03f78fa0caddeba39",
+        "version": "1.0.1"
+      },
+      "sacrebleu": {
+        "record_sha256": "be3d2efaca9d34ddc9a14c564d6862aa059bd39d2f498dd89bb2ba243a543e9b",
+        "version": "2.6.0"
+      },
+      "safetensors": {
+        "record_sha256": "29123dd842fc7b66c97699a355e00c8df589f90044cbc81d75f9b87e479cc25e",
+        "version": "0.7.0"
+      },
+      "tokenizers": {
+        "record_sha256": "82872ec6d65c5c69510d15570fdd5c72b48297711b79b58c519555eca41d8bb3",
+        "version": "0.22.2"
+      },
+      "torch": {
+        "record_sha256": "b44f16ddabc2e695474f6bf0e496af4996d1418c99ee44b0e7f95186c385d3e1",
+        "version": "2.10.0"
+      },
+      "transformers": {
+        "record_sha256": "ff836c13f7050ccdfb2e71889d33a689f74f8f607963bb076f3ad0430db8e262",
+        "version": "4.57.6"
+      },
+      "triton": {
+        "record_sha256": "f96c13e054d87ebdfda3979183acef8f5d2e91593b1bcba8b4ce40d6b4cadb20",
+        "version": "3.6.0"
+      },
+      "vllm": {
+        "record_sha256": "f2077305ce43fe9d1976fe0304a95f824f105b675e5abc45a0a5c182cb12dd72",
+        "version": "0.18.0"
+      }
+    },
+    "source_sha256": "406c2d65a5b853818ae95980b9da7606d54f99eec23c22d784d65225e4b5f205",
+    "torch_cuda": "12.8",
+    "torch_revision": "449b1768410104d3ed79d3bcfe4ba1d65c7f22c0",
+    "torch_version": "2.10.0+cu128",
+    "worker_environment": {
+      "VLLM_BATCH_INVARIANT": "0",
+      "VLLM_ENABLE_V1_MULTIPROCESSING": "0",
+      "VLLM_FLOAT32_MATMUL_PRECISION": "highest"
+    }
+  },
+  "files": {
+    "replay/order1/fisher24/replay.json": "1beea5645b131ffc56dbc2072d774a642b06cf23abeea19ffeebd25d0e17a602",
+    "replay/order1/fisher24/training.json": "4c4866d4e5b730c237c2a3b7ed223156eb6201572f4a5ed0e6b32d6a0e6b7f5a",
+    "replay/order2/fisher24/replay.json": "e4d44722a0ff0210ae5415c8214ec1b5a01178818400305df10a0ad758f60a95",
+    "replay/order2/fisher24/training.json": "06390884002b0d8fdb270368f0a43df7796a74c95945eedb06830e6d9a7da813"
+  },
+  "manifest_sha256": "dc7b6f9002898510a68ff990957d3cc79d914a3667448c23b205813102be0531",
+  "preflight_helpers_sha256": {
+    "trace-spectral-fisher-routing-seed11/preflight.py": "03ee2b267c1a4144d8e215b4cab528c56f8719a3e68acafe7d4a8362567adaf2",
+    "trace-spectral-rank32-seed11/preflight.py": "22c2b7318ecf8c63a037273cf0cd3e2ddddbf3ea8c9a05640043ffdc4297bb96"
+  },
+  "preflight_sha256": "18725468e9be33d66b46825a8a02083602687a985d9bac8fc9b95147a3b86cab",
+  "replay_sources": {
+    "order1": {
+      "results_sha256": "e77fe0d0ab84c2364fd3d908799c2d4bbb0edfab6481a6f39228df2b7bbe171c",
+      "training_sha256": "06128ac7a0cc909d5676935e28d7f59c4485c93cb794e6e8378e37dc997c9ce7"
+    },
+    "order2": {
+      "results_sha256": "96c6f0c34c5974a1c7af0b1ec9adc2b7135ad1da5348cd5d4789f5a69caf4416",
+      "training_sha256": "ccf9e73d00dbd3c8346c5da11c2dba3b6b06ac978f6b2f950f690c8a50354e93"
+    }
+  },
+  "runner_sha256": "f5011a5ef0429145e83bbbdcbf2d92b72ccc58b086c32af89b8fa2af29a72184",
+  "source_sha256": "406c2d65a5b853818ae95980b9da7606d54f99eec23c22d784d65225e4b5f205",
+  "templates": {
+    "order1": "03a0040497f234e43b02a83920905d3cd30c3286031aa3dd990a90d6e5fa9161",
+    "order2": "95feda9a21bf8f5ced8d7e811abb6b4bf751ae848d8cceaff14e50ed349fc0a1"
+  },
+  "version": 1
+}

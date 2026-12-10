@@ -1,0 +1,96 @@
+{
+  "archive_sha256": "68b889c196efecc656afbf7660511d985326ffb3bf121f896672cb4e466f8282",
+  "canary": {
+    "main_config_sha256": "44880017cee1949a5b9cafd8818ec0274f65b7f3040d3d32eab2c1821ca48cde",
+    "training_proof_sha256": "5f2c7b66ebee714555f691023f19a6761f026a51897f10217dfbbdca4680fb07"
+  },
+  "configs": {
+    "replay/order1/fisher24/config.json": "8da053873b5be898b10740702fa0dbcd63e40c2849274a0b21b2174c896b6a22",
+    "replay/order2/fisher24/config.json": "197117298c8164b270a2e4a74a26bdf553f0daa0e037cf5afd4ebc804d993532",
+    "train/order1/fisher234/config.json": "57edd4e78fb504293abf870b98365f454ebdc987bd0518a41d4f6644165096cf",
+    "train/order2/fisher234/config.json": "6c25e24011b68668bee6bc03f58c0229008b365a65ecf7fc008dc961a08209c9"
+  },
+  "depth1_runner_sha256": "bfd2514efab20118aaaacc257d5ba532010cb42607687699c67413747507dc1e",
+  "evaluator": {
+    "backend": "vllm",
+    "engine": {
+      "vllm_gpu_memory_utilization": 0.85,
+      "vllm_max_num_batched_tokens": 8192,
+      "vllm_max_num_seqs": 128
+    },
+    "hf_snapshot_implementation_sha256": "9f1556bdab691d6d4779717054607ddddb79e4e7c1928c011f1b356fd09b78ef",
+    "hf_snapshot_weights_sha256": "58872a72616c736595b8b7662079c5b12c5a162ec16eae94f21c348dfa9885af",
+    "packages": {
+      "flashinfer-python": {
+        "record_sha256": "2cdc9094f7b7b8afb775fb9e05b4f91eaa828ba33b86bd47a68adfb8abfddbc7",
+        "version": "0.6.6"
+      },
+      "huggingface-hub": {
+        "record_sha256": "448958c014eb3d2d51bcc5a0a5743027e72fda7a9b080b47aee8860c9d9e97db",
+        "version": "0.36.2"
+      },
+      "rouge": {
+        "record_sha256": "0cf61047e7256bd470cbab6a1e2ce64a726733dbaa2f65a03f78fa0caddeba39",
+        "version": "1.0.1"
+      },
+      "sacrebleu": {
+        "record_sha256": "be3d2efaca9d34ddc9a14c564d6862aa059bd39d2f498dd89bb2ba243a543e9b",
+        "version": "2.6.0"
+      },
+      "safetensors": {
+        "record_sha256": "29123dd842fc7b66c97699a355e00c8df589f90044cbc81d75f9b87e479cc25e",
+        "version": "0.7.0"
+      },
+      "tokenizers": {
+        "record_sha256": "82872ec6d65c5c69510d15570fdd5c72b48297711b79b58c519555eca41d8bb3",
+        "version": "0.22.2"
+      },
+      "torch": {
+        "record_sha256": "b44f16ddabc2e695474f6bf0e496af4996d1418c99ee44b0e7f95186c385d3e1",
+        "version": "2.10.0"
+      },
+      "transformers": {
+        "record_sha256": "ff836c13f7050ccdfb2e71889d33a689f74f8f607963bb076f3ad0430db8e262",
+        "version": "4.57.6"
+      },
+      "triton": {
+        "record_sha256": "f96c13e054d87ebdfda3979183acef8f5d2e91593b1bcba8b4ce40d6b4cadb20",
+        "version": "3.6.0"
+      },
+      "vllm": {
+        "record_sha256": "f2077305ce43fe9d1976fe0304a95f824f105b675e5abc45a0a5c182cb12dd72",
+        "version": "0.18.0"
+      }
+    },
+    "source_sha256": "406c2d65a5b853818ae95980b9da7606d54f99eec23c22d784d65225e4b5f205",
+    "torch_cuda": "12.8",
+    "torch_revision": "449b1768410104d3ed79d3bcfe4ba1d65c7f22c0",
+    "torch_version": "2.10.0+cu128",
+    "worker_environment": {
+      "VLLM_BATCH_INVARIANT": "0",
+      "VLLM_ENABLE_V1_MULTIPROCESSING": "0",
+      "VLLM_FLOAT32_MATMUL_PRECISION": "highest"
+    }
+  },
+  "files": {
+    "replay/order1/fisher24/replay.json": "1beea5645b131ffc56dbc2072d774a642b06cf23abeea19ffeebd25d0e17a602",
+    "replay/order1/fisher24/training.json": "bb043c60b2eee4e392c1263bcf0f3d6d3e1e83fbb3e5c3d28ac8d4d0ae04dcf8",
+    "replay/order2/fisher24/replay.json": "e4d44722a0ff0210ae5415c8214ec1b5a01178818400305df10a0ad758f60a95",
+    "replay/order2/fisher24/training.json": "22cd45eafe69e4ca9dc01b826de14b19dc4bfbb616df8705ceb183baded62b78",
+    "train/order1/fisher234/replay.json": "a64429419b39367cc992d5e37ae64d66d90c8fa9bea2a1f721831b45bdd54464",
+    "train/order1/fisher234/training.json": "20bdd8e5b428ced694385c0c93cc3122b06cd2f3ed73dc6db319937d7e743efd",
+    "train/order2/fisher234/replay.json": "7db0fb4be6c0248ed559d1e384c0bc9edbe098e7f59beaf6f5ab34d4c70336d2",
+    "train/order2/fisher234/training.json": "981edfc28bbb30c41e4f5122329f8a6469acad93eace2abf5743386d539d176f"
+  },
+  "four_depth_report_sha256": "66fbfa4ea6996c98ce274faf8dc1618045abb41f1dd4a3e4e23bf841b62fb986",
+  "main_preparation_sha256": "a9cdf7f6f8a07e32c4685bbb766160c182a1407546d2b48d8c0e1e279f119f61",
+  "manifest_sha256": "dc7b6f9002898510a68ff990957d3cc79d914a3667448c23b205813102be0531",
+  "source_sha256": "406c2d65a5b853818ae95980b9da7606d54f99eec23c22d784d65225e4b5f205",
+  "training_sources": {
+    "replay/order1/fisher24": "4c4866d4e5b730c237c2a3b7ed223156eb6201572f4a5ed0e6b32d6a0e6b7f5a",
+    "replay/order2/fisher24": "06390884002b0d8fdb270368f0a43df7796a74c95945eedb06830e6d9a7da813",
+    "train/order1/fisher234": "df6faf3a5fcb6cfa935e801fc2602ac477a8394f8c5f08f9504c6cceffb2d714",
+    "train/order2/fisher234": "df103d2ad5e61311945f9a7e4b16aa551bd0811de87319d1f4d2f8a38bebfc7b"
+  },
+  "version": 1
+}
