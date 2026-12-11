@@ -1,0 +1,106 @@
+{
+  "cache": "/root/.cache/looplora/hf/hub",
+  "configs": {
+    "train/order1/depth_gain_lora/config.json": "84a0640ec3388c0a02fee368ea1d2d93abd0e569f59ef11248b24548fb674562",
+    "train/order1/inflora/config.json": "b2c2e00b7f224f2ed6127ea4591461cf4cce6bfbbe8e0e611b31144532aef43b",
+    "train/order1/sd_lora/config.json": "8b5c527c26f4c2fddc5643ec17f3731a89210b75d9bccb4cf1afbaaf37211794",
+    "train/order1/shared_incremental_lora/config.json": "71f4e7378349d2344bac7c723e61ff7209b9d97f1d0c7a9f53d8c8e940c0be0d",
+    "train/order2/depth_gain_lora/config.json": "a25cbed2a489697a15e486cf6711adb36d8e6e801c8e2dc2d6ca4603c8bc222f",
+    "train/order2/inflora/config.json": "221d30b81d051804ea47720a20d8c05c88be654119eab64f83c3ccb0e0e99002",
+    "train/order2/sd_lora/config.json": "787b6305d84731bbdb31495f06616ccadd65fc8888a08eec3e6c8567122426a9",
+    "train/order2/shared_incremental_lora/config.json": "9ae2ad5986867f1f7f735e36b30ca2631eefb5cfa342d711c55a4e570dd7ad6a"
+  },
+  "evaluation": {
+    "depths": [
+      4
+    ],
+    "dtype": "bfloat16",
+    "eval_batch": 64,
+    "eval_cache_gib": 12.0,
+    "eval_cap": 0,
+    "eval_seed": 3417,
+    "eval_split": "test",
+    "manifest_sha256": "dc7b6f9002898510a68ff990957d3cc79d914a3667448c23b205813102be0531",
+    "max_length": 2048,
+    "max_new_tokens": 0,
+    "model": "ouro",
+    "model_revision": [
+      "ByteDance/Ouro-1.4B",
+      "574fa66cb8bf5abdc979642d01cf2b79b16bfab1"
+    ],
+    "panel_cap": 0,
+    "primary_depths": [
+      4
+    ]
+  },
+  "evaluator": {
+    "backend": "vllm",
+    "engine": {
+      "vllm_gpu_memory_utilization": 0.85,
+      "vllm_max_num_batched_tokens": 8192,
+      "vllm_max_num_seqs": 128
+    },
+    "hf_snapshot_implementation_sha256": "9f1556bdab691d6d4779717054607ddddb79e4e7c1928c011f1b356fd09b78ef",
+    "hf_snapshot_weights_sha256": "58872a72616c736595b8b7662079c5b12c5a162ec16eae94f21c348dfa9885af",
+    "packages": {
+      "flashinfer-python": {
+        "record_sha256": "2cdc9094f7b7b8afb775fb9e05b4f91eaa828ba33b86bd47a68adfb8abfddbc7",
+        "version": "0.6.6"
+      },
+      "huggingface-hub": {
+        "record_sha256": "448958c014eb3d2d51bcc5a0a5743027e72fda7a9b080b47aee8860c9d9e97db",
+        "version": "0.36.2"
+      },
+      "rouge": {
+        "record_sha256": "0cf61047e7256bd470cbab6a1e2ce64a726733dbaa2f65a03f78fa0caddeba39",
+        "version": "1.0.1"
+      },
+      "sacrebleu": {
+        "record_sha256": "be3d2efaca9d34ddc9a14c564d6862aa059bd39d2f498dd89bb2ba243a543e9b",
+        "version": "2.6.0"
+      },
+      "safetensors": {
+        "record_sha256": "29123dd842fc7b66c97699a355e00c8df589f90044cbc81d75f9b87e479cc25e",
+        "version": "0.7.0"
+      },
+      "tokenizers": {
+        "record_sha256": "82872ec6d65c5c69510d15570fdd5c72b48297711b79b58c519555eca41d8bb3",
+        "version": "0.22.2"
+      },
+      "torch": {
+        "record_sha256": "b44f16ddabc2e695474f6bf0e496af4996d1418c99ee44b0e7f95186c385d3e1",
+        "version": "2.10.0"
+      },
+      "transformers": {
+        "record_sha256": "ff836c13f7050ccdfb2e71889d33a689f74f8f607963bb076f3ad0430db8e262",
+        "version": "4.57.6"
+      },
+      "triton": {
+        "record_sha256": "f96c13e054d87ebdfda3979183acef8f5d2e91593b1bcba8b4ce40d6b4cadb20",
+        "version": "3.6.0"
+      },
+      "vllm": {
+        "record_sha256": "f2077305ce43fe9d1976fe0304a95f824f105b675e5abc45a0a5c182cb12dd72",
+        "version": "0.18.0"
+      }
+    },
+    "source_sha256": "c05b59332d610b238cc10f93f5efea6b710a9c721204a996ebe6b89b4fa75785",
+    "torch_cuda": "12.8",
+    "torch_revision": "449b1768410104d3ed79d3bcfe4ba1d65c7f22c0",
+    "torch_version": "2.10.0+cu128",
+    "worker_environment": {
+      "VLLM_BATCH_INVARIANT": "0",
+      "VLLM_ENABLE_V1_MULTIPROCESSING": "0",
+      "VLLM_FLOAT32_MATMUL_PRECISION": "highest"
+    }
+  },
+  "files": {},
+  "manifest": "/root/.cache/looplora/data/trace-seed11/manifest.json",
+  "manifest_sha256": "dc7b6f9002898510a68ff990957d3cc79d914a3667448c23b205813102be0531",
+  "preflight_sha256": "8458b1d4171a4e5e86e2f2d581b544882c2898b3269c58bc14f2381bd8568874",
+  "runner_sha256": "8d8d70ab14a437ee51b84f61874b6d9dcd200b522310141e805a6452be8bfad7",
+  "source_sha256": "c05b59332d610b238cc10f93f5efea6b710a9c721204a996ebe6b89b4fa75785",
+  "study_preflight_sha256": "3513719a73905c6e9afedba4cbe1f188d9deffeb0da3711c769c132c6a59da3f",
+  "study_runner_sha256": "b93ee86c2e2d4816a41e58ed3aef8245d13ecf90311176f805cf1672f99f30b3",
+  "version": 1
+}

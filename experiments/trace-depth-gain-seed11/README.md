@@ -37,3 +37,7 @@ python -m experiments.swanlab_tracking "$output"
 ```
 
 SwanLab 在 `loora` 项目下记录各阶段的损失、深度增益、任务成绩和进度。 [SwanLab](../../docs/guides/swanlab.md)
+
+## 结果与归档
+
+八条轨迹的配置、冻结参考、完整评分分片和原始日志保存在本目录。检查点在数据盘，索引逐个记录 SHA-256。 [结果与遗忘分析](../../docs/studies/depth-gain/results.md) · [完整主表](report/summary.md) · [顺序 1 矩阵](report/order-1.md) · [顺序 2 矩阵](report/order-2.md) · [归档索引](artifacts.json)
