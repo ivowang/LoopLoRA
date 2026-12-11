@@ -116,11 +116,25 @@ def verified_run(config, frozen, receipt):
         if checkpoint["done"] != stage or checkpoint["steps"] != {
                 str(index): result["steps"][str(index)] for index in range(1, stage + 1)}:
             raise ValueError(f"Checkpoint step metadata differs in {path}.")
-        history, gain = audit_factors(checkpoint["bank"], history, config.method, stage)
+        previous = history
+        history, gain = audit_factors(checkpoint["bank"], previous, config.method, stage)
+        step = result["steps"][str(stage)]
         if gain is not None:
-            if gain != result["steps"][str(stage)]["depth_gains"]:
+            if gain != step["depth_gains"]:
                 raise ValueError(f"Logged and committed gains differ in {path}.")
             gains[str(stage)] = gain
+        elif config.method == "sd_lora":
+            projection = next(iter(checkpoint["bank"].values()))
+            amplitudes = [branch["c"].item() for branch in projection["all"]["branches"]]
+            if amplitudes != step["sd_lora"]["amplitudes"]:
+                raise ValueError(f"Logged and committed SD-LoRA amplitudes differ in {path}.")
+        elif config.method == "inflora":
+            ranks = [branches[-1]["a"].shape[0] if len(branches) > len(previous.get(name, ())) else 0
+                     for name, branches in history.items()]
+            stats = step["inflora"]
+            if (min(ranks), max(ranks), ranks.count(0)) != (
+                    stats["min_rank"], stats["max_rank"], stats["zero_rank_projections"]):
+                raise ValueError(f"Logged and committed InfLoRA ranks differ in {path}.")
         meta = run.shard_metadata(stage, study.DEPTH, digest)
         scores = run.read_shard(stage, study.DEPTH, meta, complete=True)
         if any(not 0 <= point["score"] <= 1 for point in scores.values()):
