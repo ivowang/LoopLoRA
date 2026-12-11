@@ -9,3 +9,16 @@
 | 协议与报告 | 核对两顺序各四组的训练超参、完整测试集和阶段矩阵。锁定 Ouro 权重和实现摘要。校验评分范围、SD-LoRA 共享幅度、因子形状、阶段库存和冻结样本。 |
 
 正式训练前，每组在实际 Ouro 上执行两个短阶段，覆盖 8,192 padded token 的 MeetingBank 输入。预检核对 vLLM 阶段权重切换、目标 token 对数概率和回放误差。
+
+## 真实 Ouro 预检
+
+四组均完成 3 次训练更新。表中误差取四条提示共 12 个目标 token 上的最大绝对差，单位为 nats。训练显存为 PyTorch 的峰值已分配量。
+
+| 方法 | 长批 padded token | 训练峰值 GiB | Transformers 与 vLLM | vLLM 切换后重载 |
+| --- | ---: | ---: | ---: | ---: |
+| [四轮增益 LoopLoRA](preflight/depth_gain_lora.json) | 8,192 | 6.91 | 0.1945 | 0 |
+| [固定增益 LoRA](preflight/shared_incremental_lora.json) | 8,192 | 6.91 | 0.2286 | 0 |
+| [InfLoRA](preflight/inflora.json) | 8,192 | 7.52 | 0.1339 | 0 |
+| [SD-LoRA](preflight/sd_lora.json) | 8,192 | 6.90 | 0.2019 | 0 |
+
+四轮增益法的共享表在第一阶段从全 1 更新为约 `[0.9981, 0.9981, 0.9981, 1.0056]`，固定增益组各轮保持系数 1。本次验证覆盖两个连续训练阶段和单卡 vLLM 回放，正式评分使用八阶段检查点。
