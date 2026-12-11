@@ -8,6 +8,7 @@
 | TRACE 数据、任务顺序和评分 | [实验协议](studies/spectral-looplora/protocol.md) · [基线实现](studies/spectral-looplora/baselines.md) |
 | 在 vLLM 上复现主实验 | [准备、训练、重放与汇总](../experiments/trace-spectral-vllm-seed11/README.md) · [Ouro 后端](guides/ouro-vllm.md) |
 | 核对原始评测 | [Transformers 归档复现](guides/reproduce-spectral-looplora.md) |
+| 查看正在运行的实验指标 | [SwanLab 的 loora 项目与记录口径](guides/swanlab.md) |
 
 ## 研究记录
 

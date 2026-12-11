@@ -17,3 +17,5 @@ CUDA_VISIBLE_DEVICES='' python "$bundle/report.py" --root "$output"
 ~~~
 
 用 `runner.py status --output "$output"` 查看进度。使用相同源码和输出目录可以继续已有训练阶段和评测分片。
+
+从已准备的输出目录启动 SwanLab 追踪，可在 `loora` 下按顺序和方法查看四条轨迹。 [SwanLab 入口与记录口径](../../docs/guides/swanlab.md)
