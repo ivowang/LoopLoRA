@@ -1,13 +1,18 @@
 """Check Ouro checkpoint restoration and log probabilities at one inference depth."""
 
 import argparse
+from dataclasses import replace
 from functools import partial
 import gc
 from hashlib import sha256
 from importlib import import_module
 import json
 from math import isfinite
+import os
 from pathlib import Path
+import subprocess
+import sys
+from tempfile import TemporaryDirectory
 
 
 EXPERIMENTS = Path(__file__).resolve().parents[1]
@@ -33,9 +38,17 @@ TARGETS = ("q_proj", "v_proj")
 PROJECTIONS = {f"core.{index}.{target}" for index in range(LAYERS) for target in TARGETS}
 CAPACITY = {"fisher234": RANK // TRAIN_DEPTH * int(STAGES["last"]), "inflora": 0}
 
-# Preserve the four-depth preflight limits. BF16 kernel differences accumulate
-# across Ouro loops, while repeated vLLM restores should agree more closely.
+# Keep the original BF16 comparison and use a stricter FP32 comparison when
+# differences between kernels accumulate past that limit across Ouro loops.
 HF_ERROR_LIMIT = .5
+FP32_ERROR_LIMIT = .05
+FP32_REFERENCE = {"dtype": "float32", "triton_float32_precision": "ieee", "tf32": False}
+FP32_ENV = {
+    "TRITON_F32_DEFAULT": FP32_REFERENCE["triton_float32_precision"],
+    "TORCH_ALLOW_TF32_CUBLAS_OVERRIDE": "0",
+    "NVIDIA_TF32_OVERRIDE": "0",
+}
+STATIC_PROJECTION_AUDIT = "exact_fold_bits"
 RELOAD_ERROR_LIMIT = .05
 MIN_READOUT_CHANGE = .005
 
@@ -83,22 +96,11 @@ def in_range(value, lower, upper):
     return type(value) in (int, float) and isfinite(value) and lower <= value <= upper
 
 
-def validate_proof(proof, method, depth, identity):
-    """Verify a receipt using the authenticated source metadata, without Torch."""
-    if type(depth) is not int or depth not in DEPTHS or method not in METHODS:
-        raise ValueError("Invalid preflight method or inference depth.")
-    _, provenance = archived_source(method, identity["manifest_sha256"])
-    expected = identity | provenance | {
-        "method": method, "depth": depth, "rank": RANK, "status": "passed",
-        "rank_capacity_per_projection": CAPACITY[method], "vllm_loop_count": depth,
-        "transformers_reference_sdpa_kernel": "MATH", "prompt_count": 4, "target_count": 12,
-    }
-    if any(type(proof.get(key)) is not type(value) or proof[key] != value for key, value in expected.items()):
-        raise ValueError(f"Invalid {method} preflight identity or coverage at depth {depth}.")
+def validate_readouts(proof, method, depth, hf_error_limit):
     states = {*STAGES, RELOADED} | ({ABLATED} if method == "fisher234" else set())
     errors = proof.get("hf_max_logprob_errors")
     if (not isinstance(errors, dict) or errors.keys() != states
-            or any(not in_range(value, 0., HF_ERROR_LIMIT) for value in errors.values())
+            or any(not in_range(value, 0., hf_error_limit) for value in errors.values())
             or not in_range(proof.get("reload_max_logprob_error"), 0., RELOAD_ERROR_LIMIT)
             or not in_range(proof.get("different_stage_max_logprob_change"), MIN_READOUT_CHANGE, float("inf"))):
         raise ValueError(f"Unexpected {method} log-probability readout at depth {depth}.")
@@ -113,6 +115,42 @@ def validate_proof(proof, method, depth, identity):
         if (not isinstance(counts, dict) or counts.keys() != states
                 or any(type(value) is not int or value != len(PROJECTIONS) for value in counts.values())):
             raise ValueError(f"Expected shared static updates in all Q/V projections at depth {depth}.")
+
+
+def validate_proof(proof, method, depth, identity):
+    """Verify a receipt using the authenticated source metadata, without Torch."""
+    if type(depth) is not int or depth not in DEPTHS or method not in METHODS:
+        raise ValueError("Invalid preflight method or inference depth.")
+    _, provenance = archived_source(method, identity["manifest_sha256"])
+    expected = identity | provenance | {
+        "method": method, "depth": depth, "rank": RANK,
+        "rank_capacity_per_projection": CAPACITY[method], "vllm_loop_count": depth,
+        "transformers_reference_sdpa_kernel": "MATH", "prompt_count": 4, "target_count": 12,
+    }
+    if proof.get("status") != "passed" or any(
+        type(proof.get(key)) is not type(value) or proof[key] != value for key, value in expected.items()
+    ):
+        raise ValueError(f"Invalid {method} preflight identity or coverage at depth {depth}.")
+    limit = HF_ERROR_LIMIT if "float32_reference" not in proof else float("inf")
+    validate_readouts(proof, method, depth, limit)
+    if "float32_reference" in proof:
+        reference = proof["float32_reference"]
+        if not isinstance(reference, dict) or any(
+            type(reference.get(key)) is not type(value) or reference[key] != value
+            for key, value in (expected | FP32_REFERENCE).items()
+        ):
+            raise ValueError(f"Invalid {method} FP32 reference identity or coverage at depth {depth}.")
+        tokens_digest = proof.get("prompt_tokens_sha256")
+        if (not isinstance(tokens_digest, str) or len(tokens_digest) != 64
+                or any(symbol not in "0123456789abcdef" for symbol in tokens_digest)
+                or reference.get("prompt_tokens_sha256") != tokens_digest):
+            raise ValueError("BF16 and FP32 preflights must use identical prompt and target tokens.")
+        if method == "inflora" and any(
+            receipt.get("shared_projection_tensor_audit") != STATIC_PROJECTION_AUDIT
+            for receipt in (proof, reference)
+        ):
+            raise ValueError(f"Both InfLoRA readouts require exact shared weight restoration at depth {depth}.")
+        validate_readouts(reference, method, depth, FP32_ERROR_LIMIT)
 
 
 def validate_recipe(config, source, method):
@@ -175,7 +213,7 @@ def without_trained_bands(bank):
     return {name: {"all": layer["all"] | {"branches": [], "history": []}} for name, layer in bank.items()}
 
 
-def shared_projection_changes(layers, weights):
+def check_shared_projections(layers, weights, bank):
     import torch
     from safetensors import safe_open
 
@@ -186,11 +224,19 @@ def shared_projection_changes(layers, weights):
             q, _, v = attention.qkv_proj.weight.split((attention.q_size, attention.kv_size, attention.kv_size))
             for target, restored in zip(TARGETS, (q, v), strict=True):
                 base = original.get_tensor(f"model.layers.{index}.self_attn.{target}.weight").to(restored)
+                # Reconstruct the original static InfLoRA fold independently of the worker restore.
+                name = f"core.{index}.{target}"
+                delta = torch.zeros_like(base, dtype=torch.float32)
+                for input_factor, output_factor in bank[name]["updates"]:
+                    delta.addmm_(output_factor.to(delta), input_factor.to(delta))
+                expected = (delta + base).to(restored.dtype)
+                if not torch.equal(expected.view(torch.uint8), restored.view(torch.uint8)):
+                    raise ValueError(f"The vLLM InfLoRA weight at {name} differs from its checkpoint fold.")
                 count += int(not torch.equal(base, restored))
     return count
 
 
-def audit_worker(model, *, depth, method, ablated, weights):
+def audit_worker(model, *, depth, method, ablated, weights, bank):
     import torch
 
     loop_count, layers = model.model.total_ut_steps, model.model.layers
@@ -213,7 +259,7 @@ def audit_worker(model, *, depth, method, ablated, weights):
         nonzero.extend(torch.count_nonzero(value, dim=(1, 2)) for value in buffers.values())
 
     if not capacity:
-        changes = shared_projection_changes(layers, weights)
+        changes = check_shared_projections(layers, weights, bank)
         if changes != len(PROJECTIONS):
             raise ValueError(f"Expected all shared InfLoRA Q/V projections to change at depth {depth}, got {changes}.")
         return {"vllm_loop_count": loop_count, "shared_projection_change_count": changes}
@@ -239,9 +285,10 @@ def worker_readouts(config, method, depth, states, prompts):
     names = ["last", "first"] + ([ABLATED] if method == "fisher234" else []) + [RELOADED]
     readouts, audits = {}, {}
     for name in names:
-        backend.restore(states["last" if name == RELOADED else name])
+        bank = states["last" if name == RELOADED else name]
+        backend.restore(bank)
         audits[name], = backend.engine.apply_model(partial(
-            audit_worker, depth=depth, method=method, ablated=name == ABLATED, weights=backend.weights,
+            audit_worker, depth=depth, method=method, ablated=name == ABLATED, weights=backend.weights, bank=bank,
         ))
         outputs = backend.engine.generate(requests, sampling, use_tqdm=False)
         probabilities = []
@@ -272,6 +319,7 @@ def compare_readouts(config, method, depth, states):
         "transformers_reference_sdpa_kernel": "MATH", "rank_capacity_per_projection": CAPACITY[method],
         "vllm_loop_count": audits["last"]["vllm_loop_count"],
         "prompt_count": len(prompts), "target_count": sum(len(targets) for _, targets in prompts),
+        "prompt_tokens_sha256": sha256(json.dumps(prompts, separators=(",", ":")).encode()).hexdigest(),
         "hf_max_logprob_errors": {name: max_error(values, expected["last" if name == RELOADED else name])
                                   for name, values in actual.items()},
         "reload_max_logprob_error": max_error(actual["last"], actual[RELOADED]),
@@ -283,9 +331,29 @@ def compare_readouts(config, method, depth, states):
             "band_ablation_max_logprob_change": max_error(actual["last"], actual[ABLATED]),
             "hf_band_ablation_max_logprob_change": max_error(expected["last"], expected[ABLATED]),
         }
-    return metrics | {"shared_projection_change_counts": {
-        name: audit["shared_projection_change_count"] for name, audit in audits.items()
-    }}
+    return metrics | {
+        "shared_projection_tensor_audit": STATIC_PROJECTION_AUDIT,
+        "shared_projection_change_counts": {
+            name: audit["shared_projection_change_count"] for name, audit in audits.items()
+        },
+    }
+
+
+def measure_in_worker(args, dtype):
+    # Ending each worker releases the engine, CUDA context and KV cache before
+    # the next precision needs the same GPU.
+    env = os.environ.copy()
+    if dtype == FP32_REFERENCE["dtype"]:
+        env.update(FP32_ENV)
+    with TemporaryDirectory(prefix="looplora-preflight-") as directory:
+        output = Path(directory) / "readouts.json"
+        subprocess.run(
+            [sys.executable, str(Path(__file__).resolve()), "--config", str(args.config),
+             "--method", args.method, "--depth", str(args.depth), "--output", str(output),
+             "--readout-worker", dtype],
+            env=env, check=True,
+        )
+        return json.loads(output.read_text(encoding="utf-8"))
 
 
 def main():
@@ -294,6 +362,7 @@ def main():
     parser.add_argument("--method", required=True, choices=METHODS)
     parser.add_argument("--depth", required=True, type=int, choices=DEPTHS)
     parser.add_argument("--output", required=True, type=Path)
+    parser.add_argument("--readout-worker", choices=("bfloat16", "float32"), help=argparse.SUPPRESS)
     args = parser.parse_args()
 
     from looplora.backends import ouro_snapshot
@@ -308,19 +377,35 @@ def main():
     recipe, provenance = archived_source(args.method, identity["manifest_sha256"])
     source = Config(**recipe)
     validate_recipe(config, source, args.method)
-    require_digest(ouro_snapshot(config.cache_dir) / "model.safetensors", MODEL_WEIGHTS_SHA256)
-    if _snapshot_implementation(config) != MODEL_IMPLEMENTATION_SHA256:
-        raise ValueError("Ouro snapshot implementation differs from the archived implementation.")
-    states = load_stages(source, provenance, identity["manifest_sha256"])
-    audit_bank(states, args.method)
-    metrics = compare_readouts(config, args.method, args.depth, states)
-    result = identity | provenance | metrics | {
-        "method": args.method, "depth": args.depth, "rank": config.rank, "status": "passed",
-    }
+    if args.readout_worker:
+        require_digest(ouro_snapshot(config.cache_dir) / "model.safetensors", MODEL_WEIGHTS_SHA256)
+        if _snapshot_implementation(config) != MODEL_IMPLEMENTATION_SHA256:
+            raise ValueError("Ouro snapshot implementation differs from the archived implementation.")
+        states = load_stages(source, provenance, identity["manifest_sha256"])
+        audit_bank(states, args.method)
+        metadata = identity | provenance | {"method": args.method, "depth": args.depth, "rank": config.rank}
+        if args.readout_worker == FP32_REFERENCE["dtype"]:
+            import torch
+
+            if any(os.environ.get(key) != value for key, value in FP32_ENV.items()):
+                raise RuntimeError("The FP32 preflight requires IEEE dot products with TF32 disabled.")
+            torch.set_float32_matmul_precision("highest")
+            torch.backends.cuda.matmul.allow_tf32 = False
+            torch.backends.cudnn.allow_tf32 = False
+            config = replace(config, dtype=FP32_REFERENCE["dtype"])
+            metadata |= FP32_REFERENCE
+        metrics = compare_readouts(config, args.method, args.depth, states)
+        write_if_unset(args.output, metadata | metrics)
+        return
+
+    result = measure_in_worker(args, config.dtype) | {"status": "passed"}
     try:
+        if max(result["hf_max_logprob_errors"].values()) > HF_ERROR_LIMIT:
+            validate_readouts(result, args.method, args.depth, float("inf"))
+            result["float32_reference"] = measure_in_worker(args, FP32_REFERENCE["dtype"])
         validate_proof(result, args.method, args.depth, identity)
     except ValueError as error:
-        raise ValueError(f"{error} Observed metrics {metrics}.") from error
+        raise ValueError(f"{error} Observed metrics {result}.") from error
     args.output.parent.mkdir(parents=True, exist_ok=True)
     write_if_unset(args.output, result)
     event("trace_eight_depths_preflight", **result)

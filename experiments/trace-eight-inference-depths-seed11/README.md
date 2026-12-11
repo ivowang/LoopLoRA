@@ -16,6 +16,6 @@ python "$bundle/runner.py" run --output "$output" --gpu-limit 4 --gpus 0 1 2 3
 CUDA_VISIBLE_DEVICES='' python "$bundle/report.py" --root "$output"
 ~~~
 
-用 `runner.py status --output "$output"` 查看进度。使用相同源码和输出目录可以继续已有训练阶段和评测分片。
+用 `runner.py status --output "$output"` 查看进度。使用相同源码和输出目录可以继续已有训练阶段和评测分片。预检同时保存 BF16 跨后端误差，以及超出 0.5 nats 时的 IEEE FP32 复核结果。预检源码的 SHA-256 记录在准备回执中，更新预检后使用新输出目录执行 `prepare`。 [预检口径](../../docs/studies/eight-inference-depths/method.md#推理预检)
 
 从已准备的输出目录启动 SwanLab 追踪，可在 `loora` 下按顺序和方法查看四条轨迹。 [SwanLab 入口与记录口径](../../docs/guides/swanlab.md)
