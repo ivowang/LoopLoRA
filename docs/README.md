@@ -21,7 +21,7 @@
 | 每轮秩 8 的硬谱分段 | 两顺序各八任务 | [方法](studies/spectral-rank32/method.md) · [结果与矩阵](studies/spectral-rank32/README.md) · [实验配方](../experiments/trace-spectral-rank32-seed11/README.md) |
 | 深度 2、3、4 的联合 Fisher，硬分段总秩 8 | 两顺序各八任务 | [方法](studies/spectral-fisher-depths/method.md) · [四深度结果、pass@1 与矩阵](studies/spectral-fisher-depths/README.md) · [实验配方](../experiments/trace-spectral-fisher-depths-seed11/README.md) |
 | 四读出联合 Fisher 与静态 InfLoRA，硬分段总秩 8 | 两顺序各八任务 | [可视化分析](studies/spectral-fisher-all-depths/visual-analysis.md) · [方法与对照](studies/spectral-fisher-all-depths/method.md) · [四深度结果、pass@1 与矩阵](studies/spectral-fisher-all-depths/README.md) · [实验配方](../experiments/trace-spectral-fisher-all-depths-seed11/README.md) |
-| Fisher(2,3,4) 与原始静态 InfLoRA，八深度推理 | 两顺序各八任务，均重新训练 | [训练与额外循环设置](studies/eight-inference-depths/method.md) · [实验配方与核验](../experiments/trace-eight-inference-depths-seed11/README.md) |
+| Fisher(2,3,4) 与原始静态 InfLoRA，八深度推理 | 两顺序各八任务，均重新训练 | [训练与额外循环设置](studies/eight-inference-depths/method.md) · [深度 8 结果和阶段矩阵](studies/eight-inference-depths/depth-8.md) · [实验配方与核验](../experiments/trace-eight-inference-depths-seed11/README.md) |
 | 逐轮残差 InfLoRA 与静态 InfLoRA，vLLM | 两顺序各八任务 | [方法](studies/residual-inflora/method.md) · [结果与矩阵](studies/residual-inflora/README.md) · [顺序差分解](studies/residual-inflora/order-sensitivity.md) |
 | 逐轮系数与历史读出响应的四组对照 | 两顺序各八任务 | [方法](studies/loop-response/method.md) · [实验协议](studies/loop-response/README.md) · [结果及机制诊断](studies/loop-response/results.md) |
 | 谱分段 InfLoRA 与静态 InfLoRA | 两顺序各八任务 | [方法](studies/spectral-inflora/method.md) · [结果](studies/spectral-inflora/README.md) · [循环共享约束分析](studies/spectral-inflora/loop-analysis.md) |

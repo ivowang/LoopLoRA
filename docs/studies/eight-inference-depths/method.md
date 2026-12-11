@@ -16,4 +16,4 @@ Ours 保留四段降序谱分量，每段名义秩 2。阶段结束后以深度 
 
 两个方法都用归档的阶段 1 和阶段 8 检查点核对八个推理深度。预检固定四条标定提示和 12 个目标 token 对照 Transformers math SDPA 与 vLLM 的 log 概率，并测试重载阶段 8 后的输出。硬分段路径核对实际循环数，并检查循环 5–8 的谱校正为零。静态 InfLoRA 路径逐张量核对工作进程里的 48 个 Q/V 权重与检查点重建结果。
 
-BF16 跨后端最大误差超过 0.5 nats 时，等 BF16 进程退出并释放显存，再用独立进程复核 FP32。用 token 的 SHA-256 核对两次复核的提示与目标。FP32 复核关闭 TF32，并使用 IEEE FP32 的 Triton 点积，要求最大跨后端误差小于等于 0.05 nats。回执保留两种精度的误差、重载结果和权重检查。静态 InfLoRA 在深度 8 的诊断中，最大误差从 BF16 的约 1.01 nats 降至 IEEE FP32 的约 0.00015 nats。正式结果使用 BF16 vLLM 生成。 [预检实现](../../../experiments/trace-eight-inference-depths-seed11/preflight.py)
+BF16 跨后端最大误差超过 0.5 nats 时，等 BF16 进程退出并释放显存，再用独立进程复核 FP32。用 token 的 SHA-256 核对两次复核的提示与目标。FP32 复核关闭 TF32，并使用 IEEE FP32 的 Triton 点积，要求最大跨后端误差小于等于 0.05 nats。回执保留两种精度的误差、重载结果和权重检查。静态 InfLoRA 在深度 8 的正式预检中，最大误差从 BF16 的约 1.04 nats 降至 IEEE FP32 的约 0.000036 nats。正式结果使用 BF16 vLLM 生成。 [预检实现](../../../experiments/trace-eight-inference-depths-seed11/preflight.py)
