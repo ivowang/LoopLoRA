@@ -95,11 +95,13 @@ class Config:
     response_radius: float = 3.5
     response_coefficient_lr: float = .005
     response_sketch_width: int = 16
+    depth_gain_lr: float = 0.
 
     def validate(self):
         if self.method not in METHODS:
             raise ValueError(f"Unknown method: {self.method}")
-        if self.method in {"lora", "o_lora", "inflora", "inflora_residual"} and self.rank < 1:
+        if self.method in {"lora", "o_lora", "inflora", "inflora_residual",
+                           "depth_gain_lora", "shared_incremental_lora"} and self.rank < 1:
             raise ValueError("Adapter rank must be positive.")
         if self.method == "o_lora" and (not math.isfinite(self.strength) or self.strength < 0):
             raise ValueError("O-LoRA orthogonality strength must be finite and nonnegative.")
@@ -122,6 +124,11 @@ class Config:
         if self.auxiliary_depth_weight and self.train_depth <= 2 and self.method != "frozen":
             raise ValueError("Auxiliary depth-2 loss requires a deeper terminal readout.")
         method = METHODS[self.method]
+        if (not math.isfinite(self.depth_gain_lr) or self.depth_gain_lr < 0
+                or bool(self.depth_gain_lr) != method.depth_gain):
+            raise ValueError("Set a positive depth gain learning rate only for the learned increment.")
+        if method.adapter == "incremental_lora" and max(self.depths) > self.train_depth:
+            raise ValueError("Incremental LoRA evaluates within its trained loop depths.")
         spectral = method.adapter == "spectral"
         profile = method.spectral_routing != "fixed"
         if method.regularizer == "spectral_joint":
@@ -199,6 +206,8 @@ def configuration_recipe(config):
         del payload["spectral_gamma"]
     if config.spectral_route_lr == 0.:
         del payload["spectral_route_lr"]
+    if not config.depth_gain_lr:
+        del payload["depth_gain_lr"]
     if config.method != "inflora_residual":
         for key in ("residual_rank", "residual_warmup", "residual_learning_rate"):
             del payload[key]
@@ -632,6 +641,7 @@ def run_locked(config: Config, rundir: Path):
                                   spectral_gamma=config.spectral_gamma, spectral_route_lr=config.spectral_route_lr,
                                   response_budget=config.response_budget, response_radius=config.response_radius,
                                   response_coefficient_lr=config.response_coefficient_lr,
+                                  depth_gain_lr=config.depth_gain_lr,
                                   **residual_options)
             bank.finish_task(spectral_gamma=config.spectral_gamma)
             details["task"] = task

@@ -13,7 +13,7 @@ from looplora.adapters import AdaptedLinear, Basis
 from looplora.inflora import activation_covariances, input_basis, update_subspace
 from looplora.inflora_layer import InfLoRALinear
 from looplora.inflora_residual import ResidualInfLoRALinear, residual_directions
-from looplora.lora import LoRAAdapter
+from looplora.lora import IncrementalLoRAAdapter, LoRAAdapter
 from looplora.loop_response import ResponseAdapter, ResponseHistory
 from looplora.o_lora import OLoRAAdapter
 from looplora.sd_lora import SDLoRAAdapter
@@ -30,6 +30,7 @@ class Method:
     uses_inflora: bool = False
     spectral_routing: str = "fixed"
     response_tied: bool = False
+    depth_gain: bool = False
 
 
 METHODS = {
@@ -48,6 +49,10 @@ METHODS = {
     "spectral_inflora_learned": Method("independent", "spectral", uses_inflora=True, spectral_routing="learned",
                                        recipe="learned per-component depth profiles in the fixed InfLoRA input subspace"),
     "lora": Method("static", "lora", recipe="fixed-rank sequential LoRA with alpha=rank and dropout=0"),
+    "depth_gain_lora": Method("independent", "incremental_lora", depth_gain=True,
+                              recipe="frozen prior LoRAs with learned task-level loop gains"),
+    "shared_incremental_lora": Method("independent", "incremental_lora",
+                                      recipe="frozen prior LoRAs with unit loop gains"),
     "sd_lora": Method("static", "sd_lora", recipe="paper-form Frobenius-normalized directions"),
     "o_lora": Method("static", "o_lora", "input_l1",
                     recipe="released input-factor L1, lambda2=0, alpha=32, dropout=0.1"),
@@ -148,6 +153,7 @@ def make_adapter(original, method, basis, current_step, slices=()):
         return ResidualInfLoRALinear(original, basis.train_depth, current_step)
     projections = {"spectral": partial(SpectralAdapter, routing=method.spectral_routing),
                    "loop_response": partial(ResponseAdapter, tied=method.response_tied),
+                   "incremental_lora": partial(IncrementalLoRAAdapter, learn_gain=method.depth_gain),
                    "lora": LoRAAdapter, "o_lora": OLoRAAdapter,
                    "sd_lora": SDLoRAAdapter, "frozen": SDLoRAAdapter}
     return AdaptedLinear(original, basis, current_step, slices, part_type=projections[method.adapter])
@@ -209,6 +215,10 @@ class AdapterBank:
             amplitude = nn.Parameter(parts[0].history.new_zeros(1, dtype=torch.float32))
             for part in parts:
                 part.start_task(rank, amplitude=amplitude)
+        elif self.method.depth_gain:
+            logits = nn.Parameter(self.parts()[0]._anchor.new_zeros(self.basis.train_depth))
+            for layer in self.layers.values():
+                layer.start_task(rank, depth_logits=logits)
         else:
             for layer in self.layers.values():
                 layer.start_task(rank)
@@ -265,6 +275,12 @@ class AdapterBank:
                     if not torch.equal(reference.c, branch.c):
                         raise ValueError("SD-LoRA checkpoint contains inconsistent shared amplitudes.")
                     branch.c = reference.c
+        elif self.method.depth_gain:
+            first, *others = self.parts()
+            for part in others:
+                for reference, branch in zip(first.branches, part.branches, strict=True):
+                    if not torch.equal(reference.gains, branch.gains):
+                        raise ValueError("Checkpoint contains inconsistent shared depth gains.")
 
 
 def _autocast(bank, device):
@@ -346,7 +362,7 @@ def train_stage(bank, examples, *, device, depth, seed, micro_batch, effective_b
                 sd_amplitude_lr=0., spectral_gamma=1., spectral_route_lr=0.,
                 residual_calibration=None, residual_calibration_batch=1, residual_rank=2,
                 residual_warmup=.20, residual_learning_rate=0.,
-                response_budget=.02, response_radius=3.5, response_coefficient_lr=.005):
+                response_budget=.02, response_radius=3.5, response_coefficient_lr=.005, depth_gain_lr=0.):
     if not examples:
         raise ValueError("No viable training examples in this stage.")
     if micro_batch < 1 or effective_batch < micro_batch or epochs < 1:
@@ -397,6 +413,9 @@ def train_stage(bank, examples, *, device, depth, seed, micro_batch, effective_b
     elif bank.method.adapter == "sd_lora":
         amplitudes = [branch.c for branch in bank.parts()[0].branches if branch.c.requires_grad]
         amplitude_lr = sd_amplitude_lr or learning_rate
+    elif bank.method.depth_gain:
+        amplitudes = [bank.parts()[0].depth_logits]
+        amplitude_lr = depth_gain_lr
     elif bank.method.adapter == "inflora_residual":
         total = epochs * math.ceil(len(examples) / effective_batch)
         warmup = max(1, min(total - 1, round(total * residual_warmup)))
@@ -537,6 +556,8 @@ def train_stage(bank, examples, *, device, depth, seed, micro_batch, effective_b
     if bank.method.adapter == "sd_lora":
         result["sd_lora"] = {"amplitude_learning_rate": amplitude_lr,
                              "amplitudes": [float(branch.c.detach()) for branch in bank.parts()[0].branches]}
+    if bank.method.adapter == "incremental_lora":
+        result["depth_gains"] = bank.parts()[0].active_gains().detach().tolist()
     if auxiliary_depth_weight:
         result["auxiliary_loss"] = sum_auxiliary / tokens
     return result

@@ -22,7 +22,8 @@ TRAIN_FIELDS = ("stage", "epoch", "update", "loss", "batch_loss", "auxiliary_los
 STAGE_FIELDS = ("loss", "auxiliary_loss", "mean_weighted_regularizer", "clip_fraction", "updates",
                 "tokens", "padded_tokens", "seconds", "trainable_parameters", "peak_bytes")
 CONFIG_FIELDS = ("model", "method", "order", "seed", "rank", "train_depth", "depths", "epochs",
-                 "learning_rate", "train_cap", "max_length", "effective_batch", "microbatch_tokens",
+                 "learning_rate", "depth_gain_lr", "sd_amplitude_lr", "train_cap", "max_length",
+                 "effective_batch", "microbatch_tokens",
                  "auxiliary_depth_weight", "strength", "spectral_gamma", "spectral_fisher_depths",
                  "spectral_history_rank", "probe_width", "calibration_cap", "continuation",
                  "eval_backend", "eval_split", "eval_cap", "primary_depths", "panel_cap")
@@ -81,6 +82,9 @@ def stage_points(steps):
         values.update(scalars("inflora", row.get("inflora", {}),
                               ("min_rank", "max_rank", "threshold", "initialize_tokens", "memory_tokens",
                                "min_available_rank", "max_available_rank")))
+        for depth, gain in enumerate(row.get("depth_gains", ()), start=1):
+            if type(gain) in (int, float) and isfinite(gain):
+                values[f"depth_gain/loop_{depth}"] = gain
         yield Point("stage", int(stage), values)
 
 
@@ -160,7 +164,7 @@ def collect(root, directory, tasks, depths):
     status = {
         "preflights_completed": sum(read_json(p).get("status") == "passed"
                                     for p in (root / "preflight").glob("*.json")),
-        "frozen_depths_completed": sum(p.is_file() for p in root.glob("frozen-depth-*.json")),
+        "frozen_depths_completed": max(len(frozen), sum(p.is_file() for p in root.glob("frozen-depth-*.json"))),
         "training_started": int((directory / "started.json").is_file()),
         "training_stages_completed": progress.get("done", 0),
         "evaluation_shards_completed": complete,

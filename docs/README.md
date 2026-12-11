@@ -4,6 +4,7 @@
 
 | 想查什么 | 入口 |
 | --- | --- |
+| 四轮增益 LoopLoRA | [方法与四组对照](studies/depth-gain/method.md) · [TRACE 四轮实验](../experiments/trace-depth-gain-seed11/README.md) |
 | 谱分段 LoopLoRA 与主实验 | [论文方法](../paper.md#3-方法) · [五方法结果](studies/spectral-looplora/README.md) · [顺序 1 矩阵](studies/spectral-looplora/vllm-order-1.md) · [顺序 2 矩阵](studies/spectral-looplora/vllm-order-2.md) |
 | TRACE 数据、任务顺序和评分 | [实验协议](studies/spectral-looplora/protocol.md) · [基线实现](studies/spectral-looplora/baselines.md) |
 | 在 vLLM 上复现主实验 | [准备、训练、重放与汇总](../experiments/trace-spectral-vllm-seed11/README.md) · [Ouro 后端](guides/ouro-vllm.md) |

@@ -28,7 +28,7 @@ VLLM_WORKER_ENV = {
 def loop_correction_rank(config, tasks):
     method = METHODS[config.method]
     rank = {"inflora_residual": config.residual_rank, "spectral": config.rank,
-            "loop_response": config.rank}.get(method.adapter, 0)
+            "loop_response": config.rank, "incremental_lora": config.rank}.get(method.adapter, 0)
     if method.adapter == "spectral" and method.spectral_routing == "fixed" and config.spectral_gamma == 1.:
         rank //= config.train_depth
     return rank * tasks
@@ -52,7 +52,7 @@ def projection_state(weight, state, method, basis, depth):
         part.restore(state["all"])
         layer.set_folded(True)
         shared = weight if layer._merged_base is None else layer._merged_base
-        factors = (part._folded or ()) if method.adapter in {"spectral", "loop_response"} else ()
+        factors = (part._folded or ()) if method.basis == "independent" else ()
     return shared, (factors + (None,) * depth)[:depth]
 
 
