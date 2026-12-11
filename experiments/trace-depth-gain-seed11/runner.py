@@ -6,6 +6,7 @@ from importlib import import_module
 import math
 from pathlib import Path
 import sys
+import time
 
 from looplora.data import ORDERS as TASK_ORDERS
 from looplora.deferred import _Run, _evaluator_identity, _read_json, finalize
@@ -17,6 +18,10 @@ from looplora.spectral_experiments import DEFAULT_MANIFEST, config_bytes, verifi
 BUNDLE = Path(__file__).resolve().parent
 PREFLIGHT = BUNDLE / "preflight.py"
 MANIFEST_SHA256 = "dc7b6f9002898510a68ff990957d3cc79d914a3667448c23b205813102be0531"
+OURO_SNAPSHOT = {
+    "hf_snapshot_implementation_sha256": "9f1556bdab691d6d4779717054607ddddb79e4e7c1928c011f1b356fd09b78ef",
+    "hf_snapshot_weights_sha256": "58872a72616c736595b8b7662079c5b12c5a162ec16eae94f21c348dfa9885af",
+}
 ORDERS = ("order1", "order2")
 METHODS = ("depth_gain_lora", "inflora", "sd_lora", "shared_incremental_lora")
 STAGES = tuple(range(1, 9))
@@ -66,6 +71,8 @@ def preparation(output, manifest, cache):
         config.validate()
     example = configs["order1", "depth_gain_lora"]
     evaluator = _evaluator_identity(example)
+    if any(evaluator[key] != expected for key, expected in OURO_SNAPSHOT.items()):
+        raise ValueError("Use the Ouro-1.4B snapshot identified by the archived TRACE study.")
     if (evaluator["packages"]["vllm"] or {}).get("version") != "0.18.0":
         raise ValueError("Install the pinned vLLM 0.18.0 evaluator.")
     paths = config_paths(output)
@@ -139,11 +146,36 @@ def verify_preflight(job, receipt, root):
     if (proof["status"] != "passed" or proof["method"] != job.name
             or proof["source_sha256"] != receipt["source_sha256"]
             or proof["config_sha256"] != receipt["configs"][config.relative_to(root).as_posix()]
-            or proof["depth"] != DEPTH or proof["training_updates"] < 2):
+            or proof["depth"] != DEPTH or proof["training_updates"] != 3
+            or proof["long_batch_padded_tokens"] != 8192):
         raise ValueError(f"Preflight does not match the prepared {job.name} recipe.")
     errors = proof["backend_max_logprob_error"], proof["roundtrip_max_logprob_error"]
     if not all(math.isfinite(value) and 0 <= value <= limit for value, limit in zip(errors, (.5, .05))):
         raise ValueError(f"Unverified backend readouts for {job.name}.")
+
+
+def verify_existing_shards(config, active_outputs):
+    directory = Path(config.run_dir)
+    stages = [stage for stage in STAGES if (path := local(directory / f"evaluation-{stage}-depth-4.json")).is_file()
+              and path not in active_outputs]
+    if not stages:
+        return
+    run = _Run(config)
+    for stage in stages:
+        path = run.journal(stage, DEPTH)
+        metadata = run.shard_metadata(stage, DEPTH, run.checkpoint_hash(stage))
+        try:
+            scores = run.read_shard(stage, DEPTH, metadata, complete=False)
+            if any(not 0 <= point["score"] <= 1 for point in scores.values()):
+                raise ValueError("TRACE score outside the unit interval.")
+        except (ValueError, KeyError) as error:
+            if (directory / "results.json").is_file():
+                raise ValueError(f"A finalized run contains an invalid score shard at {path}.") from error
+            rejected = directory / "rejected-shards"
+            rejected.mkdir(exist_ok=True)
+            archived = rejected / f"{path.stem}-{time.time_ns()}.json"
+            path.rename(archived)
+            print(f"Preserved invalid shard in {archived}. The evaluator will regenerate it. {error}", flush=True)
 
 
 def execute(output, gpus):
@@ -153,28 +185,34 @@ def execute(output, gpus):
         for config in configs.values():
             archive_runner.validate_fresh_training(config, receipt)
         proofs, frozen, formal = planned_jobs(output)
+        active_outputs = {path for job in formal if archive_runner.lease_gpu(job.lease) is not None
+                          for path in job.outputs}
+        for config in configs.values():
+            verify_existing_shards(config, active_outputs)
         (output / "preflight").mkdir(exist_ok=True)
         jobs = proofs + frozen + formal
-        for batch in (proofs, frozen, formal):
-            failed = archive_runner.schedule(batch, jobs, output, receipt, gpus, len(gpus))
-            if failed:
-                raise RuntimeError("\n".join(failed))
-            if batch is proofs:
-                for job in proofs:
-                    verify_preflight(job, receipt, output)
-            elif batch is frozen:
-                run = _Run(configs["order1", "inflora"])
-                reference = _read_json(local(output / FROZEN))
-                if reference["meta"] != {"evaluation": run.protocol, "evaluator": run.evaluator}:
-                    raise ValueError("Frozen Ouro scores use a different evaluation protocol.")
-                run.validate_scores(reference["scores"]["0"][str(DEPTH)], 0, DEPTH, FROZEN, complete=True)
+        failed = archive_runner.schedule(proofs + frozen, jobs, output, receipt, gpus, len(gpus))
+        if failed:
+            raise RuntimeError("\n".join(failed))
+        for job in proofs:
+            verify_preflight(job, receipt, output)
+        run = _Run(configs["order1", "inflora"])
+        reference = _read_json(local(output / FROZEN))
+        if reference["meta"] != {"evaluation": run.protocol, "evaluator": run.evaluator}:
+            raise ValueError("Frozen Ouro scores use a different evaluation protocol.")
+        run.validate_scores(reference["scores"]["0"][str(DEPTH)], 0, DEPTH, FROZEN, complete=True)
+        failed = archive_runner.schedule(formal, jobs, output, receipt, gpus, len(gpus))
+        if failed:
+            raise RuntimeError("\n".join(failed))
         for config in configs.values():
             finalize(config)
 
 
 def status(output):
     for (order, method), path in config_paths(output).items():
-        progress = path.with_name("progress.json")
+        progress = path.with_name("training.json")
+        if not progress.is_file():
+            progress = path.with_name("progress.json")
         done = _read_json(progress)["done"] if progress.is_file() else 0
         scored = sum(archive_runner.stage_complete(path.with_name(f"evaluation-{stage}-depth-4.json"), DEPTH)
                      for stage in STAGES)

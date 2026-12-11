@@ -1,6 +1,6 @@
 # TRACE 四轮增益实验
 
-[方法](../../docs/studies/depth-gain/method.md)
+[方法](../../docs/studies/depth-gain/method.md) · [独立评审](review.md)
 
 在 Ouro-1.4B 上使用 TRACE 两条官方顺序、种子 11，分别从冻结底座训练八个阶段。每个阶段学习训练切分的至多 1,000 条选定样本，共五遍。每个方法每任务每投影的秩预算为 8。有效批量为 16，微批最多 16 条和 8,192 个 padded token，长度上限为 2,048。四轮模型使用第 4 轮的目标 token CE，AdamW 梯度裁剪上限为 1。InfLoRA 沿用四轮投影输入和限额 128 的标定切分。 [TRACE 与基线设置](../../docs/studies/spectral-looplora/baselines.md)
 
@@ -28,7 +28,7 @@ python "$study/runner.py" prepare --output "$output"
 python "$study/runner.py" run --output "$output" --gpus 0 1 2 3
 ```
 
-同一源码和输出目录支持续跑已提交的训练阶段与评测分片。调度器以真实 Ouro 训练及 vLLM 预检为前置条件，四张卡共享训练和阶段评测队列。`status` 查看训练与评测数量。`report.py` 从完成的运行目录核验检查点、数据、训练计数和评分分片，再生成结果表。
+同一源码和输出目录支持续跑已提交的训练阶段与评测分片。正式作业前，每组在真实 Ouro 上训练两个短阶段，覆盖 8,192 padded token 的长批和 vLLM 阶段切换。GPU 0–3 共享训练和阶段评测队列。`status` 查看训练与评测数量。`report.py` 从完成的运行目录核验检查点、数据、训练计数和评分分片，再生成结果表。
 
 ```bash
 python "$study/runner.py" status --output "$output"

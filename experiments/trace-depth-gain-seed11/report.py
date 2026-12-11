@@ -28,7 +28,7 @@ def audit_factors(bank, previous, method, stage):
     if bank.keys() != expected:
         raise ValueError("A checkpoint does not contain the 48 Ouro Q/V projections.")
     histories = {}
-    reference_gains = None
+    reference_gains, reference_amplitudes = None, None
     for name, layer in bank.items():
         past = previous.get(name, ())
         if method == "inflora":
@@ -47,11 +47,18 @@ def audit_factors(bank, previous, method, stage):
                     or (reference_gains is not None and not torch.equal(reference_gains, gains))):
                 raise ValueError(f"Stage {stage} has invalid shared loop gains at {name}.")
             reference_gains = gains
+        elif method == "sd_lora":
+            amplitudes = torch.stack([branch["c"] for branch in branches])
+            if (amplitudes.shape != (stage, 1) or not torch.isfinite(amplitudes).all()
+                    or (reference_amplitudes is not None and not torch.equal(amplitudes, reference_amplitudes))):
+                raise ValueError(f"Stage {stage} has invalid SD-LoRA amplitudes at {name}.")
+            reference_amplitudes = amplitudes
         # SD-LoRA's old amplitudes are trainable. All methods commit the factors.
         history = [{key: value for key, value in branch.items() if key != "c"} for branch in branches]
         for branch in history:
             rank = branch["a"].shape[0]
-            if (branch["b"].shape[1] != rank or rank > 8 or (method != "inflora" and rank != 8)
+            if (not 1 <= rank <= 8 or branch["a"].shape != (rank, 2048) or branch["b"].shape != (2048, rank)
+                    or (method != "inflora" and rank != 8)
                     or not torch.isfinite(branch["a"]).all() or not torch.isfinite(branch["b"]).all()):
                 raise ValueError(f"Stage {stage} has an invalid LoRA rank or factor at {name}.")
         for earlier, current in zip(past, history[:len(past)], strict=True):
@@ -59,6 +66,8 @@ def audit_factors(bank, previous, method, stage):
                                                         for key, value in earlier.items()):
                 raise ValueError(f"Stage {stage} changed frozen history at {name}.")
         histories[name] = history
+    if all(len(history) == len(previous.get(name, ())) for name, history in histories.items()):
+        raise ValueError(f"Stage {stage} has no new committed LoRA updates.")
     return histories, None if reference_gains is None else reference_gains[-1].tolist()
 
 
@@ -93,6 +102,10 @@ def verified_run(config, frozen, receipt):
             or training["scores"] != {"0": frozen} or result["scores"]["0"] != frozen
             or result["meta"]["evaluator"] != receipt["evaluator"] or run.evaluator != receipt["evaluator"]):
         raise ValueError(f"Incompatible finalized training or evaluator in {run.root}.")
+    if (result["scores"].keys() != {"0", *map(str, study.STAGES)}
+            or any(depths.keys() != {DEPTH} for depths in result["scores"].values())):
+        raise ValueError(f"Unexpected evaluation stage or depth in {run.root}.")
+    run.validate_scores(frozen[DEPTH], 0, study.DEPTH, study.FROZEN, complete=True)
     budget = training_budget(result["steps"], run.order)
     history, gains, artifacts = {}, {}, {}
     for stage in study.STAGES:
@@ -110,6 +123,8 @@ def verified_run(config, frozen, receipt):
             gains[str(stage)] = gain
         meta = run.shard_metadata(stage, study.DEPTH, digest)
         scores = run.read_shard(stage, study.DEPTH, meta, complete=True)
+        if any(not 0 <= point["score"] <= 1 for point in scores.values()):
+            raise ValueError(f"Stage {stage} has a TRACE score outside the unit interval.")
         if scores != result["scores"][str(stage)][DEPTH] or sum(p["count"] for p in scores.values()) != study.SAMPLES:
             raise ValueError(f"Finalized stage {stage} does not match its full test shard.")
         artifacts[str(stage)] = {"checkpoint_sha256": digest,
@@ -130,6 +145,8 @@ def summarize(root):
     frozen = _read_json(root / study.FROZEN)
     if frozen["meta"] != {key: receipt[key] for key in ("evaluation", "evaluator")}:
         raise ValueError("The frozen scores came from a different evaluator.")
+    if any(not 0 <= point["score"] <= 1 for point in frozen["scores"]["0"][DEPTH].values()):
+        raise ValueError("The frozen reference has a TRACE score outside the unit interval.")
     orders = {order: {} for order in study.ORDERS}
     for (order, method), config in configs.items():
         orders[order][method] = verified_run(config, frozen["scores"]["0"], receipt)
