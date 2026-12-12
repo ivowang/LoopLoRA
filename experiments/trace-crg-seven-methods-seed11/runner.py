@@ -10,10 +10,10 @@ import sys
 
 from looplora.crg_scoring import CRG_TASKS
 from looplora.data import ORDERS
-from looplora.deferred import finalize
+from looplora.deferred import _evaluator_identity, finalize
 from looplora.prompt_runtime import DEPTH, PROMPT_METHODS, PromptConfig, load_prompt_config, prediction_matches
 from looplora.reproduce import require_digest, write_if_unset
-from looplora.run import Config, configuration_recipe, dataset_hash, source_hash
+from looplora.run import Config, configuration_recipe, dataset_hash, source_hash, write_json
 
 
 BUNDLE = Path(__file__).resolve().parent
@@ -276,6 +276,12 @@ def execute(root, gpus, limit):
     with archive.supervisor(root):
         receipt = read(root / "preparation.json")
         check_receipt(root, receipt)
+        report = import_module("experiments.trace-crg-seven-methods-seed11.report")
+        evaluator = _evaluator_identity(plain_lora_recipe(root))
+        for bench in BENCHMARKS:
+            frozen = read(root / bench / "frozen-reference.json")
+            report.verify_evaluator(evaluator, frozen["meta"]["evaluator"], bench)
+        write_json(root / "environment-audit.json", evaluator)
         probe = preflight_job(root)
         run_schedule(root, receipt, (probe,), gpus, limit)
         probe_report = read(probe.outputs[0])
@@ -286,7 +292,9 @@ def execute(root, gpus, limit):
         jobs = list(plain_jobs(root))
         for bench in BENCHMARKS:
             dev = tuple(prompt_jobs(root, bench, development=True))
-            jobs.extend((*dev, selection_job(root, bench, dev), *prompt_jobs(root, bench, development=False)))
+            jobs.extend((*dev, selection_job(root, bench, dev)))
+        for bench in BENCHMARKS:
+            jobs.extend(prompt_jobs(root, bench, development=False))
         run_schedule(root, receipt, tuple(jobs), gpus, limit)
         finalize(plain_lora_recipe(root))
         from looplora.prompt_evaluation import finalize_prompt
