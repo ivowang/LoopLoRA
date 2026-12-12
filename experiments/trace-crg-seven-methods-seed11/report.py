@@ -2,6 +2,7 @@
 
 import argparse
 from dataclasses import asdict
+from decimal import Decimal, ROUND_HALF_UP
 from importlib import import_module
 import json
 from pathlib import Path
@@ -646,16 +647,19 @@ def read_history():
 
 
 def percent(value, *, signed=False):
-    return f"{100 * value:+.2f}" if signed else f"{100 * value:.2f}"
+    # Discard binary roundoff before resolving exact decimal ties in the display.
+    rounded = Decimal(f"{100 * value:.12f}").quantize(Decimal(".01"), rounding=ROUND_HALF_UP)
+    return f"{rounded:+.2f}" if signed else f"{rounded:.2f}"
 
 
 def render_matrices(name, benchmark):
     order, frozen, runs = benchmark["order"], benchmark["frozen_reference"]["scores"], benchmark["methods"]
     title = "TRACE official order 1" if name == "trace" else "CRG Algorithmic"
     score = "normalized TRACE task scores" if name == "trace" else "exact pass@1"
+    reference = ", ".join(f"{task} {percent(frozen[task]['score'])}" for task in order)
     lines = [f"# {title} stage-by-task scores", "",
              f"Ouro-1.4B at inference depth 4, seed 11. Cells show {score} as percentages.", "",
-             "## Shared frozen reference", "", *_table(order, [[percent(frozen[task]["score"]) for task in order]]), ""]
+             f"The shared frozen Ouro scores at stage 0 are {reference}.", ""]
     for method, label in LABELS.items():
         matrix = runs[method]["matrix"]
         rows = [[f"{stage} · {task}", *(percent(matrix[str(stage)][target]["score"]) for target in order)]

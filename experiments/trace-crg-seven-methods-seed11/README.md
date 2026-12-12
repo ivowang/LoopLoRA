@@ -2,10 +2,14 @@
 
 This study compares sequential LoRA, O-LoRA, SD-LoRA, InfLoRA, HiDe-Prompt, CODA-Prompt, and spectral LoopLoRA with joint Fisher. We use the same frozen Ouro-1.4B revision and four recurrent passes at test time. After every task, we evaluate the checkpoint on every test task, including tasks later in the stream. The report contains seven 8 × 8 TRACE matrices and seven 10 × 10 CRG matrices. The stage-zero Ouro reference is shared within each benchmark.
 
+All 14 matrices cover 126 trained checkpoints and 1,148 stage-by-task scores. Measured results, locked configurations, launch checks, optimization logs, and scorer provenance are available with the study. Checkpoints, frozen query caches, and raw generations are indexed on the data disk. [Summary](report/summary.md) · [TRACE matrices](report/trace-matrices.md) · [CRG matrices](report/crg-matrices.md) · [Configurations](configurations/) · [Logs](logs/) · [SwanLab run links](swanlab-runs.json) · [Reviews](review.md)
+
 | Benchmark | Stream | Supervised training | Depth loss | Test |
 |---|---|---|---|---|
 | TRACE | Official order 1, eight tasks | Up to 1,000 examples per task, five epochs | CE at depth 4 + 0.2 CE at depth 2 | Full official test split, task-specific TRACE score |
 | CRG Algorithmic | Ten tasks in the audited stream | 1,600 examples per task, three epochs | CE at depth 4 | 400 fixed examples per task, exact pass@1 |
+
+The CRG comparison uses supervised fine-tuning on the released Algorithmic task order. It uses the archived regenerated Reasoning Gym splits and the repository's exact format and correctness validators. [CRG data and scoring protocol](../crg-algorithmic-seed11/README.md)
 
 Seed 11, batch size 16, greedy vLLM 0.18.0, and the archived 2,048-token text and per-task decode budgets apply throughout. Method-specific prompt positions follow the same text tokenization and truncation, so a 32-position soft prefix increases the prompt arms' maximum model length to 2,080 positions. Prompt costs and retained state are reported separately from LoRA rank. The two suites have different task scores and training budgets, so each comparison uses its own benchmark protocol.
 
@@ -33,17 +37,18 @@ HiDe's TII summarizes each task as one Gaussian, and TAP balances tasks while re
 
 ## Reproduction
 
-Use the pinned Ouro cache, TRACE order-1 data and CRG Algorithmic archive on the data disk. Run from the repository on the Python and vLLM environment used for the archived studies.
+Use the pinned Ouro cache, TRACE order-1 data and CRG Algorithmic archive on the data disk. The local command uses the archived Python 3.11 environment with PyTorch 2.10.0+cu128 and vLLM 0.18.0. [TRACE data preparation](../trace-spectral-vllm-seed11/README.md) · [CRG data preparation](../crg-algorithmic-seed11/README.md) · [Evaluator identity](evaluator-identity.json)
 
 ```bash
-export PYTHONPATH="$PWD:/root/.cache/looplora/vendor"
+python_bin=/root/miniconda3/envs/sea/bin/python
+export PYTHONPATH="$PWD:/root/.cache/looplora/vendor:/data0/ziyi/looplora/crg-deps"
 export HF_HUB_OFFLINE=1
 export TOKENIZERS_PARALLELISM=false
 output=/data0/ziyi/looplora/trace-crg-seven-methods-seed11
-python -m experiments.trace-crg-seven-methods-seed11.runner prepare --output "$output"
-python -m experiments.trace-crg-seven-methods-seed11.report --root "$output" --audit-history
-python -m experiments.trace-crg-seven-methods-seed11.runner run --output "$output" --limit 4
-python -m experiments.trace-crg-seven-methods-seed11.report --root "$output"
+"$python_bin" -m experiments.trace-crg-seven-methods-seed11.runner prepare --output "$output"
+"$python_bin" -m experiments.trace-crg-seven-methods-seed11.report --root "$output" --audit-history
+"$python_bin" -m experiments.trace-crg-seven-methods-seed11.runner run --output "$output" --limit 4
+"$python_bin" -m experiments.trace-crg-seven-methods-seed11.report --root "$output"
 ```
 
 Pass `--gpus 0 1 2 3` to restrict the idle GPU pool. Run `runner status --output "$output"` to see committed checkpoints and evaluation cells. The learning-rate check uses 256 training examples per task for two epochs and up to 64 dev examples per task for the first two stages. Formal training starts from new prompt parameters with the selected rate and the full budgets.

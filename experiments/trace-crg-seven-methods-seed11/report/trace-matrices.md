@@ -2,11 +2,7 @@
 
 Ouro-1.4B at inference depth 4, seed 11. Cells show normalized TRACE task scores as percentages.
 
-## Shared frozen reference
-
-| C-STANCE | FOMC | MeetingBank | Py150 | ScienceQA | NumGLUE-cm | NumGLUE-ds | 20Minuten |
-| --- | --- | --- | --- | --- | --- | --- | --- |
-| 0.00 | 0.00 | 19.11 | 21.96 | 0.00 | 0.00 | 0.00 | 37.86 |
+The shared frozen Ouro scores at stage 0 are C-STANCE 0.00, FOMC 0.00, MeetingBank 19.11, Py150 21.96, ScienceQA 0.00, NumGLUE-cm 0.00, NumGLUE-ds 0.00, 20Minuten 37.86.
 
 ## LoRA
 
