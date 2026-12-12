@@ -31,7 +31,7 @@ python -m "$study.runner" prepare --output "$root"
 python -m "$study.runner" develop --output "$root" --gpus 0 1 2 3
 ```
 
-`develop` 执行四组短训练和第 4 轮后端对比，再用各任务完整的 256 条开发题检查单任务 LoRA 的学习空间。核对 `$root/development/summary.json` 及训练损失后进入正式训练。
+`develop` 执行四组短训练和第 4 轮后端对比，再用各任务完整的 256 条开发题检查单任务 LoRA 的学习空间。核对 `$root/development/summary.json` 及训练损失后进入正式训练。 [真实 Ouro 开发结果](development.md)
 
 ```bash
 python -m "$study.runner" run --output "$root" --gpus 0 1 2 3
