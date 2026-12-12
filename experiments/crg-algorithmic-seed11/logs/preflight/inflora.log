@@ -1,0 +1,182 @@
+
+2026-12-12T17:11:26+0800 GPU 3 started inflora
+INFO 12-12 17:11:39 [utils.py:233] non-default args: {'tokenizer': '/root/.cache/looplora/hf/hub/models--ByteDance--Ouro-1.4B/snapshots/574fa66cb8bf5abdc979642d01cf2b79b16bfab1', 'trust_remote_code': True, 'dtype': 'bfloat16', 'max_model_len': 2048, 'enable_prefix_caching': False, 'gpu_memory_utilization': 0.85, 'max_num_batched_tokens': 8192, 'max_num_seqs': 128, 'disable_log_stats': True, 'hf_overrides': {'total_ut_steps': 4}, 'enable_chunked_prefill': True, 'generation_config': 'vllm', 'model': '/root/.cache/looplora/hf/hub/models--ByteDance--Ouro-1.4B/snapshots/574fa66cb8bf5abdc979642d01cf2b79b16bfab1'}
+WARNING 12-12 17:11:39 [envs.py:1717] Unknown vLLM environment variable detected: VLLM_BATCH_INVARIANT
+WARNING 12-12 17:11:39 [arg_utils.py:1352] The global random seed is set to 0. Since VLLM_ENABLE_V1_MULTIPROCESSING is set to False, this may affect the random state of the Python process that launched vLLM.
+INFO 12-12 17:11:39 [model.py:533] Resolved architecture: OuroForCausalLM
+INFO 12-12 17:11:39 [model.py:1582] Using max model len 2048
+INFO 12-12 17:11:39 [scheduler.py:231] Chunked prefill is enabled with max_num_batched_tokens=8192.
+INFO 12-12 17:11:39 [vllm.py:754] Asynchronous scheduling is enabled.
+INFO 12-12 17:11:40 [core.py:103] Initializing a V1 LLM engine (v0.18.0) with config: model='/root/.cache/looplora/hf/hub/models--ByteDance--Ouro-1.4B/snapshots/574fa66cb8bf5abdc979642d01cf2b79b16bfab1', speculative_config=None, tokenizer='/root/.cache/looplora/hf/hub/models--ByteDance--Ouro-1.4B/snapshots/574fa66cb8bf5abdc979642d01cf2b79b16bfab1', skip_tokenizer_init=False, tokenizer_mode=auto, revision=None, tokenizer_revision=None, trust_remote_code=True, dtype=torch.bfloat16, max_seq_len=2048, download_dir=None, load_format=auto, tensor_parallel_size=1, pipeline_parallel_size=1, data_parallel_size=1, decode_context_parallel_size=1, dcp_comm_backend=ag_rs, disable_custom_all_reduce=False, quantization=None, enforce_eager=False, enable_return_routed_experts=False, kv_cache_dtype=auto, device_config=cuda, structured_outputs_config=StructuredOutputsConfig(backend='auto', disable_any_whitespace=False, disable_additional_properties=False, reasoning_parser='', reasoning_parser_plugin='', enable_in_reasoning=False), observability_config=ObservabilityConfig(show_hidden_metrics_for_version=None, otlp_traces_endpoint=None, collect_detailed_traces=None, kv_cache_metrics=False, kv_cache_metrics_sample=0.01, cudagraph_metrics=False, enable_layerwise_nvtx_tracing=False, enable_mfu_metrics=False, enable_mm_processor_stats=False, enable_logging_iteration_details=False), seed=0, served_model_name=/root/.cache/looplora/hf/hub/models--ByteDance--Ouro-1.4B/snapshots/574fa66cb8bf5abdc979642d01cf2b79b16bfab1, enable_prefix_caching=False, enable_chunked_prefill=True, pooler_config=None, compilation_config={'mode': <CompilationMode.VLLM_COMPILE: 3>, 'debug_dump_path': None, 'cache_dir': '', 'compile_cache_save_format': 'binary', 'backend': 'inductor', 'custom_ops': ['none'], 'splitting_ops': ['vllm::unified_attention', 'vllm::unified_attention_with_output', 'vllm::unified_mla_attention', 'vllm::unified_mla_attention_with_output', 'vllm::mamba_mixer2', 'vllm::mamba_mixer', 'vllm::short_conv', 'vllm::linear_attention', 'vllm::plamo2_mamba_mixer', 'vllm::gdn_attention_core', 'vllm::olmo_hybrid_gdn_full_forward', 'vllm::kda_attention', 'vllm::sparse_attn_indexer', 'vllm::rocm_aiter_sparse_attn_indexer', 'vllm::unified_kv_cache_update', 'vllm::unified_mla_kv_cache_update'], 'compile_mm_encoder': False, 'compile_sizes': [], 'compile_ranges_endpoints': [8192], 'inductor_compile_config': {'enable_auto_functionalized_v2': False, 'combo_kernels': True, 'benchmark_combo_kernel': True}, 'inductor_passes': {}, 'cudagraph_mode': <CUDAGraphMode.FULL_AND_PIECEWISE: (2, 1)>, 'cudagraph_num_of_warmups': 1, 'cudagraph_capture_sizes': [1, 2, 4, 8, 16, 24, 32, 40, 48, 56, 64, 72, 80, 88, 96, 104, 112, 120, 128, 136, 144, 152, 160, 168, 176, 184, 192, 200, 208, 216, 224, 232, 240, 248, 256], 'cudagraph_copy_inputs': False, 'cudagraph_specialize_lora': True, 'use_inductor_graph_partition': False, 'pass_config': {'fuse_norm_quant': False, 'fuse_act_quant': False, 'fuse_attn_quant': False, 'enable_sp': False, 'fuse_gemm_comms': False, 'fuse_allreduce_rms': False}, 'max_cudagraph_capture_size': 256, 'dynamic_shapes_config': {'type': <DynamicShapesType.BACKED: 'backed'>, 'evaluate_guards': False, 'assume_32_bit_indexing': False}, 'local_cache_dir': None, 'fast_moe_cold_start': True, 'static_all_moe_layers': []}
+INFO 12-12 17:11:41 [parallel_state.py:1395] world_size=1 rank=0 local_rank=0 distributed_init_method=tcp://172.17.0.3:47823 backend=nccl
+INFO 12-12 17:11:41 [parallel_state.py:1717] rank 0 in world size 1 is assigned as DP rank 0, PP rank 0, PCP rank 0, TP rank 0, EP rank N/A, EPLB rank N/A
+INFO 12-12 17:11:42 [gpu_model_runner.py:4481] Starting to load model /root/.cache/looplora/hf/hub/models--ByteDance--Ouro-1.4B/snapshots/574fa66cb8bf5abdc979642d01cf2b79b16bfab1...
+INFO 12-12 17:11:43 [cuda.py:317] Using FLASH_ATTN attention backend out of potential backends: ['FLASH_ATTN', 'FLASHINFER', 'TRITON_ATTN', 'FLEX_ATTENTION'].
+INFO 12-12 17:11:43 [flash_attn.py:598] Using FlashAttention version 2
+<frozen importlib._bootstrap_external>:1241: FutureWarning: The cuda.cudart module is deprecated and will be removed in a future release, please switch to use the cuda.bindings.runtime module instead.
+<frozen importlib._bootstrap_external>:1241: FutureWarning: The cuda.nvrtc module is deprecated and will be removed in a future release, please switch to use the cuda.bindings.nvrtc module instead.
+
+Loading safetensors checkpoint shards:   0% Completed | 0/1 [00:00<?, ?it/s]
+
+Loading safetensors checkpoint shards: 100% Completed | 1/1 [00:00<00:00,  1.11it/s]
+
+Loading safetensors checkpoint shards: 100% Completed | 1/1 [00:00<00:00,  1.11it/s]
+
+INFO 12-12 17:11:45 [default_loader.py:384] Loading weights took 1.05 seconds
+INFO 12-12 17:11:45 [gpu_model_runner.py:4566] Model loading took 2.69 GiB memory and 1.833934 seconds
+INFO 12-12 17:11:54 [backends.py:988] Using cache directory: /root/.cache/vllm/torch_compile_cache/ef44c4427c/rank_0_0/backbone for vLLM's torch.compile
+INFO 12-12 17:11:54 [backends.py:1048] Dynamo bytecode transform time: 7.73 s
+INFO 12-12 17:11:59 [backends.py:284] Directly load the compiled graph(s) for compile range (1, 8192) from the cache, took 4.018 s
+INFO 12-12 17:11:59 [monitor.py:48] torch.compile took 12.64 s in total
+INFO 12-12 17:11:59 [decorators.py:296] Directly load AOT compilation from path /root/.cache/vllm/torch_compile_cache/torch_aot_compile/83e6613c3b042d3caf7b1a3c9051d57d6f34990d9a12dbfef1bbb5092f7d2650/rank_0_0/model
+INFO 12-12 17:12:00 [monitor.py:76] Initial profiling/warmup run took 0.99 s
+INFO 12-12 17:12:00 [kv_cache_utils.py:826] Overriding num_gpu_blocks=0 with num_gpu_blocks_override=256
+INFO 12-12 17:12:00 [gpu_model_runner.py:5607] Profiling CUDA graph memory: PIECEWISE=35 (largest=256), FULL=19 (largest=128)
+INFO 12-12 17:12:02 [gpu_model_runner.py:5686] Estimated CUDA graph memory: 0.73 GiB total
+INFO 12-12 17:12:03 [gpu_worker.py:456] Available KV cache memory: 30.37 GiB
+INFO 12-12 17:12:03 [gpu_worker.py:490] In v0.19, CUDA graph memory profiling will be enabled by default (VLLM_MEMORY_PROFILER_ESTIMATE_CUDAGRAPHS=1), which more accurately accounts for CUDA graph memory during KV cache allocation. To try it now, set VLLM_MEMORY_PROFILER_ESTIMATE_CUDAGRAPHS=1 and increase --gpu-memory-utilization from 0.8500 to 0.8686 to maintain the same effective KV cache size.
+INFO 12-12 17:12:03 [kv_cache_utils.py:1316] GPU KV cache size: 41,456 tokens
+INFO 12-12 17:12:03 [kv_cache_utils.py:1321] Maximum concurrency for 2,048 tokens per request: 20.24x
+
+Capturing CUDA graphs (mixed prefill-decode, PIECEWISE):   0%|          | 0/35 [00:00<?, ?it/s]
+Capturing CUDA graphs (mixed prefill-decode, PIECEWISE):   6%|▌         | 2/35 [00:00<00:02, 12.07it/s]
+Capturing CUDA graphs (mixed prefill-decode, PIECEWISE):  11%|█▏        | 4/35 [00:00<00:02, 11.92it/s]
+Capturing CUDA graphs (mixed prefill-decode, PIECEWISE):  17%|█▋        | 6/35 [00:00<00:02, 11.70it/s]
+Capturing CUDA graphs (mixed prefill-decode, PIECEWISE):  23%|██▎       | 8/35 [00:00<00:02, 11.52it/s]
+Capturing CUDA graphs (mixed prefill-decode, PIECEWISE):  29%|██▊       | 10/35 [00:00<00:02, 11.26it/s]
+Capturing CUDA graphs (mixed prefill-decode, PIECEWISE):  34%|███▍      | 12/35 [00:01<00:02, 11.19it/s]
+Capturing CUDA graphs (mixed prefill-decode, PIECEWISE):  40%|████      | 14/35 [00:01<00:01, 11.01it/s]
+Capturing CUDA graphs (mixed prefill-decode, PIECEWISE):  46%|████▌     | 16/35 [00:01<00:01, 10.97it/s]
+Capturing CUDA graphs (mixed prefill-decode, PIECEWISE):  51%|█████▏    | 18/35 [00:01<00:01, 10.79it/s]
+Capturing CUDA graphs (mixed prefill-decode, PIECEWISE):  57%|█████▋    | 20/35 [00:01<00:01, 10.67it/s]
+Capturing CUDA graphs (mixed prefill-decode, PIECEWISE):  63%|██████▎   | 22/35 [00:02<00:01, 10.56it/s]
+Capturing CUDA graphs (mixed prefill-decode, PIECEWISE):  69%|██████▊   | 24/35 [00:02<00:01, 10.47it/s]
+Capturing CUDA graphs (mixed prefill-decode, PIECEWISE):  74%|███████▍  | 26/35 [00:02<00:00, 10.34it/s]
+Capturing CUDA graphs (mixed prefill-decode, PIECEWISE):  80%|████████  | 28/35 [00:02<00:00, 10.29it/s]
+Capturing CUDA graphs (mixed prefill-decode, PIECEWISE):  86%|████████▌ | 30/35 [00:02<00:00, 10.30it/s]
+Capturing CUDA graphs (mixed prefill-decode, PIECEWISE):  91%|█████████▏| 32/35 [00:03<00:00,  9.73it/s]
+Capturing CUDA graphs (mixed prefill-decode, PIECEWISE):  94%|█████████▍| 33/35 [00:03<00:00,  9.65it/s]
+Capturing CUDA graphs (mixed prefill-decode, PIECEWISE):  97%|█████████▋| 34/35 [00:03<00:00,  9.61it/s]
+Capturing CUDA graphs (mixed prefill-decode, PIECEWISE): 100%|██████████| 35/35 [00:03<00:00,  9.07it/s]
+Capturing CUDA graphs (mixed prefill-decode, PIECEWISE): 100%|██████████| 35/35 [00:03<00:00, 10.40it/s]
+
+Capturing CUDA graphs (decode, FULL):   0%|          | 0/19 [00:00<?, ?it/s]
+Capturing CUDA graphs (decode, FULL):  11%|█         | 2/19 [00:00<00:01, 13.33it/s]
+Capturing CUDA graphs (decode, FULL):  21%|██        | 4/19 [00:00<00:01, 13.46it/s]
+Capturing CUDA graphs (decode, FULL):  32%|███▏      | 6/19 [00:00<00:01, 10.52it/s]
+Capturing CUDA graphs (decode, FULL):  42%|████▏     | 8/19 [00:00<00:01,  8.91it/s]
+Capturing CUDA graphs (decode, FULL):  47%|████▋     | 9/19 [00:00<00:01,  8.52it/s]
+Capturing CUDA graphs (decode, FULL):  53%|█████▎    | 10/19 [00:01<00:01,  8.55it/s]
+Capturing CUDA graphs (decode, FULL):  63%|██████▎   | 12/19 [00:01<00:00,  9.86it/s]
+Capturing CUDA graphs (decode, FULL):  74%|███████▎  | 14/19 [00:01<00:00, 10.96it/s]
+Capturing CUDA graphs (decode, FULL):  84%|████████▍ | 16/19 [00:01<00:00, 11.60it/s]
+Capturing CUDA graphs (decode, FULL):  95%|█████████▍| 18/19 [00:01<00:00, 12.10it/s]
+Capturing CUDA graphs (decode, FULL): 100%|██████████| 19/19 [00:01<00:00, 10.88it/s]
+INFO 12-12 17:12:09 [gpu_model_runner.py:5746] Graph capturing finished in 6 secs, took 0.68 GiB
+INFO 12-12 17:12:09 [gpu_worker.py:617] CUDA graph pool memory: 0.68 GiB (actual), 0.73 GiB (estimated), difference: 0.05 GiB (7.4%).
+INFO 12-12 17:12:09 [core.py:281] init engine (profile, create kv cache, warmup model) took 23.90 seconds
+INFO 12-12 17:12:10 [llm.py:391] Supported tasks: ('generate',)
+{"event": "vllm_generation", "depth": 4, "task": "base_conversion", "requests": 8, "prompt_tokens": 618, "generated_tokens": 192, "seconds": 0.37936196476221085, "generated_tokens_per_second": 506.11294181889895}
+{"event": "evaluation", "depth": 4, "task": "base_conversion", "score": 0.0, "count": 8, "ids_sha256": "dc1936d7c30877aa74e34478c3bcd8574e222c83832c24cd4c87df1a70028195", "correct": 0, "format_valid": 0, "predictions_sha256": "8448ce6659e9d749efc3b967e97068fc8c4e907bdc6223c014077697ada8c089", "seconds": 0.38310396298766136}
+{"event": "vllm_generation", "depth": 4, "task": "binary_alternation", "requests": 8, "prompt_tokens": 1117, "generated_tokens": 96, "seconds": 0.20639505237340927, "generated_tokens_per_second": 465.12742866683215}
+{"event": "evaluation", "depth": 4, "task": "binary_alternation", "score": 0.0, "count": 8, "ids_sha256": "4c1efe7547a552a6369fe052f4ba88ea8c0245db4f7b6bf5945955e8f03cc516", "correct": 0, "format_valid": 0, "predictions_sha256": "0255dafff3b2c91b2a9362464ae06c83cd5725a434ae0fc03cfeb24d2ec81cf8", "seconds": 0.21015312895178795}
+[rank0]:[W1212 17:12:11.029164605 ProcessGroupNCCL.cpp:1553] Warning: WARNING: destroy_process_group() was not called before program exit, which can leak resources. For more info, please see https://pytorch.org/docs/stable/distributed.html#shutdown (function operator())
+{"event": "ready", "model": "ouro", "method": "inflora", "device": "cuda", "order": ["base_conversion", "binary_alternation"], "seed": 11}
+{"event": "stage", "stage": 1, "task": "base_conversion"}
+{"event": "encoded", "task": "base_conversion", "split": "train", "rows": 32, "encoded": 32, "too_long_targets": 0}
+{"event": "encoded", "task": "base_conversion", "split": "calibration", "rows": 8, "encoded": 8, "too_long_targets": 0}
+{"event": "training", "stage": 1, "task": "base_conversion", "update": 1, "target_tokens": 55, "loss": 3.6469568425958805, "batch_loss": 3.6469568425958805, "regularizer": 0.0, "grad_norm": 41.23556137084961, "epoch": 1, "seconds": 0.88}
+{"event": "training", "stage": 1, "task": "base_conversion", "update": 4, "epoch": 1, "target_tokens": 155, "loss": 3.278514591340096, "epoch_end": true}
+{"event": "stage_trained", "stage": 1, "updates": 4, "tokens": 155, "padded_tokens": 2672, "loss": 3.278514591340096, "seconds": 2.8242702186107635, "trainable_parameters": 786432, "epochs": [{"epoch": 1, "target_tokens": 155, "loss": 3.278514591340096}], "clip_fraction": 1.0, "mean_weighted_regularizer": 0.0, "task": "base_conversion", "train_examples": 32, "inflora": {"initialize_tokens": 2624, "initialize_seconds": 3.0538175106048584, "min_rank": 8, "max_rank": 8, "zero_rank_projections": 0, "memory_tokens": 2624, "memory_seconds": 2.1924237571656704, "threshold": 0.95, "min_available_rank": 1856, "max_available_rank": 1914}, "peak_bytes": 5237305856, "adapter_state_tensor_bytes": 140541952}
+{"event": "stage_committed", "stage": 1, "task": "base_conversion"}
+{"event": "stage", "stage": 2, "task": "binary_alternation"}
+{"event": "encoded", "task": "binary_alternation", "split": "train", "rows": 32, "encoded": 32, "too_long_targets": 0}
+{"event": "encoded", "task": "binary_alternation", "split": "calibration", "rows": 8, "encoded": 8, "too_long_targets": 0}
+{"event": "training", "stage": 2, "task": "binary_alternation", "update": 1, "target_tokens": 17, "loss": 3.8431504193474266, "batch_loss": 3.8431504193474266, "regularizer": 0.0, "grad_norm": 24.545047760009766, "epoch": 1, "seconds": 0.62}
+{"event": "training", "stage": 2, "task": "binary_alternation", "update": 4, "epoch": 1, "target_tokens": 67, "loss": 2.394466030063914, "epoch_end": true}
+{"event": "stage_trained", "stage": 2, "updates": 4, "tokens": 67, "padded_tokens": 4576, "loss": 2.394466030063914, "seconds": 2.7749371379613876, "trainable_parameters": 786432, "epochs": [{"epoch": 1, "target_tokens": 67, "loss": 2.394466030063914}], "clip_fraction": 1.0, "mean_weighted_regularizer": 0.0, "task": "binary_alternation", "train_examples": 32, "inflora": {"initialize_tokens": 4600, "initialize_seconds": 2.273701060563326, "min_rank": 8, "max_rank": 8, "zero_rank_projections": 0, "memory_tokens": 4600, "memory_seconds": 2.3443788811564445, "threshold": 0.955, "min_available_rank": 1649, "max_available_rank": 1795}, "peak_bytes": 5404406272, "adapter_state_tensor_bytes": 281837568}
+{"event": "stage_committed", "stage": 2, "task": "binary_alternation"}
+{"event": "training_complete", "run": "/data0/ziyi/looplora/crg-algorithmic-seed11-20261212-v2/preflight/inflora", "stage": 2}
+{"event": "encoded", "task": "base_conversion", "split": "dev", "rows": 1, "encoded": 1, "too_long_targets": 0}
+{"event": "encoded", "task": "binary_alternation", "split": "dev", "rows": 1, "encoded": 1, "too_long_targets": 0}
+{"event": "encoded", "task": "jugs", "split": "dev", "rows": 1, "encoded": 1, "too_long_targets": 0}
+{"event": "encoded", "task": "rotate_matrix", "split": "dev", "rows": 1, "encoded": 1, "too_long_targets": 0}
+INFO 12-12 17:12:44 [utils.py:233] non-default args: {'tokenizer': '/root/.cache/looplora/hf/hub/models--ByteDance--Ouro-1.4B/snapshots/574fa66cb8bf5abdc979642d01cf2b79b16bfab1', 'trust_remote_code': True, 'dtype': 'bfloat16', 'max_model_len': 2048, 'enable_prefix_caching': False, 'gpu_memory_utilization': 0.85, 'max_num_batched_tokens': 8192, 'max_num_seqs': 128, 'disable_log_stats': True, 'hf_overrides': {'total_ut_steps': 4}, 'enable_chunked_prefill': True, 'generation_config': 'vllm', 'model': '/root/.cache/looplora/hf/hub/models--ByteDance--Ouro-1.4B/snapshots/574fa66cb8bf5abdc979642d01cf2b79b16bfab1'}
+WARNING 12-12 17:12:44 [envs.py:1717] Unknown vLLM environment variable detected: VLLM_BATCH_INVARIANT
+WARNING 12-12 17:12:44 [arg_utils.py:1352] The global random seed is set to 0. Since VLLM_ENABLE_V1_MULTIPROCESSING is set to False, this may affect the random state of the Python process that launched vLLM.
+INFO 12-12 17:12:44 [model.py:533] Resolved architecture: OuroForCausalLM
+INFO 12-12 17:12:44 [model.py:1582] Using max model len 2048
+INFO 12-12 17:12:44 [scheduler.py:231] Chunked prefill is enabled with max_num_batched_tokens=8192.
+INFO 12-12 17:12:44 [vllm.py:754] Asynchronous scheduling is enabled.
+INFO 12-12 17:12:46 [core.py:103] Initializing a V1 LLM engine (v0.18.0) with config: model='/root/.cache/looplora/hf/hub/models--ByteDance--Ouro-1.4B/snapshots/574fa66cb8bf5abdc979642d01cf2b79b16bfab1', speculative_config=None, tokenizer='/root/.cache/looplora/hf/hub/models--ByteDance--Ouro-1.4B/snapshots/574fa66cb8bf5abdc979642d01cf2b79b16bfab1', skip_tokenizer_init=False, tokenizer_mode=auto, revision=None, tokenizer_revision=None, trust_remote_code=True, dtype=torch.bfloat16, max_seq_len=2048, download_dir=None, load_format=auto, tensor_parallel_size=1, pipeline_parallel_size=1, data_parallel_size=1, decode_context_parallel_size=1, dcp_comm_backend=ag_rs, disable_custom_all_reduce=False, quantization=None, enforce_eager=False, enable_return_routed_experts=False, kv_cache_dtype=auto, device_config=cuda, structured_outputs_config=StructuredOutputsConfig(backend='auto', disable_any_whitespace=False, disable_additional_properties=False, reasoning_parser='', reasoning_parser_plugin='', enable_in_reasoning=False), observability_config=ObservabilityConfig(show_hidden_metrics_for_version=None, otlp_traces_endpoint=None, collect_detailed_traces=None, kv_cache_metrics=False, kv_cache_metrics_sample=0.01, cudagraph_metrics=False, enable_layerwise_nvtx_tracing=False, enable_mfu_metrics=False, enable_mm_processor_stats=False, enable_logging_iteration_details=False), seed=0, served_model_name=/root/.cache/looplora/hf/hub/models--ByteDance--Ouro-1.4B/snapshots/574fa66cb8bf5abdc979642d01cf2b79b16bfab1, enable_prefix_caching=False, enable_chunked_prefill=True, pooler_config=None, compilation_config={'mode': <CompilationMode.VLLM_COMPILE: 3>, 'debug_dump_path': None, 'cache_dir': '', 'compile_cache_save_format': 'binary', 'backend': 'inductor', 'custom_ops': ['none'], 'splitting_ops': ['vllm::unified_attention', 'vllm::unified_attention_with_output', 'vllm::unified_mla_attention', 'vllm::unified_mla_attention_with_output', 'vllm::mamba_mixer2', 'vllm::mamba_mixer', 'vllm::short_conv', 'vllm::linear_attention', 'vllm::plamo2_mamba_mixer', 'vllm::gdn_attention_core', 'vllm::olmo_hybrid_gdn_full_forward', 'vllm::kda_attention', 'vllm::sparse_attn_indexer', 'vllm::rocm_aiter_sparse_attn_indexer', 'vllm::unified_kv_cache_update', 'vllm::unified_mla_kv_cache_update'], 'compile_mm_encoder': False, 'compile_sizes': [], 'compile_ranges_endpoints': [8192], 'inductor_compile_config': {'enable_auto_functionalized_v2': False, 'combo_kernels': True, 'benchmark_combo_kernel': True}, 'inductor_passes': {}, 'cudagraph_mode': <CUDAGraphMode.FULL_AND_PIECEWISE: (2, 1)>, 'cudagraph_num_of_warmups': 1, 'cudagraph_capture_sizes': [1, 2, 4, 8, 16, 24, 32, 40, 48, 56, 64, 72, 80, 88, 96, 104, 112, 120, 128, 136, 144, 152, 160, 168, 176, 184, 192, 200, 208, 216, 224, 232, 240, 248, 256], 'cudagraph_copy_inputs': False, 'cudagraph_specialize_lora': True, 'use_inductor_graph_partition': False, 'pass_config': {'fuse_norm_quant': False, 'fuse_act_quant': False, 'fuse_attn_quant': False, 'enable_sp': False, 'fuse_gemm_comms': False, 'fuse_allreduce_rms': False}, 'max_cudagraph_capture_size': 256, 'dynamic_shapes_config': {'type': <DynamicShapesType.BACKED: 'backed'>, 'evaluate_guards': False, 'assume_32_bit_indexing': False}, 'local_cache_dir': None, 'fast_moe_cold_start': True, 'static_all_moe_layers': []}
+INFO 12-12 17:12:46 [parallel_state.py:1395] world_size=1 rank=0 local_rank=0 distributed_init_method=tcp://172.17.0.3:56721 backend=nccl
+INFO 12-12 17:12:46 [parallel_state.py:1717] rank 0 in world size 1 is assigned as DP rank 0, PP rank 0, PCP rank 0, TP rank 0, EP rank N/A, EPLB rank N/A
+INFO 12-12 17:12:46 [gpu_model_runner.py:4481] Starting to load model /root/.cache/looplora/hf/hub/models--ByteDance--Ouro-1.4B/snapshots/574fa66cb8bf5abdc979642d01cf2b79b16bfab1...
+INFO 12-12 17:12:47 [cuda.py:317] Using FLASH_ATTN attention backend out of potential backends: ['FLASH_ATTN', 'FLASHINFER', 'TRITON_ATTN', 'FLEX_ATTENTION'].
+INFO 12-12 17:12:47 [flash_attn.py:598] Using FlashAttention version 2
+<frozen importlib._bootstrap_external>:1241: FutureWarning: The cuda.cudart module is deprecated and will be removed in a future release, please switch to use the cuda.bindings.runtime module instead.
+<frozen importlib._bootstrap_external>:1241: FutureWarning: The cuda.nvrtc module is deprecated and will be removed in a future release, please switch to use the cuda.bindings.nvrtc module instead.
+
+Loading safetensors checkpoint shards:   0% Completed | 0/1 [00:00<?, ?it/s]
+
+Loading safetensors checkpoint shards: 100% Completed | 1/1 [00:00<00:00,  1.20it/s]
+
+Loading safetensors checkpoint shards: 100% Completed | 1/1 [00:00<00:00,  1.20it/s]
+
+INFO 12-12 17:12:48 [default_loader.py:384] Loading weights took 0.98 seconds
+INFO 12-12 17:12:49 [gpu_model_runner.py:4566] Model loading took 2.69 GiB memory and 1.577686 seconds
+INFO 12-12 17:12:58 [backends.py:988] Using cache directory: /root/.cache/vllm/torch_compile_cache/ef44c4427c/rank_0_0/backbone for vLLM's torch.compile
+INFO 12-12 17:12:58 [backends.py:1048] Dynamo bytecode transform time: 8.11 s
+INFO 12-12 17:13:03 [backends.py:284] Directly load the compiled graph(s) for compile range (1, 8192) from the cache, took 3.924 s
+INFO 12-12 17:13:03 [monitor.py:48] torch.compile took 12.92 s in total
+INFO 12-12 17:13:03 [decorators.py:296] Directly load AOT compilation from path /root/.cache/vllm/torch_compile_cache/torch_aot_compile/83e6613c3b042d3caf7b1a3c9051d57d6f34990d9a12dbfef1bbb5092f7d2650/rank_0_0/model
+INFO 12-12 17:13:03 [monitor.py:76] Initial profiling/warmup run took 0.79 s
+INFO 12-12 17:13:04 [kv_cache_utils.py:826] Overriding num_gpu_blocks=0 with num_gpu_blocks_override=256
+INFO 12-12 17:13:04 [gpu_model_runner.py:5607] Profiling CUDA graph memory: PIECEWISE=35 (largest=256), FULL=19 (largest=128)
+INFO 12-12 17:13:06 [gpu_model_runner.py:5686] Estimated CUDA graph memory: 0.73 GiB total
+INFO 12-12 17:13:07 [gpu_worker.py:456] Available KV cache memory: 30.46 GiB
+INFO 12-12 17:13:07 [gpu_worker.py:490] In v0.19, CUDA graph memory profiling will be enabled by default (VLLM_MEMORY_PROFILER_ESTIMATE_CUDAGRAPHS=1), which more accurately accounts for CUDA graph memory during KV cache allocation. To try it now, set VLLM_MEMORY_PROFILER_ESTIMATE_CUDAGRAPHS=1 and increase --gpu-memory-utilization from 0.8500 to 0.8686 to maintain the same effective KV cache size.
+INFO 12-12 17:13:07 [kv_cache_utils.py:1316] GPU KV cache size: 41,584 tokens
+INFO 12-12 17:13:07 [kv_cache_utils.py:1321] Maximum concurrency for 2,048 tokens per request: 20.30x
+
+Capturing CUDA graphs (mixed prefill-decode, PIECEWISE):   0%|          | 0/35 [00:00<?, ?it/s]
+Capturing CUDA graphs (mixed prefill-decode, PIECEWISE):   6%|▌         | 2/35 [00:00<00:02, 11.68it/s]
+Capturing CUDA graphs (mixed prefill-decode, PIECEWISE):  11%|█▏        | 4/35 [00:00<00:02, 11.46it/s]
+Capturing CUDA graphs (mixed prefill-decode, PIECEWISE):  17%|█▋        | 6/35 [00:00<00:02, 11.34it/s]
+Capturing CUDA graphs (mixed prefill-decode, PIECEWISE):  23%|██▎       | 8/35 [00:00<00:02, 11.14it/s]
+Capturing CUDA graphs (mixed prefill-decode, PIECEWISE):  29%|██▊       | 10/35 [00:00<00:02, 10.93it/s]
+Capturing CUDA graphs (mixed prefill-decode, PIECEWISE):  34%|███▍      | 12/35 [00:01<00:02, 10.90it/s]
+Capturing CUDA graphs (mixed prefill-decode, PIECEWISE):  40%|████      | 14/35 [00:01<00:01, 10.79it/s]
+Capturing CUDA graphs (mixed prefill-decode, PIECEWISE):  46%|████▌     | 16/35 [00:01<00:01, 10.72it/s]
+Capturing CUDA graphs (mixed prefill-decode, PIECEWISE):  51%|█████▏    | 18/35 [00:01<00:01, 10.58it/s]
+Capturing CUDA graphs (mixed prefill-decode, PIECEWISE):  57%|█████▋    | 20/35 [00:01<00:01,  9.55it/s]
+Capturing CUDA graphs (mixed prefill-decode, PIECEWISE):  60%|██████    | 21/35 [00:02<00:01,  9.50it/s]
+Capturing CUDA graphs (mixed prefill-decode, PIECEWISE):  63%|██████▎   | 22/35 [00:02<00:01,  9.57it/s]
+Capturing CUDA graphs (mixed prefill-decode, PIECEWISE):  69%|██████▊   | 24/35 [00:02<00:01,  9.78it/s]
+Capturing CUDA graphs (mixed prefill-decode, PIECEWISE):  74%|███████▍  | 26/35 [00:02<00:00,  9.88it/s]
+Capturing CUDA graphs (mixed prefill-decode, PIECEWISE):  77%|███████▋  | 27/35 [00:02<00:00,  9.90it/s]
+Capturing CUDA graphs (mixed prefill-decode, PIECEWISE):  83%|████████▎ | 29/35 [00:02<00:00,  9.97it/s]
+Capturing CUDA graphs (mixed prefill-decode, PIECEWISE):  89%|████████▊ | 31/35 [00:03<00:00,  9.95it/s]
+Capturing CUDA graphs (mixed prefill-decode, PIECEWISE):  91%|█████████▏| 32/35 [00:03<00:00,  9.84it/s]
+Capturing CUDA graphs (mixed prefill-decode, PIECEWISE):  94%|█████████▍| 33/35 [00:03<00:00,  9.75it/s]
+Capturing CUDA graphs (mixed prefill-decode, PIECEWISE):  97%|█████████▋| 34/35 [00:03<00:00,  9.65it/s]
+Capturing CUDA graphs (mixed prefill-decode, PIECEWISE): 100%|██████████| 35/35 [00:03<00:00,  9.65it/s]
+Capturing CUDA graphs (mixed prefill-decode, PIECEWISE): 100%|██████████| 35/35 [00:03<00:00, 10.18it/s]
+
+Capturing CUDA graphs (decode, FULL):   0%|          | 0/19 [00:00<?, ?it/s]
+Capturing CUDA graphs (decode, FULL):  11%|█         | 2/19 [00:00<00:01, 13.01it/s]
+Capturing CUDA graphs (decode, FULL):  21%|██        | 4/19 [00:00<00:01, 13.28it/s]
+Capturing CUDA graphs (decode, FULL):  32%|███▏      | 6/19 [00:00<00:00, 13.36it/s]
+Capturing CUDA graphs (decode, FULL):  42%|████▏     | 8/19 [00:00<00:00, 13.23it/s]
+Capturing CUDA graphs (decode, FULL):  53%|█████▎    | 10/19 [00:00<00:00, 13.30it/s]
+Capturing CUDA graphs (decode, FULL):  63%|██████▎   | 12/19 [00:00<00:00, 13.34it/s]
+Capturing CUDA graphs (decode, FULL):  74%|███████▎  | 14/19 [00:01<00:00, 13.30it/s]
+Capturing CUDA graphs (decode, FULL):  84%|████████▍ | 16/19 [00:01<00:00, 13.13it/s]
+Capturing CUDA graphs (decode, FULL):  95%|█████████▍| 18/19 [00:01<00:00, 13.09it/s]
+Capturing CUDA graphs (decode, FULL): 100%|██████████| 19/19 [00:01<00:00, 13.20it/s]
+INFO 12-12 17:13:13 [gpu_model_runner.py:5746] Graph capturing finished in 6 secs, took 0.68 GiB
+INFO 12-12 17:13:13 [gpu_worker.py:617] CUDA graph pool memory: 0.68 GiB (actual), 0.73 GiB (estimated), difference: 0.05 GiB (7.4%).
+INFO 12-12 17:13:13 [core.py:281] init engine (profile, create kv cache, warmup model) took 23.81 seconds
+INFO 12-12 17:13:14 [llm.py:391] Supported tasks: ('generate',)
+{"event": "crg_preflight", "status": "passed", "method": "inflora", "depth": 4, "source_sha256": "899221e3f8bce0c11d663b2641f602541d366882a4164baa9026be8846268607", "config_sha256": "7d326703a447b509801e44c0e2a06aed798255490c55e3611950226a8a2b56c6", "gpu": "NVIDIA A800-SXM4-40GB", "training_updates": 8, "backend_max_logprob_error": 0.2662012577056885, "roundtrip_max_logprob_error": 0.0, "stage_max_logprob_change": 3.348541259765625, "prompt_count": 4}
+[rank0]:[W1212 17:13:15.278062190 ProcessGroupNCCL.cpp:1553] Warning: WARNING: destroy_process_group() was not called before program exit, which can leak resources. For more info, please see https://pytorch.org/docs/stable/distributed.html#shutdown (function operator())

@@ -1,0 +1,628 @@
+{
+  "done": 10,
+  "meta": {
+    "config": {
+      "activation_checkpointing": true,
+      "cache_dir": "/root/.cache/looplora/hf/hub",
+      "calibration_batch": 4,
+      "calibration_cap": 128,
+      "continuation": "last",
+      "deferred_evaluation": true,
+      "depths": [
+        4
+      ],
+      "device": "cuda",
+      "dtype": "bfloat16",
+      "effective_batch": 16,
+      "epochs": 3,
+      "eval_backend": "vllm",
+      "eval_batch": 64,
+      "eval_cache_gib": 12.0,
+      "eval_cap": 0,
+      "eval_seed": 3417,
+      "eval_split": "test",
+      "frozen_reference": "/data0/ziyi/looplora/crg-algorithmic-seed11-20261212-v2/frozen-reference.json",
+      "full_task_grid": true,
+      "half_life": 2.0,
+      "keep_stages": false,
+      "learning_rate": 0.0005,
+      "manifest": "/data0/ziyi/looplora/crg-algorithmic-seed11-20261212-v2/data/manifest.json",
+      "max_length": 2048,
+      "max_new_tokens": 0,
+      "method": "inflora",
+      "micro_batch": 16,
+      "microbatch_tokens": 8192,
+      "model": "ouro",
+      "order": "algorithmic",
+      "panel_all_stages": false,
+      "panel_cap": 0,
+      "primary_depths": [
+        4
+      ],
+      "probe_width": 8,
+      "rank": 8,
+      "run_dir": "/data0/ziyi/looplora/crg-algorithmic-seed11-20261212-v2/train/algorithmic/inflora",
+      "seed": 11,
+      "strength": 0.0,
+      "survival": 0.5,
+      "toy_checkpoint": null,
+      "train_cap": 1600,
+      "train_depth": 4,
+      "vllm_gpu_memory_utilization": 0.85,
+      "vllm_max_num_batched_tokens": 8192,
+      "vllm_max_num_seqs": 128
+    },
+    "cuda_visible_devices": "2",
+    "evaluation": {
+      "depths": [
+        4
+      ],
+      "dtype": "bfloat16",
+      "eval_batch": 64,
+      "eval_cache_gib": 12.0,
+      "eval_cap": 0,
+      "eval_seed": 3417,
+      "eval_split": "test",
+      "manifest_sha256": "9eaa74307f5e7cbb7e6092d2bbe7e38146e198b6b06fad571b306ba7ddc5d068",
+      "max_length": 2048,
+      "max_new_tokens": 0,
+      "model": "ouro",
+      "model_revision": [
+        "ByteDance/Ouro-1.4B",
+        "574fa66cb8bf5abdc979642d01cf2b79b16bfab1"
+      ],
+      "panel_cap": 0,
+      "primary_depths": [
+        4
+      ]
+    },
+    "git": "2861dda5e2e10419d208418e4076116432f487eb",
+    "method_recipe": "paper-form projected activation SVD with DualGPM",
+    "order": [
+      "base_conversion",
+      "binary_alternation",
+      "binary_matrix",
+      "caesar_cipher",
+      "cryptarithm",
+      "isomorphic_strings",
+      "jugs",
+      "rotate_matrix",
+      "string_manipulation",
+      "ab"
+    ],
+    "source_sha256": "899221e3f8bce0c11d663b2641f602541d366882a4164baa9026be8846268607",
+    "torch": "2.10.0+cu128",
+    "train_model_revision": [
+      "ByteDance/Ouro-1.4B",
+      "574fa66cb8bf5abdc979642d01cf2b79b16bfab1"
+    ]
+  },
+  "scores": {
+    "0": {
+      "4": {
+        "ab": {
+          "correct": 0,
+          "count": 400,
+          "format_valid": 0,
+          "ids_sha256": "8a929ef76a1bf7433a4e3a27fef5dc931ef79ebdf3348406c4f2426d15cc0b0e",
+          "predictions_sha256": "1d35d9681c89455df24d4bfaa10d5e4748867ce49dacbc96b21781164737b5f7",
+          "score": 0.0,
+          "seconds": 20.435417853295803
+        },
+        "base_conversion": {
+          "correct": 0,
+          "count": 400,
+          "format_valid": 0,
+          "ids_sha256": "94172eae2c05ca904f3ce6ae114a1751fa647cf77796e61c03580530ba9d1db8",
+          "predictions_sha256": "91ae63319f9ac096b4dba301a922fda56ffde2ef26541d2147f2803ed0b74b7a",
+          "score": 0.0,
+          "seconds": 3.572652630507946
+        },
+        "binary_alternation": {
+          "correct": 0,
+          "count": 400,
+          "format_valid": 0,
+          "ids_sha256": "9e6a046d4c0a1b97154fcbc1aff1d3b5616b9becd9c8aba5832c90aba4f99252",
+          "predictions_sha256": "dc600afa306b866ed2c64987ab3e9ec2f155ba97abb5187437b951d4fb9a02f7",
+          "score": 0.0,
+          "seconds": 3.9641612358391285
+        },
+        "binary_matrix": {
+          "correct": 0,
+          "count": 400,
+          "format_valid": 0,
+          "ids_sha256": "e29941e3324eba44ac440b6a1feca0a9b2a9ad90e1ed575a26161c0821cdd973",
+          "predictions_sha256": "1d2da53ad5b73f905d737f9a259faea75672e14b372459dcabe708e977baba33",
+          "score": 0.0,
+          "seconds": 19.892216984182596
+        },
+        "caesar_cipher": {
+          "correct": 0,
+          "count": 400,
+          "format_valid": 0,
+          "ids_sha256": "6d9561bf8d6dce1c4ab5e6279ed1cc577d98023eb8a5958fc777c99d2f5112dd",
+          "predictions_sha256": "fce6a6f47f42d85262bc2395352f7bd04382770b5684355326676af3c0c7763f",
+          "score": 0.0,
+          "seconds": 9.784278612583876
+        },
+        "cryptarithm": {
+          "correct": 0,
+          "count": 400,
+          "format_valid": 0,
+          "ids_sha256": "60d5d70b9faca54e589f77bd5f424fd5039cc4d4b37d50ec086457e0d8f4fb28",
+          "predictions_sha256": "306e13622d79a4f273d1d9d4740fcd190bbefd800e2095e40fe1f8e0e677cf87",
+          "score": 0.0,
+          "seconds": 17.68855058774352
+        },
+        "isomorphic_strings": {
+          "correct": 0,
+          "count": 400,
+          "format_valid": 0,
+          "ids_sha256": "207fcda87320c6b82c7da79d266c58ff1ac4ce89a6f256c6418f390a6a3b4026",
+          "predictions_sha256": "a98c1f28ec2e88d3511535c361da11f7fcfaf6281ba7384773bb714b6a6142bc",
+          "score": 0.0,
+          "seconds": 2.963835973292589
+        },
+        "jugs": {
+          "correct": 0,
+          "count": 400,
+          "format_valid": 0,
+          "ids_sha256": "4f4ab20ca5c9cb3ebc3f972d6ce096d6cad922aeef06f61b58d4e4493956dd8d",
+          "predictions_sha256": "79b58f92d09b8f783d8d4aeaf3c497229103ceab32e08270d8e1c11c1dab2b49",
+          "score": 0.0,
+          "seconds": 21.737497311085463
+        },
+        "rotate_matrix": {
+          "correct": 0,
+          "count": 400,
+          "format_valid": 0,
+          "ids_sha256": "d98268313ac2f6c5cae5d17d5c3aba5747e2603c4d6c0414a337a4bb720f5888",
+          "predictions_sha256": "5a6849e6eb9aec00124c92186dcafa6cd1bc12e09b0d8d13658b1825427be528",
+          "score": 0.0,
+          "seconds": 21.359631076455116
+        },
+        "string_manipulation": {
+          "correct": 0,
+          "count": 400,
+          "format_valid": 0,
+          "ids_sha256": "160aa30850e9ad5c72de86391321f6a9c7b5f579f290f994b1b9cb9c2cbfc49d",
+          "predictions_sha256": "e7bf87a2d44510af698e6cf07a8272967fb5d7a866dca40c7115b9748bd72e93",
+          "score": 0.0,
+          "seconds": 19.485481686890125
+        }
+      }
+    }
+  },
+  "steps": {
+    "1": {
+      "adapter_state_tensor_bytes": 148570112,
+      "clip_fraction": 1.0,
+      "epochs": [
+        {
+          "epoch": 1,
+          "loss": 1.5200871054609186,
+          "target_tokens": 7669
+        },
+        {
+          "epoch": 2,
+          "loss": 1.2442004355135758,
+          "target_tokens": 7669
+        },
+        {
+          "epoch": 3,
+          "loss": 1.165314288754276,
+          "target_tokens": 7669
+        }
+      ],
+      "inflora": {
+        "initialize_seconds": 6.628215074539185,
+        "initialize_tokens": 42072,
+        "max_available_rank": 1892,
+        "max_rank": 8,
+        "memory_seconds": 5.874600097537041,
+        "memory_tokens": 42072,
+        "min_available_rank": 1844,
+        "min_rank": 8,
+        "threshold": 0.95,
+        "zero_rank_projections": 0
+      },
+      "loss": 1.309867276576257,
+      "mean_weighted_regularizer": 0.0,
+      "padded_tokens": 396720,
+      "peak_bytes": 5252526592,
+      "seconds": 214.47117440775037,
+      "task": "base_conversion",
+      "tokens": 23007,
+      "train_examples": 1600,
+      "trainable_parameters": 786432,
+      "updates": 300
+    },
+    "10": {
+      "adapter_state_tensor_bytes": 244383744,
+      "clip_fraction": 0.4066666666666667,
+      "epochs": [
+        {
+          "epoch": 1,
+          "loss": 0.4240580529182149,
+          "target_tokens": 18948
+        },
+        {
+          "epoch": 2,
+          "loss": 0.22165494350685408,
+          "target_tokens": 18948
+        },
+        {
+          "epoch": 3,
+          "loss": 0.14115682044863725,
+          "target_tokens": 18948
+        }
+      ],
+      "inflora": {
+        "initialize_seconds": 6.517040021717548,
+        "initialize_tokens": 118048,
+        "max_available_rank": 675,
+        "max_rank": 8,
+        "memory_seconds": 6.427553728222847,
+        "memory_tokens": 118048,
+        "min_available_rank": 129,
+        "min_rank": 8,
+        "threshold": 0.995,
+        "zero_rank_projections": 0
+      },
+      "loss": 0.2622899389579021,
+      "mean_weighted_regularizer": 0.0,
+      "padded_tokens": 1110528,
+      "peak_bytes": 5710403072,
+      "seconds": 372.23165475949645,
+      "task": "ab",
+      "tokens": 56844,
+      "train_examples": 1600,
+      "trainable_parameters": 786432,
+      "updates": 300
+    },
+    "2": {
+      "adapter_state_tensor_bytes": 278167552,
+      "clip_fraction": 0.6333333333333333,
+      "epochs": [
+        {
+          "epoch": 1,
+          "loss": 0.9856277945912815,
+          "target_tokens": 3369
+        },
+        {
+          "epoch": 2,
+          "loss": 0.8375251126876745,
+          "target_tokens": 3369
+        },
+        {
+          "epoch": 3,
+          "loss": 0.8187907086737823,
+          "target_tokens": 3369
+        }
+      ],
+      "inflora": {
+        "initialize_seconds": 6.474557019770145,
+        "initialize_tokens": 72340,
+        "max_available_rank": 1779,
+        "max_rank": 8,
+        "memory_seconds": 7.16965888813138,
+        "memory_tokens": 72340,
+        "min_available_rank": 1662,
+        "min_rank": 8,
+        "threshold": 0.955,
+        "zero_rank_projections": 0
+      },
+      "loss": 0.8806478719842461,
+      "mean_weighted_regularizer": 0.0,
+      "padded_tokens": 682736,
+      "peak_bytes": 5401850368,
+      "seconds": 257.8357373736799,
+      "task": "binary_alternation",
+      "tokens": 10107,
+      "train_examples": 1600,
+      "trainable_parameters": 786432,
+      "updates": 300
+    },
+    "3": {
+      "adapter_state_tensor_bytes": 403570688,
+      "clip_fraction": 0.11,
+      "epochs": [
+        {
+          "epoch": 1,
+          "loss": 0.07638683035221101,
+          "target_tokens": 73766
+        },
+        {
+          "epoch": 2,
+          "loss": 0.010844596214739922,
+          "target_tokens": 73766
+        },
+        {
+          "epoch": 3,
+          "loss": 0.0029472548328405707,
+          "target_tokens": 73766
+        }
+      ],
+      "inflora": {
+        "initialize_seconds": 7.8581376150250435,
+        "initialize_tokens": 95104,
+        "max_available_rank": 1678,
+        "max_rank": 8,
+        "memory_seconds": 8.144649043679237,
+        "memory_tokens": 95104,
+        "min_available_rank": 1470,
+        "min_rank": 8,
+        "threshold": 0.96,
+        "zero_rank_projections": 0
+      },
+      "loss": 0.030059560466597166,
+      "mean_weighted_regularizer": 0.0,
+      "padded_tokens": 917184,
+      "peak_bytes": 5877177856,
+      "seconds": 309.4952305071056,
+      "task": "binary_matrix",
+      "tokens": 221298,
+      "train_examples": 1600,
+      "trainable_parameters": 786432,
+      "updates": 300
+    },
+    "4": {
+      "adapter_state_tensor_bytes": 738131968,
+      "clip_fraction": 1.0,
+      "epochs": [
+        {
+          "epoch": 1,
+          "loss": 2.1256525941783315,
+          "target_tokens": 22268
+        },
+        {
+          "epoch": 2,
+          "loss": 0.6869333804092695,
+          "target_tokens": 22268
+        },
+        {
+          "epoch": 3,
+          "loss": 0.36682250929281357,
+          "target_tokens": 22268
+        }
+      ],
+      "inflora": {
+        "initialize_seconds": 5.791156008839607,
+        "initialize_tokens": 46284,
+        "max_available_rank": 1405,
+        "max_rank": 8,
+        "memory_seconds": 6.320031266659498,
+        "memory_tokens": 46284,
+        "min_available_rank": 996,
+        "min_rank": 8,
+        "threshold": 0.965,
+        "zero_rank_projections": 0
+      },
+      "loss": 1.0598028279601381,
+      "mean_weighted_regularizer": 0.0,
+      "padded_tokens": 439424,
+      "peak_bytes": 5846528512,
+      "seconds": 231.75147202983499,
+      "task": "caesar_cipher",
+      "tokens": 66804,
+      "train_examples": 1600,
+      "trainable_parameters": 786432,
+      "updates": 300
+    },
+    "5": {
+      "adapter_state_tensor_bytes": 769982464,
+      "clip_fraction": 0.07,
+      "epochs": [
+        {
+          "epoch": 1,
+          "loss": 0.5151104101315893,
+          "target_tokens": 49500
+        },
+        {
+          "epoch": 2,
+          "loss": 0.45471736992730033,
+          "target_tokens": 49500
+        },
+        {
+          "epoch": 3,
+          "loss": 0.4410433139993687,
+          "target_tokens": 49500
+        }
+      ],
+      "inflora": {
+        "initialize_seconds": 6.289120767265558,
+        "initialize_tokens": 66784,
+        "max_available_rank": 1313,
+        "max_rank": 8,
+        "memory_seconds": 6.61073162406683,
+        "memory_tokens": 66784,
+        "min_available_rank": 844,
+        "min_rank": 8,
+        "threshold": 0.97,
+        "zero_rank_projections": 0
+      },
+      "loss": 0.47029036468608615,
+      "mean_weighted_regularizer": 0.0,
+      "padded_tokens": 632304,
+      "peak_bytes": 5877232128,
+      "seconds": 240.29916308820248,
+      "task": "cryptarithm",
+      "tokens": 148500,
+      "train_examples": 1600,
+      "trainable_parameters": 786432,
+      "updates": 300
+    },
+    "6": {
+      "adapter_state_tensor_bytes": 723943424,
+      "clip_fraction": 0.2833333333333333,
+      "epochs": [
+        {
+          "epoch": 1,
+          "loss": 0.29891515801195057,
+          "target_tokens": 3200
+        },
+        {
+          "epoch": 2,
+          "loss": 0.18289990555262192,
+          "target_tokens": 3200
+        },
+        {
+          "epoch": 3,
+          "loss": 0.11746673062385525,
+          "target_tokens": 3200
+        }
+      ],
+      "inflora": {
+        "initialize_seconds": 4.788077563047409,
+        "initialize_tokens": 48588,
+        "max_available_rank": 1244,
+        "max_rank": 8,
+        "memory_seconds": 5.3214355036616325,
+        "memory_tokens": 48588,
+        "min_available_rank": 748,
+        "min_rank": 8,
+        "threshold": 0.975,
+        "zero_rank_projections": 0
+      },
+      "loss": 0.19976059806280924,
+      "mean_weighted_regularizer": 0.0,
+      "padded_tokens": 457136,
+      "peak_bytes": 5885570560,
+      "seconds": 211.6103416606784,
+      "task": "isomorphic_strings",
+      "tokens": 9600,
+      "train_examples": 1600,
+      "trainable_parameters": 786432,
+      "updates": 300
+    },
+    "7": {
+      "adapter_state_tensor_bytes": 622624768,
+      "clip_fraction": 0.07333333333333333,
+      "epochs": [
+        {
+          "epoch": 1,
+          "loss": 0.18599772213069538,
+          "target_tokens": 42575
+        },
+        {
+          "epoch": 2,
+          "loss": 0.12951143749727617,
+          "target_tokens": 42575
+        },
+        {
+          "epoch": 3,
+          "loss": 0.11792167677014138,
+          "target_tokens": 42575
+        }
+      ],
+      "inflora": {
+        "initialize_seconds": 4.964419547468424,
+        "initialize_tokens": 66080,
+        "max_available_rank": 1145,
+        "max_rank": 8,
+        "memory_seconds": 4.940850343555212,
+        "memory_tokens": 66080,
+        "min_available_rank": 612,
+        "min_rank": 8,
+        "threshold": 0.98,
+        "zero_rank_projections": 0
+      },
+      "loss": 0.14447694546603765,
+      "mean_weighted_regularizer": 0.0,
+      "padded_tokens": 625184,
+      "peak_bytes": 5832142336,
+      "seconds": 235.2531426846981,
+      "task": "jugs",
+      "tokens": 127725,
+      "train_examples": 1600,
+      "trainable_parameters": 786432,
+      "updates": 300
+    },
+    "8": {
+      "adapter_state_tensor_bytes": 541655040,
+      "clip_fraction": 0.06,
+      "epochs": [
+        {
+          "epoch": 1,
+          "loss": 0.30483564780823147,
+          "target_tokens": 57658
+        },
+        {
+          "epoch": 2,
+          "loss": 0.008800267412223627,
+          "target_tokens": 57658
+        },
+        {
+          "epoch": 3,
+          "loss": 0.0027818339359788093,
+          "target_tokens": 57658
+        }
+      ],
+      "inflora": {
+        "initialize_seconds": 5.297876570373774,
+        "initialize_tokens": 72440,
+        "max_available_rank": 1087,
+        "max_rank": 8,
+        "memory_seconds": 5.24739708006382,
+        "memory_tokens": 72440,
+        "min_available_rank": 489,
+        "min_rank": 8,
+        "threshold": 0.985,
+        "zero_rank_projections": 0
+      },
+      "loss": 0.10547258305214463,
+      "mean_weighted_regularizer": 0.0,
+      "padded_tokens": 671888,
+      "peak_bytes": 5980527616,
+      "seconds": 255.16029562056065,
+      "task": "rotate_matrix",
+      "tokens": 172974,
+      "train_examples": 1600,
+      "trainable_parameters": 786432,
+      "updates": 300
+    },
+    "9": {
+      "adapter_state_tensor_bytes": 360939520,
+      "clip_fraction": 0.30666666666666664,
+      "epochs": [
+        {
+          "epoch": 1,
+          "loss": 0.762194829863675,
+          "target_tokens": 9596
+        },
+        {
+          "epoch": 2,
+          "loss": 0.5409420823593744,
+          "target_tokens": 9596
+        },
+        {
+          "epoch": 3,
+          "loss": 0.44873944110003744,
+          "target_tokens": 9596
+        }
+      ],
+      "inflora": {
+        "initialize_seconds": 8.021368358284235,
+        "initialize_tokens": 145104,
+        "max_available_rank": 850,
+        "max_rank": 8,
+        "memory_seconds": 8.004673782736063,
+        "memory_tokens": 145104,
+        "min_available_rank": 263,
+        "min_rank": 8,
+        "threshold": 0.99,
+        "zero_rank_projections": 0
+      },
+      "loss": 0.583958784441029,
+      "mean_weighted_regularizer": 0.0,
+      "padded_tokens": 1405376,
+      "peak_bytes": 6970575872,
+      "seconds": 474.4831751920283,
+      "task": "string_manipulation",
+      "tokens": 28788,
+      "train_examples": 1600,
+      "trainable_parameters": 786432,
+      "updates": 300
+    }
+  }
+}

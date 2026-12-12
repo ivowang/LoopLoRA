@@ -41,3 +41,7 @@ python -m "$study.report" --root "$root"
 `status --output "$root"` 查看进度。训练和评测使用 GPU 0–3 的空闲卡，阶段提交后可续跑。模型检查点和逐题生成存数据盘。用装有 SwanLab 的 Python 运行 `python -m experiments.swanlab_tracking "$root"` 同步各阶段。 [SwanLab loora](../../docs/guides/swanlab.md)
 
 冻结参考及每组十个阶段都评测同一组 4,000 题，共 164,000 次贪心解码。报告 10×10 阶段矩阵、最终宏平均、即时学习增益、后向迁移和格式有效率。
+
+## 结果与归档
+
+已归档四组完整的 40 个训练阶段和 40 个正式评测阶段。InfLoRA 和 LoopLoRA 的终点宏平均 pass@1 分别为 43.60% 和 35.68%。原始预测和模型检查点保存在数据盘，索引记录了它们的 SHA-256。 [结果与分析](results.md) · [四组完整矩阵](report/summary.md) · [归档索引](artifacts.json) · [调度日志](logs/formal-supervisor.log)
