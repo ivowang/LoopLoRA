@@ -14,6 +14,7 @@ import unicodedata
 import torch
 
 from looplora.backends import MODEL_REVISIONS, load_backend
+from looplora.crg_scoring import CRG_TASKS, score_crg_example
 from looplora.inflora import energy_threshold
 from looplora.metrics import summarize_run
 from looplora.scoring import score_task
@@ -23,6 +24,11 @@ from looplora.training import AdapterBank, METHODS, encode_pair, prompt_ids, tra
 
 EVAL_TOKENS = {"C-STANCE": 12, "FOMC": 12, "MeetingBank": 192,
                "Py150": 64, "ScienceQA": 12, "NumGLUE-cm": 24, "NumGLUE-ds": 24, "20Minuten": 128}
+EVAL_TOKENS.update({
+    "base_conversion": 24, "binary_alternation": 12, "binary_matrix": 160, "caesar_cipher": 96,
+    "cryptarithm": 160, "isomorphic_strings": 12, "jugs": 192, "rotate_matrix": 192,
+    "string_manipulation": 96, "ab": 128,
+})
 
 EVALUATOR_SETTINGS = ("eval_backend", "vllm_gpu_memory_utilization",
                       "vllm_max_num_seqs", "vllm_max_num_batched_tokens")
@@ -377,13 +383,19 @@ def generate_batched(backend, rows, config, depth, task):
     return results
 
 
-def measured_score(task, rows, predictions):
+def measured_score(task, rows, predictions, *, outcomes=None):
     digest = hashlib.sha256(json.dumps([x["id"] for x in rows], separators=(",", ":")).encode())
+    if task in CRG_TASKS:
+        if outcomes is None:
+            outcomes = [score_crg_example(task, pred, row) for pred, row in zip(predictions, rows, strict=True)]
+        correct = sum(was_correct for _, was_correct in outcomes)
+        return {"score": correct / len(rows), "count": len(rows), "ids_sha256": digest.hexdigest(),
+                "correct": correct, "format_valid": sum(valid for valid, _ in outcomes)}
     return {"score": score_task(task, predictions, rows), "count": len(rows),
             "ids_sha256": digest.hexdigest()}
 
 
-def evaluate_scores(config, manifest, tasks_by_depth, predict, *, journal=None):
+def evaluate_scores(config, manifest, tasks_by_depth, predict, *, journal=None, prediction_dir=None):
     output = json.loads(journal.read_text(encoding="utf-8")) if journal and journal.is_file() else {}
     for depth, tasks in tasks_by_depth.items():
         result = output.setdefault(str(depth), {})
@@ -393,7 +405,19 @@ def evaluate_scores(config, manifest, tasks_by_depth, predict, *, journal=None):
             rows = evaluation_records(config, manifest, task, depth)
             start = time.monotonic()
             predictions = predict(rows, depth, task)
-            result[task] = measured_score(task, rows, predictions)
+            if prediction_dir is not None:
+                predictions, reasons = predictions
+                outcomes = [score_crg_example(task, pred, row) for pred, row in zip(predictions, rows, strict=True)]
+                details = [{"id": row["id"], "prediction": pred, "finish_reason": reason,
+                            "format_valid": valid, "correct": correct}
+                           for row, pred, reason, (valid, correct) in zip(rows, predictions, reasons, outcomes, strict=True)]
+                prediction_dir.mkdir(parents=True, exist_ok=True)
+                path = prediction_dir / f"{task}.json"
+                write_json(path, details)
+                result[task] = measured_score(task, rows, predictions, outcomes=outcomes)
+                result[task]["predictions_sha256"] = dataset_hash(path)
+            else:
+                result[task] = measured_score(task, rows, predictions)
             if config.panel_cap and len(rows) > config.panel_cap:
                 panel = panel_indices(rows, config.panel_cap, config.eval_seed)
                 result[task]["panel"] = measured_score(task, [rows[j] for j in panel],
@@ -645,6 +669,8 @@ def run_locked(config: Config, rundir: Path):
                                   **residual_options)
             bank.finish_task(spectral_gamma=config.spectral_gamma)
             details["task"] = task
+            if task in CRG_TASKS:
+                details["train_examples"] = len(train)
             if method.uses_inflora:
                 start = time.monotonic()
                 covariances, count = bank.collect_inflora(calibration, **collection)

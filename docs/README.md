@@ -4,6 +4,7 @@
 
 | 想查什么 | 入口 |
 | --- | --- |
+| CRG 四轮持续学习 | [数据、四组方法与运行入口](../experiments/crg-algorithmic-seed11/README.md) |
 | TRACE 之后用什么 benchmark | [近期文献与四轮实验配方](studies/benchmark-selection/2026-12-review.md) |
 | 四轮增益 LoopLoRA | [方法与四组对照](studies/depth-gain/method.md) · [结果与阶段矩阵](studies/depth-gain/results.md) · [复现](../experiments/trace-depth-gain-seed11/README.md) |
 | 谱分段 LoopLoRA 与主实验 | [论文方法](../paper.md#3-方法) · [五方法结果](studies/spectral-looplora/README.md) · [顺序 1 矩阵](studies/spectral-looplora/vllm-order-1.md) · [顺序 2 矩阵](studies/spectral-looplora/vllm-order-2.md) |

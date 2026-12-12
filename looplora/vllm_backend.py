@@ -145,28 +145,36 @@ class VLLMBackend:
         self.engine.apply_model(partial(_restore_worker, weights=self.weights, bank=bank,
                                         config=self.config, depth=self.depth))
 
-    def generate_tokens(self, inputs, maximum):
+    def _completions(self, inputs, maximum):
         if not inputs:
             return []
         params = self.sampling_params(temperature=0., max_tokens=maximum, detokenize=False)
         outputs = self.engine.generate([{"prompt_token_ids": ids} for ids in inputs], params, use_tqdm=False)
-        tokens = []
+        completions = []
         for ids, output in zip(inputs, outputs, strict=True):
             if output.prompt_token_ids != ids or len(output.outputs) != 1:
                 raise RuntimeError("vLLM did not preserve the evaluation token prompts or greedy sample count.")
-            tokens.append(list(output.outputs[0].token_ids))
-        return tokens
+            completions.append(output.outputs[0])
+        return completions
+
+    def generate_tokens(self, inputs, maximum):
+        return [list(output.token_ids) for output in self._completions(inputs, maximum)]
 
     def predict(self, rows, depth, task):
+        predictions, _ = self.predict_details(rows, depth, task)
+        return predictions
+
+    def predict_details(self, rows, depth, task):
         if depth != self.depth:
             raise ValueError("Use a vLLM engine initialized for the requested loop depth.")
         maximum = min(self.config.max_new_tokens or EVAL_TOKENS.get(task, 24), self.config.max_length - 1)
         inputs = [prompt_ids(self.tokenizer, row["prompt"], self.config.max_length - maximum) for row in rows]
         start = time.monotonic()
-        outputs = self.generate_tokens(inputs, maximum)
+        outputs = self._completions(inputs, maximum)
         seconds = time.monotonic() - start
-        count = sum(map(len, outputs))
+        count = sum(len(output.token_ids) for output in outputs)
         event("vllm_generation", depth=depth, task=task, requests=len(rows), prompt_tokens=sum(map(len, inputs)),
               generated_tokens=count, seconds=seconds, generated_tokens_per_second=count / seconds)
-        return [self.tokenizer.decode(tokens, skip_special_tokens=True, clean_up_tokenization_spaces=False)
-                for tokens in outputs]
+        predictions = [self.tokenizer.decode(list(output.token_ids), skip_special_tokens=True,
+                                             clean_up_tokenization_spaces=False) for output in outputs]
+        return predictions, [output.finish_reason for output in outputs]

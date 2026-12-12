@@ -1,4 +1,4 @@
-"""Record deferred TRACE runs in SwanLab without modifying the GPU runner."""
+"""Record deferred full-task evaluations and training runs in SwanLab."""
 
 import argparse
 from dataclasses import dataclass
@@ -20,7 +20,8 @@ TRACE_ACCURACY = import_module("experiments.trace-spectral-fisher-depths-seed11.
 TRAIN_FIELDS = ("stage", "epoch", "update", "loss", "batch_loss", "auxiliary_loss", "regularizer",
                 "grad_norm", "target_tokens", "seconds")
 STAGE_FIELDS = ("loss", "auxiliary_loss", "mean_weighted_regularizer", "clip_fraction", "updates",
-                "tokens", "padded_tokens", "seconds", "trainable_parameters", "peak_bytes")
+                "tokens", "padded_tokens", "train_examples", "seconds", "trainable_parameters",
+                "adapter_state_tensor_bytes", "peak_bytes")
 CONFIG_FIELDS = ("model", "method", "order", "seed", "rank", "train_depth", "depths", "epochs",
                  "learning_rate", "depth_gain_lr", "sd_amplitude_lr", "train_cap", "max_length",
                  "effective_batch", "microbatch_tokens",
@@ -81,14 +82,27 @@ def stage_points(steps):
                 values[f"fisher/calibration_tokens_depth_{depth}"] = tokens
         values.update(scalars("inflora", row.get("inflora", {}),
                               ("min_rank", "max_rank", "threshold", "initialize_tokens", "memory_tokens",
-                               "min_available_rank", "max_available_rank")))
+                               "initialize_seconds", "memory_seconds", "min_available_rank", "max_available_rank")))
         for depth, gain in enumerate(row.get("depth_gains", ()), start=1):
             if type(gain) in (int, float) and isfinite(gain):
                 values[f"depth_gain/loop_{depth}"] = gain
         yield Point("stage", int(stage), values)
 
 
-def score_metrics(prefix, scores):
+def score_metrics(prefix, scores, *, benchmark="trace"):
+    if benchmark == "crg":
+        report = import_module("experiments.crg-algorithmic-seed11.report")
+        totals = report.score_row_metrics(scores)
+        values = {f"{prefix}/{metric}": 100 * totals[metric] for metric in
+                  ("pass_at_1_macro", "pass_at_1_micro", "format_valid_macro", "format_valid_micro")}
+        values.update({f"{prefix}/pass_at_1_count": totals["count"],
+                       f"{prefix}/pass_at_1_correct": totals["correct"],
+                       f"{prefix}/format_valid_count": totals["format_valid_count"]})
+        values.update({f"{prefix}/task_{task}": 100 * point["score"] for task, point in scores.items()})
+        values.update({f"{prefix}/format_valid_{task}": 100 * point["format_valid"] / point["count"]
+                       for task, point in scores.items()})
+        return values
+
     values = {f"{prefix}/trace_macro": 100 * mean(row["score"] for row in scores.values())}
     values.update({f"{prefix}/task_{task}": 100 * row["score"] for task, row in scores.items()})
     if set(TRACE_ACCURACY.ACCURACY_TASKS).issubset(scores):
@@ -102,7 +116,7 @@ def score_metrics(prefix, scores):
     return values
 
 
-def evaluation_points(directory, tasks, depths, frozen=None):
+def evaluation_points(directory, tasks, depths, frozen=None, *, benchmark="trace"):
     points, complete = [], 0
     task_set = set(tasks)
     for depth in depths:
@@ -111,7 +125,7 @@ def evaluation_points(directory, tasks, depths, frozen=None):
         anchor = (frozen or {}).get(str(depth), {})
         full_anchor = anchor.keys() == task_set
         if full_anchor:
-            points.append(Point(stream, 0, score_metrics(prefix, anchor)))
+            points.append(Point(stream, 0, score_metrics(prefix, anchor, benchmark=benchmark)))
         contiguous = full_anchor
         for stage in range(1, len(tasks) + 1):
             shard = read_json(directory / f"evaluation-{stage}-depth-{depth}.json")
@@ -130,21 +144,23 @@ def evaluation_points(directory, tasks, depths, frozen=None):
             # An out-of-order worker can finish a later stage first. Publishing
             # the contiguous prefix also makes cloud resume safe.
             if contiguous:
-                points.append(Point(stream, stage, score_metrics(prefix, scores)))
+                points.append(Point(stream, stage, score_metrics(prefix, scores, benchmark=benchmark)))
     return points, complete
 
 
-def result_points(result, depths, last_stage):
+def result_points(result, depths, last_stage, *, benchmark="trace"):
+    metrics = {"immediate": "immediate", "bwt": "bwt", "acquisition": "acquisition", "forward_transfer": "forward_transfer"}
+    if benchmark == "crg":
+        metrics.update(acquisition="tlg", forward_transfer="fwt")
     for depth in depths:
         key = str(depth)
         summary = result["summary"][key]
-        values = score_metrics("final", result["scores"][str(last_stage)][key])
-        values.update({f"final/{metric}": 100 * summary[metric]
-                       for metric in ("immediate", "bwt", "acquisition", "forward_transfer")})
+        values = score_metrics("final", result["scores"][str(last_stage)][key], benchmark=benchmark)
+        values.update({f"final/{label}": 100 * summary[metric] for metric, label in metrics.items()})
         yield Point("final", depth, values)
 
 
-def collect(root, directory, tasks, depths):
+def collect(root, directory, tasks, depths, *, benchmark="trace"):
     progress = read_json(directory / "training.json") or read_json(directory / "progress.json")
     steps = progress.get("steps", {})
     points = []
@@ -154,13 +170,13 @@ def collect(root, directory, tasks, depths):
             points.extend(training_points(stream, steps))
     points.extend(stage_points(steps))
     frozen = read_json(root / "frozen-reference.json").get("scores", {}).get("0", {})
-    evaluation, complete = evaluation_points(directory, tasks, depths, frozen)
+    evaluation, complete = evaluation_points(directory, tasks, depths, frozen, benchmark=benchmark)
     points.extend(evaluation)
     result = read_json(directory / "results.json")
     expected = len(tasks) * len(depths)
     done = bool(result) and len(evaluation) == expected + len(depths)
     if done:
-        points.extend(result_points(result, depths, len(tasks)))
+        points.extend(result_points(result, depths, len(tasks), benchmark=benchmark))
     status = {
         "preflights_completed": sum(read_json(p).get("status") == "passed"
                                     for p in (root / "preflight").glob("*.json")),
@@ -206,8 +222,9 @@ def follow(root, directory, options):
 
     config = read_json(directory / "config.json")
     if not config["deferred_evaluation"] or not config["full_task_grid"]:
-        raise ValueError("This tracker expects deferred evaluation of the full TRACE task grid.")
+        raise ValueError("This tracker expects deferred evaluation of the full task grid.")
     manifest = read_json(Path(config["manifest"]))
+    benchmark = "crg" if manifest.get("suite") == "crg" else "trace"
     tasks = manifest["orders"][config["order"]]
     if config.get("stage_limit"):
         tasks = tasks[:config["stage_limit"]]
@@ -228,7 +245,7 @@ def follow(root, directory, options):
                               "url": run.url if run.mode == "online" else None,
                               "trajectory": str(directory.relative_to(root))}), flush=True)
             while True:
-                points, done = collect(root, directory, tasks, depths)
+                points, done = collect(root, directory, tasks, depths, benchmark=benchmark)
                 for point in points:
                     if point.step > seen.get(point.stream, -1) and point.values:
                         run.log(point.values, step=point.step)

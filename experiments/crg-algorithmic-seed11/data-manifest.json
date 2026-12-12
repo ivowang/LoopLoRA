@@ -1,0 +1,2332 @@
+{
+  "caps": {
+    "calibration": 128,
+    "dev": 256,
+    "test": 400,
+    "train": 1600
+  },
+  "orders": {
+    "algorithmic": [
+      "base_conversion",
+      "binary_alternation",
+      "binary_matrix",
+      "caesar_cipher",
+      "cryptarithm",
+      "isomorphic_strings",
+      "jugs",
+      "rotate_matrix",
+      "string_manipulation",
+      "ab"
+    ]
+  },
+  "profile": "benchmark",
+  "seed": 20261212,
+  "seed_policy": {
+    "candidate_window": 100000,
+    "formula": "((data_seed * task_count + task_index) * 3 + split_index) * candidate_window + source_index",
+    "split_order": [
+      "train",
+      "dev",
+      "test"
+    ],
+    "version": 1
+  },
+  "source": {
+    "crg_config": "https://github.com/crg-rl/crg/blob/ba547ca541b62f01909db25c3c4d31ba1a33800f/mllm-crl/mllm_crl/task/reasoning_gym/config/crl_tasks_algorithmic.yaml",
+    "crg_revision": "ba547ca541b62f01909db25c3c4d31ba1a33800f",
+    "generator": "reasoning-gym",
+    "generator_release": "https://pypi.org/project/reasoning-gym/0.1.24/",
+    "generator_version": "0.1.24",
+    "generator_wheel_sha256": "b6520860b603c6c2cc86835147193a8e5cce2f100f02779cb1cf0b6ca940ca2f",
+    "python_version": "3.11.15"
+  },
+  "split_policy": {
+    "calibration": {
+      "identity": "same rows and IDs as train; disjoint from dev and test",
+      "selection": "v1 SHA-256 rank of row IDs with data seed and task",
+      "source_split": "train"
+    },
+    "dedupe_priority": [
+      "test",
+      "dev",
+      "train"
+    ],
+    "prompt_normalization": "Unicode NFKC with collapsed whitespace"
+  },
+  "suite": "crg",
+  "tasks": {
+    "ab": {
+      "config": {
+        "length": 10
+      },
+      "input_identity": "initial token sequence",
+      "metric": "pass@1",
+      "published_overrides": {},
+      "splits": {
+        "calibration": {
+          "count": 128,
+          "ids_sha256": "fe9e51b50dca96c54d04f0314794d7800edd3033536ff80bde9485ce80939c59",
+          "sha256": "3736e71eceafc8287e3ee3bdfedc985accb2ac28bee11baa7656d3e641f31c43",
+          "source_split": "train",
+          "statistics": {
+            "difficulty_histograms": {
+              "program_tokens": {
+                "10": 128
+              }
+            },
+            "explicit_empty_targets": 0,
+            "prompt_characters": {
+              "max": 714,
+              "mean": 714.0,
+              "min": 714
+            },
+            "target_characters": {
+              "max": 29,
+              "mean": 14.84375,
+              "min": 5
+            },
+            "zero_targets": 0
+          }
+        },
+        "dev": {
+          "candidate_count": 256,
+          "count": 256,
+          "ids_sha256": "eed0fc2bb4a9166a5c492de442dae716c304bf3ffc87fa43d628ca717d7eb623",
+          "rejected": {},
+          "seed_start": 60783638800000,
+          "seed_stop": 60783638900000,
+          "sha256": "a76a6499460063df06716fa7008b5ec2a5a005476618e5390b6ac2de69875f07",
+          "source_split": "dev",
+          "statistics": {
+            "difficulty_histograms": {
+              "program_tokens": {
+                "10": 256
+              }
+            },
+            "explicit_empty_targets": 0,
+            "prompt_characters": {
+              "max": 714,
+              "mean": 714.0,
+              "min": 714
+            },
+            "target_characters": {
+              "max": 29,
+              "mean": 15.640625,
+              "min": 5
+            },
+            "zero_targets": 0
+          }
+        },
+        "test": {
+          "candidate_count": 400,
+          "count": 400,
+          "ids_sha256": "8a929ef76a1bf7433a4e3a27fef5dc931ef79ebdf3348406c4f2426d15cc0b0e",
+          "rejected": {},
+          "seed_start": 60783638900000,
+          "seed_stop": 60783639000000,
+          "sha256": "ee3e37efdd13c2ed5a55c8309aecb847d6d5ba981ed2425a8f2d7accd77cdd82",
+          "source_split": "test",
+          "statistics": {
+            "difficulty_histograms": {
+              "program_tokens": {
+                "10": 400
+              }
+            },
+            "explicit_empty_targets": 3,
+            "prompt_characters": {
+              "max": 714,
+              "mean": 714.0,
+              "min": 714
+            },
+            "target_characters": {
+              "max": 29,
+              "mean": 15.5075,
+              "min": 2
+            },
+            "zero_targets": 0
+          }
+        },
+        "train": {
+          "candidate_count": 1601,
+          "count": 1600,
+          "ids_sha256": "9c27df725a8bb8b1c824e90ffa6ee52e8b242b02de86273a2aba39580c58cdd1",
+          "rejected": {
+            "prompt_duplicate": 1
+          },
+          "seed_start": 60783638700000,
+          "seed_stop": 60783638800000,
+          "sha256": "ef47edfbbea19fb87588dfe742972e8c45f06c2cdfbd5a4759be24f6df7016b0",
+          "source_split": "train",
+          "statistics": {
+            "difficulty_histograms": {
+              "program_tokens": {
+                "10": 1600
+              }
+            },
+            "explicit_empty_targets": 6,
+            "prompt_characters": {
+              "max": 714,
+              "mean": 714.0,
+              "min": 714
+            },
+            "target_characters": {
+              "max": 29,
+              "mean": 15.26375,
+              "min": 2
+            },
+            "zero_targets": 0
+          }
+        }
+      }
+    },
+    "base_conversion": {
+      "config": {
+        "max_base": 16,
+        "max_value": 1000,
+        "min_base": 2,
+        "min_value": 0
+      },
+      "input_identity": "decimal value; source base; target base",
+      "metric": "pass@1",
+      "published_overrides": {},
+      "splits": {
+        "calibration": {
+          "count": 128,
+          "ids_sha256": "190417a4e114c6819f3f54204ea9775623d68d4d0d40d2cf80b9490b4f6aae7c",
+          "sha256": "dbc40ad43079f5ca21ae3aa16e6176b66d3ca9bab361aaf78ec30737875441a2",
+          "source_split": "train",
+          "statistics": {
+            "difficulty_histograms": {
+              "source_base": {
+                "10": 7,
+                "11": 2,
+                "12": 8,
+                "13": 11,
+                "14": 8,
+                "15": 8,
+                "16": 7,
+                "2": 11,
+                "3": 4,
+                "4": 11,
+                "5": 9,
+                "6": 11,
+                "7": 11,
+                "8": 9,
+                "9": 11
+              },
+              "target_base": {
+                "10": 3,
+                "11": 8,
+                "12": 11,
+                "13": 9,
+                "14": 12,
+                "15": 5,
+                "16": 9,
+                "2": 10,
+                "3": 6,
+                "4": 7,
+                "5": 9,
+                "6": 14,
+                "7": 11,
+                "8": 8,
+                "9": 6
+              }
+            },
+            "explicit_empty_targets": 0,
+            "prompt_characters": {
+              "max": 277,
+              "mean": 271.2421875,
+              "min": 267
+            },
+            "target_characters": {
+              "max": 10,
+              "mean": 3.8515625,
+              "min": 1
+            },
+            "zero_targets": 0
+          }
+        },
+        "dev": {
+          "candidate_count": 258,
+          "count": 256,
+          "ids_sha256": "4b99d62745867ab0c5ec22e0b77ea6b28f054fc5b64e5be51b8413dddfb43c98",
+          "rejected": {
+            "prompt_duplicate": 2
+          },
+          "seed_start": 60783636100000,
+          "seed_stop": 60783636200000,
+          "sha256": "22b8fab798b92456ef2df0a6c4a800ccac6dd7935399c9e29df7c87070e7e980",
+          "source_split": "dev",
+          "statistics": {
+            "difficulty_histograms": {
+              "source_base": {
+                "10": 12,
+                "11": 14,
+                "12": 23,
+                "13": 17,
+                "14": 15,
+                "15": 21,
+                "16": 18,
+                "2": 20,
+                "3": 12,
+                "4": 14,
+                "5": 27,
+                "6": 10,
+                "7": 17,
+                "8": 13,
+                "9": 23
+              },
+              "target_base": {
+                "10": 19,
+                "11": 25,
+                "12": 21,
+                "13": 10,
+                "14": 15,
+                "15": 17,
+                "16": 25,
+                "2": 20,
+                "3": 14,
+                "4": 14,
+                "5": 18,
+                "6": 14,
+                "7": 12,
+                "8": 17,
+                "9": 15
+              }
+            },
+            "explicit_empty_targets": 0,
+            "prompt_characters": {
+              "max": 281,
+              "mean": 271.44921875,
+              "min": 268
+            },
+            "target_characters": {
+              "max": 10,
+              "mean": 3.7734375,
+              "min": 1
+            },
+            "zero_targets": 0
+          }
+        },
+        "test": {
+          "candidate_count": 400,
+          "count": 400,
+          "ids_sha256": "94172eae2c05ca904f3ce6ae114a1751fa647cf77796e61c03580530ba9d1db8",
+          "rejected": {},
+          "seed_start": 60783636200000,
+          "seed_stop": 60783636300000,
+          "sha256": "609a3af89ea9470ab2919578844bb6b94790c9d4c4607babb1ab3f106ea9c185",
+          "source_split": "test",
+          "statistics": {
+            "difficulty_histograms": {
+              "source_base": {
+                "10": 34,
+                "11": 27,
+                "12": 31,
+                "13": 26,
+                "14": 24,
+                "15": 28,
+                "16": 25,
+                "2": 20,
+                "3": 27,
+                "4": 32,
+                "5": 21,
+                "6": 26,
+                "7": 23,
+                "8": 27,
+                "9": 29
+              },
+              "target_base": {
+                "10": 20,
+                "11": 25,
+                "12": 21,
+                "13": 25,
+                "14": 31,
+                "15": 25,
+                "16": 46,
+                "2": 32,
+                "3": 24,
+                "4": 24,
+                "5": 23,
+                "6": 27,
+                "7": 24,
+                "8": 27,
+                "9": 26
+              }
+            },
+            "explicit_empty_targets": 0,
+            "prompt_characters": {
+              "max": 281,
+              "mean": 271.3775,
+              "min": 268
+            },
+            "target_characters": {
+              "max": 10,
+              "mean": 3.8175,
+              "min": 1
+            },
+            "zero_targets": 0
+          }
+        },
+        "train": {
+          "candidate_count": 1612,
+          "count": 1600,
+          "ids_sha256": "1240c5c2d3c7adf0942f9d578cbb16012268bfe8e09ac642c44fb2ca3888b336",
+          "rejected": {
+            "prompt_duplicate": 12
+          },
+          "seed_start": 60783636000000,
+          "seed_stop": 60783636100000,
+          "sha256": "2b171781e8e290d80d6f4f7e7ea7484f8c45ecf2669dbda6ea9fb2d338c10373",
+          "source_split": "train",
+          "statistics": {
+            "difficulty_histograms": {
+              "source_base": {
+                "10": 116,
+                "11": 107,
+                "12": 118,
+                "13": 99,
+                "14": 104,
+                "15": 100,
+                "16": 108,
+                "2": 111,
+                "3": 106,
+                "4": 107,
+                "5": 123,
+                "6": 102,
+                "7": 102,
+                "8": 92,
+                "9": 105
+              },
+              "target_base": {
+                "10": 126,
+                "11": 104,
+                "12": 100,
+                "13": 126,
+                "14": 97,
+                "15": 99,
+                "16": 100,
+                "2": 110,
+                "3": 99,
+                "4": 104,
+                "5": 122,
+                "6": 109,
+                "7": 86,
+                "8": 107,
+                "9": 111
+              }
+            },
+            "explicit_empty_targets": 0,
+            "prompt_characters": {
+              "max": 281,
+              "mean": 271.294375,
+              "min": 267
+            },
+            "target_characters": {
+              "max": 10,
+              "mean": 3.819375,
+              "min": 1
+            },
+            "zero_targets": 2
+          }
+        }
+      }
+    },
+    "binary_alternation": {
+      "config": {
+        "max_n": 30,
+        "min_n": 10,
+        "p_solvable": 0.9
+      },
+      "input_identity": "literal bit string",
+      "metric": "pass@1",
+      "published_overrides": {
+        "p_solvable": 0.9
+      },
+      "splits": {
+        "calibration": {
+          "count": 128,
+          "ids_sha256": "8c23bf9e05675080e2218aced2f7acc3d628b8b4cb7bc7dd5d7c79ac1e3d1d62",
+          "sha256": "8f0b2bae91abf71affa7d87df3bff6449a15492ee931844a6fc9870419dadc4b",
+          "source_split": "train",
+          "statistics": {
+            "difficulty_histograms": {
+              "bits": {
+                "10": 6,
+                "11": 9,
+                "12": 5,
+                "13": 7,
+                "14": 7,
+                "15": 3,
+                "16": 6,
+                "17": 4,
+                "18": 8,
+                "19": 6,
+                "20": 7,
+                "21": 2,
+                "22": 9,
+                "23": 2,
+                "24": 6,
+                "25": 6,
+                "26": 5,
+                "27": 5,
+                "28": 9,
+                "29": 7,
+                "30": 9
+              },
+              "solvable": {
+                "false": 12,
+                "true": 116
+              }
+            },
+            "explicit_empty_targets": 0,
+            "prompt_characters": {
+              "max": 508,
+              "mean": 498.1953125,
+              "min": 488
+            },
+            "target_characters": {
+              "max": 2,
+              "mean": 1.09375,
+              "min": 1
+            },
+            "zero_targets": 0
+          }
+        },
+        "dev": {
+          "candidate_count": 256,
+          "count": 256,
+          "ids_sha256": "dc6e5f7876b878a87a5dbc4971bd1f20ce82cc8089ae11464c8026e2cfea09b8",
+          "rejected": {},
+          "seed_start": 60783636400000,
+          "seed_stop": 60783636500000,
+          "sha256": "b65a06e7d9c02e5aecc8c92acca7eeef2f1f4030750aca040e52798d311a605a",
+          "source_split": "dev",
+          "statistics": {
+            "difficulty_histograms": {
+              "bits": {
+                "10": 5,
+                "11": 14,
+                "12": 14,
+                "13": 9,
+                "14": 11,
+                "15": 8,
+                "16": 17,
+                "17": 13,
+                "18": 13,
+                "19": 12,
+                "20": 19,
+                "21": 9,
+                "22": 11,
+                "23": 7,
+                "24": 16,
+                "25": 10,
+                "26": 25,
+                "27": 7,
+                "28": 11,
+                "29": 13,
+                "30": 10,
+                "32": 2
+              },
+              "solvable": {
+                "false": 21,
+                "true": 235
+              }
+            },
+            "explicit_empty_targets": 0,
+            "prompt_characters": {
+              "max": 510,
+              "mean": 498.359375,
+              "min": 488
+            },
+            "target_characters": {
+              "max": 2,
+              "mean": 1.0859375,
+              "min": 1
+            },
+            "zero_targets": 0
+          }
+        },
+        "test": {
+          "candidate_count": 400,
+          "count": 400,
+          "ids_sha256": "9e6a046d4c0a1b97154fcbc1aff1d3b5616b9becd9c8aba5832c90aba4f99252",
+          "rejected": {},
+          "seed_start": 60783636500000,
+          "seed_stop": 60783636600000,
+          "sha256": "f276d0cb4d73a2122a0f8f7180359840d82a6fa40ae1b9fb072da8a414f2785c",
+          "source_split": "test",
+          "statistics": {
+            "difficulty_histograms": {
+              "bits": {
+                "10": 17,
+                "11": 19,
+                "12": 19,
+                "13": 13,
+                "14": 19,
+                "15": 21,
+                "16": 25,
+                "17": 21,
+                "18": 15,
+                "19": 12,
+                "20": 17,
+                "21": 14,
+                "22": 21,
+                "23": 19,
+                "24": 20,
+                "25": 22,
+                "26": 23,
+                "27": 15,
+                "28": 23,
+                "29": 15,
+                "30": 28,
+                "32": 2
+              },
+              "solvable": {
+                "false": 42,
+                "true": 358
+              }
+            },
+            "explicit_empty_targets": 0,
+            "prompt_characters": {
+              "max": 510,
+              "mean": 498.4025,
+              "min": 488
+            },
+            "target_characters": {
+              "max": 2,
+              "mean": 1.105,
+              "min": 1
+            },
+            "zero_targets": 0
+          }
+        },
+        "train": {
+          "candidate_count": 1624,
+          "count": 1600,
+          "ids_sha256": "47f9956589275cfe75eb0858edaf590558c6f163663b3ba80013fe079c30dcbc",
+          "rejected": {
+            "prompt_duplicate": 24
+          },
+          "seed_start": 60783636300000,
+          "seed_stop": 60783636400000,
+          "sha256": "76fcfcb57a2a0296b6843b1db08f6a452d7fa9f77c54eb62da7e63b695a7c11e",
+          "source_split": "train",
+          "statistics": {
+            "difficulty_histograms": {
+              "bits": {
+                "10": 51,
+                "11": 66,
+                "12": 64,
+                "13": 68,
+                "14": 89,
+                "15": 69,
+                "16": 75,
+                "17": 73,
+                "18": 95,
+                "19": 72,
+                "20": 93,
+                "21": 80,
+                "22": 82,
+                "23": 60,
+                "24": 84,
+                "25": 74,
+                "26": 87,
+                "27": 70,
+                "28": 95,
+                "29": 71,
+                "30": 79,
+                "32": 3
+              },
+              "solvable": {
+                "false": 165,
+                "true": 1435
+              }
+            },
+            "explicit_empty_targets": 0,
+            "prompt_characters": {
+              "max": 510,
+              "mean": 498.384375,
+              "min": 488
+            },
+            "target_characters": {
+              "max": 2,
+              "mean": 1.105625,
+              "min": 1
+            },
+            "zero_targets": 1
+          }
+        }
+      }
+    },
+    "binary_matrix": {
+      "config": {
+        "max_n": 6,
+        "min_n": 2,
+        "p_zero": 0.25
+      },
+      "input_identity": "literal matrix",
+      "metric": "pass@1",
+      "published_overrides": {
+        "max_n": 6,
+        "min_n": 2
+      },
+      "source_adjustment": "Match size proportions across splits within the unique small-grid support.",
+      "splits": {
+        "calibration": {
+          "count": 128,
+          "ids_sha256": "e7fc0fc6420e19374ca22954f5dc3638da37953fd58ca7f9f6892ea146df6438",
+          "sha256": "28345b3feee4dc9a667ff693b2da9858056bc34a2e6ffe5ef77d0e3c1f09d3fa",
+          "source_split": "train",
+          "statistics": {
+            "difficulty_histograms": {
+              "size": {
+                "2": 3,
+                "3": 15,
+                "4": 42,
+                "5": 33,
+                "6": 35
+              },
+              "zero_cells": {
+                "1": 2,
+                "10": 4,
+                "11": 2,
+                "12": 12,
+                "13": 1,
+                "2": 6,
+                "3": 13,
+                "4": 14,
+                "5": 18,
+                "6": 26,
+                "7": 9,
+                "8": 10,
+                "9": 11
+              }
+            },
+            "explicit_empty_targets": 0,
+            "prompt_characters": {
+              "max": 452,
+              "mean": 425.375,
+              "min": 388
+            },
+            "target_characters": {
+              "max": 71,
+              "mean": 44.375,
+              "min": 7
+            },
+            "zero_targets": 0
+          }
+        },
+        "dev": {
+          "candidate_count": 446,
+          "count": 256,
+          "ids_sha256": "3f891a87c8ebc91e4079036f90e34522ac086566b9066d5dba08c1c71a964232",
+          "matrix_size_quota": {
+            "2": 1,
+            "3": 38,
+            "4": 73,
+            "5": 72,
+            "6": 72
+          },
+          "rejected": {
+            "matrix_size_quota": 172,
+            "prompt_duplicate": 18
+          },
+          "seed_start": 60783636700000,
+          "seed_stop": 60783636800000,
+          "sha256": "61905f093d4e7c62c2a87f3b84e57fe12a43435f762bc25efc38fe421168f52f",
+          "source_split": "dev",
+          "statistics": {
+            "difficulty_histograms": {
+              "size": {
+                "2": 1,
+                "3": 38,
+                "4": 73,
+                "5": 72,
+                "6": 72
+              },
+              "zero_cells": {
+                "1": 3,
+                "10": 17,
+                "11": 6,
+                "12": 14,
+                "13": 5,
+                "14": 3,
+                "2": 7,
+                "3": 30,
+                "4": 39,
+                "5": 29,
+                "6": 26,
+                "7": 35,
+                "8": 22,
+                "9": 20
+              }
+            },
+            "explicit_empty_targets": 0,
+            "prompt_characters": {
+              "max": 452,
+              "mean": 426.140625,
+              "min": 388
+            },
+            "target_characters": {
+              "max": 71,
+              "mean": 45.140625,
+              "min": 7
+            },
+            "zero_targets": 0
+          }
+        },
+        "test": {
+          "candidate_count": 595,
+          "count": 400,
+          "ids_sha256": "e29941e3324eba44ac440b6a1feca0a9b2a9ad90e1ed575a26161c0821cdd973",
+          "matrix_size_quota": {
+            "2": 2,
+            "3": 60,
+            "4": 113,
+            "5": 113,
+            "6": 112
+          },
+          "rejected": {
+            "matrix_size_quota": 187,
+            "prompt_duplicate": 8
+          },
+          "seed_start": 60783636800000,
+          "seed_stop": 60783636900000,
+          "sha256": "b23548b57fa7a2a9a4ff97132111373b0e9cb6fbee6aa51aaf75d29d8ea4f513",
+          "source_split": "test",
+          "statistics": {
+            "difficulty_histograms": {
+              "size": {
+                "2": 2,
+                "3": 60,
+                "4": 113,
+                "5": 113,
+                "6": 112
+              },
+              "zero_cells": {
+                "1": 5,
+                "10": 26,
+                "11": 22,
+                "12": 15,
+                "13": 5,
+                "16": 1,
+                "17": 1,
+                "2": 23,
+                "3": 45,
+                "4": 56,
+                "5": 33,
+                "6": 38,
+                "7": 45,
+                "8": 44,
+                "9": 41
+              }
+            },
+            "explicit_empty_targets": 0,
+            "prompt_characters": {
+              "max": 452,
+              "mean": 426.065,
+              "min": 388
+            },
+            "target_characters": {
+              "max": 71,
+              "mean": 45.065,
+              "min": 7
+            },
+            "zero_targets": 0
+          }
+        },
+        "train": {
+          "candidate_count": 5058,
+          "count": 1600,
+          "ids_sha256": "57cdc826233f78e7e766b9f06bbd31edde6b37313be5a9585da6425acb6f3fd7",
+          "matrix_size_quota": {
+            "2": 8,
+            "3": 240,
+            "4": 451,
+            "5": 451,
+            "6": 450
+          },
+          "rejected": {
+            "matrix_size_quota": 2637,
+            "prompt_duplicate": 821
+          },
+          "seed_start": 60783636600000,
+          "seed_stop": 60783636700000,
+          "sha256": "6789f53f55420241638228af292e76c7a0e0716ab625248454e923562c66a94f",
+          "source_split": "train",
+          "statistics": {
+            "difficulty_histograms": {
+              "size": {
+                "2": 8,
+                "3": 240,
+                "4": 451,
+                "5": 451,
+                "6": 450
+              },
+              "zero_cells": {
+                "1": 12,
+                "10": 96,
+                "11": 78,
+                "12": 55,
+                "13": 36,
+                "14": 19,
+                "15": 5,
+                "16": 5,
+                "17": 3,
+                "2": 54,
+                "3": 125,
+                "4": 225,
+                "5": 227,
+                "6": 209,
+                "7": 182,
+                "8": 140,
+                "9": 129
+              }
+            },
+            "explicit_empty_targets": 0,
+            "prompt_characters": {
+              "max": 452,
+              "mean": 426.10375,
+              "min": 388
+            },
+            "target_characters": {
+              "max": 71,
+              "mean": 45.10375,
+              "min": 7
+            },
+            "zero_targets": 0
+          }
+        }
+      }
+    },
+    "caesar_cipher": {
+      "config": {
+        "delimiter": ".",
+        "max_rotation": 25,
+        "max_words": 10,
+        "min_rotation": 1,
+        "min_words": 3
+      },
+      "input_identity": "ciphertext and shift; plaintext grouped across splits",
+      "metric": "pass@1",
+      "plaintext_group_policy": "SHA-256-rank valid plaintexts, reserve ceil(rows / rotations) for each split, then divide remaining plaintexts evenly in train/dev/test order.",
+      "plaintext_groups": {
+        "dev": {
+          "count": 41,
+          "sha256": [
+            "0cc4a649db1810ac9d206b72fffb390af80b5c578c768d9b3c58aa49fbf6949f",
+            "0fa9b0da9e5331f33a269d08599298023873bec88c202b04c8f6c96b9fa2dde7",
+            "11fe80a3f54cc003bbf586040666dc74ad44343c13d6bcfae47137443cc83f90",
+            "13ced5da542a91ab3c76c3e9d7cdd5eff56d8d0a7cfe9606d1c357ce2937a5b3",
+            "1aa12b207eea60da9712478e6f2af1d9861e14bd828471ecb4273ef867a267bb",
+            "1bab539215cd766bb7742e81a20a95b34e091c25d407d2fa39701c4139c8dac6",
+            "23040cfa4794ba2ab577e2ff984ef386c14840236b1970771248b3e531e2f359",
+            "23bb5e28351e22ca27463b8603bab1be97089bd785e531e2560042cb31d7f9a1",
+            "23db3535215d730e6dd43bb109133b2471454343fe9971d3d71f45bcf99225e3",
+            "28cb274ccb479eb61b8df0b1e585a648110c85a78d9e30e0c7a47c2f8899638f",
+            "3d9215c33dc4e64969aa4355c0189e242bd5c91cee3d7ac74bfbcab0597eb623",
+            "457c15d3f6bd658630849eaecdb16f5ab13aec3f279a77d1128109338fba0bd6",
+            "596947dc679f7fa984da99d8635d401df6d01bf2c7be7ede0a1c84cd08e16d34",
+            "5b1555ff8330097c01b1a8bc150e345c688f4cab387a773e96b6ba945ca84afc",
+            "5ceaa73cf37f9e383da685e56254273528d69a2dea50bc7ea3e136d08649b4e5",
+            "61fd626d1f92d3fd2993d80873061472b0d5226885c6cf7df6bc4af2ee33be89",
+            "6584aecd5e2adf96a8820b4d2c51fde589df27da6b78314391ee1f1f8c711c5f",
+            "6f7d36243e49f4f8d6361b99aef373bc50cca00af2f59a2b579da87d11cf6a37",
+            "71a5988d3987a71990f8e07d890e51902652e57a4baba564bc8dc6d64582c781",
+            "72bf2bf3edc8dcf710112ca825be1129b78c8c32ce6014e20ff7806705d3aab4",
+            "79321be507a75eeab9ca70d6b31e82b89c877ae9b209003c1eb73315f342cc31",
+            "7f58da5c753430ce6004d9c85698751f6ce3417c08ae7d232688303b55a0c914",
+            "8012c33dae4024d1580ad64007fdc23490e4ce458e00aa244df22b579aa1ee6f",
+            "843c5feeeb6d7bc604f9049a1138af2fe6b604d3cc214b16f1a1ecc490a73eb2",
+            "857dbc2aa9e3db543203feb545619079ee30906be3e20af30ad3f11ca3a12c6e",
+            "92be7a2f07b0d6eea283d8301cf4a0f685aa47dd7de572749018a034fee0fd70",
+            "9a0b735a15a3819cb64f41af58a90b169544fd22aebdb8f4b03ec5bfe3a8e162",
+            "af314508258f9f9597b7e957d750712670bff2c1fb18bb0cb0c87776da9f8f5c",
+            "b4a6183c3d946cb48d79b989de93953bbc46aae18d7f22964079c255d47854e4",
+            "b77aec98fb86ac617b59b67045f3a0fb8f2be53b5e8f1e17ce11f7674cc1ca74",
+            "b9e51832feb905eaa6c3ea387fa26a8643182a5fa69e5225cbd1632a04d1d815",
+            "bb28b4a2b2d9b5b27e4122991fe264c38b941a3ca5377623a6995e99523fd354",
+            "c711bc8b15410cc3b3d73c6766264e7e86ff4ab524fc651b4fc74896d7f7f6f4",
+            "c79036cb10384a8179344f91ccb5f925a7656d8f2b9977e120118dd9b9ed26e8",
+            "d80589a6607badaa39226c83af152bc81f627c5b542a93f24e7e5316e7862d26",
+            "de5126e24a27a2d18566d3d871ddd6e211a5068dae5eac6f4fef341750520507",
+            "deb65ed66a86772be8ef4e9db9dfdacc4708731b50156901af793cdcf4282447",
+            "dfde974eca6193334a87143904757e7bf6f7ee84e64f7590e6536c1fc991c354",
+            "e453f0f0920b0eef829282f5550968a882c2cde0a507dda9009efd6f13720402",
+            "e925e4153e6d58a091b775e62a6e588f5e41edb963ff6e137111e5df095d5d18",
+            "f8839ba976160c0bb1edda7d1d0512471f7e94e837778ba239e25e9ca2f5c851"
+          ]
+        },
+        "test": {
+          "count": 46,
+          "sha256": [
+            "0cdb7e03092a292b96c2488716e108e376d15358b03f3439408a2a7e334f92c4",
+            "150c8ef3a877cc501f0eb4c0dbd94583d422066646ff8e4f8e96a0647cffc02b",
+            "271271cb9623fb2f09173d23efe62bfe75eb9da3a44fbfb012b8fde28a18c9ff",
+            "27ff16308e4130ca9c9d82e77406f544d06318c0d93314f34c88b0d40c480254",
+            "2934ca9079fa39dca9ca3154701fcc7bddb7a65f16ad2e82f41642ac7878b6fb",
+            "2dfa260a0f611a475cca1a5bd009fbe1b802f467fd45397046296af1e6c3c3fc",
+            "3a0f7dccc7c2cfd8f97606d9b338b47e9c33829b3d200c62d7cae95949064d4b",
+            "3aced7620c564a9b65fb33a208d0ae82dfe806212d25f72784e61143453dfdae",
+            "3f57716391c590ef4333e6fdaa34a59c8c2f6132569345a3bd31693b4a3a9c52",
+            "3fee83fc24f1090e18ab973be2752c20230463dcfb331ea92dcb6cb6ffd5a168",
+            "458e9f7951d0897ca72741c8430f0607ecaa7d6d2f911d6e0a2acce6867634d4",
+            "47af099c671a48a5d396f32cd2f772acccaa98d11236de13c91fdef528e9a96b",
+            "4a12961f93fd47f713724e1dfd58cae377528074f477c6f97279d35ca69f41c3",
+            "4b42d9fd808f1fdff1a7a8873d20037b88aa74e81827704021ce12d8ec50aa39",
+            "5794749d48d952f480b1a37bf0f0808da6471684e1aaae699650ddfc708ff020",
+            "5ce5b857f38b9ff9568374db1384c4128ba4764528f6cb142a1271409ac24717",
+            "600a2c79f1f0cea696d47aa8e954beeec579c62b8c8514723463d049e39971e6",
+            "623b6c1fa44f8e52d13d17d427d23e4da266f1677fbfaaa04249d043e9616e48",
+            "6aed45938f630fca967b3d6ba8289a45712ce2338bde97626263aea462a73ab4",
+            "78e3a7fdb4e2c26fa3b6f541aedb7f4567099d48ca6ca3e636ee5fb6d9a888ea",
+            "7ce1548f0a56598d2ca8fe33d297ebaaeafd81372f851f174326388a90303670",
+            "7d5a0a7f7238c82e33e9ee2fd987b0fc7e8b344844739b02c5fb53ae756b17e5",
+            "7ef275e740276ffbd6334c2b3ea72163956741d035ba75cd93d43e0c38ea946a",
+            "8115c9e127a61b38d9f1ae8cfa27e3995b4a57a4ceaa88e636ae593257973602",
+            "85aed6c2080248de8b9f77efbba6f3b0534ecf98f21f08a757c3d6a12f08ac80",
+            "870dbe219e756858ddeab68d3eca800c45072875c717f826603c82d521f2f6c1",
+            "8d5ee35955ceb6fc1dad70a200f0e0404bcf7fa73d68e977fc7247448ae3278c",
+            "92aef7d00e0da9aa3901df92d96183c6eb12240d02a071fe86dc73069047ed83",
+            "955513c94dc4aed00cddc79cc45b298f9b286c906c68788ad3c95a0234c71bf9",
+            "a492c9dc90cb4bf495d37309f63f9e42679cf5ab91295d9f5c45c62aaa226ac2",
+            "a6a3990bd4a6c4f3a55395b96611dcc34aa8b8e48e6a638f12459224d8b9eb25",
+            "b23b0d2729aafbef4fa61d44f6a0bdee752dd5b7b78e2b0d818a6ad7c0b3c157",
+            "b9304dbbab28a5367284218e4b316f11abaac9cafc6b2af3235b766622dca877",
+            "bc3a8ab45d3aee0a621fda472e781f4affab719c2e4a601db24fc4bc9e35db02",
+            "bce937271d7b3fc6e0dcad92ee1ddfb1059220f9981a7064320af40ed56e6f1b",
+            "cb9872eab53274fd302c86350cd43c7793f9d7ff1549562a609942ae16e948c0",
+            "d4f162fe7f456a7981ac570437aab3ba1cd442b14b7f62c352bfd032cc8feae3",
+            "d6265cdb8b0bfbbbb3d4040c0f89b030033034805cd0889e910dd0c42faf3557",
+            "d6de933b71d29b0582d7fed2bd5284c12e7bf2bce4e69a3293206ed1cea93061",
+            "e2cb6d29070c1f75dd043de80039d0c6fbe08eb65dcf838f074315b8b8a35317",
+            "e78faa07340fd7442f939e433ce71a273c80eaf6f931349616cc4308b69d1c88",
+            "edbf73832c7b035cc30e7019aa8b21eadd3761445babaa541c38b6c252f84b7d",
+            "f2f65b70e1ee4b94396d989f5fb90a4920a1e77718b5f3061a73f4b9e85bcf41",
+            "f46e6c51d08eecc8f31be10fcc5c510158c9df0679eccea2a9d80861a9a08696",
+            "f64deb97dadd650544576a2e4d05c6f08e1c1c54cafb2c9df4eeb6bd7553be90",
+            "fbe078fc5721954ea0a7eb601ff4f2113759f9848ea1bd77ab511b8ce61f4fcd"
+          ]
+        },
+        "train": {
+          "count": 95,
+          "sha256": [
+            "01c1d74395517ba249f8e26f19e1ef033c713e1c8836cca002a6ef43883901e7",
+            "04607afcdfa018854726832b2d3b147069be9a6e8e66b79999eec1052edd8ea1",
+            "08983faecdb6c7a14b3790b36ff14997c765cbb477963fe33bd00dfaf6832952",
+            "0c094cce03477946e256e74a0f75e04caaf7d1dd252f2e17411fb0512c117ef2",
+            "0ed0a8433b01568b925b626f9d9b26fa74fc900018c110059e67357740070267",
+            "101d2eda9ff7d2bcd0bf29bcfb00d00e6980c7c6b7575189d167db5545823a8f",
+            "168ef5a3c8cdec2d63758ba5554f4c0b25001d4718d9bb8dd239c96c435dd35b",
+            "1733381327eed46d4b795ad61eb1976a83e8930edb5902197e111d8cf806dc13",
+            "17eb6ba1df80e80d375e0f2c2b6fa11d828495963925c602e8de49c1f8eb5d8a",
+            "18d05655de99f825306bcb0e912782de59718872523b5dac2eecfa80db426a40",
+            "1968140be4480b42cceb823ee48f4883e296c2b8c609efbebf62914016399949",
+            "1a9c956533c8b2f6ca8dcf383b8cfb72155e23cf835ff084868de365ac9f3d68",
+            "1b71270af93a247db6f803b1920ae75948172210252cc53e0e77dfa084010f49",
+            "20e609e93964c281b2e97563736757929f641a7fd592e47cbc0fe8f85606a658",
+            "22ae6c9ce293645d690548dbdd7f1ae017aec490ad67b9127512f0d5cc43eed7",
+            "2900e6101187dc755884614453c580b143fe66077e944bd63bea274ca6626fe3",
+            "2ebd44ee4775f8592564eda26fae94135ebf836a2c2448e346cacc44debced78",
+            "2efea6c8dfc164fc937f5a603eba0627e9080c1cfb22ccae2c2a740bdef312ea",
+            "3496e86f4c31a6ee30a149164643321d002e45a427a4d26398a97fb8c376f52a",
+            "3a7210e6d8881071057c3f2a907da8b2cc4e84bd5aaf1af849f21223358b2adc",
+            "3bbdb47e2d68fab14f7dcb7b7505151b92e7620bc977d79b0a232aa7182afefe",
+            "3f02889ecce70c5a50c951996ccca377f471d51d9065928e7edca51dbeeadda4",
+            "3fae99b2cc5b07557ac666b38242a7756de40be58ae220cb74b7e06459a08460",
+            "448a1477a486e6d675606729cedc2b936f48f1333efdaa7e3a842ef86387a833",
+            "4856c94136c228f0fc6a015bb2d800412ede9f7cff9a1c13e06de8d850897736",
+            "492993f563fc17ebad7f31c190398340ce13c146f6634f404ee4b163f14004e3",
+            "4ed2736c519f5bd2c6108c6f8dea95a8a692103cf26f2f15eef9b9c2fae998d4",
+            "51a547db3e3d895aee9f491ee2853c7375c44838c1b5a557f7604a65c0ba6fe5",
+            "554da39e3be3222dc6f9643fd203c243f875699b5fe0d30f20222a7899c01778",
+            "587ed48846ed46595b5210801e44a3740cb6b2ecef28111da613bcc4f8382c7b",
+            "5ac648b6ab42a1754f4d0f2402b9f234ae2871df680ca236cc87b05c91286196",
+            "5b6bf56aebf92954962594fb58b3017d11736db4eacbc8ba87687651d8b78f01",
+            "5c576c604544359813d687156658d3098d402a20c97f1ed54842b95ab5781fbf",
+            "61493bc9b4dde94ba00f3460e721693e4a4b6363d6a186cdcfb686dca9c7718f",
+            "663ed5bdd21f63083971b7bb639a8dd6667ef848edd95d5e807d288f3b8728e0",
+            "66b384d50951505384291ad9d2d3ba0250c0228cf680efb3493963a941b7fc64",
+            "6c04819c1ae68eb082575be5fd941f04f82a871cf604f85a8e5fb4c0692082d2",
+            "6c3aa2d1682ba653ac38d049b607f9fa63c8837b5523f3208013ac9c56543cbd",
+            "6db47f066b5dff1d87354dfbded7fc77f669adb4b9740819c1bd976c91241ceb",
+            "6def893c30bb751900eaa4d0e1b3c934de71617caf1ee6297aa62de6c73a2e04",
+            "6fefdd5152bac0c2662bfab13d17455f7d28f5e7e3e6e835ca6042561fb665b0",
+            "7013c7556abadce3451ebb55a5f898eb0f8940f46d25ab86660fa1ba2fbbe442",
+            "7327236dad1aa389dc93d8d67a242ad5389198be6204d7c87e898a4cbc12b10a",
+            "7e3c5f1ff56730b9e11bcca22aadec4e35122fc0b8d91974579bf5e265d82462",
+            "814e28c754afee5e4d7e6a1430b4514e1a9e442d553b39efc48cdbc054d7a4ea",
+            "878618ac615e00b5f51eccea0241d64cd280162ab8af50709c1234334de69fca",
+            "886591de5c647e5a250205072c09e46978774f8be94cb42ba0d174f89a916980",
+            "91190be3957a5fa1776ccd6c28e05e3e2db8f0d3f06571bbc25d8a678dde86f7",
+            "91ef868aa231490cef74f194d68907ac8c01ffc6e4efa5464aae98867ca18aa6",
+            "9418d17f254fe606fd61bd2fed154b4c137fab2274eccb65201ba074299ce161",
+            "95a9f1fc7a2ef434b2375d26310d6683377aefeb545d9650657cf9292d312414",
+            "9864856e77d49dd06bf33d34c35d951de28dbe805e32225a3697eaa56ae28215",
+            "990d00692d7c3aaf94e15580a257f24a63e452b19ed818b35f8a1a12578d49a7",
+            "9b806fd4eb9c2b8dba53af0ceffddeccc78ebe165e58207b306b2bcf95e8c580",
+            "a3c1644605bc5c61de490457d14dafc923824c4d9db90ce071dc21b7cbd86a90",
+            "a5ee797450d6aef86945c4387b3b45fa83075d2095bd1274b942493aa421fd2e",
+            "a95e99b9d6fb9f58e87e485fc091d108b42d584cf6b26cfc4eeb06e5aa52536b",
+            "a97f85e38ccaee88dd07a20de7e1e2facd766b2459031c94dfb84a0018fef11d",
+            "aece63bc3e6a4064c061e2349abaa41396d9d7ffda700586339b74dbf2345806",
+            "b29cad09762d988bf125767fc77567d87473a287bff6a7e2b87cee8879a247d8",
+            "b346f2f1a1e32dc35c060a658c8f3566e9bb9cc9cd4350785f860111a1a9912c",
+            "b42cf8832ae003421c7cc8a9d23d120379f63a7958f3eaf3a8887823a5f95255",
+            "b4bd1071525faa2215fe278e4901bfbf08277bc594eb8f685e6768babcf28154",
+            "b5d9b7823c6ec02dc3efb741842f5fdc514891d8cf0d055e56dae6f5cc680993",
+            "b961b73877f27c91ffda595ed70c5a16f2432217f01a47490427fb81db9c77a6",
+            "ba51f5686ffeff4b9aaa30bc49a2f0686ed87d3b5e4326d24204b7fa0905105f",
+            "bd03e7dc09b63ce7fd8e52ce49dbf25589c78abe4594df17ccd8b9c0fc50418b",
+            "beeea2ec5a94043ecf381617698335480c5a757db3753bb89fad431d431e19a1",
+            "c62a31961936c42a0c3a3709a5b781a5b2b47cd564394474a07cf3d80096ebee",
+            "c6eca28babfbec987613a6c467daf32c7acb8e907bc19f8428c6da2ad3340eb7",
+            "c8c8be3d7242f4f867aa5e68d3e56c21e2b48a727cdb27f9822f203299046615",
+            "d0b0f444955a3a6c053dd3146eb02570d4341c415244ccc7a6089e12b96ea850",
+            "d3ca170fbe5769bb466e35d54799c9edc14ec71a90565a75c7aefd321adc91f6",
+            "d60c5e0869e3a1a59dab1fc83ff9ede056de1a42d6df583e00e6659c249273eb",
+            "d7e14a3929d3c429ce7272f40ef21ad655bb1872bccea9882e1e470bcc23b47c",
+            "d91dc72796585753cb728c991cd51341b767bc8c269428d72991c95be8e08cb1",
+            "d951d87b39bbf5dcea79c7431f3cf22274a0bd2a60c4983e28fab967b509ebda",
+            "db5811f3dc17940e25015d57f080b535ef7e9755d6c75411e67a6ca4f2ccef53",
+            "df7ac0ea9b4a8543edb5fd7bed8e1f1986a40f75f9bd7e3969eb347ad2946db7",
+            "dfb2d10756d83dfda016e430d59987249b72b08075342b8cfb14388e2c9e0f65",
+            "e13df306b62369b46ac226f33c9dc19d003b629e856edc883d0c7d2e7564e0d6",
+            "e3767233f5f81d82cb775ab5fd0ced2af4d3eeffb26140fa7ecbbc8d01a3b8c3",
+            "e42514f891e8d686a0a4e40d5360caa4fb1d120911074aebaf7cb56c7e3489d7",
+            "e6982f57424310efd0a207a4a283f5fda2f0a9bd97f70627dcbeaac2821f678a",
+            "e80fafefeafd9e47a400eac581f661953ab0b43e937f3c66bf063fcaa12f7ccc",
+            "ea43de1bd09aacb3f7375d1e19d3582d56a293a18ee56c9d5108260b5b7ba093",
+            "eb4bd2edf32216512c444a7a6e1d76bf5a28499f396a45ac6c2d2e3bbe84dced",
+            "ee6ceab9ad525891ad63d96baa3c592137268d722293e41bf1b8ffdfb9ca1773",
+            "efd9a93cc2f2f6a0c5b5c03ffe219f1eea48ac3e035fa1a7b2c6c2203c2dcc13",
+            "f4849d2c63281263c2c2de5511c79fd6a707e0c9f6c0b9e298a616f6c29528d7",
+            "f610b53dbb6b542532cc54fb108b2c0017c3da2dc6a9e0c8880d3999091d08e3",
+            "f6fb8b53a8076abf781f7b8a23489a2aa9ec5a88e1e011c00cc348c96ae96ee6",
+            "fbc0e3e07f4fe6bbb1741da6f84874c531c78e83310a3ce89bb0a74b5aba5de8",
+            "fc3f026ee3a46d8bdde9eebc21d5b806e09c8c10d46b31436004c40a0596c87b",
+            "fe295c91eae0b9a593948aa84236511584d4a30cffacac29a68fe958cd027d0e"
+          ]
+        }
+      },
+      "published_overrides": {
+        "max_words": 10
+      },
+      "source_adjustment": "Expose the cipher shift and require an ASCII roundtrip.",
+      "splits": {
+        "calibration": {
+          "count": 128,
+          "ids_sha256": "58d3ff8405ea54f3d2277fc2237ebf8e90d47d705d0e9652b815892cde3584d8",
+          "sha256": "5bf026cba51fc2deb62c5173b887ab1f88ae710d5ec9fb2b61d7915b0b36f576",
+          "source_split": "train",
+          "statistics": {
+            "difficulty_histograms": {
+              "rotation": {
+                "1": 1,
+                "10": 6,
+                "11": 5,
+                "12": 3,
+                "13": 3,
+                "14": 6,
+                "15": 2,
+                "16": 10,
+                "17": 7,
+                "18": 6,
+                "19": 8,
+                "2": 9,
+                "20": 4,
+                "21": 2,
+                "22": 5,
+                "23": 9,
+                "24": 2,
+                "25": 1,
+                "3": 9,
+                "4": 6,
+                "5": 5,
+                "6": 2,
+                "7": 5,
+                "8": 7,
+                "9": 5
+              },
+              "words": {
+                "10": 24,
+                "3": 9,
+                "4": 14,
+                "5": 14,
+                "6": 13,
+                "7": 18,
+                "8": 20,
+                "9": 16
+              }
+            },
+            "explicit_empty_targets": 0,
+            "prompt_characters": {
+              "max": 285,
+              "mean": 255.4140625,
+              "min": 229
+            },
+            "target_characters": {
+              "max": 67,
+              "mean": 36.796875,
+              "min": 11
+            },
+            "zero_targets": 0
+          }
+        },
+        "dev": {
+          "candidate_count": 1439,
+          "count": 256,
+          "ids_sha256": "0120813b1f52c3ce0be5be86107779bfe32df805df9849d0d223c941ae301a02",
+          "rejected": {
+            "different_caesar_plaintext_group": 1131,
+            "prompt_duplicate": 52
+          },
+          "seed_start": 60783637000000,
+          "seed_stop": 60783637100000,
+          "sha256": "5fa9d64d9d5222f0e3c547854cac71183bca74387faa0d1eb2725290167ddd24",
+          "source_split": "dev",
+          "statistics": {
+            "difficulty_histograms": {
+              "rotation": {
+                "1": 8,
+                "10": 9,
+                "11": 10,
+                "12": 10,
+                "13": 13,
+                "14": 10,
+                "15": 11,
+                "16": 12,
+                "17": 9,
+                "18": 9,
+                "19": 12,
+                "2": 9,
+                "20": 11,
+                "21": 14,
+                "22": 10,
+                "23": 8,
+                "24": 11,
+                "25": 11,
+                "3": 10,
+                "4": 10,
+                "5": 8,
+                "6": 11,
+                "7": 11,
+                "8": 10,
+                "9": 9
+              },
+              "words": {
+                "10": 25,
+                "3": 31,
+                "4": 27,
+                "5": 50,
+                "6": 47,
+                "7": 8,
+                "8": 42,
+                "9": 26
+              }
+            },
+            "explicit_empty_targets": 0,
+            "prompt_characters": {
+              "max": 277,
+              "mean": 251.79296875,
+              "min": 229
+            },
+            "target_characters": {
+              "max": 58,
+              "mean": 33.12890625,
+              "min": 11
+            },
+            "zero_targets": 0
+          }
+        },
+        "test": {
+          "candidate_count": 1896,
+          "count": 400,
+          "ids_sha256": "6d9561bf8d6dce1c4ab5e6279ed1cc577d98023eb8a5958fc777c99d2f5112dd",
+          "rejected": {
+            "different_caesar_plaintext_group": 1389,
+            "prompt_duplicate": 107
+          },
+          "seed_start": 60783637100000,
+          "seed_stop": 60783637200000,
+          "sha256": "3369640c1d488679253096de15e9a056546f8a7d7b5f0870f1c40b0527e0d692",
+          "source_split": "test",
+          "statistics": {
+            "difficulty_histograms": {
+              "rotation": {
+                "1": 16,
+                "10": 19,
+                "11": 17,
+                "12": 12,
+                "13": 14,
+                "14": 19,
+                "15": 14,
+                "16": 14,
+                "17": 20,
+                "18": 17,
+                "19": 17,
+                "2": 15,
+                "20": 16,
+                "21": 16,
+                "22": 13,
+                "23": 16,
+                "24": 22,
+                "25": 13,
+                "3": 15,
+                "4": 13,
+                "5": 16,
+                "6": 14,
+                "7": 20,
+                "8": 13,
+                "9": 19
+              },
+              "words": {
+                "10": 24,
+                "3": 39,
+                "4": 98,
+                "5": 33,
+                "6": 56,
+                "7": 36,
+                "8": 87,
+                "9": 27
+              }
+            },
+            "explicit_empty_targets": 0,
+            "prompt_characters": {
+              "max": 289,
+              "mean": 250.8075,
+              "min": 230
+            },
+            "target_characters": {
+              "max": 70,
+              "mean": 32.16,
+              "min": 12
+            },
+            "zero_targets": 0
+          }
+        },
+        "train": {
+          "candidate_count": 5119,
+          "count": 1600,
+          "ids_sha256": "cd8a31a43e195d5dca772715b21ccc15586d5db2481d737965e1eba5cb96c968",
+          "rejected": {
+            "different_caesar_plaintext_group": 2462,
+            "prompt_duplicate": 1057
+          },
+          "seed_start": 60783636900000,
+          "seed_stop": 60783637000000,
+          "sha256": "2c45f9bd11ee0a50b97dad5f48aa42d3d7fed2cb5ef2e4a38d924944c6702b70",
+          "source_split": "train",
+          "statistics": {
+            "difficulty_histograms": {
+              "rotation": {
+                "1": 49,
+                "10": 60,
+                "11": 74,
+                "12": 63,
+                "13": 67,
+                "14": 65,
+                "15": 68,
+                "16": 60,
+                "17": 66,
+                "18": 75,
+                "19": 65,
+                "2": 65,
+                "20": 63,
+                "21": 57,
+                "22": 62,
+                "23": 69,
+                "24": 63,
+                "25": 67,
+                "3": 68,
+                "4": 63,
+                "5": 55,
+                "6": 62,
+                "7": 61,
+                "8": 69,
+                "9": 64
+              },
+              "words": {
+                "10": 288,
+                "3": 142,
+                "4": 183,
+                "5": 195,
+                "6": 187,
+                "7": 261,
+                "8": 163,
+                "9": 181
+              }
+            },
+            "explicit_empty_targets": 0,
+            "prompt_characters": {
+              "max": 298,
+              "mean": 254.18125,
+              "min": 229
+            },
+            "target_characters": {
+              "max": 79,
+              "mean": 35.52875,
+              "min": 11
+            },
+            "zero_targets": 0
+          }
+        }
+      }
+    },
+    "cryptarithm": {
+      "config": {
+        "allow_leading_zero": false,
+        "max_words": 3,
+        "min_words": 2
+      },
+      "input_identity": "equation modulo variable renaming and addend order; leading zero rule",
+      "metric": "pass@1",
+      "published_overrides": {},
+      "splits": {
+        "calibration": {
+          "count": 128,
+          "ids_sha256": "fa8e35a5ae05c39ca804308b5d89357392991cac2552b748b0db9abc01cc34ea",
+          "sha256": "43dca6569f0641120865aed8421ad0cd3ffe0323db5d723012e826bc5e763bb2",
+          "source_split": "train",
+          "statistics": {
+            "difficulty_histograms": {
+              "addends": {
+                "2": 66,
+                "3": 62
+              },
+              "letters": {
+                "10": 9,
+                "5": 4,
+                "6": 25,
+                "7": 19,
+                "8": 39,
+                "9": 32
+              }
+            },
+            "explicit_empty_targets": 0,
+            "prompt_characters": {
+              "max": 358,
+              "mean": 348.2890625,
+              "min": 337
+            },
+            "target_characters": {
+              "max": 39,
+              "mean": 30.03125,
+              "min": 19
+            },
+            "zero_targets": 0
+          }
+        },
+        "dev": {
+          "candidate_count": 258,
+          "count": 256,
+          "ids_sha256": "20f2ca1a43970c61fc17defc6a419d1f4d4efbed266e5aad1a6f2785b0eaa247",
+          "rejected": {
+            "semantic_duplicate": 2
+          },
+          "seed_start": 60783637300000,
+          "seed_stop": 60783637400000,
+          "sha256": "6101e2644b4024eae48d2d1210f319020609ec36404d72cdcb2ad0d3c68188f9",
+          "source_split": "dev",
+          "statistics": {
+            "difficulty_histograms": {
+              "addends": {
+                "2": 125,
+                "3": 131
+              },
+              "letters": {
+                "10": 16,
+                "4": 1,
+                "5": 11,
+                "6": 32,
+                "7": 60,
+                "8": 71,
+                "9": 65
+              }
+            },
+            "explicit_empty_targets": 0,
+            "prompt_characters": {
+              "max": 358,
+              "mean": 348.54296875,
+              "min": 337
+            },
+            "target_characters": {
+              "max": 39,
+              "mean": 30.0,
+              "min": 15
+            },
+            "zero_targets": 0
+          }
+        },
+        "test": {
+          "candidate_count": 400,
+          "count": 400,
+          "ids_sha256": "60d5d70b9faca54e589f77bd5f424fd5039cc4d4b37d50ec086457e0d8f4fb28",
+          "rejected": {},
+          "seed_start": 60783637400000,
+          "seed_stop": 60783637500000,
+          "sha256": "5d75b1b41c9fdfcda9ea14429f5979224e9d24d08a31156f48282508f1bf7493",
+          "source_split": "test",
+          "statistics": {
+            "difficulty_histograms": {
+              "addends": {
+                "2": 204,
+                "3": 196
+              },
+              "letters": {
+                "10": 21,
+                "4": 2,
+                "5": 13,
+                "6": 45,
+                "7": 117,
+                "8": 115,
+                "9": 87
+              }
+            },
+            "explicit_empty_targets": 0,
+            "prompt_characters": {
+              "max": 358,
+              "mean": 348.2175,
+              "min": 337
+            },
+            "target_characters": {
+              "max": 39,
+              "mean": 29.75,
+              "min": 15
+            },
+            "zero_targets": 0
+          }
+        },
+        "train": {
+          "candidate_count": 1601,
+          "count": 1600,
+          "ids_sha256": "2616050f2978f5bfb42f649babd215e228e216fddfd238adaecbc874f4378f12",
+          "rejected": {
+            "semantic_duplicate": 1
+          },
+          "seed_start": 60783637200000,
+          "seed_stop": 60783637300000,
+          "sha256": "e60df0c4ae3fa45468cc2875eb7c8831955fadb261cbb27161755cba1ffdea59",
+          "source_split": "train",
+          "statistics": {
+            "difficulty_histograms": {
+              "addends": {
+                "2": 780,
+                "3": 820
+              },
+              "letters": {
+                "10": 102,
+                "4": 5,
+                "5": 42,
+                "6": 209,
+                "7": 406,
+                "8": 495,
+                "9": 341
+              }
+            },
+            "explicit_empty_targets": 0,
+            "prompt_characters": {
+              "max": 358,
+              "mean": 348.503125,
+              "min": 337
+            },
+            "target_characters": {
+              "max": 39,
+              "mean": 29.9375,
+              "min": 15
+            },
+            "zero_targets": 0
+          }
+        }
+      }
+    },
+    "isomorphic_strings": {
+      "config": {
+        "max_string_length": 8,
+        "min_string_length": 2,
+        "p_solvable": 0.5
+      },
+      "input_identity": "unordered pair of literal strings",
+      "metric": "pass@1",
+      "published_overrides": {
+        "max_string_length": 8
+      },
+      "source_adjustment": "Sort alphabet choices before sampling to fix Python set iteration.",
+      "splits": {
+        "calibration": {
+          "count": 128,
+          "ids_sha256": "bc61b528525eb524f94c587c99d4eecf7141fa24338423aab248fe84fe83a9a8",
+          "sha256": "92420786947ef435095d5d9e5301a41e32acd565d627f5e6ee1e5ab9c0cb0b15",
+          "source_split": "train",
+          "statistics": {
+            "difficulty_histograms": {
+              "isomorphic": {
+                "false": 68,
+                "true": 60
+              },
+              "string_length": {
+                "1": 3,
+                "2": 21,
+                "3": 23,
+                "4": 13,
+                "5": 15,
+                "6": 26,
+                "7": 16,
+                "8": 11
+              }
+            },
+            "explicit_empty_targets": 0,
+            "prompt_characters": {
+              "max": 423,
+              "mean": 416.328125,
+              "min": 409
+            },
+            "target_characters": {
+              "max": 5,
+              "mean": 4.53125,
+              "min": 4
+            },
+            "zero_targets": 0
+          }
+        },
+        "dev": {
+          "candidate_count": 258,
+          "count": 256,
+          "ids_sha256": "a92a290976a41a40b148ef3c7d937e6ab0ead96a51e7f7c2ea5f4f7d574c75e9",
+          "rejected": {
+            "prompt_duplicate": 1,
+            "semantic_duplicate": 1
+          },
+          "seed_start": 60783637600000,
+          "seed_stop": 60783637700000,
+          "sha256": "b574931452d2b551ce1a9d6a4dbcbb0a2ff7a038ebe9de20294526b228da7510",
+          "source_split": "dev",
+          "statistics": {
+            "difficulty_histograms": {
+              "isomorphic": {
+                "false": 117,
+                "true": 139
+              },
+              "string_length": {
+                "1": 12,
+                "2": 34,
+                "3": 39,
+                "4": 43,
+                "5": 32,
+                "6": 39,
+                "7": 38,
+                "8": 19
+              }
+            },
+            "explicit_empty_targets": 0,
+            "prompt_characters": {
+              "max": 423,
+              "mean": 416.2265625,
+              "min": 409
+            },
+            "target_characters": {
+              "max": 5,
+              "mean": 4.45703125,
+              "min": 4
+            },
+            "zero_targets": 0
+          }
+        },
+        "test": {
+          "candidate_count": 400,
+          "count": 400,
+          "ids_sha256": "207fcda87320c6b82c7da79d266c58ff1ac4ce89a6f256c6418f390a6a3b4026",
+          "rejected": {},
+          "seed_start": 60783637700000,
+          "seed_stop": 60783637800000,
+          "sha256": "ee4d05a4e116838e722b91a1f5a8625f22c27507354ccb9b376ed45db23fe04e",
+          "source_split": "test",
+          "statistics": {
+            "difficulty_histograms": {
+              "isomorphic": {
+                "false": 203,
+                "true": 197
+              },
+              "string_length": {
+                "1": 24,
+                "2": 64,
+                "3": 60,
+                "4": 58,
+                "5": 66,
+                "6": 44,
+                "7": 61,
+                "8": 23
+              }
+            },
+            "explicit_empty_targets": 0,
+            "prompt_characters": {
+              "max": 423,
+              "mean": 415.845,
+              "min": 409
+            },
+            "target_characters": {
+              "max": 5,
+              "mean": 4.5075,
+              "min": 4
+            },
+            "zero_targets": 0
+          }
+        },
+        "train": {
+          "candidate_count": 1629,
+          "count": 1600,
+          "ids_sha256": "68f6230c95ac08918c5060392a153d25a42bf3e6521d76d4d4acb307bd877ee1",
+          "rejected": {
+            "prompt_duplicate": 14,
+            "semantic_duplicate": 15
+          },
+          "seed_start": 60783637500000,
+          "seed_stop": 60783637600000,
+          "sha256": "66daf45fe2d650840bd8c18b9da8cfc3d1d0a1b391c7cc9d5026029a6823bf82",
+          "source_split": "train",
+          "statistics": {
+            "difficulty_histograms": {
+              "isomorphic": {
+                "false": 800,
+                "true": 800
+              },
+              "string_length": {
+                "1": 94,
+                "2": 255,
+                "3": 215,
+                "4": 241,
+                "5": 217,
+                "6": 233,
+                "7": 230,
+                "8": 115
+              }
+            },
+            "explicit_empty_targets": 0,
+            "prompt_characters": {
+              "max": 423,
+              "mean": 416.0325,
+              "min": 409
+            },
+            "target_characters": {
+              "max": 5,
+              "mean": 4.5,
+              "min": 4
+            },
+            "zero_targets": 0
+          }
+        }
+      }
+    },
+    "jugs": {
+      "config": {
+        "max_capacity": 16,
+        "max_optimal_moves": 6,
+        "min_capacity": 3,
+        "min_optimal_moves": 3,
+        "num_jugs": 3
+      },
+      "eligible_instances": 2355,
+      "input_identity": "sorted capacity multiset and target amount",
+      "metric": "pass@1",
+      "published_overrides": {
+        "difficulty": 6
+      },
+      "source_adjustment": "Sample unique sorted capacity multisets and targets from the expanded 3–6 move tier using the pinned BFS, then permute jug labels.",
+      "splits": {
+        "calibration": {
+          "count": 128,
+          "ids_sha256": "e117754a9901e57755b746bceeba5cc8def5fed9290699c5cbc1c2c3d11dfda7",
+          "sha256": "640e247465edf640cf9b4df761bbb9189668bf4472dc1a2f9bee319108926ec4",
+          "source_split": "train",
+          "statistics": {
+            "difficulty_histograms": {
+              "max_capacity": {
+                "10": 5,
+                "11": 12,
+                "12": 12,
+                "13": 7,
+                "14": 22,
+                "15": 30,
+                "16": 31,
+                "5": 1,
+                "8": 2,
+                "9": 6
+              },
+              "min_moves": {
+                "3": 7,
+                "4": 76,
+                "5": 20,
+                "6": 25
+              }
+            },
+            "explicit_empty_targets": 0,
+            "prompt_characters": {
+              "max": 347,
+              "mean": 344.921875,
+              "min": 343
+            },
+            "target_characters": {
+              "max": 73,
+              "mean": 52.359375,
+              "min": 36
+            },
+            "zero_targets": 0
+          }
+        },
+        "dev": {
+          "candidate_count": 324,
+          "count": 256,
+          "ids_sha256": "32d7331bead1432a5f8e7eb86ddc4313c1e036c0990953dd64c1c204cb596b90",
+          "rejected": {
+            "prompt_duplicate": 18,
+            "semantic_duplicate": 50
+          },
+          "seed_start": 60783637900000,
+          "seed_stop": 60783638000000,
+          "sha256": "d3bf6bbda826c7cbf3ed2552fe2925e2b0d168ad6462148aa3d3df24f9d7e5c1",
+          "source_split": "dev",
+          "statistics": {
+            "difficulty_histograms": {
+              "max_capacity": {
+                "10": 7,
+                "11": 19,
+                "12": 16,
+                "13": 37,
+                "14": 37,
+                "15": 64,
+                "16": 61,
+                "7": 6,
+                "8": 4,
+                "9": 5
+              },
+              "min_moves": {
+                "3": 13,
+                "4": 143,
+                "5": 40,
+                "6": 60
+              }
+            },
+            "explicit_empty_targets": 0,
+            "prompt_characters": {
+              "max": 347,
+              "mean": 344.9140625,
+              "min": 343
+            },
+            "target_characters": {
+              "max": 75,
+              "mean": 53.296875,
+              "min": 36
+            },
+            "zero_targets": 0
+          }
+        },
+        "test": {
+          "candidate_count": 441,
+          "count": 400,
+          "ids_sha256": "4f4ab20ca5c9cb3ebc3f972d6ce096d6cad922aeef06f61b58d4e4493956dd8d",
+          "rejected": {
+            "prompt_duplicate": 8,
+            "semantic_duplicate": 33
+          },
+          "seed_start": 60783638000000,
+          "seed_stop": 60783638100000,
+          "sha256": "d05929d05741a2feb5166cd1b33e0e9c8848191f817b7533320e4a37198aeeaf",
+          "source_split": "test",
+          "statistics": {
+            "difficulty_histograms": {
+              "max_capacity": {
+                "10": 19,
+                "11": 32,
+                "12": 36,
+                "13": 57,
+                "14": 69,
+                "15": 81,
+                "16": 82,
+                "6": 2,
+                "7": 2,
+                "8": 8,
+                "9": 12
+              },
+              "min_moves": {
+                "3": 13,
+                "4": 231,
+                "5": 58,
+                "6": 98
+              }
+            },
+            "explicit_empty_targets": 0,
+            "prompt_characters": {
+              "max": 347,
+              "mean": 344.9125,
+              "min": 343
+            },
+            "target_characters": {
+              "max": 75,
+              "mean": 53.5925,
+              "min": 36
+            },
+            "zero_targets": 0
+          }
+        },
+        "train": {
+          "candidate_count": 6804,
+          "count": 1600,
+          "ids_sha256": "69c921f7dd3771f3271b88e3db023b823e0dd4f3d7573e7d971b7cd8ea50957f",
+          "rejected": {
+            "prompt_duplicate": 1007,
+            "semantic_duplicate": 4197
+          },
+          "seed_start": 60783637800000,
+          "seed_stop": 60783637900000,
+          "sha256": "b02a653ff67a727ea71d2e0cc6a77d3d803c5a915dc9538113bc84d3a9779ba4",
+          "source_split": "train",
+          "statistics": {
+            "difficulty_histograms": {
+              "max_capacity": {
+                "10": 72,
+                "11": 119,
+                "12": 118,
+                "13": 214,
+                "14": 240,
+                "15": 328,
+                "16": 401,
+                "4": 2,
+                "5": 7,
+                "6": 5,
+                "7": 20,
+                "8": 28,
+                "9": 46
+              },
+              "min_moves": {
+                "3": 63,
+                "4": 930,
+                "5": 218,
+                "6": 389
+              }
+            },
+            "explicit_empty_targets": 0,
+            "prompt_characters": {
+              "max": 347,
+              "mean": 344.89,
+              "min": 343
+            },
+            "target_characters": {
+              "max": 75,
+              "mean": 53.380625,
+              "min": 36
+            },
+            "zero_targets": 0
+          }
+        }
+      }
+    },
+    "rotate_matrix": {
+      "config": {
+        "max_n": 6,
+        "max_rotations": 10,
+        "min_n": 2,
+        "min_rotations": 0
+      },
+      "input_identity": "literal matrix and clockwise rotations modulo four",
+      "metric": "pass@1",
+      "published_overrides": {
+        "max_n": 6,
+        "min_n": 2
+      },
+      "splits": {
+        "calibration": {
+          "count": 128,
+          "ids_sha256": "838c9c3cd8f2fbbbe6c068f4d8af589301fbc95dae9c38b054c47fa05beee918",
+          "sha256": "e9e2a3e995acfe02b3ec09ddc035d52d0ab1baa39decb6de55dcabc695f192ee",
+          "source_split": "train",
+          "statistics": {
+            "difficulty_histograms": {
+              "rotations": {
+                "0": 37,
+                "1": 30,
+                "2": 39,
+                "3": 22
+              },
+              "size": {
+                "2": 24,
+                "3": 20,
+                "4": 23,
+                "5": 32,
+                "6": 29
+              }
+            },
+            "explicit_empty_targets": 0,
+            "prompt_characters": {
+              "max": 323,
+              "mean": 289.609375,
+              "min": 257
+            },
+            "target_characters": {
+              "max": 71,
+              "mean": 37.875,
+              "min": 7
+            },
+            "zero_targets": 0
+          }
+        },
+        "dev": {
+          "candidate_count": 256,
+          "count": 256,
+          "ids_sha256": "11269afbda08b19b1fb446b8ad3b42661654c072a05c9c12f416c5008a158bae",
+          "rejected": {},
+          "seed_start": 60783638200000,
+          "seed_stop": 60783638300000,
+          "sha256": "cea0b9cc6e7cb468b42e6f02bbd48504833493a82418bfbcc3fc3998da3fa159",
+          "source_split": "dev",
+          "statistics": {
+            "difficulty_histograms": {
+              "rotations": {
+                "0": 64,
+                "1": 81,
+                "2": 62,
+                "3": 49
+              },
+              "size": {
+                "2": 54,
+                "3": 42,
+                "4": 57,
+                "5": 45,
+                "6": 58
+              }
+            },
+            "explicit_empty_targets": 0,
+            "prompt_characters": {
+              "max": 323,
+              "mean": 287.5625,
+              "min": 257
+            },
+            "target_characters": {
+              "max": 71,
+              "mean": 35.8671875,
+              "min": 7
+            },
+            "zero_targets": 0
+          }
+        },
+        "test": {
+          "candidate_count": 400,
+          "count": 400,
+          "ids_sha256": "d98268313ac2f6c5cae5d17d5c3aba5747e2603c4d6c0414a337a4bb720f5888",
+          "rejected": {},
+          "seed_start": 60783638300000,
+          "seed_stop": 60783638400000,
+          "sha256": "3b987b8a179dc91f25ab1af999714354e8c84ad52834a5aed6ee802a7f080aad",
+          "source_split": "test",
+          "statistics": {
+            "difficulty_histograms": {
+              "rotations": {
+                "0": 116,
+                "1": 108,
+                "2": 105,
+                "3": 71
+              },
+              "size": {
+                "2": 79,
+                "3": 84,
+                "4": 89,
+                "5": 81,
+                "6": 67
+              }
+            },
+            "explicit_empty_targets": 0,
+            "prompt_characters": {
+              "max": 323,
+              "mean": 285.4,
+              "min": 257
+            },
+            "target_characters": {
+              "max": 71,
+              "mean": 33.665,
+              "min": 7
+            },
+            "zero_targets": 0
+          }
+        },
+        "train": {
+          "candidate_count": 1601,
+          "count": 1600,
+          "ids_sha256": "269440159ac353ab1dccc6acd1772821e83c833e5eeb61b5e3767a68c9fede38",
+          "rejected": {
+            "semantic_duplicate": 1
+          },
+          "seed_start": 60783638100000,
+          "seed_stop": 60783638200000,
+          "sha256": "04b67922e10f531c93526073e871119dc65e8b4de2fd4dbc0d2fa43467f1686d",
+          "source_split": "train",
+          "statistics": {
+            "difficulty_histograms": {
+              "rotations": {
+                "0": 440,
+                "1": 430,
+                "2": 438,
+                "3": 292
+              },
+              "size": {
+                "2": 309,
+                "3": 327,
+                "4": 330,
+                "5": 314,
+                "6": 320
+              }
+            },
+            "explicit_empty_targets": 0,
+            "prompt_characters": {
+              "max": 323,
+              "mean": 286.769375,
+              "min": 257
+            },
+            "target_characters": {
+              "max": 71,
+              "mean": 35.03625,
+              "min": 7
+            },
+            "zero_targets": 0
+          }
+        }
+      }
+    },
+    "string_manipulation": {
+      "config": {
+        "max_num_rules": 6,
+        "max_string_length": 15,
+        "min_num_rules": 3,
+        "min_string_length": 5
+      },
+      "input_identity": "literal input string and ordered rules",
+      "metric": "pass@1",
+      "published_overrides": {
+        "max_num_rules": 6,
+        "max_string_length": 15
+      },
+      "splits": {
+        "calibration": {
+          "count": 128,
+          "ids_sha256": "7652b8501fa211e176cc6e5ce0ab7ccff873ca725595de02351e46cba6836ab5",
+          "sha256": "7309518d2af2de5c4c310fbc2f9e95413a8a060f1d0d60fc6228c0a69a40a6f8",
+          "source_split": "train",
+          "statistics": {
+            "difficulty_histograms": {
+              "rewrites": {
+                "0": 60,
+                "1": 33,
+                "2": 14,
+                "3": 10,
+                "4": 7,
+                "5": 3,
+                "6": 1
+              },
+              "rules": {
+                "3": 40,
+                "4": 35,
+                "5": 34,
+                "6": 19
+              },
+              "string_length": {
+                "10": 15,
+                "11": 9,
+                "12": 11,
+                "13": 7,
+                "14": 13,
+                "15": 14,
+                "5": 9,
+                "6": 13,
+                "7": 18,
+                "8": 7,
+                "9": 12
+              }
+            },
+            "explicit_empty_targets": 0,
+            "prompt_characters": {
+              "max": 1438,
+              "mean": 1185.4609375,
+              "min": 1022
+            },
+            "target_characters": {
+              "max": 17,
+              "mean": 9.4140625,
+              "min": 1
+            },
+            "zero_targets": 0
+          }
+        },
+        "dev": {
+          "candidate_count": 256,
+          "count": 256,
+          "ids_sha256": "759d5453badcd9c3e564d23552d2fedf877a61f187ea4846db67a1c15f6d46cb",
+          "rejected": {},
+          "seed_start": 60783638500000,
+          "seed_stop": 60783638600000,
+          "sha256": "ec7857eda29a8f5660ed4b770789a9c461fc08b248299be64be22adfacb788d7",
+          "source_split": "dev",
+          "statistics": {
+            "difficulty_histograms": {
+              "rewrites": {
+                "0": 110,
+                "1": 55,
+                "2": 54,
+                "3": 19,
+                "4": 11,
+                "5": 6,
+                "6": 1
+              },
+              "rules": {
+                "3": 63,
+                "4": 64,
+                "5": 60,
+                "6": 69
+              },
+              "string_length": {
+                "10": 29,
+                "11": 24,
+                "12": 15,
+                "13": 28,
+                "14": 23,
+                "15": 29,
+                "5": 22,
+                "6": 24,
+                "7": 20,
+                "8": 18,
+                "9": 24
+              }
+            },
+            "explicit_empty_targets": 0,
+            "prompt_characters": {
+              "max": 1538,
+              "mean": 1216.76953125,
+              "min": 1017
+            },
+            "target_characters": {
+              "max": 17,
+              "mean": 9.1875,
+              "min": 2
+            },
+            "zero_targets": 0
+          }
+        },
+        "test": {
+          "candidate_count": 400,
+          "count": 400,
+          "ids_sha256": "160aa30850e9ad5c72de86391321f6a9c7b5f579f290f994b1b9cb9c2cbfc49d",
+          "rejected": {},
+          "seed_start": 60783638600000,
+          "seed_stop": 60783638700000,
+          "sha256": "c953afc438f447dcd1b20a9241c6db29d93b5a2bab8211d62528b77e4b01d9ef",
+          "source_split": "test",
+          "statistics": {
+            "difficulty_histograms": {
+              "rewrites": {
+                "0": 168,
+                "1": 115,
+                "10": 1,
+                "13": 1,
+                "2": 51,
+                "3": 34,
+                "4": 19,
+                "5": 8,
+                "6": 2,
+                "7": 1
+              },
+              "rules": {
+                "3": 107,
+                "4": 98,
+                "5": 99,
+                "6": 96
+              },
+              "string_length": {
+                "10": 36,
+                "11": 39,
+                "12": 35,
+                "13": 45,
+                "14": 43,
+                "15": 24,
+                "5": 29,
+                "6": 43,
+                "7": 31,
+                "8": 30,
+                "9": 45
+              }
+            },
+            "explicit_empty_targets": 0,
+            "prompt_characters": {
+              "max": 1456,
+              "mean": 1205.9175,
+              "min": 1016
+            },
+            "target_characters": {
+              "max": 17,
+              "mean": 9.225,
+              "min": 1
+            },
+            "zero_targets": 0
+          }
+        },
+        "train": {
+          "candidate_count": 1600,
+          "count": 1600,
+          "ids_sha256": "c5b2d23f9113c40a8706d11bb7e9eb0206599f1e23d77b50f2b48827d73b1987",
+          "rejected": {},
+          "seed_start": 60783638400000,
+          "seed_stop": 60783638500000,
+          "sha256": "3fb20fbe4c0ea0f500e73028b46f1b9c8657caf3ca48a26e4507dd4fc4c36ff7",
+          "source_split": "train",
+          "statistics": {
+            "difficulty_histograms": {
+              "rewrites": {
+                "0": 665,
+                "1": 496,
+                "10": 1,
+                "11": 1,
+                "12": 1,
+                "2": 237,
+                "3": 119,
+                "4": 40,
+                "5": 26,
+                "6": 6,
+                "7": 5,
+                "8": 3
+              },
+              "rules": {
+                "3": 411,
+                "4": 427,
+                "5": 393,
+                "6": 369
+              },
+              "string_length": {
+                "10": 135,
+                "11": 120,
+                "12": 127,
+                "13": 153,
+                "14": 153,
+                "15": 165,
+                "5": 152,
+                "6": 152,
+                "7": 149,
+                "8": 149,
+                "9": 145
+              }
+            },
+            "explicit_empty_targets": 2,
+            "prompt_characters": {
+              "max": 1484,
+              "mean": 1207.689375,
+              "min": 1015
+            },
+            "target_characters": {
+              "max": 18,
+              "mean": 9.306875,
+              "min": 1
+            },
+            "zero_targets": 0
+          }
+        }
+      }
+    }
+  },
+  "version": 1
+}

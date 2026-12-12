@@ -12,6 +12,7 @@ import time
 import torch
 
 from looplora.backends import load_backend, ouro_snapshot
+from looplora.crg_scoring import CRG_TASKS
 from looplora.metrics import summarize_run
 from looplora.run import (
     Config, EVALUATOR_SETTINGS, configuration_settings, dataset_hash, eval_plan, evaluate, evaluate_scores,
@@ -166,6 +167,13 @@ class _Run:
     def journal(self, stage, depth):
         return self.root / f"evaluation-{stage}-depth-{depth}.json"
 
+    def predictions(self, stage, depth):
+        root = self.root if stage else Path(self.config.frozen_reference).parent
+        return root / "predictions" / f"stage-{stage}-depth-{depth}"
+
+    def evaluates_crg(self):
+        return all(task in CRG_TASKS for task in self.order) and self.config.eval_backend == "vllm"
+
     def shard_metadata(self, stage, depth, snapshot_sha):
         return {"config": self.settings, "evaluation": self.protocol, "stage": stage, "depth": depth,
                 "checkpoint_sha256": snapshot_sha, "evaluator": self.evaluator}
@@ -189,6 +197,14 @@ class _Run:
         for task, point in scores.items():
             full, panel = self.identities(task, depth)
             _validate_point(point, full, f"{location}, task {task}")
+            if self.evaluates_crg():
+                correct, valid = point.get("correct"), point.get("format_valid")
+                predictions = self.predictions(stage, depth) / f"{task}.json"
+                if (type(correct) is not int or type(valid) is not int
+                        or not 0 <= correct <= valid <= point["count"]
+                        or point["score"] != correct / point["count"]
+                        or not predictions.is_file() or dataset_hash(predictions) != point.get("predictions_sha256")):
+                    raise ValueError(f"Inconsistent CRG prediction data in {location}, task {task}.")
             if panel is not None:
                 _validate_point(point.get("panel"), panel, f"{location}, panel for {task}")
             elif "panel" in point:
@@ -271,6 +287,9 @@ def evaluate_depth(config: Config, depth: int, *, first_stage: int = 1,
                 write_json(journal, {"_meta": metadata, str(depth): {}})
             if vllm is None:
                 evaluate(bank, config, run.manifest, {depth: tasks}, journal=journal)
+            elif run.evaluates_crg():
+                evaluate_scores(config, run.manifest, {depth: tasks}, vllm.predict_details, journal=journal,
+                                prediction_dir=run.predictions(stage, depth))
             else:
                 evaluate_scores(config, run.manifest, {depth: tasks}, vllm.predict, journal=journal)
             run.read_shard(stage, depth, metadata, complete=True)
@@ -286,7 +305,13 @@ def frozen_depth(config, depth, output):
     if output.exists():
         raise FileExistsError(f"Frozen reference already exists in {output}.")
     engine = VLLMBackend(config, depth, tasks=0)
-    scores = evaluate_scores(config, run.manifest, {depth: run.plans[0][depth]}, engine.predict)
+    if run.evaluates_crg():
+        if Path(config.frozen_reference or "").resolve() != output.resolve():
+            raise ValueError("Use the configured frozen reference path for CRG.")
+        scores = evaluate_scores(config, run.manifest, {depth: run.plans[0][depth]}, engine.predict_details,
+                                 prediction_dir=run.predictions(0, depth))
+    else:
+        scores = evaluate_scores(config, run.manifest, {depth: run.plans[0][depth]}, engine.predict)
     run.validate_scores(scores[str(depth)], 0, depth, output, complete=True)
     write_json(output, {"meta": {"evaluation": run.protocol, "evaluator": run.evaluator},
                         "scores": {"0": scores}})

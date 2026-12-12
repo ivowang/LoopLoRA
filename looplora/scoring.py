@@ -5,6 +5,8 @@ from difflib import SequenceMatcher
 import re
 from statistics import fmean
 
+from looplora.crg_scoring import CRG_TASKS, score_crg_example
+
 TRACE_EXACT_MATCH_TASKS = frozenset({"c-stance", "fomc", "numglue-cm", "numglue-ds"})
 TRACE_METRICS = {
     "scienceqa": "accuracy",
@@ -17,7 +19,7 @@ _CODE_LITERAL = re.compile(r"<(?:STR|NUM|CHAR)_LIT:(.*?)>", re.DOTALL)
 
 def task_metric(task: str) -> str:
     name = task.casefold()
-    if name in TRACE_EXACT_MATCH_TASKS:
+    if name in TRACE_EXACT_MATCH_TASKS or name in CRG_TASKS:
         return "accuracy"
     if name in TRACE_METRICS:
         return TRACE_METRICS[name]
@@ -101,6 +103,9 @@ def score_task(task: str, predictions: list[str], records: list[dict]) -> float:
         raise ValueError("Expected one prediction per record, but predictions and records differ in length")
     if not records:
         return 0.0
+    if task.casefold() in CRG_TASKS:
+        return fmean(score_crg_example(task.casefold(), prediction, record)[1]
+                     for prediction, record in zip(predictions, records, strict=True))
     if metric == "sari":
         return _sari(predictions, records)
     references = [record["target"] for record in records]
