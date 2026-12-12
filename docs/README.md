@@ -4,6 +4,7 @@
 
 | 想查什么 | 入口 |
 | --- | --- |
+| TRACE 之后用什么 benchmark | [近期文献与四轮实验配方](studies/benchmark-selection/2026-12-review.md) |
 | 四轮增益 LoopLoRA | [方法与四组对照](studies/depth-gain/method.md) · [结果与阶段矩阵](studies/depth-gain/results.md) · [复现](../experiments/trace-depth-gain-seed11/README.md) |
 | 谱分段 LoopLoRA 与主实验 | [论文方法](../paper.md#3-方法) · [五方法结果](studies/spectral-looplora/README.md) · [顺序 1 矩阵](studies/spectral-looplora/vllm-order-1.md) · [顺序 2 矩阵](studies/spectral-looplora/vllm-order-2.md) |
 | TRACE 数据、任务顺序和评分 | [实验协议](studies/spectral-looplora/protocol.md) · [基线实现](studies/spectral-looplora/baselines.md) |
@@ -13,7 +14,7 @@
 
 ## 研究记录
 
-各研究线使用 Ouro-1.4B、TRACE 和种子 11。
+下表归档已完成的 Ouro-1.4B、TRACE、种子 11 实验。
 
 | 研究线 | 训练范围 | 方法、结果与分析 |
 | --- | --- | --- |
