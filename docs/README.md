@@ -4,6 +4,7 @@
 
 | 想查什么 | 入口 |
 | --- | --- |
+| TRACE 与 CRG 的七方法对照 | [实验协议与复现](../experiments/trace-crg-seven-methods-seed11/README.md) |
 | CRG 四轮持续学习 | [结果与分析](../experiments/crg-algorithmic-seed11/results.md) · [完整阶段矩阵](../experiments/crg-algorithmic-seed11/report/summary.md) · [数据与运行入口](../experiments/crg-algorithmic-seed11/README.md) |
 | TRACE 之后用什么 benchmark | [近期文献与四轮实验配方](studies/benchmark-selection/2026-12-review.md) |
 | 四轮增益 LoopLoRA | [方法与四组对照](studies/depth-gain/method.md) · [结果与阶段矩阵](studies/depth-gain/results.md) · [复现](../experiments/trace-depth-gain-seed11/README.md) |

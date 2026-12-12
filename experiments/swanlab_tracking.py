@@ -27,7 +27,9 @@ CONFIG_FIELDS = ("model", "method", "order", "seed", "rank", "train_depth", "dep
                  "effective_batch", "microbatch_tokens",
                  "auxiliary_depth_weight", "strength", "spectral_gamma", "spectral_fisher_depths",
                  "spectral_history_rank", "probe_width", "calibration_cap", "continuation",
-                 "eval_backend", "eval_split", "eval_cap", "primary_depths", "panel_cap")
+                 "eval_backend", "eval_split", "eval_cap", "primary_depths", "panel_cap",
+                 "length", "components", "orthogonality", "head_rank", "head_learning_rate",
+                 "momentum", "contrastive_weight", "tap_token_cap")
 
 
 @dataclass(frozen=True)
@@ -83,6 +85,8 @@ def stage_points(steps):
         values.update(scalars("inflora", row.get("inflora", {}),
                               ("min_rank", "max_rank", "threshold", "initialize_tokens", "memory_tokens",
                                "initialize_seconds", "memory_seconds", "min_available_rank", "max_available_rank")))
+        values.update(scalars("hide_prompt", row, ("tii_accuracy", "tii_ce_after", "tap_accuracy", "tap_ce_after",
+                                                    "tap_positions", "tap_token_gaussians", "calibration_seconds")))
         for depth, gain in enumerate(row.get("depth_gains", ()), start=1):
             if type(gain) in (int, float) and isfinite(gain):
                 values[f"depth_gain/loop_{depth}"] = gain
@@ -128,12 +132,17 @@ def evaluation_points(directory, tasks, depths, frozen=None, *, benchmark="trace
             points.append(Point(stream, 0, score_metrics(prefix, anchor, benchmark=benchmark)))
         contiguous = full_anchor
         for stage in range(1, len(tasks) + 1):
-            shard = read_json(directory / f"evaluation-{stage}-depth-{depth}.json")
-            scores = shard.get(str(depth), {})
+            prompted = directory.name in {"hide-prompt", "coda-prompt"}
+            if prompted:
+                shard = read_json(directory / "evaluation" / f"stage-{stage}.json")
+                scores = shard.get("scores", {})
+            else:
+                shard = read_json(directory / f"evaluation-{stage}-depth-{depth}.json")
+                scores = shard.get(str(depth), {})
             if scores.keys() != task_set:
                 contiguous = False
                 continue
-            meta = shard["_meta"]
+            meta = shard if prompted else shard["_meta"]
             if (meta["stage"], meta["depth"]) != (stage, depth):
                 raise ValueError(f"Wrong evaluation identity at stage {stage}, depth {depth} in {directory}.")
             if full_anchor and any(
@@ -169,7 +178,10 @@ def collect(root, directory, tasks, depths, *, benchmark="trace"):
         with log.open(encoding="utf-8", errors="replace") as stream:
             points.extend(training_points(stream, steps))
     points.extend(stage_points(steps))
-    frozen = read_json(root / "frozen-reference.json").get("scores", {}).get("0", {})
+    reference_path = root / "frozen-reference.json"
+    if directory.parent in (root / "trace", root / "crg"):
+        reference_path = directory.parent / "frozen-reference.json"
+    frozen = read_json(reference_path).get("scores", {}).get("0", {})
     evaluation, complete = evaluation_points(directory, tasks, depths, frozen, benchmark=benchmark)
     points.extend(evaluation)
     result = read_json(directory / "results.json")
@@ -210,6 +222,7 @@ def open_run(swanlab, root, directory, config, sdk_dir, mode):
     run.define_metric("stage/*", section_name="Training stages")
     run.define_metric("fisher/*", section_name="Joint Fisher")
     run.define_metric("inflora/*", section_name="InfLoRA")
+    run.define_metric("hide_prompt/*", section_name="HiDe-Prompt calibration")
     run.define_metric("final/*", section_name="Final scores by depth")
     run.define_metric("progress/*", section_name="Progress")
     for depth in config["depths"]:
@@ -221,6 +234,9 @@ def follow(root, directory, options):
     import swanlab
 
     config = read_json(directory / "config.json")
+    if "training" in config:
+        tuning = {name: value for name, value in config.items() if name != "training"}
+        config = config["training"] | tuning
     if not config["deferred_evaluation"] or not config["full_task_grid"]:
         raise ValueError("This tracker expects deferred evaluation of the full task grid.")
     manifest = read_json(Path(config["manifest"]))
@@ -265,7 +281,8 @@ def follow(root, directory, options):
 
 
 def supervise(root, options):
-    configs = sorted(root.glob("train/*/*/config.json"))
+    configs = sorted([*root.glob("train/*/*/config.json"), *root.glob("trace/*/config.json"),
+                      *root.glob("crg/*/config.json")])
     if not configs:
         raise ValueError(f"No prepared train/order/method/config.json files under {root}.")
     children = []
