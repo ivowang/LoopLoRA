@@ -176,7 +176,15 @@ BWT 用百分点表示，本文取前 $K-1$ 项已学任务的平均变化。配
 
 两条新训练轨迹各有 2,220 次更新和 2,199,155 个监督 token，逐阶段匹配各自的历史训练计数。对照原检查点在同一 vLLM 后端的重放，主表四项最终宏平均分最多相差 0.46 个百分点。新训练的顺序 1 前两阶段及顺序 2 前三阶段的适配器和 Fisher 摘要与原检查点逐张量一致，之后出现数值差异。 [新旧训练核验](experiments/trace-spectral-vllm-seed11/review.md) · [逐项分差](experiments/trace-spectral-vllm-seed11/report/summary.md) · [原始 Transformers 结果](docs/studies/spectral-looplora/transformers-results.md)
 
-## 5. 讨论与局限
+## 5. TRACE 与 CRG 的七方法对照
+
+在冻结的 Ouro-1.4B 上比较顺序 LoRA、O-LoRA、SD-LoRA、InfLoRA、HiDe-Prompt、CODA-Prompt 和谱分段 LoopLoRA。所有方法使用种子 11、四轮训练与推理和 vLLM 0.18.0 贪心解码。Ours 使用总秩 32 的硬分段，每轮分配至多 8 个新增谱方向，联合 Fisher 标定读出取深度 2 和 4。四种 LoRA 基线在各轮共享最多 8 个当前任务方向。本文分别报告当前可训练参数和历阶段累计状态大小。 [秩 32 配方](docs/studies/spectral-rank32/README.md) · [七方法实验协议](experiments/trace-crg-seven-methods-seed11/README.md)
+
+TRACE 使用官方顺序 1 和完整八项任务，每阶段最多 1,000 条训练数据，训练五遍，保留四轮主损失和权重为 0.2 的两轮辅助损失。CRG 使用 Algorithmic 发布顺序的十项任务，每阶段 1,600 条训练数据，训练三遍，监督使用第四轮输出。每个阶段完成后，在全部任务上使用同一测试样本和每任务生成上限评测，分别覆盖 7,794 条 TRACE 和 4,000 条 CRG 测试样本。TRACE 报告逐任务原指标缩放后的宏平均 OP，CRG 报告逐题判定的宏平均 pass@1。 [TRACE](https://arxiv.org/abs/2310.06762) · [CRG Algorithmic](https://arxiv.org/html/2608.18574v3#A1) · [CRG 数据审计](experiments/crg-algorithmic-seed11/README.md)
+
+两个 prompt 基线共用 32 个可学习连续输入位置，保留原始文本和解码预算。路由查询取冻结 Ouro 四轮后最后一个有效指令位置的状态。CODA-Prompt 对各已引入分量计算 $w_i=\cos(q\odot A_i,K_i)$ 并组合 $\sum_iw_iP_i$。每任务新增一组分量，对历史空间正交初始化，训练时冻结历史分量并保留其组合贡献。HiDe-Prompt 对当前任务使用历史 prompt 均值与新 prompt 的可训练组合，以因果 CE 和源位置对比正则优化。它用冻结查询的高斯统计回放拟合任务推断器，用按目标 token 汇总的指令状态统计校准共享词表残差。评测路由只依赖待解指令。两个移植版本采用自回归输入和词表预测。 [CODA-Prompt](https://arxiv.org/abs/2211.13218) · [HiDe-Prompt](https://arxiv.org/abs/2310.07234) · [复现细节](experiments/trace-crg-seven-methods-seed11/README.md)
+
+## 6. 讨论与局限
 
 结果来自 Ouro-1.4B 上配对的两个任务顺序和同一个种子，比较覆盖五套完整方法。BWT 对每个顺序分别排除其末任务。各方法在每任务每投影的秩预算相同，顺序 LoRA 的累计适配秩固定，其他方法随任务保留额外分量。谱段顺序、历史保护和优化参数各自对保持差异的贡献仍待机制对照识别。分段反序或固定置换、预算匹配的独立逐轮适配、联合与逐轮 Fisher，以及 SD-LoRA 历史幅度冻结，可以分别检验这些因素。深度证据限于两轮和四轮固定读出。待验证的范围还包括更深循环、自适应退出、其他任务顺序与底座，以及较长上下文下的表现。 [统一 vLLM 主表](docs/studies/spectral-looplora/README.md)
 

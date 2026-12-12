@@ -1,9 +1,11 @@
 """Audit and report the seven depth-four continual learning runs per benchmark."""
 
 import argparse
+from dataclasses import asdict
 from importlib import import_module
 import json
 from pathlib import Path
+from statistics import mean
 
 from looplora.crg_scoring import CRG_TASKS, score_crg_example
 from looplora.data import ORDERS
@@ -445,6 +447,48 @@ def audit_row_predictions(directory, stage, scores, benchmark, *, prompt=False):
     return predictions
 
 
+def verify_selection(root, name, benchmark, source):
+    runner = import_module("experiments.trace-crg-seven-methods-seed11.runner")
+    tasks = benchmark["order"][:2]
+    path = root / name / "selection.json"
+    record = _read_json(path)
+    if (record["benchmark"] != name or record["metric"] != "dev_seen_macro"
+            or record["source_sha256"] != source or set(record["selected"]) != set(PROMPT_METHODS)):
+        raise ValueError(f"Unexpected prompt development selection protocol in {path}.")
+    formal = {}
+    for method in PROMPT_METHODS:
+        candidates = []
+        for rate in runner.RATES:
+            config_path, pilot = runner.prompt_recipe(root, name, method, rate, development=True)
+            if _read_json(config_path) != json.loads(json.dumps(asdict(pilot))):
+                raise ValueError(f"Development configuration differs from its recipe at {config_path}.")
+            config_sha = dataset_hash(config_path)
+            journals, learned = {}, []
+            for stage in range(1, len(tasks) + 1):
+                journal = config_path.parent / "evaluation" / f"stage-{stage}.json"
+                shard = _read_json(journal)
+                checkpoint_path = config_path.parent / f"stage-{stage}.pt"
+                if (shard["stage"] != stage or shard["depth"] != DEPTH
+                        or shard["source_sha256"] != source or shard["config_sha256"] != config_sha
+                        or shard["manifest_sha256"] != benchmark["manifest_sha256"]
+                        or shard["checkpoint_sha256"] != dataset_hash(checkpoint_path)
+                        or set(shard["scores"]) != set(tasks)):
+                    raise ValueError(f"Incompatible development evaluation at {journal}.")
+                journals[journal.relative_to(root).as_posix()] = dataset_hash(journal)
+                learned.extend(shard["scores"][task]["score"] for task in tasks[:stage])
+            candidates.append({"learning_rate": rate, "dev_seen_macro": mean(learned), "journals": journals})
+        best = max(candidates, key=lambda row: (row["dev_seen_macro"], -row["learning_rate"]))
+        if record["selected"][method] != best | {"candidates": candidates}:
+            raise ValueError(f"Saved {method} selection does not match the development results in {path}.")
+        config_path, config = runner.prompt_recipe(root, name, method, best["learning_rate"])
+        if _read_json(config_path) != json.loads(json.dumps(asdict(config))):
+            raise ValueError(f"Formal configuration differs from its selected recipe at {config_path}.")
+        formal[config_path.relative_to(root).as_posix()] = dataset_hash(config_path)
+    if record["settings"] != formal:
+        raise ValueError(f"Formal setting digests do not match their selection in {path}.")
+    return {"sha256": dataset_hash(path), **record}
+
+
 def read_prompt(directory, method, benchmark):
     from looplora.prompt_runtime import load_prompt_config
 
@@ -566,6 +610,9 @@ def read_crg_lora(directory, benchmark):
             or result["steps"] != training["steps"]
             or result["summary"] != summarize_run(scored, benchmark["order"], [DEPTH], DEPTH)):
         raise ValueError(f"LoRA results disagree with completed training or tested checkpoints in {result_path}.")
+    frozen_comparison["fresh_reference_metrics"] = {
+        key: result["summary"][DEPTH_KEY][key] for key in ("acquisition", "forward_transfer")
+    }
     artifacts = {"files_sha256": files_for_run(directory, matrix), "checkpoints": checkpoints,
                  "predictions_sha256": predictions, "prediction_root": str(directory), "evaluator": evaluator,
                  "training_source_sha256": meta["source_sha256"], "training_git": meta.get("git"),
@@ -652,7 +699,9 @@ def render_summary(summary):
         lines.extend(_table(["Method", "Peak trainable parameters", "Final retained tensor state (MiB)"], resources))
         lines.append("")
     crg_comparison = summary["benchmarks"]["crg"]["methods"]["lora"]["artifacts"]["fresh_frozen_comparison"]
-    changed = sum(delta != 0 for delta in crg_comparison["score_deltas"].values())
+    deltas = tuple(crg_comparison["score_deltas"].values())
+    changed = sum(delta != 0 for delta in deltas)
+    identical = sum(crg_comparison.get("identical_predictions", {}).values())
     lines.extend([
         "## Evaluation provenance", "",
         "TRACE uses stored vLLM scores for the four LoRA baselines and rank-32 Ours. Their archived prediction "
@@ -662,7 +711,10 @@ def render_summary(summary):
         "[Rank 32](../../trace-spectral-rank32-seed11/README.md)", "",
         "CRG reuse includes per-example generated answers. All retained predictions were checked against their test "
         "IDs and rescored. The study uses the archived shared stage-zero CRG scores. The fresh CRG LoRA evaluator’s "
-        f"stage-zero score differs on {changed} of ten tasks. [CRG archive](../../crg-algorithmic-seed11/README.md)", "",
+        f"stage-zero score differs on {changed} of ten tasks, with a macro change of "
+        f"{percent(mean(deltas), signed=True)} points and a maximum absolute task change of "
+        f"{percent(max(map(abs, deltas)))} points. Prediction files match on {identical} tasks. "
+        "[CRG archive](../../crg-algorithmic-seed11/README.md)", "",
         "Prompt methods submit length-sorted embedding requests in bounded batches. Their 32 soft prefix positions "
         "extend the model input window to 2,080 positions while preserving the 2,048-token text budget and each "
         "task’s generation cap. [Prompt protocols](../README.md)", "",
@@ -679,13 +731,26 @@ def build_report(root, output=None, *, audit_history=False):
         write_json(destination / "reuse-audit.json", audit)
         return audit
 
+    preparation_path = root / "preparation.json"
+    preflight_path = root / "preflight" / "prompt-vllm.json"
+    preparation = _read_json(preparation_path)
+    preflight = _read_json(preflight_path)
+    source = preparation["source_sha256"]
+    if preflight["status"] != "passed" or preflight["source_sha256"] != source:
+        raise ValueError("The prompt results require a passing verification of the prepared runtime.")
     code = EXPERIMENTS.parent / "looplora"
     summary = {"version": 1, "seed": SEED, "depth": DEPTH, "backend": "vllm", "backend_version": "0.18.0",
                "rescoring_source_sha256": {file: dataset_hash(code / file) for file in ("scoring.py", "crg_scoring.py")},
+               "launch": {"source_sha256": source, "preparation_sha256": dataset_hash(preparation_path),
+                          "preflight_sha256": dataset_hash(preflight_path), "preflight": preflight,
+                          "environment_audit_sha256": dataset_hash(root / "environment-audit.json")},
                "benchmarks": {}}
     for name, (benchmark, runs) in history.items():
+        selection = verify_selection(root, name, benchmark, source)
         for method in PROMPT_METHODS:
             runs[method] = read_prompt(root / name / method, method, benchmark)
+            if runs[method]["artifacts"]["training_source_sha256"] != source:
+                raise ValueError(f"The {name} {method} training used another source revision.")
         if name == "crg":
             runs["lora"] = read_crg_lora(root / name / "lora", benchmark)
         assert_matched_budgets(runs)
@@ -697,6 +762,7 @@ def build_report(root, output=None, *, audit_history=False):
                     "score_cells": trained_stages * len(benchmark["order"])}
         summary["benchmarks"][name] = benchmark_reference(benchmark) | {
             "methods": {method: runs[method] for method in LABELS}, "coverage": coverage,
+            "prompt_development_selection": selection,
         }
     markdown = render_summary(summary)
     matrices = {name: render_matrices(name, bench) for name, bench in summary["benchmarks"].items()}

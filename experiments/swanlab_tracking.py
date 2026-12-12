@@ -349,8 +349,11 @@ def main():
         if options.trajectory is None:
             return supervise(root, options)
         directory = (root / options.trajectory).resolve(strict=True)
-        if len(directory.relative_to(root).parts) != 3 or directory.relative_to(root).parts[0] != "train":
-            raise ValueError("Trajectory must be train/order/method within the study.")
+        parts = directory.relative_to(root).parts
+        archived = len(parts) == 3 and parts[0] == "train"
+        comparison = len(parts) == 2 and parts[0] in ("trace", "crg")
+        if not (archived or comparison):
+            raise ValueError("Select train/order/method or benchmark/method within the study.")
         return follow(root, directory, options)
     except KeyboardInterrupt:
         return 130
