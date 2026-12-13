@@ -1,4 +1,4 @@
-"""Diagnose shared spectral vLLM parity against two Transformers precisions."""
+"""Diagnose fixed spectral vLLM parity against two Transformers precisions."""
 
 import argparse
 from dataclasses import replace
@@ -36,15 +36,25 @@ def check_worker_buffers(model, bank):
         attention = layer.self_attn
         for target, a, b in (("q_proj", attention.q_down, attention.q_up),
                              ("v_proj", attention.v_down, attention.v_up)):
-            branches = bank[f"core.{index}.{target}"]["all"]["branches"]
-            expected_a = torch.cat([branch["factors"]["a"] for branch in branches]).to(a)
-            expected_b = torch.cat([branch["factors"]["b"] * (branch["factors"]["sigma"] / 4)
-                                    for branch in branches], dim=1).to(b)
-            rank = expected_a.shape[0]
+            part = bank[f"core.{index}.{target}"]["all"]
             for depth in range(4):
+                left, right = [], []
+                for branch in part["branches"]:
+                    factors = branch["factors"]
+                    if branch["gamma"] == 0.:
+                        left.append(factors["a"])
+                        right.append(factors["b"] * (factors["sigma"] / 4))
+                    else:
+                        band = 3 - depth if part.get("reverse_bands") else depth
+                        bounds = slice(2 * band, 2 * (band + 1))
+                        left.append(factors["a"][bounds])
+                        right.append(factors["b"][:, bounds] * factors["sigma"][bounds])
+                expected_a = torch.cat(left).to(a)
+                expected_b = torch.cat(right, dim=1).to(b)
+                rank = expected_a.shape[0]
                 if (not torch.equal(a[depth, :rank], expected_a) or not torch.equal(b[depth, :, :rank], expected_b)
                         or torch.count_nonzero(a[depth, rank:]) or torch.count_nonzero(b[depth, :, rank:])):
-                    raise ValueError(f"Wrong shared factors in the live vLLM worker at {index}/{target}/{depth}.")
+                    raise ValueError(f"Wrong fixed spectral factors in the live vLLM worker at {index}/{target}/{depth}.")
                 comparisons += 1
     return comparisons
 
@@ -71,22 +81,22 @@ def seal_math_parity(canary, diagnostic, formal_path, proof):
                      calibration_cap=8, micro_batch=8, effective_batch=8, eval_split="dev",
                      eval_cap=8, frozen_reference=str(canary / "frozen-reference.json"))
     if json.loads(json.dumps(configuration_recipe(config))) != ABLATION.read(canary / "config.json"):
-        raise ValueError("The saved diagnostic was not trained with this shared recipe.")
+        raise ValueError("The saved diagnostic was not trained with this recipe.")
     record = ABLATION.read(diagnostic)
     source = source_hash()
     if (record["source_sha256"] != source or any(dataset_hash(canary / f"stage-{stage}.pt") != expected
                                                 for stage, expected in record["checkpoint_sha256"].items())
             or any(row["validated_projection_loops"] != [192] for row in record["states"].values())):
-        raise ValueError("Shared parity lacks verified worker tensors and matching checkpoints.")
+        raise ValueError("Parity lacks verified worker tensors and matching checkpoints.")
     training = ABLATION.read(canary / "training.json")
     updates = sum(row["updates"] for row in training["steps"].values())
     error = max(record["states"][stage]["hf_math_bf16_to_vllm"]["max"] for stage in ("first", "last"))
     roundtrip = record["roundtrip"]["max"]
     change = record["stage_change"]["max"]
     if not all(map(isfinite, (error, roundtrip, change))) or error > .5 or roundtrip > .05 or change < .005:
-        raise ValueError(f"Shared math-SDPA parity did not clear the base thresholds: {error=}, {roundtrip=}, {change=}.")
+        raise ValueError(f"Math-SDPA parity did not clear the base thresholds: {error=}, {roundtrip=}, {change=}.")
     if updates != 8 or training["done"] != 2:
-        raise ValueError("Unexpected training budget in the shared canary.")
+        raise ValueError("Unexpected training budget in the canary.")
     write_json(proof, {"status": "passed", "method": formal.method, "depth": 4, "source_sha256": source,
                        "config_sha256": dataset_hash(formal_path), "training_updates": updates,
                        "backend_max_logprob_error": error, "roundtrip_max_logprob_error": roundtrip,
@@ -107,8 +117,8 @@ def main():
         seal_math_parity(args.canary, args.output, args.formal, args.proof)
         return
     config = Config(**ABLATION.read(args.canary / "config.json"))
-    if config.spectral_gamma != 0. or config.rank != 8 or config.train_depth != 4:
-        raise ValueError("Use the shared rank-8 canary checkpoints.")
+    if config.spectral_gamma not in (0., 1.) or config.rank != 8 or config.train_depth != 4:
+        raise ValueError("Use the fixed rank-8 canary checkpoints.")
     run = _Run(config)
     last = CRG.replay.checkpoint_bank(run, 2)
     states = {"zero": zero_correction(last), "first": CRG.replay.checkpoint_bank(run, 1), "last": last}

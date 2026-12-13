@@ -27,7 +27,7 @@ CRG 去掉 Fisher 的轨迹从同一冻结底座重训，在主实验锁定的�
 
 `scheduler.log` 记录作业与 GPU 租约。每条轨迹的 `results.json` 由完整的检查点和评测分片汇总。逐题 CRG 生成及模型检查点保存在数据盘。
 
-四轮共享最初的 Transformers 默认 SDPA 对照在一个位置出现 0.674 的最大 logprob 差。针对同一组已存检查点和提示，重新核对了真实 vLLM worker 的全部 192 个投影与轮次组合，每个状态的已占用因子和零填充都逐项匹配。使用既有四轮预检采用过的 Transformers BF16 math SDPA 参考，最大差为 0.409，满足原来的 0.5 阈值。重复恢复的输出差为 0。该核验沿用正式评测的 vLLM 配置。诊断记录和通过回执分别保存在 `complete/preflight/shared-diagnostic.json` 与 `complete/preflight/shared.json`。
+四轮共享和反序最初用 Transformers 默认 SDPA 对照，最大 logprob 差分别为 0.674 和 0.724。针对同一组已存检查点和提示，重新核对了真实 vLLM worker 的 192 个投影与轮次组合，每个状态的已占用因子和零填充都逐项匹配。使用既有四轮预检采用过的 Transformers BF16 math SDPA 参考，最大差分别为 0.409 和 0.150，满足原来的 0.5 阈值。两组重复恢复的输出差都为 0。该核验沿用正式评测的 vLLM 配置。 [四种变体的核验记录](preflight/)
 
 在主实验和两批消融完成后，核验并整理 12 张完整矩阵，逐题重新计分 CRG，并在两个保存阶段的相同权重位移下比较联合和逐轮 Fisher 二次式。
 
