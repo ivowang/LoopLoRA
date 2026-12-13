@@ -25,7 +25,7 @@ def single_stage_jobs(jobs):
 def schedule(jobs, all_jobs, output, receipt, gpus, limit):
     if jobs != all_jobs:
         raise ValueError("Expected the whole study schedule in the live dispatch.")
-    adapted = list(single_stage_jobs(jobs))
+    adapted = sorted(single_stage_jobs(jobs), key=lambda job: job.depth is not None)
     return SCHEDULE(adapted, adapted, output, receipt, gpus, limit)
 
 

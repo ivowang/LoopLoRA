@@ -1,11 +1,13 @@
 from dataclasses import replace
 from importlib import import_module
+from types import SimpleNamespace
 
 import pytest
 
 
 STUDY = import_module("experiments.trace-crg-fisher234-rank8-seed11.runner")
 PROMOTE = import_module("experiments.trace-crg-fisher234-rank8-seed11.promote")
+SCHEDULER = import_module("experiments.trace-crg-fisher234-rank8-seed11.stage_scheduler")
 
 
 @pytest.mark.parametrize("benchmark", ("trace", "crg"))
@@ -16,6 +18,21 @@ def test_rank32_changes_only_the_rank_of_the_three_readout_recipe(tmp_path, benc
     assert rank8.rank == 8
     assert rank32 == replace(rank8, rank=32)
     assert rank32.spectral_fisher_depths == (2, 3, 4)
+
+
+def test_stage_scheduler_offers_both_training_jobs_before_stage_evaluations(monkeypatch, tmp_path):
+    trace_training = SimpleNamespace(depth=None)
+    crg_training = SimpleNamespace(depth=None)
+    trace_evaluation = SimpleNamespace(depth=4)
+    schedule = [trace_training, trace_evaluation, crg_training]
+    monkeypatch.setattr(SCHEDULER, "single_stage_jobs", iter)
+    monkeypatch.setattr(SCHEDULER, "SCHEDULE", lambda jobs, *_: list(jobs))
+
+    ordered = SCHEDULER.schedule(schedule, schedule, tmp_path, {}, {0, 1, 2, 3}, 4)
+
+    assert all(job is expected for job, expected in zip(
+        ordered, [trace_training, crg_training, trace_evaluation], strict=True
+    ))
 
 
 @pytest.mark.parametrize(("benchmark", "stages"), (("trace", 8), ("crg", 10)))
