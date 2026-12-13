@@ -19,7 +19,7 @@ output="$shared/complete"
 "$python_bin" -m "$study.dispatch" --output "$output" --shared "$shared"
 ```
 
-分配空卡时，先保证主实验的就绪作业可以接手，再补足三个长训练槽位。长训练槽均占用后优先评测已提交的阶段。
+分配空卡时，先保证主实验的就绪作业可以接手，再补足三个长训练槽位。长训练槽均占用后优先评测已提交的阶段。总秩 32 主实验并行运行时，向 `dispatch` 传入 `--other-primary /data0/ziyi/looplora/trace-crg-fisher234-rank32-seed11`，将该主实验的训练租约也计入评测分配。
 
 CRG 去掉 Fisher 的轨迹从同一冻结底座重训，在主实验锁定的原源码上使用 `strength=0`，保留诊断用标定统计。它使用 `$shared/initial`，其准备回执和实际启动脚本与结果一起保存在数据盘。两组作业记录在项目 `loora`。 [12 条 SwanLab 轨迹](swanlab-runs.json)
 
