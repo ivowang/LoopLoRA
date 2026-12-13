@@ -1,6 +1,6 @@
 # Historical rank-32 comparison and verified TRACE/CRG baselines
 
-This experiment archives sequential LoRA, O-LoRA, SD-LoRA, InfLoRA, HiDe-Prompt, CODA-Prompt, and the earlier rank-32 LoopLoRA with Fisher(2,4). Each row evaluates the checkpoint after training one task, and each column uses a fixed task test split. The paper combines the six verified baselines here with the fresh rank-8 Fisher(2,3,4) Ours trajectories. [Current paper results](../trace-crg-fisher234-rank8-seed11/report/primary/main-summary.md)
+This experiment archives sequential LoRA, O-LoRA, SD-LoRA, InfLoRA, HiDe-Prompt, CODA-Prompt, and the earlier rank-32 LoopLoRA with Fisher(2,4). Each row evaluates the checkpoint after training one task, and each column uses a fixed task test split. The paper combines the six verified baselines here with new Fisher(2,3,4) Ours runs at ranks 8 and 32. [Current paper results](../trace-crg-fisher234-seed11/report/main-summary.md)
 
 | Result | Coverage |
 | --- | --- |

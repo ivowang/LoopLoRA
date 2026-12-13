@@ -1,13 +1,13 @@
 # LoopLoRA
 
-**谱分段 LoopLoRA** 在冻结的 Ouro 循环核上学习每任务的低秩更新。方法按奇异值顺序将分量分配到四轮，用第 2、3、4 轮的读出标定联合 Fisher，约束跨轮累计位移。主实验使用每任务每投影总秩 8，硬分段后每轮 2 个分量。 [论文方法](paper.md#3-方法)
+**谱分段 LoopLoRA** 在冻结的 Ouro 循环核上学习每任务的低秩更新。方法按奇异值顺序将分量分配到四轮，用第 2、3、4 轮的读出标定联合 Fisher，约束跨轮累计位移。主实验并列报告总秩 8 与 32，硬分段后每轮分别分配 2 与 8 个分量。 [论文方法](paper.md#3-方法)
 
 ## 论文主结果
 
-七种方法在 TRACE 官方顺序 1 和 CRG Algorithmic 上使用种子 11 和四轮 vLLM 评测。每个阶段结束后评测全部任务，共得到 14 张完整矩阵。 [论文主表](paper.md#44-论文主结果) · [汇总与计分](experiments/trace-crg-fisher234-rank8-seed11/report/primary/main-summary.md) · [按方法找表](docs/README.md#论文主结果) · [配置与复现](experiments/trace-crg-fisher234-rank8-seed11/README.md)
+两种秩预算的 Ours 和六个基线在 TRACE 官方顺序 1 与 CRG Algorithmic 上使用种子 11 和四轮 vLLM。每个阶段结束后评测全部任务，共得到 16 张完整矩阵。 [论文主表](paper.md#44-论文主结果) · [汇总与计分](experiments/trace-crg-fisher234-seed11/report/main-summary.md) · [按方法找表](docs/README.md#论文主结果) · [配置与复现](experiments/trace-crg-fisher234-seed11/README.md)
 
-- [TRACE 官方顺序 1 · 七张 8×8 矩阵](experiments/trace-crg-fisher234-rank8-seed11/report/primary/trace-matrices.md)
-- [CRG Algorithmic · 七张 10×10 矩阵](experiments/trace-crg-fisher234-rank8-seed11/report/primary/crg-matrices.md)
+- [TRACE 官方顺序 1 · 八张 8×8 矩阵](experiments/trace-crg-fisher234-seed11/report/trace-matrices.md)
+- [CRG Algorithmic · 八张 10×10 矩阵](experiments/trace-crg-fisher234-seed11/report/crg-matrices.md)
 
 ## 补充实验
 
@@ -20,7 +20,7 @@ TRACE 两顺序深度实验使用总秩 8 的 LoopLoRA，比较两轮与四轮�
 | [paper.md](paper.md) | 论文方法、主结果、补充实验与局限 |
 | [docs/](docs/README.md) | 文档索引与常用入口 |
 | [docs/studies/](docs/studies/) | 各研究线的方法、结果与诊断 |
-| [experiments/trace-crg-fisher234-rank8-seed11/](experiments/trace-crg-fisher234-rank8-seed11/README.md) | 新 Ours 主实验、14 张矩阵及复现 |
+| [experiments/trace-crg-fisher234-seed11/](experiments/trace-crg-fisher234-seed11/README.md) | 双秩 Ours 主实验、16 张矩阵及复现 |
 | [experiments/trace-crg-seven-methods-seed11/](experiments/trace-crg-seven-methods-seed11/README.md) | 六个基线的配置、归档及核验 |
 | [experiments/trace-spectral-vllm-seed11/](experiments/trace-spectral-vllm-seed11/README.md) | TRACE 两顺序深度实验的 vLLM 入口与复现 |
 | [docs/guides/](docs/guides/) | 模型、数据、后端和历史结果复现 |

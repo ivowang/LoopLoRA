@@ -1,6 +1,6 @@
 # TRACE 与 CRG 的三读出 Fisher，谱分段总秩 8
 
-这两条轨迹提供论文的 Ours 主结果。TRACE 最终 OP 为 55.68，CRG 最终宏平均 pass@1 为 26.83%。 [七方法汇总](report/primary/main-summary.md) · [TRACE 七张矩阵](report/primary/trace-matrices.md) · [CRG 七张矩阵](report/primary/crg-matrices.md)
+这两条轨迹提供论文的 Rank 8 Ours 主结果。TRACE 最终 OP 为 55.68，CRG 最终宏平均 pass@1 为 26.83%。 [两种秩并列的主结果](../trace-crg-fisher234-seed11/report/main-summary.md) · [Rank 8 与基线的快照](report/primary/main-summary.md) · [快照的 TRACE 矩阵](report/primary/trace-matrices.md) · [快照的 CRG 矩阵](report/primary/crg-matrices.md)
 
 两条轨迹分别从冻结的 Ouro-1.4B 开始，使用种子 11。每个新任务在循环核的 Q/V 投影上学习总秩 8 的更新，过渡结束后四轮各使用 2 个按奇异值降序排列的分量。每次任务结束后用 128 条当前任务样本，对第 2、3、4 轮的读出等权标定联合 Fisher。探针宽度 8，摘要秩 24，历史正则强度 0.1。 [主实验方法](../../paper.md#3-方法)
 

@@ -1,6 +1,6 @@
 # 用 SwanLab 查看 TRACE 与 CRG 实验日志
 
-两条总秩 8、Fisher(2,3,4) 的 Ours 主实验轨迹已同步到项目 `loora`。基线归档还提供两种 prompt 方法与 CRG 普通 LoRA 的运行链接。每条轨迹有独立链接，同一个实验输出的运行归在一组。 [Ours 主实验](../../experiments/trace-crg-fisher234-rank8-seed11/swanlab-runs.json) · [基线 SwanLab 运行](../../experiments/trace-crg-seven-methods-seed11/swanlab-runs.json)
+总秩 8 与 32 的 Ours 各有两条 Fisher(2,3,4) 主实验轨迹，均同步到项目 `loora`。基线归档还提供两种 prompt 方法与 CRG 普通 LoRA 的运行链接。每条轨迹有独立链接，同一个实验输出的运行归在一组。 [Rank 8 主实验](../../experiments/trace-crg-fisher234-rank8-seed11/swanlab-runs.json) · [Rank 32 主实验](../../experiments/trace-crg-fisher234-seed11/rank32-swanlab-runs.json) · [基线 SwanLab 运行](../../experiments/trace-crg-seven-methods-seed11/swanlab-runs.json)
 
 ## 记录口径
 

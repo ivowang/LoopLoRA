@@ -2,7 +2,7 @@
 
 ## 摘要
 
-循环语言模型在不同深度反复调用同一组权重。顺序适配时，新加入的权重更新通过多轮传播改变旧任务的输出。我们提出谱分段 LoopLoRA，为每项任务学习有序的低秩奇异分解，将相邻谱分量分配给连续轮次，并在后续训练中用跨轮联合 Fisher 摘要约束对历史输出敏感的权重位移。我们在 Ouro-1.4B 上以四轮训练和推理比较七种方法，覆盖 TRACE 八项任务与 CRG Algorithmic 十项任务，在每个训练阶段评测全部任务，得到 14 张完整矩阵。总秩 8、采用三读出联合 Fisher 的 LoopLoRA 在 TRACE 的最终 OP 为 55.68，InfLoRA 为 54.95。在 CRG 上，两者的最终宏平均 pass@1 分别为 26.83% 与 43.60%。两个任务流上的最终分差主要来自各任务刚学完时的成绩。
+循环语言模型在不同深度反复调用同一组权重。顺序适配时，新加入的权重更新通过多轮传播改变旧任务的输出。我们提出谱分段 LoopLoRA，为每项任务学习有序的低秩奇异分解，将相邻谱分量分配给连续轮次，并在后续训练中用跨轮联合 Fisher 摘要约束对历史输出敏感的权重位移。我们在 Ouro-1.4B 上以四轮训练和推理比较两种秩预算的 LoopLoRA 与六个基线。TRACE 的八项任务和 CRG Algorithmic 的十项任务均在每个训练阶段全部评测，共得到 16 张完整矩阵。使用第 2、3、4 轮读出的联合 Fisher，总秩 8 与 32 的 LoopLoRA 在 TRACE 上分别获得 55.68 与 57.10 的最终 OP，InfLoRA 为 54.95。在 CRG 上，三者的最终宏平均 pass@1 分别为 26.83%、32.00% 与 43.60%。扩秩提高了两套任务流的即时成绩，对后续保持的影响随任务流而异。
 
 ## 1. 引言
 
@@ -24,7 +24,7 @@ HiDe-Prompt 通过任务专属提示、任务身份推断与统计回放处理�
 
 任务 $k=1,\ldots,K$ 顺序到达，训练时已知阶段边界。第 $k$ 个阶段读取当前任务的监督数据及标定子集，可访问已归档的适配器和统计量。评测和部署使用相同的模型，对任意任务由文本提示给定指令，无需按任务 ID 路由。我们冻结 Ouro 全部底座参数，仅适配循环核 24 层的 Q/V 投影，共 48 个。记投影 $\ell$ 的输入、输出维度为 $m_\ell,n_\ell$，底座权重为 $W_{\ell,0}$，训练轮数为 $T=4$。
 
-对任务 $i$ 的投影 $\ell$，学习总秩为 $r$ 的增量，满足 $r$ 可被 $T$ 整除。令 $b=r/T$，第 $t$ 轮分配的谱分量索引为 $\mathcal I_t=\{(t-1)b+1,\ldots,tb\}$。主实验取 $r=8$，每轮分配 2 个分量。第 5 节报告早期两读出配方的深度实验。
+对任务 $i$ 的投影 $\ell$，学习总秩为 $r$ 的增量，满足 $r$ 可被 $T$ 整除。令 $b=r/T$，第 $t$ 轮分配的谱分量索引为 $\mathcal I_t=\{(t-1)b+1,\ldots,tb\}$。主实验取 $r\in\{8,32\}$，每轮分别分配 2 与 8 个分量。第 5 节报告早期两读出配方的深度实验。
 
 $$
 \begin{aligned}
@@ -110,7 +110,7 @@ return SharedLMHead(state)
 
 ### 4.1 实验设置
 
-使用同一冻结的 Ouro-1.4B 快照与种子 11，训练和 vLLM 0.18.0 贪心生成均执行四轮。Ours 在每个任务、每个投影上学习总秩 8 的增量，硬分段后每轮至多使用 2 个方向，联合 Fisher 按第 2、3、4 轮读出等权标定。四种 LoRA 基线在各轮复用同组秩至多 8 的方向。比较匹配秩配置的总预算，单轮有效秩随路由方式变化。 [Ours 的锁定配置](experiments/trace-crg-fisher234-rank8-seed11/README.md) · [基线配置](experiments/trace-crg-seven-methods-seed11/README.md) · [可训练参数](experiments/trace-crg-fisher234-rank8-seed11/report/primary/main-summary.md)
+使用同一冻结的 Ouro-1.4B 快照与种子 11，训练和 vLLM 0.18.0 贪心生成均执行四轮。Ours 在每个任务、每个投影上学习总秩 8 或 32 的增量，硬分段后每轮至多使用 2 或 8 个方向。两个配置均对第 2、3、4 轮读出等权标定联合 Fisher，训练配方的其余超参一致。四种 LoRA 基线在各轮复用同组秩至多 8 的方向。总秩 8 对齐单任务适配的名义总秩，总秩 32 对齐单任务适配中每轮的名义秩。两种 Ours 的峰值可训练参数分别为 1,573,248 与 6,292,992。 [两种秩的锁定配置](experiments/trace-crg-fisher234-seed11/README.md) · [基线配置](experiments/trace-crg-seven-methods-seed11/README.md) · [各组可训练参数](experiments/trace-crg-fisher234-seed11/report/main-summary.md)
 
 | Benchmark | 任务流 | 每阶段监督训练 | 损失读出 | 每阶段测试 |
 | --- | --- | --- | --- | --- |
@@ -151,7 +151,7 @@ $$
 
 ### 4.4 论文主结果
 
-TRACE 和 CRG 的 14 张完整矩阵覆盖 1,148 个阶段与任务分数。最终与即时分数为百分制，BWT 用百分点计。 [TRACE 的七张 8×8 矩阵](experiments/trace-crg-fisher234-rank8-seed11/report/primary/trace-matrices.md) · [CRG 的七张 10×10 矩阵](experiments/trace-crg-fisher234-rank8-seed11/report/primary/crg-matrices.md)
+TRACE 和 CRG 的 16 张完整矩阵覆盖 1,312 个阶段与任务分数。最终与即时分数为百分制，BWT 用百分点计。分差由舍入前的分数计算。 [TRACE 的八张 8×8 矩阵](experiments/trace-crg-fisher234-seed11/report/trace-matrices.md) · [CRG 的八张 10×10 矩阵](experiments/trace-crg-fisher234-seed11/report/crg-matrices.md)
 
 | 方法 | TRACE 最终 OP | TRACE 即时 | TRACE BWT | CRG 最终 pass@1 | CRG 即时 | CRG BWT |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
@@ -161,13 +161,14 @@ TRACE 和 CRG 的 14 张完整矩阵覆盖 1,148 个阶段与任务分数。最�
 | InfLoRA | 54.95 | 55.86 | -1.03 | **43.60** | 43.93 | -0.36 |
 | HiDe-Prompt | 51.53 | 52.17 | -0.74 | 25.95 | 26.85 | -1.00 |
 | CODA-Prompt | 33.58 | 49.84 | -18.58 | 10.18 | 27.20 | -18.92 |
-| Ours | **55.68** | 56.48 | -0.91 | 26.83 | 27.95 | -1.25 |
+| Ours，秩 8 | 55.68 | 56.48 | -0.91 | 26.83 | 27.95 | -1.25 |
+| Ours，秩 32 | **57.10** | 57.09 | +0.01 | 32.00 | 38.35 | -7.06 |
 
-在 TRACE 上，Ours 的最终 OP 比 InfLoRA 高 0.73 个百分点。即时差为 +0.62 点，后续分数变化的贡献为 +0.11 点。Ours 的 FWT 为 +16.90，净习得为 31.82，InfLoRA 的对应值为 +4.17 和 42.34。
+在 TRACE 上，Rank 8 与 Rank 32 的最终 OP 分别比 InfLoRA 高 0.73 与 2.15 个百分点。扩秩带来 1.41 点的最终增益，其中即时分数贡献 +0.62 点，学习后的分数变化贡献 +0.80 点。Rank 32 的 BWT 为 +0.01 点，扩秩后的最大逐任务终点增益出现在 NumGLUE-cm，为 +6.17 点。
 
-CRG 上，InfLoRA 的最终 pass@1 最高。Ours 的最终分数为 26.83%，接近顺序 LoRA 的 26.78%。相对 InfLoRA，Ours 的即时差为 -15.98 点，后续变化的贡献为 -0.80 点。Ours 与 InfLoRA 的净习得分别为 27.33 和 35.98。 [各方法完整计分](experiments/trace-crg-fisher234-rank8-seed11/report/primary/main-summary.md)
+CRG 上，扩秩使即时成绩提高 10.40 点，学习后的分数变化抵消了其中 5.23 点，最终提升 5.18 点。Rank 32 的 `rotate_matrix` 最终分数从 35.50% 升至 94.25%，给宏平均贡献 +5.88 点。`binary_matrix` 从 62.75% 降至 24.25%，贡献 −3.85 点。InfLoRA 的最终 pass@1 为 43.60%，比 Rank 32 高 11.60 点。 [各方法完整计分](experiments/trace-crg-fisher234-seed11/report/main-summary.md)
 
-Ours 的两条轨迹从冻结底座重新训练。六个基线的十二条训练与评测轨迹沿用已核验的归档。各方法的任务列与测试样本 ID 对齐。历史 TRACE 的归档保留分数与样本序列摘要，CRG 的预测逐题复算。迁移指标使用本次 Ours 的冻结底座参考作为共同阶段零。 [主结果溯源](experiments/trace-crg-fisher234-rank8-seed11/report/primary/main-summary.json) · [六个基线的复用核验](experiments/trace-crg-seven-methods-seed11/review.md)
+Ours 的四条轨迹从冻结底座重新训练。六个基线的十二条训练与评测轨迹沿用已核验的归档。各方法的任务列与测试样本 ID 对齐。TRACE 归档保留分数与样本序列摘要。CRG 的预测逐题复算。迁移指标使用同一个冻结底座参考作为共同阶段零。 [主结果溯源](experiments/trace-crg-fisher234-seed11/report/main-summary.json) · [两种秩的核验](experiments/trace-crg-fisher234-seed11/review.md) · [六个基线的复用核验](experiments/trace-crg-seven-methods-seed11/review.md)
 
 ## 5. 补充实验
 
@@ -231,6 +232,6 @@ Ours 的两条轨迹从冻结底座重新训练。六个基线的十二条训练
 
 ## 6. 讨论与局限
 
-主结果在每套 benchmark 上使用一个任务顺序和一个训练种子。两种 prompt 移植的学习率由前两个任务的开发集分数确定。主配方采用总秩 8 与三读出联合 Fisher。项目早期的秩与读出探索接触过部分 TRACE 官方测试数据。总秩 32、Fisher(2,4) 的结果归入历史配方。 [主实验的选参与来源](experiments/trace-crg-seven-methods-seed11/README.md) · [早期 TRACE 运行与归档](experiments/trace-spectral-vllm-seed11/README.md)
+主结果在每套 benchmark 上使用一个任务顺序和一个训练种子。两种 prompt 移植的学习率由前两个任务的开发集分数确定。Ours 的两种秩预算均采用三读出联合 Fisher。项目早期的秩与读出探索接触过部分 TRACE 官方测试数据。总秩 32、Fisher(2,4) 的结果归入历史配方。 [主实验的选参与来源](experiments/trace-crg-seven-methods-seed11/README.md) · [早期 TRACE 运行与归档](experiments/trace-spectral-vllm-seed11/README.md)
 
-主实验匹配各任务的监督训练量和解码协议。各方法的可训练参数数目、累计状态量和路由计算随机制而异。两个 prompt 基线首次处理新指令时需要额外的一次四轮查询前向，本实验共享缓存该读出。深度对比来自第 5 节的 TRACE 两顺序补充实验。其他种子、任务顺序、底座与自适应退出仍需检验。 [参数与存储](experiments/trace-crg-fisher234-rank8-seed11/report/primary/main-summary.md) · [TRACE 配对深度结果](docs/studies/spectral-looplora/README.md)
+主实验匹配各任务的监督训练量和解码协议。各方法的可训练参数数目、累计状态量和路由计算随机制而异。两个 prompt 基线首次处理新指令时需要额外的一次四轮查询前向，本实验共享缓存该读出。深度对比来自第 5 节的 TRACE 两顺序补充实验。其他种子、任务顺序、底座与自适应退出仍需检验。 [可训练参数](experiments/trace-crg-fisher234-seed11/report/main-summary.md) · [TRACE 配对深度结果](docs/studies/spectral-looplora/README.md)
