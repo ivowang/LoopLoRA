@@ -35,4 +35,7 @@ output=/data0/ziyi/looplora/trace-crg-fisher234-rank8-seed11
 
 ```bash
 CUDA_VISIBLE_DEVICES='' "$python_bin" -m "$study.report" --root "$output" --output "$output/report"
+CUDA_VISIBLE_DEVICES='' "$python_bin" -m "$study.promote" --root "$output" --output "$output/report/primary"
 ```
+
+第二条命令用已核验的两张新 Ours 矩阵和六个基线的历史矩阵重建七方法主结果。共同的阶段零分数与新 Ours 配方一致。
