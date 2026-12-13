@@ -3,6 +3,7 @@
 import argparse
 from importlib import import_module
 import json
+from math import isfinite
 from pathlib import Path
 from statistics import mean
 
@@ -145,7 +146,32 @@ def render_matrix(control, data):
     return [f"## {ARM_LABELS[control]}", "", *_table(["阶段 · 已训练任务", *order], rows), ""]
 
 
-def render_summary(runs, primary):
+def generation_cost(directory, matrix):
+    counters = ("requests", "prompt_tokens", "generated_tokens")
+    totals = dict.fromkeys(counters, 0) | {"seconds": 0., "logs": {}}
+    for stage, scores in matrix.items():
+        log = directory / f"evaluate-{stage}-{stage}-depth-4.log"
+        events = {}
+        with log.open(encoding="utf-8") as stream:
+            for line in stream:
+                if line.startswith('{"event": "vllm_generation"'):
+                    event = json.loads(line)
+                    events[event["task"]] = event
+        if events.keys() != scores.keys():
+            raise ValueError(f"Incomplete vLLM generation records in {log}.")
+        for task, row in events.items():
+            if (row["depth"] != 4 or row["requests"] != scores[task]["count"]
+                    or any(type(row[key]) is not int or row[key] < 0 for key in counters)
+                    or not isfinite(row["seconds"]) or row["seconds"] <= 0):
+                raise ValueError(f"Invalid vLLM generation counts or timing in {log} for {task}.")
+            for key in counters:
+                totals[key] += row[key]
+            totals["seconds"] += row["seconds"]
+        totals["logs"][log.name] = dataset_hash(log)
+    return totals
+
+
+def render_summary(runs, primary, reference_diagnostics):
     lines = ["# 总秩 8 的 LoopLoRA 消融", "",
              "同一 benchmark 的净增益与 FWT 使用共同的主实验冻结参考。"
              "最终、即时为百分制，其余变化量为百分点。", ""]
@@ -159,16 +185,23 @@ def render_summary(runs, primary):
         lines.extend([f"## {name}", "", f"[六张完整矩阵]({benchmark}-matrices.md)", "",
                       *_table(["对照", "最终", "即时", "净增益", "BWT", "FWT", "最终分差"], rows), ""])
         diagnostic_rows = []
-        for arm, run in controls.items():
+        diagnostics = [("Ours", 2, reference_diagnostics[benchmark])]
+        diagnostics.extend((ARM_LABELS[arm], 8 if arm == "shared" else 2, run) for arm, run in controls.items())
+        for label, rank, run in diagnostics:
             norms = [mean(step["spectral"]["phase_norms"][index] for step in run["training"].values())
                      for index in range(4)]
             calibration = sum(step["calibration"]["seconds"] for step in run["training"].values())
-            diagnostic_rows.append([ARM_LABELS[arm], "8" if arm == "shared" else "2",
-                                    *(f"{norm:.3f}" for norm in norms), f"{calibration:.1f}"])
-        lines.extend(_table(["对照", "单轮名义秩", "轮 1 范数", "轮 2 范数", "轮 3 范数", "轮 4 范数", "标定秒数"], diagnostic_rows))
+            generation = run["generation"]
+            diagnostic_rows.append([label, str(rank), *(f"{norm:.3f}" for norm in norms),
+                                    f"{calibration:.1f}", f"{generation['seconds']:.1f}",
+                                    f"{generation['generated_tokens'] / generation['seconds']:.1f}"])
+        lines.extend(_table(["对照", "单轮名义秩", "轮 1 范数", "轮 2 范数", "轮 3 范数", "轮 4 范数",
+                             "标定秒数", "生成秒数", "生成 token/s"], diagnostic_rows))
         lines.append("")
     lines.extend(["逐轮范数取每任务新分支在阶段末的投影均值，再跨任务平均。"
-                  "[精确分数及等位移跨轮项核验](summary.json)", ""])
+                  "生成统计汇总正式阶段日志的 vLLM 生成调用，覆盖相同的测试输入。"
+                  "生成长度随模型输出变化，时间包含底座与适配器的计算。"
+                  "精确记录还包含请求数和输入、输出 token 数。 [精确分数、日志摘要及跨轮项核验](summary.json)", ""])
     return "\n".join(lines)
 
 
@@ -181,17 +214,24 @@ def main():
     primary = RUNNER.read(PRIMARY_SUMMARY)["benchmarks"]
     runs = {benchmark: {arm: audit(root, benchmark, arm, primary[benchmark]) for arm in ARM_LABELS}
             for benchmark in BENCHMARKS}
-    cross_terms = {}
+    cross_terms, reference_diagnostics = {}, {}
     for benchmark in BENCHMARKS:
         diagonal = Path(runs[benchmark]["diagonal-fisher"]["directory"])
         ours = RUNNER.MAIN / benchmark / "looplora"
+        reference = primary[benchmark]
+        raw = require_digest(ours / "results.json", reference["files"][f"{benchmark}/looplora/results.json"])
+        reference_diagnostics[benchmark] = {
+            "training": RUNNER.read(raw)["steps"], "generation": generation_cost(ours, reference["matrix"])
+        }
+        for run in runs[benchmark].values():
+            run["generation"] = generation_cost(Path(run["directory"]), run["matrix"])
         cross_terms[benchmark] = {label: {str(stage): check_cross_terms(directory / f"stage-{stage}.pt")
                                          for stage in (2, len(primary[benchmark]["order"]))}
                                   for label, directory in (("ours", ours), ("diagonal", diagonal))}
     args.output.mkdir(parents=True, exist_ok=True)
     write_json(args.output / "summary.json", {"benchmarks": runs, "primary_report_sha256": dataset_hash(PRIMARY_SUMMARY),
-                                             "cross_terms": cross_terms})
-    (args.output / "summary.md").write_text(render_summary(runs, primary), encoding="utf-8")
+                                             "reference_diagnostics": reference_diagnostics, "cross_terms": cross_terms})
+    (args.output / "summary.md").write_text(render_summary(runs, primary, reference_diagnostics), encoding="utf-8")
     for benchmark, controls in runs.items():
         lines = [f"# {BENCHMARKS[benchmark]}消融阶段矩阵", "", "单元格为百分制的四轮测试成绩。", ""]
         for arm, data in controls.items():
