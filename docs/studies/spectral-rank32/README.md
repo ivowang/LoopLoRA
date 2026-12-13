@@ -1,6 +1,6 @@
 # TRACE 硬谱分段秩 32 的结果
 
-Ouro-1.4B，TRACE 官方两条八任务顺序，种子 11。秩 32 的两条轨迹从冻结底座独立训练，每轮最多用 8 个谱分量。原硬分段每轮用 2 个分量，静态 InfLoRA 在每轮复用每任务的秩 8 更新。评测统一使用 vLLM 0.18.0。旧两组使用已完成的主实验结果。 [方法](method.md) · [配方与归档](../../../experiments/trace-spectral-rank32-seed11/README.md)
+Ouro-1.4B，TRACE 官方两条八任务顺序，种子 11。秩 32 的两条轨迹从冻结底座独立训练，每轮最多用 8 个谱分量。原硬分段每轮用 2 个分量，静态 InfLoRA 在每轮复用每任务的秩 8 更新。评测统一使用 vLLM 0.18.0。另外两组使用已归档的 TRACE 两顺序实验结果。顺序 1 的秩 32 四轮完整测试为论文主结果中的 TRACE Ours 矩阵。 [方法](method.md) · [配方与归档](../../../experiments/trace-spectral-rank32-seed11/README.md) · [TRACE Ours 主结果矩阵](../../../experiments/trace-crg-seven-methods-seed11/report/trace-matrices.md#ours)
 
 ## 深度 4，完整测试
 

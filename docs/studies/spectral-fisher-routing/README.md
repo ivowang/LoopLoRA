@@ -1,6 +1,6 @@
 # 联合 Fisher 谱路由的 TRACE 结果
 
-Ouro-1.4B，TRACE 官方两条八任务顺序，种子 11。逐分量路由和整体增益各独立训练两条轨迹，沿用联合 Fisher、每任务秩 8 和主实验的训练预算。硬分段与静态 InfLoRA 分数来自已归档的 vLLM 主实验。四条新轨迹共用同一 vLLM 0.18.0 评测器和本次生成的冻结参考。 [方法](method.md) · [正式复现](../../../experiments/trace-spectral-fisher-routing-seed11/README.md)
+Ouro-1.4B，TRACE 官方两条八任务顺序，种子 11。逐分量路由和整体增益各独立训练两条轨迹，沿用联合 Fisher、每任务秩 8 和早期 TRACE 两顺序实验的训练预算。硬分段与静态 InfLoRA 分数来自已归档的 TRACE 两顺序 vLLM 结果。四条新轨迹共用同一 vLLM 0.18.0 评测器和本次生成的冻结参考。 [方法](method.md) · [正式复现](../../../experiments/trace-spectral-fisher-routing-seed11/README.md)
 
 ## 深度 4，完整测试
 

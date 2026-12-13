@@ -12,7 +12,7 @@ $$
 
 ## 实验配方
 
-Ours 在 TRACE 两条官方八任务顺序上各从冻结底座训练，种子 11。原始静态 InfLoRA 使用主实验的秩 8 检查点，各轮复用合并后的权重。四条轨迹用同一 vLLM 0.18.0 和四深度冻结参考。每阶段、每深度都评测同一组 7,794 条完整测试样本，另保留已归档的 1,817 条子集。 [InfLoRA 实现及训练](../spectral-looplora/baselines.md) · [复现入口](../../../experiments/trace-spectral-fisher-all-depths-seed11/README.md)
+Ours 在 TRACE 两条官方八任务顺序上各从冻结底座训练，种子 11。原始静态 InfLoRA 使用早期 TRACE 两顺序实验的秩 8 检查点，各轮复用合并后的权重。四条轨迹用同一 vLLM 0.18.0 和四深度冻结参考。每阶段、每深度都评测同一组 7,794 条完整测试样本，另保留已归档的 1,817 条子集。 [InfLoRA 实现及训练](../spectral-looplora/baselines.md) · [复现入口](../../../experiments/trace-spectral-fisher-all-depths-seed11/README.md)
 
 两种方法沿用每任务最多 1,000 条训练样本、5 个 epoch 和相同的深度 4 主监督与深度 2 辅助监督。Ours 与 InfLoRA 各自保留原学习率 0.0003 和 0.0005。每阶段可训练参数分别为 1,573,248 和 786,432。
 

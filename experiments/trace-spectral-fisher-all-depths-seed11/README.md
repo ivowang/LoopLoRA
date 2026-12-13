@@ -1,6 +1,6 @@
 # TRACE 四读出 Fisher 与静态 InfLoRA
 
-Ouro-1.4B，TRACE 两条官方八任务顺序，种子 11。两组每任务每投影的总秩均为 8。Ours 用硬谱分段和深度 1、2、3、4 的等权联合 Fisher 从冻结底座训练。静态 InfLoRA 从原主实验的检查点重放。 [方法](../../docs/studies/spectral-fisher-all-depths/method.md) · [原主实验](../trace-spectral-vllm-seed11/README.md)
+Ouro-1.4B，TRACE 两条官方八任务顺序，种子 11。两组每任务每投影的总秩均为 8。Ours 用硬谱分段和深度 1、2、3、4 的等权联合 Fisher 从冻结底座训练。静态 InfLoRA 用早期 TRACE 两顺序的检查点重放。 [方法](../../docs/studies/spectral-fisher-all-depths/method.md) · [TRACE 两顺序参考实验](../trace-spectral-vllm-seed11/README.md)
 
 四种推理深度和两组方法共用 7,794 条完整测试样本。每个训练阶段都评测全部八项任务。结果同时保留原固定子集和五项准确率任务的贪心 pass@1。 [评分口径](../../docs/studies/spectral-fisher-all-depths/method.md#实验配方)
 

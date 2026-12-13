@@ -1,8 +1,10 @@
-# 谱分段 LoopLoRA 的 TRACE 主实验
+# TRACE 两顺序配对深度实验
 
-Ouro-1.4B，TRACE 官方两条八任务顺序，种子 11。谱分段 LoopLoRA 从冻结 Ouro 重新训练，四种基线用原训练检查点重放。各轨迹均用 vLLM 0.18.0，共享阶段 0 参考。最终均分和即时习得按百分制计，BWT 与深度增量以百分点计。 [论文方法](../../../paper.md#3-方法) · [数据与协议](protocol.md) · [基线实现](baselines.md) · [运行与归档](../../../experiments/trace-spectral-vllm-seed11/README.md)
+本项补充实验对总秩 8 的谱分段 LoopLoRA 做两顺序、两深度比较。Ouro-1.4B，TRACE 官方两条八任务顺序，种子 11。谱分段 LoopLoRA 从冻结 Ouro 重新训练，四种基线用原训练检查点重放。各轨迹均用 vLLM 0.18.0，共享阶段 0 参考。最终均分和即时习得按百分制计，BWT 与深度增量以百分点计。 [论文方法](../../../paper.md#3-方法) · [数据与协议](protocol.md) · [基线实现](baselines.md) · [运行与归档](../../../experiments/trace-spectral-vllm-seed11/README.md)
 
-## 五方法主表
+[论文七方法主结果](../../../paper.md#44-论文主结果)
+
+## 五方法结果
 
 ### 深度 4，完整测试
 

@@ -1,6 +1,6 @@
-# CRG Algorithmic 四轮持续学习
+# 早期 CRG Algorithmic 四方法对照
 
-沿用 CRG Algorithmic 发布的十项技能顺序，在冻结 Ouro-1.4B 上从头训练。模型种子 11，训练和 vLLM 推理均执行四轮，只在第 4 轮做答案 token 和 EOS 的 CE。四组共用数据、提示、训练暴露量和解码条件。 [选型与数据审计](../../docs/studies/benchmark-selection/2026-12-review.md) · [CRG 任务流](https://arxiv.org/html/2608.18574v3#A1)
+沿用 CRG Algorithmic 发布的十项技能顺序，在冻结 Ouro-1.4B 上从头训练。模型种子 11，训练和 vLLM 推理均执行四轮，只在第 4 轮做答案 token 和 EOS 的 CE。四组共用数据、提示、训练暴露量和解码条件。 [选型与数据审计](../../docs/studies/benchmark-selection/2026-12-review.md) · [CRG 任务流](https://arxiv.org/html/2608.18574v3#A1) · [论文主结果中的 CRG 七张矩阵](../trace-crg-seven-methods-seed11/report/crg-matrices.md)
 
 | 方法 | 分支规则 | 秩 |
 | --- | --- | --- |

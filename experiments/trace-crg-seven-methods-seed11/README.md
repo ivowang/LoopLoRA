@@ -1,8 +1,15 @@
-# Seven continual learning methods on Ouro
+# Paper main results on TRACE and CRG
 
-This study compares sequential LoRA, O-LoRA, SD-LoRA, InfLoRA, HiDe-Prompt, CODA-Prompt, and spectral LoopLoRA with joint Fisher. We use the same frozen Ouro-1.4B revision and four recurrent passes at test time. After every task, we evaluate the checkpoint on every test task, including tasks later in the stream. The report contains seven 8 × 8 TRACE matrices and seven 10 × 10 CRG matrices. The stage-zero Ouro reference is shared within each benchmark.
+The paper's main results are the 14 stage-by-task matrices from this experiment. The methods are sequential LoRA, O-LoRA, SD-LoRA, InfLoRA, HiDe-Prompt, CODA-Prompt, and hard spectral LoopLoRA with joint Fisher. Each row evaluates the checkpoint after training one task, and each column uses a fixed task test split. The frozen Ouro row at stage zero is shared within each benchmark. [Paper main table](../../paper.md#44-论文主结果)
 
-All 14 matrices cover 126 trained checkpoints and 1,148 stage-by-task scores. Measured results, locked configurations, launch checks, optimization logs, and scorer provenance are available with the study. Checkpoints, frozen query caches, and raw generations are indexed on the data disk. [Summary](report/summary.md) · [TRACE matrices](report/trace-matrices.md) · [CRG matrices](report/crg-matrices.md) · [Configurations](configurations/) · [Logs](logs/) · [SwanLab run links](swanlab-runs.json) · [Reviews](review.md)
+| Result | Coverage |
+| --- | --- |
+| [TRACE official order 1](report/trace-matrices.md) | Seven 8 × 8 matrices with 448 scores |
+| [CRG Algorithmic](report/crg-matrices.md) | Seven 10 × 10 matrices with 700 scores |
+
+The summary gives final scores, immediate scores, acquisition, BWT, FWT, and resource counts. The JSON contains exact scores and the hashes that identify the 126 checkpoints, saved predictions, and data splits. Checkpoints, frozen query caches, and raw generations are on the data disk. [Summary](report/summary.md) · [Exact scores and provenance](report/summary.json) · [Locked configurations](configurations/) · [Run logs](logs/) · [SwanLab runs](swanlab-runs.json) · [Independent reviews](review.md)
+
+## Evaluation protocol
 
 | Benchmark | Stream | Supervised training | Depth loss | Test |
 |---|---|---|---|---|
@@ -11,7 +18,7 @@ All 14 matrices cover 126 trained checkpoints and 1,148 stage-by-task scores. Me
 
 The CRG comparison uses supervised fine-tuning on the released Algorithmic task order. It uses the archived regenerated Reasoning Gym splits and the repository's exact format and correctness validators. [CRG data and scoring protocol](../crg-algorithmic-seed11/README.md)
 
-Seed 11, batch size 16, greedy vLLM 0.18.0, and the archived 2,048-token text and per-task decode budgets apply throughout. Method-specific prompt positions follow the same text tokenization and truncation, so a 32-position soft prefix increases the prompt arms' maximum model length to 2,080 positions. Prompt costs and retained state are reported separately from LoRA rank. The two suites have different task scores and training budgets, so each comparison uses its own benchmark protocol.
+All methods use the same frozen Ouro-1.4B revision, seed 11, an effective batch size of 16, and four recurrent passes for training and greedy vLLM 0.18.0 generation. Ours uses rank 32 per task and adapted projection, with up to eight spectral directions per loop after hard partitioning and joint Fisher calibrated at readouts 2 and 4. Prompt arms preserve the 2,048-token text budget and per-task generation limits. Their 32 learned input positions extend the model window to 2,080 positions. [Rank-32 recipe](../../docs/studies/spectral-rank32/method.md) · [Evaluator identity](evaluator-identity.json)
 
 The supervised epoch budgets apply to the train split. A method that uses calibration also gets the same current-task calibration split of up to 128 examples. TRACE's calibration examples are held out from that task's WTP and LoRA updates. CRG's calibration examples are drawn from the current training split. The short development runs retain the standard calibration split with their reduced WTP budget.
 
@@ -27,17 +34,24 @@ The frozen query uses a shared 1,856-token instruction budget across tasks, leav
 
 HiDe's TII summarizes each task as one Gaussian, and TAP balances tasks while retaining their token frequencies. The contrastive term applies the paper's similarity objective to normalized source states within each microbatch. Ouro's frozen vocabulary projection and the same FP32 low-rank logit residual are used in training and in vLLM.
 
-## Training and verification plan
+## Training and verification
 
-1. Audit archived training settings, checkpoints, depth-4 stage journals and sample identities. Reuse only complete trajectories compatible with the declared recipe. Record checkpoint and evaluation provenance for every reused matrix. The archived TRACE evaluator saved aggregate scores and sample identity digests. CRG also saved per-example predictions.
-2. Verify prefix teacher-forcing alignment, the frozen query path and the two port mechanisms with CPU tests. Independently review code, configurations and this document before launching GPU experiments. Verify native Ouro vLLM prompt embeddings and the FP32 HiDe output residual against the training readout on GPU before formal evaluation.
-3. Compare two prompt learning rates using the development split in a short two-stage check for each benchmark and each prompt method. Select the highest dev macro over seen-task cells, with the lower rate breaking ties. Use the same formal training budget for both candidates' selected recipes and keep the test split out of selection.
-4. Train the missing methods for the full streams. Save all checkpoints and measure a complete stage-by-task test grid in vLLM. Use at most four idle GPUs, and record sampled optimizer updates, stage losses and evaluations in SwanLab project `loora`.
-5. Validate all sample identities and raw prediction scores wherever the predictions are retained. Write all 14 matrices from checked artifacts, with final average score, immediate performance and backward transfer. Index the matrices, provenance and logs in the repository. Keep checkpoints and raw generations on the data disk.
+The two prompt methods were trained on both complete streams, and sequential LoRA was trained on the complete CRG stream. Nine trajectories came from matched archives. The five archived TRACE trajectories include checkpoint, aggregate-score, and ordered sample-ID digests. The four archived CRG trajectories retain per-example predictions. The audit rescored every retained prediction and verified the complete matrix for each method. [Reuse audit](report/reuse-audit.json) · [Source and score verification](review.md)
+
+Prompt learning rates were chosen on the development split from two candidates, using the mean score on seen tasks over the first two stages and the lower rate to break ties. Formal training started from fresh prompts at the selected rates. The rank-32 LoopLoRA recipe was chosen in earlier work using TRACE test results. The GPU preflight checked prompt embeddings and HiDe's FP32 logit residual against the training readout before the experiments. [TRACE development selection](configurations/trace/selection.json) · [CRG development selection](configurations/crg/selection.json) · [GPU preflight](prompt-vllm-preflight.json)
 
 ## Reproduction
 
-Use the pinned Ouro cache, TRACE order-1 data and CRG Algorithmic archive on the data disk. The local command uses the archived Python 3.11 environment with PyTorch 2.10.0+cu128 and vLLM 0.18.0. [TRACE data preparation](../trace-spectral-vllm-seed11/README.md) · [CRG data preparation](../crg-algorithmic-seed11/README.md) · [Evaluator identity](evaluator-identity.json)
+The local command uses Python 3.11 with PyTorch 2.10.0+cu128 and vLLM 0.18.0. Preparation and auditing use the following source paths. [Evaluator identity](evaluator-identity.json)
+
+| Source | Path on the experiment host |
+| --- | --- |
+| Pinned Ouro model cache | `/root/.cache/looplora/hf/hub` |
+| TRACE test and training manifest | `/root/.cache/looplora/data/trace-seed11/manifest.json` |
+| [TRACE order-1 original baseline checkpoints](../trace-order1-seed11/README.md) | `/data0/ziyi/looplora/spectral-20261203/formal` |
+| [TRACE baseline vLLM replay](../trace-spectral-vllm-seed11/README.md) | `/data0/ziyi/looplora/trace-spectral-vllm-seed11-20261208` |
+| [TRACE rank-32 Ours archive](../trace-spectral-rank32-seed11/README.md) | `/data0/ziyi/looplora/trace-spectral-rank32-seed11-20261209-math-preflight` |
+| [CRG data, reference, and four trajectories](../crg-algorithmic-seed11/README.md) | `/data0/ziyi/looplora/crg-algorithmic-seed11-20261212-v2` |
 
 ```bash
 python_bin=/root/miniconda3/envs/sea/bin/python
@@ -52,5 +66,7 @@ output=/data0/ziyi/looplora/trace-crg-seven-methods-seed11
 ```
 
 Pass `--gpus 0 1 2 3` to restrict the idle GPU pool. Run `runner status --output "$output"` to see committed checkpoints and evaluation cells. The learning-rate check uses 256 training examples per task for two epochs and up to 64 dev examples per task for the first two stages. Formal training starts from new prompt parameters with the selected rate and the full budgets.
+
+The JSON reports store local artifact paths alongside their hashes. Use the hashes and scores to compare reports generated from different checkouts of the repository.
 
 Use `experiments.swanlab_tracking` with the study output and `--trajectory trace/hide-prompt` after the trajectory's formal config exists. The tracker uses the existing SwanLab login and project `loora`. The other new trajectories are `trace/coda-prompt`, `crg/hide-prompt`, `crg/coda-prompt` and `crg/lora`.

@@ -1,26 +1,39 @@
 # LoopLoRA 文档
 
-## 常用入口
+## 论文主结果
+
+七种方法各有两张完整矩阵。行是学完当前任务的训练阶段，列是全部测试任务。冻结 Ouro 的阶段 0 分数在每套 benchmark 中共用。 [论文主表](../paper.md#44-论文主结果) · [七方法汇总与预算](../experiments/trace-crg-seven-methods-seed11/report/summary.md)
+
+| 方法 | [TRACE 官方顺序 1](../experiments/trace-crg-seven-methods-seed11/report/trace-matrices.md) | [CRG Algorithmic](../experiments/trace-crg-seven-methods-seed11/report/crg-matrices.md) |
+| --- | --- | --- |
+| LoRA | [8×8](../experiments/trace-crg-seven-methods-seed11/report/trace-matrices.md#lora) | [10×10](../experiments/trace-crg-seven-methods-seed11/report/crg-matrices.md#lora) |
+| O-LoRA | [8×8](../experiments/trace-crg-seven-methods-seed11/report/trace-matrices.md#o-lora) | [10×10](../experiments/trace-crg-seven-methods-seed11/report/crg-matrices.md#o-lora) |
+| SD-LoRA | [8×8](../experiments/trace-crg-seven-methods-seed11/report/trace-matrices.md#sd-lora) | [10×10](../experiments/trace-crg-seven-methods-seed11/report/crg-matrices.md#sd-lora) |
+| InfLoRA | [8×8](../experiments/trace-crg-seven-methods-seed11/report/trace-matrices.md#inflora) | [10×10](../experiments/trace-crg-seven-methods-seed11/report/crg-matrices.md#inflora) |
+| HiDe-Prompt | [8×8](../experiments/trace-crg-seven-methods-seed11/report/trace-matrices.md#hide-prompt) | [10×10](../experiments/trace-crg-seven-methods-seed11/report/crg-matrices.md#hide-prompt) |
+| CODA-Prompt | [8×8](../experiments/trace-crg-seven-methods-seed11/report/trace-matrices.md#coda-prompt) | [10×10](../experiments/trace-crg-seven-methods-seed11/report/crg-matrices.md#coda-prompt) |
+| Ours | [8×8](../experiments/trace-crg-seven-methods-seed11/report/trace-matrices.md#ours) | [10×10](../experiments/trace-crg-seven-methods-seed11/report/crg-matrices.md#ours) |
+
+## 方法、复现与日志
 
 | 想查什么 | 入口 |
 | --- | --- |
-| TRACE 与 CRG 的七方法对照 | [总表与预算](../experiments/trace-crg-seven-methods-seed11/report/summary.md) · [TRACE 七张矩阵](../experiments/trace-crg-seven-methods-seed11/report/trace-matrices.md) · [CRG 七张矩阵](../experiments/trace-crg-seven-methods-seed11/report/crg-matrices.md) · [实验协议与复现](../experiments/trace-crg-seven-methods-seed11/README.md) |
-| CRG 四轮持续学习 | [结果与分析](../experiments/crg-algorithmic-seed11/results.md) · [完整阶段矩阵](../experiments/crg-algorithmic-seed11/report/summary.md) · [数据与运行入口](../experiments/crg-algorithmic-seed11/README.md) |
-| TRACE 之后用什么 benchmark | [近期文献与四轮实验配方](studies/benchmark-selection/2026-12-review.md) |
-| 四轮增益 LoopLoRA | [方法与四组对照](studies/depth-gain/method.md) · [结果与阶段矩阵](studies/depth-gain/results.md) · [复现](../experiments/trace-depth-gain-seed11/README.md) |
-| 谱分段 LoopLoRA 与主实验 | [论文方法](../paper.md#3-方法) · [五方法结果](studies/spectral-looplora/README.md) · [顺序 1 矩阵](studies/spectral-looplora/vllm-order-1.md) · [顺序 2 矩阵](studies/spectral-looplora/vllm-order-2.md) |
-| TRACE 数据、任务顺序和评分 | [实验协议](studies/spectral-looplora/protocol.md) · [基线实现](studies/spectral-looplora/baselines.md) |
-| 在 vLLM 上复现主实验 | [准备、训练、重放与汇总](../experiments/trace-spectral-vllm-seed11/README.md) · [Ouro 后端](guides/ouro-vllm.md) |
-| 核对原始评测 | [Transformers 归档复现](guides/reproduce-spectral-looplora.md) |
-| 查看正在运行的实验指标 | [SwanLab 的 loora 项目与记录口径](guides/swanlab.md) |
+| 谱分段与联合 Fisher | [论文方法](../paper.md#3-方法) |
+| 六个基线在 Ouro 上的实现 | [基线说明](../paper.md#42-对比基线) · [两个 prompt 移植](../experiments/trace-crg-seven-methods-seed11/README.md#prompt-methods-on-ouro) · [LoRA 基线细节](studies/spectral-looplora/baselines.md) |
+| 主实验如何复现 | [实验协议与复现](../experiments/trace-crg-seven-methods-seed11/README.md) · [锁定配置](../experiments/trace-crg-seven-methods-seed11/configurations/) · [Ouro 的 vLLM 后端](guides/ouro-vllm.md) |
+| 任务顺序、数据和计分 | [论文实验设置](../paper.md#41-实验设置) · [TRACE 数据](studies/spectral-looplora/protocol.md) · [CRG 生成划分](../experiments/crg-algorithmic-seed11/README.md#数据与训练预算) |
+| 实验日志和核验 | [训练与评测日志](../experiments/trace-crg-seven-methods-seed11/logs/) · [独立复核](../experiments/trace-crg-seven-methods-seed11/review.md) · [精确分数和文件摘要](../experiments/trace-crg-seven-methods-seed11/report/summary.json) |
+| 查看 SwanLab | [五条新增轨迹](../experiments/trace-crg-seven-methods-seed11/swanlab-runs.json) · [追踪指南](guides/swanlab.md) |
 
-## 研究记录
-
-下表归档已完成的 Ouro-1.4B、TRACE、种子 11 实验。
+## 补充实验与历史记录
 
 | 研究线 | 训练范围 | 方法、结果与分析 |
 | --- | --- | --- |
-| 原谱分段 LoopLoRA 的 Transformers 评测 | 两顺序各八任务 | [两顺序汇总](studies/spectral-looplora/transformers-results.md) · [SD-LoRA 检查点诊断](studies/spectral-looplora/sd-lora-audit.md) |
+| TRACE 两顺序配对深度，总秩 8 | 两顺序各八任务 | [五方法结果](studies/spectral-looplora/README.md) · [顺序 1 矩阵](studies/spectral-looplora/vllm-order-1.md) · [顺序 2 矩阵](studies/spectral-looplora/vllm-order-2.md) · [复现](../experiments/trace-spectral-vllm-seed11/README.md) |
+| 早期 CRG 四方法对照 | Algorithmic 十任务 | [结果与分析](../experiments/crg-algorithmic-seed11/results.md) · [四张矩阵](../experiments/crg-algorithmic-seed11/report/summary.md) · [数据与复现](../experiments/crg-algorithmic-seed11/README.md) |
+| Benchmark 选型 | TRACE 与 CRG | [文献与选型记录](studies/benchmark-selection/2026-12-review.md) |
+| 原谱分段 LoopLoRA 的 Transformers 评测 | 两顺序各八任务 | [两顺序汇总](studies/spectral-looplora/transformers-results.md) · [SD-LoRA 检查点诊断](studies/spectral-looplora/sd-lora-audit.md) · [原始评测复现](guides/reproduce-spectral-looplora.md) |
+| 四轮增益 LoopLoRA | 两顺序各八任务 | [方法与四组对照](studies/depth-gain/method.md) · [结果与阶段矩阵](studies/depth-gain/results.md) · [复现](../experiments/trace-depth-gain-seed11/README.md) |
 | 逐分量谱路由与整体增益，联合 Fisher | 两顺序各八任务 | [方法](studies/spectral-fisher-routing/method.md) · [结果与矩阵](studies/spectral-fisher-routing/README.md) |
 | 每轮秩 8 的硬谱分段 | 两顺序各八任务 | [方法](studies/spectral-rank32/method.md) · [结果与矩阵](studies/spectral-rank32/README.md) · [实验配方](../experiments/trace-spectral-rank32-seed11/README.md) |
 | 深度 2、3、4 的联合 Fisher，硬分段总秩 8 | 两顺序各八任务 | [方法](studies/spectral-fisher-depths/method.md) · [四深度结果、pass@1 与矩阵](studies/spectral-fisher-depths/README.md) · [实验配方](../experiments/trace-spectral-fisher-depths-seed11/README.md) |

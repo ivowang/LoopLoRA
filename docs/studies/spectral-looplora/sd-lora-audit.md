@@ -1,6 +1,6 @@
 # SD-LoRA 的 Ouro 移植与低分核验
 
-主表中的 SD-LoRA 是论文式（4）的 Ouro/TRACE 生成式移植。深度 4 即时习得为 56.60，八阶段最终均分为 22.72。训练时历史方向固定，各任务的共享幅度继续更新。 [主表](order-1.md) · [SD-LoRA 论文](https://arxiv.org/html/2501.13198v3#S3.SS2)
+早期 TRACE Transformers 归档中的 SD-LoRA 是论文式（4）的 Ouro/TRACE 生成式移植。深度 4 即时习得为 56.60，八阶段最终均分为 22.72。训练时历史方向固定，各任务的共享幅度继续更新。 [早期顺序 1 归档](order-1.md) · [SD-LoRA 论文](https://arxiv.org/html/2501.13198v3#S3.SS2)
 
 ## 实现与训练
 

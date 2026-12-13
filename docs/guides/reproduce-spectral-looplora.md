@@ -1,6 +1,6 @@
 # 核验早期 Transformers 结果与准备复现输入
 
-本文记录固定数据、模型快照和原检查点的准备方式，以及 Transformers 归档的复现命令。当前主实验以同样的输入在 vLLM 上重跑。 [主实验复现](../../experiments/trace-spectral-vllm-seed11/README.md) · [历史顺序 1](../../experiments/trace-order1-seed11/README.md) · [历史顺序 2](../../experiments/trace-order2-seed11/README.md)
+本文记录固定数据、模型快照和原检查点的准备方式，以及 Transformers 归档的复现命令。TRACE 两顺序配对深度实验使用同样的输入在 vLLM 上复现。 [两顺序深度复现](../../experiments/trace-spectral-vllm-seed11/README.md) · [论文主实验复现](../../experiments/trace-crg-seven-methods-seed11/README.md#reproduction) · [历史顺序 1](../../experiments/trace-order1-seed11/README.md) · [历史顺序 2](../../experiments/trace-order2-seed11/README.md)
 
 ## 环境与输入
 
@@ -90,7 +90,7 @@ python -m looplora.reproduce prepare --bundle "$TRACE_BUNDLE" --mode replay --ou
 python -m looplora.reproduce evaluate --bundle "$TRACE_BUNDLE" --output "$TRACE_REPLAY_OUT" --gpus 0 1 2 3
 ```
 
-## 从头训练主表方法
+## 从头训练早期 TRACE 五种方法
 
 为从头训练选用空的输出目录。`prepare` 将归档配方重定位到当前的数据、模型缓存和运行目录。`sweep` 在前四张卡上分发训练，空闲的卡继续处理队列中的其他方法。训练完成后分发评测。
 
@@ -132,7 +132,7 @@ LoopLoRA 与 SD-LoRA 的从头训练核验覆盖 C-STANCE 的五遍、315 次更
 
 顺序 1 的顺序 LoRA 从冻结底座独立完成八阶段正式训练和 65 个评测单元。C-STANCE 和 FOMC 的检查点因子与选定开发配置逐位一致。真实 Ouro 的短验证还覆盖检查点恢复后继续训练，以及深度 2 与 4 的缓存生成。 [前两阶段核验](../../experiments/trace-order1-seed11/logs/validation/lora-prefix-audit.json) · [长输入核验](../../experiments/trace-order1-seed11/logs/validation/lora-ouro-long.log)
 
-以下命令从所选顺序的五份原始结果重新生成主表及配对差值。用新运行的目录替换归档目录，即可汇总重跑结果。输入两份归档的全部结果路径可生成按顺序和深度分组的配对报告。 [顺序 1 主表](../../experiments/trace-order1-seed11/report/main-table.md) · [顺序 2 主表](../../experiments/trace-order2-seed11/report/main-table.md) · [两顺序配对报告](../../experiments/trace-order2-seed11/report/paired-orders.md)
+以下命令从所选顺序的五份原始结果重新生成早期五方法汇总及配对差值。用新运行的目录替换归档目录，即可汇总重跑结果。输入两份归档的全部结果路径可生成按顺序和深度分组的配对报告。 [顺序 1 原始汇总](../../experiments/trace-order1-seed11/report/main-table.md) · [顺序 2 原始汇总](../../experiments/trace-order2-seed11/report/main-table.md) · [两顺序配对报告](../../experiments/trace-order2-seed11/report/paired-orders.md)
 
 ```bash
 python -m looplora.report --scope main --expected-seed 11 \

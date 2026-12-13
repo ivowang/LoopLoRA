@@ -2,13 +2,13 @@
 
 ## 摘要
 
-循环语言模型在不同深度反复调用同一组权重。顺序适配时，新加入的权重更新通过多轮传播改变旧任务的输出。我们提出谱分段 LoopLoRA，为每项任务学习有序的低秩奇异分解，将相邻谱分量分配给连续轮次，并在后续训练中用跨轮联合 Fisher 摘要约束对历史输出敏感的权重位移。我们在 Ouro-1.4B 上以四轮训练和推理比较七种方法，覆盖 TRACE 八项任务与 CRG Algorithmic 十项任务。LoopLoRA 在 TRACE 的最终 OP 为 56.97，InfLoRA 为 54.95。在 CRG 上，两者的最终宏平均 pass@1 分别为 35.68% 与 43.60%。相对 InfLoRA 的最终分差主要来自各任务刚学完时的分数差，后续分数变化也有贡献。
+循环语言模型在不同深度反复调用同一组权重。顺序适配时，新加入的权重更新通过多轮传播改变旧任务的输出。我们提出谱分段 LoopLoRA，为每项任务学习有序的低秩奇异分解，将相邻谱分量分配给连续轮次，并在后续训练中用跨轮联合 Fisher 摘要约束对历史输出敏感的权重位移。我们在 Ouro-1.4B 上以四轮训练和推理比较七种方法，覆盖 TRACE 八项任务与 CRG Algorithmic 十项任务，在每个训练阶段评测全部任务，得到 14 张完整矩阵。LoopLoRA 在 TRACE 的最终 OP 为 56.97，InfLoRA 为 54.95。在 CRG 上，两者的最终宏平均 pass@1 分别为 35.68% 与 43.60%。相对 InfLoRA 的最终分差主要来自各任务刚学完时的分数差，后续分数变化也有贡献。
 
 ## 1. 引言
 
 循环语言模型通过反复执行共享的 Transformer 层，把推理深度作为可控制的计算预算。同一个权重扰动在不同轮次面对不同的输入状态，也经过不同长度的后续传播。用于无回放持续学习的适配器因此面临两个选择。低秩更新应当在哪一轮作用，以及如何约束各轮更新在旧模型读出上的联合影响。本文使用已预训练的 Ouro，在冻结底座的条件下研究这两个选择。 [Ouro](https://arxiv.org/abs/2510.25741)
 
-LoopLoRA 对每个投影的任务增量施加一个权重范数先验，把较大的奇异分量放在更早的循环。分段的总秩预算固定，给定同一 token 上下文，浅层读出执行同一适配轨迹的前缀。任务结束时，将不同轮次的旧任务梯度按投影拼接，估计跨轮联合敏感度。后续训练冻结历史谱段，并根据联合敏感度约束新加入的增量。本文的实验问题是，这套方法在相近的即时习得水平下能保留多少旧任务表现，以及优势在两轮读出上是否仍可见。
+LoopLoRA 对每个投影的任务增量施加一个权重范数先验，把较大的奇异分量放在更早的循环。分段的总秩预算固定，给定同一 token 上下文，浅层读出执行同一适配轨迹的前缀。任务结束时，将不同轮次的旧任务梯度按投影拼接，估计跨轮联合敏感度。后续训练冻结历史谱段，并根据联合敏感度约束新加入的增量。主实验考察每项任务学习前、刚学完和训练结束时的表现。TRACE 两顺序补充实验比较相同样本上的两轮与四轮读出。
 
 ## 2. 相关工作
 
@@ -16,13 +16,15 @@ LoRA 冻结底座并以低秩因子学习权重增量。AdaLoRA 用奇异三元�
 
 EWC 用 Fisher 信息约束对旧任务敏感的参数位移。O-LoRA 正则化新旧任务输入因子的重叠。InfLoRA 用 DualGPM 记忆历史输入空间，从其正交补选择当前任务的固定输入方向。SD-LoRA 冻结历史低秩方向并继续学习共享幅度。本文的保护对象是同一投影在多个轮次上的累计有效权重位移。TRACE 提供统一的生成式持续学习任务序列，用于比较适配后各阶段的语言任务表现。 [EWC](https://doi.org/10.1073/pnas.1611835114) · [O-LoRA](https://arxiv.org/abs/2310.14152) · [InfLoRA](https://arxiv.org/abs/2404.00228) · [SD-LoRA](https://proceedings.iclr.cc/paper_files/paper/2025/file/92f43b1d33fae4aa1958f75317f0cec1-Paper-Conference.pdf) · [TRACE](https://arxiv.org/abs/2310.06762)
 
+HiDe-Prompt 通过任务专属提示、任务身份推断与统计回放处理持续学习。CODA-Prompt 对可扩张的提示分量做关于输入的注意力组合。本文将两种方法移植到冻结的 Ouro，和低秩持续学习方法一起比较。CRG Algorithmic 提供逐题可验证的算法推理任务流。 [HiDe-Prompt](https://arxiv.org/abs/2310.07234) · [CODA-Prompt](https://arxiv.org/abs/2211.13218) · [CRG Algorithmic](https://arxiv.org/html/2608.18574v3#A1)
+
 ## 3. 方法
 
 ### 3.1 设定与有序谱分段
 
 任务 $k=1,\ldots,K$ 顺序到达，训练时已知阶段边界。第 $k$ 个阶段读取当前任务的监督数据及标定子集，可访问已归档的适配器和统计量。评测和部署使用相同的模型，对任意任务由文本提示给定指令，无需按任务 ID 路由。我们冻结 Ouro 全部底座参数，仅适配循环核 24 层的 Q/V 投影，共 48 个。记投影 $\ell$ 的输入、输出维度为 $m_\ell,n_\ell$，底座权重为 $W_{\ell,0}$，训练轮数为 $T=4$。
 
-对任务 $i$ 的投影 $\ell$，学习总秩为 $r$ 的增量，满足 $r$ 可被 $T$ 整除。令 $b=r/T$，第 $t$ 轮分配的谱分量索引为 $\mathcal I_t=\{(t-1)b+1,\ldots,tb\}$。第 4 节取 $r=8$，第 5 节取 $r=32$。
+对任务 $i$ 的投影 $\ell$，学习总秩为 $r$ 的增量，满足 $r$ 可被 $T$ 整除。令 $b=r/T$，第 $t$ 轮分配的谱分量索引为 $\mathcal I_t=\{(t-1)b+1,\ldots,tb\}$。主实验取 $r=32$，每轮分配 8 个分量。第 5 节的补充实验也报告总秩 8 的配方。
 
 $$
 \begin{aligned}
@@ -104,21 +106,74 @@ return SharedLMHead(state)
 
 学习 $k$ 个任务后，每个投影每轮的累计适配秩至多为 $kr/T$。以单 token、单投影计，前 $d$ 轮低秩附加计算规模为 $O(\min(d,T)\,k(r/T)(m_\ell+n_\ell))$，另计底座循环与读出。谱因子存储量为 $O(kr(m_\ell+n_\ell+1))$，用于续训的历史摘要另占 $O(kq(Tm_\ell+1))$。当前正则在每次更新中按锚点计算累计位移的低秩乘积，硬分段时每投影总计 $O(qrk^2(m_\ell+n_\ell))$。同一检查点的所有评测深度沿用同一谱段顺序。
 
-## 4. TRACE 实验
+## 4. TRACE 与 CRG 主实验
 
-谱分段 LoopLoRA 的统一 vLLM 复现沿用下述训练配方。两条顺序从冻结 Ouro 重新训练谱分段，各历史方法的原检查点同时在 vLLM 上重放。 [vLLM 复现入口](experiments/trace-spectral-vllm-seed11/README.md)
+### 4.1 实验设置
 
-### 4.1 对比基线
+使用同一冻结的 Ouro-1.4B 快照，训练种子为 11。训练执行四轮，推理固定四轮并使用 vLLM 0.18.0 贪心解码。Ours 使用每任务每投影总秩 32 的硬谱分段，分段后每轮至多 8 个新增方向，以深度 2 和 4 的读出标定联合 Fisher。四种 LoRA 基线在各轮共享至多 8 个当前任务方向。各方法的峰值可训练参数与累计状态量随结果报告。 [锁定模型与配方](experiments/trace-crg-seven-methods-seed11/README.md) · [参数与存储](experiments/trace-crg-seven-methods-seed11/report/summary.md)
+
+| Benchmark | 任务流 | 每阶段监督训练 | 损失读出 | 每阶段测试 |
+| --- | --- | --- | --- | --- |
+| TRACE | 官方顺序 1，8 项任务 | 至多 1,000 条，5 个 epoch | 四轮 CE + 0.2 × 两轮 CE | 全部 7,794 条 |
+| CRG Algorithmic | 发布顺序，10 项任务 | 1,600 条，3 个 epoch | 四轮 CE | 每任务 400 条，共 4,000 条 |
+
+TRACE 保留官方测试集，并从发行数据构建固定的训练、开发和标定划分。CRG 在固定生成的 Reasoning Gym 划分上做监督微调。使用标定的方法共享每项任务至多 128 条标定样本。TRACE 的标定样本从训练源单独留出，CRG 的标定样本取自当前任务的训练集。各方法在同一 benchmark 上匹配监督样本、目标 token、优化器更新数、测试样本和逐任务生成上限。有效训练批量为 16。 [TRACE 数据与任务流](docs/studies/spectral-looplora/protocol.md) · [CRG 数据与校验器](experiments/crg-algorithmic-seed11/README.md) · [锁定配置](experiments/trace-crg-seven-methods-seed11/configurations/)
+
+### 4.2 对比基线
 
 顺序 LoRA 在每个 Q/V 投影上维护一组秩 8 的因子，第一次以 Kaiming-uniform 初始化输入因子，输出因子置零。取 $\alpha=r$，每轮使用同一个 $BA$ 增量。各阶段从上一阶段的适配器权重开始，在当前任务上继续更新同一组因子。 [LoRA](https://arxiv.org/abs/2106.09685) · [顺序训练设置](docs/studies/spectral-looplora/baselines.md#顺序-lora)
 
+O-LoRA 保存每个任务的输入、输出因子，训练当前任务时冻结已归档分支。每个投影在所有轮次使用各分支之和 $\sum_{i\le k}(32/8)B_{i,\ell}A_{i,\ell}$。采用发布实现的输入 dropout 0.1，并对新旧输入因子的交叉积加入逐元素 L1 损失，系数为 0.5。历史损失按旧任务与投影求和。发布版使用 L1，论文 Eq. 8 写为平方形式。 [O-LoRA 论文](https://arxiv.org/abs/2310.14152) · [发布版损失](https://github.com/cmnfriend/O-LoRA/blob/07117e1fc4a5f5ad9308a815a42cee8f46502dc8/src/uie_trainer_lora.py#L90-L109)
+
 SD-LoRA 采用论文式（4）在 Ouro 上的生成式移植。对每个任务 $i$ 和投影 $\ell$ 学习单位 Frobenius 范数的方向 $\widehat Z_{i,\ell}=B_{i,\ell}A_{i,\ell}/\|B_{i,\ell}A_{i,\ell}\|_F$。配置为每任务每投影秩 8。在阶段 $k$，每个投影的增量为 $\sum_{i=1}^{k}\alpha_i \widehat Z_{i,\ell}$，在所有轮次复用。每任务用一个跨全部 Q/V 投影共享的实数幅度 $\alpha_i$。当前方向以非零因子初始化，新增幅度初始化为零，阶段起点保持既有函数。训练更新当前方向和全部已见任务的幅度，历史方向固定。监督目标使用共同的冻结词表头。静态增量在推理前合并至底座投影。作者发布的视觉版采用不同的方向归一化、初始化与训练设置。 [SD-LoRA 原文](https://arxiv.org/html/2501.13198v3#S3.SS2) · [移植与核验](docs/studies/spectral-looplora/sd-lora-audit.md)
 
-O-LoRA 保存每个任务的输入、输出因子，训练当前任务时冻结已归档分支。每个投影在所有轮次使用各分支之和 $\sum_{i\le k}(32/r)B_{i,\ell}A_{i,\ell}$。采用发布实现的输入 dropout 0.1，并对新旧输入因子的交叉积加入逐元素 L1 损失，系数为 0.5。历史损失按旧任务与投影求和。发布版使用 L1，论文 Eq. 8 写为平方形式。 [O-LoRA 论文](https://arxiv.org/abs/2310.14152) · [发布版损失](https://github.com/cmnfriend/O-LoRA/blob/07117e1fc4a5f5ad9308a815a42cee8f46502dc8/src/uie_trainer_lora.py#L90-L109)
+InfLoRA 在阶段开始时采集当前任务标定样本在四轮的非 padding 投影输入。对输入 Gram 矩阵 $C$ 计算 $PCP$，其中 $P$ 投影到 DualGPM 未保护的空间。取主特征方向构成冻结的输入因子，只优化零初始化的输出因子。阶段结束后合并增量，再以当前阶段模型重估标定激活及历史空间。采用论文的激活迹能量定义，阈值为 $0.95+0.05(i-1)/K$。 [InfLoRA 论文](https://arxiv.org/html/2404.00228v3#S3.SS2.SSS2) · [Ouro 移植细节](docs/studies/spectral-looplora/baselines.md)
 
-InfLoRA 在阶段开始时采集当前任务标定样本在四轮的非 padding 投影输入。对输入 Gram 矩阵 $C$ 计算 $PCP$，其中 $P$ 投影到 DualGPM 未保护的空间。取主特征方向构成冻结的输入因子，只优化零初始化的输出因子。阶段结束后合并增量，再以当前阶段模型重估标定激活及历史空间。采用论文的激活迹能量定义，阈值为 $0.95+0.05(i-1)/K$。四种基线共用冻结语言模型头，无需任务 ID。 [InfLoRA 论文](https://arxiv.org/html/2404.00228v3#S3.SS2.SSS2) · [Ouro 移植细节](docs/studies/spectral-looplora/baselines.md)
+两个 prompt 基线各使用 32 个可学习连续输入位置，保留原始文本和解码预算。路由查询取冻结 Ouro 四轮后最后一个有效指令位置的状态。CODA-Prompt 对各已引入分量计算 $w_i=\cos(q\odot A_i,K_i)$ 并组合 $\sum_iw_iP_i$。每任务新增一组分量，对历史空间正交初始化，训练时冻结历史分量并保留其组合贡献。HiDe-Prompt 对当前任务使用历史 prompt 均值与新 prompt 的可训练组合，以因果 CE 和源位置对比正则优化。它用冻结查询的高斯统计回放拟合任务推断器，回放带 prompt 的目标 token 预测位置的状态统计，校准共享词表残差。评测路由只依赖待解指令。两个移植版本采用自回归输入和词表预测。 [CODA-Prompt](https://arxiv.org/abs/2211.13218) · [HiDe-Prompt](https://arxiv.org/abs/2310.07234) · [复现细节](experiments/trace-crg-seven-methods-seed11/README.md)
 
-### 4.2 锁定配置与评测
+### 4.3 指标与矩阵
+
+每学完一项任务，用该阶段的检查点评测全部任务，包括序列中尚未训练的任务。矩阵的第 $k$ 行对应训练完第 $k$ 项任务的检查点，第 $i$ 列对应第 $i$ 项任务的固定测试集。阶段 0 是同一 benchmark 共享的冻结 Ouro 参照。
+
+TRACE 每项任务沿用其相应指标并缩放至 0–100，等权平均得到总体分数 OP。CRG 用固定的格式与答案校验器判定单个生成，在任务内求 pass@1，再对任务取宏平均。令 $P_{k,i}^{(d)}$ 为深度 $d$ 的阶段 $k$ 对任务 $i$ 的分数。主实验取 $d=4$，并省略上标。最终分数 $A$、即时分数 $I$、净习得 $G$ 及前后向迁移定义为
+
+$$
+\begin{aligned}
+A &= \frac{1}{K}\sum_{i=1}^K P_{K,i},\qquad
+I = \frac{1}{K}\sum_{i=1}^K P_{i,i},\\
+G &= \frac{1}{K}\sum_{i=1}^K (P_{i,i}-P_{i-1,i}),\\
+\operatorname{BWT} &= \frac{1}{K-1}\sum_{i=1}^{K-1}(P_{K,i}-P_{i,i}),\\
+\operatorname{FWT} &= \frac{1}{K-1}\sum_{i=2}^{K}(P_{i-1,i}-P_{0,i}).
+\end{aligned}
+$$
+
+净习得、BWT 与 FWT 均以百分点计。分析最终分差时，$A=I+(K-1)\operatorname{BWT}/K$ 将即时分数与后续变化的贡献对应到同一量纲。 [完整计分口径](experiments/trace-crg-seven-methods-seed11/report/summary.md)
+
+### 4.4 论文主结果
+
+TRACE 和 CRG 的 14 张完整矩阵构成论文主结果，共 1,148 个阶段与任务分数。汇总表用百分制报告最终分数与即时分数，BWT 以百分点计。 [TRACE 官方顺序 1 的七张 8×8 矩阵](experiments/trace-crg-seven-methods-seed11/report/trace-matrices.md) · [CRG Algorithmic 的七张 10×10 矩阵](experiments/trace-crg-seven-methods-seed11/report/crg-matrices.md)
+
+| 方法 | TRACE 最终 OP | TRACE 即时 | TRACE BWT | CRG 最终 pass@1 | CRG 即时 | CRG BWT |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| LoRA | 38.82 | 57.93 | -21.83 | 26.78 | 45.50 | -20.81 |
+| O-LoRA | 51.17 | 56.51 | -6.10 | 24.30 | 46.23 | -24.36 |
+| SD-LoRA | 22.50 | 56.71 | -39.09 | 23.55 | 39.53 | -17.75 |
+| InfLoRA | 54.95 | 55.86 | -1.03 | **43.60** | 43.93 | -0.36 |
+| HiDe-Prompt | 51.53 | 52.17 | -0.74 | 25.95 | 26.85 | -1.00 |
+| CODA-Prompt | 33.58 | 49.84 | -18.58 | 10.18 | 27.20 | -18.92 |
+| Ours | **56.97** | 57.58 | -0.70 | 35.68 | 38.00 | -2.58 |
+
+在 TRACE 上，LoopLoRA 的最终 OP 比排名第二的 InfLoRA 高 2.02 个百分点。即时分数差贡献 1.72 个百分点，按全部任务平均的后续分数变化差贡献 0.30 个百分点。LoopLoRA 学习前的得分整体更高，FWT 为 +19.33 个百分点，InfLoRA 为 +4.17。两者的净习得分别为 30.79 和 42.34 个百分点。CRG 上，InfLoRA 的最终 pass@1 最高。LoopLoRA 排第二，落后 7.93 个百分点，其中即时分数差占 5.93 个百分点，后续分数变化差占 2.00 个百分点。LoopLoRA 与 InfLoRA 在 CRG 上的净习得分别为 36.85 和 35.98 个百分点，FWT 分别为 +1.28 和 +8.83。 [TRACE 七张阶段矩阵](experiments/trace-crg-seven-methods-seed11/report/trace-matrices.md) · [CRG 七张阶段矩阵](experiments/trace-crg-seven-methods-seed11/report/crg-matrices.md)
+
+HiDe-Prompt 在 CRG 的即时均分为 26.85，BWT 为 −1.00 个百分点。顺序 LoRA 的对应值是 45.50 和 −20.81，终点 pass@1 分别为 25.95% 和 26.78%。CODA-Prompt 在两套任务流分别取得 49.84 和 27.20 的即时均分，BWT 分别为 −18.58 和 −18.92 个百分点。 [各方法的阶段分数与计分依据](experiments/trace-crg-seven-methods-seed11/report/summary.md)
+
+五条轨迹从同一冻结底座训练，包括两个 prompt 方法在两套 benchmark 上的四条轨迹，以及 CRG 顺序 LoRA。九条轨迹采用兼容的四轮评测归档。所有可用的逐例生成均按相同测试样本和计分规则重算。历史 TRACE 轨迹的可用归档为分数和样本序列摘要。 [复用核验](experiments/trace-crg-seven-methods-seed11/report/reuse-audit.json) · [完整计分与文件摘要](experiments/trace-crg-seven-methods-seed11/report/summary.json)
+
+## 5. 补充实验
+
+### 5.1 TRACE 两顺序配对深度设置
+
+本项实验在两条 TRACE 官方顺序上从同一冻结 Ouro 重新训练总秩 8 的 LoopLoRA，并用 vLLM 重放四种基线的原训练检查点。 [实验复现](experiments/trace-spectral-vllm-seed11/README.md)
 
 底座为 `ByteDance/Ouro-1.4B` 的 `574fa66cb8bf5abdc979642d01cf2b79b16bfab1` 版本。TRACE 使用 `LLM-CL-Benchmark_5000` 发行数据，训练种子为 11，顺序 1 依次为 C-STANCE、FOMC、MeetingBank、Py150、ScienceQA、NumGLUE-cm、NumGLUE-ds 和 20Minuten。原论文附录的顺序 2 依次为 NumGLUE-cm、NumGLUE-ds、FOMC、20Minuten、C-STANCE、Py150、MeetingBank 和 ScienceQA。两条顺序和五种方法使用同一切分清单，其 SHA-256 为 `dc7b6f9002898510a68ff990957d3cc79d914a3667448c23b205813102be0531`。每任务选取至多 1,000 条监督样本，另从训练源留出至多 128 条用于校准。由于 FOMC 官方开发与测试记录重叠，FOMC 开发样本从训练源留出。开发评测排除与测试提示在 Unicode NFKC 规范化与空白折叠后相同的记录，测试评分沿用官方清单。 [固定模型版本](https://huggingface.co/ByteDance/Ouro-1.4B/tree/574fa66cb8bf5abdc979642d01cf2b79b16bfab1) · [TRACE 论文](https://arxiv.org/abs/2310.06762) · [复现记录](docs/guides/reproduce-spectral-looplora.md)
 
@@ -134,19 +189,13 @@ InfLoRA 在阶段开始时采集当前任务标定样本在四轮的非 padding 
 
 在 C-STANCE → FOMC 开发序列上，按深度 4 的即时均分与第二阶段终点均分的等权平均选择配方。LoopLoRA 与 SD-LoRA 先运行三遍训练，再匹配到五遍。顺序 LoRA、O-LoRA 与 InfLoRA 各在五遍预算下比较两组学习率。各方法在对应正式测试前锁定配置。顺序 2 沿用同一组配方与训练种子。阶段随机数按 `11 × 1009 + stage` 生成，任务换位时改变了批次分组。 [原两臂开发选择](experiments/trace-order1-seed11/development/dev-selection.json) · [O-LoRA 与 InfLoRA 开发选择](experiments/trace-order1-seed11/development/baseline-selection.json) · [顺序 LoRA 开发选择](experiments/trace-order1-seed11/development/lora-selection.json)
 
-评测采用固定深度的贪心生成，共用 vLLM 0.18.0、冻结 Ouro 参考、提示、生成上限和任务指标。深度 4 的完整测试覆盖 7,794 条。以评测种子 3417 在每任务测试集中固定抽取至多 256 条，形成共 1,817 条的配对子集。深度 2 使用该子集，深度 4 同时记录其得分。在阶段 0 及每个训练阶段结束后，两深度均评测全部八项任务。任务指标转换为 0–100 分后作宏平均。设 $P_{k,i}^{(d)}$ 为深度 $d$ 下第 $k$ 阶段后任务 $i$ 的得分，最终均分 $A$、即时习得 $I$ 与后向迁移 BWT 分别为
+评测采用固定深度的贪心生成，共用 vLLM 0.18.0、冻结 Ouro 参考、提示、生成上限和任务指标。深度 4 的完整测试覆盖 7,794 条。以评测种子 3417 在每任务测试集中固定抽取至多 256 条，形成共 1,817 条的配对子集。深度 2 使用该子集，深度 4 同时记录其得分。在阶段 0 及每个训练阶段结束后，两深度均评测全部八项任务。任务指标转换为 0–100 分后作宏平均。
 
-$$
-A(d)=\frac{1}{K}\sum_i P_{K,i}^{(d)},\qquad
-I(d)=\frac{1}{K}\sum_i P_{i,i}^{(d)},\qquad
-\operatorname{BWT}(d)=\frac{1}{K-1}\sum_{i<K}\big(P_{K,i}^{(d)}-P_{i,i}^{(d)}\big).
-$$
+两种深度沿用第 4.3 节的指标定义。配对报告还列出 TRACE 原文以 $K$ 为分母的 BWT，其值为 $(K-1)/K$ 倍的本文 BWT。 [TRACE 指标定义](https://arxiv.org/html/2310.06762#S3) · [两顺序配对报告](experiments/trace-order2-seed11/report/paired-orders.md)
 
-BWT 用百分点表示，本文取前 $K-1$ 项已学任务的平均变化。配对报告也列出 TRACE 原文以 $K$ 为分母的变体 $\operatorname{BWT}_{\mathrm{TRACE}}=(K-1)\operatorname{BWT}/K$。净习得以同一任务学习前后的得分差度量，先取 $P_{i,i}^{(d)}-P_{i-1,i}^{(d)}$ 再对任务平均。 [TRACE 指标定义](https://arxiv.org/html/2310.06762#S3) · [两顺序配对报告](experiments/trace-order2-seed11/report/paired-orders.md)
+### 5.2 TRACE 两顺序的结果
 
-### 4.3 统一 vLLM 评测结果
-
-主表采用重新训练的谱分段 LoopLoRA，与四个基线的原训练检查点共享冻结参考。最终均分及即时习得采用百分制，BWT 用百分点表示。 [顺序 1 阶段矩阵](docs/studies/spectral-looplora/vllm-order-1.md) · [顺序 2 阶段矩阵](docs/studies/spectral-looplora/vllm-order-2.md)
+本节采用重新训练的总秩 8 谱分段 LoopLoRA，与四个基线的原训练检查点共享冻结参考。最终均分及即时分数采用百分制，BWT 用百分点表示。 [顺序 1 阶段矩阵](docs/studies/spectral-looplora/vllm-order-1.md) · [顺序 2 阶段矩阵](docs/studies/spectral-looplora/vllm-order-2.md)
 
 #### 四轮完整测试
 
@@ -174,40 +223,14 @@ BWT 用百分点表示，本文取前 $K-1$ 项已学任务的平均变化。配
 
 #### 训练和评测复现
 
-两条新训练轨迹各有 2,220 次更新和 2,199,155 个监督 token，逐阶段匹配各自的历史训练计数。对照原检查点在同一 vLLM 后端的重放，主表四项最终宏平均分最多相差 0.46 个百分点。新训练的顺序 1 前两阶段及顺序 2 前三阶段的适配器和 Fisher 摘要与原检查点逐张量一致，之后出现数值差异。 [新旧训练核验](experiments/trace-spectral-vllm-seed11/review.md) · [逐项分差](experiments/trace-spectral-vllm-seed11/report/summary.md) · [原始 Transformers 结果](docs/studies/spectral-looplora/transformers-results.md)
+两条新训练轨迹各有 2,220 次更新和 2,199,155 个监督 token，逐阶段匹配各自的历史训练计数。对照原检查点在同一 vLLM 后端的重放，两条顺序和两种评测深度的最终宏平均分最多相差 0.46 个百分点。新训练的顺序 1 前两阶段及顺序 2 前三阶段的适配器和 Fisher 摘要与原检查点逐张量一致，之后出现数值差异。 [新旧训练核验](experiments/trace-spectral-vllm-seed11/review.md) · [逐项分差](experiments/trace-spectral-vllm-seed11/report/summary.md) · [原始 Transformers 结果](docs/studies/spectral-looplora/transformers-results.md)
 
-## 5. TRACE 与 CRG 的七方法对照
+### 5.3 谱分段与 InfLoRA 组合
 
-在冻结的 Ouro-1.4B 上比较顺序 LoRA、O-LoRA、SD-LoRA、InfLoRA、HiDe-Prompt、CODA-Prompt 和谱分段 LoopLoRA。所有方法使用种子 11、四轮训练与推理和 vLLM 0.18.0 贪心解码。Ours 使用总秩 32 的硬分段，每轮分配至多 8 个新增谱方向，联合 Fisher 标定读出取深度 2 和 4。四种 LoRA 基线在各轮共享最多 8 个当前任务方向。本文分别报告当前可训练参数和历阶段累计状态大小。 [秩 32 配方](docs/studies/spectral-rank32/README.md) · [七方法实验协议](experiments/trace-crg-seven-methods-seed11/README.md)
-
-TRACE 使用官方顺序 1 和完整八项任务，每阶段最多 1,000 条训练数据，训练五遍，保留四轮主损失和权重为 0.2 的两轮辅助损失。CRG 使用 Algorithmic 发布顺序的十项任务，在固定生成的 Reasoning Gym 划分上做监督微调。每阶段用 1,600 条训练数据训练三遍，监督使用第四轮输出，评测用仓库中固定的格式与答案校验器。每个阶段完成后，在全部任务上使用同一测试样本和每任务生成上限评测，分别覆盖 7,794 条 TRACE 和 4,000 条 CRG 测试样本。TRACE 报告逐任务原指标缩放后的宏平均 OP，CRG 报告逐题判定的宏平均 pass@1。 [TRACE](https://arxiv.org/abs/2310.06762) · [CRG Algorithmic](https://arxiv.org/html/2608.18574v3#A1) · [CRG 数据审计](experiments/crg-algorithmic-seed11/README.md)
-
-两个 prompt 基线共用 32 个可学习连续输入位置，保留原始文本和解码预算。路由查询取冻结 Ouro 四轮后最后一个有效指令位置的状态。CODA-Prompt 对各已引入分量计算 $w_i=\cos(q\odot A_i,K_i)$ 并组合 $\sum_iw_iP_i$。每任务新增一组分量，对历史空间正交初始化，训练时冻结历史分量并保留其组合贡献。HiDe-Prompt 对当前任务使用历史 prompt 均值与新 prompt 的可训练组合，以因果 CE 和源位置对比正则优化。它用冻结查询的高斯统计回放拟合任务推断器，用带 prompt 的目标 token 预测位置建立统计并回放，校准共享词表残差。评测路由只依赖待解指令。两个移植版本采用自回归输入和词表预测。 [CODA-Prompt](https://arxiv.org/abs/2211.13218) · [HiDe-Prompt](https://arxiv.org/abs/2310.07234) · [复现细节](experiments/trace-crg-seven-methods-seed11/README.md)
-
-### 5.1 主结果
-
-即时分数取每个任务刚学完时的测试分数后作宏平均。BWT 表示前 $K-1$ 项任务从刚学完到训练结束的平均变化。FWT 取第 2 至第 $K$ 项任务的学习前分数与冻结底座分数的平均差。BWT 和 FWT 均以百分点计。两个 prompt 方法均为 Ouro 上的生成式移植。 [汇总、评测来源和参数预算](experiments/trace-crg-seven-methods-seed11/report/summary.md)
-
-| 方法 | TRACE 最终 OP | TRACE 即时 | TRACE BWT | CRG 最终 pass@1 | CRG 即时 | CRG BWT |
-| --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| LoRA | 38.82 | 57.93 | -21.83 | 26.78 | 45.50 | -20.81 |
-| O-LoRA | 51.17 | 56.51 | -6.10 | 24.30 | 46.23 | -24.36 |
-| SD-LoRA | 22.50 | 56.71 | -39.09 | 23.55 | 39.53 | -17.75 |
-| InfLoRA | 54.95 | 55.86 | -1.03 | **43.60** | 43.93 | -0.36 |
-| HiDe-Prompt | 51.53 | 52.17 | -0.74 | 25.95 | 26.85 | -1.00 |
-| CODA-Prompt | 33.58 | 49.84 | -18.58 | 10.18 | 27.20 | -18.92 |
-| Ours | **56.97** | 57.58 | -0.70 | 35.68 | 38.00 | -2.58 |
-
-在 TRACE 上，LoopLoRA 的最终 OP 比排名第二的 InfLoRA 高 2.02 个百分点。即时分数差贡献 1.72 个百分点，按全部任务平均的后续分数变化差贡献 0.30 个百分点。LoopLoRA 学习前的得分整体更高，FWT 为 +19.33 个百分点，InfLoRA 为 +4.17。两者的净习得分别为 30.79 和 42.34 个百分点。CRG 上，InfLoRA 的最终 pass@1 最高。LoopLoRA 排第二，落后 7.93 个百分点，其中即时分数差占 5.93 个百分点，后续分数变化差占 2.00 个百分点。LoopLoRA 与 InfLoRA 在 CRG 上的净习得分别为 36.85 和 35.98 个百分点，FWT 分别为 +1.28 和 +8.83。 [TRACE 七张阶段矩阵](experiments/trace-crg-seven-methods-seed11/report/trace-matrices.md) · [CRG 七张阶段矩阵](experiments/trace-crg-seven-methods-seed11/report/crg-matrices.md)
-
-HiDe-Prompt 在 CRG 的即时均分为 26.85，BWT 为 −1.00 个百分点。顺序 LoRA 的对应值是 45.50 和 −20.81，终点 pass@1 分别为 25.95% 和 26.78%。CODA-Prompt 在两套任务流分别取得 49.84 和 27.20 的即时均分，BWT 分别为 −18.58 和 −18.92 个百分点。 [各方法的阶段分数与计分依据](experiments/trace-crg-seven-methods-seed11/report/summary.md)
-
-七方法对照包含 14 张完整训练阶段矩阵和 1,148 个任务分数。五条新增轨迹从相同的冻结底座训练，九条兼容轨迹复用已核验的四轮评测。所有可用的逐例生成均按相同测试样本和计分规则重算。历史 TRACE 轨迹的可用归档为分数和样本序列摘要。 [复用核验](experiments/trace-crg-seven-methods-seed11/report/reuse-audit.json) · [完整计分与文件摘要](experiments/trace-crg-seven-methods-seed11/report/summary.json)
+在同一 TRACE 数据和训练预算下，将谱分段限制在 InfLoRA 选出的输入子空间中，用 DualGPM 保护历史方向。与同顺序的静态 InfLoRA 相比，两条顺序的四轮最终均分分别下降 1.05 和 0.69 个百分点，两轮分别下降 4.89 和 3.27 个百分点。两轮的即时分数差距与最终差距接近。谱分段可以在保留输入子空间约束的条件下训练和推理。 [组合方法](docs/studies/spectral-inflora/method.md) · [两顺序配对结果](docs/studies/spectral-inflora/README.md)
 
 ## 6. 讨论与局限
 
-第 4 节比较了两条 TRACE 顺序上的总秩 8 配方，其训练超参按开发集选择。第 5 节在两个 benchmark 上各比较一个顺序与种子。两个 prompt 移植的学习率按前两任务的开发集分数选择。Ours 使用此前依据 TRACE 测试表现选定的总秩 32 谱分段配方。这一历史选择也适用于七方法主表。七方法对照匹配各任务的监督预算与解码协议，峰值可训练参数、累计状态和路由计算随方法而异。两个 prompt 基线在首次处理新指令时需要额外的一次四轮查询前向，实验中对该读出作共享缓存。谱段顺序、历史保护和优化参数各自对保持差异的贡献仍待机制对照识别。现有深度证据来自固定读出。更深循环、自适应退出、其他任务顺序与底座，以及较长上下文仍需进一步验证。 [两顺序 vLLM 结果](docs/studies/spectral-looplora/README.md) · [七方法协议](experiments/trace-crg-seven-methods-seed11/README.md)
+主结果在每套 benchmark 上使用一个任务顺序和一个训练种子。两种 prompt 移植的学习率由前两个任务的开发集分数确定。Ours 的总秩 32 谱分段配方沿用此前根据 TRACE 测试表现作出的选择。项目的早期探索也接触过部分 TRACE 官方测试数据。 [主实验的选参与来源](experiments/trace-crg-seven-methods-seed11/README.md) · [早期 TRACE 运行与归档](experiments/trace-spectral-vllm-seed11/README.md)
 
-项目更早的探索已接触部分 TRACE 官方测试数据，两组 TRACE 报告均应在这一背景下解读。第 4 节的冻结参考从锁定的 Ouro 快照重新生成，并与该节的 vLLM 轨迹核对模型、评测器、样本 ID 和样本数量。原始 Transformers 评测作为同检查点的历史比较，其冻结参考的源码指纹不可用。 [vLLM 核验与归档](experiments/trace-spectral-vllm-seed11/README.md) · [历史评测来源](docs/guides/reproduce-spectral-looplora.md)
-
-另在相同数据和训练预算下，将谱分段限制在 InfLoRA 选出的输入子空间中，用 DualGPM 保护历史方向。与同顺序的静态 InfLoRA 相比，两条顺序的四轮最终均分分别下降 1.05 和 0.69 个百分点，两轮分别下降 4.89 和 3.27 个百分点。两轮的即时习得差距与最终差距接近。谱分段可以在保留输入子空间约束的条件下训练和推理。 [组合方法](docs/studies/spectral-inflora/method.md) · [两顺序配对结果](docs/studies/spectral-inflora/README.md)
+主实验匹配各任务的监督训练量和解码协议。各方法的可训练参数数目、累计状态量和路由计算随机制而异。两个 prompt 基线首次处理新指令时需要额外的一次四轮查询前向，本实验共享缓存该读出。深度对比来自第 5 节的 TRACE 两顺序补充实验。其他种子、任务顺序、底座与自适应退出仍需检验。 [参数与存储](experiments/trace-crg-seven-methods-seed11/report/summary.md) · [TRACE 配对深度结果](docs/studies/spectral-looplora/README.md)

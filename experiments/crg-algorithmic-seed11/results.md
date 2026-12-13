@@ -1,8 +1,8 @@
-# CRG Algorithmic 四轮持续学习结果
+# 早期 CRG Algorithmic 四方法结果
 
-四种方法使用冻结 Ouro-1.4B、同一 CRG 十任务顺序和种子 11。每任务 1,600 条训练题、3 个 epoch、300 次更新。训练目标是第 4 轮的答案 token 与 EOS 交叉熵。冻结底座及四组各十个阶段都在同一批 4,000 道测试题上做四轮 vLLM 贪心推理，共生成 164,000 条输出。 [实验配方](README.md) · [数据清单](data-manifest.json) · [完整阶段矩阵](report/summary.md)
+四种方法使用冻结 Ouro-1.4B、同一 CRG 十任务顺序和种子 11。每任务 1,600 条训练题、3 个 epoch、300 次更新。训练目标是第 4 轮的答案 token 与 EOS 交叉熵。冻结底座及四组各十个阶段都在同一批 4,000 道测试题上做四轮 vLLM 贪心推理，共生成 164,000 条输出。 [实验配方](README.md) · [数据清单](data-manifest.json) · [原四张阶段矩阵](report/summary.md) · [论文主结果中的 CRG 七张矩阵](../trace-crg-seven-methods-seed11/report/crg-matrices.md)
 
-## 主结果
+## 四方法汇总
 
 终点与即时 pass@1 为十任务等权平均。即时分数取各任务刚学完的成绩。TLG 是同一任务学习前后的分差。BWT 是前九个任务在终点相对各自学完时的分差，FWT 是除首任务外各任务在学前相对冻结底座的分差。后三项以百分点计。
 

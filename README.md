@@ -1,22 +1,23 @@
 # LoopLoRA
 
-**谱分段 LoopLoRA** 在冻结的 Ouro 循环核上学习每任务的低秩更新。方法按奇异值顺序将分量分配到四轮，用联合 Fisher 摘要约束跨轮累计位移。当前七方法对照使用总秩 32，每轮至多 8 个新增分量。 [论文方法](paper.md#3-方法) · [文档索引](docs/README.md)
+**谱分段 LoopLoRA** 在冻结的 Ouro 循环核上学习每任务的低秩更新。方法按奇异值顺序将分量分配到四轮，用深度 2 和 4 的读出标定联合 Fisher，约束跨轮累计位移。主实验使用每任务每投影总秩 32，硬分段后每轮至多 8 个新增分量。 [论文方法](paper.md#3-方法)
 
-## TRACE 与 CRG 七方法对照
+## 论文主结果
 
-在 Ouro-1.4B 上比较七种方法，完整覆盖 TRACE 官方顺序 1 的八项任务和 CRG Algorithmic 的十项任务。每个训练阶段结束后，用四轮 vLLM 评测全部测试任务。 [主表和计分](experiments/trace-crg-seven-methods-seed11/report/summary.md) · [TRACE 七张矩阵](experiments/trace-crg-seven-methods-seed11/report/trace-matrices.md) · [CRG 七张矩阵](experiments/trace-crg-seven-methods-seed11/report/crg-matrices.md) · [复现与日志](experiments/trace-crg-seven-methods-seed11/README.md)
+七种方法在 TRACE 官方顺序 1 和 CRG Algorithmic 上使用种子 11 和四轮 vLLM 评测。每个阶段结束后评测全部任务，共得到 14 张完整矩阵。 [论文主表](paper.md#44-论文主结果) · [汇总与计分](experiments/trace-crg-seven-methods-seed11/report/summary.md) · [按方法找表](docs/README.md#论文主结果) · [配置与复现](experiments/trace-crg-seven-methods-seed11/README.md)
 
-## TRACE 两顺序深度实验
+- [TRACE 官方顺序 1 · 七张 8×8 矩阵](experiments/trace-crg-seven-methods-seed11/report/trace-matrices.md)
+- [CRG Algorithmic · 七张 10×10 矩阵](experiments/trace-crg-seven-methods-seed11/report/crg-matrices.md)
 
-在 Ouro-1.4B 上使用两条官方顺序和种子 11。每条顺序重新训练谱分段 LoopLoRA，重放历史谱分段和四个基线的检查点。统一用 vLLM 评测深度 2 和 4，逐阶段测试八项任务。 [主实验](docs/studies/spectral-looplora/README.md) · [配方与指标](docs/studies/spectral-looplora/protocol.md)
+## 补充实验
 
-准备固定的 TRACE 数据、Ouro 快照和归档检查点后，通过同一入口完成预检、训练、评测与汇总。 [主实验复现](experiments/trace-spectral-vllm-seed11/README.md) · [vLLM 后端](docs/guides/ouro-vllm.md)
+TRACE 两顺序深度实验使用总秩 8 的 LoopLoRA，比较两轮与四轮在同一测试子集上的表现。扩秩、Fisher 标定深度和其他机制实验见文档索引。 [TRACE 两顺序结果](docs/studies/spectral-looplora/README.md) · [补充实验复现](experiments/trace-spectral-vllm-seed11/README.md) · [补充实验与历史记录](docs/README.md#补充实验与历史记录)
 
 ## 仓库结构
 
 | 路径 | 内容 |
 |---|---|
-| [paper.md](paper.md) | 方法、主实验与局限 |
+| [paper.md](paper.md) | 论文方法、主结果、补充实验与局限 |
 | [docs/](docs/README.md) | 文档索引与常用入口 |
 | [docs/studies/](docs/studies/) | 各研究线的方法、结果与诊断 |
 | [experiments/trace-crg-seven-methods-seed11/](experiments/trace-crg-seven-methods-seed11/README.md) | 七方法主对照、14 张矩阵、复现和日志 |
