@@ -26,3 +26,9 @@ CRG 去掉 Fisher 的轨迹从同一冻结底座重训，在主实验锁定的�
 ```
 
 `scheduler.log` 记录作业与 GPU 租约。每条轨迹的 `results.json` 由完整的检查点和评测分片汇总。逐题 CRG 生成及模型检查点保存在数据盘。
+
+在主实验和两批消融完成后，核验并整理 12 张完整矩阵，逐题重新计分 CRG，并在两个保存阶段的相同权重位移下比较联合和逐轮 Fisher 二次式。
+
+```bash
+CUDA_VISIBLE_DEVICES='' "$python_bin" -m "$study.report" --shared "$shared" --output "$shared/report"
+```
