@@ -59,7 +59,7 @@ def render(benchmarks):
         lines.extend(_table(["方法", "最终", "即时", "净增益", "BWT", "FWT", "峰值可训练参数"], rows))
         lines.append("")
     lines.extend(["[精确分数与溯源](main-summary.json) · "
-                  "[六个基线的原始核验](../../trace-crg-seven-methods-seed11/review.md)", ""])
+                  "[六个基线的原始核验](../../../trace-crg-seven-methods-seed11/review.md)", ""])
     return "\n".join(lines)
 
 

@@ -2,17 +2,17 @@
 
 ## 论文主结果
 
-七种方法各有两张完整矩阵。行是学完当前任务的训练阶段，列是全部测试任务。冻结 Ouro 的阶段 0 分数在每套 benchmark 中共用。 [论文主表](../paper.md#44-论文主结果) · [七方法汇总与预算](../experiments/trace-crg-seven-methods-seed11/report/summary.md)
+七种方法各有两张完整矩阵。行是学完当前任务的训练阶段，列是全部测试任务。冻结 Ouro 的阶段 0 分数在每套 benchmark 中共用。 [论文主表](../paper.md#44-论文主结果) · [七方法汇总与预算](../experiments/trace-crg-fisher234-rank8-seed11/report/primary/main-summary.md)
 
-| 方法 | [TRACE 官方顺序 1](../experiments/trace-crg-seven-methods-seed11/report/trace-matrices.md) | [CRG Algorithmic](../experiments/trace-crg-seven-methods-seed11/report/crg-matrices.md) |
+| 方法 | [TRACE 官方顺序 1](../experiments/trace-crg-fisher234-rank8-seed11/report/primary/trace-matrices.md) | [CRG Algorithmic](../experiments/trace-crg-fisher234-rank8-seed11/report/primary/crg-matrices.md) |
 | --- | --- | --- |
-| LoRA | [8×8](../experiments/trace-crg-seven-methods-seed11/report/trace-matrices.md#lora) | [10×10](../experiments/trace-crg-seven-methods-seed11/report/crg-matrices.md#lora) |
-| O-LoRA | [8×8](../experiments/trace-crg-seven-methods-seed11/report/trace-matrices.md#o-lora) | [10×10](../experiments/trace-crg-seven-methods-seed11/report/crg-matrices.md#o-lora) |
-| SD-LoRA | [8×8](../experiments/trace-crg-seven-methods-seed11/report/trace-matrices.md#sd-lora) | [10×10](../experiments/trace-crg-seven-methods-seed11/report/crg-matrices.md#sd-lora) |
-| InfLoRA | [8×8](../experiments/trace-crg-seven-methods-seed11/report/trace-matrices.md#inflora) | [10×10](../experiments/trace-crg-seven-methods-seed11/report/crg-matrices.md#inflora) |
-| HiDe-Prompt | [8×8](../experiments/trace-crg-seven-methods-seed11/report/trace-matrices.md#hide-prompt) | [10×10](../experiments/trace-crg-seven-methods-seed11/report/crg-matrices.md#hide-prompt) |
-| CODA-Prompt | [8×8](../experiments/trace-crg-seven-methods-seed11/report/trace-matrices.md#coda-prompt) | [10×10](../experiments/trace-crg-seven-methods-seed11/report/crg-matrices.md#coda-prompt) |
-| Ours | [8×8](../experiments/trace-crg-seven-methods-seed11/report/trace-matrices.md#ours) | [10×10](../experiments/trace-crg-seven-methods-seed11/report/crg-matrices.md#ours) |
+| LoRA | [8×8](../experiments/trace-crg-fisher234-rank8-seed11/report/primary/trace-matrices.md#lora) | [10×10](../experiments/trace-crg-fisher234-rank8-seed11/report/primary/crg-matrices.md#lora) |
+| O-LoRA | [8×8](../experiments/trace-crg-fisher234-rank8-seed11/report/primary/trace-matrices.md#o-lora) | [10×10](../experiments/trace-crg-fisher234-rank8-seed11/report/primary/crg-matrices.md#o-lora) |
+| SD-LoRA | [8×8](../experiments/trace-crg-fisher234-rank8-seed11/report/primary/trace-matrices.md#sd-lora) | [10×10](../experiments/trace-crg-fisher234-rank8-seed11/report/primary/crg-matrices.md#sd-lora) |
+| InfLoRA | [8×8](../experiments/trace-crg-fisher234-rank8-seed11/report/primary/trace-matrices.md#inflora) | [10×10](../experiments/trace-crg-fisher234-rank8-seed11/report/primary/crg-matrices.md#inflora) |
+| HiDe-Prompt | [8×8](../experiments/trace-crg-fisher234-rank8-seed11/report/primary/trace-matrices.md#hide-prompt) | [10×10](../experiments/trace-crg-fisher234-rank8-seed11/report/primary/crg-matrices.md#hide-prompt) |
+| CODA-Prompt | [8×8](../experiments/trace-crg-fisher234-rank8-seed11/report/primary/trace-matrices.md#coda-prompt) | [10×10](../experiments/trace-crg-fisher234-rank8-seed11/report/primary/crg-matrices.md#coda-prompt) |
+| Ours | [8×8](../experiments/trace-crg-fisher234-rank8-seed11/report/primary/trace-matrices.md#ours) | [10×10](../experiments/trace-crg-fisher234-rank8-seed11/report/primary/crg-matrices.md#ours) |
 
 ## 方法、复现与日志
 
@@ -20,10 +20,10 @@
 | --- | --- |
 | 谱分段与联合 Fisher | [论文方法](../paper.md#3-方法) |
 | 六个基线在 Ouro 上的实现 | [基线说明](../paper.md#42-对比基线) · [两个 prompt 移植](../experiments/trace-crg-seven-methods-seed11/README.md#prompt-methods-on-ouro) · [LoRA 基线细节](studies/spectral-looplora/baselines.md) |
-| 主实验如何复现 | [实验协议与复现](../experiments/trace-crg-seven-methods-seed11/README.md) · [锁定配置](../experiments/trace-crg-seven-methods-seed11/configurations/) · [Ouro 的 vLLM 后端](guides/ouro-vllm.md) |
+| 主实验如何复现 | [新 Ours 配方与复现](../experiments/trace-crg-fisher234-rank8-seed11/README.md) · [对应的六个基线](../experiments/trace-crg-seven-methods-seed11/README.md) · [Ouro 的 vLLM 后端](guides/ouro-vllm.md) |
 | 任务顺序、数据和计分 | [论文实验设置](../paper.md#41-实验设置) · [TRACE 数据](studies/spectral-looplora/protocol.md) · [CRG 生成划分](../experiments/crg-algorithmic-seed11/README.md#数据与训练预算) |
-| 实验日志和核验 | [训练与评测日志](../experiments/trace-crg-seven-methods-seed11/logs/) · [独立复核](../experiments/trace-crg-seven-methods-seed11/review.md) · [精确分数和文件摘要](../experiments/trace-crg-seven-methods-seed11/report/summary.json) |
-| 查看 SwanLab | [五条新增轨迹](../experiments/trace-crg-seven-methods-seed11/swanlab-runs.json) · [追踪指南](guides/swanlab.md) |
+| 实验日志和核验 | [Ours 主实验核验](../experiments/trace-crg-fisher234-rank8-seed11/review.md) · [基线日志与复核](../experiments/trace-crg-seven-methods-seed11/review.md) · [当前主结果的精确分数与溯源](../experiments/trace-crg-fisher234-rank8-seed11/report/primary/main-summary.json) |
+| 查看 SwanLab | [两条 Ours 主轨迹](../experiments/trace-crg-fisher234-rank8-seed11/swanlab-runs.json) · [基线追踪](../experiments/trace-crg-seven-methods-seed11/swanlab-runs.json) · [追踪指南](guides/swanlab.md) |
 
 ## 补充实验与历史记录
 

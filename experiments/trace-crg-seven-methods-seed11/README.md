@@ -1,6 +1,6 @@
-# Paper main results on TRACE and CRG
+# Historical rank-32 comparison and verified TRACE/CRG baselines
 
-The paper's main results are the 14 stage-by-task matrices from this experiment. The methods are sequential LoRA, O-LoRA, SD-LoRA, InfLoRA, HiDe-Prompt, CODA-Prompt, and hard spectral LoopLoRA with joint Fisher. Each row evaluates the checkpoint after training one task, and each column uses a fixed task test split. The frozen Ouro row at stage zero is shared within each benchmark. [Paper main table](../../paper.md#44-论文主结果)
+This experiment archives sequential LoRA, O-LoRA, SD-LoRA, InfLoRA, HiDe-Prompt, CODA-Prompt, and the earlier rank-32 LoopLoRA with Fisher(2,4). Each row evaluates the checkpoint after training one task, and each column uses a fixed task test split. The paper combines the six verified baselines here with the fresh rank-8 Fisher(2,3,4) Ours trajectories. [Current paper results](../trace-crg-fisher234-rank8-seed11/report/primary/main-summary.md)
 
 | Result | Coverage |
 | --- | --- |

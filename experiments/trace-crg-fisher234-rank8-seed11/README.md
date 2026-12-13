@@ -1,5 +1,7 @@
 # TRACE 与 CRG 的三读出 Fisher，谱分段总秩 8
 
+这两条轨迹提供论文的 Ours 主结果。TRACE 最终 OP 为 55.68，CRG 最终宏平均 pass@1 为 26.83%。 [七方法汇总](report/primary/main-summary.md) · [TRACE 七张矩阵](report/primary/trace-matrices.md) · [CRG 七张矩阵](report/primary/crg-matrices.md)
+
 两条轨迹分别从冻结的 Ouro-1.4B 开始，使用种子 11。每个新任务在循环核的 Q/V 投影上学习总秩 8 的更新，过渡结束后四轮各使用 2 个按奇异值降序排列的分量。每次任务结束后用 128 条当前任务样本，对第 2、3、4 轮的读出等权标定联合 Fisher。探针宽度 8，摘要秩 24，历史正则强度 0.1。 [主实验方法](../../paper.md#3-方法)
 
 | Benchmark | 完整任务流 | 监督训练 | 每阶段测试 |
@@ -7,11 +9,11 @@
 | TRACE | 官方顺序 1，8 任务 | 最多 1,000 条/任务，5 遍，四轮 CE + 0.2 × 两轮 CE | 全部 8 个测试任务，共 7,794 条 |
 | CRG | Algorithmic 官方顺序，10 任务 | 1,600 条/任务，3 遍，四轮 CE | 全部 10 个测试任务，共 4,000 条 |
 
-训练与 vLLM 评测均执行四轮。训练阶段、测试划分和计分沿用主实验。两条新轨迹同时改变了总秩和 Fisher 读出。此前 TRACE 总秩 8 的两读出和三读出结果可提供同秩参考。 [主实验协议](../trace-crg-seven-methods-seed11/README.md) · [TRACE 既有同秩对照](../../docs/studies/spectral-fisher-depths/README.md)
+训练与 vLLM 评测均执行四轮。任务流、测试划分和计分与六种已核验的基线配方对齐。相对早期总秩 32 的配方，本实验同时改变了总秩和 Fisher 读出。此前 TRACE 总秩 8 的两读出和三读出结果提供历史同秩参考。 [基线归档](../trace-crg-seven-methods-seed11/README.md) · [TRACE 既有同秩对照](../../docs/studies/spectral-fisher-depths/README.md)
 
 ## 复现
 
-从仓库根目录运行。调度器使用物理 GPU 租约，在 GPU 0–3 的空闲卡上并行训练和评测。单个阶段的检查点提交后即可开始该阶段的 vLLM 评测。检查点、逐题生成和原始日志位于数据盘，已提交的阶段可续跑。准备阶段核验数据划分和两条配置。TRACE 在当前后端生成四轮冻结参考，CRG 可复用同一后端下已核验的冻结底座逐题结果。
+从仓库根目录运行。调度器使用物理 GPU 租约，在 GPU 0–3 的空闲卡上并行训练和评测。单个阶段的检查点提交后即可开始该阶段的 vLLM 评测。检查点、CRG 逐题生成和原始日志位于数据盘，已提交的阶段可续跑。准备阶段核验数据划分和两条配置。TRACE 在当前后端生成四轮冻结参考，CRG 可复用同一后端下已核验的冻结底座逐题结果。
 
 ```bash
 export PYTHONPATH="$PWD:/root/.cache/looplora/vendor:/data0/ziyi/looplora/crg-deps"

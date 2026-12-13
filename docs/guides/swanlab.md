@@ -1,6 +1,6 @@
 # 用 SwanLab 查看 TRACE 与 CRG 实验日志
 
-主实验新训的五条轨迹已同步到项目 `loora`，包括 TRACE 的两个 prompt 方法，以及 CRG 的两个 prompt 方法和普通 LoRA。每条轨迹有独立的运行链接，同一个实验输出的运行归在一组。论文分数和历史复用记录以实验归档为准。 [五条 SwanLab 运行](../../experiments/trace-crg-seven-methods-seed11/swanlab-runs.json) · [训练与评测日志](../../experiments/trace-crg-seven-methods-seed11/logs/)
+两条总秩 8、Fisher(2,3,4) 的 Ours 主实验轨迹已同步到项目 `loora`。基线归档还提供两种 prompt 方法与 CRG 普通 LoRA 的运行链接。每条轨迹有独立链接，同一个实验输出的运行归在一组。 [Ours 主实验](../../experiments/trace-crg-fisher234-rank8-seed11/swanlab-runs.json) · [基线 SwanLab 运行](../../experiments/trace-crg-seven-methods-seed11/swanlab-runs.json)
 
 ## 记录口径
 

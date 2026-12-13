@@ -2,7 +2,7 @@
 
 ## 摘要
 
-循环语言模型在不同深度反复调用同一组权重。顺序适配时，新加入的权重更新通过多轮传播改变旧任务的输出。我们提出谱分段 LoopLoRA，为每项任务学习有序的低秩奇异分解，将相邻谱分量分配给连续轮次，并在后续训练中用跨轮联合 Fisher 摘要约束对历史输出敏感的权重位移。我们在 Ouro-1.4B 上以四轮训练和推理比较七种方法，覆盖 TRACE 八项任务与 CRG Algorithmic 十项任务，在每个训练阶段评测全部任务，得到 14 张完整矩阵。LoopLoRA 在 TRACE 的最终 OP 为 56.97，InfLoRA 为 54.95。在 CRG 上，两者的最终宏平均 pass@1 分别为 35.68% 与 43.60%。相对 InfLoRA 的最终分差主要来自各任务刚学完时的分数差，后续分数变化也有贡献。
+循环语言模型在不同深度反复调用同一组权重。顺序适配时，新加入的权重更新通过多轮传播改变旧任务的输出。我们提出谱分段 LoopLoRA，为每项任务学习有序的低秩奇异分解，将相邻谱分量分配给连续轮次，并在后续训练中用跨轮联合 Fisher 摘要约束对历史输出敏感的权重位移。我们在 Ouro-1.4B 上以四轮训练和推理比较七种方法，覆盖 TRACE 八项任务与 CRG Algorithmic 十项任务，在每个训练阶段评测全部任务，得到 14 张完整矩阵。总秩 8、采用三读出联合 Fisher 的 LoopLoRA 在 TRACE 的最终 OP 为 55.68，InfLoRA 为 54.95。在 CRG 上，两者的最终宏平均 pass@1 分别为 26.83% 与 43.60%。两个任务流上的最终分差主要来自各任务刚学完时的成绩。
 
 ## 1. 引言
 
@@ -24,7 +24,7 @@ HiDe-Prompt 通过任务专属提示、任务身份推断与统计回放处理�
 
 任务 $k=1,\ldots,K$ 顺序到达，训练时已知阶段边界。第 $k$ 个阶段读取当前任务的监督数据及标定子集，可访问已归档的适配器和统计量。评测和部署使用相同的模型，对任意任务由文本提示给定指令，无需按任务 ID 路由。我们冻结 Ouro 全部底座参数，仅适配循环核 24 层的 Q/V 投影，共 48 个。记投影 $\ell$ 的输入、输出维度为 $m_\ell,n_\ell$，底座权重为 $W_{\ell,0}$，训练轮数为 $T=4$。
 
-对任务 $i$ 的投影 $\ell$，学习总秩为 $r$ 的增量，满足 $r$ 可被 $T$ 整除。令 $b=r/T$，第 $t$ 轮分配的谱分量索引为 $\mathcal I_t=\{(t-1)b+1,\ldots,tb\}$。主实验取 $r=32$，每轮分配 8 个分量。第 5 节的补充实验也报告总秩 8 的配方。
+对任务 $i$ 的投影 $\ell$，学习总秩为 $r$ 的增量，满足 $r$ 可被 $T$ 整除。令 $b=r/T$，第 $t$ 轮分配的谱分量索引为 $\mathcal I_t=\{(t-1)b+1,\ldots,tb\}$。主实验取 $r=8$，每轮分配 2 个分量。第 5 节报告早期两读出配方的深度实验。
 
 $$
 \begin{aligned}
@@ -61,11 +61,11 @@ $$
 
 ### 3.3 联合 Fisher 摘要与历史正则
 
-任务 $i$ 结束时冻结其谱段。在其校准样本的目标位置，用教师强制构造前缀，并分别从阶段 $i$ 模型的深度 $d\in\{2,4\}$ 读出分布独立抽样 token。将每个抽样 token 的对数条件概率对各轮有效权重的梯度记为 $G_{\ell,t}^{(d)}\in\mathbb R^{n_\ell\times m_\ell}$。以 $G_\ell^{(d)}=[G_{\ell,1}^{(d)},\ldots,G_{\ell,4}^{(d)}]$ 横拼梯度，并对 $t>d$ 的块补零。输出通道取迹后的输入侧 Fisher 为
+任务 $i$ 结束时冻结其谱段。在其校准样本的目标位置，用教师强制构造前缀，并分别从阶段 $i$ 模型的深度 $d\in\{2,3,4\}$ 读出分布独立抽样 token。将每个抽样 token 的对数条件概率对各轮有效权重的梯度记为 $G_{\ell,t}^{(d)}\in\mathbb R^{n_\ell\times m_\ell}$。以 $G_\ell^{(d)}=[G_{\ell,1}^{(d)},\ldots,G_{\ell,4}^{(d)}]$ 横拼梯度，并对 $t>d$ 的块补零。输出通道取迹后的输入侧 Fisher 为
 
 $$
 K_{i,\ell}
-=\tfrac12\sum_{d\in\{2,4\}}
+=\tfrac13\sum_{d\in\{2,3,4\}}
 \mathbb E_{i,d}\big[(G_\ell^{(d)})^\top G_\ell^{(d)}\big],
 $$
 
@@ -110,7 +110,7 @@ return SharedLMHead(state)
 
 ### 4.1 实验设置
 
-使用同一冻结的 Ouro-1.4B 快照，训练种子为 11。训练执行四轮，推理固定四轮并使用 vLLM 0.18.0 贪心解码。Ours 使用每任务每投影总秩 32 的硬谱分段，分段后每轮至多 8 个新增方向，以深度 2 和 4 的读出标定联合 Fisher。四种 LoRA 基线在各轮共享至多 8 个当前任务方向。各方法的峰值可训练参数与累计状态量随结果报告。 [锁定模型与配方](experiments/trace-crg-seven-methods-seed11/README.md) · [参数与存储](experiments/trace-crg-seven-methods-seed11/report/summary.md)
+使用同一冻结的 Ouro-1.4B 快照与种子 11，训练和 vLLM 0.18.0 贪心生成均执行四轮。Ours 在每个任务、每个投影上学习总秩 8 的增量，硬分段后每轮至多使用 2 个方向，联合 Fisher 按第 2、3、4 轮读出等权标定。四种 LoRA 基线在各轮复用同组秩至多 8 的方向。比较匹配秩配置的总预算，单轮有效秩随路由方式变化。 [Ours 的锁定配置](experiments/trace-crg-fisher234-rank8-seed11/README.md) · [基线配置](experiments/trace-crg-seven-methods-seed11/README.md) · [可训练参数](experiments/trace-crg-fisher234-rank8-seed11/report/primary/main-summary.md)
 
 | Benchmark | 任务流 | 每阶段监督训练 | 损失读出 | 每阶段测试 |
 | --- | --- | --- | --- | --- |
@@ -151,7 +151,7 @@ $$
 
 ### 4.4 论文主结果
 
-TRACE 和 CRG 的 14 张完整矩阵构成论文主结果，共 1,148 个阶段与任务分数。汇总表用百分制报告最终分数与即时分数，BWT 以百分点计。 [TRACE 官方顺序 1 的七张 8×8 矩阵](experiments/trace-crg-seven-methods-seed11/report/trace-matrices.md) · [CRG Algorithmic 的七张 10×10 矩阵](experiments/trace-crg-seven-methods-seed11/report/crg-matrices.md)
+TRACE 和 CRG 的 14 张完整矩阵覆盖 1,148 个阶段与任务分数。最终与即时分数为百分制，BWT 用百分点计。 [TRACE 的七张 8×8 矩阵](experiments/trace-crg-fisher234-rank8-seed11/report/primary/trace-matrices.md) · [CRG 的七张 10×10 矩阵](experiments/trace-crg-fisher234-rank8-seed11/report/primary/crg-matrices.md)
 
 | 方法 | TRACE 最终 OP | TRACE 即时 | TRACE BWT | CRG 最终 pass@1 | CRG 即时 | CRG BWT |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
@@ -161,13 +161,13 @@ TRACE 和 CRG 的 14 张完整矩阵构成论文主结果，共 1,148 个阶段�
 | InfLoRA | 54.95 | 55.86 | -1.03 | **43.60** | 43.93 | -0.36 |
 | HiDe-Prompt | 51.53 | 52.17 | -0.74 | 25.95 | 26.85 | -1.00 |
 | CODA-Prompt | 33.58 | 49.84 | -18.58 | 10.18 | 27.20 | -18.92 |
-| Ours | **56.97** | 57.58 | -0.70 | 35.68 | 38.00 | -2.58 |
+| Ours | **55.68** | 56.48 | -0.91 | 26.83 | 27.95 | -1.25 |
 
-在 TRACE 上，LoopLoRA 的最终 OP 比排名第二的 InfLoRA 高 2.02 个百分点。即时分数差贡献 1.72 个百分点，按全部任务平均的后续分数变化差贡献 0.30 个百分点。LoopLoRA 学习前的得分整体更高，FWT 为 +19.33 个百分点，InfLoRA 为 +4.17。两者的净习得分别为 30.79 和 42.34 个百分点。CRG 上，InfLoRA 的最终 pass@1 最高。LoopLoRA 排第二，落后 7.93 个百分点，其中即时分数差占 5.93 个百分点，后续分数变化差占 2.00 个百分点。LoopLoRA 与 InfLoRA 在 CRG 上的净习得分别为 36.85 和 35.98 个百分点，FWT 分别为 +1.28 和 +8.83。 [TRACE 七张阶段矩阵](experiments/trace-crg-seven-methods-seed11/report/trace-matrices.md) · [CRG 七张阶段矩阵](experiments/trace-crg-seven-methods-seed11/report/crg-matrices.md)
+在 TRACE 上，Ours 的最终 OP 比 InfLoRA 高 0.73 个百分点。即时差为 +0.62 点，后续分数变化的贡献为 +0.11 点。Ours 的 FWT 为 +16.90，净习得为 31.82，InfLoRA 的对应值为 +4.17 和 42.34。
 
-HiDe-Prompt 在 CRG 的即时均分为 26.85，BWT 为 −1.00 个百分点。顺序 LoRA 的对应值是 45.50 和 −20.81，终点 pass@1 分别为 25.95% 和 26.78%。CODA-Prompt 在两套任务流分别取得 49.84 和 27.20 的即时均分，BWT 分别为 −18.58 和 −18.92 个百分点。 [各方法的阶段分数与计分依据](experiments/trace-crg-seven-methods-seed11/report/summary.md)
+CRG 上，InfLoRA 的最终 pass@1 最高。Ours 的最终分数为 26.83%，接近顺序 LoRA 的 26.78%。相对 InfLoRA，Ours 的即时差为 -15.98 点，后续变化的贡献为 -0.80 点。Ours 与 InfLoRA 的净习得分别为 27.33 和 35.98。 [各方法完整计分](experiments/trace-crg-fisher234-rank8-seed11/report/primary/main-summary.md)
 
-五条轨迹从同一冻结底座训练，包括两个 prompt 方法在两套 benchmark 上的四条轨迹，以及 CRG 顺序 LoRA。九条轨迹采用兼容的四轮评测归档。所有可用的逐例生成均按相同测试样本和计分规则重算。历史 TRACE 轨迹的可用归档为分数和样本序列摘要。 [复用核验](experiments/trace-crg-seven-methods-seed11/report/reuse-audit.json) · [完整计分与文件摘要](experiments/trace-crg-seven-methods-seed11/report/summary.json)
+Ours 的两条轨迹从冻结底座重新训练。六个基线的十二条训练与评测轨迹沿用已核验的归档。各方法的任务列与测试样本 ID 对齐。历史 TRACE 的归档保留分数与样本序列摘要，CRG 的预测逐题复算。迁移指标使用本次 Ours 的冻结底座参考作为共同阶段零。 [主结果溯源](experiments/trace-crg-fisher234-rank8-seed11/report/primary/main-summary.json) · [六个基线的复用核验](experiments/trace-crg-seven-methods-seed11/review.md)
 
 ## 5. 补充实验
 
@@ -231,6 +231,6 @@ HiDe-Prompt 在 CRG 的即时均分为 26.85，BWT 为 −1.00 个百分点。�
 
 ## 6. 讨论与局限
 
-主结果在每套 benchmark 上使用一个任务顺序和一个训练种子。两种 prompt 移植的学习率由前两个任务的开发集分数确定。Ours 的总秩 32 谱分段配方沿用此前根据 TRACE 测试表现作出的选择。项目的早期探索也接触过部分 TRACE 官方测试数据。 [主实验的选参与来源](experiments/trace-crg-seven-methods-seed11/README.md) · [早期 TRACE 运行与归档](experiments/trace-spectral-vllm-seed11/README.md)
+主结果在每套 benchmark 上使用一个任务顺序和一个训练种子。两种 prompt 移植的学习率由前两个任务的开发集分数确定。主配方采用总秩 8 与三读出联合 Fisher。项目早期的秩与读出探索接触过部分 TRACE 官方测试数据。总秩 32、Fisher(2,4) 的结果归入历史配方。 [主实验的选参与来源](experiments/trace-crg-seven-methods-seed11/README.md) · [早期 TRACE 运行与归档](experiments/trace-spectral-vllm-seed11/README.md)
 
-主实验匹配各任务的监督训练量和解码协议。各方法的可训练参数数目、累计状态量和路由计算随机制而异。两个 prompt 基线首次处理新指令时需要额外的一次四轮查询前向，本实验共享缓存该读出。深度对比来自第 5 节的 TRACE 两顺序补充实验。其他种子、任务顺序、底座与自适应退出仍需检验。 [参数与存储](experiments/trace-crg-seven-methods-seed11/report/summary.md) · [TRACE 配对深度结果](docs/studies/spectral-looplora/README.md)
+主实验匹配各任务的监督训练量和解码协议。各方法的可训练参数数目、累计状态量和路由计算随机制而异。两个 prompt 基线首次处理新指令时需要额外的一次四轮查询前向，本实验共享缓存该读出。深度对比来自第 5 节的 TRACE 两顺序补充实验。其他种子、任务顺序、底座与自适应退出仍需检验。 [参数与存储](experiments/trace-crg-fisher234-rank8-seed11/report/primary/main-summary.md) · [TRACE 配对深度结果](docs/studies/spectral-looplora/README.md)

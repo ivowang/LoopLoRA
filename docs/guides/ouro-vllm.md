@@ -1,10 +1,10 @@
 # 用 vLLM 评测 Ouro
 
-论文主实验固定 `vllm==0.18.0` 和推理深度 4。每个评测进程使用一张 GPU，各轮有独立的 KV 缓存。同一 benchmark 的阶段评测共享模型快照、文本截断、生成上限和评分器。TRACE 配对深度补充实验分别初始化深度 2 和 4 的引擎。 [主实验复现](../../experiments/trace-crg-seven-methods-seed11/README.md#reproduction) · [TRACE 两顺序复现](../../experiments/trace-spectral-vllm-seed11/README.md)
+论文主实验固定 `vllm==0.18.0` 和推理深度 4。每个评测进程使用一张 GPU，各轮有独立的 KV 缓存。同一 benchmark 的阶段评测共享模型快照、文本截断、生成上限和评分器。TRACE 配对深度补充实验分别初始化深度 2 和 4 的引擎。 [主实验复现](../../experiments/trace-crg-fisher234-rank8-seed11/README.md#复现) · [TRACE 两顺序复现](../../experiments/trace-spectral-vllm-seed11/README.md)
 
 ## 检查点与逐轮投影
 
-- 谱分段 LoopLoRA 把该轮的谱段沿低秩维拼接，在 Q/V 中进行两次低秩乘法。主实验总秩 32，每个阶段分支在每轮最多占 8 个方向。每轮每个投影的缓冲区按任务数设置，TRACE 为 64，CRG 为 80。TRACE 总秩 8 的补充实验对应 16。
+- 谱分段 LoopLoRA 把该轮的谱段沿低秩维拼接，在 Q/V 中进行两次低秩乘法。主实验总秩 8，每个阶段分支在每轮使用 2 个分量。按任务数分配每轮投影缓冲区，TRACE 为 16，CRG 为 20。
 - 顺序 LoRA、O-LoRA、InfLoRA 与 SD-LoRA 的已归档更新在加载阶段时合入共享 Q/V。每次切换阶段，从同一原始模型权重重建 Q/V。
 - 两个 prompt 移植通过 vLLM 的输入嵌入接口在原文本前添加 32 个连续位置。HiDe-Prompt 在冻结词表头的 logits 上施加与训练相同的 FP32 低秩残差。 [Prompt 实验协议](../../experiments/trace-crg-seven-methods-seed11/README.md#prompt-methods-on-ouro)
 
