@@ -11,7 +11,7 @@
 
 ## 复现
 
-从仓库根目录运行。调度器使用物理 GPU 租约，最多占用四张空闲卡。每两个已写入的阶段可开始一组 vLLM 评测。检查点、逐题生成和原始日志位于数据盘，已提交的阶段可续跑。准备阶段核验数据划分和两条配置。TRACE 在当前后端生成四轮冻结参考，CRG 可复用同一后端下已核验的冻结底座逐题结果。
+从仓库根目录运行。调度器使用物理 GPU 租约，在 GPU 0–3 的空闲卡上并行训练和评测。单个阶段的检查点提交后即可开始该阶段的 vLLM 评测。检查点、逐题生成和原始日志位于数据盘，已提交的阶段可续跑。准备阶段核验数据划分和两条配置。TRACE 在当前后端生成四轮冻结参考，CRG 可复用同一后端下已核验的冻结底座逐题结果。
 
 ```bash
 export PYTHONPATH="$PWD:/root/.cache/looplora/vendor:/data0/ziyi/looplora/crg-deps"
@@ -20,10 +20,10 @@ python_bin=/root/miniconda3/envs/sea/bin/python
 study=experiments.trace-crg-fisher234-rank8-seed11
 output=/data0/ziyi/looplora/trace-crg-fisher234-rank8-seed11
 "$python_bin" -m "$study.runner" prepare --output "$output"
-"$python_bin" -m "$study.runner" run --output "$output"
+"$python_bin" -m "$study.stage_scheduler" --output "$output"
 ```
 
-可通过 `--gpus 0 1 2 3` 限定候选卡。用已有登录会话同步项目 `loora`。
+可通过 `--gpus` 指定候选卡，调度器最多同时使用四张卡。用已有登录会话同步项目 `loora`。
 
 ```bash
 /root/.cache/looplora/swanlab-venv/bin/python -m experiments.swanlab_tracking "$output"
