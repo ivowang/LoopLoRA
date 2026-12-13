@@ -31,11 +31,25 @@ class Method:
     spectral_routing: str = "fixed"
     response_tied: bool = False
     depth_gain: bool = False
+    reverse_spectral_bands: bool = False
+    spectral_bandwise_qr: bool = False
+
+    @property
+    def uses_spectral_fisher(self):
+        return self.regularizer in {"spectral_joint", "spectral_diagonal"}
 
 
 METHODS = {
     "looplora_spectral": Method("independent", "spectral", "spectral_joint",
                                 recipe="descending singular bands and joint historical Fisher"),
+    "looplora_spectral_diagonal": Method("independent", "spectral", "spectral_diagonal",
+                                         recipe="descending singular bands and block-diagonal historical Fisher"),
+    "looplora_spectral_reverse": Method("independent", "spectral", "spectral_joint",
+                                        reverse_spectral_bands=True,
+                                        recipe="reverse assignment of descending bands and joint historical Fisher"),
+    "looplora_spectral_bandwise": Method("independent", "spectral", "spectral_joint",
+                                         spectral_bandwise_qr=True,
+                                         recipe="bandwise orthogonalization and joint historical Fisher"),
     "looplora_spectral_gain": Method("independent", "spectral", "spectral_joint", spectral_routing="gain",
                                      recipe="learned scalar depth profile and joint historical Fisher"),
     "looplora_spectral_learned": Method("independent", "spectral", "spectral_joint", spectral_routing="learned",
@@ -151,7 +165,9 @@ def make_adapter(original, method, basis, current_step, slices=()):
         return InfLoRALinear(original)
     if method.adapter == "inflora_residual":
         return ResidualInfLoRALinear(original, basis.train_depth, current_step)
-    projections = {"spectral": partial(SpectralAdapter, routing=method.spectral_routing),
+    projections = {"spectral": partial(SpectralAdapter, routing=method.spectral_routing,
+                                       reverse_bands=method.reverse_spectral_bands,
+                                       bandwise_qr=method.spectral_bandwise_qr),
                    "loop_response": partial(ResponseAdapter, tied=method.response_tied),
                    "incremental_lora": partial(IncrementalLoRAAdapter, learn_gain=method.depth_gain),
                    "lora": LoRAAdapter, "o_lora": OLoRAAdapter,
@@ -186,7 +202,7 @@ class AdapterBank:
         return [part for layer in self.layers.values() for part in layer.parts.values()]
 
     def requires_calibration(self):
-        return self.method.regularizer == "spectral_joint"
+        return self.method.uses_spectral_fisher
 
     def start_task(self, rank, *, covariances=None, directions=None):
         adapter = self.method.adapter
@@ -230,7 +246,7 @@ class AdapterBank:
 
     def penalty(self):
         if self.requires_calibration():
-            return penalty(self.parts())
+            return penalty(self.parts(), diagonal=self.method.regularizer == "spectral_diagonal")
         if self.method.regularizer == "input_l1":
             return torch.stack([part.orthogonality_penalty() for part in self.parts()]).sum()
         return next(self.backend.model.parameters()).new_zeros((), dtype=torch.float32)
@@ -440,7 +456,7 @@ def train_stage(bank, examples, *, device, depth, seed, micro_batch, effective_b
     tokens, processed_tokens, updates, clipped = 0, 0, 0, 0
     epoch_metrics = []
     start = time.monotonic()
-    history_scale = stage - 1 if bank.method.regularizer == "spectral_joint" else 1
+    history_scale = stage - 1 if bank.requires_calibration() else 1
     for epoch in range(1, epochs + 1):
         prior_loss, prior_auxiliary, prior_tokens = sum_loss, sum_auxiliary, tokens
         for group in batch_groups(examples, effective_batch, rng):

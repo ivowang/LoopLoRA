@@ -2,7 +2,7 @@
 
 ## 摘要
 
-循环语言模型在不同深度反复调用同一组权重。顺序适配时，新加入的权重更新通过多轮传播改变旧任务的输出。我们提出谱分段 LoopLoRA，为每项任务学习有序的低秩奇异分解，将相邻谱分量分配给连续轮次，并在后续训练中用跨轮联合 Fisher 摘要约束对历史输出敏感的权重位移。我们在 Ouro-1.4B 上以四轮训练和推理比较两种秩预算的 LoopLoRA 与六个基线。TRACE 的八项任务和 CRG Algorithmic 的十项任务均在每个训练阶段全部评测，共得到 16 张完整矩阵。使用第 2、3、4 轮读出的联合 Fisher，总秩 8 与 32 的 LoopLoRA 在 TRACE 上分别获得 55.68 与 57.10 的最终 OP，InfLoRA 为 54.95。在 CRG 上，三者的最终宏平均 pass@1 分别为 26.83%、32.00% 与 43.60%。扩秩提高了两套任务流的即时成绩，对后续保持的影响随任务流而异。
+循环语言模型在不同深度反复调用同一组权重。顺序适配时，新加入的权重更新通过多轮传播改变旧任务的输出。我们提出谱分段 LoopLoRA，为每项任务学习有序的低秩奇异分解，将相邻谱分量分配给连续轮次，并在后续训练中用跨轮联合 Fisher 摘要约束对历史输出敏感的权重位移。我们在 Ouro-1.4B 上以四轮训练和推理比较两种秩预算的 LoopLoRA 与六个基线。TRACE 的八项任务和 CRG Algorithmic 的十项任务均在每个训练阶段全部评测，共得到 16 张完整矩阵。使用第 2、3、4 轮读出的联合 Fisher，总秩 8 与 32 的 LoopLoRA 在 TRACE 上分别获得 55.68 与 57.10 的最终 OP，InfLoRA 为 54.95。在 CRG 上，三者的最终宏平均 pass@1 分别为 26.83%、32.00% 与 43.60%。扩秩提高了两套任务流的即时成绩。总秩 8 的消融显示，历史正则在两套任务流上均改善了任务保持，谱段分配方式的效果随任务流而异。
 
 ## 1. 引言
 
@@ -170,6 +170,26 @@ CRG 上，扩秩使即时成绩提高 10.40 点，学习后的分数变化抵消
 
 Ours 的四条轨迹从冻结底座重新训练。六个基线的十二条训练与评测轨迹沿用已核验的归档。各方法的任务列与测试样本 ID 对齐。TRACE 归档保留分数与样本序列摘要。CRG 的预测逐题复算。迁移指标使用同一个冻结底座参考作为共同阶段零。 [主结果溯源](experiments/trace-crg-fisher234-seed11/report/main-summary.json) · [两种秩的核验](experiments/trace-crg-fisher234-seed11/review.md) · [六个基线的复用核验](experiments/trace-crg-seven-methods-seed11/review.md)
 
+### 4.5 总秩 8 的机制消融
+
+以总秩 8、降序硬谱分段及联合 Fisher(2,3,4) 为参照，在 TRACE 和 CRG 上分别比较六项干预。各组沿用相同任务顺序、种子、监督预算与四轮评测。11 条轨迹重新训练。TRACE 的 Fisher(2,4) 使用同秩的八个历史检查点，在当前 vLLM 上重评全部测试任务。 [消融定义](docs/studies/fisher234-rank8-ablation/README.md) · [TRACE 六张矩阵](experiments/trace-crg-fisher234-rank8-ablation-seed11/report/trace-matrices.md) · [CRG 六张矩阵](experiments/trace-crg-fisher234-rank8-ablation-seed11/report/crg-matrices.md)
+
+| 对照 | TRACE 最终 OP | TRACE 即时 | TRACE BWT | CRG 最终 pass@1 | CRG 即时 | CRG BWT |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Ours，秩 8 | 55.68 | 56.48 | -0.91 | 26.83 | 27.95 | -1.25 |
+| 去掉 Fisher 正则 | 43.59 | 55.88 | -14.05 | 23.65 | 39.95 | -18.11 |
+| 逐轮 Fisher | 55.83 | 56.02 | -0.22 | 29.25 | 33.43 | -4.64 |
+| 四轮共享谱增量 | 55.29 | 54.64 | +0.75 | 33.23 | 36.08 | -3.17 |
+| 反序分配谱段 | 55.01 | 55.88 | -0.99 | 33.63 | 36.88 | -3.61 |
+| 逐段正交 | 55.29 | 56.04 | -0.85 | 32.63 | 34.98 | -2.61 |
+| Fisher(2,4) | 56.52 | 55.87 | +0.73 | 30.73 | 34.40 | -4.08 |
+
+去掉 Fisher 后，TRACE 的 BWT 下降 13.14 点，最终下降 12.09 点。CRG 的即时成绩提高 12.00 点，BWT 下降 16.86 点，最终下降 3.18 点。历史正则的保持收益在两套任务流上都能观察到，CRG 上同时出现即时学习的代价。
+
+逐轮 Fisher 在 TRACE 上提高最终分数 0.14 点，在 CRG 上提高 2.43 点。其 BWT 在两套任务流上分别变化 +0.68 和 −3.39 点。读出改为 Fisher(2,4) 时，最终分数分别提高 0.83 和 3.90 点。TRACE 的 0.83 点增益中，0.77 点来自 NumGLUE-cm 的 81 道题多答对 5 道。两读出对照同时改变读出集合与每路权重，标定样本和摘要秩保持对齐。 [历史二次式、标定和生成统计](experiments/trace-crg-fisher234-rank8-ablation-seed11/report/summary.md)
+
+谱段反序在 TRACE 上降低最终 OP 0.67 点，在 CRG 上提高 6.80 点。逐段正交分别带来 −0.39 和 +5.80 点。四轮共享分别带来 −0.39 和 +6.40 点。共享组匹配总秩与参数预算，单轮名义秩从 2 增至 8，并采用四分之一的每轮注入比例。CRG 上最终分数高于 Rank 8 主方法的五组对照，都在 `rotate_matrix` 上提高了 50.25 至 55.75 个百分点。这一任务给各组的宏平均贡献了 5.03 至 5.58 点。 [实验设置及核验](experiments/trace-crg-fisher234-rank8-ablation-seed11/review.md)
+
 ## 5. 补充实验
 
 ### 5.1 TRACE 两顺序配对深度设置
@@ -232,6 +252,8 @@ Ours 的四条轨迹从冻结底座重新训练。六个基线的十二条训练
 
 ## 6. 讨论与局限
 
-主结果在每套 benchmark 上使用一个任务顺序和一个训练种子。两种 prompt 移植的学习率由前两个任务的开发集分数确定。Ours 的两种秩预算均采用三读出联合 Fisher。项目早期的秩与读出探索接触过部分 TRACE 官方测试数据。总秩 32、Fisher(2,4) 的结果归入历史配方。 [主实验的选参与来源](experiments/trace-crg-seven-methods-seed11/README.md) · [早期 TRACE 运行与归档](experiments/trace-spectral-vllm-seed11/README.md)
+两套 benchmark 的主结果和消融各使用一个任务顺序和一个训练种子。两种 prompt 移植的学习率由前两个任务的开发集分数确定。Ours 的两种主实验秩预算均采用三读出联合 Fisher。项目早期的秩与读出探索接触过部分 TRACE 官方测试数据。总秩 32、Fisher(2,4) 的结果归入历史配方。 [主实验的选参与来源](experiments/trace-crg-seven-methods-seed11/README.md) · [早期 TRACE 运行与归档](experiments/trace-spectral-vllm-seed11/README.md)
+
+对首阶段适配因子逐张量一致的检查点，独立四轮评测的单任务分差在 TRACE 和 CRG 上分别最高为 0.40 和 0.50 点。较小的宏平均差值应结合这些评测波动与单次任务顺序理解。 [消融核验](experiments/trace-crg-fisher234-rank8-ablation-seed11/review.md)
 
 主实验匹配各任务的监督训练量和解码协议。各方法的可训练参数数目、累计状态量和路由计算随机制而异。两个 prompt 基线首次处理新指令时需要额外的一次四轮查询前向，本实验共享缓存该读出。深度对比来自第 5 节的 TRACE 两顺序补充实验。其他种子、任务顺序、底座与自适应退出仍需检验。 [可训练参数](experiments/trace-crg-fisher234-seed11/report/main-summary.md) · [TRACE 配对深度结果](docs/studies/spectral-looplora/README.md)

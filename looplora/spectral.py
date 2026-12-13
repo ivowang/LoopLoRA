@@ -10,8 +10,13 @@ from .inflora import Subspace
 
 def _signed_qr(matrix: Tensor) -> Tensor:
     q, r = torch.linalg.qr(matrix, mode="reduced")
-    signs = torch.where(r.diagonal() < 0, -1., 1.)
-    return q * signs
+    signs = torch.where(r.diagonal(dim1=-2, dim2=-1) < 0, -1., 1.)
+    return q * signs.unsqueeze(-2)
+
+
+def _bandwise_qr(matrix: Tensor, bands: int) -> Tensor:
+    grouped = matrix.T.reshape(bands, -1, matrix.shape[0]).transpose(-1, -2)
+    return _signed_qr(grouped).transpose(-1, -2).reshape_as(matrix.T).T
 
 
 def _nonnegative_isotonic(values: Tensor, *, descending: bool) -> Tensor:
@@ -61,7 +66,8 @@ class SpectralAdapter(nn.Module):
     """Use a shared low-rank basis with a fixed or trainable depth profile."""
 
     def __init__(self, in_features: int, out_features: int, basis: Basis, *,
-                 device, order: str | None = None, routing: str = "fixed"):
+                 device, order: str | None = None, routing: str = "fixed",
+                 reverse_bands: bool = False, bandwise_qr: bool = False):
         super().__init__()
         if basis.kind != "independent" or basis.continuation != "zero":
             raise ValueError("Spectral routing requires an independent basis with zero continuation.")
@@ -73,12 +79,16 @@ class SpectralAdapter(nn.Module):
             raise ValueError(f"Unknown spectral order: {order}")
         if routing != "fixed" and order != "free":
             raise ValueError("Trainable depth profiles use unsorted spectral directions.")
+        if (reverse_bands or bandwise_qr) and (routing != "fixed" or order != "descending"):
+            raise ValueError("Band ablations require fixed routing in descending spectral coordinates.")
         self.in_features = in_features
         self.out_features = out_features
         self.basis = basis
         self.train_depth = basis.train_depth
         self.order = order
         self.routing = routing
+        self.reverse_bands = reverse_bands
+        self.bandwise_qr = bandwise_qr
         self.branches = nn.ModuleList()
         self.history = []
         self.subspace = None
@@ -168,8 +178,12 @@ class SpectralAdapter(nn.Module):
         if self.routing == "fixed" and self.order == "free":
             return
         with torch.autocast(device_type=self._anchor.device.type, enabled=False):
-            branch.a.copy_(_signed_qr(branch.a.T.float()).T)
-            branch.b.copy_(_signed_qr(branch.b.float()))
+            if self.bandwise_qr and branch.gamma == 1.:
+                branch.a.copy_(_bandwise_qr(branch.a.T.float(), self.train_depth).T)
+                branch.b.copy_(_bandwise_qr(branch.b.float(), self.train_depth))
+            else:
+                branch.a.copy_(_signed_qr(branch.a.T.float()).T)
+                branch.b.copy_(_signed_qr(branch.b.float()))
             if self.routing == "fixed":
                 branch.sigma.copy_(_nonnegative_isotonic(branch.sigma,
                                                          descending=self.order == "descending"))
@@ -205,6 +219,8 @@ class SpectralAdapter(nn.Module):
                 amplitudes = branch.sigma * (0.5 * log_share[step - 1]).exp()
             return branch.input_factor(), branch.b * amplitudes
         size = branch.rank_budget // self.train_depth
+        if self.reverse_bands:
+            step = self.train_depth + 1 - step
         band = slice((step - 1) * size, step * size)
         if branch.gamma == 1.:
             return branch.input_factor(band), branch.b[:, band] * branch.sigma[band]
@@ -316,6 +332,10 @@ class SpectralAdapter(nn.Module):
         }
         if self.routing != "fixed":
             payload["routing"] = self.routing
+        if self.reverse_bands:
+            payload["reverse_bands"] = True
+        if self.bandwise_qr:
+            payload["bandwise_qr"] = True
         if self.subspace is not None:
             payload["subspace"] = self.subspace.export()
         return payload
@@ -323,7 +343,9 @@ class SpectralAdapter(nn.Module):
     @torch.no_grad()
     def restore(self, payload: dict) -> None:
         if (payload["order"] != self.order or payload["depth"] != self.train_depth
-                or payload.get("routing", "fixed") != self.routing):
+                or payload.get("routing", "fixed") != self.routing
+                or payload.get("reverse_bands", False) != self.reverse_bands
+                or payload.get("bandwise_qr", False) != self.bandwise_qr):
             raise ValueError("Checkpoint uses different spectral routing.")
         active = payload["active"]
         branches = nn.ModuleList()
