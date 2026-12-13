@@ -652,7 +652,7 @@ def percent(value, *, signed=False):
     return f"{rounded:+.2f}" if signed else f"{rounded:.2f}"
 
 
-def render_matrices(name, benchmark):
+def render_matrices(name, benchmark, *, labels=LABELS):
     order, frozen, runs = benchmark["order"], benchmark["frozen_reference"]["scores"], benchmark["methods"]
     title = "TRACE official order 1" if name == "trace" else "CRG Algorithmic"
     score = "normalized TRACE task scores" if name == "trace" else "exact pass@1"
@@ -660,7 +660,7 @@ def render_matrices(name, benchmark):
     lines = [f"# {title} stage-by-task scores", "",
              f"Ouro-1.4B at inference depth 4, seed 11. Cells show {score} as percentages.", "",
              f"The shared frozen Ouro scores at stage 0 are {reference}.", ""]
-    for method, label in LABELS.items():
+    for method, label in labels.items():
         matrix = runs[method]["matrix"]
         rows = [[f"{stage} · {task}", *(percent(matrix[str(stage)][target]["score"]) for target in order)]
                 for stage, task in enumerate(order, 1)]
