@@ -137,10 +137,10 @@ class Config:
             raise ValueError("Incremental LoRA evaluates within its trained loop depths.")
         spectral = method.adapter == "spectral"
         profile = method.spectral_routing != "fixed"
-        if method.regularizer == "spectral_joint":
+        if method.uses_spectral_fisher:
             validate_readout_depths(self.spectral_fisher_depths, self.train_depth)
         elif self.spectral_fisher_depths not in (DEFAULT_READOUT_DEPTHS, list(DEFAULT_READOUT_DEPTHS)):
-            raise ValueError("Fisher readout depths only apply to spectral methods with joint Fisher.")
+            raise ValueError("Fisher readout depths only apply to spectral methods with Fisher calibration.")
         if not 0 <= self.spectral_gamma <= 1 or (self.spectral_gamma != 1. and (not spectral or profile)):
             raise ValueError("Spectral gamma must lie in [0, 1] and is only configurable for fixed spectral routing.")
         trainable_route = method.spectral_routing in {"gain", "learned"}
