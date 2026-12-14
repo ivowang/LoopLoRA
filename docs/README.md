@@ -25,6 +25,8 @@
 
 Ouro 运行八条主轨迹和三条消融轨迹，Inkling 运行八条主轨迹。两套比较都从各自冻结底座重新训练，以原生最后一轮为唯一任务监督。 [统一监督的实验配方](../experiments/trace-native-ce-seed11/README.md) · [两套真权重预检](../experiments/trace-native-ce-seed11/README.md#真权重预检) · [SwanLab 新轨迹](../experiments/trace-native-ce-seed11/swanlab-runs.json)
 
+Ouro 的秩 8 Ours 已核验完整 8×8 矩阵，最终 OP 为 56.73。 [Ouro TRACE 秩 8 Ours](../experiments/trace-native-ce-seed11/report/ouro-trace/ours-rank8.md)
+
 ## Inkling 2 Mini Base 的 CRG 比较
 
 原生三轮配方已通过真权重预检，完整比较涵盖两档 Ours 和六条基线。 [论文实验设置](../paper.md#46-inkling-2-mini-base-跨底座比较) · [真权重预检](../experiments/inkling-mini-trace-crg-seed11/report/preflight-receipt.json) · [SwanLab 轨迹索引](../experiments/inkling-mini-trace-crg-seed11/swanlab-runs.json)

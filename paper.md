@@ -108,6 +108,10 @@ $$
 
 CRG 的两档 Ours 和六条基线已完成四轮 Ouro 比较。TRACE 采用相同的末轮任务监督，八条正式轨迹从冻结 Ouro 重跑。 [CRG 主结果和资源统计](experiments/trace-crg-shared-fisher-seed11/report/main-summary.md#crg-algorithmic) · [TRACE 末轮监督的复现设置](experiments/trace-native-ce-seed11/README.md)
 
+#### TRACE 官方顺序 1
+
+末轮监督重跑中的秩 8 Ours 已完成全量训练与评测，最终 OP 为 56.73，BWT 为 +0.29 个百分点。 [完整阶段矩阵](experiments/trace-native-ce-seed11/report/ouro-trace/ours-rank8.md)
+
 #### CRG Algorithmic
 
 | 方法 | 最终 pass@1 | 即时 | 净习得 | BWT | FWT |
