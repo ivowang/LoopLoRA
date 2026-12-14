@@ -49,7 +49,10 @@ def projection_state(weight, state, method, basis, depth):
             factors = tuple((layer.history_input, output) for output in layer.history_output)
     else:
         part = layer.parts["all"]
-        part.restore(state["all"])
+        if method.uses_shared_fisher:
+            part.restore(state["all"], load_history=False)
+        else:
+            part.restore(state["all"])
         layer.set_folded(True)
         shared = weight if layer._merged_base is None else layer._merged_base
         factors = (part._folded or ()) if method.basis == "independent" else ()

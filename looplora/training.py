@@ -13,7 +13,7 @@ from looplora.adapters import AdaptedLinear, Basis
 from looplora.inflora import activation_covariances, input_basis, update_subspace
 from looplora.inflora_layer import InfLoRALinear
 from looplora.inflora_residual import ResidualInfLoRALinear, residual_directions
-from looplora.lora import IncrementalLoRAAdapter, LoRAAdapter
+from looplora.lora import IncrementalLoRAAdapter, LoRAAdapter, SharedFisherLoRAAdapter
 from looplora.loop_response import ResponseAdapter, ResponseHistory
 from looplora.o_lora import OLoRAAdapter
 from looplora.sd_lora import SDLoRAAdapter
@@ -37,6 +37,10 @@ class Method:
     @property
     def uses_spectral_fisher(self):
         return self.regularizer in {"spectral_joint", "spectral_diagonal"}
+
+    @property
+    def uses_shared_fisher(self):
+        return self.regularizer == "shared_fisher"
 
 
 METHODS = {
@@ -63,6 +67,8 @@ METHODS = {
     "spectral_inflora_learned": Method("independent", "spectral", uses_inflora=True, spectral_routing="learned",
                                        recipe="learned per-component depth profiles in the fixed InfLoRA input subspace"),
     "lora": Method("static", "lora", recipe="fixed-rank sequential LoRA with alpha=rank and dropout=0"),
+    "shared_fisher_lora": Method("static", "shared_fisher_lora", "shared_fisher",
+                                 recipe="shared task increments with multi-readout Fisher"),
     "depth_gain_lora": Method("independent", "incremental_lora", depth_gain=True,
                               recipe="frozen prior LoRAs with learned task-level loop gains"),
     "shared_incremental_lora": Method("independent", "incremental_lora",
@@ -170,6 +176,7 @@ def make_adapter(original, method, basis, current_step, slices=()):
                                        bandwise_qr=method.spectral_bandwise_qr),
                    "loop_response": partial(ResponseAdapter, tied=method.response_tied),
                    "incremental_lora": partial(IncrementalLoRAAdapter, learn_gain=method.depth_gain),
+                   "shared_fisher_lora": SharedFisherLoRAAdapter,
                    "lora": LoRAAdapter, "o_lora": OLoRAAdapter,
                    "sd_lora": SDLoRAAdapter, "frozen": SDLoRAAdapter}
     return AdaptedLinear(original, basis, current_step, slices, part_type=projections[method.adapter])
@@ -202,7 +209,7 @@ class AdapterBank:
         return [part for layer in self.layers.values() for part in layer.parts.values()]
 
     def requires_calibration(self):
-        return self.method.uses_spectral_fisher
+        return self.method.uses_spectral_fisher or self.method.uses_shared_fisher
 
     def start_task(self, rank, *, covariances=None, directions=None):
         adapter = self.method.adapter
@@ -245,7 +252,9 @@ class AdapterBank:
             layer.finish_task(**options)
 
     def penalty(self):
-        if self.requires_calibration():
+        if self.method.uses_shared_fisher:
+            return torch.stack([part.history_penalty() for part in self.parts()]).sum()
+        if self.method.uses_spectral_fisher:
             return penalty(self.parts(), diagonal=self.method.regularizer == "spectral_diagonal")
         if self.method.regularizer == "input_l1":
             return torch.stack([part.orthogonality_penalty() for part in self.parts()]).sum()

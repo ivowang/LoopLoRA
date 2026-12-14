@@ -4,7 +4,7 @@ import torch
 from torch.nn import functional as F
 
 from looplora.inflora import Subspace
-from looplora.spectral_fisher import _score_gradients
+from looplora.fisher import score_gradients
 
 
 def paired_probe_rows(gradient):
@@ -48,7 +48,7 @@ def shared_readout_covariances(bank, examples, *, device, micro_batch, width, se
                     weights = layer.base.weight.new_zeros((depth, width, layer.base.in_features),
                                                           dtype=torch.float32, requires_grad=True)
                     probes[name] = signs, weights
-                grads, count = _score_gradients(bank, batch, [probes[name][1] for name in layers],
+                grads, count = score_gradients(bank, batch, [probes[name][1] for name in layers],
                                                 device=device, depth=depth, generator=generator)
                 if not count:
                     continue

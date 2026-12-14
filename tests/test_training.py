@@ -11,7 +11,7 @@ def test_registered_methods_cover_trace_comparisons_and_loop_schedules():
         "looplora_spectral", "looplora_spectral_gain", "looplora_spectral_learned",
         "looplora_spectral_diagonal", "looplora_spectral_reverse", "looplora_spectral_bandwise",
         "spectral_inflora", "lora", "sd_lora", "o_lora", "inflora", "frozen",
-        "depth_gain_lora", "shared_incremental_lora",
+        "depth_gain_lora", "shared_incremental_lora", "shared_fisher_lora",
         "spectral_inflora_shared", "spectral_inflora_gain", "spectral_inflora_learned", "inflora_residual",
         "loop_response", "loop_response_diagonal", "loop_response_tied", "loop_response_tied_diagonal",
     }

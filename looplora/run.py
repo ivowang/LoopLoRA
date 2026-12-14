@@ -18,6 +18,8 @@ from looplora.crg_scoring import CRG_TASKS, score_crg_example
 from looplora.inflora import energy_threshold
 from looplora.metrics import summarize_run
 from looplora.scoring import score_task
+from looplora.shared_fisher import (DEFAULT_SHARED_FISHER_RANK, DEFAULT_SHARED_READOUTS, calibrate_shared,
+                                   validate_shared_readouts)
 from looplora.spectral_fisher import DEFAULT_READOUT_DEPTHS, calibrate_spectral, validate_readout_depths
 from looplora.training import AdapterBank, METHODS, encode_pair, prompt_ids, train_stage
 
@@ -102,11 +104,13 @@ class Config:
     response_coefficient_lr: float = .005
     response_sketch_width: int = 16
     depth_gain_lr: float = 0.
+    shared_fisher_readouts: tuple[int, ...] = DEFAULT_SHARED_READOUTS
+    shared_fisher_rank: int = DEFAULT_SHARED_FISHER_RANK
 
     def validate(self):
         if self.method not in METHODS:
             raise ValueError(f"Unknown method: {self.method}")
-        if self.method in {"lora", "o_lora", "inflora", "inflora_residual",
+        if self.method in {"lora", "o_lora", "inflora", "inflora_residual", "shared_fisher_lora",
                            "depth_gain_lora", "shared_incremental_lora"} and self.rank < 1:
             raise ValueError("Adapter rank must be positive.")
         if self.method == "o_lora" and (not math.isfinite(self.strength) or self.strength < 0):
@@ -141,6 +145,15 @@ class Config:
             validate_readout_depths(self.spectral_fisher_depths, self.train_depth)
         elif self.spectral_fisher_depths not in (DEFAULT_READOUT_DEPTHS, list(DEFAULT_READOUT_DEPTHS)):
             raise ValueError("Fisher readout depths only apply to spectral methods with Fisher calibration.")
+        if method.uses_shared_fisher:
+            validate_shared_readouts(self.shared_fisher_readouts, self.train_depth)
+            if (not math.isfinite(self.strength) or self.strength < 0
+                    or type(self.shared_fisher_rank) is not int or self.shared_fisher_rank < 1
+                    or type(self.probe_width) is not int or self.probe_width < 1):
+                raise ValueError("Shared Fisher requires a nonnegative strength and positive integer widths.")
+        elif (self.shared_fisher_readouts not in (DEFAULT_SHARED_READOUTS, list(DEFAULT_SHARED_READOUTS))
+              or self.shared_fisher_rank != DEFAULT_SHARED_FISHER_RANK):
+            raise ValueError("Shared Fisher settings require shared_fisher_lora.")
         if not 0 <= self.spectral_gamma <= 1 or (self.spectral_gamma != 1. and (not spectral or profile)):
             raise ValueError("Spectral gamma must lie in [0, 1] and is only configurable for fixed spectral routing.")
         trainable_route = method.spectral_routing in {"gain", "learned"}
@@ -206,12 +219,16 @@ class Config:
 
 def configuration_recipe(config):
     payload = asdict(config)
+    if METHODS[config.method].uses_shared_fisher:
+        payload = {key: value for key, value in payload.items() if not key.startswith("spectral_")}
+    else:
+        del payload["shared_fisher_readouts"], payload["shared_fisher_rank"]
     if tuple(config.spectral_fisher_depths) == DEFAULT_READOUT_DEPTHS:
-        del payload["spectral_fisher_depths"]
+        payload.pop("spectral_fisher_depths", None)
     if config.spectral_gamma == 1.:
-        del payload["spectral_gamma"]
+        payload.pop("spectral_gamma", None)
     if config.spectral_route_lr == 0.:
-        del payload["spectral_route_lr"]
+        payload.pop("spectral_route_lr", None)
     if not config.depth_gain_lr:
         del payload["depth_gain_lr"]
     if config.method != "inflora_residual":
@@ -234,7 +251,7 @@ def configuration_settings(config):
     for key in ("stage_limit", "auxiliary_depth_weight", "spectral_sigma_lr_scale", "spectral_warmup",
                 "spectral_ramp", "spectral_history_rank", "eval_all_stages", "exclude_test_prompt_duplicates",
                 "microbatch_tokens", "initial_stage_checkpoint", "sd_amplitude_lr", "deferred_evaluation"):
-        if payload[key] == Config.__dataclass_fields__[key].default:
+        if key in payload and payload[key] == Config.__dataclass_fields__[key].default:
             del payload[key]
     return payload
 
@@ -693,14 +710,20 @@ def run_locked(config: Config, rundir: Path):
                     part.history.append(sketch)
                 details["response_initialization"] = initialization
                 details["response_calibration"] = calibration_stats
-            elif bank.requires_calibration():
+            elif bank.requires_calibration() and (config.strength or method.uses_spectral_fisher):
                 verify_split_hash(path, data, task, "calibration")
                 calibration = encode_split(backend, path, task, "calibration", config.calibration_cap,
                                            config.max_length)
-                details["calibration"] = calibrate_spectral(
+                if method.uses_shared_fisher:
+                    calibrate = calibrate_shared
+                    sketch_rank, readouts = config.shared_fisher_rank, config.shared_fisher_readouts
+                else:
+                    calibrate = calibrate_spectral
+                    sketch_rank, readouts = config.spectral_history_rank, config.spectral_fisher_depths
+                details["calibration"] = calibrate(
                     bank, calibration, device=config.device, depth=config.train_depth, seed=seed + 7,
                     micro_batch=config.calibration_batch, width=config.probe_width,
-                    sketch_rank=config.spectral_history_rank, readout_depths=config.spectral_fisher_depths)
+                    sketch_rank=sketch_rank, readout_depths=readouts)
             steps[str(i)] = details
             if torch.device(config.device).type == "cuda":
                 details["peak_bytes"] = torch.cuda.max_memory_allocated()

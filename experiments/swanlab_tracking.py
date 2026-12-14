@@ -26,7 +26,8 @@ CONFIG_FIELDS = ("model", "method", "order", "seed", "rank", "train_depth", "dep
                  "learning_rate", "depth_gain_lr", "sd_amplitude_lr", "train_cap", "max_length",
                  "effective_batch", "microbatch_tokens",
                  "auxiliary_depth_weight", "strength", "spectral_gamma", "spectral_fisher_depths",
-                 "spectral_history_rank", "probe_width", "calibration_cap", "continuation",
+                 "spectral_history_rank", "shared_fisher_readouts", "shared_fisher_rank",
+                 "probe_width", "calibration_cap", "continuation",
                  "eval_backend", "eval_split", "eval_cap", "primary_depths", "panel_cap",
                  "length", "components", "orthogonality", "head_rank", "head_learning_rate",
                  "momentum", "contrastive_weight", "tap_token_cap")
@@ -82,6 +83,9 @@ def stage_points(steps):
         for depth, tokens in fisher.get("tokens_by_depth", {}).items():
             if str(depth).isdecimal() and type(tokens) is int:
                 values[f"fisher/calibration_tokens_depth_{depth}"] = tokens
+        for depth, passes in fisher.get("readout_passes", {}).items():
+            if str(depth).isdecimal() and type(passes) is int:
+                values[f"fisher/calibration_passes_depth_{depth}"] = passes
         values.update(scalars("inflora", row.get("inflora", {}),
                               ("min_rank", "max_rank", "threshold", "initialize_tokens", "memory_tokens",
                                "initialize_seconds", "memory_seconds", "min_available_rank", "max_available_rank")))

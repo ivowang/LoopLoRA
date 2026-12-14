@@ -33,12 +33,15 @@ class LoRAAdapter(nn.Module):
         if rank < 1 or (self.branches and rank != self.branches[0].a.shape[0]):
             raise ValueError("Plain LoRA requires a positive rank fixed across tasks.")
         if not self.branches:
-            a = self._anchor.new_empty((rank, self.in_features))
-            b = self._anchor.new_zeros((self.out_features, rank))
-            nn.init.kaiming_uniform_(a, a=math.sqrt(5))
-            self.branches.append(_LoRAFactors(a, b))
+            self.branches.append(self._new_branch(rank))
         self.branches.requires_grad_(True)
         self._folded = None
+
+    def _new_branch(self, rank: int) -> _LoRAFactors:
+        a = self._anchor.new_empty((rank, self.in_features))
+        b = self._anchor.new_zeros((self.out_features, rank))
+        nn.init.kaiming_uniform_(a, a=math.sqrt(5))
+        return _LoRAFactors(a, b)
 
     def finish_task(self) -> None:
         self.branches.requires_grad_(False)
@@ -48,10 +51,14 @@ class LoRAAdapter(nn.Module):
     def dense_update(self) -> Tensor:
         if not self.branches:
             return self._anchor.new_zeros((self.out_features, self.in_features))
-        branch, = self.branches
         # Alpha equals the rank, giving unit scaling in both inference paths.
         with torch.autocast(device_type=self._anchor.device.type, enabled=False):
-            return branch.b @ branch.a
+            a, b = self._factors()
+            return b @ a
+
+    def _factors(self) -> tuple[Tensor, Tensor]:
+        branch, = self.branches
+        return branch.a, branch.b
 
     @torch.no_grad()
     def set_folded(self, enabled: bool) -> None:
@@ -64,8 +71,8 @@ class LoRAAdapter(nn.Module):
             return F.linear(x, self._folded.to(x.dtype))
         if not self.branches:
             return x.new_zeros((*x.shape[:-1], self.out_features))
-        branch, = self.branches
-        return F.linear(F.linear(x, branch.a.to(x.dtype)), branch.b.to(x.dtype))
+        a, b = self._factors()
+        return F.linear(F.linear(x, a.to(x.dtype)), b.to(x.dtype))
 
     def export(self) -> dict:
         return {"branches": [{name: parameter.detach().cpu().clone()
@@ -79,14 +86,92 @@ class LoRAAdapter(nn.Module):
             raise ValueError("Plain LoRA can only restore one factor pair per projection.")
         branches = nn.ModuleList()
         if records:
-            a, b = records[0]["a"], records[0]["b"]
-            if (a.ndim != 2 or a.shape[0] < 1 or a.shape[1] != self.in_features
-                    or b.shape != (self.out_features, a.shape[0])):
-                raise ValueError("Plain LoRA checkpoint has incompatible factor shapes.")
-            branch = _LoRAFactors(a.to(self._anchor).clone(), b.to(self._anchor).clone())
-            branches.append(branch.requires_grad_(False))
+            branches.append(self._read_branch(records[0]))
         self.branches = branches
         self._folded = None
+
+    def _read_branch(self, record) -> _LoRAFactors:
+        a, b = record["a"], record["b"]
+        if (a.ndim != 2 or a.shape[0] < 1 or a.shape[1] != self.in_features
+                or b.shape != (self.out_features, a.shape[0])):
+            raise ValueError("LoRA checkpoint has incompatible factor shapes.")
+        return _LoRAFactors(a.to(self._anchor, copy=True), b.to(self._anchor, copy=True)).requires_grad_(False)
+
+
+class SharedFisherLoRAAdapter(LoRAAdapter):
+    """One ordinary shared update per task and one input-side sketch per anchor."""
+
+    def __init__(self, in_features: int, out_features: int, basis: Basis, *, device):
+        super().__init__(in_features, out_features, basis, device=device)
+        self._active = False
+        self.history = []
+        self.clear_probe()
+
+    def start_task(self, rank: int) -> None:
+        if self._active:
+            raise RuntimeError("Commit the active LoRA branch before starting a new task.")
+        if rank < 1 or (self.branches and rank != self.branches[0].a.shape[0]):
+            raise ValueError("Shared LoRA requires a positive rank fixed across tasks.")
+        self.branches.append(self._new_branch(rank))
+        self._folded = None
+        self._active = True
+
+    def finish_task(self) -> None:
+        super().finish_task()
+        self._active = False
+
+    def _factors(self) -> tuple[Tensor, Tensor]:
+        if len(self.branches) == 1:
+            return super()._factors()
+        return (torch.cat([branch.a for branch in self.branches]),
+                torch.cat([branch.b for branch in self.branches], dim=1))
+
+    def prepare_output_probe(self, width: int, *, generator) -> None:
+        signs = torch.randint(0, 2, (self.out_features, width), device=generator.device, generator=generator)
+        self.probe_outputs = signs.to(self._anchor).mul_(2).sub_(1)
+        self.probe = self._anchor.new_zeros((width, self.in_features), requires_grad=True)
+
+    def clear_probe(self) -> None:
+        self.probe = self.probe_outputs = None
+
+    def forward(self, x: Tensor, step: int) -> Tensor:
+        result = super().forward(x, step)
+        if self.probe is not None:
+            result = result + F.linear(F.linear(x, self.probe.to(x.dtype)), self.probe_outputs.to(x.dtype))
+        return result
+
+    def history_penalty(self) -> Tensor:
+        if len(self.history) != len(self.branches) - self._active:
+            raise ValueError("Shared Fisher requires one summary per committed task.")
+        if not self.history:
+            return self._anchor.new_zeros(())
+        with torch.autocast(device_type=self._anchor.device.type, enabled=False):
+            a, b = self._factors()
+            rank = self.branches[0].a.shape[0]
+            losses = [(b[:, offset:] @ (a[offset:] @ columns)).square().sum()
+                      for offset, columns in zip(range(rank, a.shape[0], rank), self.history)]
+            return torch.stack(losses).sum() if losses else self._anchor.new_zeros(())
+
+    def export(self) -> dict:
+        if self._active:
+            raise RuntimeError("Commit the active LoRA branch before saving its checkpoint.")
+        return super().export() | {"history": [columns.detach().cpu().clone() for columns in self.history]}
+
+    @torch.no_grad()
+    def restore(self, payload: dict, *, load_history: bool = True) -> None:
+        branches = nn.ModuleList(self._read_branch(record) for record in payload["branches"])
+        if len({branch.a.shape[0] for branch in branches}) > 1:
+            raise ValueError("Shared LoRA checkpoint has inconsistent branch ranks.")
+        history = payload["history"] if load_history else []
+        if (len(history) not in (0, len(branches))
+                or any(c.ndim != 2 or c.shape[0] != self.in_features or not 1 <= c.shape[1] <= self.in_features
+                       or not torch.isfinite(c).all() for c in history)):
+            raise ValueError("Shared Fisher checkpoint has incompatible history.")
+        self.branches = branches
+        self.history = [columns.to(self._anchor, copy=True) for columns in history]
+        self._active = False
+        self._folded = None
+        self.clear_probe()
 
 
 class _IncrementalFactors(_LoRAFactors):
