@@ -11,3 +11,54 @@ TRACE 和 CRG 都在原生第 $D$ 轮计算任务监督 $\mathrm{CE}_D$。Ouro �
 所有 TRACE 轨迹都从冻结底座重新训练。使用官方顺序 1、种子 11、每任务至多 1,000 条训练样本、5 个 epoch、有效批量 16，每阶段评测全部 7,794 条测试。Inkling CRG 沿用已锁定的末轮配方。Ouro CRG 已核验的主结果和秩 8 消融也采用此监督。 [Ouro CRG 主表](../trace-crg-shared-fisher-seed11/report/main-summary.md#crg-algorithmic) · [Ouro CRG 消融](../trace-crg-shared-fisher-seed11/report/ablation-summary.md#crg-algorithmic)
 
 历史 TRACE 的辅助读出监督训练、阶段矩阵及其配置保存在原归档。 [历史研究线](../../docs/archive.md)
+
+## Ouro TRACE
+
+在仓库根目录使用原 Ouro 的 vLLM 0.18.0 环境。新的输出目录保存 11 份正式训练配置及对应的两阶段开发预检。各训练阶段保存检查点，所有正式评测归档逐条预测。 [Ouro 环境](../../docs/guides/ouro-vllm.md) · [数据划分](../../docs/studies/spectral-looplora/protocol.md)
+
+~~~bash
+(
+  export PYTHONPATH="$PWD:/root/.cache/looplora/vendor:/data0/ziyi/looplora/crg-deps"
+  export HF_HUB_OFFLINE=1 TOKENIZERS_PARALLELISM=false
+  export OMP_NUM_THREADS=2 MKL_NUM_THREADS=2
+  ouro_python=/root/miniconda3/envs/sea/bin/python
+  ouro_study=experiments.trace-native-ce-seed11.ouro
+  "$ouro_python" -m "$ouro_study" prepare
+  "$ouro_python" -m "$ouro_study" preflight --gpus 0 1
+  "$ouro_python" -m "$ouro_study" run --gpus 0 1 2 3
+)
+~~~
+
+默认输出为 `/data0/ziyi/looplora/trace-native-ce-seed11/ouro`。正式队列完成后复核 88 个阶段和原始预测，在该目录下的 `report/` 写出主表、八张主比较矩阵及消融矩阵。用 `status` 查看各轨迹的阶段进度。
+
+## Inkling TRACE 与 CRG
+
+使用固定权重快照及 vLLM 0.35.0 环境。可为 TRACE 复用经样本 ID、模型权重、解码配方、查询签名和原始分数复核的冻结参考与查询缓存。TRACE 新建训练配置和两阶段真权重预检，所有正式训练阶段均从本次轨迹产生。 [模型与运行环境](../inkling-mini-trace-crg-seed11/README.md)
+
+~~~bash
+inkling_env=/data0/ziyi/looplora/envs/inkling-mini-vllm035
+inkling_archive=/data0/ziyi/looplora/inkling-mini-trace-crg-seed11
+export PATH="$inkling_env/bin:$PATH"
+export CUDA_HOME="$inkling_env/lib/python3.11/site-packages/nvidia/cu13"
+export FLASHINFER_WORKSPACE_BASE=/data0/ziyi/looplora/envs/inkling-flashinfer-cache
+export PYTHONPATH="$PWD" HF_HUB_OFFLINE=1 USE_HUB_KERNELS=NO TOKENIZERS_PARALLELISM=false
+export OMP_NUM_THREADS=8 MKL_NUM_THREADS=8
+inkling_python="$inkling_env/bin/python"
+inkling_study=experiments.trace-native-ce-seed11.inkling
+"$inkling_python" -m "$inkling_study" prepare --reuse-frozen "$inkling_archive"
+"$inkling_python" -m "$inkling_study" preflight --gpus 0 1
+"$inkling_python" -m "$inkling_study" run --gpus 0 1 2 3
+"$inkling_python" -m "$inkling_study" report
+~~~
+
+TRACE 默认输出为 `/data0/ziyi/looplora/trace-native-ce-seed11/inkling`。可省略 `--reuse-frozen` 并在运行时生成新的冻结输入。CRG 从已封存的三轮原配方继续，可在上述 Inkling 环境运行以下入口。它只调度 CRG，结果写入原输出目录下的 `report-crg/`。
+
+~~~bash
+"$inkling_python" -m experiments.trace-native-ce-seed11.inkling_crg --gpus 2 3
+~~~
+
+三个队列使用同一套物理 GPU 租约，可根据当前空卡调整 `--gpus`。阶段已落盘后可续跑。 [27 条 SwanLab 轨迹](swanlab-runs.json) · [SwanLab 追踪指南](../../docs/guides/swanlab.md)
+
+## 论文主表
+
+四套比较完成后，`python -m experiments.trace-native-ce-seed11.comparison` 校验各轨迹的末轮监督、阶段覆盖和跨底座的测试样本 ID，并生成四列终点分数和 BWT。精确指标及每份报告的摘要写入 `report/comparison.json`，逐任务矩阵保存在各实验报告中。

@@ -23,7 +23,7 @@
 
 ## TRACE 末轮监督重跑
 
-Ouro 运行八条主轨迹和三条消融轨迹，Inkling 运行八条主轨迹。两套比较都从各自冻结底座重新训练，以原生最后一轮为唯一任务监督。 [统一监督的实验配方](../experiments/trace-native-ce-seed11/README.md)
+Ouro 运行八条主轨迹和三条消融轨迹，Inkling 运行八条主轨迹。两套比较都从各自冻结底座重新训练，以原生最后一轮为唯一任务监督。 [统一监督的实验配方](../experiments/trace-native-ce-seed11/README.md) · [SwanLab 新轨迹](../experiments/trace-native-ce-seed11/swanlab-runs.json)
 
 ## Inkling 2 Mini Base 的 CRG 比较
 
