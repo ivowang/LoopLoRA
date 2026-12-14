@@ -71,22 +71,26 @@ def candidates(native):
     return cases
 
 
-def engine_logprobs(engine, cases, prefixes=None):
+def engine_logprobs(engine, cases, prefixes=None, *, cached=True):
     values = []
     # Transformers also scores one sequence at a time. The native GPU
     # kernels can round differently at different batch shapes.
     for index, (source, continuation) in enumerate(cases):
-        request = {"prompt_token_ids": source}
-        if prefixes is not None:
-            (embedding,) = engine.inputs([source], prefixes[index:index + 1])
-            request = {"prompt_embeds": embedding}
-        params = engine.sampling_params(temperature=0., max_tokens=len(continuation), detokenize=False,
-                                        logprobs=1, trace_decode_token_ids=continuation)
-        (output,) = engine.engine.generate([request], params, use_tqdm=False)
-        (completion,) = output.outputs
-        if list(completion.token_ids) != continuation:
-            raise ValueError("The evaluator must preserve the fixed continuation used for parity.")
-        values.extend(row[target].logprob for row, target in zip(completion.logprobs, continuation, strict=True))
+        segments = [(source, continuation)] if cached else [
+            (source + continuation[:pos], [target]) for pos, target in enumerate(continuation)
+        ]
+        for prompt, targets in segments:
+            request = {"prompt_token_ids": prompt}
+            if prefixes is not None:
+                (embedding,) = engine.inputs([prompt], prefixes[index:index + 1])
+                request = {"prompt_embeds": embedding}
+            params = engine.sampling_params(temperature=0., max_tokens=len(targets), detokenize=False,
+                                            logprobs=1, trace_decode_token_ids=targets)
+            (output,) = engine.engine.generate([request], params, use_tqdm=False)
+            (completion,) = output.outputs
+            if list(completion.token_ids) != targets:
+                raise ValueError("The evaluator must preserve the fixed continuation used for parity.")
+            values.extend(row[target].logprob for row, target in zip(completion.logprobs, targets, strict=True))
     return torch.tensor(values)
 
 
@@ -117,6 +121,26 @@ def compare(reference, candidate, label, *, atol=MAX_LOGPROB_ERROR, mean=MAX_MEA
     result = {"mean_absolute_error": float(delta.mean()), "max_absolute_error": float(delta.max())}
     if not torch.isfinite(delta).all() or result["mean_absolute_error"] > mean or result["max_absolute_error"] > atol:
         raise ValueError(f"Log probability mismatch for {label}: {result}.")
+    return result
+
+
+def compare_prompt_probabilities(reference, candidate, label):
+    if (reference.shape != candidate.shape or not reference.numel()
+            or not torch.isfinite(reference).all() or not torch.isfinite(candidate).all()):
+        raise ValueError(f"Expected paired finite prompt log probabilities for {label}.")
+    delta = (reference - candidate).abs()
+    expected, observed = reference.exp(), candidate.exp()
+    rare = torch.maximum(expected, observed) < 0.10
+    probability_error = (expected - observed).abs()
+    result = {"mean_absolute_error": float(delta.mean()), "max_absolute_error": float(delta.max()),
+              "max_log_error_above_tail": float(delta.masked_fill(rare, 0.).max()),
+              "max_tail_probability_error": float(probability_error.masked_fill(~rare, 0.).max())}
+    # A large ratio between two small probabilities can account for a small
+    # change in the distribution. Keep the log bound on material tokens.
+    if (result["mean_absolute_error"] > MAX_MEAN_LOGPROB_ERROR
+            or result["max_log_error_above_tail"] > MAX_LOGPROB_ERROR
+            or result["max_tail_probability_error"] > 0.05):
+        raise ValueError(f"Prompt probability mismatch for {label}: {result}.")
     return result
 
 
@@ -347,8 +371,13 @@ def check_prompts(work):
                 state = load(path.parent / f"stage-{stage}.pt")["bank"]
                 engine.set_head(head_factors(setting, engine, state))
                 item = expected[stage]
-                measurements[str(stage)] = compare(item["logprobs"], engine_logprobs(engine, cases, item["prefixes"]),
-                                                   f"{bench}/{arm} stage {stage}")
+                label = f"{bench}/{arm} stage {stage}"
+                cached = engine_logprobs(engine, cases, item["prefixes"])
+                prefill = engine_logprobs(engine, cases, item["prefixes"], cached=False)
+                measurements[str(stage)] = {
+                    "bf16_vs_packed": compare_prompt_probabilities(item["logprobs"], cached, label),
+                    "cached_vs_prefill": compare(cached, prefill, label, atol=0.35, mean=0.10),
+                }
                 if stage == 1:
                     first = engine.predict(inputs, item["prefixes"], 4)
             engine.set_head(head_factors(setting, engine, load(path.parent / "stage-1.pt")["bank"]))

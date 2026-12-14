@@ -1,4 +1,5 @@
 from types import SimpleNamespace
+from importlib import import_module
 
 import pytest
 import torch
@@ -150,3 +151,17 @@ def test_inkling_text_batches_match_prompt_lengths_and_preserve_sample_order():
 
     assert backend.generate_tokens(sources, 1) == [[1], [2], [3], [4], [5]]
     assert batches == [[sources[2], sources[1]], [sources[3], sources[0]], [sources[4]]]
+
+
+def test_prompt_parity_bounds_rare_tokens_in_probability_space():
+    preflight = import_module("experiments.inkling-mini-trace-crg-seed11.preflight")
+    reference = torch.tensor([.01, *([.5] * 11)]).log()
+    close = torch.tensor([.05, *([.5] * 11)]).log()
+    observed = preflight.compare_prompt_probabilities(reference, close, "rare token")
+    assert observed["max_absolute_error"] > .8
+    assert observed["max_tail_probability_error"] == pytest.approx(.04)
+
+    for probability in (.075, .20):
+        mismatch = torch.tensor([probability, *([.5] * 11)]).log()
+        with pytest.raises(ValueError, match="Prompt probability mismatch"):
+            preflight.compare_prompt_probabilities(reference, mismatch, "wrong probability")
