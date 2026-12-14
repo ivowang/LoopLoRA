@@ -18,6 +18,8 @@
 
 去掉历史正则的对照衡量 Fisher 的总体作用。仅第四轮对照衡量引入中间读出是否增加收益。第二与第四轮对照衡量纳入第三轮后的净变化，其中既包含新增的中间读出，也包含读出混合比例的变化。所有消融沿用相同的监督损失。
 
+九十个新训练阶段的评测全部生成。当前归档包含 16 张主比较矩阵与 6 张新增消融矩阵。消融报告同时重列两张秩 8 主轨迹以便比较。 [消融汇总](report/ablation-summary.md) · [TRACE 消融](report/trace-ablations.md) · [CRG 消融](report/crg-ablations.md) · [完整分数和溯源](report/summary.json) · [SwanLab](swanlab-runs.json)
+
 ## 实现与运行验收
 
 1. 在 `looplora/lora.py` 加入静态的逐任务 LoRA 分支，复用普通因子和静态合并。通过 `looplora/training.py` 选择该适配器，运行中只优化当前任务的 $A,B$。

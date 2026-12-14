@@ -233,7 +233,15 @@ def render_summary(summary, *, ablation):
             digests = {run["artifacts"]["stage1_factors_sha256"] for run in benchmark[key].values()}
             equality = ("四条秩 8 轨迹的首阶段 LoRA 因子逐张量一致。" if len(digests) == 1
                         else f"四条秩 8 轨迹的首阶段 LoRA 因子共有 {len(digests)} 个不同的张量摘要。")
-            lines.extend([equality, ""])
+            primary = benchmark[key]["ours-rank8"]["matrix"]["1"]
+            score_deltas = [
+                [run["matrix"]["1"][task]["score"] - point["score"] for task, point in primary.items()]
+                for run in benchmark[key].values()
+            ]
+            stage1_macro = 100 * max(abs(mean(row)) for row in score_deltas)
+            stage1_task = 100 * max(abs(delta) for row in score_deltas for delta in row)
+            lines.extend([equality + f"首阶段独立评测相对参照的最大宏平均差为 {stage1_macro:.4f} 点，"
+                          f"最大单任务差为 {stage1_task:.4f} 点。", ""])
         else:
             lines.extend([*resources(benchmark), ""])
             deltas = tuple(benchmark["frozen_reference"]["archived_score_deltas"].values())

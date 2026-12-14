@@ -1,8 +1,8 @@
 # 用 SwanLab 查看 TRACE 与 CRG 实验日志
 
-总秩 8 与 32 的 Ours 各有两条 Fisher(2,3,4) 主实验轨迹，均同步到项目 `loora`。基线归档还提供两种 prompt 方法与 CRG 普通 LoRA 的运行链接。每条轨迹有独立链接，同一个实验输出的运行归在一组。 [Rank 8 主实验](../../experiments/trace-crg-fisher234-rank8-seed11/swanlab-runs.json) · [Rank 32 主实验](../../experiments/trace-crg-fisher234-seed11/rank32-swanlab-runs.json) · [基线 SwanLab 运行](../../experiments/trace-crg-seven-methods-seed11/swanlab-runs.json)
+项目 `loora` 记录共享 LoRA 的十条轨迹。每套任务流各有秩 8 和 32 两条主轨迹，以及去掉 Fisher、第四轮单读出、第二与第四轮双读出三条消融轨迹。每条轨迹有独立链接，同一个实验输出的运行归在一组。 [共享 LoRA 的主实验和消融](../../experiments/trace-crg-shared-fisher-seed11/swanlab-runs.json) · [基线追踪](../../experiments/trace-crg-seven-methods-seed11/swanlab-runs.json)
 
-总秩 8 的六项消融各有 TRACE 和 CRG 的跟踪记录。 [12 条消融轨迹](../../experiments/trace-crg-fisher234-rank8-ablation-seed11/swanlab-runs.json)
+历史谱分段的训练与消融仍可由各实验归档打开。 [历史主实验](../../experiments/trace-crg-fisher234-seed11/README.md) · [历史谱分段消融](../../experiments/trace-crg-fisher234-rank8-ablation-seed11/swanlab-runs.json)
 
 ## 记录口径
 
@@ -21,7 +21,7 @@
 从仓库根目录使用装有 SwanLab 0.10.7 的 Python，传入已经准备好的实验输出目录。追踪器启动时读取已有的配置。选参完成后可追踪整个主实验目录，也可使用 `--trajectory trace/hide-prompt` 跟踪指定轨迹。
 
 ~~~bash
-output=/data0/ziyi/looplora/trace-crg-seven-methods-seed11
+output=/data0/ziyi/looplora/trace-crg-shared-fisher-seed11
 swanlab_python=/root/.cache/looplora/swanlab-venv/bin/python
 "$swanlab_python" -m experiments.swanlab_tracking "$output"
 ~~~
