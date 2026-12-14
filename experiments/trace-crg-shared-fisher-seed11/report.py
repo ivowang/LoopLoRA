@@ -94,7 +94,7 @@ def audit(root, benchmark, arm, reference, receipt):
     encoded = MAIN.encoded_train_counts(directory / "train.log") if benchmark == "trace" else None
     training = MAIN.training_budget(result["steps"], budget, directory, encoded=encoded)
     previous = None
-    files = [config_path, directory / "training.json", directory / "results.json"]
+    files = [config_path, directory / "train.log", directory / "training.json", directory / "results.json"]
     checkpoints = {}
     first_factors = None
     for stage_number in range(1, len(order) + 1):
@@ -223,7 +223,8 @@ def render_summary(summary, *, ablation):
              if ablation else "Ours 两档秩均在四轮复用同一组 LoRA 权重。六条基线沿用已核验的轨迹。")
     points = "净增益、BWT、FWT 和最终 Δ" if ablation else "净增益、BWT 和 FWT"
     lines = [f"# {title}", "", intro, "", f"最终和即时分数为百分制。{points}以百分点计。", ""]
-    for name, benchmark in summary["benchmarks"].items():
+    for name in STUDY.BENCHMARKS:
+        benchmark = summary["benchmarks"][name]
         lines.extend([f"## {TITLES[name]}", "",
                       f"[完整阶段矩阵]({name}-{'ablations' if ablation else 'matrices'}.md)", ""])
         key, labels = ("ablations", ABLATIONS) if ablation else ("methods", LABELS)

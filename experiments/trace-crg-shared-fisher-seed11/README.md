@@ -2,6 +2,8 @@
 
 使用固定 Ouro-1.4B、种子 11、TRACE 官方顺序 1 的八任务及 CRG Algorithmic 的十任务流。沿用主比较完整的训练、标定和测试划分、监督损失、更新数、BF16 环境及四轮 vLLM 0.18.0 贪心生成。TRACE 每阶段覆盖 7,794 条测试样本，CRG 每阶段覆盖 4,000 条。 [方法定义](../../docs/studies/shared-fisher-lora/method.md) · [已核验的主比较设置](../trace-crg-fisher234-seed11/README.md)
 
+两档 Ours 和六种基线的主比较已核验，覆盖十六张阶段矩阵的 1,312 个分数单元格。 [主结果](report/main-summary.md) · [TRACE 矩阵](report/trace-matrices.md) · [CRG 矩阵](report/crg-matrices.md) · [试验日志](logs/)
+
 | 轨迹 | 每任务秩 | 历史强度 | 每批标定读出 |
 | --- | ---: | ---: | --- |
 | Ours，秩 8 | 8 | 0.1 | 2、2、3、3、4、4 |
