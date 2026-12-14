@@ -20,7 +20,7 @@ EWC 用 Fisher 信息度量对历史任务敏感的参数变化。我们沿用�
 
 ### 3.1 逐任务共享 LoRA
 
-在阶段 $k$，Ouro 每轮对投影 $\ell$ 使用同一个有效权重
+在阶段 $k$，循环核每轮对投影 $\ell$ 使用同一个有效权重
 
 $$
 W_{k,\ell}=W_{0,\ell}+\sum_{j=1}^{k} B_{j,\ell}A_{j,\ell}.
@@ -52,7 +52,7 @@ $$
  \left\|\left(\sum_{i<j\le k} B_{j,\ell}A_{j,\ell}\right)C_{i,\ell}\right\|_F^2.
 $$
 
-首阶段的历史项为零。每个投影和历史任务分别存储 $r(m_\ell+n_\ell)$ 个 LoRA 系数与至多 $qn_\ell$ 个摘要系数，其中 $m_\ell,n_\ell$ 是输出与输入维度。正则可直接由低秩因子计算，无需显式构建稠密位移。推理时将已学分支的乘积之和合并到原始 Q/V 投影。vLLM 运行四轮，并在各轮复用合并后的权重。
+首阶段的历史项为零。每个投影和历史任务分别存储 $r(m_\ell+n_\ell)$ 个 LoRA 系数与至多 $qn_\ell$ 个摘要系数，其中 $m_\ell,n_\ell$ 是输出与输入维度。正则可直接由低秩因子计算，无需显式构建稠密位移。推理时将已学分支的乘积之和合并到原始 Q/V 投影。vLLM 按底座的原生轮数运行，循环核的各轮复用合并后的权重。
 
 ## 4. TRACE 与 CRG 主实验
 
@@ -153,6 +153,12 @@ CRG 上，两档 Ours 的最终 pass@1 分别高于 InfLoRA 4.70 和 6.40 个百
 秩 8 下，三读出 Ours 相对无 Fisher 对照的最终分差在 TRACE 和 CRG 上分别为 5.06 和 19.13 个百分点。按 $A=I+(K-1)\operatorname{BWT}/K$ 分解，后续阶段的分数变化分别贡献 3.97 和 17.43 个百分点。以 CRG 的 binary_matrix 为例，无 Fisher 从学完该任务时的 96.75% 降至最后阶段的 16.75%，Ours 从 94.00% 变为 91.25%。
 
 读出组合的排序随任务流变化。TRACE 的单读出最终 OP 为 58.26，比三读出高 0.33 点，双读出与三读出相差 0.01 点。CRG 的双读出比单读出高 4.23 个百分点，比三读出高 0.65 个百分点。有无历史 Fisher 的差异在两套任务流上都更大。标定耗时见消融汇总。 [消融指标与耗时](experiments/trace-crg-shared-fisher-seed11/report/ablation-summary.md) · [TRACE 对照矩阵](experiments/trace-crg-shared-fisher-seed11/report/trace-ablations.md) · [CRG 对照矩阵](experiments/trace-crg-shared-fisher-seed11/report/crg-ablations.md)
+
+### 4.6 Inkling 2 Mini Base 跨底座比较
+
+Inkling 2 Mini Base 在第 6 至 17 层之间执行原生三轮循环，层号从 0 开始。前六层和末六层各执行一次。在 24 个循环核 Q/V 投影上比较两档 Ours 与六个持续学习基线。Ours 等权标定第 2、3 轮，每批各三组探针观测，摘要秩、探针宽度和历史强度沿用 Ouro 配方。每个读出经过底座的末六层和词表头。 [模型配置](https://huggingface.co/thinkingmachines/Inkling-2-Mini-Base/blob/b733a3f3232b24bf3f8015d80ca16705d972d40a/config.json)
+
+两套任务流均从同一 Inkling 快照重新开始，使用第 4.1 节的样本划分、种子 11、有效训练批量 16 和逐任务生成上限。TRACE 的监督为三轮 CE 加 0.2 倍的两轮 CE，CRG 的监督为三轮 CE。训练用官方专家权重的 BF16 反量化值，评测用 vLLM 0.35.0 加载原生打包的专家权重并执行三轮贪心生成。各方法在每个阶段覆盖全部测试任务，按相同的请求顺序和批量计算分数。 [Inkling 配方与复现](experiments/inkling-mini-trace-crg-seed11/README.md)
 
 ## 5. 讨论与局限
 
