@@ -25,6 +25,12 @@ VLLM_WORKER_ENV = {
 }
 
 
+def length_sorted_batches(inputs, batch_size):
+    ordered = sorted(range(len(inputs)), key=lambda index: len(inputs[index]), reverse=True)
+    for start in range(0, len(ordered), batch_size):
+        yield ordered[start:start + batch_size]
+
+
 def loop_correction_rank(config, tasks):
     method = METHODS[config.method]
     rank = {"inflora_residual": config.residual_rank, "spectral": config.rank,

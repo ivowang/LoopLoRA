@@ -43,6 +43,7 @@ MANIFESTS = {
 }
 TASKS = {"trace": tuple(ORDERS["trace"]["order1"]), "crg": tuple(CRG_TASKS)}
 TASK_ORDERS = {"trace": "order1", "crg": "algorithmic"}
+MICRO_BATCHES = {"trace": 8, "crg": 16}
 ARMS = ("lora", "o-lora", "sd-lora", "inflora", "hide-prompt", "coda-prompt", "ours-rank8", "ours-rank32")
 PROMPT_ARMS = ("hide-prompt", "coda-prompt")
 FISHER_READOUTS = (2, 2, 2, 3, 3, 3)
@@ -76,7 +77,7 @@ def recipe(root, benchmark, arm):
         train_depth=DEPTH, depths=(DEPTH,), primary_depths=(DEPTH,),
         panel_cap=0, panel_all_stages=False, vllm_gpu_memory_utilization=.85,
         vllm_max_num_seqs=128, vllm_max_num_batched_tokens=8192, eval_batch=64,
-        micro_batch=4, calibration_batch=1, microbatch_tokens=2080,
+        micro_batch=MICRO_BATCHES[benchmark], calibration_batch=1, microbatch_tokens=2080,
     )
     if prompt:
         return PromptConfig(**(saved | {"training": config}))

@@ -135,7 +135,7 @@ def load_inkling(snapshot, device, dtype, *, checkpointing):
         del config.quantization_config
     model, info = Inkling2LoopForCausalLM.from_pretrained(
         str(snapshot), config=config, dtype=dtype, attn_implementation="eager",
-        experts_implementation="grouped_mm", output_loading_info=True, **kwargs,
+        experts_implementation="grouped_mm", use_kernels=False, output_loading_info=True, **kwargs,
     )
     unexpected = sorted(key for key in info.get("unexpected_keys", ()) if not key.startswith("model.visual."))
     if info.get("missing_keys") or info.get("mismatched_keys") or unexpected:

@@ -19,6 +19,7 @@ from looplora.prompt_train import (bank_for, checkpoint_identity, query_batches,
 from looplora.run import (EVAL_TOKENS, dataset_hash, evaluation_records, event, measured_score, source_hash,
                           verify_split_hash, write_json, write_weights)
 from looplora.training import prompt_ids
+from looplora.vllm_backend import length_sorted_batches
 
 
 def query_signature(config, path, order):
@@ -81,10 +82,8 @@ def predict_task(engine, bank, config, candidate, task):
     maximum = generation_limit(train, task)
     result = [None] * len(tokens)
     route_counts = None
-    sorted_indices = sorted(range(len(tokens)), key=lambda index: len(tokens[index]), reverse=True)
     start = time.monotonic()
-    for offset in range(0, len(tokens), train.eval_batch):
-        indices = sorted_indices[offset:offset + train.eval_batch]
+    for indices in length_sorted_batches(tokens, train.eval_batch):
         features = query[indices].to(train.device)
         if config.method == "hide-prompt":
             routes = bank.route(features)

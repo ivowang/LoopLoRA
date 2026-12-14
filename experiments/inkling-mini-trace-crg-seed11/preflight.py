@@ -55,8 +55,8 @@ def configure(root, work):
             path.parent.mkdir(exist_ok=True, parents=True)
             cfg = replace(setting.training if prompt else setting, run_dir=str(path.parent),
                           frozen_reference=str(work / bench / "frozen-reference.json"),
-                          eval_split="dev", eval_cap=2, train_cap=8, calibration_cap=2,
-                          stage_limit=2, epochs=1, effective_batch=4)
+                          eval_split="dev", eval_cap=2, train_cap=32, calibration_cap=2,
+                          stage_limit=2, epochs=1)
             canary = replace(setting, training=cfg, tap_token_cap=512) if prompt else cfg
             canary.validate()
             write_if_unset(path, runner.settings_payload(canary))
@@ -72,16 +72,17 @@ def candidates(native):
 
 
 def engine_logprobs(engine, cases, prefixes=None):
-    ids = [source for source, _ in cases]
-    if prefixes is None:
-        requests = [{"prompt_token_ids": source} for source in ids]
-    else:
-        requests = [{"prompt_embeds": inputs} for inputs in engine.inputs(ids, prefixes)]
-    params = [engine.sampling_params(temperature=0., max_tokens=len(continuation), detokenize=False,
-                                     logprobs=1, trace_decode_token_ids=continuation)
-              for _, continuation in cases]
     values = []
-    for (_, continuation), output in zip(cases, engine.engine.generate(requests, params, use_tqdm=False), strict=True):
+    # Transformers also scores one sequence at a time. The native GPU
+    # kernels can round differently at different batch shapes.
+    for index, (source, continuation) in enumerate(cases):
+        request = {"prompt_token_ids": source}
+        if prefixes is not None:
+            (embedding,) = engine.inputs([source], prefixes[index:index + 1])
+            request = {"prompt_embeds": embedding}
+        params = engine.sampling_params(temperature=0., max_tokens=len(continuation), detokenize=False,
+                                        logprobs=1, trace_decode_token_ids=continuation)
+        (output,) = engine.engine.generate([request], params, use_tqdm=False)
         (completion,) = output.outputs
         if list(completion.token_ids) != continuation:
             raise ValueError("The evaluator must preserve the fixed continuation used for parity.")

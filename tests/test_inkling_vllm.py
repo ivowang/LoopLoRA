@@ -131,3 +131,22 @@ def test_hide_head_adds_float_residual_after_native_softcap_and_can_be_reset():
 def test_inkling_rejects_non_native_depth_before_creating_an_engine():
     with pytest.raises(ValueError, match="three-pass"):
         InklingVLLM(None, depth=2)
+
+
+def test_inkling_text_batches_match_prompt_lengths_and_preserve_sample_order():
+    batches = []
+
+    def generate(requests, params, *, use_tqdm):
+        ids = [row["prompt_token_ids"] for row in requests]
+        batches.append(ids)
+        return [SimpleNamespace(prompt_token_ids=source, outputs=[SimpleNamespace(token_ids=[source[0]])])
+                for source in ids]
+
+    backend = object.__new__(InklingVLLM)
+    backend.config = SimpleNamespace(eval_batch=2)
+    backend.sampling_params = SimpleNamespace
+    backend.engine = SimpleNamespace(generate=generate)
+    sources = [[1], [2, 2], [3, 3, 3], [4, 4], [5]]
+
+    assert backend.generate_tokens(sources, 1) == [[1], [2], [3], [4], [5]]
+    assert batches == [[sources[2], sources[1]], [sources[3], sources[0]], [sources[4]]]

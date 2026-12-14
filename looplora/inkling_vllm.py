@@ -14,7 +14,7 @@ from looplora.hide_prompt import add_vocab_residual
 from looplora.inkling import INKLING_CORE, INKLING_DEPTH, INKLING_WEIGHT_BYTES, INKLING_WEIGHT_FILE
 from looplora.prompt_runtime import PromptVLLM
 from looplora.training import METHODS
-from looplora.vllm_backend import VLLMBackend, VLLM_WORKER_ENV, projection_state
+from looplora.vllm_backend import VLLMBackend, VLLM_WORKER_ENV, length_sorted_batches, projection_state
 
 
 INKLING_VLLM_VERSION = "0.35.0"
@@ -81,8 +81,8 @@ def _build_engine(config, snapshot, maximum, *, prompt_embeds=False, trace_repla
                 language_model_only=True, max_model_len=maximum, enable_prompt_embeds=prompt_embeds,
                 gpu_memory_utilization=config.vllm_gpu_memory_utilization,
                 max_num_seqs=config.vllm_max_num_seqs, max_num_batched_tokens=config.vllm_max_num_batched_tokens,
-                # The HiDe hook is installed and replaced after engine initialization.
-                enforce_eager=prompt_embeds, enable_batch_sharded_sampling=False,
+                # Use the same execution mode for each arm and allow HiDe's stage head hook.
+                enforce_eager=True, enable_batch_sharded_sampling=False,
                 enable_chunked_prefill=True, enable_prefix_caching=False,
                 enable_trace_replay=trace_replay,
                 generation_config="vllm", disable_log_stats=True,
@@ -141,6 +141,15 @@ class InklingVLLM(VLLMBackend):
             raise RuntimeError("Finish outstanding vLLM generation before switching stages.")
         self.engine.apply_model(partial(_restore_worker, weights=self.weights, bank=bank,
                                         config=self.config, depth=self.depth))
+
+    def _completions(self, inputs, maximum):
+        # Match the prompt baselines' request grouping and restore sample order.
+        completions = [None] * len(inputs)
+        for indices in length_sorted_batches(inputs, self.config.eval_batch):
+            batch = super()._completions([inputs[index] for index in indices], maximum)
+            for index, output in zip(indices, batch, strict=True):
+                completions[index] = output
+        return completions
 
 
 @torch.inference_mode()
