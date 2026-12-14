@@ -158,9 +158,11 @@ Inkling 2 Mini Base 在第 6 至 17 层之间执行原生三轮循环，层号�
 
 CRG 的末轮监督配方已通过真权重预检。TRACE 使用同样的末轮任务监督，从冻结 Inkling 重新训练八条轨迹。16 张阶段矩阵以两套任务流的全量正式评测为准。 [统一监督的复现设置](experiments/trace-native-ce-seed11/README.md) · [CRG 真权重预检](experiments/inkling-mini-trace-crg-seed11/report/preflight-receipt.json)
 
+Inkling CRG 的秩 8 Ours 已完成全量训练与评测，最终 pass@1 为 47.85%，BWT 为 -0.36 个百分点。 [完整阶段矩阵](experiments/trace-native-ce-seed11/report/inkling-crg/ours-rank8.md)
+
 ## 5. 讨论与局限
 
-当前可报告的主结果来自 Ouro-1.4B 的四轮 CRG 设置。每套任务流使用一个顺序和一个训练种子。输入侧 Fisher 将权重敏感度压缩为逐投影的低秩近似。消融对齐标定样本、观测次数和摘要秩，前后向的总循环次数随标定深度而变。项目早期对 TRACE 的结构与超参探索接触过官方测试集。不同底座上的结果各自对应其原生轮数、tokenizer 和评测精度。
+每套任务流使用一个顺序和一个训练种子。输入侧 Fisher 将权重敏感度压缩为逐投影的低秩近似。消融对齐标定样本、观测次数和摘要秩，前后向的总循环次数随标定深度而变。项目早期对 TRACE 的结构与超参探索接触过官方测试集。不同底座上的结果各自对应其原生轮数、tokenizer 和评测精度。
 
 CRG 上四个秩 8 配方的首阶段 LoRA 因子逐张量一致。独立 vLLM 评测的首阶段宏平均分数相对三读出参照的最大差值为 0.0750 个百分点。读出配置间较小的终点差值应按单次运行的结果解读。
 
