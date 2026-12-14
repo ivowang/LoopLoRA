@@ -23,7 +23,7 @@
 
 ## 复现
 
-运行前准备 [Ouro 主实验使用的数据清单](../trace-crg-shared-fisher-seed11/README.md) 和本节的 Inkling 环境。`prepare` 核对每个划分的摘要、训练样本预算、生成长度及固定测试样本 ID。训练作业使用两张卡，阶段评测使用一张卡。预检和正式队列通过同一套 GPU 锁限定物理卡 0–3。
+运行前准备 [Ouro 主实验使用的数据清单](../trace-crg-shared-fisher-seed11/README.md) 和本节的 Inkling 环境。`prepare` 核对每个划分的摘要、训练样本预算、生成长度及固定测试样本 ID。训练作业使用两张卡，阶段评测使用一张卡。预检和正式队列通过同一套 GPU 锁限定物理卡 0–3。Transformers 训练使用随包发布的 PyTorch 内核，便于在固定的离线环境中启动和恢复。
 
 ```bash
 env_dir=/data0/ziyi/looplora/envs/inkling-mini-vllm035
@@ -33,6 +33,9 @@ inkling_python="$env_dir/bin/python"
 export PATH="$env_dir/bin:$PATH"
 export CUDA_HOME="$env_dir/lib/python3.11/site-packages/nvidia/cu13"
 export FLASHINFER_WORKSPACE_BASE=/data0/ziyi/looplora/envs/inkling-flashinfer-cache
+export USE_HUB_KERNELS=NO
+export OMP_NUM_THREADS=8
+export MKL_NUM_THREADS=8
 test -e "$CUDA_HOME/lib64" || ln -s lib "$CUDA_HOME/lib64"
 test -e "$CUDA_HOME/lib/libcudart.so" || ln -s libcudart.so.13 "$CUDA_HOME/lib/libcudart.so"
 "$inkling_python" - <<'PY'
