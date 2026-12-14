@@ -1,5 +1,7 @@
 # Inkling 2 Mini Base 的 TRACE 与 CRG 主比较
 
+本目录保存初版 Inkling 移植的预检与配方。CRG 已采用原生末轮监督，TRACE 的初版轨迹属于辅助监督归档。 [TRACE 末轮监督的新配方](../trace-native-ce-seed11/README.md)
+
 使用 Thinking Machines 发布的 Inkling 2 Mini Base，固定提交 b733a3f3232b24bf3f8015d80ca16705d972d40a。前六层和末六层各执行一次，中间 12 层执行原生三轮。训练和评测均为纯文本。给定读出深度时，执行相应次数的中间层，再经过同一末六层、最终读出层和原生 logit softcap。 [模型和配置](https://huggingface.co/thinkingmachines/Inkling-2-Mini-Base/tree/b733a3f3232b24bf3f8015d80ca16705d972d40a)
 
 ## 实验设置

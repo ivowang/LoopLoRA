@@ -2,7 +2,7 @@
 
 ## 摘要
 
-循环语言模型在多轮计算中复用同一组权重，因此一次任务更新会改变旧任务在多个深度的计算。我们提出 LoopLoRA，在各轮复用逐任务低秩更新，并从多个读出标定循环共享权重的 Fisher 摘要。学习新任务时，这些摘要约束从旧任务检查点累计的权重位移。部署时将低秩更新合并到共享投影中。在 Ouro-1.4B 的 TRACE 八任务流和 CRG Algorithmic 十任务流上，我们比较两种秩预算与六个基线。秩 8 的最终 TRACE OP 为 57.93，CRG 的最终 pass@1 为 48.30%，比同名义秩的 InfLoRA 分别高 2.98 和 4.70 个百分点。秩 32 的两项分数为 56.44 和 50.00%。秩 8 消融显示，历史 Fisher 改善了这两套任务流上的任务保持，各读出组合的排序随任务流变化。
+循环语言模型在多轮计算中复用同一组权重，因此一次任务更新会改变旧任务在多个深度的计算。我们提出 LoopLoRA，在各轮复用逐任务低秩更新，并从多个读出标定循环共享权重的 Fisher 摘要。学习新任务时，这些摘要约束从旧任务检查点累计的权重位移。部署时将低秩更新合并到共享投影中。在 Ouro-1.4B 的 CRG Algorithmic 十任务流上，秩 8 与秩 32 的最终 pass@1 分别为 48.30% 和 50.00%，秩 8 的 InfLoRA 为 43.60%。在秩 8 消融中，历史 Fisher 相对去掉历史正则的对照提高了最终分数和任务保持。
 
 ## 1. 引言
 
@@ -58,14 +58,14 @@ $$
 
 ### 4.1 实验设置
 
-每套任务流固定样本划分、任务顺序和种子 11。设底座的原生轮数为 $D$。所有方法在同一底座上用相同的监督读出、训练样本、优化器更新数、目标 token 数、测试样本及逐任务生成上限。有效训练批量为 16，文本上限为 2,048 个 token。评测始终在该底座的第 $D$ 轮做贪心生成，逐阶段覆盖该任务流的全部固定测试样本。
+每套任务流固定样本划分、任务顺序和种子 11。设底座的原生轮数为 $D$。所有方法均在原生最后一轮计算任务监督交叉熵，并在同一底座上对齐训练样本、优化器更新数、目标 token 数、测试样本及逐任务生成上限。有效训练批量为 16，文本上限为 2,048 个 token。评测始终在该底座的第 $D$ 轮做贪心生成，逐阶段覆盖该任务流的全部固定测试样本。
 
 | Benchmark | 任务流 | 每阶段监督训练 | 损失读出 | 每阶段测试 |
 | --- | --- | --- | --- | --- |
-| TRACE | 官方顺序 1，8 项任务 | 至多 1,000 条，5 个 epoch | $\mathrm{CE}_D + 0.2\,\mathrm{CE}_2$ | 全部 7,794 条 |
+| TRACE | 官方顺序 1，8 项任务 | 至多 1,000 条，5 个 epoch | $\mathrm{CE}_D$ | 全部 7,794 条 |
 | CRG Algorithmic | 发布顺序，10 项任务 | 1,600 条，3 个 epoch | $\mathrm{CE}_D$ | 每任务 400 条，共 4,000 条 |
 
-低秩方法只在冻结底座的循环核 Q/V 投影上加适配器。Ours 并列名义秩 8 与 32，后者每任务使用前者四倍的 LoRA 参数。两档均使用学习率 $3\times10^{-4}$、历史强度 $\lambda=0.1$、摘要秩上限 $q=24$ 和探针宽度 $p=8$。Fisher 每任务标定至多 128 条样本，每批做六次探针观测。TRACE 的标定样本从训练源单独留出，CRG 的标定样本来自当前任务训练集。CRG 沿用原研究的算法任务顺序，使用固定的 Reasoning Gym 生成实例做监督微调与贪心评测。 [TRACE 数据](docs/studies/spectral-looplora/protocol.md) · [CRG 划分与校验器](experiments/crg-algorithmic-seed11/README.md)
+低秩方法只在冻结底座的循环核 Q/V 投影上加适配器。Ours 并列名义秩 8 与 32，后者每任务使用前者四倍的 LoRA 参数。两档均使用学习率 $3\times10^{-4}$、历史强度 $\lambda=0.1$、摘要秩上限 $q=24$ 和探针宽度 $p=8$。Fisher 每任务标定至多 128 条样本，每批做六次探针观测。中间读出用于 Fisher 标定，任务监督统一在最终读出。TRACE 的标定样本从训练源单独留出，CRG 的标定样本来自当前任务训练集。CRG 沿用原研究的算法任务顺序，使用固定的 Reasoning Gym 生成实例做监督微调与贪心评测。 [TRACE 数据](docs/studies/spectral-looplora/protocol.md) · [CRG 划分与校验器](experiments/crg-algorithmic-seed11/README.md)
 
 | 底座 | 原生轮数 $D$ | 循环核 Q/V 投影数 | Ours 的等权 Fisher 读出 | 评测后端 |
 | --- | ---: | ---: | --- | --- |
@@ -106,22 +106,7 @@ $$
 
 ### 4.4 Ouro-1.4B 主结果
 
-两档 Ours 与六条已核验的基线均使用四轮 Ouro 评测，构成两套任务流的 16 张阶段矩阵。 [主结果和资源统计](experiments/trace-crg-shared-fisher-seed11/report/main-summary.md)
-
-#### TRACE 官方顺序 1
-
-| 方法 | 最终 OP | 即时 | 净习得 | BWT | FWT |
-| --- | ---: | ---: | ---: | ---: | ---: |
-| LoRA | 38.82 | 57.93 | +37.32 | -21.83 | +12.28 |
-| O-LoRA | 51.17 | 56.51 | +36.30 | -6.10 | +11.82 |
-| SD-LoRA | 22.50 | 56.71 | +36.46 | -39.09 | +11.86 |
-| InfLoRA | 54.95 | 55.86 | +42.34 | -1.03 | +4.17 |
-| HiDe-Prompt | 51.53 | 52.17 | +37.79 | -0.74 | +5.15 |
-| CODA-Prompt | 33.58 | 49.84 | +32.71 | -18.58 | +8.30 |
-| Ours，秩 8 | 57.93 | 58.51 | +34.84 | -0.67 | +15.78 |
-| Ours，秩 32 | 56.44 | 58.33 | +37.36 | -2.16 | +12.69 |
-
-秩 8 Ours 比 InfLoRA 的最终 OP 高 2.98 点，即时分高 2.66 点。训练新任务前的 FWT 更高，平均净习得由 42.34 降至 34.84 点。秩 32 的最终 OP 为 56.44，比秩 8 低 1.49 点，分差主要来自后续阶段的任务保持。 [TRACE 八张完整矩阵](experiments/trace-crg-shared-fisher-seed11/report/trace-matrices.md)
+CRG 的两档 Ours 和六条基线已完成四轮 Ouro 比较。TRACE 采用相同的末轮任务监督，八条正式轨迹从冻结 Ouro 重跑。 [CRG 主结果和资源统计](experiments/trace-crg-shared-fisher-seed11/report/main-summary.md#crg-algorithmic) · [TRACE 末轮监督的复现设置](experiments/trace-native-ce-seed11/README.md)
 
 #### CRG Algorithmic
 
@@ -140,7 +125,7 @@ CRG 上，两档 Ours 的最终 pass@1 分别高于 InfLoRA 4.70 和 6.40 个百
 
 ### 4.5 Ouro 上秩 8 的机制消融
 
-三种对照使用相同的逐任务共享 LoRA，各自覆盖两个 benchmark 的完整任务流。
+三种对照使用相同的逐任务共享 LoRA。以下为末轮监督的完整 CRG 结果。TRACE 的同一套消融随末轮监督重跑。
 
 | 对照 | 历史项 | Fisher 标定深度 | 检验 |
 | --- | --- | --- | --- |
@@ -150,16 +135,16 @@ CRG 上，两档 Ours 的最终 pass@1 分别高于 InfLoRA 4.70 和 6.40 个百
 
 主方法与 Fisher 对照每批各使用六组独立探针和模型抽样。按每次观察的读出深度求和，三读出、双读出和单读出每批分别展开 18、18 和 24 轮循环计算。由双读出改为三读出，会加入第三轮并降低第二、第四轮在混合中的权重。
 
-| 秩 8 的标定读出 | TRACE 最终 OP | TRACE BWT | CRG 最终 pass@1 | CRG BWT |
-| --- | ---: | ---: | ---: | ---: |
-| Fisher(2,3,4)，Ours | 57.93 | -0.67 | 48.30 | +0.06 |
-| 无 Fisher | 52.88 | -5.20 | 29.18 | -19.31 |
-| Fisher(4) | 58.26 | -0.23 | 44.73 | -1.28 |
-| Fisher(2,4) | 57.92 | -0.61 | 48.95 | +0.11 |
+| 秩 8 的标定读出 | CRG 最终 pass@1 | CRG BWT |
+| --- | ---: | ---: |
+| Fisher(2,3,4)，Ours | 48.30 | +0.06 |
+| 无 Fisher | 29.18 | -19.31 |
+| Fisher(4) | 44.73 | -1.28 |
+| Fisher(2,4) | 48.95 | +0.11 |
 
-秩 8 下，三读出 Ours 相对无 Fisher 对照的最终分差在 TRACE 和 CRG 上分别为 5.06 和 19.13 个百分点。按 $A=I+(K-1)\operatorname{BWT}/K$ 分解，后续阶段的分数变化分别贡献 3.97 和 17.43 个百分点。以 CRG 的 binary_matrix 为例，无 Fisher 从学完该任务时的 96.75% 降至最后阶段的 16.75%，Ours 从 94.00% 变为 91.25%。
+秩 8 下，三读出 Ours 相对无 Fisher 在 CRG 上的最终分差为 19.13 个百分点。按第 4.3 节的分解，后续阶段的分数变化贡献 17.43 个百分点。以 CRG 的 binary_matrix 为例，无 Fisher 从学完该任务时的 96.75% 降至最后阶段的 16.75%，Ours 从 94.00% 变为 91.25%。
 
-读出组合的排序随任务流变化。TRACE 的单读出最终 OP 为 58.26，比三读出高 0.33 点，双读出与三读出相差 0.01 点。CRG 的双读出比单读出高 4.23 个百分点，比三读出高 0.65 个百分点。有无历史 Fisher 的差异在两套任务流上都更大。标定耗时见消融汇总。 [消融指标与耗时](experiments/trace-crg-shared-fisher-seed11/report/ablation-summary.md) · [TRACE 对照矩阵](experiments/trace-crg-shared-fisher-seed11/report/trace-ablations.md) · [CRG 对照矩阵](experiments/trace-crg-shared-fisher-seed11/report/crg-ablations.md)
+在这一条 CRG 任务流上，双读出的最终分数比单读出高 4.23 个百分点，比三读出高 0.65 个百分点。有无历史 Fisher 的差异在本实验中更大。 [CRG 消融指标与耗时](experiments/trace-crg-shared-fisher-seed11/report/ablation-summary.md#crg-algorithmic) · [CRG 对照矩阵](experiments/trace-crg-shared-fisher-seed11/report/crg-ablations.md)
 
 ### 4.6 Inkling 2 Mini Base 跨底座比较
 
@@ -167,12 +152,12 @@ Inkling 2 Mini Base 在第 6 至 17 层之间执行原生三轮循环，层号�
 
 16 条轨迹均从同一冻结 Inkling 快照独立开始，使用第 4.1 节的样本划分、种子 11、有效训练批量 16 和逐任务生成上限。监督 token 由各底座的原生 tokenizer 编码，并在同一底座的各方法之间对齐。Inkling 训练采用官方专家权重的 BF16 反量化值，评测加载发布时的 NVFP4 与 MXFP8 打包权重。所有配置使用同一请求批量规则。 [Inkling 配方与复现](experiments/inkling-mini-trace-crg-seed11/README.md)
 
-真权重预检已通过，正式训练与全任务评测进行中。16 张阶段矩阵和主表以正式检查点的全量评测与逐条复核为准。 [真权重预检](experiments/inkling-mini-trace-crg-seed11/report/preflight-receipt.json) · [SwanLab 运行](experiments/inkling-mini-trace-crg-seed11/swanlab-runs.json)
+CRG 的末轮监督配方已通过真权重预检。TRACE 使用同样的末轮任务监督，从冻结 Inkling 重新训练八条轨迹。16 张阶段矩阵以两套任务流的全量正式评测为准。 [统一监督的复现设置](experiments/trace-native-ce-seed11/README.md) · [CRG 真权重预检](experiments/inkling-mini-trace-crg-seed11/report/preflight-receipt.json)
 
 ## 5. 讨论与局限
 
-当前结果来自 Ouro-1.4B 的四轮设置，每套任务流使用一个顺序和一个训练种子。输入侧 Fisher 将权重敏感度压缩为逐投影的低秩近似。消融对齐标定样本、观测次数和摘要秩，前后向的总循环次数随标定深度而变。项目早期对 TRACE 的结构与超参探索接触过官方测试集。不同底座上的结果各自对应其原生轮数、tokenizer 和评测精度。
+当前可报告的主结果来自 Ouro-1.4B 的四轮 CRG 设置。每套任务流使用一个顺序和一个训练种子。输入侧 Fisher 将权重敏感度压缩为逐投影的低秩近似。消融对齐标定样本、观测次数和摘要秩，前后向的总循环次数随标定深度而变。项目早期对 TRACE 的结构与超参探索接触过官方测试集。不同底座上的结果各自对应其原生轮数、tokenizer 和评测精度。
 
-两套任务流上，四个秩 8 配方的首阶段 LoRA 因子均逐张量一致。独立 vLLM 评测的首阶段宏平均分数相对三读出参照的最大差值为 TRACE 0.0419 点与 CRG 0.0750 个百分点。读出配置间较小的终点差值应按单次运行的结果解读。
+CRG 上四个秩 8 配方的首阶段 LoRA 因子逐张量一致。独立 vLLM 评测的首阶段宏平均分数相对三读出参照的最大差值为 0.0750 个百分点。读出配置间较小的终点差值应按单次运行的结果解读。
 
-早期硬谱分段、路由探索和多深度对照保存在独立实验归档。 [补充实验与历史记录](docs/archive.md)
+旧版 TRACE 辅助监督实验、早期硬谱分段、路由探索和多深度对照保存在独立实验归档。 [补充实验与历史记录](docs/archive.md)

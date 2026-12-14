@@ -2,28 +2,32 @@
 
 以 main 分支上的论文草稿为写作入口。本页索引完整分数、方法定义、复现实验和运行日志。 [paper.md](../paper.md) · [共享 LoRA 与多深度 Fisher](studies/shared-fisher-lora/method.md) · [指标定义](../paper.md#43-指标与矩阵)
 
-## Ouro-1.4B 主结果
+## Ouro-1.4B 的 CRG 主结果
 
-已核验 16 张主比较矩阵。每张表的行是训练阶段，列是全部测试任务。两档 Ours 与六条基线均用四轮评测。 [主表与实验预算](../experiments/trace-crg-shared-fisher-seed11/report/main-summary.md) · [机器可读分数与溯源](../experiments/trace-crg-shared-fisher-seed11/report/summary.json)
+两档 Ours 和六条基线都采用四轮末轮监督。每张表的行是训练阶段，列是全部十个测试任务。 [主表与实验预算](../experiments/trace-crg-shared-fisher-seed11/report/main-summary.md#crg-algorithmic) · [机器可读分数与溯源](../experiments/trace-crg-shared-fisher-seed11/report/summary.json)
 
-| 方法 | TRACE 官方顺序 1 | CRG Algorithmic |
-| --- | --- | --- |
-| LoRA | [8×8](../experiments/trace-crg-shared-fisher-seed11/report/trace-matrices.md#lora) | [10×10](../experiments/trace-crg-shared-fisher-seed11/report/crg-matrices.md#lora) |
-| O-LoRA | [8×8](../experiments/trace-crg-shared-fisher-seed11/report/trace-matrices.md#o-lora) | [10×10](../experiments/trace-crg-shared-fisher-seed11/report/crg-matrices.md#o-lora) |
-| SD-LoRA | [8×8](../experiments/trace-crg-shared-fisher-seed11/report/trace-matrices.md#sd-lora) | [10×10](../experiments/trace-crg-shared-fisher-seed11/report/crg-matrices.md#sd-lora) |
-| InfLoRA | [8×8](../experiments/trace-crg-shared-fisher-seed11/report/trace-matrices.md#inflora) | [10×10](../experiments/trace-crg-shared-fisher-seed11/report/crg-matrices.md#inflora) |
-| HiDe-Prompt | [8×8](../experiments/trace-crg-shared-fisher-seed11/report/trace-matrices.md#hide-prompt) | [10×10](../experiments/trace-crg-shared-fisher-seed11/report/crg-matrices.md#hide-prompt) |
-| CODA-Prompt | [8×8](../experiments/trace-crg-shared-fisher-seed11/report/trace-matrices.md#coda-prompt) | [10×10](../experiments/trace-crg-shared-fisher-seed11/report/crg-matrices.md#coda-prompt) |
-| Ours，秩 8 | [8×8](../experiments/trace-crg-shared-fisher-seed11/report/trace-matrices.md#ours-rank-8) | [10×10](../experiments/trace-crg-shared-fisher-seed11/report/crg-matrices.md#ours-rank-8) |
-| Ours，秩 32 | [8×8](../experiments/trace-crg-shared-fisher-seed11/report/trace-matrices.md#ours-rank-32) | [10×10](../experiments/trace-crg-shared-fisher-seed11/report/crg-matrices.md#ours-rank-32) |
+| 方法 | CRG Algorithmic |
+| --- | --- |
+| LoRA | [10×10](../experiments/trace-crg-shared-fisher-seed11/report/crg-matrices.md#lora) |
+| O-LoRA | [10×10](../experiments/trace-crg-shared-fisher-seed11/report/crg-matrices.md#o-lora) |
+| SD-LoRA | [10×10](../experiments/trace-crg-shared-fisher-seed11/report/crg-matrices.md#sd-lora) |
+| InfLoRA | [10×10](../experiments/trace-crg-shared-fisher-seed11/report/crg-matrices.md#inflora) |
+| HiDe-Prompt | [10×10](../experiments/trace-crg-shared-fisher-seed11/report/crg-matrices.md#hide-prompt) |
+| CODA-Prompt | [10×10](../experiments/trace-crg-shared-fisher-seed11/report/crg-matrices.md#coda-prompt) |
+| Ours，秩 8 | [10×10](../experiments/trace-crg-shared-fisher-seed11/report/crg-matrices.md#ours-rank-8) |
+| Ours，秩 32 | [10×10](../experiments/trace-crg-shared-fisher-seed11/report/crg-matrices.md#ours-rank-32) |
 
-## Ouro-1.4B 机制消融
+## Ouro-1.4B 的 CRG 机制消融
 
-每套任务流使用同一秩 8 的共享 LoRA，比较跳过 Fisher、第四轮单读出、第二及第四轮双读出与 Ours 的三读出。 [消融汇总](../experiments/trace-crg-shared-fisher-seed11/report/ablation-summary.md) · [TRACE 矩阵](../experiments/trace-crg-shared-fisher-seed11/report/trace-ablations.md) · [CRG 矩阵](../experiments/trace-crg-shared-fisher-seed11/report/crg-ablations.md)
+秩 8 对照包含无 Fisher、第四轮单读出和第二、第四轮双读出。 [CRG 消融汇总](../experiments/trace-crg-shared-fisher-seed11/report/ablation-summary.md#crg-algorithmic) · [CRG 各阶段矩阵](../experiments/trace-crg-shared-fisher-seed11/report/crg-ablations.md)
 
-## Inkling 2 Mini Base 主比较
+## TRACE 末轮监督重跑
 
-三轮真权重预检已通过，正式训练与评测进行中。TRACE 与 CRG 各包含两档 Ours 和六个基线。 [论文实验设置](../paper.md#46-inkling-2-mini-base-跨底座比较) · [配方与复现](../experiments/inkling-mini-trace-crg-seed11/README.md) · [真权重预检](../experiments/inkling-mini-trace-crg-seed11/report/preflight-receipt.json) · [16 条 SwanLab 轨迹](../experiments/inkling-mini-trace-crg-seed11/swanlab-runs.json)
+Ouro 运行八条主轨迹和三条消融轨迹，Inkling 运行八条主轨迹。两套比较都从各自冻结底座重新训练，以原生最后一轮为唯一任务监督。 [统一监督的实验配方](../experiments/trace-native-ce-seed11/README.md)
+
+## Inkling 2 Mini Base 的 CRG 比较
+
+原生三轮配方已通过真权重预检，完整比较涵盖两档 Ours 和六条基线。 [论文实验设置](../paper.md#46-inkling-2-mini-base-跨底座比较) · [真权重预检](../experiments/inkling-mini-trace-crg-seed11/report/preflight-receipt.json) · [SwanLab 轨迹索引](../experiments/inkling-mini-trace-crg-seed11/swanlab-runs.json)
 
 ## 方法、复现与日志
 

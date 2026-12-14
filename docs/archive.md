@@ -4,6 +4,7 @@
 
 | 研究线 | 训练范围 | 方法、结果与分析 |
 | --- | --- | --- |
+| Ouro TRACE 原辅助监督比较 | 官方顺序 1，八任务 | [原主结果](../experiments/trace-crg-shared-fisher-seed11/report/main-summary.md#trace-官方顺序-1) · [原主比较矩阵](../experiments/trace-crg-shared-fisher-seed11/report/trace-matrices.md) · [原消融矩阵](../experiments/trace-crg-shared-fisher-seed11/report/trace-ablations.md) |
 | 硬谱分段与联合 Fisher，秩 8 和 32 | TRACE 与 CRG | [历史主比较](../experiments/trace-crg-fisher234-seed11/README.md) · [历史消融](../experiments/trace-crg-fisher234-rank8-ablation-seed11/README.md) |
 | TRACE 两顺序配对深度，总秩 8 | 两顺序各八任务 | [五方法结果](studies/spectral-looplora/README.md) · [顺序 1 矩阵](studies/spectral-looplora/vllm-order-1.md) · [顺序 2 矩阵](studies/spectral-looplora/vllm-order-2.md) · [复现](../experiments/trace-spectral-vllm-seed11/README.md) |
 | 早期 CRG 四方法对照 | Algorithmic 十任务 | [结果与分析](../experiments/crg-algorithmic-seed11/results.md) · [四张矩阵](../experiments/crg-algorithmic-seed11/report/summary.md) · [数据与复现](../experiments/crg-algorithmic-seed11/README.md) |
