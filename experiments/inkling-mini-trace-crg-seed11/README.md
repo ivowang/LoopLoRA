@@ -30,6 +30,11 @@ env_dir=/data0/ziyi/looplora/envs/inkling-mini-vllm035
 python3.11 -m venv "$env_dir"
 inkling_python="$env_dir/bin/python"
 "$inkling_python" -m pip install -r experiments/inkling-mini-trace-crg-seed11/requirements.txt
+export PATH="$env_dir/bin:$PATH"
+export CUDA_HOME="$env_dir/lib/python3.11/site-packages/nvidia/cu13"
+export FLASHINFER_WORKSPACE_BASE=/data0/ziyi/looplora/envs/inkling-flashinfer-cache
+test -e "$CUDA_HOME/lib64" || ln -s lib "$CUDA_HOME/lib64"
+test -e "$CUDA_HOME/lib/libcudart.so" || ln -s libcudart.so.13 "$CUDA_HOME/lib/libcudart.so"
 "$inkling_python" - <<'PY'
 from huggingface_hub import snapshot_download
 
