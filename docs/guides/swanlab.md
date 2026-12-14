@@ -1,6 +1,12 @@
 # 用 SwanLab 查看 TRACE 与 CRG 实验日志
 
-项目 `loora` 记录共享 LoRA 的十条轨迹。每套任务流各有秩 8 和 32 两条主轨迹，以及去掉 Fisher、第四轮单读出、第二与第四轮双读出三条消融轨迹。每条轨迹有独立链接，同一个实验输出的运行归在一组。 [共享 LoRA 的主实验和消融](../../experiments/trace-crg-shared-fisher-seed11/swanlab-runs.json) · [基线追踪](../../experiments/trace-crg-seven-methods-seed11/swanlab-runs.json)
+项目 `loora` 按实验输出目录归组，每条轨迹有独立链接。
+
+| 实验 | 追踪范围 |
+| --- | --- |
+| Ouro 共享 LoRA | 两套任务流各两档 Ours 和三条消融，共十条 [运行链接](../../experiments/trace-crg-shared-fisher-seed11/swanlab-runs.json) |
+| Ouro 基线比较 | 六个基线的 TRACE 与 CRG 运行 [运行链接](../../experiments/trace-crg-seven-methods-seed11/swanlab-runs.json) |
+| Inkling 2 Mini Base | TRACE 与 CRG 各含两档 Ours 和六个基线，共十六条 [运行链接](../../experiments/inkling-mini-trace-crg-seed11/swanlab-runs.json) |
 
 历史谱分段的训练与消融仍可由各实验归档打开。 [历史主实验](../../experiments/trace-crg-fisher234-seed11/README.md) · [历史谱分段消融](../../experiments/trace-crg-fisher234-rank8-ablation-seed11/swanlab-runs.json)
 
@@ -10,11 +16,11 @@
 | --- | --- | --- |
 | Training | 主损失、辅助损失、历史惩罚、梯度范数和累计优化步 | 训练日志位置，保留重试的观测 |
 | Training stages / Joint Fisher / InfLoRA / HiDe-Prompt calibration | 阶段训练摘要及各方法可用的标定统计 | 训练阶段 |
-| Inference depth 4 | TRACE OP 或 CRG pass@1、逐任务分数及适用的格式有效率 | 训练阶段，冻结底座记为 0 |
+| Inference depth | TRACE OP 或 CRG pass@1、逐任务分数及适用的格式有效率 | 训练阶段，冻结底座记为 0 |
 | Final scores by depth | 终点成绩、即时分数、BWT 和 pass@1 | 推理深度 |
 | Progress | 预检、冻结参考、训练和评测的已完成数量 | 完成数量累计 |
 
-评测 worker 可以乱序完成。某阶段的全部测试任务及前序阶段数据齐备后，得分曲线补上该阶段。进度区同时统计已完成的分片。追踪器读取本地训练日志和评测分片，早期多深度实验也会为各自的评测深度记录曲线。
+评测作业可以乱序完成。某阶段的全部测试任务及前序阶段数据齐备后，得分曲线补上该阶段。Ouro 主比较在深度 4，Inkling 主比较在深度 3。跨方法比较每阶段的监督 token 总量时使用 `stage/tokens`。`train/target_tokens` 在低秩方法中按阶段累计，在 prompt 方法中按当前优化步记录。
 
 ## 启动追踪
 
