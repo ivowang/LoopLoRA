@@ -1,0 +1,103 @@
+{
+  "configs": {
+    "preflight/trace/coda-prompt/config.json": "4f65702c3ef57e23a5d6a3bd57d3853b5cc7f32fe5bb094c9f212f87ae73a62b",
+    "preflight/trace/final-fisher/config.json": "b568accbded1b18dfd53a6d9939cff5058fce3dfdb42921c802f6b10b71badfb",
+    "preflight/trace/fisher24/config.json": "4a9dd3c5d0ccef63dd342e3c0166082a6ec4fedd5696166d6cb0fcc93cebf9ee",
+    "preflight/trace/hide-prompt/config.json": "79d6425f51d4bf7a9e1bd51ba40eb9e4e68f25d099a52554ccb79b9ea1655c6c",
+    "preflight/trace/inflora/config.json": "9d112ebc68ce10cfc9d671fabdd2f33be77ad71d828c1adb961dbefa09cf4c99",
+    "preflight/trace/lora/config.json": "f71067033171d61d9371ec841bb23df8e90fc3b8f267fdfd442dfaee447291d2",
+    "preflight/trace/o-lora/config.json": "4ebca6a4fa914e9b673a65a7db24cc3f664ca4e98955e6918ceb314e84853935",
+    "preflight/trace/ours-rank32/config.json": "e71071531a63081a116d56b4864b0a50b5ec810fcc2e772e13ece022c575df29",
+    "preflight/trace/ours-rank8/config.json": "322a900d1d545360c1d5ff2921e0ef09a62caa58b4287ccb74d1db9a388711ee",
+    "preflight/trace/sd-lora/config.json": "458c3276bd0300bd462ad8b807049bdb515be267f7f65777297bdcd0368aaa46",
+    "preflight/trace/without-fisher/config.json": "18821f2fcca3415cb64a7cf447f39f18dc0377f308ce085105f3c03a401804b1",
+    "trace/coda-prompt/config.json": "7b61126c1a51a8f6af748979bfac32c6c816bd4d196efb9bf970c8e63d4f81fa",
+    "trace/final-fisher/config.json": "b0de08cb28b24dc1ddcce563b21e8888f784518ca4d8f18890c3b6e16b150c24",
+    "trace/fisher24/config.json": "a770ef0f9e0dabb980e3f7160e224e1dba2339385967ad4a979a4e6a646a1711",
+    "trace/hide-prompt/config.json": "a6d637a5f0471819d6370bc42593e9f8d805a6afdbf324a58bcb597f497a61b8",
+    "trace/inflora/config.json": "3de37d1065b387770acaa45647f1408019a803a4cb3ae04025ef9d1c55e03864",
+    "trace/lora/config.json": "323f9e147342d97b2b0923983ea9fcec7eaac238bec13563a670e21aa6abdf1a",
+    "trace/o-lora/config.json": "c5dc8957cfac0e5123b265b8d25eb8bda4840c80c4a65e16a140bdbc8db1edbc",
+    "trace/ours-rank32/config.json": "7290736111669d7450e285f55543f871973cb677492136635e3f25ff1f25b1cc",
+    "trace/ours-rank8/config.json": "44bbe85ec799580e282606cdf19ffc751871fc74438f69e1e391680881ba2525",
+    "trace/sd-lora/config.json": "6f9f572f0b476a8672b50c1cfd3ae30d3ba9f49d0d4213ccf9473a12036e8391",
+    "trace/without-fisher/config.json": "650db869841a9502b62e647d715c4ff1c9d89c8fb6bd3025927755808f5c6667"
+  },
+  "evaluator": {
+    "backend": "vllm",
+    "engine": {
+      "vllm_gpu_memory_utilization": 0.85,
+      "vllm_max_num_batched_tokens": 8192,
+      "vllm_max_num_seqs": 128
+    },
+    "hf_snapshot_implementation_sha256": "9f1556bdab691d6d4779717054607ddddb79e4e7c1928c011f1b356fd09b78ef",
+    "hf_snapshot_weights_sha256": "58872a72616c736595b8b7662079c5b12c5a162ec16eae94f21c348dfa9885af",
+    "packages": {
+      "flashinfer-python": {
+        "record_sha256": "2cdc9094f7b7b8afb775fb9e05b4f91eaa828ba33b86bd47a68adfb8abfddbc7",
+        "version": "0.6.6"
+      },
+      "huggingface-hub": {
+        "record_sha256": "448958c014eb3d2d51bcc5a0a5743027e72fda7a9b080b47aee8860c9d9e97db",
+        "version": "0.36.2"
+      },
+      "rouge": {
+        "record_sha256": "0cf61047e7256bd470cbab6a1e2ce64a726733dbaa2f65a03f78fa0caddeba39",
+        "version": "1.0.1"
+      },
+      "sacrebleu": {
+        "record_sha256": "be3d2efaca9d34ddc9a14c564d6862aa059bd39d2f498dd89bb2ba243a543e9b",
+        "version": "2.6.0"
+      },
+      "safetensors": {
+        "record_sha256": "29123dd842fc7b66c97699a355e00c8df589f90044cbc81d75f9b87e479cc25e",
+        "version": "0.7.0"
+      },
+      "tokenizers": {
+        "record_sha256": "82872ec6d65c5c69510d15570fdd5c72b48297711b79b58c519555eca41d8bb3",
+        "version": "0.22.2"
+      },
+      "torch": {
+        "record_sha256": "b44f16ddabc2e695474f6bf0e496af4996d1418c99ee44b0e7f95186c385d3e1",
+        "version": "2.10.0"
+      },
+      "transformers": {
+        "record_sha256": "ff836c13f7050ccdfb2e71889d33a689f74f8f607963bb076f3ad0430db8e262",
+        "version": "4.57.6"
+      },
+      "triton": {
+        "record_sha256": "f96c13e054d87ebdfda3979183acef8f5d2e91593b1bcba8b4ce40d6b4cadb20",
+        "version": "3.6.0"
+      },
+      "vllm": {
+        "record_sha256": "f2077305ce43fe9d1976fe0304a95f824f105b675e5abc45a0a5c182cb12dd72",
+        "version": "0.18.0"
+      }
+    },
+    "source_sha256": "60b7e53ecdac8c8434530ac5804aa4af41829afd5fb6aeaeca5ed7d91a3c94ea",
+    "torch_cuda": "12.8",
+    "torch_revision": "449b1768410104d3ed79d3bcfe4ba1d65c7f22c0",
+    "torch_version": "2.10.0+cu128",
+    "worker_environment": {
+      "VLLM_BATCH_INVARIANT": "0",
+      "VLLM_ENABLE_V1_MULTIPROCESSING": "0",
+      "VLLM_FLOAT32_MATMUL_PRECISION": "highest"
+    }
+  },
+  "files": {},
+  "manifest_sha256": "dc7b6f9002898510a68ff990957d3cc79d914a3667448c23b205813102be0531",
+  "preflight_sha256": "8458b1d4171a4e5e86e2f2d581b544882c2898b3269c58bc14f2381bd8568874",
+  "runner_sha256": "8d8d70ab14a437ee51b84f61874b6d9dcd200b522310141e805a6452be8bfad7",
+  "source_sha256": "60b7e53ecdac8c8434530ac5804aa4af41829afd5fb6aeaeca5ed7d91a3c94ea",
+  "study_files": {
+    "crg-algorithmic-seed11/runner.py": "338af40ed8722960b79b43dfd8e37a12bd18b19677a7d58e3e8571b57ca707f7",
+    "swanlab_tracking.py": "d895cfdb6d66d6168ca53634d682c02b4c51fa540bfdb1a4b2e3500d83d8a6bf",
+    "trace-crg-seven-methods-seed11/preflight.py": "c399beab1406d2212aa904d4d525a4e24cfb8d1b9c1b32deaf0100b867f41483",
+    "trace-crg-seven-methods-seed11/report.py": "cc5fae779f4e3acd5821f4e80005e2770da584e730b11c67a016b633494a52b3",
+    "trace-crg-shared-fisher-seed11/preflight.py": "3661ea47bba86e676d9e2165ed28f402b4ce770054cc3bf524757a29e8690e2b",
+    "trace-crg-shared-fisher-seed11/report.py": "e2370e65f958af551d26f947b5af6d5b3a222e5669b17d224681b7f10f58754f",
+    "trace-crg-shared-fisher-seed11/report/summary.json": "b5e53bc096e53f7ca3f6da1edc91d2eea736de7de238a5e13a03887fb899b325",
+    "trace-crg-shared-fisher-seed11/runner.py": "fe64cfc3b18f43845af1bc5ad103f4d9962a3b8190e40dba1f025b739a27bd5a",
+    "trace-native-ce-seed11/ouro.py": "1776ee928f212e270fe8de8ecf8b13c64b76a5bc147dbd9d1c472520ded3b7ea"
+  }
+}
