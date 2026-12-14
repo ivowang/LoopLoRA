@@ -230,12 +230,14 @@ def render_summary(summary, *, ablation):
         lines.extend([*metrics_table(benchmark[key], labels, ablation=ablation), ""])
         if ablation:
             digests = {run["artifacts"]["stage1_factors_sha256"] for run in benchmark[key].values()}
-            lines.extend([f"四条秩 8 轨迹的首阶段 LoRA 因子共有 {len(digests)} 个不同的张量摘要。", ""])
+            equality = ("四条秩 8 轨迹的首阶段 LoRA 因子逐张量一致。" if len(digests) == 1
+                        else f"四条秩 8 轨迹的首阶段 LoRA 因子共有 {len(digests)} 个不同的张量摘要。")
+            lines.extend([equality, ""])
         else:
             lines.extend([*resources(benchmark), ""])
             deltas = tuple(benchmark["frozen_reference"]["archived_score_deltas"].values())
-            lines.extend([f"新冻结参考相对归档的平均变化为 {MAIN.percent(mean(deltas), signed=True)} 点，"
-                          f"最大单任务绝对变化为 {MAIN.percent(max(map(abs, deltas)))} 点。", ""])
+            lines.extend([f"新冻结参考相对归档的平均变化为 {100 * mean(deltas):+.4f} 点，"
+                          f"最大单任务绝对变化为 {100 * max(map(abs, deltas)):.4f} 点。", ""])
     return "\n".join([*lines, "[精确分数和溯源](summary.json)", ""])
 
 

@@ -2,7 +2,7 @@
 
 Ouro-1.4B，TRACE 官方两条顺序，种子 11。每种方法在每条顺序训练八个任务，合计 2,220 次更新。
 
-[文档索引](../../README.md) · [论文方法](../../../paper.md#3-方法) · [训练与评测口径](protocol.md) · [基线实现](baselines.md) · [TRACE 两顺序 vLLM 复现](../../../experiments/trace-spectral-vllm-seed11/README.md)
+[文档索引](../../README.md) · [历史谱分段方法](method.md) · [训练与评测口径](protocol.md) · [基线实现](baselines.md) · [TRACE 两顺序 vLLM 复现](../../../experiments/trace-spectral-vllm-seed11/README.md)
 
 ## 逐阶段归档
 

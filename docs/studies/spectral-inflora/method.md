@@ -2,7 +2,7 @@
 
 [两顺序对照结果](README.md) · [循环共享约束分析](loop-analysis.md)
 
-任务按同一条 TRACE 顺序到达。每个 Q/V 投影冻结底座和旧任务分支，只训练当前任务的增量。计算深度决定增量的注入轮次，InfLoRA 决定增量可用的输入子空间。推理累加所有已完成任务在对应轮次的谱段，由提示指定任务。 [谱分段 LoopLoRA](../../../paper.md#31-设定与有序谱分段) · [InfLoRA 原文](https://arxiv.org/html/2404.00228v3#S3.SS2.SSS2)
+任务按同一条 TRACE 顺序到达。每个 Q/V 投影冻结底座和旧任务分支，只训练当前任务的增量。计算深度决定增量的注入轮次，InfLoRA 决定增量可用的输入子空间。推理累加所有已完成任务在对应轮次的谱段，由提示指定任务。 [谱分段 LoopLoRA](../spectral-looplora/method.md#31-设定与有序谱分段) · [InfLoRA 原文](https://arxiv.org/html/2404.00228v3#S3.SS2.SSS2)
 
 ## 当前任务的固定输入子空间
 

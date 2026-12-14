@@ -1,6 +1,6 @@
 # 早期 TRACE 五方法结果 · 顺序 2
 
-[TRACE 两顺序配对深度](README.md) · [论文主结果](../../../paper.md#44-论文主结果) · [顺序 1](order-1.md) · [训练阶段 × 测试任务](#训练阶段--测试任务)
+[TRACE 两顺序配对深度](README.md) · [历史谱分段主结果](../../../experiments/trace-crg-fisher234-seed11/report/main-summary.md) · [顺序 1](order-1.md) · [训练阶段 × 测试任务](#训练阶段--测试任务)
 
 五种方法使用 TRACE 作者的第二条训练顺序和种子 11，沿用顺序 1 的已锁定配方。阶段 1 至 8 依次为 NumGLUE-cm、NumGLUE-ds、FOMC、20Minuten、C-STANCE、Py150、MeetingBank 和 ScienceQA。 [实验配置](../../../experiments/trace-order2-seed11/README.md)
 

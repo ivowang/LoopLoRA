@@ -1,6 +1,6 @@
 # 早期 TRACE 五方法结果 · 顺序 1
 
-[TRACE 两顺序配对深度](README.md) · [论文主结果](../../../paper.md#44-论文主结果) · [顺序 2](order-2.md) · [训练阶段 × 测试任务](#训练阶段--测试任务)
+[TRACE 两顺序配对深度](README.md) · [历史谱分段主结果](../../../experiments/trace-crg-fisher234-seed11/report/main-summary.md) · [顺序 2](order-2.md) · [训练阶段 × 测试任务](#训练阶段--测试任务)
 
 五方法评测于 2026 年 12 月 4 日完成。谱分段 LoopLoRA、顺序 LoRA、O-LoRA、InfLoRA 和 SD-LoRA 共同使用冻结的 Ouro-1.4B、TRACE 官方顺序 1、种子 11、48 个循环核 Q/V 投影和每任务每投影 rank 8。每任务训练五遍，监督目标为深度 4 的 CE 加 0.2 倍深度 2 的 CE。每种方法完成八任务、2,220 次更新、2,199,155 个目标 token 和 18,438,000 个 padded token。学习率在 C-STANCE → FOMC 开发集上锁定。 [开发与设置](protocol.md) · [新增基线实现](baselines.md)
 

@@ -1,6 +1,6 @@
 # TRACE 两顺序深度实验的 vLLM 复现
 
-Ouro-1.4B、TRACE 官方两条八任务顺序、种子 11。按总秩 8 配方从冻结 Ouro 重新训练两条谱分段轨迹。旧谱分段以及顺序 LoRA、O-LoRA、InfLoRA、SD-LoRA 使用各自的原始训练检查点做 vLLM 重放。旧谱分段提供同后端的训练复现参照。 [方法](../../paper.md#3-方法) · [数据和训练协议](../../docs/studies/spectral-looplora/protocol.md) · [复现核验](review.md) · [论文主实验](../trace-crg-seven-methods-seed11/README.md)
+Ouro-1.4B、TRACE 官方两条八任务顺序、种子 11。按总秩 8 配方从冻结 Ouro 重新训练两条谱分段轨迹。旧谱分段以及顺序 LoRA、O-LoRA、InfLoRA、SD-LoRA 使用各自的原始训练检查点做 vLLM 重放。旧谱分段提供同后端的训练复现参照。 [方法](../../docs/studies/spectral-looplora/method.md) · [数据和训练协议](../../docs/studies/spectral-looplora/protocol.md) · [复现核验](review.md) · [论文主实验](../trace-crg-seven-methods-seed11/README.md)
 
 每条轨迹在深度 2 和 4 各评测八个阶段，每阶段测试全部八项任务。深度 2 使用固定的 1,817 条样本，深度 4 用完整的 7,794 条样本，并保留同一固定子集的分数。所有评测共用同一 vLLM 版本和冻结模型参考。
 
