@@ -13,8 +13,7 @@ from looplora.backends import load_backend
 from looplora.crg_scoring import CRG_TASKS, score_crg_example
 from looplora.deferred import _evaluator_identity
 from looplora.metrics import summarize_run
-from looplora.prompt_runtime import (DEPTH, PromptVLLM, load_prompt_config, prediction_matches,
-                                     query_ids, read_stage_journal)
+from looplora.prompt_runtime import PromptVLLM, load_prompt_config, prediction_matches, query_ids, read_stage_journal
 from looplora.prompt_train import (bank_for, checkpoint_identity, query_batches, read_checkpoint, run_order,
                                    train_prompt_run, verify_bank_stage)
 from looplora.run import (EVAL_TOKENS, dataset_hash, evaluation_records, event, measured_score, source_hash,
@@ -26,7 +25,8 @@ def query_signature(config, path, order):
     keys = ("model", "dtype", "eval_split", "eval_seed", "eval_cap", "exclude_test_prompt_duplicates",
             "max_length", "max_new_tokens")
     return {key: getattr(config, key) for key in keys} | {
-        "order": order, "manifest_sha256": dataset_hash(path), "depth": DEPTH, "source_sha256": source_hash(),
+        "order": order, "manifest_sha256": dataset_hash(path), "depth": config.train_depth,
+        "source_sha256": source_hash(),
     }
 
 
@@ -62,7 +62,7 @@ def cache_queries(config, output):
         verify_split_hash(data, manifest, task, train.eval_split)
         if train.eval_split == "dev" and train.exclude_test_prompt_duplicates:
             verify_split_hash(data, manifest, task, "test")
-        rows = evaluation_records(train, data, task, DEPTH)
+        rows = evaluation_records(train, data, task, train.train_depth)
         queries = [query_ids(backend.tokenizer, row["prompt"], train.max_length) for row in rows]
         maximum = generation_limit(train, task)
         sources = [prompt_ids(backend.tokenizer, row["prompt"], train.max_length - maximum) for row in rows]
@@ -94,7 +94,7 @@ def predict_task(engine, bank, config, candidate, task):
         inputs = [tokens[index] for index in indices]
         for index, pair in zip(indices, engine.predict(inputs, prefixes, maximum), strict=True):
             result[index] = pair
-    event("vllm_generation", method=config.method, depth=DEPTH, task=task, requests=len(tokens),
+    event("vllm_generation", method=config.method, depth=train.train_depth, task=task, requests=len(tokens),
           text_tokens=sum(map(len, tokens)), seconds=time.monotonic() - start, route_counts=route_counts)
     return result, route_counts
 
@@ -115,6 +115,7 @@ def score_predictions(rows, outputs, task, path):
 
 def evaluate_prompt(config, config_path, query_path, first, last):
     train = config.training
+    depth = train.train_depth
     root = Path(train.run_dir)
     data, manifest, order = run_order(train)
     if not 1 <= first <= last <= len(order):
@@ -131,7 +132,7 @@ def evaluate_prompt(config, config_path, query_path, first, last):
         verify_split_hash(data, manifest, task, train.eval_split)
         if train.eval_split == "dev" and train.exclude_test_prompt_duplicates:
             verify_split_hash(data, manifest, task, "test")
-        rows[task] = evaluation_records(train, data, task, DEPTH)
+        rows[task] = evaluation_records(train, data, task, depth)
         check_task(cache["tasks"][task], rows[task], task)
     directory = root / "evaluation"
     directory.mkdir(exist_ok=True)
@@ -139,7 +140,7 @@ def evaluate_prompt(config, config_path, query_path, first, last):
     for stage in range(first, last + 1):
         journal = directory / f"stage-{stage}.json"
         checkpoint_path = root / f"stage-{stage}.pt"
-        metadata = {"stage": stage, "depth": DEPTH, "checkpoint_sha256": dataset_hash(checkpoint_path),
+        metadata = {"stage": stage, "depth": depth, "checkpoint_sha256": dataset_hash(checkpoint_path),
                     "query_cache_sha256": cache_digest, "config_sha256": config_digest,
                     "source_sha256": identity["source_sha256"], "manifest_sha256": identity["manifest_sha256"],
                     "evaluator": evaluator}
@@ -153,9 +154,14 @@ def evaluate_prompt(config, config_path, query_path, first, last):
                 continue
             checkpoint = read_checkpoint(checkpoint_path, stage, identity)
             if engine is None:
-                engine = PromptVLLM(train, config.length)
-            vocab, width = engine.embedding.shape
-            bank = bank_for(config, width, vocab, state=checkpoint["bank"], device=train.device).eval()
+                engine_type = PromptVLLM
+                if train.model == "inkling":
+                    from looplora.inkling_vllm import InklingPromptVLLM
+
+                    engine_type = InklingPromptVLLM
+                engine = engine_type(train, config.length)
+            bank = bank_for(config, engine.embedding.shape[-1], engine.vocab_size,
+                            state=checkpoint["bank"], device=train.device).eval()
             del checkpoint
             verify_bank_stage(config, bank, stage)
             if config.method == "hide-prompt":
@@ -169,13 +175,15 @@ def evaluate_prompt(config, config_path, query_path, first, last):
                 if routes is not None:
                     scores[task]["route_counts"] = routes
                 write_json(journal, metadata | {"scores": scores})
-                event("evaluation", stage=stage, depth=DEPTH, task=task, **scores[task])
-            event("deferred_stage_evaluated", stage=stage, depth=DEPTH, run=str(root))
+                event("evaluation", stage=stage, depth=depth, task=task, **scores[task])
+            event("deferred_stage_evaluated", stage=stage, depth=depth, run=str(root))
             del bank
 
 
 def finalize_prompt(config, config_path):
     train = config.training
+    depth = train.train_depth
+    depth_key = str(depth)
     root = Path(train.run_dir)
     data, _, order = run_order(train)
     training = json.loads((root / "training.json").read_bytes())
@@ -183,24 +191,24 @@ def finalize_prompt(config, config_path):
     if (training["done"] != len(order) or training["meta"]["order"] != order
             or any(training["meta"][key] != value for key, value in identity.items())):
         raise ValueError("Training did not complete under the declared prompt recipe.")
-    frozen = json.loads(Path(train.frozen_reference).read_bytes())["scores"]["0"]["4"]
+    frozen = json.loads(Path(train.frozen_reference).read_bytes())["scores"]["0"][depth_key]
     samples = {task: (len(rows), sample_digest(rows))
-               for task in order if (rows := evaluation_records(train, data, task, DEPTH))}
+               for task in order if (rows := evaluation_records(train, data, task, depth))}
     for task in order:
         if (frozen[task]["count"], frozen[task]["ids_sha256"]) != samples[task]:
             raise ValueError("Prompt evaluation uses a different test set from the frozen reference.")
-    scores = {"0": {"4": frozen}}
+    scores = {"0": {depth_key: frozen}}
     for stage, task in enumerate(order, start=1):
-        metadata = {"stage": stage, "depth": DEPTH, "config_sha256": dataset_hash(config_path),
+        metadata = {"stage": stage, "depth": depth, "config_sha256": dataset_hash(config_path),
                     "checkpoint_sha256": dataset_hash(root / f"stage-{stage}.pt"),
                     "manifest_sha256": identity["manifest_sha256"], "source_sha256": identity["source_sha256"]}
         records = read_stage_journal(root / "evaluation" / f"stage-{stage}.json", metadata, order)
         if (training["steps"][str(stage)]["task"] != task or set(records) != set(order)
                 or any((records[t]["count"], records[t]["ids_sha256"]) != samples[t] for t in order)):
             raise ValueError(f"Prompt stage {stage} does not cover all prescribed tasks and samples.")
-        scores[str(stage)] = {"4": records}
+        scores[str(stage)] = {depth_key: records}
     result = {"meta": training["meta"], "scores": scores, "steps": training["steps"],
-              "summary": summarize_run(scores, order, (DEPTH,), DEPTH)}
+              "summary": summarize_run(scores, order, (depth,), depth)}
     write_json(root / "results.json", result)
     event("complete", run=str(root), summary=result["summary"])
 

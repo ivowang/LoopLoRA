@@ -17,6 +17,8 @@
 | Ours，秩 8 | [8×8](../experiments/trace-crg-shared-fisher-seed11/report/trace-matrices.md#ours-rank-8) | [10×10](../experiments/trace-crg-shared-fisher-seed11/report/crg-matrices.md#ours-rank-8) |
 | Ours，秩 32 | [8×8](../experiments/trace-crg-shared-fisher-seed11/report/trace-matrices.md#ours-rank-32) | [10×10](../experiments/trace-crg-shared-fisher-seed11/report/crg-matrices.md#ours-rank-32) |
 
+[Inkling 2 Mini Base 主比较的实验配方与复现](../experiments/inkling-mini-trace-crg-seed11/README.md)
+
 ## 机制消融
 
 每套任务流使用同一秩 8 的共享 LoRA，比较跳过 Fisher、第四轮单读出、第二及第四轮双读出与 Ours 的三读出。 [消融汇总](../experiments/trace-crg-shared-fisher-seed11/report/ablation-summary.md) · [TRACE 矩阵](../experiments/trace-crg-shared-fisher-seed11/report/trace-ablations.md) · [CRG 矩阵](../experiments/trace-crg-shared-fisher-seed11/report/crg-ablations.md)

@@ -149,6 +149,26 @@ def test_token_replay_calibrates_a_foldable_head_from_aggregate_moments():
     torch.testing.assert_close(method.project(features.bfloat16(), base_head), folded, atol=.01, rtol=.01)
 
 
+def test_hide_softcaps_frozen_logits_before_the_residual_in_wtp_and_tap():
+    method = HiDePrompt(4, 3, 7, head_rank=2)
+    base_head = nn.Linear(4, 7)
+    queries, readings, features, labels = _observations(0)
+    with torch.no_grad():
+        base_head.weight.zero_()
+        base_head.bias.copy_(torch.arange(-3., 4.) * 10.)
+
+    method.begin_stage(seed=10, embedding_std=.1)
+    base_logits = base_head(features).detach().tanh()
+    labels = torch.zeros_like(labels)
+    initial_loss = F.cross_entropy(base_logits, labels)
+    calibrated = method.finish_stage(queries, readings, features, labels, base_head, seed=20,
+                                     postprocess_logits=torch.tanh)
+    assert calibrated["tap_ce_before"] == pytest.approx(initial_loss.item())
+    assert method.head_delta().norm() > 0.
+    expected = base_logits + F.linear(features, method.head_delta())
+    torch.testing.assert_close(method.project(features, base_head, postprocess_logits=torch.tanh), expected)
+
+
 def test_single_position_prior_and_failed_calibration_leave_stage_retryable():
     method = HiDePrompt(4, 3, 7, head_rank=2)
     base_head = _base_head()

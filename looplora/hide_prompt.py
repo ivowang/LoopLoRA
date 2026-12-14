@@ -1,5 +1,6 @@
 """HiDe-Prompt for causal generation with a frozen recurrent decoder."""
 
+from collections.abc import Callable
 from dataclasses import dataclass
 import math
 
@@ -80,11 +81,13 @@ class _TokenMoments:
         return mean + noise * self.variances[component].sqrt(), self.token_ids[token_index]
 
 
-def _project(hidden, base_head, input_factor, output_factor):
+def _project(hidden, base_head, input_factor, output_factor, postprocess_logits):
     weight = base_head.weight.detach()
     bias = base_head.bias.detach() if base_head.bias is not None else None
     with torch.autocast(device_type=hidden.device.type, enabled=False):
         base = F.linear(hidden.to(dtype=weight.dtype), weight, bias)
+        if postprocess_logits is not None:
+            base = postprocess_logits(base)
     return add_vocab_residual(base, hidden, input_factor, output_factor)
 
 
@@ -175,8 +178,9 @@ class HiDePrompt(nn.Module):
     def head_parameters(self) -> tuple[nn.Parameter, nn.Parameter]:
         return self.input_factor, self.output_factor
 
-    def project(self, hidden: Tensor, base_head: nn.Module) -> Tensor:
-        return _project(hidden, base_head, *self.head_parameters())
+    def project(self, hidden: Tensor, base_head: nn.Module, *,
+                postprocess_logits: Callable[[Tensor], Tensor] | None = None) -> Tensor:
+        return _project(hidden, base_head, *self.head_parameters(), postprocess_logits)
 
     @torch.no_grad()
     def head_delta(self) -> Tensor:
@@ -186,7 +190,8 @@ class HiDePrompt(nn.Module):
     @torch.inference_mode(False)
     @torch.no_grad()
     def finish_stage(self, queries: Tensor, reading: Tensor, features: Tensor, labels: Tensor,
-                     base_head: nn.Module, *, seed: int) -> dict:
+                     base_head: nn.Module, *, seed: int,
+                     postprocess_logits: Callable[[Tensor], Tensor] | None = None) -> dict:
         if self.current_prompt is None:
             raise RuntimeError("Begin a HiDe-Prompt stage before calibrating it.")
 
@@ -218,7 +223,7 @@ class HiDePrompt(nn.Module):
 
         router_weight, router_bias, tii = self._fit_router(query_means, query_variances.sqrt(), generator)
         replay_tasks = [task.to(device) for task in self._token_moments] + [moments]
-        input_factor, output_factor, tap = self._fit_head(replay_tasks, base_head, generator)
+        input_factor, output_factor, tap = self._fit_head(replay_tasks, base_head, generator, postprocess_logits)
 
         token_gaussians = int((moments.counts >= 2).sum().item())
         audit = {
@@ -296,7 +301,7 @@ class HiDePrompt(nn.Module):
         }
 
     @torch.enable_grad()
-    def _fit_head(self, tasks, base_head, generator):
+    def _fit_head(self, tasks, base_head, generator, postprocess_logits):
         input_factor, output_factor = (factor.detach().clone().requires_grad_() for factor in self.head_parameters())
         optimizer = torch.optim.AdamW((input_factor, output_factor), lr=_TAP_LR, weight_decay=0)
 
@@ -312,7 +317,7 @@ class HiDePrompt(nn.Module):
             correct = torch.zeros((), dtype=torch.long, device=total_loss.device)
             n = 0
             for features, labels in batches:
-                logits = _project(features, base_head, input_factor, output_factor)
+                logits = _project(features, base_head, input_factor, output_factor, postprocess_logits)
                 total_loss += F.cross_entropy(logits, labels, reduction="sum")
                 correct += (logits.argmax(-1) == labels).sum()
                 n += len(labels)
@@ -322,7 +327,7 @@ class HiDePrompt(nn.Module):
         before, _ = score(eval_batches)
         for _ in range(_TAP_ROUNDS):
             for features, labels in replay():
-                logits = _project(features, base_head, input_factor, output_factor)
+                logits = _project(features, base_head, input_factor, output_factor, postprocess_logits)
                 loss = F.cross_entropy(logits, labels)
                 optimizer.zero_grad(set_to_none=True)
                 loss.backward()

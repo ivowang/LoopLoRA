@@ -10,17 +10,35 @@ from torch.nn import functional as F
 
 MODEL_REVISIONS = {
     "ouro": ("ByteDance/Ouro-1.4B", "574fa66cb8bf5abdc979642d01cf2b79b16bfab1"),
+    "inkling": ("thinkingmachines/Inkling-2-Mini-Base", "b733a3f3232b24bf3f8015d80ca16705d972d40a"),
 }
 
 
-def ouro_snapshot(cache_dir=None) -> Path:
+def model_snapshot(model, cache_dir=None) -> Path:
     from huggingface_hub.constants import HF_HUB_CACHE
 
-    local_path = os.environ.get("LOOPLORA_OURO_SNAPSHOT")
+    local_path = os.environ.get(f"LOOPLORA_{model.upper()}_SNAPSHOT")
     if local_path:
         return Path(local_path)
-    repo, revision = MODEL_REVISIONS["ouro"]
+    repo, revision = MODEL_REVISIONS[model]
     return Path(cache_dir or HF_HUB_CACHE) / ("models--" + repo.replace("/", "--")) / "snapshots" / revision
+
+
+def ouro_snapshot(cache_dir=None) -> Path:
+    return model_snapshot("ouro", cache_dir)
+
+
+@contextmanager
+def checkpointed_calibration(layers):
+    # Checkpoint the selected decoder blocks while keeping their children in eval mode.
+    blocks = [(layer, layer.training) for layer in layers if getattr(layer, "gradient_checkpointing", False)]
+    try:
+        for layer, _ in blocks:
+            layer.training = True
+        yield
+    finally:
+        for layer, training in blocks:
+            layer.training = training
 
 
 @dataclass(frozen=True)
@@ -32,6 +50,8 @@ class Target:
 
 
 class Backend:
+    preserve_model_precision = False
+
     def __init__(self, model, tokenizer):
         self.model = model.requires_grad_(False).eval()
         self.tokenizer = tokenizer
@@ -46,10 +66,16 @@ class Backend:
         self.calls.clear()
 
     def project(self, hidden: Tensor) -> Tensor:
-        return self.model.lm_head(hidden)
+        return self.postprocess_logits(self.model.lm_head(hidden))
+
+    def postprocess_logits(self, logits: Tensor) -> Tensor:
+        return logits
 
     def hidden_at_depths(self, input_ids, attention_mask, depths):
         return tuple(self.hidden(input_ids, attention_mask, depth) for depth in depths)
+
+    def hidden_from_embeds(self, embeddings, attention_mask, depths):
+        raise NotImplementedError("This backend does not support continuous input embeddings.")
 
     def verify_calls(self, depth: int):
         if self.calls != list(range(1, depth + 1)):
@@ -96,29 +122,24 @@ class OuroBackend(Backend):
         width = cfg.num_key_value_heads * (cfg.head_dim or cfg.hidden_size // cfg.num_attention_heads)
         return 2 * width * cfg.num_hidden_layers * depth * next(self.model.parameters()).element_size()
 
-    @contextmanager
     def calibration_context(self):
-        # HF's individual decoder layers only checkpoint in training mode.
-        # Leave their children in evaluation mode while collecting model scores.
-        blocks = [layer for layer in self.model.model.layers if layer.gradient_checkpointing]
-        states = [layer.training for layer in blocks]
-        try:
-            for layer in blocks:
-                layer.training = True
-            yield
-        finally:
-            for layer, state in zip(blocks, states, strict=True):
-                layer.training = state
+        return checkpointed_calibration(self.model.model.layers)
 
     def hidden(self, input_ids, attention_mask, depth: int):
         return self.hidden_at_depths(input_ids, attention_mask, (depth,))[0]
 
     def hidden_at_depths(self, input_ids, attention_mask, depths):
+        return self._readouts(attention_mask, depths, input_ids=input_ids)
+
+    def hidden_from_embeds(self, embeddings, attention_mask, depths):
+        return self._readouts(attention_mask, depths, inputs_embeds=embeddings)
+
+    def _readouts(self, attention_mask, depths, **inputs):
         depth = max(depths)
         if min(depths) < 1:
             raise ValueError("Readout depths must be positive.")
         with self.depth_config(depth):
-            _, states, _ = self.model.model(input_ids=input_ids, attention_mask=attention_mask, use_cache=False)
+            _, states, _ = self.model.model(attention_mask=attention_mask, use_cache=False, **inputs)
             self.verify_calls(depth)
             if len(states) != depth:
                 raise RuntimeError("Ouro did not return each loop's normalized state.")
@@ -243,6 +264,11 @@ def load_backend(model: str, device, dtype=torch.bfloat16, cache_dir=None, *, ch
         if toy_checkpoint:
             network.load_state_dict(torch.load(toy_checkpoint, map_location="cpu", weights_only=True))
         return ToyBackend(network.to(device=device, dtype=dtype), ByteTokenizer())
+
+    if model == "inkling":
+        from looplora.inkling import load_inkling
+
+        return load_inkling(model_snapshot(model, cache_dir), device, dtype, checkpointing=checkpointing)
 
     from transformers import AutoModelForCausalLM, AutoTokenizer
 

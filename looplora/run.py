@@ -134,6 +134,10 @@ class Config:
         if self.auxiliary_depth_weight and self.train_depth <= 2 and self.method != "frozen":
             raise ValueError("Auxiliary depth-2 loss requires a deeper terminal readout.")
         method = METHODS[self.method]
+        if self.model == "inkling" and (method.adapter not in {
+                "lora", "o_lora", "sd_lora", "inflora", "shared_fisher_lora"
+        } or (self.train_depth, tuple(self.depths), tuple(self.primary_depths)) != (3, (3,), (3,))):
+            raise ValueError("Inkling uses a supported static adapter and its native three-pass protocol.")
         if (not math.isfinite(self.depth_gain_lr) or self.depth_gain_lr < 0
                 or bool(self.depth_gain_lr) != method.depth_gain):
             raise ValueError("Set a positive depth gain learning rate only for the learned increment.")
@@ -207,8 +211,8 @@ class Config:
         if self.eval_backend not in {"transformers", "vllm"}:
             raise ValueError("Evaluation backend must be transformers or vllm.")
         if self.eval_backend == "vllm":
-            if self.model != "ouro" or self.device not in {"cuda", "cuda:0"} or not self.deferred_evaluation:
-                raise ValueError("vLLM evaluation requires deferred Ouro evaluation on one visible CUDA device.")
+            if self.model not in {"ouro", "inkling"} or self.device not in {"cuda", "cuda:0"} or not self.deferred_evaluation:
+                raise ValueError("vLLM evaluation requires a supported recurrent model and deferred CUDA evaluation.")
             if not 0. < self.vllm_gpu_memory_utilization < 1.:
                 raise ValueError("vLLM GPU memory utilization must be between zero and one.")
             if (type(self.vllm_max_num_seqs) is not int or self.vllm_max_num_seqs < 1
@@ -424,10 +428,13 @@ def evaluate_scores(config, manifest, tasks_by_depth, predict, *, journal=None, 
             predictions = predict(rows, depth, task)
             if prediction_dir is not None:
                 predictions, reasons = predictions
-                outcomes = [score_crg_example(task, pred, row) for pred, row in zip(predictions, rows, strict=True)]
-                details = [{"id": row["id"], "prediction": pred, "finish_reason": reason,
-                            "format_valid": valid, "correct": correct}
-                           for row, pred, reason, (valid, correct) in zip(rows, predictions, reasons, outcomes, strict=True)]
+                details = [{"id": row["id"], "prediction": pred, "finish_reason": reason}
+                           for row, pred, reason in zip(rows, predictions, reasons, strict=True)]
+                outcomes = None
+                if task in CRG_TASKS:
+                    outcomes = [score_crg_example(task, pred, row) for pred, row in zip(predictions, rows, strict=True)]
+                    for detail, (valid, correct) in zip(details, outcomes, strict=True):
+                        detail.update(format_valid=valid, correct=correct)
                 prediction_dir.mkdir(parents=True, exist_ok=True)
                 path = prediction_dir / f"{task}.json"
                 write_json(path, details)

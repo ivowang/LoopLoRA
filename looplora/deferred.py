@@ -11,7 +11,7 @@ import time
 
 import torch
 
-from looplora.backends import load_backend, ouro_snapshot
+from looplora.backends import load_backend, model_snapshot, ouro_snapshot
 from looplora.crg_scoring import CRG_TASKS
 from looplora.metrics import summarize_run
 from looplora.run import (
@@ -69,7 +69,7 @@ def _distribution_identity(name):
 def _snapshot_implementation(config):
     if config.model == "toy":
         return None
-    snapshot = ouro_snapshot(config.cache_dir)
+    snapshot = model_snapshot(config.model, config.cache_dir)
     if not (snapshot / "config.json").is_file():
         raise FileNotFoundError(f"Cannot identify the model implementation in {snapshot}.")
     suffixes = {".py", ".json", ".txt", ".model", ".tiktoken", ".jinja"}
@@ -91,13 +91,33 @@ def _evaluator_identity(config):
     if config.model == "ouro":
         weights = ouro_snapshot(config.cache_dir) / "model.safetensors"
         identity["hf_snapshot_weights_sha256"] = dataset_hash(weights)
-    if config.eval_backend == "vllm":
-        from looplora.vllm_backend import VLLM_WORKER_ENV
+    if config.model == "inkling":
+        from looplora.inkling import verified_weight_digest
 
+        identity["hf_snapshot_weights_sha256"] = verified_weight_digest(model_snapshot("inkling", config.cache_dir))
+    if config.eval_backend == "vllm":
+        if config.model == "inkling":
+            from looplora.inkling_vllm import INKLING_VLLM_WORKER_ENV
+
+            worker_environment = INKLING_VLLM_WORKER_ENV
+        else:
+            from looplora.vllm_backend import VLLM_WORKER_ENV
+
+            worker_environment = VLLM_WORKER_ENV
         identity["backend"] = config.eval_backend
         identity["engine"] = {key: getattr(config, key) for key in EVALUATOR_SETTINGS if key != "eval_backend"}
-        identity["worker_environment"] = VLLM_WORKER_ENV.copy()
+        identity["worker_environment"] = worker_environment.copy()
     return identity
+
+
+def _vllm_backend(config, depth, tasks):
+    if config.model == "inkling":
+        from looplora.inkling_vllm import InklingVLLM
+
+        return InklingVLLM(config, depth, tasks)
+    from looplora.vllm_backend import VLLMBackend
+
+    return VLLMBackend(config, depth, tasks)
 
 
 class _Run:
@@ -174,6 +194,14 @@ class _Run:
     def evaluates_crg(self):
         return all(task in CRG_TASKS for task in self.order) and self.config.eval_backend == "vllm"
 
+    def archives_predictions(self):
+        return self.config.eval_backend == "vllm" and (self.config.model == "inkling" or self.evaluates_crg())
+
+    def matches_predictions(self, stage, depth, task, point):
+        predictions = self.predictions(stage, depth) / f"{task}.json"
+        return (isinstance(point, dict) and predictions.is_file()
+                and dataset_hash(predictions) == point.get("predictions_sha256"))
+
     def shard_metadata(self, stage, depth, snapshot_sha):
         return {"config": self.settings, "evaluation": self.protocol, "stage": stage, "depth": depth,
                 "checkpoint_sha256": snapshot_sha, "evaluator": self.evaluator}
@@ -197,13 +225,13 @@ class _Run:
         for task, point in scores.items():
             full, panel = self.identities(task, depth)
             _validate_point(point, full, f"{location}, task {task}")
+            if self.archives_predictions() and not self.matches_predictions(stage, depth, task, point):
+                raise ValueError(f"Missing or inconsistent raw predictions in {location}, task {task}.")
             if self.evaluates_crg():
                 correct, valid = point.get("correct"), point.get("format_valid")
-                predictions = self.predictions(stage, depth) / f"{task}.json"
                 if (type(correct) is not int or type(valid) is not int
                         or not 0 <= correct <= valid <= point["count"]
-                        or point["score"] != correct / point["count"]
-                        or not predictions.is_file() or dataset_hash(predictions) != point.get("predictions_sha256")):
+                        or point["score"] != correct / point["count"]):
                     raise ValueError(f"Inconsistent CRG prediction data in {location}, task {task}.")
             if panel is not None:
                 _validate_point(point.get("panel"), panel, f"{location}, panel for {task}")
@@ -223,6 +251,14 @@ class _Run:
         if payload.keys() != {"_meta", depth_key}:
             raise ValueError(f"Expected a single score depth {depth} in {path}.")
         entries = payload[depth_key]
+        if (not complete and self.config.model == "inkling" and self.archives_predictions()
+                and isinstance(entries, dict) and set(entries).issubset(self.plans[stage][depth])):
+            retained = {task: point for task, point in entries.items()
+                        if self.matches_predictions(stage, depth, task, point)}
+            if retained.keys() != entries.keys():
+                self.validate_scores(retained, stage, depth, path, complete=False)
+                write_json(path, {"_meta": metadata, depth_key: retained})
+                return retained
         self.validate_scores(entries, stage, depth, path, complete=complete)
         return entries
 
@@ -270,9 +306,7 @@ def evaluate_depth(config: Config, depth: int, *, first_stage: int = 1,
                 raise ValueError(f"Expected a complete stage {stage} checkpoint in {checkpoint_path}.")
             if config.eval_backend == "vllm":
                 if vllm is None:
-                    from looplora.vllm_backend import VLLMBackend
-
-                    vllm = VLLMBackend(config, depth, len(run.order))
+                    vllm = _vllm_backend(config, depth, len(run.order))
                 vllm.restore(checkpoint["bank"])
             else:
                 if bank is None:
@@ -287,7 +321,7 @@ def evaluate_depth(config: Config, depth: int, *, first_stage: int = 1,
                 write_json(journal, {"_meta": metadata, str(depth): {}})
             if vllm is None:
                 evaluate(bank, config, run.manifest, {depth: tasks}, journal=journal)
-            elif run.evaluates_crg():
+            elif run.archives_predictions():
                 evaluate_scores(config, run.manifest, {depth: tasks}, vllm.predict_details, journal=journal,
                                 prediction_dir=run.predictions(stage, depth))
             else:
@@ -297,17 +331,23 @@ def evaluate_depth(config: Config, depth: int, *, first_stage: int = 1,
 
 
 def frozen_depth(config, depth, output):
-    from looplora.vllm_backend import VLLMBackend
-
     run = _Run(config)
     if config.eval_backend != "vllm" or depth not in config.depths:
         raise ValueError("Select a configured depth for the vLLM frozen reference.")
-    if output.exists():
+    if output.is_file() and config.model == "inkling":
+        saved = _read_json(output)
+        if saved.get("meta") != {"evaluation": run.protocol, "evaluator": run.evaluator}:
+            raise ValueError(f"Frozen reference has incompatible provenance in {output}.")
+        if all(run.matches_predictions(0, depth, task, point)
+               for task, point in saved["scores"]["0"][str(depth)].items()):
+            run.validate_scores(saved["scores"]["0"][str(depth)], 0, depth, output, complete=True)
+            return
+    elif output.exists():
         raise FileExistsError(f"Frozen reference already exists in {output}.")
-    engine = VLLMBackend(config, depth, tasks=0)
-    if run.evaluates_crg():
+    engine = _vllm_backend(config, depth, tasks=0)
+    if run.archives_predictions():
         if Path(config.frozen_reference or "").resolve() != output.resolve():
-            raise ValueError("Use the configured frozen reference path for CRG.")
+            raise ValueError("Use the configured frozen reference path for archived predictions.")
         scores = evaluate_scores(config, run.manifest, {depth: run.plans[0][depth]}, engine.predict_details,
                                  prediction_dir=run.predictions(0, depth))
     else:

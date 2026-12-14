@@ -1,4 +1,4 @@
-"""Train task-sequential prompt banks without updating the Ouro backbone."""
+"""Train task-sequential prompt banks with a frozen recurrent backbone."""
 
 from dataclasses import asdict, dataclass
 import fcntl
@@ -16,8 +16,7 @@ from torch.nn import functional as F
 from looplora.backends import MODEL_REVISIONS, load_backend
 from looplora.coda_prompt import CodaPrompt
 from looplora.hide_prompt import HiDePrompt
-from looplora.prompt_runtime import (DEPTH, causal_targets, last_source_indices, prefix_readouts, query_ids,
-                                     source_queries)
+from looplora.prompt_runtime import causal_targets, last_source_indices, prefix_readouts, query_ids, source_queries
 from looplora.run import dataset_hash, event, load_rows, source_hash, tensor_bytes, verify_split_hash, write_json, write_weights
 from looplora.training import Encoded, batch_groups, encode_pair, pack_examples
 
@@ -41,9 +40,10 @@ def run_order(config):
 
 
 def checkpoint_identity(config):
+    train = config.training
     return {"config": json.loads(json.dumps(asdict(config))),
-            "model_revision": list(MODEL_REVISIONS["ouro"]),
-            "manifest_sha256": dataset_hash(Path(config.training.manifest)),
+            "model_revision": list(MODEL_REVISIONS[train.model]),
+            "manifest_sha256": dataset_hash(Path(train.manifest)),
             "source_sha256": source_hash()}
 
 
@@ -88,7 +88,8 @@ def load_prompt_examples(backend, path, manifest, task, split, cap, max_length):
 
 
 def query_batches(backend, sources, config):
-    return source_queries(backend, sources, micro_batch=config.micro_batch, device=config.device,
+    return source_queries(backend, sources, depth=config.train_depth, micro_batch=config.micro_batch,
+                          device=config.device,
                           token_budget=config.microbatch_tokens or config.micro_batch * config.max_length)
 
 
@@ -109,7 +110,7 @@ def split_prompt_batch(examples, batch_size, token_budget, prefix_length):
 
 def project(backend, bank, features):
     if isinstance(bank, HiDePrompt):
-        return bank.project(features, backend.model.lm_head)
+        return bank.project(features, backend.model.lm_head, postprocess_logits=backend.postprocess_logits)
     return backend.project(features)
 
 
@@ -119,7 +120,7 @@ def stage_losses(backend, bank, batch, subset, config):
         prefix = bank.train_prompt(len(subset))
     else:
         prefix = bank(torch.stack([item.query for item in subset]).to(train.device))
-    depths = (DEPTH, 2) if train.auxiliary_depth_weight else (DEPTH,)
+    depths = (train.train_depth, 2) if train.auxiliary_depth_weight else (train.train_depth,)
     states = prefix_readouts(backend, batch, prefix, depths)
     losses = []
     for hidden in states:
@@ -207,7 +208,7 @@ def instructed_features(backend, bank, examples, config, seed):
     offset = 0
     for subset in split_prompt_batch(examples, train.calibration_batch, train.microbatch_tokens, config.length):
         batch = pack_examples(subset, backend.tokenizer.pad_token_id, train.device)
-        terminal, = prefix_readouts(backend, batch, bank.train_prompt(len(subset)), (DEPTH,))
+        terminal, = prefix_readouts(backend, batch, bank.train_prompt(len(subset)), (train.train_depth,))
         rows = torch.arange(len(subset), device=terminal.device)
         reading.append(terminal[rows, last_source_indices(batch.labels, config.length)].cpu())
         target_hidden, target_labels = causal_targets(terminal, batch.labels, config.length)
@@ -229,7 +230,8 @@ def finish_stage(backend, bank, config, data, manifest, task, seed):
                                              train.calibration_cap, train.max_length)
     query = query_batches(backend, sources, train).to(train.device)
     reading, features, labels = instructed_features(backend, bank, examples, config, seed)
-    result = bank.finish_stage(query, reading, features, labels, backend.model.lm_head, seed=seed)
+    result = bank.finish_stage(query, reading, features, labels, backend.model.lm_head, seed=seed,
+                               postprocess_logits=backend.postprocess_logits)
     return result | {"calibration_examples": len(examples), "calibration_target_tokens": len(labels)}
 
 
@@ -269,7 +271,7 @@ def train_locked(config, root):
         backend = load_backend(train.model, train.device, getattr(torch, train.dtype), cache_dir=train.cache_dir,
                                checkpointing=train.activation_checkpointing)
         embedding = backend.model.get_input_embeddings().weight
-        bank = bank_for(config, embedding.shape[1], embedding.shape[0],
+        bank = bank_for(config, embedding.shape[1], backend.model.lm_head.out_features,
                         state=checkpoint["bank"] if checkpoint else None, device=train.device)
         verify_bank_stage(config, bank, done)
         embedding_std = embedding.detach().float().square().mean().sqrt().item()

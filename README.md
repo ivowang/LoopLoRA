@@ -16,6 +16,7 @@ LoopLoRA 在冻结的 Ouro 循环核上为每项任务训练一组四轮共享�
 ## 复现与归档
 
 - [共享 LoRA 配方、GPU 预检与运行入口](experiments/trace-crg-shared-fisher-seed11/README.md)
+- [Inkling 2 Mini Base 的 TRACE 与 CRG 配方和复现](experiments/inkling-mini-trace-crg-seed11/README.md)
 - [六个基线的配方与核验](experiments/trace-crg-seven-methods-seed11/README.md)
 - [Ouro 的 vLLM 后端](docs/guides/ouro-vllm.md) · [SwanLab 日志指南](docs/guides/swanlab.md)
 - [早期谱分段及补充实验](docs/README.md#补充实验与历史记录)

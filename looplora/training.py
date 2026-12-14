@@ -311,7 +311,8 @@ class AdapterBank:
 def _autocast(bank, device):
     weight = next(bank.backend.model.parameters())
     return torch.autocast(device_type=torch.device(device).type, dtype=torch.bfloat16,
-                          enabled=weight.dtype == torch.bfloat16)
+                          enabled=weight.dtype == torch.bfloat16 and not getattr(
+                              bank.backend, "preserve_model_precision", False))
 
 
 def batch_groups(examples, effective_batch, rng):
