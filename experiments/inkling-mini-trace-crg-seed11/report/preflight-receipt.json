@@ -1,0 +1,468 @@
+{
+  "frozen_logprob_errors": {
+    "max_absolute_error": 0.057559967041015625,
+    "mean_absolute_error": 0.012225967831909657
+  },
+  "long_sequences": {
+    "fisher": {
+      "captured_trace_sum": 1837.46142578125,
+      "rank": 24,
+      "readout_passes": {
+        "2": 3,
+        "3": 3
+      },
+      "seconds": 16.737849038094282,
+      "tokens": 460,
+      "tokens_by_depth": {
+        "2": 1380,
+        "3": 1380
+      },
+      "trace_sum": 1919.0389404296875
+    },
+    "peak_bytes": [
+      36995639296,
+      29523080704
+    ],
+    "prompt_tokens": 2080,
+    "target_tokens": 460,
+    "text_tokens": 2048
+  },
+  "methods": {
+    "coda-prompt": {
+      "crg": {
+        "checkpoints": {
+          "1": "d1c7a2f55d8ea4c4f0a990097ecdcef45496fc1193ae22b728ee82221c029c10",
+          "2": "0f614a4af70252dfba6ffd0b979e6f7298052c402969de2aae14265e85e597ee"
+        },
+        "logprob_errors": {
+          "1": {
+            "bf16_vs_packed": {
+              "max_absolute_error": 1.625551700592041,
+              "max_log_error_above_tail": 0.09229786694049835,
+              "max_tail_probability_error": 0.03888583928346634,
+              "mean_absolute_error": 0.16198360919952393
+            },
+            "cached_vs_prefill": {
+              "max_absolute_error": 0.06457901000976562,
+              "mean_absolute_error": 0.00872634444385767
+            }
+          },
+          "2": {
+            "bf16_vs_packed": {
+              "max_absolute_error": 0.1414828598499298,
+              "max_log_error_above_tail": 0.1414828598499298,
+              "max_tail_probability_error": 0.0008484572172164917,
+              "mean_absolute_error": 0.02941189520061016
+            },
+            "cached_vs_prefill": {
+              "max_absolute_error": 0.025994837284088135,
+              "mean_absolute_error": 0.005035133566707373
+            }
+          }
+        },
+        "peak_bytes": [
+          33567258624,
+          27405668864
+        ],
+        "result_sha256": "29c573186a6343d048a6d1003221797c3b92795110c98623f374a96250916923",
+        "training_seconds": 15.007661741226912
+      },
+      "trace": {
+        "checkpoints": {
+          "1": "40f9f14bf73f8788b2d2ff82b82716d8dc64ca29fa3a7677aa349c54d68e6220",
+          "2": "94c7d8e74cbebd4e4281ddd73cb8aa9224851b837cc5124cf05b4c18004120d1"
+        },
+        "logprob_errors": {
+          "1": {
+            "bf16_vs_packed": {
+              "max_absolute_error": 0.5253815650939941,
+              "max_log_error_above_tail": 0.0864725112915039,
+              "max_tail_probability_error": 0.009938817471265793,
+              "mean_absolute_error": 0.06564288586378098
+            },
+            "cached_vs_prefill": {
+              "max_absolute_error": 0.17694926261901855,
+              "mean_absolute_error": 0.019004667177796364
+            }
+          },
+          "2": {
+            "bf16_vs_packed": {
+              "max_absolute_error": 0.3063030540943146,
+              "max_log_error_above_tail": 0.3063030540943146,
+              "max_tail_probability_error": 0.00115220807492733,
+              "mean_absolute_error": 0.04583406820893288
+            },
+            "cached_vs_prefill": {
+              "max_absolute_error": 0.10428440570831299,
+              "mean_absolute_error": 0.021088378503918648
+            }
+          }
+        },
+        "peak_bytes": [
+          31300066816,
+          27866537984
+        ],
+        "result_sha256": "cbe7cc09265fdade003c3d92803f608f9ac18a6831541dd78c1aab0f83931639",
+        "training_seconds": 36.472437623888254
+      }
+    },
+    "hide-prompt": {
+      "crg": {
+        "checkpoints": {
+          "1": "da4d40253b39e47ebfb6b24f23df1db5930d5fb7244de476b8feb00044e02060",
+          "2": "2bc0d26afe940e98d7ceb733e8494b72388fa1ff60bdab432d1f5e50588e94b6"
+        },
+        "logprob_errors": {
+          "1": {
+            "bf16_vs_packed": {
+              "max_absolute_error": 0.36887025833129883,
+              "max_log_error_above_tail": 0.08428016304969788,
+              "max_tail_probability_error": 0.022690486162900925,
+              "mean_absolute_error": 0.0964413583278656
+            },
+            "cached_vs_prefill": {
+              "max_absolute_error": 0.10281145572662354,
+              "mean_absolute_error": 0.020280461758375168
+            }
+          },
+          "2": {
+            "bf16_vs_packed": {
+              "max_absolute_error": 0.42247486114501953,
+              "max_log_error_above_tail": 0.24869012832641602,
+              "max_tail_probability_error": 0.007223555818200111,
+              "mean_absolute_error": 0.13063611090183258
+            },
+            "cached_vs_prefill": {
+              "max_absolute_error": 0.29213666915893555,
+              "mean_absolute_error": 0.07119011133909225
+            }
+          }
+        },
+        "peak_bytes": [
+          33920745472,
+          27405668864
+        ],
+        "result_sha256": "84f9c26312d56f956ab3a7aadc6b808d05cdd3efc2cffe061be4fb2e4369e823",
+        "training_seconds": 16.67108966782689
+      },
+      "trace": {
+        "checkpoints": {
+          "1": "4fd7d54cdb126ec59bb35183cfca48e290aad58ebc4b32a26e37cb45fa4c56ce",
+          "2": "ad1f730fa834206b71d9d2dcddbd36984d6dfd9e0cc5849b80f62ef786837108"
+        },
+        "logprob_errors": {
+          "1": {
+            "bf16_vs_packed": {
+              "max_absolute_error": 0.25811100006103516,
+              "max_log_error_above_tail": 0.15031740069389343,
+              "max_tail_probability_error": 0.02099963277578354,
+              "mean_absolute_error": 0.10243457555770874
+            },
+            "cached_vs_prefill": {
+              "max_absolute_error": 0.1529298722743988,
+              "mean_absolute_error": 0.027271660044789314
+            }
+          },
+          "2": {
+            "bf16_vs_packed": {
+              "max_absolute_error": 0.707106351852417,
+              "max_log_error_above_tail": 0.14276999235153198,
+              "max_tail_probability_error": 0.009586116299033165,
+              "mean_absolute_error": 0.11737283319234848
+            },
+            "cached_vs_prefill": {
+              "max_absolute_error": 0.16811692714691162,
+              "mean_absolute_error": 0.03512983396649361
+            }
+          }
+        },
+        "peak_bytes": [
+          31744247808,
+          27866537984
+        ],
+        "result_sha256": "6f7dab18743685898505588f5e53d4341d9b6e3d23d3905cb4e76fd5e7ee608c",
+        "training_seconds": 36.97464866191149
+      }
+    },
+    "inflora": {
+      "crg": {
+        "checkpoints": {
+          "1": "df6409f358d212cd2eba838aff83f3524d2422d082e04e821620a9e30b2cf736",
+          "2": "25451a4e49e5a1247f68a16cd3acb4f9cd58d20424cec16613798c8ba80b4a24"
+        },
+        "logprob_errors": {
+          "1": {
+            "max_absolute_error": 0.3889462947845459,
+            "mean_absolute_error": 0.03919127210974693
+          },
+          "2": {
+            "max_absolute_error": 0.05226755142211914,
+            "mean_absolute_error": 0.01369659136980772
+          }
+        },
+        "peak_bytes": [
+          33963994624,
+          27360359936
+        ],
+        "result_sha256": "8c71fbfa99ed4a5e41627f1acec62abf4489048b5c06d5e60b27dfa01940ed07",
+        "training_seconds": 19.447258181869984
+      },
+      "trace": {
+        "checkpoints": {
+          "1": "d7e60f7b5fbbfbe216a1d488f62a27f9481f9350d9f68d310e4da0138b5b2f7d",
+          "2": "644111a32ef37e3fdb4a57470acfa94f588359413d4d01747958d4357deafafd"
+        },
+        "logprob_errors": {
+          "1": {
+            "max_absolute_error": 0.15681743621826172,
+            "mean_absolute_error": 0.020934561267495155
+          },
+          "2": {
+            "max_absolute_error": 0.23720669746398926,
+            "mean_absolute_error": 0.029783114790916443
+          }
+        },
+        "peak_bytes": [
+          36250917376,
+          27756768768
+        ],
+        "result_sha256": "0f07313103783ed64e940015060658f19a8e22d116611fa3053fb54887e4154c",
+        "training_seconds": 40.97703383117914
+      }
+    },
+    "lora": {
+      "crg": {
+        "checkpoints": {
+          "1": "23f03d6c7ff9a51b8656f0ffb866f68488e44b57eb32b5b9dc31c6db30a5d87c",
+          "2": "d601e2593fb812f5fbce36c813e0fbde0477d607be51ddbc95573a6d7435223f"
+        },
+        "logprob_errors": {
+          "1": {
+            "max_absolute_error": 0.038723111152648926,
+            "mean_absolute_error": 0.012446649372577667
+          },
+          "2": {
+            "max_absolute_error": 0.03861498832702637,
+            "mean_absolute_error": 0.012152946554124355
+          }
+        },
+        "peak_bytes": [
+          33729987072,
+          27360359936
+        ],
+        "result_sha256": "dad1be5798dd4bd2c242ddfd2b22fca38b6b382c1ebbb7c93e663004cdd69fd3",
+        "training_seconds": 10.061737712472677
+      },
+      "trace": {
+        "checkpoints": {
+          "1": "8cda9e3357783eb7cfedebef97223a300806091465c16dcbac0c17eabac3b99f",
+          "2": "46738badd4c93b4945164694e216a9d412400a111904c107ef21178d9f7ae55e"
+        },
+        "logprob_errors": {
+          "1": {
+            "max_absolute_error": 0.11078524589538574,
+            "mean_absolute_error": 0.02202387899160385
+          },
+          "2": {
+            "max_absolute_error": 0.039339661598205566,
+            "mean_absolute_error": 0.011242754757404327
+          }
+        },
+        "peak_bytes": [
+          35682786816,
+          27756768768
+        ],
+        "result_sha256": "ac50df923bbe4c98f6bda77355418b7a70bb47c0e4027234f0356f429f484b75",
+        "training_seconds": 32.97864833474159
+      }
+    },
+    "o-lora": {
+      "crg": {
+        "checkpoints": {
+          "1": "c34b4283fc2042c24fe5364540a7b91c5f70532491dc08a7d189298792a1792d",
+          "2": "6b7fe18d9c7ef3eaccc1bd48313a947824fec291f0c174318c9e1342f8d96a01"
+        },
+        "logprob_errors": {
+          "1": {
+            "max_absolute_error": 0.034851014614105225,
+            "mean_absolute_error": 0.01188033539801836
+          },
+          "2": {
+            "max_absolute_error": 0.05853879451751709,
+            "mean_absolute_error": 0.019349869340658188
+          }
+        },
+        "peak_bytes": [
+          33727900160,
+          27360359936
+        ],
+        "result_sha256": "18948fed19808826fadf5362a8414016f672d22d23a7dd65e423a3e6fa3c2ace",
+        "training_seconds": 10.292773019522429
+      },
+      "trace": {
+        "checkpoints": {
+          "1": "ef1655901e0e929ed4e315835d41c5f8a71f6eb458b6dbe22901ad09d416dacf",
+          "2": "bb7255723a9d13aad007a6ca40d2e9508f048ce6e1b270658e059738c63d5e84"
+        },
+        "logprob_errors": {
+          "1": {
+            "max_absolute_error": 0.08715534210205078,
+            "mean_absolute_error": 0.014734243042767048
+          },
+          "2": {
+            "max_absolute_error": 0.07561087608337402,
+            "mean_absolute_error": 0.016358735039830208
+          }
+        },
+        "peak_bytes": [
+          35945665024,
+          27756768768
+        ],
+        "result_sha256": "769e5090ae6c13f6f6ebe32433e66952f29b7c6a76bcb775fa073a5259bc3825",
+        "training_seconds": 33.927360497415066
+      }
+    },
+    "ours-rank32": {
+      "crg": {
+        "checkpoints": {
+          "1": "6c1bf7e3a563f1379e935691c3eabe59a1e961e6264aca559004a2dfc00efcb6",
+          "2": "7fad316881c84c9bc1ff1b6872172b5f24037e38b281be5c306317cbcf8de826"
+        },
+        "logprob_errors": {
+          "1": {
+            "max_absolute_error": 0.09716272354125977,
+            "mean_absolute_error": 0.016256513074040413
+          },
+          "2": {
+            "max_absolute_error": 0.09000372886657715,
+            "mean_absolute_error": 0.02419459819793701
+          }
+        },
+        "peak_bytes": [
+          33739975168,
+          27360359936
+        ],
+        "result_sha256": "32647c517fc3470e6d236848b46c36318e6a893600bec8dd27f499c9c812bff4",
+        "training_seconds": 55.55588199943304
+      },
+      "trace": {
+        "checkpoints": {
+          "1": "3f326df5b7f9f10b2bad3598afb0a42769cf8b42cf44211319134b0d5354bf68",
+          "2": "23f49ae80f84c691e8ee0e40d5711f77f6348d8e093ad4b2835c97d832e19579"
+        },
+        "logprob_errors": {
+          "1": {
+            "max_absolute_error": 0.05660372972488403,
+            "mean_absolute_error": 0.011549998074769974
+          },
+          "2": {
+            "max_absolute_error": 0.047701358795166016,
+            "mean_absolute_error": 0.013635595329105854
+          }
+        },
+        "peak_bytes": [
+          35968240128,
+          27756768768
+        ],
+        "result_sha256": "6778f397caed68164a64032484133a8e94842917f83395da1ea57e412779b496",
+        "training_seconds": 66.48417077213526
+      }
+    },
+    "ours-rank8": {
+      "crg": {
+        "checkpoints": {
+          "1": "d544fc07aa74febf8cccf930046f7a9e44f8b841427b5e1c1e821113b2196326",
+          "2": "241c22a367a6e058b7c0fabd15536dba2f606e16c09e2c66d21c74261f1b3cb7"
+        },
+        "logprob_errors": {
+          "1": {
+            "max_absolute_error": 0.038723111152648926,
+            "mean_absolute_error": 0.012446649372577667
+          },
+          "2": {
+            "max_absolute_error": 0.14381885528564453,
+            "mean_absolute_error": 0.020393425598740578
+          }
+        },
+        "peak_bytes": [
+          33481895424,
+          27360359936
+        ],
+        "result_sha256": "f5abb72a77c2132e76f58301a4c76eac4a5e18230e7fca31d774132b724b3c0f",
+        "training_seconds": 46.820402413606644
+      },
+      "trace": {
+        "checkpoints": {
+          "1": "d0f018980487327ef20a1b6b6ca9c83e825e0f60d7d67ac36673fb64ebdd86cd",
+          "2": "75d3b4e963ae34345d9e575d2a9a9310631a19c398df3430dc1019fcec4543b6"
+        },
+        "logprob_errors": {
+          "1": {
+            "max_absolute_error": 0.11078524589538574,
+            "mean_absolute_error": 0.02202387899160385
+          },
+          "2": {
+            "max_absolute_error": 0.029911398887634277,
+            "mean_absolute_error": 0.006845223251730204
+          }
+        },
+        "peak_bytes": [
+          35698431488,
+          27756768768
+        ],
+        "result_sha256": "b18d2158d39043aa542b8a269cb925ed9355696395c9a150cb11365f42e2f3cc",
+        "training_seconds": 68.01516089588404
+      }
+    },
+    "sd-lora": {
+      "crg": {
+        "checkpoints": {
+          "1": "95273b4566b1324eb5cb08ec08219e3f44cf19ec692d8033602321e5291fea8b",
+          "2": "44289a6fcae3219176b22eb9ed4b02afbfd9a54bf449e4ce765420f5b36436d1"
+        },
+        "logprob_errors": {
+          "1": {
+            "max_absolute_error": 0.0343782901763916,
+            "mean_absolute_error": 0.007254449184983969
+          },
+          "2": {
+            "max_absolute_error": 0.04697340726852417,
+            "mean_absolute_error": 0.010058951564133167
+          }
+        },
+        "peak_bytes": [
+          33708004864,
+          27360359936
+        ],
+        "result_sha256": "4b087254d0f788d914a325e6c6df46c589b6828fc3c10c8b02a00eeef4d40c5b",
+        "training_seconds": 10.849914759397507
+      },
+      "trace": {
+        "checkpoints": {
+          "1": "dfe789e74e7e78ae608ff2abdda300db25b1a8b4d7f57a18bd6b8786c5e46afc",
+          "2": "4a181a3132ed91225252969d7c83a40a0bd0420aaa4aa9c9385adaf71e06d4f3"
+        },
+        "logprob_errors": {
+          "1": {
+            "max_absolute_error": 0.049847543239593506,
+            "mean_absolute_error": 0.01391411293298006
+          },
+          "2": {
+            "max_absolute_error": 0.0695030689239502,
+            "mean_absolute_error": 0.019986534491181374
+          }
+        },
+        "peak_bytes": [
+          35923677696,
+          27756768768
+        ],
+        "result_sha256": "b576fa9d2fd54bc59149e0380e2ebef01e6b9a151f23e13c03bd40cba4e7fae6",
+        "training_seconds": 30.9877723865211
+      }
+    }
+  },
+  "preparation_sha256": "3d6b92569dec5c893b20f4fbc445329630b1c6d4937fe5da243be5d05f0943ef",
+  "source_sha256": "60b7e53ecdac8c8434530ac5804aa4af41829afd5fb6aeaeca5ed7d91a3c94ea",
+  "status": "passed",
+  "weight_sha256": "7a728d33fe4b5f3a385ba147330cbbf57590419eb2c11eab6af85d04656480b0"
+}

@@ -17,7 +17,7 @@
 | Ours，秩 8 | [8×8](../experiments/trace-crg-shared-fisher-seed11/report/trace-matrices.md#ours-rank-8) | [10×10](../experiments/trace-crg-shared-fisher-seed11/report/crg-matrices.md#ours-rank-8) |
 | Ours，秩 32 | [8×8](../experiments/trace-crg-shared-fisher-seed11/report/trace-matrices.md#ours-rank-32) | [10×10](../experiments/trace-crg-shared-fisher-seed11/report/crg-matrices.md#ours-rank-32) |
 
-[Inkling 2 Mini Base 主比较的实验配方与复现](../experiments/inkling-mini-trace-crg-seed11/README.md)
+[Inkling 2 Mini Base 主比较的实验配方与复现](../experiments/inkling-mini-trace-crg-seed11/README.md) · [真权重预检](../experiments/inkling-mini-trace-crg-seed11/report/preflight-receipt.json) · [SwanLab 轨迹](../experiments/inkling-mini-trace-crg-seed11/swanlab-runs.json)
 
 ## 机制消融
 
