@@ -13,7 +13,8 @@ from looplora.run import generate_batched, measured_score
 from looplora.training import batch_groups
 from .common import (BATCH, CONTEXT, DEPTHS, RATES, SEED, TASKS, base_budget, digest, environment,
                      lock, log, pilot_dir, read, rows, run_dir, sha, stage_file, stage_hash,
-                     stage_seed, verify_data, verify_model, weights, write)
+                     stage_seed, verify_data, verify_model, weights, write, prefix_length,
+                     training_identity)
 from .model import FullSFT, encoded, save_state, teacher
 
 
@@ -103,12 +104,12 @@ def pilot_run(root, depth, rate):
         for stage in range(1, 4):
             try:
                 result = train_one(sft, root, SEED, stage, rate, pilot=True)
+                result["dev"] = immediate(sft, root, TASKS[stage-1], folder)
             except (FloatingPointError, RuntimeError) as exc:
                 if "nonfinite" not in str(exc).lower() and "non-finite" not in str(exc).lower():
                     raise
                 summary.update(stable=False, failure=str(exc), failure_stage=stage)
                 break
-            result["dev"] = immediate(sft, root, TASKS[stage-1], folder)
             log("immediate_dev", stage=stage, depth=depth, lr=rate, **result["dev"])
             write(stage_file(folder, stage), result)
             summary["stages"].append({key: val for key, val in result.items() if key != "step_records"})
@@ -119,6 +120,7 @@ def pilot_run(root, depth, rate):
 def selection(root):
     candidates = []
     schedules = {}
+    identity = None
     for lr in RATES:
         entries, stable = [], True
         for d in DEPTHS:
@@ -126,6 +128,11 @@ def selection(root):
             summary = read(folder / "pilot.json")
             if (summary["depth"], summary["lr"], summary["seed"]) != (d, lr, SEED):
                 raise ValueError("Wrong candidate")
+            current = training_identity(summary["env"])
+            if identity is None:
+                identity = current
+            if current != identity:
+                raise ValueError("The nine development runs must share a training implementation")
             if not summary["stable"]:
                 stable = False
                 continue
@@ -137,6 +144,10 @@ def selection(root):
                         point["train_examples"], point["updates"], point["dev"]["count"])
                 if spec != (stage, task, lr, d, True, 512, 64, 256):
                     raise ValueError("Development protocol differs")
+                record = read(stage_file(folder, stage))
+                steps = record.pop("step_records")
+                if record != point or len(steps) != 64 or sum(x["tokens"] for x in steps) != point["tokens"]:
+                    raise ValueError("Pilot training trace is incomplete")
                 schedule = (point["train_ids_sha256"], point["schedule_sha256"], point["tokens"])
                 if schedules.setdefault(stage, schedule) != schedule:
                     raise ValueError("Pilot batches differ")
@@ -159,7 +170,7 @@ def selection(root):
     if not eligible:
         raise ValueError("No finite learning rate")
     best = min(eligible, key=lambda c: (-c["correct"], c["nll"], c["lr"]))
-    return dict(lr=best["lr"], candidates=candidates, seed=SEED)
+    return dict(lr=best["lr"], candidates=candidates, seed=SEED, identity=identity)
 
 
 def lock_selection(root):
@@ -196,21 +207,20 @@ def formal_run(root, depth, seed, resume_dir):
             prior = read(config_path)
             if any(prior[k] != v for k, v in config.items() if k != "environment"):
                 raise ValueError("Run configuration changed")
-            for field in ("torch_version", "inputs", "packages"):
-                if prior["environment"][field] != info[field]:
-                    raise ValueError("Resume environment changed")
+            if training_identity(prior["environment"]) != training_identity(info):
+                raise ValueError("Resume environment or core training implementation changed")
         else:
             write(config_path, config)
-        done = 0
-        for stage in range(1, 11):
-            if not stage_file(folder, stage).exists():
-                break
+        done = prefix_length(folder)
+        for stage in range(1, done+1):
             previous = read(stage_file(folder, stage))
             if (previous["parent_sha256"] != stage_hash(folder, stage-1)
                     or previous["config_sha256"] != sha(config_path)
                     or previous["sha256"] != sha(weights(root, seed, depth, stage))):
                 raise ValueError("Broken checkpoint chain")
-            done = stage
+            if (previous["stage"], previous["seed"], previous["lr"], previous["depth"]) != (stage, seed, rate, depth):
+                raise ValueError("Stage identity mismatch")
+            check_budget(previous)
         if done == 10:
             log("already_complete", depth=depth, seed=seed)
             return

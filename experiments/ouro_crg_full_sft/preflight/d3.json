@@ -1,0 +1,87 @@
+{
+  "api_max_abs_error": 0.0,
+  "data_python": "3.11.18",
+  "data_sha256": "0e364e56359efae77b0dae41798a88e0f880eb0dd0b3d8c68d11e5400cf59fc1",
+  "depth": 3,
+  "device": {
+    "code": {
+      "__init__.py": "6caab87de70e95b78ce5ef3c76d9c383a78635aa1aec62801cf698e0d7470226",
+      "check.py": "69f186998f634d3f7d9a6a4a33b1e01c3bce7e8a048723695375d6180030aece",
+      "common.py": "5f2ac00496e355b1d001d5847614fc368f5e2458c6c747622d5cad6b2ea7ecf5",
+      "model.py": "75ccddae81c6190911cb2b12a4a28536405b3ddf7307369f8c1055ac0738865c"
+    },
+    "cuda": "13.0",
+    "git": "a8966a96159774679bd8063fddb11f3e8bf5bb12",
+    "gpu": "NVIDIA GeForce RTX 5090",
+    "gpu_uuid": "99d87f97-7632-b189-a622-36178aa81386",
+    "inputs": {
+      "archive": "9eaa74307f5e7cbb7e6092d2bbe7e38146e198b6b06fad571b306ba7ddc5d068",
+      "model_code": "9f1556bdab691d6d4779717054607ddddb79e4e7c1928c011f1b356fd09b78ef",
+      "weights": "58872a72616c736595b8b7662079c5b12c5a162ec16eae94f21c348dfa9885af"
+    },
+    "packages": {
+      "huggingface-hub": "0.36.2",
+      "safetensors": "0.7.0",
+      "tokenizers": "0.22.2",
+      "torch": "2.14.0",
+      "transformers": "4.57.6",
+      "triton": "3.8.0",
+      "vllm": "0.34.0"
+    },
+    "python": "3.11.18",
+    "torch_version": "2.14.0+cu130"
+  },
+  "reference_nll": 124.36756134033203,
+  "restore_identical": true,
+  "steps": [
+    {
+      "global_grad_after_clip": 1.0000000889816953,
+      "grad": 124.6827163696289,
+      "gradient_parameters": 1434650624,
+      "gradient_tensors": 267,
+      "inactive": [
+        "model.early_exit_gate.bias",
+        "model.early_exit_gate.weight"
+      ],
+      "loss": 3.100924015045166,
+      "nonzero_gradients": 267,
+      "padded_length": 89,
+      "peak_bytes": 25929169920,
+      "seconds": 1.0008443270344287,
+      "task": "base_conversion"
+    },
+    {
+      "global_grad_after_clip": 1.0000000329214618,
+      "grad": 15.102076530456543,
+      "gradient_parameters": 1434650624,
+      "gradient_tensors": 267,
+      "inactive": [
+        "model.early_exit_gate.bias",
+        "model.early_exit_gate.weight"
+      ],
+      "loss": 0.5335870981216431,
+      "nonzero_gradients": 267,
+      "padded_length": 239,
+      "peak_bytes": 26130552832,
+      "seconds": 0.8223058419534937,
+      "task": "binary_matrix"
+    },
+    {
+      "global_grad_after_clip": 1.0000000135243146,
+      "grad": 114.24918365478516,
+      "gradient_parameters": 1434650624,
+      "gradient_tensors": 267,
+      "inactive": [
+        "model.early_exit_gate.bias",
+        "model.early_exit_gate.weight"
+      ],
+      "loss": 2.994295835494995,
+      "nonzero_gradients": 267,
+      "padded_length": 362,
+      "peak_bytes": 26130600448,
+      "seconds": 1.2989840430673212,
+      "task": "string_manipulation"
+    }
+  ],
+  "teacher_nll": 124.36756343648085
+}

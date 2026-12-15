@@ -7,7 +7,7 @@ from pathlib import Path
 import subprocess
 import sys
 
-from .common import DEPTHS, RATES, SEED, log, pilot_dir, read, stage_file, run_dir
+from .common import DEPTHS, RATES, SEED, log, pilot_dir, read
 
 PACKAGE = "experiments.ouro_crg_full_sft"
 
@@ -75,8 +75,7 @@ def main():
         if not args.resume_dir:
             cli.error("--resume-dir is required to store the latest full-precision state")
         jobs = [(root, f"seed{seed}-d{d}", "train", ["formal", d, "--seed", seed,
-                 "--resume-dir", args.resume_dir.resolve()]) for d in reversed(DEPTHS)
-                if not stage_file(run_dir(root, seed, d), 10).exists()]
+                 "--resume-dir", args.resume_dir.resolve()]) for d in reversed(DEPTHS)]
     run_queue(args.gpus, jobs)
 
 

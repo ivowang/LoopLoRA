@@ -10,6 +10,7 @@ from pathlib import Path
 import platform
 import subprocess
 import tempfile
+import threading
 import time
 
 from looplora.crg_scoring import CRG_TASKS as TASKS
@@ -63,9 +64,13 @@ def write(path, data):
         tmp.write_text(text + "\n", encoding="utf-8")
 
 
+_log_lock = threading.Lock()
+
+
 def log(event, **stats):
-    print(json.dumps(dict(time=time.strftime("%FT%TZ", time.gmtime()), event=event, **stats),
-                     ensure_ascii=False, allow_nan=False), flush=True)
+    with _log_lock:
+        print(json.dumps(dict(time=time.strftime("%FT%TZ", time.gmtime()), event=event, **stats),
+                         ensure_ascii=False, allow_nan=False), flush=True)
 
 
 @contextlib.contextmanager
@@ -153,6 +158,19 @@ def stage_hash(folder, stage):
     return read(stage_file(folder, stage))["sha256"]
 
 
+def training_identity(env):
+    core = {name: env["code"][name] for name in ("common.py", "model.py", "train.py")}
+    return dict(code=core, shared=env.get("shared", {}), inputs=env["inputs"], python=env["python"],
+                torch=env["torch_version"], packages={k: v for k, v in env["packages"].items() if k != "vllm"})
+
+
+def prefix_length(folder):
+    present = [i for i in range(1, 11) if stage_file(folder, i).is_file()]
+    if present != list(range(1, len(present)+1)):
+        raise ValueError("Stage records must form an uninterrupted prefix")
+    return len(present)
+
+
 def environment():
     import torch
     packages = {}
@@ -166,4 +184,6 @@ def environment():
     return dict(packages=packages, torch_version=str(torch.__version__), cuda=torch.version.cuda,
                 python=platform.python_version(), gpu=gpu.name, gpu_uuid=str(gpu.uuid),
                 git=git.stdout.strip(), code={p.name: sha(p) for p in sorted(HERE.glob("*.py"))},
+                shared={f: sha(HERE.parents[1]/"looplora"/f) for f in
+                        ("backends.py", "training.py", "run.py", "crg_scoring.py", "fast_cache.py")},
                 inputs=dict(archive=MANIFEST_SHA, weights=WEIGHT_SHA, model_code=SNAPSHOT_SHA))
