@@ -63,6 +63,6 @@ Ouro TRACE 的 SD-LoRA 分三组完成八阶段评测。GPU 3 上第 1–2 阶�
 
 TRACE 的两条完整轨迹显示，评测的逐任务耗时主要花在生成请求上。Ouro O-LoRA 的生成请求耗时为 35.65 / 38.39 分钟，Inkling 顺序 LoRA 为 87.29 / 89.15 分钟。分母包括 token 化、解码、计分和逐条预测写入，引擎启动单独计时。MeetingBank 和 Py150 合计约占两个运行生成时间的 74% 和 81%。 [逐任务耗时及日志摘要](efficiency/trace-vllm-timing.json)
 
-Fisher 对照还提供冻结前置层复用选项。同一批输入上的多组读出探针共享前置层输出，各组按原配方计算循环核、采样得分梯度和更新摘要。使用固定版本 Inkling、Accelerate 和非重入重算的小规模 CPU 对照中，两个微批的 12 次探针产生了相同的预测 logits、采样 token、梯度与 Fisher 摘要，前置层命中 60 次。该选项等待正式权重下的双卡耗时与梯度核验。 [Fisher 前置层复用对照入口](../training_efficiency.py)
+Fisher 对照还提供冻结前置层复用选项。同一批输入上的多组读出探针共享前置层输出，各组按原配方计算循环核、采样得分梯度和更新摘要。在 GPU 2、3 上使用正式 Inkling 权重及四条 FOMC 标定样本，热身后的标定中位时间由 36.00 降至 34.44 秒，降幅 4.31%。每次复用命中 120 个前置层调用，梯度、更新后的适配器与 Fisher 摘要均通过逐张量一致性核验。 [前置层复用对照入口](../training_efficiency.py) · [双卡实测回执](efficiency/inkling-fisher-prelude.json)
 
 Fisher 的另一种提速候选让同一读出的多个探针使用一次前向。各探针仍使用各自的输出投影和采样序列，分别计算梯度后按原顺序更新摘要。独立复核使用固定版本的小规模 Inkling，在两个微批上将前向次数从 12 次降至 4 次。FP32 和 BF16 下的采样 token、梯度、随机状态及 Fisher 摘要均一致。正式权重下的双卡对照已排队，使用 MeetingBank 的已提交检查点及四条标定样本，包含 2,048 token 样本。候选与核验脚本位于 `trace-native-ce-seed11/performance/fisher-forward-probe/`。
