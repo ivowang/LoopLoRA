@@ -13,3 +13,20 @@
 3. 对 binary_matrix，统计第 3、7、8、9、10 阶段整个预测文本逐字等于输入矩阵的次数。将输入本来就是正确答案的题与其他题分开。该题与 rotate_matrix 使用相同的矩阵输出格式，目标函数不同。它提供了一个格式正确而输出内容失准的例子。
 
 上述比例不改变 pass@1 的严格判题，也不把缺失行补成正确答案。阶段 8 之后还共同经历了 string_manipulation 和 ab。没有改变任务顺序或单独干预 EOS，因此不能将转错归因于某项任务的因果效应。
+
+## 复现方法
+
+先保留每条轨迹的原始检查点并运行主报告的生成命令。给单进程分配一张可用 GPU，脚本按种子和深度读取对应的阶段权重。脚本在第一个批次用原生 readout 接口核对逐行 logits。使用真实首行后的最后一个有效位置，不提供换行符或剩余答案。
+
+```bash
+for seed in 11 22 33
+do
+    CUDA_VISIBLE_DEVICES=7 python -m "$STUDY.matrix_probe" "$ROOT" --seed "$seed"
+done
+python -m "$STUDY.matrix_analysis" combine --root "$ROOT" --out "$ROOT/report"
+python -m "$STUDY.matrix_analysis" verify --root "$ROOT" --out "$ROOT/report"
+```
+
+归档完成后，`python -m experiments.ouro_crg_full_sft.matrix_analysis verify` 可离线复算各表。加入 `--root "$ROOT"` 还会核对真实输入、参考首行和输入矩阵的哈希。概率归档包含题目 ID、权重标识、EOS 和换行的概率、两者 logit 差与贪心首选。重做概率前向需要 GPU。
+
+为区分输出格式和内容错误，额外列出每题在“正确”“格式无效”“格式有效但答错”三个状态间的净变化。每类都扣掉转回正确的题数。统计中剔除 rotate_matrix 仅改变汇总分母，训练过程没有移除任务。另列 isomorphic_strings 的 True 回答数量，描述答案偏向。

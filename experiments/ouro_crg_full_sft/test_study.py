@@ -99,6 +99,33 @@ class MetricTest(unittest.TestCase):
             summarize(11, c)
 
 
+class MatrixTest(unittest.TestCase):
+    def test_net_recovery_is_signed(self):
+        from .matrix_analysis import net_changes
+
+        def cases(text):
+            return [dict(correct=x == "C", format_valid=x != "I") for x in text]
+        before, end = cases("CCCIIV"), cases("IIVCCV")
+        self.assertEqual(net_changes(before, end), dict(invalid=0, valid_wrong=1, net=1))
+        self.assertEqual(net_changes(end, before), dict(invalid=0, valid_wrong=-1, net=-1))
+        self.assertEqual(net_changes(cases("IC"), cases("CC"))["invalid"], -1)
+
+    def test_first_row_is_exact_and_requires_eos(self):
+        from .matrix_analysis import row_stops
+        data = [dict(prediction=pred, finish_reason=stop) for pred, stop in [
+            ("1 2", "stop"), ("1 2", "length"), ("1 2 ", "stop"), ("1 2\n3 4", "stop")]]
+        self.assertEqual(row_stops(data, [digest("1 2")]*4, range(4)), 1)
+
+    def test_probabilities_are_not_argmax_rates(self):
+        from .matrix_analysis import probabilities
+        data = [dict(p_eos=.4, p_newline=.6, eos_minus_newline=-.405, argmax=198),
+                dict(p_eos=.8, p_newline=.2, eos_minus_newline=1.386, argmax=0)]
+        value = probabilities(data, [0, 1])
+        self.assertEqual(value["greedy_eos"], 50)
+        self.assertAlmostEqual(value["eos"], 60)
+        self.assertIsNone(probabilities(data, [])["newline"])
+
+
 class IntegrityTest(unittest.TestCase):
     def test_prefix(self):
         with tempfile.TemporaryDirectory() as tmp:
