@@ -130,3 +130,14 @@ def test_native_trajectory_requires_finite_terminal_loss_at_each_saved_stage():
     for invalid in ({"auxiliary_loss": .2}, {"loss": float("inf")}, {"loss": float("nan")}):
         with pytest.raises(ValueError):
             mod.verify_losses({"1": {"loss": .1}, "2": {"loss": .25} | invalid})
+
+
+def test_prompt_route_table_counts_seen_tasks_only_and_checks_every_assignment():
+    ref = mod.INK.BASE.archive()["crg"]
+    matrix = deepcopy(ref["methods"]["hide-prompt"]["matrix"])
+    rows = mod.prompt_routes(ref["order"], matrix)
+    assert rows[0] == ["1", "400 / 400", "100.00", "100.00"]
+    assert rows[-1] == ["10", "3,984 / 4,000", "99.60", "99.60"]
+    matrix["1"]["ab"]["route_counts"] = [399, 1]
+    with pytest.raises(ValueError):
+        mod.prompt_routes(ref["order"], matrix)

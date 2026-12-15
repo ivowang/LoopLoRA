@@ -154,6 +154,24 @@ def verify(study, method, data):
     return compare.audit_trajectory(name, depth, method, data["run"], data["frozen_scores"], f"{study}/{method}")
 
 
+def prompt_routes(order, matrix):
+    rows = []
+    for stage in range(1, len(order) + 1):
+        correct, total, macro = 0, 0, 0.
+        for index, task in enumerate(order):
+            cell = matrix[str(stage)][task]
+            counts = cell.get("route_counts", [])
+            if (len(counts) != stage or any(type(v) is not int or v < 0 for v in counts)
+                    or sum(counts) != cell["count"] or not cell["count"]):
+                raise ValueError(f"Invalid prompt assignments for {task} at stage {stage}.")
+            if index < stage:
+                correct += counts[index]
+                total += cell["count"]
+                macro += counts[index] / cell["count"]
+        rows.append([str(stage), f"{correct:,} / {total:,}", percent(correct / total), percent(macro / stage)])
+    return rows
+
+
 def render(study, method, data):
     metrics = verify(study, method, data)
     name, depth = data["benchmark"], data["depth"]
@@ -176,6 +194,13 @@ def render(study, method, data):
         prior, immediate, final = (matrix[str(s)][t]["score"] for s in (i-1, i, len(order)))
         change.append([t, percent(frozen), percent(prior), percent(immediate), percent(final),
                        percent(immediate - prior, signed=True), percent(final - immediate, signed=True)])
+    extra = []
+    if method == "hide-prompt":
+        extra = ["## 已学任务的提示选择", "",
+                 "先用冻结底座的查询特征预测任务，生成时使用预测任务对应的提示。这里事后核对路由选择与真实任务是否一致。"
+                 "尚未学习的任务没有对应提示，因此只计入上方完整评测矩阵。两列百分数分别按样本和任务等权计算。", "",
+                 *_table(["阶段", "选中对应提示的样本", "样本准确率", "任务宏平均准确率"],
+                         prompt_routes(order, run["matrix"])), ""]
     return "\n".join([
         f"# {backbone} {name.upper()} 的 {label}", "",
         f"{task}，种子 11。任务交叉熵仅取原生第 {depth} 轮，共 {updates:,} 次更新和 {tokens:,} 个监督 token。"
@@ -186,7 +211,7 @@ def render(study, method, data):
         "## 各任务习得与保留", "",
         "习得量为训练该任务前后的分数之差。后续变化为最终分数减去即时分数。两列均用百分点表示。"
         "最后一个任务没有后续训练，计算 BWT 时将其排除。", "",
-        *_table(["任务", "冻结", "学习前", "即时", "最终", "习得量", "后续变化"], change), ""])
+        *_table(["任务", "冻结", "学习前", "即时", "最终", "习得量", "后续变化"], change), "", *extra])
 
 
 def publish(study, method, data, output=REPORT):
