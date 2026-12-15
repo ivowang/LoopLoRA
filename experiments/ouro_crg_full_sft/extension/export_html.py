@@ -29,7 +29,7 @@ def records(name, url):
     primary = raw["primary"]
     fields = ["score_pct", "nll"]
     if name == "trace":
-        fields.append("trimmed_pct")
+        fields.extend(("trimmed_pct", "whitespace5_pct"))
     cells = {}
     with (folder/"matrix.csv").open(encoding="utf-8", newline="") as source:
         for row in csv.DictReader(source):

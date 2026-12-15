@@ -221,6 +221,43 @@ class TraceControls(unittest.TestCase):
             with self.assertRaises(ValueError):
                 metrics("FOMC", raw, refs[::-1])
 
+    def test_science_only_examines_one_character_after_leading_whitespace(self):
+        choices = ["A\nreason", "\nB.", " \tC.", "\u3000D", "", "  ", "The answer is A", " a"]
+        refs = [dict(id=i, target=t+"\nExplanation") for i, t in enumerate("ABCDABAA")]
+        examples = [dict(id=r["id"], prediction=s) for r, s in zip(refs, choices, strict=True)]
+        tags = dict(task="ScienceQA", ids_sha256=digest(list(range(8))),
+                    exact=[digest(r["target"][0]) for r in refs])
+        tags["trimmed"] = tags["exact"]
+        point = dict(ids_sha256=tags["ids_sha256"], score=.125, trimmed=.125)
+        correct = trace_items.matches("ScienceQA", examples, point, tags)
+        self.assertEqual(correct, {0})
+        offline = trace_items.science_format(examples, tags, correct)
+        self.assertEqual(offline, trace_items.science_format(examples, tags, correct, refs))
+        self.assertEqual(offline, dict(count=8, leading=5, initial_lf=1, initial_space=3,
+                                       strict_correct=1, extra_correct=3, adjusted_correct=4))
+        with self.assertRaises(ValueError):
+            trace_items.science_format(examples[::-1], tags, correct)
+        with self.assertRaises(ValueError):
+            trace_items.science_format(examples, tags, correct, refs[::-1])
+
+    def test_science_sensitivity_keeps_other_scores(self):
+        # A completely artificial three-task trajectory with one exact and one first-letter task.
+        order = ("FOMC", "ScienceQA", "end")
+
+        def replay(seed, d, data):
+            stages = {k: {t: dict(score=.25, trimmed=.5 if t == "FOMC" else .25, ids_sha256=t,
+                                  count=4, tokens=4, nll=.3) for t in order} for k in range(4)}
+            science = {k: dict(adjusted_correct=3 if k == 2 else 1) for k in range(4)}
+            return stages, [], dict(science=science, layouts={})
+
+        with patch.object(trace_records, "replay", side_effect=replay):
+            cube, _, _ = results.load_seed("trace", 11, None)
+        self.assertEqual(cube[1][2]["FOMC"]["whitespace5"], .5)
+        self.assertEqual(cube[1][2]["ScienceQA"]["whitespace5"], .75)
+        for field, expected in (("score", 0), ("trimmed", 0), ("whitespace5", 25)):
+            report = compare.analyze_seed(cube, 11, order, field)
+            self.assertEqual(report["depths"][1]["metrics"]["forgetting"], expected)
+
     def test_zip_rejects_extra_members(self):
         with tempfile.TemporaryDirectory() as folder:
             path = Path(folder)/"incomplete.zip"

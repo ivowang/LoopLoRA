@@ -111,6 +111,13 @@ def trace_detail(result):
             counts = [result["diagnostics"][s]["ending_format"][d][k] for s in SEEDS]
             ending.append([d, k, *(sum(r[key] for r in counts) for key in
                                    ("count", "trailing_newline", "empty", "correct", "recovered"))])
+    science = []
+    for d in DEPTHS:
+        for k in (0, 5, 8):
+            counts = [result["diagnostics"][s]["science"][d][k] for s in SEEDS]
+            n = sum(r["count"] for r in counts)
+            science.append([d, k, n, *(fmt(100*sum(r[key] for r in counts)/n)
+                                       for key in ("leading", "strict_correct", "adjusted_correct"))])
     return ["## 整串匹配对首尾空白的敏感性",
             "仅对四项整串匹配任务，在比较前对预测和参考两端调用 strip()，再次计算完整八任务指标。"
             "其余任务评分完全不变。下表是此规则下的 F，主结果仍为上方的严格判分。",
@@ -120,7 +127,15 @@ def trace_detail(result):
             "在学习最后一个任务 20Minuten 前后，统计四项整串匹配任务的输出。按题次合并三个种子，"
             "每个种子每阶段 2,902 条。末列仅计去掉首尾空白后新增的正确答案，可能涉及不同种类的空白。"
             "换行结尾和空串是输出特征，不代表对应答案一定能通过去空白恢复。此处的合并计数不参与宏平均。",
-            grid(["d", "阶段", "题次", "换行结尾", "空串", "严格正确", "去空白新增正确"], ending)]
+            grid(["d", "阶段", "题次", "换行结尾", "空串", "严格正确", "去空白新增正确"], ending),
+            "## ScienceQA 首字符诊断（探索性）",
+            "查看冻结四轮的输出后增加此检查。ScienceQA 主评分只取第一个字符。这里额外测试跳过预测开头的空白，"
+            "再取第一个字符与原标签比较。不搜索选项、不改大小写、不评价解释文本。"
+            "表中汇总三种子，阶段 0、5、8 分别对应冻结、即时和最终。见[完整计数](scienceqa.csv)。",
+            grid(["d", "阶段", "题次", "开头空白 %", "首字符正确 %", "首个非空白字符正确 %"], science),
+            "下面仅作敏感性分析。在上方四项整串去空白的基础上，再对 ScienceQA 跳过开头空白后判分，"
+            "得到 `whitespace5` 的 F。原始评分 `score` 和预设四项去空白 `trimmed` 不变。",
+            forgetting(result["whitespace5"])]
 
 
 def archives(suite):

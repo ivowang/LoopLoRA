@@ -12,7 +12,7 @@ from ..common import TASKS, log, sha, write
 from ..report import table
 from ..verify_pilot import verify as check_crg_pilot
 from . import crg_records, trace_records
-from .compare import aggregate, analyze_seed, common_items
+from .compare import aggregate, analyze_seed, check, common_items
 from .trace_data import DEPTHS, EXT, ORDER, TEST_N
 
 REPORT = EXT/"report"
@@ -35,6 +35,13 @@ def load_seed(suite, seed, data):
     cube, logs, proofs = {}, {}, {}
     for d in DEPTHS:
         cube[d], logs[d], proofs[d] = trace_records.replay(seed, d, data)
+        for k, points in cube[d].items():
+            diagnostic = proofs[d]["science"][k]
+            for task, point in points.items():
+                # Strict and planned four-task trimming scores stay unchanged.
+                adjusted = (diagnostic["adjusted_correct"]/point["count"] if task == "ScienceQA"
+                            else point["trimmed"])
+                points[task] = point | dict(whitespace5=adjusted)
     require(all(row["layouts"] == proofs[1]["layouts"] for row in proofs.values()),
             "Unpaired test batches across depths")
     return cube, logs, proofs
@@ -66,7 +73,8 @@ def matrix_rows(seed, cube, order, diagnostic):
                            nll=point["nll"], tokens=point["tokens"], cap=point["cap"],
                            generated_tokens=point["generated_tokens"], ids_sha256=point["ids_sha256"])
                 if "trimmed" in point:
-                    row.update(trimmed_pct=100*point["trimmed"], capped=point["capped"], empty=point["empty"],
+                    row.update(trimmed_pct=100*point["trimmed"], whitespace5_pct=100*point["whitespace5"],
+                               capped=point["capped"], empty=point["empty"],
                                trailing_newline=point["trailing_newline"], layout_sha256=diagnostic[d]["layouts"][task])
                 else:
                     row.update(correct=point["correct"], format_valid=point["format_valid"],
@@ -137,7 +145,9 @@ def collect(suite, data=None):
         check_crg_pilot(data)
     tables = {n: [] for n in ("matrix", "training", "metrics", "tasks", "trajectory", "contrasts",
                               "leave_one_out", "shared_items", "changes")}
-    runs, secondary, diagnostics, baselines = [], [], {}, {}
+    runs, secondary, exploratory, diagnostics, baselines = [], [], [], {}, {}
+    if suite == "trace":
+        tables["scienceqa"] = []
     for seed in SEEDS:
         cube, logs, diagnostic = load_seed(suite, seed, data)
         validate_training(suite, seed, logs, order)
@@ -146,9 +156,19 @@ def collect(suite, data=None):
         runs.append(analyze_seed(cube, seed, order, diagnostic=diagnostic if suite == "crg" else None))
         if suite == "trace":
             secondary.append(analyze_seed(cube, seed, order, "trimmed"))
+            exploratory.append(analyze_seed(cube, seed, order, "whitespace5"))
             hits = {d: diagnostic[d]["hits"] for d in DEPTHS}
+            science = {d: diagnostic[d]["science"] for d in DEPTHS}
+            for d in DEPTHS:
+                tables["scienceqa"].extend(dict(seed=seed, depth=d, stage=k) | row
+                                           for k, row in sorted(science[d].items()))
+                start, end = science[d][order.index("ScienceQA")+1], science[d][len(order)]
+                shift = percent(start["extra_correct"], start["count"])-percent(end["extra_correct"], end["count"])
+                check(exploratory[-1]["depths"][d]["metrics"]["forgetting"] -
+                      secondary[-1]["depths"][d]["metrics"]["forgetting"], shift/(len(order)-1),
+                      "Exploratory score change must be explained by ScienceQA at acquisition and at the end")
             diagnostics[seed] = dict(ending_format=ending_format(cube), common=common_items(hits, order),
-                                     common_new=common_items(hits, order, new_only=True))
+                                     common_new=common_items(hits, order, new_only=True), science=science)
         else:
             diagnostics[seed] = diagnostic
         tables["shared_items"].extend(shared_rows(seed, diagnostics[seed]))
@@ -176,6 +196,8 @@ def collect(suite, data=None):
     if secondary:
         result["trimmed"] = aggregate(secondary, order)
         append_rows(result["trimmed"], tables)
+        result["whitespace5"] = aggregate(exploratory, order)
+        append_rows(result["whitespace5"], tables)
     return result, tables
 
 

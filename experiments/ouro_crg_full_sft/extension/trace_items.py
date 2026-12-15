@@ -3,7 +3,7 @@
 from functools import cache
 import math
 
-from looplora.scoring import TRACE_EXACT_MATCH_TASKS
+from looplora.scoring import TRACE_EXACT_MATCH_TASKS, score_task
 from ..audit import require
 from ..common import digest, read
 from .trace_data import EXT, ORDER, rows
@@ -65,3 +65,25 @@ def matches(task, records, point, labels):
     correct = hits("exact", "score")
     require(correct <= hits("trimmed", "trimmed"), "Whitespace treatment removed a correct match")
     return correct
+
+
+def science_format(records, labels, correct, refs=None):
+    """Exploratory only. Compare the first non-whitespace character with the original answer letter."""
+    ids = [r["id"] for r in records]
+    letters = {digest(x) for x in "ABCD"}
+    require(labels["task"] == "ScienceQA" and labels["ids_sha256"] == digest(ids)
+            and len(records) == len(labels["exact"]) and set(labels["exact"]) <= letters,
+            "Unpaired ScienceQA labels or unexpected reference letter")
+    texts = [r["prediction"] for r in records]
+    cleaned = [text.lstrip() for text in texts]
+    aligned = {i for i, (s, h) in enumerate(zip(cleaned, labels["exact"], strict=True))
+               if s and digest(s[0]) == h}
+    leading = {i for i, s in enumerate(texts) if s[:1].isspace()}
+    require(correct <= aligned and (aligned-correct) <= leading, "Unexplained change in first-letter matches")
+    if refs is not None:
+        require([x["id"] for x in refs] == ids and
+                math.isclose(score_task("ScienceQA", cleaned, refs), len(aligned)/len(ids), abs_tol=1e-12),
+                "Non-whitespace diagnostic disagrees with the reference scorer")
+    return dict(count=len(texts), leading=len(leading), initial_lf=sum(s.startswith("\n") for s in texts),
+                initial_space=sum(s.startswith(" ") for s in texts), strict_correct=len(correct),
+                extra_correct=len(aligned-correct), adjusted_correct=len(aligned))

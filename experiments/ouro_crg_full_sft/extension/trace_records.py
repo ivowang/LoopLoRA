@@ -127,6 +127,7 @@ def verify_run(root, seed, d, data=None, *, preflight=PILOT):
     expected = verify_layout()
     labels = trace_items.load(data)
     hits = {t: {} for t in labels}
+    science = {}
 
     def environment(info):
         key = digest(info)
@@ -157,6 +158,8 @@ def verify_run(root, seed, d, data=None, *, preflight=PILOT):
             if task in labels:
                 examples = read_examples(current/f"{task}.jsonl.gz")
                 hits[task][k] = trace_items.matches(task, examples, scores[k][task], labels[task])
+                if task == "ScienceQA":
+                    science[k] = trace_items.science_format(examples, labels[task], hits[task][k], refs[task])
             require(record["batches"] == expected[task], "Unexpected generation layout")
             layout = digest(record["batches"])
             require(layouts.setdefault(task, layout) == layout, "Different generation batches across stages")
@@ -167,7 +170,7 @@ def verify_run(root, seed, d, data=None, *, preflight=PILOT):
         require(sum(r["count"] for r in scores[k].values()) == TEST_N
                 and sum(r["tokens"] for r in scores[k].values()) == 568962
                 and (n_batches, n_padded) == (201, 3029405), "Unmatched TRACE evaluation budget")
-    return scores, training, dict(layouts=layouts, frozen=frozen, hits=hits)
+    return scores, training, dict(layouts=layouts, frozen=frozen, hits=hits, science=science)
 
 
 def replay(seed, d, data=None, dest=OUTPUT):

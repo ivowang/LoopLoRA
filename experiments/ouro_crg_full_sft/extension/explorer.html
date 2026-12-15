@@ -111,7 +111,7 @@ h2{font-size:1.24rem}
 <label>基准<select id="suite"></select></label>
 <label>洗牌种子<select id="seed"><option value="mean">三个种子均值</option><option>11</option><option>22</option><option>33</option></select></label>
 <label>循环深度<select id="depth"><option>1</option><option>2</option><option>3</option><option selected>4</option></select></label>
-<label>判分<select id="mode"><option value="0">原始评分</option><option value="2">去首尾空白</option></select></label>
+<label>判分<select id="mode"><option value="0">原始评分</option><option value="2">四项去空白</option><option value="3">五项探索</option></select></label>
 </div>
 <p class="quiet" id="rule"></p>
 <div id="stats" class="stats" aria-live="polite"></div>
@@ -166,9 +166,11 @@ function refresh(){
   const K=data.order.length, stages=Array.from({length:K+1},(_,i)=>i);
   const old=stages.slice(1,-1);
   const imm=mean(old.map(i=>value(depth,i,i))), end=mean(old.map(i=>value(depth,K,i)));
-  element("rule").textContent=trace ?
-    "TRACE 分数为任务各自的指标。去空白只调整 C-STANCE、FOMC 和两项 NumGLUE 的整串匹配。" :
-    "CRG 使用各项原始严格判题，分数为 pass@1 百分比。";
+  element("rule").textContent=trace ? ({
+    0:"TRACE 沿用各任务原始评分，ScienceQA 只比较第一个字符。",
+    2:"四项去空白只调整 C-STANCE、FOMC 和两项 NumGLUE 的整串匹配。",
+    3:"探索性分析。在四项去空白基础上，ScienceQA 再跳过预测开头的空白并比较首个非空白字符。"
+  })[field] : "CRG 使用各项原始严格判题，分数为 pass@1 百分比。";
   const metrics=[["旧任务即时",imm],["旧任务最终",end],["遗忘 F",imm-end],
                  ["全部任务最终",mean(stages.slice(1).map(i=>value(depth,K,i)))]];
   element("stats").innerHTML=metrics.map(([k,v])=>"<div><small>"+k+"</small><b>"+fixed(v)+"</b></div>").join("");
