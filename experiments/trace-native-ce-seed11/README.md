@@ -59,7 +59,7 @@ TRACE 默认输出为 `/data0/ziyi/looplora/trace-native-ce-seed11/inkling`。�
 "$inkling_python" -m experiments.trace-native-ce-seed11.inkling_crg --gpus 2 3
 ~~~
 
-三个队列使用同一套物理 GPU 租约，可根据当前空卡调整 `--gpus`。阶段已落盘后可续跑。 [27 条 SwanLab 轨迹](swanlab-runs.json) · [SwanLab 追踪指南](../../docs/guides/swanlab.md)
+三个队列使用同一套物理 GPU 租约，可根据当前空卡调整 `--gpus`。原生双卡 Inkling 训练可以从已提交阶段继续。单卡训练使用[独立队列和回执](inkling-storage.md#同一任务流内的调度与核验)，中断后先核对运行方式与产物。 [27 条 SwanLab 轨迹](swanlab-runs.json) · [SwanLab 追踪指南](../../docs/guides/swanlab.md)
 
 训练和评测的独立耗时、利用率采样及提速对照入口见 [工程效率记录](report/efficiency.md)。`experiments.trace-native-ce-seed11.dispatch_vllm` 使用同一套 GPU 和逐阶段租约，把同一方法已提交的相邻二至四个检查点交给一个 vLLM 引擎，写入原有阶段记录和逐条预测。 [分组入口](dispatch_vllm.py)
 
@@ -82,6 +82,14 @@ CUDA_DEVICE_ORDER=PCI_BUS_ID CUDA_VISIBLE_DEVICES=2,3 "$inkling_python" \
 Ouro 的 11 条配置和 Inkling 的 8 条配置均完成了末轮监督的两阶段开发训练与 vLLM 检查，并核对了真实权重合并和连续提示路径。正式报告由完整任务流的检查点和全量测试生成。 [Ouro 回执](preflight/ouro-receipt.json) · [Ouro 输入摘要](preflight/ouro-preparation.json) · [Inkling 回执](preflight/inkling-receipt.json) · [Inkling 输入摘要](preflight/inkling-preparation.json)
 
 ## 论文主表
+
+单条轨迹完成后，可在对应底座的固定环境中从原始预测重算分数。下例使用 Inkling 环境。可选任务流为 `ouro-trace`、`inkling-trace` 和 `inkling-crg`，方法名与输出文件夹一致。
+
+~~~bash
+CUDA_VISIBLE_DEVICES="" "$inkling_python" -m experiments.trace-native-ce-seed11.trajectory inkling-crg inflora
+~~~
+
+[逐轨迹核验](trajectory.py)检查全部阶段与任务的文件、样本标识、预测摘要、评分、监督预算和训练来源。结果写入该研究输出目录的 `verified-trajectories/`。加上 `--publish` 可在仓库中生成新矩阵及各任务学习前、即时和最终分数，并更新写作索引。已有数据必须与复核结果一致，手写的分析段落会保留。
 
 [写作索引](../../docs/README.md#主结果与阶段矩阵)中的每个分数都链接到完整的训练阶段 × 测试任务矩阵。可用 `python -m pytest -q tests/test_native_ce_comparison.py` 在 CPU 上复核仓库里已发布的独立轨迹，以及汇总程序对错误配方、样本或分数的拒绝行为。
 

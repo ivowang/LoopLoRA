@@ -1,0 +1,224 @@
+"""Rescore a complete trajectory from the formal journals and prepare its manuscript table."""
+
+import argparse
+import json
+import os
+from pathlib import Path
+import re
+from unittest.mock import patch
+
+from looplora.deferred import _read_json
+from looplora.report import _table
+from looplora.reproduce import write_if_unset
+from looplora.run import dataset_hash
+from . import comparison as compare
+
+
+REPORT = compare.BUNDLE / "report"
+DOCS = compare.BUNDLE.parents[1] / "docs/README.md"
+INK = compare.INKLING
+OURO = compare.OURO
+STUDIES = {"ouro-trace": ("trace", 4, OURO.OUTPUT), "inkling-trace": ("trace", 3, INK.OUTPUT),
+           "inkling-crg": ("crg", 3, INK.BASE.OUTPUT)}
+MODELS = {4: "Ouro-1.4B", 3: "thinkingmachines/Inkling-2-Mini-Base"}
+ABLATIONS = {"ours-rank8": "Ours，Fisher(2,3,4)", "without-fisher": "无 Fisher",
+             "final-fisher": "Fisher(4)", "fisher24": "Fisher(2,4)"}
+LABELS = ABLATIONS | compare.LABELS
+percent = compare.ARCHIVE_REPORT.percent
+
+
+def require_ready(jobs, directory, length):
+    jobs = [j for j in jobs if j.log.parent == directory]
+    if (len(jobs) != length + 1 or any(INK.BASE.locked_gpus(j.lease) or not j.complete() for j in jobs)):
+        raise ValueError(f"An active or incomplete trajectory cannot be reported at {directory}.")
+    return next(j for j in jobs if j.name.endswith(" training"))
+
+
+def verify_runtime(root, job):
+    sidecar = job.config.with_name("frozen-storage.json")
+    legacy = root / "two-card-trajectories.json"
+    if not sidecar.exists():
+        if legacy.exists():
+            saved = _read_json(legacy).get(job.name)
+            if saved != {p.name: dataset_hash(p) for p in (job.config, *job.outputs)}:
+                raise ValueError(f"Missing storage record or changed native trajectory for {job.name}.")
+        return None
+    from . import packed_queue
+    proof = compare.BUNDLE / "preflight/inkling-single-receipt.json"
+    packed_queue.verify_complete(job, dataset_hash(proof))
+    return _read_json(sidecar)
+
+
+def audit(study, method):
+    name, depth, root = STUDIES[study]
+    native = OURO if depth == 4 else INK if name == "trace" else INK.BASE
+    if method not in native.ARMS:
+        raise ValueError(f"Unexpected arm {method} in {study}.")
+    if depth == 3:
+        os.environ["LOOPLORA_INKLING_SNAPSHOT"] = str(INK.BASE.MODEL_SNAPSHOT)
+    evidence = native.prepared(root)
+    native.check_preflight(root, evidence)
+    path = root / name / method / "config.json"
+    jobs = native.planned_jobs(root)
+    size = len(INK.BASE.TASKS[name])
+    training = require_ready(jobs, path.parent, size)
+    extra = {}
+    if depth == 4:
+        inputs = OURO.reference_inputs(root, evidence)
+        run = OURO.audit_run(root, method, inputs, evidence)
+    else:
+        if record := verify_runtime(root, training):
+            extra["frozen_storage"] = record
+        extra["model_revision"] = INK.BASE.MODEL_REVISION
+        tokens = _read_json(root / "token-audit.json")[name]
+        if name == "trace":
+            INK.verify_training(root, method, evidence)
+            setting = INK.recipe(root, method)
+            inputs = INK.frozen_inputs(root, evidence, tokens)
+        else:
+            extra["preflight_sha256"] = dataset_hash(root / "preflight/receipt.json")
+            extra["preparation_sha256"] = dataset_hash(root / "preparation.json")
+            setting = INK.BASE.recipe(root, name, method)
+            inputs = INK.REPORT.benchmark_inputs(root, name, evidence, tokens)
+        if method in INK.BASE.PROMPT_ARMS:
+            INK.finalize_prompt(INK.load_prompt_config(path), path)
+        else:
+            INK.finalize(setting)
+        report_study = INK.REPORT_STUDY if name == "trace" else INK.BASE
+        with patch.object(INK.REPORT, "STUDY", report_study):
+            run = INK.REPORT.audit_run(root, name, method, inputs, evidence)
+    require_ready(jobs, path.parent, size)
+    data = {"model": MODELS[depth], "benchmark": name, "depth": depth, "seed": 11,
+            "auxiliary_depth_weight": 0., "source_sha256": evidence["source_sha256"],
+            "order": inputs["order"], "samples": inputs["samples"],
+            "frozen_scores": inputs["frozen_reference"]["scores"], "run": run, **extra}
+    # Round-trip tuple-valued dataclass fields before the portable audit.
+    data = json.loads(json.dumps(data, allow_nan=False))
+    verify(study, method, data)
+    return data
+
+
+def verify(study, method, data):
+    name, depth, _ = STUDIES[study]
+    reference = INK.BASE.archive()[name]
+    if (method not in (OURO.ARMS if depth == 4 else INK.ARMS) or data["model"] != MODELS[depth]
+            or (depth == 3 and data.get("model_revision") != INK.BASE.MODEL_REVISION)
+            or (data["benchmark"], data["depth"], data["seed"], data["auxiliary_depth_weight"]) != (name, depth, 11, 0.)
+            or data["order"] != reference["order"] or data["samples"] != reference["samples"]):
+        raise ValueError(f"Study identity or samples changed for {study}/{method}.")
+    return compare.audit_trajectory(name, depth, method, data["run"], data["frozen_scores"], f"{study}/{method}")
+
+
+def render(study, method, data):
+    metrics = verify(study, method, data)
+    name, depth = data["benchmark"], data["depth"]
+    order, run, label = data["order"], data["run"], LABELS[method]
+    backbone = "Ouro" if depth == 4 else "Inkling"
+    task = "TRACE 官方顺序 1" if name == "trace" else "CRG Algorithmic"
+    title = "最终 OP" if name == "trace" else "最终 pass@1"
+    version = "0.18.0" if depth == 4 else "0.35.0"
+    updates = sum(step["updates"] for step in run["training"].values())
+    tokens = sum(step["tokens"] for step in run["training"].values())
+    samples = sum(data["samples"][t]["count"] for t in order)
+    scores = [compare.display_score(metrics[k], name, signed=i > 1)
+              for i, k in enumerate(("average", "immediate", "acquisition", "bwt", "forward_transfer"))]
+    matrix = {"0": data["frozen_scores"]} | run["matrix"]
+    rows = [[f"{i} · {task_name}", *[percent(matrix[str(i)][t]["score"]) for t in order]]
+            for i, task_name in enumerate(["Frozen", *order])]
+    change = []
+    for i, t in enumerate(order, 1):
+        frozen = matrix["0"][t]["score"]
+        prior, immediate, final = (matrix[str(s)][t]["score"] for s in (i-1, i, len(order)))
+        change.append([t, percent(frozen), percent(prior), percent(immediate), percent(final),
+                       percent(immediate - prior, signed=True), percent(final - immediate, signed=True)])
+    return "\n".join([
+        f"# {backbone} {name.upper()} 的 {label}", "",
+        f"{task}，种子 11。任务交叉熵仅取原生第 {depth} 轮，共 {updates:,} 次更新和 {tokens:,} 个监督 token。"
+        f"vLLM {version} 在每个阶段对全部 {samples:,} 条测试输入解码，共复核 {len(order)*samples:,} 条阶段预测。"
+        f" [配方与预检](../../README.md) · [精确分数和产物摘要]({method}.json)", "",
+        *_table(["方法", title, "即时分数", "净习得", "BWT", "FWT"], [[label, *scores]]), "",
+        "## 逐阶段矩阵", "", *_table(["阶段 · 当前任务", *order], rows), "",
+        "## 各任务习得与保留", "",
+        "习得量为训练该任务前后的分数之差。后续变化为最终分数减去即时分数。两列均用百分点表示。"
+        "最后一个任务没有后续训练，计算 BWT 时将其排除。", "",
+        *_table(["任务", "冻结", "学习前", "即时", "最终", "习得量", "后续变化"], change), ""])
+
+
+def publish(study, method, data, output=REPORT):
+    text = render(study, method, data)
+    path = output / study / f"{method}.json"
+    page = path.with_suffix(".md")
+    if page.exists() and not path.exists():
+        raise ValueError(f"Unpaired manuscript page {page}.")
+    path.parent.mkdir(parents=True, exist_ok=True)
+    write_if_unset(path, data)
+    if not page.exists():
+        page.write_text(text, encoding="utf-8")
+
+
+def link(key, name, arm):
+    study = key.replace("_", "-")
+    if study == "ouro-crg":
+        reference = INK.BASE.archive()["crg"]
+        main = arm in reference["methods"]
+        file = "crg-matrices" if main else "crg-ablations"
+        section = {"ours-rank8": "ours-rank-8", "ours-rank32": "ours-rank-32", "without-fisher": "no-fisher",
+                   "final-fisher": "fisher-4", "fisher24": "fisher-24"}.get(arm, arm)
+        address = f"../experiments/trace-crg-shared-fisher-seed11/report/{file}.md#{section}"
+        metrics = reference["methods" if main else "ablations"][arm]["metrics"]
+    else:
+        path = REPORT / study / f"{arm}.json"
+        if path.exists() != path.with_suffix(".md").exists():
+            raise ValueError(f"Missing manuscript page or data for {study}/{arm}.")
+        if not path.exists():
+            return "—"
+        metrics = verify(study, arm, _read_json(path))
+        address = f"../experiments/{compare.BUNDLE.name}/report/{study}/{arm}.md"
+    return f"[{compare.display_score(metrics['average'], name)}]({address})"
+
+
+def index_text(text):
+    """Only replace the two data tables and coverage count. Retain manuscript notes."""
+    def replace_rows(section, labels, columns):
+        nonlocal text
+        heading, start, _ = text.partition(f"## {section}\n")
+        if not start:
+            raise ValueError(f"Missing index section {section}.")
+        offset = len(heading) + len(start)
+        table = re.search(r"^\| 方法 \|.*\n\| ---.*\n((?:\| .*\n)+)", text[offset:], re.M)
+        if not table:
+            raise ValueError(f"Missing table for {section}.")
+        rows = ["| " + " | ".join([label] + [link(k, n, arm) for k, n, _, _ in columns]) + " |\n"
+                for arm, label in labels.items()]
+        text = text[:offset+table.start(1)] + "".join(rows) + text[offset+table.end(1):]
+        return sum(row.count("](") for row in rows)
+
+    labels = {arm: LABELS[arm].replace("（", "，").replace("）", "") for arm in compare.METHODS}
+    count = replace_rows("主结果与阶段矩阵", labels, compare.COLUMNS)
+    replace_rows("Ouro 秩 8 消融", ABLATIONS, compare.COLUMNS[:2])
+    text, changed = re.subn("已核验 [0-9]+ / 32 张主结果矩阵", f"已核验 {count} / 32 张主结果矩阵", text)
+    if changed != 1:
+        raise ValueError("Missing or duplicated manuscript matrix count.")
+    return text
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("study", choices=STUDIES)
+    parser.add_argument("method", choices=OURO.ARMS)
+    parser.add_argument("--publish", action="store_true", help="Also update the checkout and the docs index.")
+    args = parser.parse_args()
+    data = audit(args.study, args.method)
+    name, depth, root = STUDIES[args.study]
+    prefix = "crg-" if name == "crg" else ""
+    receipt = root / "verified-trajectories" / f"{prefix}{args.method}.json"
+    receipt.parent.mkdir(exist_ok=True)
+    write_if_unset(receipt, data)
+    if args.publish:
+        publish(args.study, args.method, data)
+        DOCS.write_text(index_text(DOCS.read_text(encoding="utf-8")), encoding="utf-8")
+    print(render(args.study, args.method, data))
+
+
+if __name__ == "__main__":
+    main()
