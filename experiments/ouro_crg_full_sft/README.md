@@ -1,6 +1,6 @@
 # Ouro 在不同固定循环深度下的全参数持续微调
 
-本研究检验同一 Ouro-1.4B 在等训练数据、等更新次数下，训练和推理深度一起从 2 增至 3 再增至 4 时，CRG 旧任务遗忘怎样变化。全部实验文件放在本目录，沿用仓库的数据生成、编码、批次和判题函数。底座与数据的对照版本为 `2559d6e`。本文件的首个提交记录查看实验分数之前的设计。
+本研究检验同一 Ouro-1.4B 在等训练数据、等更新次数下，训练和推理深度一起从 2 增至 3 再增至 4 时，CRG 旧任务遗忘怎样变化。全部实验文件放在本目录，沿用仓库的数据生成、编码、批次和判题函数。底座与数据的对照版本为 `2559d6e`。本文件的首个提交记录查看实验分数之前的设计。另见[审查与复核记录](review.md)。
 
 ## 预先确定的比较
 
@@ -64,6 +64,7 @@ python -m "$STUDY.dispatch" "$ROOT" pilot --gpus 4 5 6 7
 python -m "$STUDY.train" "$ROOT" select
 for d in 4 3 2
 do
+    CUDA_VISIBLE_DEVICES=7 python -m "$STUDY.verify_gradients" "$ROOT" "$d" --scratch "$SCRATCH"
     CUDA_VISIBLE_DEVICES=7 python -m "$STUDY.parity" "$ROOT" "$d"
 done
 
