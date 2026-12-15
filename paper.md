@@ -112,20 +112,23 @@ CRG 的两档 Ours 和六条基线已完成四轮 Ouro 比较。TRACE 采用相�
 
 #### TRACE 官方顺序 1
 
-下表列出末轮监督重跑中已核验的四条轨迹。
+下表列出末轮监督重跑中已核验的五条轨迹。
 
 | 方法 | 最终 OP | 即时 | 净习得 | BWT | FWT |
 | --- | ---: | ---: | ---: | ---: | ---: |
 | LoRA | 42.09 | 57.80 | +34.27 | -17.95 | +15.61 |
+| O-LoRA | 52.23 | 56.74 | +33.91 | -5.15 | +14.81 |
 | InfLoRA | 56.03 | 56.06 | +40.28 | -0.03 | +6.76 |
 | Ours，秩 8 | 56.73 | 56.48 | +34.46 | +0.29 | +13.88 |
 | Ours，秩 32 | 57.91 | 58.30 | +36.20 | -0.45 | +13.98 |
 
-在这一顺序与种子上，秩 8 Ours 的最终 OP 高 0.70 个百分点。即时分差和后续阶段的任务保持分别贡献 0.42 和 0.28 个百分点。 [Ours 完整矩阵](experiments/trace-native-ce-seed11/report/ouro-trace/ours-rank8.md) · [InfLoRA 完整矩阵](experiments/trace-native-ce-seed11/report/ouro-trace/inflora.md)
+在这一顺序与种子上，秩 8 Ours 的最终 OP 比 InfLoRA 高 0.70 个百分点。即时分差和后续阶段的任务保持分别贡献 0.42 和 0.28 个百分点。 [Ours 完整矩阵](experiments/trace-native-ce-seed11/report/ouro-trace/ours-rank8.md) · [InfLoRA 完整矩阵](experiments/trace-native-ce-seed11/report/ouro-trace/inflora.md)
 
 秩 32 Ours 比秩 8 的最终 OP 高 1.18 个百分点，即时分数高 1.82 个百分点，BWT 低 0.73 个百分点。 [秩 32 Ours 完整矩阵](experiments/trace-native-ce-seed11/report/ouro-trace/ours-rank32.md)
 
 顺序 LoRA 在四项整串匹配任务上去除预测与参考的首尾空白后，最终 OP 为 46.24，BWT 为 -13.21 个百分点。严格分数中受换行影响最大的是 C-STANCE。 [LoRA 完整矩阵](experiments/trace-native-ce-seed11/report/ouro-trace/lora.md)
+
+严格计分下，O-LoRA 的即时分数比顺序 LoRA 低 1.05 个百分点，BWT 提高 12.80 个百分点。两种计分下，O-LoRA 的最终 OP 均为 52.23，BWT 均为 -5.15 个百分点。 [O-LoRA 完整矩阵](experiments/trace-native-ce-seed11/report/ouro-trace/o-lora.md)
 
 #### CRG Algorithmic
 

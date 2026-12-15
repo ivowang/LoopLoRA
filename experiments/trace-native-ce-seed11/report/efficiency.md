@@ -55,6 +55,6 @@ Ouro TRACE 的秩 8 Ours 同样复用引擎重评第 7、8 阶段，15,588 条�
 
 Inkling CRG 的 InfLoRA 使用 vLLM 引擎复用完成全部十阶段，40,000 条生成均已归档并独立复算。GPU 2 上分第 1–2、3–6 和 7–10 三组，三组各启动一次，共用时 51.02 分钟。各阶段得分继续从原评测记录写入 SwanLab。 [阶段 1–2 回执](efficiency/inkling-crg-inflora-grouped-1-2.json) · [阶段 3–6 回执](efficiency/inkling-crg-inflora-grouped-3-6.json) · [阶段 7–10 回执](efficiency/inkling-crg-inflora-grouped-7-10.json) · [InfLoRA 阶段矩阵](inkling-crg/inflora.md)
 
-Ouro TRACE 的 O-LoRA 在 GPU 2 上使用一个引擎完成了第 1–3 阶段的正式评测，23,382 条生成均通过样本覆盖与文件摘要核验，该组共用时 17.84 分钟。 [阶段 1–3 回执](efficiency/ouro-o-lora-grouped-1-3.json)
+Ouro TRACE 的 O-LoRA 共三次启动 vLLM，完成八阶段正式评测。GPU 2 上第 1–3 和 4–7 阶段分别复用一次引擎，实际用时分别为 17.84 和 17.72 分钟。第 8 阶段在 GPU 3 上单独评测。全部 62,352 条生成通过样本覆盖、文件摘要及计分核验。 [阶段 1–3 回执](efficiency/ouro-o-lora-grouped-1-3.json) · [阶段 4–7 回执](efficiency/ouro-o-lora-grouped-4-7.json) · [O-LoRA 阶段矩阵](ouro-trace/o-lora.md)
 
 Fisher 对照还提供冻结前置层复用选项。同一批输入上的多组读出探针共享前置层输出，各组按原配方计算循环核、采样得分梯度和更新摘要。使用固定版本 Inkling、Accelerate 和非重入重算的小规模 CPU 对照中，两个微批的 12 次探针产生了相同的预测 logits、采样 token、梯度与 Fisher 摘要，前置层命中 60 次。该选项等待正式权重下的双卡耗时与梯度核验。 [Fisher 前置层复用对照入口](../training_efficiency.py)
