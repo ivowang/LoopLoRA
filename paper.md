@@ -106,6 +106,8 @@ $$
 
 净习得、BWT 与 FWT 均以百分点计。分析最终分差时，$A=I+(K-1)\operatorname{BWT}/K$ 将即时分数与后续变化的贡献对应到同一量纲。结果中的差值由未四舍五入的分数计算。 [完整计分口径](experiments/trace-crg-seven-methods-seed11/report/summary.md)
 
+为定位旧任务表现发生变化的阶段，我们将 BWT 写为各阶段贡献 $C_k=\sum_{i<k}(P_{k,i}-P_{k-1,i})/(K-1)$ 之和。按旧任务和阶段分别累计正向变化与负向变化，还能区分持续稳定与多次升降相抵的情况。 [两底座的逐阶段分解图](experiments/trace-native-ce-seed11/report/stage-transfer.md)
+
 ### 4.4 Ouro-1.4B 主结果
 
 CRG 的两档 Ours 和六条基线已完成四轮 Ouro 比较。TRACE 采用相同的末轮任务监督，八条正式轨迹从冻结 Ouro 重跑。 [CRG 主结果和资源统计](experiments/trace-crg-shared-fisher-seed11/report/main-summary.md#crg-algorithmic) · [TRACE 末轮监督的复现设置](experiments/trace-native-ce-seed11/README.md)

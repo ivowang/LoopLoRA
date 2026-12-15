@@ -32,6 +32,7 @@
 
 ## 计分与核验
 
+- [逐阶段 BWT 分解](../experiments/trace-native-ce-seed11/report/stage-transfer.md) 将旧任务分数变化定位到每次训练。 [TRACE 图](../experiments/trace-native-ce-seed11/report/trace-stage-transfer.svg) · [CRG 图](../experiments/trace-native-ce-seed11/report/crg-stage-transfer.svg)
 - [TRACE 输出空白敏感性](../experiments/trace-native-ce-seed11/report/trace-whitespace.md) 复算去掉预测与参考首尾空白后的 OP 与 BWT。
 - [CRG 逐题比较](../experiments/trace-native-ce-seed11/report/crg-pairs.md) 统计各方法与 InfLoRA 在最后阶段分别单独答对的题数，并将旧任务的 BWT 拆成对转错与错转对。
 - [SD-LoRA 训练核验](studies/spectral-looplora/sd-lora-audit.md#原生第四轮监督重跑) 记录每阶段共享幅度和历史方向的变化。
