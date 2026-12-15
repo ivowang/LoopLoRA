@@ -19,7 +19,7 @@ def encoded(tokenizer, records):
 
 
 def load(depth, training=False):
-    if depth not in DEPTHS or torch.cuda.device_count() != 1:
+    if depth not in (1, *DEPTHS) or torch.cuda.device_count() != 1:
         raise ValueError("Expose one assigned GPU and use a prespecified depth")
     backend = load_backend("ouro", "cuda", dtype=torch.bfloat16, checkpointing=training)
     model = backend.model

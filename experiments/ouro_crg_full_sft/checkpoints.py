@@ -43,11 +43,11 @@ def inspect(root, seed, d, stage, base, master=None):
                     master_changed=master_changed if master is not None else None)
 
 
-def verify(root, seed, resume_dir):
+def verify(root, seed, resume_dir, *, depths=DEPTHS, name="checkpoints.json"):
     verify_model()
     schedules, result = {}, {}
     with safe_open(weights(root, seed, 2, 0), framework="pt", device="cpu") as base:
-        for d in DEPTHS:
+        for d in depths:
             hashes, training, _ = audit_training(root, seed, d, schedules, with_weights=True)
             last = len(TASKS)
             points = [inspect(root, seed, d, i, base) for i in range(1, last)]
@@ -60,7 +60,7 @@ def verify(root, seed, resume_dir):
             result[d] = points
             log("checked_weights", seed=seed, depth=d, checkpoints=len(points),
                 min_changed=min(x["changed_from_base"] for x in points))
-    write(root/f"seed{seed}"/"checkpoints.json", dict(seed=seed, depths=result))
+    write(root/f"seed{seed}"/name, dict(seed=seed, depths=result))
 
 
 if __name__ == "__main__":

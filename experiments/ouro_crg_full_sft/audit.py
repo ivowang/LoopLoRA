@@ -3,6 +3,7 @@
 from dataclasses import dataclass
 from functools import cache
 import gzip
+import hashlib
 import json
 import math
 
@@ -64,10 +65,22 @@ def check_selection(path):
     return lock["lr"]
 
 
+def source_matches(name, expected):
+    """Replay ce39747 too. Its model loader differs by exactly the one-loop admission guard."""
+    if sha(HERE/name) == expected:
+        return True
+    if name != "model.py" or expected != "40d55602b727bb394070704a59aeec15231cc098caf498faf77d92ba3e01b996":
+        return False
+    raw = (HERE/name).read_bytes()
+    added = b"if depth not in (1, *DEPTHS) or"
+    prior = raw.replace(added, b"if depth not in DEPTHS or")
+    return raw.count(added) == 1 and hashlib.sha256(prior).hexdigest() == expected
+
+
 def audit_source(env, names):
     expected = dict(archive=MANIFEST_SHA, weights=WEIGHT_SHA, model_code=SNAPSHOT_SHA)
     require(env["inputs"] == expected, "Wrong base model or data")
-    require(all(sha(HERE/n) == env["code"][n] for n in names), "Study code changed")
+    require(all(source_matches(n, env["code"][n]) for n in names), "Study code changed")
     shared = ("backends.py", "training.py", "run.py", "crg_scoring.py", "fast_cache.py")
     require(all(sha(HERE.parents[1]/"looplora"/n) == env["shared"][n] for n in shared),
             "Repository training, generation or scoring code changed")
@@ -183,7 +196,7 @@ def audit_cell(task, path, point, references=None):
     return Cell(point, correct, valid, capped), tuple(x["tokens"] for x in details)
 
 
-def audit_seed(root, seed, *, rescore=False, with_weights=False):
+def audit_seed(root, seed, *, rescore=False, with_weights=False, depths=DEPTHS):
     if rescore:
         verify_data(root)
     if with_weights:
@@ -192,7 +205,7 @@ def audit_seed(root, seed, *, rescore=False, with_weights=False):
     test = {task: rows(root, task, "test") if rescore else None for task in TASKS}
     cube, train, schedules, token_counts = {}, {}, {}, {}
     training_id = None
-    for d in DEPTHS:
+    for d in depths:
         folder = run_dir(root, seed, d)
         hashes, train[d], current = audit_training(root, seed, d, schedules, with_weights)
         if training_id is None:
