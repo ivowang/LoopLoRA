@@ -10,7 +10,7 @@ import zipfile
 from ..analysis import SEEDS
 from ..audit import Cell
 from ..common import digest, sha
-from . import compare, crg_records, trace_layout, trace_records
+from . import compare, crg_records, trace_items, trace_layout, trace_records
 from .trace_audit import verify_batches, verify_check, verify_point
 from .trace_data import DEPTHS, plan, reference
 from .trace_io import metrics, write_examples
@@ -163,6 +163,16 @@ class TraceControls(unittest.TestCase):
             trace_records.score_invariants("FOMC", point | {"trimmed": 0.})
         with self.assertRaises(ValueError):
             trace_records.score_invariants("NumGLUE-ds", point | {"score": .1})
+
+    def test_item_hashes(self):
+        labels = dict(ids_sha256=digest(["a", "b"]), exact=[digest("A"), digest("B")],
+                      trimmed=[digest("A"), digest("B")])
+        rows = [dict(id="a", prediction="A"), dict(id="b", prediction="B\n")]
+        point = dict(ids_sha256=labels["ids_sha256"], score=.5, trimmed=1.)
+        self.assertEqual(trace_items.matches("FOMC", rows, point, labels), {0})
+        self.assertEqual(trace_items.matches("ScienceQA", rows, point | {"score": 1.}, labels), {0, 1})
+        with self.assertRaises(ValueError):
+            trace_items.matches("FOMC", rows[::-1], point, labels)
 
 
 class MasterRecovery(unittest.TestCase):
