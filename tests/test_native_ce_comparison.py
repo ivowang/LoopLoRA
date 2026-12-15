@@ -1,17 +1,185 @@
 from importlib import import_module
+import json
 from pathlib import Path
 
 import pytest
 
 
-def test_native_ce_comparison_rejects_superseded_trace_results():
-    comparison = import_module("experiments.trace-native-ce-seed11.comparison")
-    archive = (Path(__file__).resolve().parents[1]
-               / "experiments/trace-crg-shared-fisher-seed11/report/summary.json")
+comparison = import_module("experiments.trace-native-ce-seed11.comparison")
+archive = (Path(__file__).resolve().parents[1]
+           / "experiments/trace-crg-shared-fisher-seed11/report/summary.json")
 
+
+def test_native_ce_comparison_rejects_superseded_trace_results():
     crg, samples = comparison.audited_benchmark(archive, "crg", 4)
 
     assert len(crg["methods"]) == 8
     assert sum(count for count, _ in samples.values()) == 4000
     with pytest.raises(ValueError, match="native-final supervision"):
         comparison.audited_benchmark(archive, "trace", 4)
+
+
+@pytest.mark.parametrize("change", [
+    "stale_bwt", "stale_acquisition", "wrong_frozen_ids", "invalid_early_cell",
+    "mismatched_budget", "wrong_rank", "swapped_label", "wrong_order", "repeat_task",
+    "wrong_model", "wrong_train_split", "wrong_test_split", "wrong_fisher",
+    "wrong_frozen_signature", "wrong_frozen_hash", "missing_artifacts",
+])
+def test_native_ce_comparison_fails_closed_on_inconsistent_evidence(tmp_path, change):
+    report = json.loads(archive.read_bytes())
+    benchmark = report["benchmarks"]["crg"]
+    task = benchmark["order"][0]
+    run = benchmark["methods"]["ours-rank8"]
+    if change.startswith("stale_"):
+        run["metrics"][change.removeprefix("stale_")] += .01
+    elif change == "wrong_frozen_ids":
+        benchmark["frozen_reference"]["scores"][task]["ids_sha256"] = "a" * 64
+    elif change == "invalid_early_cell":
+        run["matrix"]["2"][task]["correct"] += 1
+    elif change == "mismatched_budget":
+        run["training"]["10"]["tokens"] -= 1
+    elif change == "wrong_rank":
+        run["config"]["rank"] = 32
+    elif change == "swapped_label":
+        benchmark["methods"]["o-lora"] = benchmark["methods"]["lora"]
+    elif change == "wrong_order":
+        benchmark["order"].reverse()
+    elif change == "repeat_task":
+        benchmark["order"].append(task)
+    elif change == "wrong_model":
+        run["config"]["model"] = "inkling"
+    elif change == "wrong_train_split":
+        benchmark["samples"][task]["train_sha256"] = "a" * 64
+    elif change == "wrong_test_split":
+        benchmark["samples"][task]["test_sha256"] = "a" * 64
+    elif change == "wrong_fisher":
+        run["config"]["shared_fisher_readouts"] = [4] * 6
+    elif change == "wrong_frozen_signature":
+        benchmark["frozen_reference"]["evaluation"]["manifest_sha256"] = "a" * 64
+    elif change == "wrong_frozen_hash":
+        benchmark["frozen_reference"]["sha256"] = "a" * 64
+    elif change == "missing_artifacts":
+        del run["artifacts"]
+    altered = tmp_path / "summary.json"
+    altered.write_text(json.dumps(report))
+    with pytest.raises(ValueError):
+        comparison.audited_benchmark(altered, "crg", 4)
+
+
+def test_published_inkling_trace_is_portable_between_home_directories(monkeypatch):
+    path = comparison.BUNDLE / "report/inkling-trace/lora.json"
+    data = json.loads(path.read_bytes())
+    other = Path("/home/reviewer/.cache/looplora/data/trace-seed11/manifest.json")
+    monkeypatch.setitem(comparison.INKLING.BASE.MANIFESTS, "trace", other)
+    comparison.audit_trajectory("trace", 3, "lora", data["run"], data["frozen_scores"], path)
+
+
+def test_ouro_journals_remain_bound_to_their_training_configuration():
+    path = comparison.BUNDLE / "report/ouro-trace/o-lora.json"
+    data = json.loads(path.read_bytes())
+    data["run"]["config"] = json.loads(path.with_name("lora.json").read_bytes())["run"]["config"]
+    with pytest.raises(ValueError, match="config"):
+        comparison.audit_trajectory("trace", 4, "lora", data["run"], data["frozen_scores"], path)
+
+
+@pytest.mark.parametrize("field", ["tokens", "target_tokens_by_epoch"])
+def test_single_inkling_trajectory_checks_token_counts_against_tokenization_audit(field):
+    path = comparison.BUNDLE / "report/inkling-trace/lora.json"
+    data = json.loads(path.read_bytes())
+    stage = data["run"]["training"]["1"]
+    if field == "tokens":
+        stage["tokens"] += 1
+    else:
+        stage[field][0] -= 1
+        stage[field][1] += 1
+    with pytest.raises(ValueError, match="exposure"):
+        comparison.audit_trajectory("trace", 3, "lora", data["run"], data["frozen_scores"], path)
+
+
+@pytest.mark.parametrize("missing", ["checkpoint", "prediction"])
+def test_published_trajectory_requires_all_evidence(missing):
+    path = comparison.BUNDLE / "report/inkling-trace/lora.json"
+    data = json.loads(path.read_bytes())
+    artifacts = data["run"]["artifacts"]
+    if missing == "checkpoint":
+        del artifacts["checkpoints"]["3"]
+    else:
+        artifacts["rescored_predictions"].popitem()
+    with pytest.raises(ValueError):
+        comparison.audit_trajectory("trace", 3, "lora", data["run"], data["frozen_scores"], path)
+
+
+def test_published_native_trajectories():
+    for key, name, depth, _ in comparison.COLUMNS:
+        if key == "ouro_crg":
+            continue
+        directory = comparison.BUNDLE / "report" / key.replace("_", "-")
+        runs = {}
+        for method in comparison.OURO.ARMS if depth == 4 else comparison.METHODS:
+            path = directory / f"{method}.json"
+            if not path.is_file():
+                continue
+            doc = json.loads(path.read_bytes())
+            assert (doc["benchmark"], doc["depth"], doc["seed"], doc["auxiliary_depth_weight"]) == (name, depth, 11, 0)
+            reference = comparison.INKLING.BASE.archive()[name]
+            assert (doc["order"], doc["samples"]) == (reference["order"], reference["samples"])
+            runs[method] = doc["run"]
+            comparison.audit_trajectory(name, depth, method, doc["run"], doc["frozen_scores"], path)
+        assert runs
+        comparison.ARCHIVE_REPORT.assert_matched_budgets(runs)
+
+
+def check_matrix(text, order, run):
+    assert "| " + " | ".join(order) + " |" in text
+    for stage, task in enumerate(order, 1):
+        row = run["matrix"][str(stage)]
+        cells = [comparison.ARCHIVE_REPORT.percent(row[test]["score"]) for test in order]
+        assert f"| {stage} · {task} | " + " | ".join(cells) + " |" in text
+
+
+def published_cell(column, method):
+    key, name, _, _ = column
+    if key == "ouro_crg":
+        crg = comparison.INKLING.BASE.archive()["crg"]
+        run = (crg["methods"] | crg["ablations"])[method]
+        file = "crg-matrices.md" if method in crg["methods"] else "crg-ablations.md"
+        path = archive.with_name(file)
+        anchor = {"ours-rank8": "ours-rank-8", "ours-rank32": "ours-rank-32",
+                  "without-fisher": "no-fisher", "final-fisher": "fisher-4", "fisher24": "fisher-24"}.get(method, method)
+        sections = path.read_text().split("\n## ")[1:]
+        text, = [s for s in sections if s.splitlines()[0].lower().translate(str.maketrans(" ", "-", "()/,")) == anchor]
+        order = crg["order"]
+        suffix = "#" + anchor
+    else:
+        path = comparison.BUNDLE / "report" / key.replace("_", "-") / f"{method}.md"
+        assert path.is_file() == path.with_suffix(".json").is_file()
+        if not path.is_file():
+            return "—"
+        data = json.loads(path.with_suffix(".json").read_bytes())
+        text, order, run, suffix = path.read_text(), data["order"], data["run"], ""
+    check_matrix(text, order, run)
+    score = comparison.display_score(run["metrics"]["average"], name)
+    return f"[{score}](../{path.relative_to(comparison.BUNDLE.parents[1])}{suffix})"
+
+
+def test_writing_index_links_every_score_to_its_stage_matrix():
+    index = (comparison.BUNDLE.parents[1] / "docs/README.md").read_text()
+    known = 0
+    for method in comparison.METHODS:
+        label = comparison.LABELS[method].replace("（", "，").replace("）", "")
+        cells = [published_cell(column, method) for column in comparison.COLUMNS]
+        known += sum(cell != "—" for cell in cells)
+        assert f"| {label} | " + " | ".join(cells) + " |" in index
+    assert f"已核验 {known} / 32 张主结果矩阵" in index
+    pairs = [("ours-rank8", "Ours，Fisher(2,3,4)"), ("without-fisher", "无 Fisher"),
+             ("final-fisher", "Fisher(4)"), ("fisher24", "Fisher(2,4)")]
+    for method, label in pairs:
+        cells = [published_cell(column, method) for column in comparison.COLUMNS[:2]]
+        assert f"| {label} | " + " | ".join(cells) + " |" in index
+
+
+def test_crg_display_preserves_single_example_differences():
+    assert comparison.display_score(1917 / 4000, "crg") == "47.925"
+    assert comparison.display_score(1916 / 4000, "crg") == "47.900"
+    assert comparison.display_score(-3 / 4000, "crg", signed=True) == "-0.075"
+    assert comparison.display_score(.5673092924, "trace") == "56.73"

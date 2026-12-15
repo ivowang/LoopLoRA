@@ -2,46 +2,41 @@
 
 以 main 分支上的论文草稿为写作入口。本页索引完整分数、方法定义、复现实验和运行日志。 [paper.md](../paper.md) · [共享 LoRA 与多深度 Fisher](studies/shared-fisher-lora/method.md) · [指标定义](../paper.md#43-指标与矩阵)
 
-## Ouro-1.4B 的 CRG 主结果
+## 主结果与阶段矩阵
 
-两档 Ours 和六条基线都采用四轮末轮监督。每张表的行是训练阶段，列是全部十个测试任务。 [主表与实验预算](../experiments/trace-crg-shared-fisher-seed11/report/main-summary.md#crg-algorithmic) · [机器可读分数与溯源](../experiments/trace-crg-shared-fisher-seed11/report/summary.json)
+已核验 17 / 32 张主结果矩阵。**点击分数可查看完整的训练阶段 × 测试任务矩阵。** TRACE 报告严格计分的最终 OP，CRG 报告最终宏平均 pass@1，均为百分制。横线表示全量评测或核验尚未完成。两套任务流都只在原生最后一轮监督，Ouro 为第 4 轮，Inkling 为第 3 轮。
 
-| 方法 | CRG Algorithmic |
-| --- | --- |
-| LoRA | [10×10](../experiments/trace-crg-shared-fisher-seed11/report/crg-matrices.md#lora) |
-| O-LoRA | [10×10](../experiments/trace-crg-shared-fisher-seed11/report/crg-matrices.md#o-lora) |
-| SD-LoRA | [10×10](../experiments/trace-crg-shared-fisher-seed11/report/crg-matrices.md#sd-lora) |
-| InfLoRA | [10×10](../experiments/trace-crg-shared-fisher-seed11/report/crg-matrices.md#inflora) |
-| HiDe-Prompt | [10×10](../experiments/trace-crg-shared-fisher-seed11/report/crg-matrices.md#hide-prompt) |
-| CODA-Prompt | [10×10](../experiments/trace-crg-shared-fisher-seed11/report/crg-matrices.md#coda-prompt) |
-| Ours，秩 8 | [10×10](../experiments/trace-crg-shared-fisher-seed11/report/crg-matrices.md#ours-rank-8) |
-| Ours，秩 32 | [10×10](../experiments/trace-crg-shared-fisher-seed11/report/crg-matrices.md#ours-rank-32) |
+| 方法 | Ouro TRACE | Ouro CRG | Inkling TRACE | Inkling CRG |
+| --- | ---: | ---: | ---: | ---: |
+| LoRA | [42.09](../experiments/trace-native-ce-seed11/report/ouro-trace/lora.md) | [26.775](../experiments/trace-crg-shared-fisher-seed11/report/crg-matrices.md#lora) | [22.89](../experiments/trace-native-ce-seed11/report/inkling-trace/lora.md) | — |
+| O-LoRA | [52.23](../experiments/trace-native-ce-seed11/report/ouro-trace/o-lora.md) | [24.300](../experiments/trace-crg-shared-fisher-seed11/report/crg-matrices.md#o-lora) | — | — |
+| SD-LoRA | [20.82](../experiments/trace-native-ce-seed11/report/ouro-trace/sd-lora.md) | [23.550](../experiments/trace-crg-shared-fisher-seed11/report/crg-matrices.md#sd-lora) | — | — |
+| InfLoRA | [56.03](../experiments/trace-native-ce-seed11/report/ouro-trace/inflora.md) | [43.600](../experiments/trace-crg-shared-fisher-seed11/report/crg-matrices.md#inflora) | — | [47.925](../experiments/trace-native-ce-seed11/report/inkling-crg/inflora.md) |
+| HiDe-Prompt | — | [25.950](../experiments/trace-crg-shared-fisher-seed11/report/crg-matrices.md#hide-prompt) | — | — |
+| CODA-Prompt | — | [10.175](../experiments/trace-crg-shared-fisher-seed11/report/crg-matrices.md#coda-prompt) | — | — |
+| Ours，秩 8 | [56.73](../experiments/trace-native-ce-seed11/report/ouro-trace/ours-rank8.md) | [48.300](../experiments/trace-crg-shared-fisher-seed11/report/crg-matrices.md#ours-rank-8) | — | [47.850](../experiments/trace-native-ce-seed11/report/inkling-crg/ours-rank8.md) |
+| Ours，秩 32 | [57.91](../experiments/trace-native-ce-seed11/report/ouro-trace/ours-rank32.md) | [50.000](../experiments/trace-crg-shared-fisher-seed11/report/crg-matrices.md#ours-rank-32) | — | — |
 
-## Ouro-1.4B 的 CRG 机制消融
+每张 TRACE 矩阵包含 8 个阶段和 8 项测试，每个阶段使用 7,794 个输入。CRG 矩阵包含 10 个阶段和 10 项测试，每阶段共 4,000 道题。顺序和样本在底座间固定，种子为 11。 [实验设置](../paper.md#41-实验设置) · [统一监督的复现入口](../experiments/trace-native-ce-seed11/README.md) · [27 条 SwanLab 轨迹](../experiments/trace-native-ce-seed11/swanlab-runs.json)
 
-秩 8 对照包含无 Fisher、第四轮单读出和第二、第四轮双读出。 [CRG 消融汇总](../experiments/trace-crg-shared-fisher-seed11/report/ablation-summary.md#crg-algorithmic) · [CRG 各阶段矩阵](../experiments/trace-crg-shared-fisher-seed11/report/crg-ablations.md)
+## Ouro 秩 8 消融
 
-## TRACE 末轮监督重跑
+| 方法 | TRACE OP | CRG pass@1 |
+| --- | ---: | ---: |
+| Ours，Fisher(2,3,4) | [56.73](../experiments/trace-native-ce-seed11/report/ouro-trace/ours-rank8.md) | [48.300](../experiments/trace-crg-shared-fisher-seed11/report/crg-matrices.md#ours-rank-8) |
+| 无 Fisher | — | [29.175](../experiments/trace-crg-shared-fisher-seed11/report/crg-ablations.md#no-fisher) |
+| Fisher(4) | — | [44.725](../experiments/trace-crg-shared-fisher-seed11/report/crg-ablations.md#fisher-4) |
+| Fisher(2,4) | — | [48.950](../experiments/trace-crg-shared-fisher-seed11/report/crg-ablations.md#fisher-24) |
 
-Ouro 运行八条主轨迹和三条消融轨迹，Inkling 运行八条主轨迹。两套比较都从各自冻结底座重新训练，以原生最后一轮为唯一任务监督。 [统一监督的实验配方](../experiments/trace-native-ce-seed11/README.md) · [两套真权重预检](../experiments/trace-native-ce-seed11/README.md#真权重预检) · [SwanLab 新轨迹](../experiments/trace-native-ce-seed11/swanlab-runs.json)
+[消融设计与指标](../paper.md#45-ouro-上秩-8-的机制消融) · [CRG 消融汇总](../experiments/trace-crg-shared-fisher-seed11/report/ablation-summary.md#crg-algorithmic) · [CRG 消融矩阵](../experiments/trace-crg-shared-fisher-seed11/report/crg-ablations.md)
 
-Ouro 的秩 8 Ours 和 InfLoRA 均已核验完整的 8×8 矩阵，最终 OP 分别为 56.73 和 56.03。 [Ouro TRACE 秩 8 Ours](../experiments/trace-native-ce-seed11/report/ouro-trace/ours-rank8.md) · [Ouro TRACE InfLoRA](../experiments/trace-native-ce-seed11/report/ouro-trace/inflora.md)
+## 计分与核验
 
-秩 32 Ours 的最终 OP 为 57.91。 [Ouro TRACE 秩 32 Ours](../experiments/trace-native-ce-seed11/report/ouro-trace/ours-rank32.md)
-
-Ouro 的顺序 LoRA 最终 OP 为 42.09，去除四个整串匹配任务答案的首尾空白后为 46.24。 [Ouro TRACE 顺序 LoRA](../experiments/trace-native-ce-seed11/report/ouro-trace/lora.md)
-
-Ouro 的 O-LoRA 最终 OP 为 52.23，BWT 为 -5.15 个百分点。 [Ouro TRACE O-LoRA](../experiments/trace-native-ce-seed11/report/ouro-trace/o-lora.md)
-
-Ouro 的 SD-LoRA 已完成八阶段训练与评测，严格计分下的最终 OP 为 20.82，BWT 为 -42.16 个百分点。 [SD-LoRA 完整矩阵](../experiments/trace-native-ce-seed11/report/ouro-trace/sd-lora.md) · [训练核验](studies/spectral-looplora/sd-lora-audit.md#原生第四轮监督重跑)
-
-Inkling 的顺序 LoRA 已核验完整的 8×8 矩阵。最终 OP 在严格匹配下为 22.89，去除四个整串匹配任务答案的首尾空白后为 53.90。 [Inkling TRACE 顺序 LoRA](../experiments/trace-native-ce-seed11/report/inkling-trace/lora.md) · [已核验方法的计分敏感性](../experiments/trace-native-ce-seed11/report/trace-whitespace.md)
-
-## Inkling 2 Mini Base 的 CRG 比较
-
-原生三轮配方已通过真权重预检，完整比较涵盖两档 Ours 和六条基线。 [论文实验设置](../paper.md#46-inkling-2-mini-base-跨底座比较) · [真权重预检](../experiments/inkling-mini-trace-crg-seed11/report/preflight-receipt.json) · [SwanLab 轨迹索引](../experiments/inkling-mini-trace-crg-seed11/swanlab-runs.json)
-
-秩 8 Ours 与 InfLoRA 已完成 10×10 全量评测，最终 pass@1 分别为 47.850% 和 47.925%。 [Inkling CRG 秩 8 Ours](../experiments/trace-native-ce-seed11/report/inkling-crg/ours-rank8.md) · [Inkling CRG InfLoRA](../experiments/trace-native-ce-seed11/report/inkling-crg/inflora.md)
+- [TRACE 输出空白敏感性](../experiments/trace-native-ce-seed11/report/trace-whitespace.md) 复算去掉预测与参考首尾空白后的 OP 与 BWT。
+- [SD-LoRA 训练核验](studies/spectral-looplora/sd-lora-audit.md#原生第四轮监督重跑) 记录每阶段共享幅度和历史方向的变化。
+- [Ouro CRG 主表与实验预算](../experiments/trace-crg-shared-fisher-seed11/report/main-summary.md#crg-algorithmic) · [分数与原始预测摘要](../experiments/trace-crg-shared-fisher-seed11/report/summary.json)
+- [两套 TRACE 真权重预检](../experiments/trace-native-ce-seed11/README.md#真权重预检) · [Inkling CRG 真权重预检](../experiments/inkling-mini-trace-crg-seed11/report/preflight-receipt.json)
+- [训练与 vLLM 评测耗时](../experiments/trace-native-ce-seed11/report/efficiency.md) 汇总运行时间、GPU 利用率与逐条一致性对照。
 
 ## 方法、复现与日志
 
