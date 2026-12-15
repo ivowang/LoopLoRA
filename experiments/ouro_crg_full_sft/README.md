@@ -123,4 +123,6 @@ CUDA_VISIBLE_DEVICES='' python -m "$STUDY.storage" "$ROOT" verify --seed 11 --de
 CUDA_VISIBLE_DEVICES='' python -m "$STUDY.storage" "$ROOT" restore --seed 11 --depths 4 --stages 8
 ```
 
+恢复需要保留固定底座的完整快照、原始目录结构和对应的 `seed*/d*/train-XX.json`。这些训练记录也收录在每个种子的 records.zip 中。
+
 每份 `checkpoint-archive/seed*/d*/stage-*.xor.zst` 经 zstd 解压后的开头是原始 safetensors 文件头。后续数据依次取最多 16 MiB，将该段相对底座相同数据偏移处的逐字节异或值分为偶数字节和奇数字节，再依次存放。恢复时逆置换并异或，核对完整 safetensors 文件 SHA-256。此操作不做量化。恢复命令不会覆盖校验不符的已有文件。若仅保留了中间阶段的压缩副本，在重新运行权重审核、推理或探针前先恢复所需阶段。最终阶段使用原始 BF16 文件。

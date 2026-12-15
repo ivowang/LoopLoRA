@@ -215,6 +215,28 @@ class IntegrityTest(unittest.TestCase):
             with self.assertRaises(ValueError):
                 list(storage.transform(BytesIO(packed+b"x"), BytesIO(base), recover=True))
 
+    def test_storage_zstd_and_bad_digest(self):
+        import shutil
+        from io import BytesIO
+        if not shutil.which("zstd"):
+            self.skipTest("Optional zstd CLI missing")
+        try:
+            from . import storage
+        except ModuleNotFoundError as exc:
+            self.skipTest(f"NumPy missing: {exc.name}")
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            a, b, packed = root/"stage", root/"base", root/"difference.zst"
+            header = (2).to_bytes(8, "little") + b"{}"
+            a.write_bytes(header + b"abcd"*13)
+            b.write_bytes(header + b"zyxw"*13)
+            storage.encode(a, b, packed)
+            output = BytesIO()
+            storage.decode(packed, b, sha(a), output)
+            self.assertEqual(output.getvalue(), a.read_bytes())
+            with self.assertRaisesRegex(ValueError, "differ"):
+                storage.decode(packed, b, sha(b))
+
     def test_caps_and_eos_against_live_generation(self):
         try:
             from looplora.run import EVAL_TOKENS

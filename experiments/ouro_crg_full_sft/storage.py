@@ -79,6 +79,14 @@ def archive_path(root, seed, depth, stage):
     return run_dir(root/"checkpoint-archive", seed, depth)/f"stage-{stage:02d}.xor.zst"
 
 
+def sync_directory(directory):
+    fd = os.open(directory, os.O_RDONLY | os.O_DIRECTORY)
+    try:
+        os.fsync(fd)
+    finally:
+        os.close(fd)
+
+
 def operate(root, seed, d, k, action):
     base = weights(root, seed, d, 0)
     raw = weights(root, seed, d, k)
@@ -94,6 +102,7 @@ def operate(root, seed, d, k, action):
         with atomic(archive) as tmp:
             encode(raw, base, tmp)
             decode(tmp, base, expected)
+        sync_directory(archive.parent)
     elif action == "restore" and not raw.exists():
         if shutil.disk_usage(raw.parent).free < 2*PARAMS + 4*1024**3:
             raise OSError("Insufficient restoration workspace")
@@ -101,6 +110,7 @@ def operate(root, seed, d, k, action):
             decode(archive, base, expected, fp)
             fp.flush()
             os.fsync(fp.fileno())
+        sync_directory(raw.parent)
     elif action == "restore":
         if sha(raw) != expected:
             raise ValueError("Refusing to overwrite different existing weights")
