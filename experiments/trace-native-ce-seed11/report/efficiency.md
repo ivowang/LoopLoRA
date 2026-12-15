@@ -93,6 +93,8 @@ Inkling TRACE LoRA 的 MeetingBank、20Minuten 和 Py150 合计占优化器循�
 
 Inkling TRACE 的单卡 InfLoRA 在 C-STANCE、FOMC 的优化器循环分别用时 21.49 和 20.22 分钟，各 315 次更新。双卡 LoRA 的相应计时为 23.82 和 22.04 分钟，双卡秩 8 Ours 为 23.26 和 23.01 分钟。方法之间的额外计算不同，且表内后两张卡经历了从标定到训练的切换。这里分别报告训练吞吐和采样窗口内的空闲情况，无法据此估算同一方法的加速比。 [切换前 100 次采样](efficiency/gpu-samples-20261215-inkling-inflora-meetingbank.csv) · [切换后 100 次采样](efficiency/gpu-samples-20261216-first-independent.csv)
 
+12 月 16 日 01:26:14 起，四张卡同时运行独立的 Inkling 训练。GPU 0、2、3 分别在 MeetingBank 上训练 InfLoRA、CODA-Prompt 和秩 32 Ours，GPU 1 在 CRG 的 `base_conversion` 上训练 LoRA。连续 100 次采样中，GPU 0 至 3 的平均活跃率依次为 95.9%、72.1%、85.5%、91.9%，零活跃次数依次为 0、1、2、0。[四路单卡训练的原始采样](efficiency/gpu-samples-20261216-four-inkling.csv)
+
 ### 单卡 Fisher 仍有空闲时段
 
 Inkling TRACE 秩 32 Ours 在 GPU 3 上完成 C-STANCE 的 315 次优化器更新，用时 21.69 分钟。随后在 128 条留出样本上标定第 2 和第 3 轮，两个读出各观察 768 个目标位置，用时 20.94 分钟。单卡训练节省了原先占用的另一张卡，标定仍然耗时。

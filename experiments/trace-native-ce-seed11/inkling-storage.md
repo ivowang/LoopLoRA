@@ -148,3 +148,24 @@ CUDA_VISIBLE_DEVICES="" "$inkling_python" -m experiments.trace-native-ce-seed11.
 | O-LoRA | 40 | 29,955.6 | 30,454 |
 
 按约 0.1 秒间隔记录 NVML，共 5,438 次。整卡空闲量从 34,540 MiB 降至最低 3,559 MiB，进程最高占用 30,976 MiB。诊断日志与原始序列保存在数据盘 `trace-native-ce-seed11/performance/inkling-crg-capacity-01.{log,csv}`。此结果仅覆盖这三条 CRG 训练路径，不能外推到连续提示、TRACE 或 vLLM。正式任务另起新进程，采用原配置、全部 3,000 步和原始的单卡重放回执。
+
+## CRG 连续提示的批次与显存
+
+在训练输入前加上 32 个提示位置后，HiDe-Prompt 和 CODA-Prompt 每次更新仍使用 16 个样本，但每个微批的 2,080 个位置包含提示。用相同的样本顺序重放三个 epoch，逐任务核对原始提示训练拆批函数。两种方法的训练标签总数与低秩基线一致，前向和反向的微批总数增加约 26%。[逐任务形状](report/efficiency/inkling-crg-prompt-batches.json) · [低秩基线](report/efficiency/inkling-crg-batches.json)
+
+| 训练输入 | 有效批 | 微批 | 监督位置 | 含填充的总位置 |
+| --- | ---: | ---: | ---: | ---: |
+| 低秩适配器 | 3,000 | 4,499 | 859,530 | 7,053,569 |
+| 32 位置连续提示 | 3,000 | 5,665 | 859,530 | 8,577,674 |
+
+在 Inkling 环境中可用下列命令复核形状。CPU 检查根据冻结配置、分词器、训练集和样本清单重建批次。
+
+~~~bash
+CUDA_VISIBLE_DEVICES="" "$inkling_python" -m experiments.trace-native-ce-seed11.crg_prompt_capacity
+~~~
+
+[显存诊断](crg_prompt_capacity.py)另需继承物理卡租约并传入 `--gpu`、`--cache` 和 `--work`。每个任务选取首个有效批和三个资源需求最高的微批所在的有效批，筛选条件与低秩基线相同。入选的 40 个有效批覆盖 396 个不同样本。
+
+CODA-Prompt 保留包含这些样本的完整冻结查询批，另加入每个任务的填充位置数和样本数乘以长度平方最大的查询批。合计 287 个批次、3,851 条输入。以 `string_manipulation` 为例，注意力规模最大的查询批为 6 条、每条填充后 345 个位置。HiDe-Prompt 使用每个任务的完整标定集。两者都在内存里累积十个阶段的提示，使用缩短的优化过程。
+
+用 `--arms coda-prompt` 和 `--arms hide-prompt` 可分别测量包含装载的峰值。共用进程时只有首个方法的峰值包含装载，两个方法之间清空闲置缓存。GPU 入口在启动前读取测试文件核对摘要和样本 ID。测试样本不参与训练、查询、标定或计分。诊断不写训练检查点，也不能保证正式训练的显存峰值。[隔离与预算测试](../../tests/test_native_crg_prompt_capacity.py)
