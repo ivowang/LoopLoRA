@@ -13,6 +13,24 @@
 
 Inkling TRACE LoRA 的 MeetingBank、20Minuten 和 Py150 合计占优化器循环约 77%。按已锁定的数据顺序、批量和 token 上限复算，TRACE 的真实张量填充率约 0.85%。MeetingBank 的 3,550 个微批里有 2,830 个单样本批。使用更大的微批涉及显存限额和梯度累积的复核。Inkling CRG 的秩 8 Ours 中，Fisher 占优化器与标定总时长约 53%。 [批处理和训练循环](../../../looplora/training.py) · [多读出标定](../../../looplora/shared_fisher.py)
 
+## Inkling TRACE 的秩 8 Ours 训练分解
+
+八个正式训练阶段共耗时 649.7 分钟，包含加载和落盘。优化器循环用时 470.2 分钟，Fisher 标定用时 175.6 分钟。MeetingBank、Py150 和 20Minuten 合计占优化器循环的 76.6%。ScienceQA 的监督 token 最多，MeetingBank 的优化器循环用时最长。训练还会处理提示词，并受每个微批的最长序列限制。
+
+| 阶段任务 | 更新步数 | 训练目标 token | 优化器循环（分） | 标定（分） | 训练 CE |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| C-STANCE | 315 | 10,000 | 23.3 | 21.4 | 0.3009 |
+| FOMC | 315 | 10,000 | 23.0 | 20.5 | 0.3111 |
+| MeetingBank | 315 | 475,820 | 180.7 | 28.0 | 1.1635 |
+| Py150 | 315 | 70,620 | 87.8 | 22.5 | 0.6452 |
+| ScienceQA | 315 | 1,126,935 | 40.0 | 21.2 | 0.7504 |
+| NumGLUE-cm | 50 | 1,760 | 3.7 | 19.6 | 1.1379 |
+| NumGLUE-ds | 280 | 10,610 | 20.3 | 19.5 | 0.6964 |
+| 20Minuten | 315 | 343,695 | 91.5 | 22.9 | 1.1696 |
+| 合计 | 2,220 | 2,049,440 | 470.2 | 175.6 | — |
+
+标定样本另含 53,038 个目标位置，每个位置在第 2、3 轮分别采样三次。每阶段检查 24 个投影的历史因子和 Fisher 摘要，核对旧状态保持逐位不变，并按样本清单复核每轮训练和标定的目标 token 数。训练 CE 为五个 epoch 内按目标 token 加权的阶段均值。 [逐阶段耗时、标定统计与检查点摘要](efficiency/inkling-trace-ours-rank8-training.json) · [检查点核验](../../trace-crg-shared-fisher-seed11/report.py)
+
 ## GPU 利用率
 
 2026 年 12 月 15 日 10:26 起，在两个 Inkling 训练任务并行时，每卡采样 55 次 `nvidia-smi utilization.gpu`。此指标表示采样周期内 GPU 有内核运行的时间比例。GPU 0、1 运行 TRACE 秩 8 Ours，GPU 2、3 运行 CRG InfLoRA。循环核部署在每对卡的第一张，其余解码层部署在第二张。 [Inkling 训练放置](../../../looplora/inkling.py)

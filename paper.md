@@ -177,7 +177,7 @@ Inkling 2 Mini Base 在第 6 至 17 层之间执行原生三轮循环，层号�
 
 16 条轨迹均从同一冻结 Inkling 快照独立开始，使用第 4.1 节的样本划分、种子 11、有效训练批量 16 和逐任务生成上限。监督 token 由各底座的原生 tokenizer 编码，并在同一底座的各方法之间对齐。Inkling 训练采用官方专家权重的 BF16 反量化值，评测加载发布时的 NVFP4 与 MXFP8 打包权重。所有配置使用同一请求批量规则。 [Inkling 配方与复现](experiments/inkling-mini-trace-crg-seed11/README.md)
 
-CRG 的末轮监督配方已通过真权重预检。TRACE 使用同样的末轮任务监督，从冻结 Inkling 重新训练八条轨迹。16 张阶段矩阵以两套任务流的全量正式评测为准。 [统一监督的复现设置](experiments/trace-native-ce-seed11/README.md) · [CRG 真权重预检](experiments/inkling-mini-trace-crg-seed11/report/preflight-receipt.json)
+CRG 和 TRACE 的末轮监督配方均通过真权重预检。TRACE 上的顺序 LoRA 和秩 8 Ours 各完成 2,220 次更新，监督 2,049,440 个目标 token。秩 8 Ours 另在独立标定集的 53,038 个目标位置上估计 Fisher。下文只报告已经完成全量评测与计分核验的轨迹。 [统一监督的复现设置](experiments/trace-native-ce-seed11/README.md) · [CRG 真权重预检](experiments/inkling-mini-trace-crg-seed11/report/preflight-receipt.json) · [TRACE 分阶段训练统计](experiments/trace-native-ce-seed11/report/efficiency.md#inkling-trace-的秩-8-ours-训练分解)
 
 Inkling TRACE 的顺序 LoRA 已完成原生末轮监督的全量训练与评测。严格匹配下最终 OP 为 22.89，BWT 为 -48.50 个百分点。学完最后一个任务 20Minuten 后，四个整串匹配任务中有 2,850 / 2,902 条生成以换行结尾，前一阶段为 0 条。去除这四项任务预测与参考的首尾空白后，最终 OP 为 53.90，BWT 为 -13.06 个百分点。严格分数的下降包含显著的输出格式变化。 [完整阶段矩阵和逐任务计数](experiments/trace-native-ce-seed11/report/inkling-trace/lora.md)
 
