@@ -7,8 +7,7 @@ import shutil
 
 from .analysis import SEEDS, across_seeds, summarize
 from .audit import audit_seed, require
-from .common import (ACTIVE, DEPTHS, HERE, PARAMS, STAGES, TASKS, log, read, sha,
-                     write)
+from .common import ACTIVE, DEPTHS, HERE, PARAMS, STAGES, TASKS, log, read, sha, write
 from .records import pack, replay
 from .tables import aggregate_text, seed_text
 
@@ -39,6 +38,8 @@ def verify_checkpoints(receipt, seed, training):
 def describe(seed, cube, training, destination):
     result = summarize(seed, cube)
     result["lr"] = training[2][0]["lr"]
+    result["training_sha256"] = training[2][0]["training_sha256"]
+    result["selection_sha256"] = training[2][0]["selection_sha256"]
     result["checks"] = dict(stages=len(DEPTHS)*len(STAGES), cells=len(DEPTHS)*len(STAGES)*len(TASKS),
                             generations=sum(c.stats["count"] for d in DEPTHS for k in STAGES
                                             for c in cube[d][k].values()),
@@ -126,7 +127,8 @@ def aggregate(output, data=None, *, check_only=False):
         for d in DEPTHS:
             by_task = {task: cube[d][0][task].stats["predictions_sha256"] for task in TASKS}
             frozen.setdefault(d, []).append(by_task)
-    require(len({r["lr"] for r in summaries}) == 1, "Different learning rates across seeds")
+    for field in ("lr", "training_sha256", "selection_sha256"):
+        require(len({r[field] for r in summaries}) == 1, f"Different {field} across seeds")
     summary = across_seeds(summaries)
     summary["frozen_identical"] = {d: all(x == v[0] for x in v) for d, v in frozen.items()}
     summary["lr"] = summaries[0]["lr"]
@@ -145,9 +147,16 @@ def main():
     cli = argparse.ArgumentParser(description=__doc__)
     cli.add_argument("action", choices=("publish", "combine", "verify"))
     cli.add_argument("--root", type=Path, help="Working root with CRG files, to re-score every sample")
-    cli.add_argument("--out", type=Path, default=HERE/"report")
+    cli.add_argument("--out", type=Path, help="Report directory. Verification defaults to the published copy.")
     cli.add_argument("--seed", type=int, choices=SEEDS)
     args = cli.parse_args()
+    if args.out is None:
+        if args.action == "verify":
+            args.out = HERE/"report"
+        elif args.root:
+            args.out = args.root/"report"
+        else:
+            cli.error("Writing a new report requires --root or --out")
     if args.action == "publish":
         if not args.root or not args.seed:
             cli.error("publish requires --root and --seed")

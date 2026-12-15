@@ -42,7 +42,7 @@
 
 在仓库根目录运行。Python 3.11.18、PyTorch 2.14.0+cu130、Triton 3.8.0、Transformers 4.57.6、tokenizers 0.22.2、huggingface-hub 0.36.2、safetensors 0.7.0。机器为四张 RTX 5090。主仓库安装说明使用 PyTorch 2.10.0，部分正式结果使用 vLLM。本实验使用这台机器的 PyTorch 和仓库 HF 后端。环境中虽安装了 vLLM 0.34.0，全程未调用它。对齐的是任务、底座、训练预算、提示、生成协议与判分，不能假定不同推理库之间的 BF16 贪心输出逐字一致。
 
-将上文对应版本的 Ouro 快照放到独立目录，保留原模型代码、词表和 model.safetensors。底座权重和模型代码分别按 SHA-256 验证。所有输出放在仓库外。下列命令按顺序运行即可，正式训练与评估也可以各占不同的卡并行。
+将上文对应版本的 Ouro 快照放到独立目录，保留原模型代码、词表和 model.safetensors。底座权重和模型代码分别按 SHA-256 验证。以下命令将复现实验的输出放在仓库外。下列命令按顺序运行即可，正式训练与评估也可以各占不同的卡并行。
 
 ```bash
 export STUDY=experiments.ouro_crg_full_sft
@@ -86,16 +86,18 @@ done
 
 ## 计算结果与审核
 
-每个种子在十个任务训练全部提交后执行权重审核。训练过程只在阶段边界存盘。检查点审核在 CPU 上逐个核对底座和十份权重的形状、哈希、门参数以及最终 FP32 主权重与 BF16 副本的对应关系。部分归一化参数的小更新在 BF16 中可能与底座相同，完整梯度在训练时逐步检查。所有正式推理结束后再打包。
+每个种子在十个任务训练全部提交后执行权重审核。训练过程只在阶段边界存盘。检查点审核在 CPU 上逐个核对底座和每个深度十份权重的形状、哈希、门参数以及最终 FP32 主权重与 BF16 副本的对应关系。部分归一化参数的小更新在 BF16 中可能与底座相同，完整梯度在训练时逐步检查。所有正式推理结束后再打包。
 
 ```bash
 for seed in 11 22 33
 do
     CUDA_VISIBLE_DEVICES='' python -m "$STUDY.checkpoints" "$ROOT" --resume-dir "$SCRATCH" --seed "$seed"
-    python -m "$STUDY.report" publish --root "$ROOT" --seed "$seed"
+    python -m "$STUDY.report" publish --root "$ROOT" --out "$ROOT/report" --seed "$seed"
 done
-python -m "$STUDY.report" combine --root "$ROOT"
-python -m "$STUDY.report" verify --root "$ROOT"
+python -m "$STUDY.report" combine --root "$ROOT" --out "$ROOT/report"
+python -m "$STUDY.report" verify --root "$ROOT" --out "$ROOT/report"
+# 绘图另用 Matplotlib 3.11.2
+python -m "$STUDY.figures" --out "$ROOT/report"
 ```
 
 每个种子包含 33 个阶段、330 个评测单元和 132,000 条逐题预测。每份 `records.zip` 收录选择锁、训练配置、每步记录、推理环境、评分、逐题生成、终止原因与参考 NLL。原始权重和语料不提交至 Git。每题生成长度计入第一次 EOS，因长度到上限而停止的情况单独计数。各阶段在同一清单上逐行确认题目 ID、答案 token 数、预测哈希和格式。主要指标同时用仓库的 summarize_depth 与独立的正确数差计算。

@@ -59,7 +59,7 @@ class MetricTest(unittest.TestCase):
         self.assertEqual(r["common_new"]["count"], 2)
         self.assertEqual(r["common"]["scores"][2]["macro"], 50)
         self.assertAlmostEqual(r["common"]["scores"][2]["micro"], 100/3)
-        self.assertIsNone(r["common"]["by_task"][TASKS[5]][3]["lost_pct"])
+        self.assertIsNone(r["common"]["by_task"][TASKS[5]]["scores"][3]["lost_pct"])
 
     def test_ties_and_zero_denominators(self):
         c = toy_cube()
@@ -81,6 +81,16 @@ class MetricTest(unittest.TestCase):
         self.assertEqual(overall["increasing_count"], 2)
         self.assertAlmostEqual(overall["contrasts"]["4-2"]["mean"], 200/108)
         self.assertAlmostEqual(overall["contrasts"]["4-2"]["sd"], 2*200/36/math.sqrt(3))
+
+    def test_summary_serializes_and_paired_mean_tie(self):
+        rs = [summarize(seed, toy_cube()) for seed in SEEDS]
+        for r, delta in zip(rs, [5, 1, -6], strict=True):
+            json.dumps(r, sort_keys=True, allow_nan=False)
+            r["contrasts"]["3-2"].update(delta=percent(delta, 36), net_lost_delta=delta)
+        grouped = across_seeds(rs)
+        json.dumps(grouped, sort_keys=True, allow_nan=False)
+        self.assertEqual(grouped["contrasts"]["3-2"]["mean"], 0)
+        self.assertFalse(grouped["increasing_mean"])
 
     def test_mismatched_ids_rejected_by_repo_metric(self):
         c = toy_cube()
@@ -137,6 +147,24 @@ class IntegrityTest(unittest.TestCase):
                 p.write_bytes(b"broken")
                 with self.assertRaisesRegex(ValueError, "changed"):
                     audit_cell(task, p, point)
+
+    def test_archive_round_trip(self):
+        from .records import members, pack, unpack
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            paths = list(members(11))
+            self.assertEqual(len(paths), 727)
+            self.assertFalse(any(p.suffix == ".safetensors" for p in paths))
+            for p in paths:
+                (root/p).parent.mkdir(exist_ok=True, parents=True)
+                (root/p).write_text(p.as_posix())
+            pack(root, 11, root/"records.zip")
+            pack(root, 11, root/"copy.zip")
+            self.assertEqual(sha(root/"records.zip"), sha(root/"copy.zip"))
+            with unpack(root/"records.zip", 11) as output:
+                self.assertTrue(all((output/p).read_text() == p.as_posix() for p in paths))
+            with self.assertRaises(ValueError), unpack(root/"records.zip", 22):
+                pass
 
     def test_caps_and_eos_against_live_generation(self):
         try:

@@ -115,6 +115,14 @@ def audit_training(root, seed, d, schedules, with_weights):
                 sum(x["padded"] for x in steps) == record["padded_tokens"] and
                 sum(x["grad_norm"] > 1 for x in steps) == record["clipped_steps"],
                 f"Training accounting mismatch at {path}")
+        require(len(record["epochs"]) == 3, f"Missing epoch summaries at {path}")
+        for j, epoch in enumerate(record["epochs"], start=1):
+            batch = steps[(j-1)*100:j*100]
+            tokens = sum(x["tokens"] for x in batch)
+            loss = math.fsum(x["tokens"]*x["loss"] for x in batch)/tokens
+            require(epoch["epoch"] == j and epoch["tokens"] == tokens and
+                    math.isclose(epoch["loss"], loss, rel_tol=1e-12, abs_tol=1e-12),
+                    f"Epoch summary mismatch at {path}")
         first = steps[0]
         require(first["gradient_parameters"] == ACTIVE and first["gradient_tensors"] == 267 and
                 first["inactive"] == list(GATES) and first["global_grad_after_clip"] <= 1.00001,
@@ -128,7 +136,8 @@ def audit_training(root, seed, d, schedules, with_weights):
         if with_weights:
             require(sha(weights(root, seed, d, i)) == record["sha256"], f"Weights mismatch at {path}")
         hashes.append(record["sha256"])
-        training.append(record)
+        training.append(dict(**record, training_sha256=digest(training_identity(env)),
+                             selection_sha256=config["selection_sha256"]))
     require(len(set(hashes)) == len(hashes), "Duplicate stage weights")
     require(sum(x["tokens"] for x in training) == 865647, "Incorrect optimization token total")
     return hashes, training, training_identity(env)

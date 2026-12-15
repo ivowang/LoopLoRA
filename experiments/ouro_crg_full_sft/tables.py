@@ -62,7 +62,7 @@ def seed_text(r, cube):
             for key, label in (("common", "共同答对"), ("common_new", "共同新答对"))
             for p in [r[key]] for d, s in p["scores"].items()]),
         grid(["任务", "共同答对", "d=2 转错 %", "d=3 转错 %", "d=4 转错 %"], [
-            [task, x["count"], *(fmt(x[d]["lost_pct"]) for d in DEPTHS)]
+            [task, x["count"], *(fmt(x["scores"][d]["lost_pct"]) for d in DEPTHS)]
             for task, x in r["common"]["by_task"].items()]),
         "## 逐任务遗忘量与阶段轨迹",
         grid(["旧任务", "F₂", "F₃", "F₄", "F₄ − F₂"], [
@@ -109,6 +109,8 @@ def aggregate_text(a, results):
         f"在 CRG 固定任务顺序下，种子 11 的三个深度依次遗忘 **{'、'.join(metrics)}** 个百分点，{main_status}。"
         f"三次训练中有 **{a['increasing_count']} / 3** 次满足 F(2) < F(3) < F(4)。三次均值{average_status}。",
         "![旧任务遗忘、即时与最终成绩、共同答对题的转错率](depth.png)",
+        "左图和右图逐种子连线。中图只取前九项，点为三个种子的均值，误差线为最小值到最大值。"
+        "右图按各自学完时三组都答对的题计算转错率。分阶段与分任务图展示三个种子的均值。",
         "[矢量图](depth.pdf) · [按阶段与任务拆解](diagnostics.png) · [拆解矢量图](diagnostics.pdf) · "
         "[完整数字](summary.json) · [实验设计和复现](../README.md)",
         "## 主结果与洗牌重复",

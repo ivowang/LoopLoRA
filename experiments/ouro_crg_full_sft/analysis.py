@@ -51,17 +51,17 @@ def common_subset(cube, tasks, *, require_new=False):
         selected = frozenset.intersection(*(cube[d][i][task].correct for d in DEPTHS))
         if require_new:
             selected = selected.difference(*(cube[d][i-1][task].correct for d in DEPTHS))
-        by_task[task] = dict(count=len(selected))
+        by_task[task] = dict(count=len(selected), scores={})
         for d in DEPTHS:
             lost = len(selected-cube[d][len(TASKS)][task].correct)
-            by_task[task][d] = dict(lost=lost, lost_pct=percent(lost, len(selected)))
+            by_task[task]['scores'][d] = dict(lost=lost, lost_pct=percent(lost, len(selected)))
     size = sum(x["count"] for x in by_task.values())
     nonempty = [x for x in by_task.values() if x["count"]]
     scores = {}
     for d in DEPTHS:
-        lost = sum(x[d]["lost"] for x in by_task.values())
+        lost = sum(x["scores"][d]["lost"] for x in by_task.values())
         scores[d] = dict(lost=lost, micro=percent(lost, size),
-                         macro=mean(x[d]["lost_pct"] for x in nonempty) if nonempty else None)
+                         macro=mean(x["scores"][d]["lost_pct"] for x in nonempty) if nonempty else None)
     return dict(count=size, nonempty=len(nonempty), by_task=by_task, scores=scores)
 
 
@@ -140,7 +140,11 @@ def across_seeds(results):
     for lo, hi in CONTRASTS:
         key = f"{hi}-{lo}"
         effect = estimate(r["contrasts"][key]["delta"] for r in results)
-        effect["positive"] = sum(x > 0 for x in effect["values"])
+        denom = [r["depths"][lo]["old"]["count"] for r in results]
+        require(len(set(denom)) == 1, "Differing sample counts across seeds")
+        counts = [r["contrasts"][key]["net_lost_delta"] for r in results]
+        effect["mean"] = percent(sum(counts), sum(denom))
+        effect["positive"] = sum(x > 0 for x in counts)
         effect["by_task"] = {t: estimate(r["contrasts"][key]["task_differences"][t] for r in results)
                              for t in OLD}
         effect["leave_one_out"] = {t: mean(r["contrasts"][key]["leave_one_out"][t] for r in results)
