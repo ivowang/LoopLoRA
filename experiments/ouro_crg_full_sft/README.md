@@ -19,7 +19,7 @@ F = −BWT，按前九项任务各自刚学完到学完第十项的正确率下�
 
 [结果总表](report/summary.md) · [主图 PDF](report/depth.pdf) · [逐阶段与逐任务图 PDF](report/diagnostics.pdf) · [输出诊断](report/matrix/summary.md) · [数据与配方](#预先确定的比较)
 
-**如何解读差值**。在旧任务上，d=4 的即时正确率比 d=2 高 2.03 个百分点，最终正确率低 0.44 个百分点。两者相减得到 2.47 个百分点的遗忘差。种子 22 和 33 上，d=4 的旧任务最终正确率还略高于 d=2。若只看三个深度刚学完都答对的题，d=4 与 d=2 的逐题转错率差依次为 +7.39、−0.97、−0.77 个百分点。对同一批已学会题目的保持，三次方向不一致。
+**如何解读差值**。在旧任务上，d=4 的即时正确率比 d=2 高 2.03 个百分点，最终正确率低 0.44 个百分点。两者相减得到 2.47 个百分点的遗忘差。种子 22 和 33 上，d=4 的旧任务最终正确率还略高于 d=2。若在每个种子内只看三个深度刚学完都答对的题，d=4 与 d=2 的逐题转错率差依次为 +7.39、−0.97、−0.77 个百分点，方向不一致。三个种子入选的题目可以不同。
 
 **任务与输出的影响**。仅在统计时去掉任一旧任务，F(4) − F(2) 的三次均值始终为正。在事后枚举的 36 种双任务剔除组合中，仅同时去掉 jugs 和 rotate_matrix 时差值反向，为 −0.96 个百分点。两者也占额外净转格式无效的 439 / 501 题次。格式错误与内容错误可能同时出现。不能把整个分差解读为内部知识丢失。[诊断计划](matrix.md)在看到种子 11 的结果后记录，随后用另外两个种子复查了矩阵首行提前停止的现象。
 
@@ -30,6 +30,8 @@ F = −BWT，按前九项任务各自刚学完到学完第十项的正确率下�
 ## 预先确定的比较
 
 三条轨迹各自从同一份 [Ouro-1.4B 权重](https://huggingface.co/ByteDance/Ouro-1.4B/tree/574fa66cb8bf5abdc979642d01cf2b79b16bfab1) 独立开始。训练、阶段 0 和后续各阶段生成均固定在各自的深度。禁止自适应提前退出，只在第 d 轮对答案 token 和 EOS 计算平均交叉熵，全程对循环反向传播。优化包含词嵌入、循环核、归一化层及词表头。提前退出门独立于固定深度的预测路径，原样保留并审计其无梯度。无 LoRA、历史正则、回放或任务提示。
+
+全参数训练覆盖固定深度路径上的 267 个张量，共 1,434,650,624 个参数。模型的其余 2,049 个参数属于独立早退门。各轮非零梯度与 FP32 主权重恢复结果见 [d=2](preflight/bptt-d2.json)、[d=3](preflight/bptt-d3.json) 和 [d=4](preflight/bptt-d4.json) 的实测记录。
 
 采用[主实验 CRG 清单](../crg-algorithmic-seed11/data-manifest.json)和[同一套验证器](../../looplora/crg_scoring.py)，数据种子 20261212，模型种子 11。任务依次为 base_conversion、binary_alternation、binary_matrix、caesar_cipher、cryptarithm、isomorphic_strings、jugs、rotate_matrix、string_manipulation 和 ab。每任务训练 1,600 例、开发 256 例、测试 400 例。三遍训练，有效批量 16，最长 2,048 个 token，每阶段 300 步。沿用主实验的阶段种子、分窗按长度组批、逐题提示及各任务生成上限。每条轨迹累计 3,000 步、48,000 次样本暴露、865,647 个监督 token。每阶段从上一阶段完整权重继续，按主实验重置 AdamW，固定学习率，权重衰减为零，全局梯度范数上限 1。使用 BF16 计算和 FP32 主权重、优化器状态。
 
@@ -65,9 +67,10 @@ F = −BWT，按前九项任务各自刚学完到学完第十项的正确率下�
 
 ## 直接复核已发布的结果
 
-从仓库根目录运行以下命令。只需要 Python 3.11 或更新版本的标准库，可以在没有显卡、权重和训练数据的机器上重算所有统计表。各归档包含训练日志、原始预测、终止原因、逐题判分和参考答案 NLL。预测复判需另提供相同 CRG 数据，详见下方命令。
+从仓库根目录运行以下命令。使用具有 fcntl 的 POSIX 系统和 Python 3.11 或更新版本的标准库，可以在没有显卡、权重和训练数据的机器上复核预检、主表和诊断表。各归档包含训练日志、原始预测、终止原因、逐题判分和参考答案 NLL。三条命令都可追加 `--root "$ROOT"` 读取相同的 CRG 数据。预检将重新判定 6,912 条开发集预测，主表将重判 396,000 条测试集预测，诊断将核对原始输入和参考答案。
 
 ```bash
+python -m experiments.ouro_crg_full_sft.verify_pilot
 python -m experiments.ouro_crg_full_sft.report verify
 python -m experiments.ouro_crg_full_sft.matrix_analysis verify
 ```
@@ -80,7 +83,9 @@ python -m experiments.ouro_crg_full_sft.matrix_analysis verify
 
 ## 复现
 
-在仓库根目录运行。Python 3.11.18、PyTorch 2.14.0+cu130、Triton 3.8.0、Transformers 4.57.6、tokenizers 0.22.2、huggingface-hub 0.36.2、safetensors 0.7.0。机器为四张 RTX 5090。主仓库安装说明使用 PyTorch 2.10.0，部分正式结果使用 vLLM。本实验使用这台机器的 PyTorch 和仓库 HF 后端。环境中虽安装了 vLLM 0.34.0，全程未调用它。对齐的是任务、底座、训练预算、提示、生成协议与判分，不能假定不同推理库之间的 BF16 贪心输出逐字一致。
+在带有 Git 的 Linux 训练机上从仓库根目录运行。调度器只允许本机的物理 GPU 4、5、6、7，四张均为 RTX 5090。实测环境使用 Python 3.11.18、PyTorch 2.14.0+cu130、Triton 3.8.0、Transformers 4.57.6、tokenizers 0.22.2、huggingface-hub 0.36.2、safetensors 0.7.0、NumPy 2.3.5、PyYAML 6.0.4、reasoning-gym 0.1.24 和 pytest 9.0.2。
+
+主仓库安装说明使用 PyTorch 2.10.0，部分正式结果使用 vLLM。本实验使用这台机器的 PyTorch 和仓库 HF 后端。环境中虽安装了 vLLM 0.34.0，全程未调用它。对齐的是任务、底座、训练预算、提示、生成协议与判分，不能假定不同推理库之间的 BF16 贪心输出逐字一致。
 
 将上文对应版本的 Ouro 快照放到独立目录，保留原模型代码、词表和 model.safetensors。底座权重和模型代码分别按 SHA-256 验证。以下命令将复现实验的输出放在仓库外。下列命令按顺序运行即可，正式训练与评估也可以各占不同的卡并行。
 
@@ -121,7 +126,7 @@ do
 done
 ```
 
-[inputs.py](inputs.py) 调用仓库原有的 prepare_dataset 和 verify_dataset。也可由 `python -m looplora.crg_data prepare --output-dir "$ROOT/crg"` 生成后去掉上面的 `--prepare`。本机与主实验的 Python 补丁版本不同，归档清单中的 40 份文件 SHA-256 及 ID 顺序完全相同。独立审核直接用 tokenizer.json 和原始样本重建每阶段的批次顺序、每步 token 数和测试答案长度，结果见 [inputs.json](preflight/inputs.json)。每阶段测试 71,306 个目标 token，包括 EOS。提示含 BOS 最长 350 个 token，最长提示加对应生成上限为 446，不触发上下文截断。
+[inputs.py](inputs.py) 调用仓库原有的 prepare_dataset 和 verify_dataset，只导入十个任务用到的生成器。若已经完整安装 reasoning-gym 及其全部依赖，也可由 `python -m looplora.crg_data prepare --output-dir "$ROOT/crg"` 生成后去掉上面的 `--prepare`。本机与主实验的 Python 补丁版本不同，归档清单中的 40 份文件 SHA-256 及 ID 顺序完全相同。独立审核直接用 tokenizer.json 和原始样本重建每阶段的批次顺序、每步 token 数和测试答案长度，结果见 [inputs.json](preflight/inputs.json)。每阶段测试 71,306 个目标 token，包括 EOS。提示含 BOS 最长 350 个 token，最长提示加对应生成上限为 446，不触发上下文截断。
 
 每个深度保留 10 份完整 BF16 权重和一份滚动的 FP32 主权重，每个种子约需 80.2 GiB 检查点空间和 16.1 GiB 恢复空间，外加临时写入余量。训练中断后运行同一命令，从上一完整阶段重新开始本阶段。恢复前检查配置、实现、逐阶段父权重哈希及主权重文件。重新评测可并发执行相同命令，进程按阶段互斥，每个任务独立落盘。队列暂时清空仅表示当时没有可以领取的工作。若与训练并行，请在训练全部完成后再运行评测命令并执行完整性审核。
 
@@ -143,7 +148,7 @@ python -m "$STUDY.figures" --out "$ROOT/report"
 
 每个种子包含 33 个阶段、330 个评测单元和 132,000 条逐题预测。每份 `records.zip` 收录选择锁、训练配置、每步记录、推理环境、评分、逐题生成、终止原因与参考 NLL。原始权重和语料不提交至 Git。每题生成长度计入第一次 EOS，因长度到上限而停止的情况单独计数。各阶段在同一清单上逐行确认题目 ID、答案 token 数、预测哈希和格式。主要指标同时用仓库的 summarize_depth 与独立的正确数差计算。
 
-已有归档时，在仓库根目录运行 `python -m experiments.ouro_crg_full_sft.report verify` 即可仅用 Python 标准库复算每项指标和表格。可指定 `--seed 11` 单独审核主结果。增加 `--root "$ROOT"` 可从重建的 CRG 测试输入重新判定每道题。离线审核验证已有逐题 NLL 与哈希并复算聚合值，重新执行模型前向仍需相应检查点和 GPU。源文件哈希对应本研究分支上的执行版本。
+上述命令生成主表和两张图。继续运行[矩阵诊断的复现命令](matrix.md#复现方法)，在归档中间权重前完成首行探针。主表审核可指定 `--seed 11` 单独检查主结果。离线复核分为预检、主表与诊断三条命令，见[直接复核已发布的结果](#直接复核已发布的结果)。离线复核使用已存的逐题 NLL 和探针概率，重做模型前向仍需相应检查点和 GPU。
 
 ## 本机中间权重的无损归档
 

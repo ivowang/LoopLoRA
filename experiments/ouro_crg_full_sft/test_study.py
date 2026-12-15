@@ -154,6 +154,22 @@ class MatrixTest(unittest.TestCase):
 
 
 class IntegrityTest(unittest.TestCase):
+    def test_pilot_records_and_gradient_coverage(self):
+        from .verify_pilot import gradient_check, verify
+        with patch("experiments.ouro_crg_full_sft.verify_pilot.log") as log:
+            verify()
+            self.assertEqual(log.call_args.kwargs["correct"], [773, 814, 730])
+        item = read(HERE/"preflight/bptt-d4.json")["audit"]
+        item["gradient_parameters"] -= 1
+        with self.assertRaises(ValueError):
+            gradient_check(item)
+
+    def test_pilot_prediction_tamper(self):
+        from .verify_pilot import predictions
+        cell = read(HERE/"preflight/selection.json")["candidates"][0]["cells"][0]
+        with self.assertRaisesRegex(ValueError, "Changed dev predictions"):
+            predictions(b"[]", TASKS[0], cell, None)
+
     def test_prefix(self):
         with tempfile.TemporaryDirectory() as tmp:
             p = Path(tmp)
