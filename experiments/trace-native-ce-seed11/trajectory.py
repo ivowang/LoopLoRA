@@ -38,15 +38,28 @@ def verify_runtime(root, job):
     sidecar = job.config.with_name("frozen-storage.json")
     legacy = root / "two-card-trajectories.json"
     if not sidecar.exists():
+        if '"inkling_storage_verified"' in job.log.read_text(encoding="utf-8"):
+            raise ValueError(f"Missing the single-card training receipt for {job.name}.")
         if legacy.exists():
             saved = _read_json(legacy).get(job.name)
             if saved != {p.name: dataset_hash(p) for p in (job.config, *job.outputs)}:
                 raise ValueError(f"Missing storage record or changed native trajectory for {job.name}.")
         return None
-    from . import packed_queue
-    proof = compare.BUNDLE / "preflight/inkling-single-receipt.json"
-    packed_queue.verify_complete(job, dataset_hash(proof))
-    return _read_json(sidecar)
+    from . import packed_queue, relative_runtime
+    record = _read_json(sidecar)
+    packed_queue.verify_complete(job, relative_runtime.proof_digest(record))
+    return record
+
+
+def verify_published_storage(name, method, record, artifacts):
+    from . import packed_queue, relative_runtime
+    proof = relative_runtime.proof_digest(record)
+    files = artifacts["files"]
+    expected = {"training.json": files[f"{name}/{method}/training.json"]}
+    expected.update({f"stage-{i}.pt": item["sha256"] for i, item in artifacts["checkpoints"].items()})
+    packed_queue.verify_metadata(record, proof, files[f"{name}/{method}/config.json"], set(expected))
+    if record["outputs"] != expected:
+        raise ValueError("Training evidence does not match the scored checkpoints.")
 
 
 def audit(study, method):
@@ -106,6 +119,10 @@ def verify(study, method, data):
             or (data["benchmark"], data["depth"], data["seed"], data["auxiliary_depth_weight"]) != (name, depth, 11, 0.)
             or data["order"] != reference["order"] or data["samples"] != reference["samples"]):
         raise ValueError(f"Study identity or samples changed for {study}/{method}.")
+    if "frozen_storage" in data:
+        if depth != 3:
+            raise ValueError("Unexpected Inkling training receipt for another backbone.")
+        verify_published_storage(name, method, data["frozen_storage"], data["run"]["artifacts"])
     return compare.audit_trajectory(name, depth, method, data["run"], data["frozen_scores"], f"{study}/{method}")
 
 

@@ -10,7 +10,7 @@ import torch
 from looplora.deferred import _read_json
 from looplora.reproduce import require_digest, write_if_unset
 from looplora.run import dataset_hash
-from . import inkling, inkling_crg, packed_training
+from . import inkling, inkling_crg, packed_training, relative_runtime
 from .storage_preflight import BASE, ROOTS
 
 
@@ -23,18 +23,22 @@ def check_cache(cache):
 
 def verify_complete(job, proof):
     record = _read_json(job.config.with_name("frozen-storage.json"))
+    verify_metadata(record, proof, dataset_hash(job.config), {p.name for p in job.outputs})
+    for path in job.outputs:
+        require_digest(path, record["outputs"][path.name])
+
+
+def verify_metadata(record, proof, config_sha, outputs):
+    relative_runtime.verify_binding(record, proof)
     weights = record.get("weights", {})
-    outputs = record.get("outputs", {})
     if (record.get("status") != "complete" or record.get("gpu") not in BASE.PHYSICAL_GPUS
             or record.get("preflight_sha256") != proof
             or record.get("worker_sha256") != dataset_hash(Path(packed_training.__file__))
-            or record.get("config_sha256") != dataset_hash(job.config)
+            or record.get("config_sha256") != config_sha
             or weights.get("state_sha256") != packed_training.storage.STATE_SHA256
             or weights.get("checked") != 693 or weights.get("expanded") != 40
-            or set(outputs) != {path.name for path in job.outputs}):
-        raise ValueError(f"Incomplete or changed one-GPU record for {job.name}.")
-    for path in job.outputs:
-        require_digest(path, outputs[path.name])
+            or set(record.get("outputs", {})) != outputs):
+        raise ValueError("Incomplete or changed one-GPU record.")
 
 
 def verify_trajectories(jobs, single, proof):
@@ -88,7 +92,9 @@ def execute(bench, cache, work, priority, gpus, check=False):
     root = ROOTS[bench]
     receipt_path = work / "receipt.json"
     proof = dataset_hash(receipt_path)
-    packed_training.admit(_read_json(receipt_path), bench, "lora", work)
+    receipt = _read_json(receipt_path)
+    packed_training.admit(receipt, bench, "lora", work)
+    relative_runtime.verify_control(receipt, proof)
     check_cache(cache)
     for arm in BASE.ARMS:
         packed_training.configuration(bench, arm)

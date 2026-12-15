@@ -13,7 +13,7 @@ import torch
 from looplora.deferred import _read_json
 from looplora.prompt_runtime import PromptConfig
 from looplora.run import dataset_hash, write_json
-from . import inkling, inkling_storage as storage, storage_preflight as preflight
+from . import inkling, inkling_storage as storage, relative_runtime, storage_preflight as preflight
 from .storage_preflight import BASE, ROOTS
 
 
@@ -74,12 +74,19 @@ def worker(bench, arm, cache, work):
     if job.complete() or job.missing_inputs():
         raise ValueError("The scheduled training job is no longer ready.")
     directory = job.config.parent
-    if (directory / "started.json").exists() or any(directory.glob("*.pt")):
+    markers = ("started.json", "progress.json", "training.json", "results.json", "frozen-storage.json", "replay.json")
+    if any((directory / name).exists() for name in markers) or any(directory.glob("*.pt")):
         raise ValueError("Select an unstarted arm to keep the full trajectory on the same runtime.")
     receipt = work / "receipt.json"
     signature = {"preflight_sha256": dataset_hash(receipt), "config_sha256": dataset_hash(job.config),
                  "worker_sha256": dataset_hash(Path(__file__))}
-    admit(_read_json(receipt), bench, arm, work)
+    proof = _read_json(receipt)
+    admit(proof, bench, arm, work)
+    relative_runtime.verify_control(proof, signature["preflight_sha256"])
+    if (not relative_runtime.selected(proof)
+            and signature["preflight_sha256"] != dataset_hash(relative_runtime.REFERENCE)):
+        signature["local_replay"] = proof
+        relative_runtime.proof_digest(signature)
     setting, train = configuration(bench, arm)
     backend, evidence = storage.load_packed(BASE.MODEL_SNAPSHOT, cache, train.device, torch.bfloat16,
                                             checkpointing=train.activation_checkpointing)
@@ -88,8 +95,14 @@ def worker(bench, arm, cache, work):
         raise ValueError("The admitted Inkling job changed while loading.")
     sidecar = directory / "frozen-storage.json"
     record = {**signature, "weights": evidence, "gpu": devices[0], "status": "started"}
-    write_json(sidecar, record)
-    preflight.train_with_backend(backend, setting)
+    with relative_runtime.activate(backend, proof, record):
+        write_json(sidecar, record)
+        preflight.train_with_backend(backend, setting)
+    relative_runtime.verify_binding(record, signature["preflight_sha256"])
+    if (signature["worker_sha256"] != dataset_hash(Path(__file__))
+            or signature["preflight_sha256"] != dataset_hash(receipt)
+            or signature["config_sha256"] != dataset_hash(job.config)):
+        raise ValueError("The admitted Inkling job changed during training.")
     if not job.complete():
         raise RuntimeError("The original stage writer did not finish the training trajectory.")
     write_json(sidecar, {**record, "status": "complete",

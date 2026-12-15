@@ -75,3 +75,24 @@ def test_incomplete_or_leased_evaluations_cannot_be_audited(tmp_path, monkeypatc
     mod.require_ready(ready, tmp_path / "trace/lora", 8)
     with pytest.raises(ValueError):
         mod.require_ready(ready, tmp_path / "trace/lora", 10)
+
+
+def test_single_card_trajectory_binds_every_checkpoint_and_training_record():
+    from importlib import import_module
+    from pathlib import Path
+    from looplora.run import dataset_hash
+    worker = import_module("experiments.trace-native-ce-seed11.packed_training")
+    data = _read_json(mod.REPORT / "inkling-trace/lora.json")
+    files = data["run"]["artifacts"]["files"]
+    outputs = {"training.json": files["trace/lora/training.json"]}
+    outputs.update({f"stage-{i}.pt": x["sha256"] for i, x in data["run"]["artifacts"]["checkpoints"].items()})
+    record = {"config_sha256": files["trace/lora/config.json"], "outputs": outputs,
+              "preflight_sha256": dataset_hash(mod.REPORT.parent / "preflight/inkling-single-receipt.json"),
+              "worker_sha256": dataset_hash(Path(worker.__file__)), "status": "complete", "gpu": 0,
+              "weights": {"state_sha256": worker.storage.STATE_SHA256, "checked": 693, "expanded": 40}}
+    mod.verify("inkling-trace", "lora", data | {"frozen_storage": record})
+    for change in [{"config_sha256": "bad"}, {"worker_sha256": "bad"}, {"status": "started"},
+                   {"relative_bias": {}}, {"weights": {}}, {"preflight_sha256": "bad"},
+                   {"outputs": outputs | {"stage-6.pt": "bad"}}, {"outputs": outputs | {"training.json": "bad"}}]:
+        with pytest.raises(ValueError):
+            mod.verify("inkling-trace", "lora", data | {"frozen_storage": record | change})
