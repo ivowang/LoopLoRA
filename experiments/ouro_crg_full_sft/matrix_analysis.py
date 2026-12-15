@@ -15,6 +15,8 @@ from .common import (DEPTHS, HERE, MANIFEST_SHA, digest, log, read, rows, run_di
 from .records import unpack
 from .tables import fmt, grid
 
+# Independently tokenized BOS + original prompt + first reference row for the 400 IDs.
+PREFIX_SHA = "dadad9a749f788eeb70addec7696067c75688441754ff2a5fe45dc4b6c7156a3"
 ROTATE, BINARY = "rotate_matrix", "binary_matrix"
 
 
@@ -114,6 +116,7 @@ def analyze(archive, probe_path, refs, seed):
     require((probe["seed"], probe["task"], probe["eos"], probe["newline"]) == (seed, ROTATE, 0, 198),
             "Wrong probe identity")
     audit_source(probe["environment"], ("matrix_probe.py", "model.py", "common.py"))
+    require(probe["prefixes_sha256"] == PREFIX_SHA, "Wrong first-row token sequences")
     with unpack(archive, seed) as root:
         acq = {d: {i for i, x in enumerate(load_rows(run_dir(root, seed, d), 8, ROTATE))
                    if x["correct"]} for d in DEPTHS}

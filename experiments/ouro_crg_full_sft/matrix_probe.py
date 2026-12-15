@@ -44,7 +44,7 @@ def collect(backend, depth, inputs):
         mask = (torch.arange(width, device="cuda")[None, :] < lengths[:, None]).long()
         last = (torch.arange(len(batch), device="cuda"), lengths-1)
         hidden = backend.hidden(ids, mask, depth)
-        logits = backend.project(hidden[last]).float()
+        logits = backend.project(hidden)[last].float()
         if not start:
             ref = backend.model(input_ids=ids, attention_mask=mask, use_cache=False,
                                 exit_at_step=depth-1).logits[last].float()

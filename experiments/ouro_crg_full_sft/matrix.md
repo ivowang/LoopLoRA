@@ -29,4 +29,4 @@ python -m "$STUDY.matrix_analysis" verify --root "$ROOT" --out "$ROOT/report"
 
 归档完成后，`python -m experiments.ouro_crg_full_sft.matrix_analysis verify` 可离线复算各表。加入 `--root "$ROOT"` 还会核对真实输入、参考首行和输入矩阵的哈希。概率归档包含题目 ID、权重标识、EOS 和换行的概率、两者 logit 差与贪心首选。重做概率前向需要 GPU。
 
-为区分输出格式和内容错误，额外列出每题在“正确”“格式无效”“格式有效但答错”三个状态间的净变化。每类都扣掉转回正确的题数。统计中剔除 rotate_matrix 仅改变汇总分母，训练过程没有移除任务。另列 isomorphic_strings 的 True 回答数量，描述答案偏向。
+为区分输出格式和内容错误，额外列出每题在“正确”“格式无效”“格式有效但答错”三个状态间的净变化。每类都扣掉转回正确的题数。只在汇总时排除 rotate_matrix 的题数及对应净损失或转错计数，训练仍保留全部任务。另列 isomorphic_strings 的 True 回答数量，描述答案偏向。
