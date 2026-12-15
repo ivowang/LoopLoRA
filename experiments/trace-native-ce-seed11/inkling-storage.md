@@ -118,3 +118,21 @@ CUDA_VISIBLE_DEVICES=0 "$inkling_python" -m "$study.relative_probe" \
 ~~~
 
 本机已核验的加速目录是 `$cache/relative-01`。调度时把上文 `packed_queue` 的参数改为 `--work "$cache/relative-01"`。程序同时核对仓库中的实卡回执、数据盘上的重放检查点和实现文件。新测量的计时和文件摘要会不同，在其他机器上可用本地 `replay-01` 走普通单卡实现复现训练。每条单卡轨迹在 `frozen-storage.json` 中保留所用回执的文件摘要，加速轨迹还记录实际调用数和回退数。发布时逐个检查计分所用的检查点与训练记录是否一致。 [运行时校验](relative_runtime.py) · [训练绑定测试](../../tests/test_inkling_relative_runtime.py)
+
+## CRG 低秩基线的显存诊断
+
+[容量检查](crg_capacity.py)只在训练划分上工作。CPU 入口按正式种子重建 LoRA、O-LoRA、SD-LoRA 共用的 10 个任务、每个任务 3 个 epoch 的有效批及微批。每阶段核对样本清单的文件摘要、监督 token 数和已完成的 InfLoRA 使用的填充后位置数。全程有 3,000 个有效批、4,499 个微批、859,530 个监督 token 和 7,053,569 个填充后位置。 [逐任务批次形状](report/efficiency/inkling-crg-batches.json) · [回归测试](../../tests/test_native_crg_capacity.py)
+
+~~~bash
+CUDA_VISIBLE_DEVICES="" "$inkling_python" -m experiments.trace-native-ce-seed11.crg_capacity
+~~~
+
+| 微批筛选条件 | 任务 | 样本数 × 长度 | 监督位置 |
+| --- | --- | ---: | ---: |
+| 填充后位置最多，同长度优先监督位置多的批次 | cryptarithm | 16 × 130 | 520 |
+| 监督位置最多 | rotate_matrix | 10 × 203 | 720 |
+| 样本数乘以长度平方最大 | string_manipulation | 6 × 346 | 35 |
+
+显存实测另需通过原物理卡租约启动子进程，传入 `--gpu`、`--cache` 和 `--work`。子进程检查锁文件描述符、PCI 顺序和单卡回执。每阶段依次使用第一个有效批及上述三种微批所在的完整有效批，沿用相同的拆批、AdamW、历史分支和末轮监督。保留重复入选的批次，使首轮分配优化器状态后仍会执行压力测试。每个方法共做 40 次更新，来自 25 个不同的有效批。测试只输出诊断日志，参数不会进入正式训练或评测。
+
+记录独立的模型装载峰值。每个方法的阶段日志给出到该阶段为止的显存峰值与阶段结束时的空闲显存，第一种方法保留装载缓存，方法之间清空闲置缓存。实际环境还需观察整卡空闲量和进程占用。短测使用缩短的训练历史，无法保证正式训练中的显存上限。
