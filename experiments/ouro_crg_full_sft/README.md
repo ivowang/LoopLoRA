@@ -37,3 +37,49 @@
 在读取正式测试成绩之前增加两次洗牌重复。种子 11 仍单独给出主结果。种子 22、33 各自完整重复三个深度，复用已锁定的学习率。三者使用同一数据、任务顺序、冻结权重、更新预算和推理流程，只改变训练的阶段种子。每个种子内三组批次完全配对，跨种子填充量可能略有差别。另列三次的原始差值、配对差均值和样本标准差，以及严格递增的次数。无论方向如何都报告所有种子，不按测试成绩筛选。重复同一批试题不能把统计样本量扩大为三倍。
 
 原生贪心生成使用仓库的 Ouro 后端，逐步校验循环调用顺序，按 prompt 长度稳定排序，每批 50 条。所有深度使用相同的批次划分。不使用 vLLM 或自编静态解码图。预检阶段曾试过静态 KV 掩码，在 ab 开发题上与原生生成有差异，故予以排除。正式测试采用每题独立的 EOS 截止与原有生成上限。
+
+## 复现
+
+在仓库根目录运行。Python 3.11.18、PyTorch 2.14.0+cu130、Triton 3.8.0、Transformers 4.57.6、tokenizers 0.22.2、huggingface-hub 0.36.2、safetensors 0.7.0。机器为四张 RTX 5090。主仓库安装说明使用 PyTorch 2.10.0，部分正式结果使用 vLLM。本实验使用这台机器的 PyTorch 和仓库 HF 后端。环境中虽安装了 vLLM 0.34.0，全程未调用它。对齐的是任务、底座、训练预算、提示、生成协议与判分，不能假定不同推理库之间的 BF16 贪心输出逐字一致。
+
+将上文对应版本的 Ouro 快照放到独立目录，保留原模型代码、词表和 model.safetensors。底座权重和模型代码分别按 SHA-256 验证。所有输出放在仓库外。下列命令按顺序运行即可，正式训练与评估也可以各占不同的卡并行。
+
+```bash
+export STUDY=experiments.ouro_crg_full_sft
+export ROOT=/path/to/crg-depth-run
+export SCRATCH=/path/to/resume
+export LOOPLORA_OURO_SNAPSHOT=/path/to/Ouro-1.4B
+export CUDA_DEVICE_ORDER=PCI_BUS_ID CUDA_VISIBLE_DEVICES=4,5,6,7
+export HF_HUB_OFFLINE=1 USE_HUB_KERNELS=NO TORCH_DISABLE_NATIVE_JIT=1
+export PYTORCH_ALLOC_CONF=expandable_segments:True TOKENIZERS_PARALLELISM=false
+export PYTHONDONTWRITEBYTECODE=1 OMP_NUM_THREADS=4 MKL_NUM_THREADS=4 OPENBLAS_NUM_THREADS=2
+mkdir -p "$ROOT" "$SCRATCH"
+python -m unittest -v "$STUDY.test_study"
+
+# 从 reasoning-gym==0.1.24 的 wheel 仅导入所需的算法题生成器
+python -m "$STUDY.inputs" "$ROOT" --prepare
+cmp "$ROOT/preflight/inputs.json" experiments/ouro_crg_full_sft/preflight/inputs.json
+python -m "$STUDY.dispatch" "$ROOT" check --gpus 4 5 6
+python -m "$STUDY.dispatch" "$ROOT" pilot --gpus 4 5 6 7
+python -m "$STUDY.train" "$ROOT" select
+for d in 4 3 2
+do
+    CUDA_VISIBLE_DEVICES=7 python -m "$STUDY.parity" "$ROOT" "$d"
+done
+
+for seed in 11 22 33
+do
+    python -m "$STUDY.dispatch" "$ROOT" formal --seed "$seed" --resume-dir "$SCRATCH" --gpus 4 5 6
+    for gpu in 4 5 6 7
+    do
+        CUDA_VISIBLE_DEVICES=$gpu HF_MODULES_CACHE="$ROOT/cache/modules-$gpu" \
+          TRITON_CACHE_DIR="$ROOT/cache/triton-$gpu" \
+          python -m "$STUDY.evaluate" "$ROOT" --seed "$seed" &
+    done
+    wait
+done
+```
+
+[inputs.py](inputs.py) 调用仓库原有的 prepare_dataset 和 verify_dataset。也可由 `python -m looplora.crg_data prepare --output-dir "$ROOT/crg"` 生成后去掉上面的 `--prepare`。本机与主实验的 Python 补丁版本不同，归档清单中的 40 份文件 SHA-256 及 ID 顺序完全相同。独立审核直接用 tokenizer.json 和原始样本重建每阶段的批次顺序、每步 token 数和测试答案长度，结果见 [inputs.json](preflight/inputs.json)。每阶段测试 71,306 个目标 token，包括 EOS。提示含 BOS 最长 350 个 token，最长提示加对应生成上限为 446，不触发上下文截断。
+
+每个深度保留 10 份完整 BF16 权重和一份滚动的 FP32 主权重，每个种子约需 80.2 GiB 检查点空间和 16.1 GiB 恢复空间，外加临时写入余量。训练中断后运行同一命令，从上一完整阶段重新开始本阶段。恢复前检查配置、实现、逐阶段父权重哈希及主权重文件。重新评测可并发执行相同命令，进程按阶段互斥，每个任务独立落盘。队列暂时清空仅表示当时没有可以领取的工作。若与训练并行，请在训练全部完成后再运行评测命令并执行完整性审核。

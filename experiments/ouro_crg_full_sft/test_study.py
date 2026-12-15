@@ -1,0 +1,154 @@
+"""Small fixtures for the full-SFT study. These tests never load a GPU or checkpoint."""
+
+import gzip
+import json
+import math
+from pathlib import Path
+import tempfile
+import unittest
+from unittest.mock import patch
+
+from . import audit
+from .analysis import SEEDS, across_seeds, common_subset, outcomes, percent, pool, summarize
+from .audit import Cell, audit_cell, check_selection
+from .common import DEPTHS, HERE, STAGES, TASKS, digest, prefix_length, read, sha, stage_file, write
+
+
+def sample(ok=(), valid=(0, 1, 2, 3), nll=1.0):
+    return Cell(dict(count=4, ids_sha256="same", score=len(ok)/4, nll=nll),
+                frozenset(ok), frozenset(valid), frozenset())
+
+
+def toy_cube():
+    # A net gain of one item, a swap, and a net loss of one, respectively.
+    data = {d: {k: {t: sample() for t in TASKS} for k in STAGES} for d in DEPTHS}
+    for d in DEPTHS:
+        data[d][1][TASKS[0]] = sample((0, 1))
+        data[d][10][TASKS[-1]] = sample((0, 1, 2, 3))
+    data[2][10][TASKS[0]] = sample((0, 1, 2))
+    data[3][10][TASKS[0]] = sample((0, 2))
+    data[4][10][TASKS[0]] = sample((0,), (0, 3), nll=1.9)
+    return data
+
+
+class MetricTest(unittest.TestCase):
+    def test_absolute_and_relative(self):
+        r = summarize(11, toy_cube())
+        self.assertTrue(r["strictly_increasing"])
+        self.assertEqual(r["contrasts"]["4-2"]["net_lost_delta"], 2)
+        self.assertEqual(r["contrasts"]["4-2"]["leave_one_out"][TASKS[0]], 0)
+        self.assertAlmostEqual(r["contrasts"]["3-2"]["delta"], 100/36)
+        self.assertEqual(r["depths"][2]["old"]["relative"], -50)
+        self.assertEqual(r["depths"][3]["old"]["lost_pct"], 50)
+        self.assertAlmostEqual(r["depths"][4]["old"]["delta_nll"], 0.1)
+        self.assertAlmostEqual(r["depths"][4]["metrics"]["average"], 12.5)
+        self.assertAlmostEqual(r["depths"][4]["metrics"]["bwt"], -100/36)
+        self.assertEqual(r["depths"][4]["old"]["lost_invalid_pct"], 100)
+        self.assertEqual(r["depths"][4]["trajectory"][2]["count"], 4)
+        self.assertEqual(r["common"]["count"], 2)
+        self.assertEqual(r["common"]["nonempty"], 1)
+        self.assertEqual(r["common"]["scores"][4]["micro"], 50)
+
+    def test_common_uses_the_right_questions_and_nonempty_denominators(self):
+        c = toy_cube()
+        c[2][0][TASKS[0]] = sample((0,))
+        for d in DEPTHS:
+            c[d][2][TASKS[1]] = sample((1,)) if d == 2 else sample((0, 1, 2))
+        r = summarize(11, c)
+        self.assertEqual(r["common"]["count"], 3)
+        self.assertEqual(r["common_new"]["count"], 2)
+        self.assertEqual(r["common"]["scores"][2]["macro"], 50)
+        self.assertAlmostEqual(r["common"]["scores"][2]["micro"], 100/3)
+        self.assertIsNone(r["common"]["by_task"][TASKS[5]][3]["lost_pct"])
+
+    def test_ties_and_zero_denominators(self):
+        c = toy_cube()
+        c[3][10][TASKS[0]] = c[2][10][TASKS[0]]
+        self.assertFalse(summarize(11, c)["strictly_increasing"])
+        self.assertIsNone(percent(0, 0))
+        self.assertIsNone(pool([outcomes(sample(), sample((0,)))])["relative"])
+        self.assertIsNone(common_subset(c, [TASKS[5]])["scores"][3]["macro"])
+
+    def test_seed_level_pairing(self):
+        rs = [summarize(s, toy_cube()) for s in SEEDS]
+        with self.assertRaises(ValueError):
+            across_seeds(rs[:2])
+        self.assertEqual(across_seeds(rs)["contrasts"]["4-2"]["sd"], 0)
+        c = toy_cube()
+        c[2], c[4] = c[4], c[2]
+        rs[2] = summarize(33, c)
+        overall = across_seeds(rs)
+        self.assertEqual(overall["increasing_count"], 2)
+        self.assertAlmostEqual(overall["contrasts"]["4-2"]["mean"], 200/108)
+        self.assertAlmostEqual(overall["contrasts"]["4-2"]["sd"], 2*200/36/math.sqrt(3))
+
+    def test_mismatched_ids_rejected_by_repo_metric(self):
+        c = toy_cube()
+        c[4][1][TASKS[0]].stats["ids_sha256"] = "different"
+        with self.assertRaises(ValueError):
+            summarize(11, c)
+
+
+class IntegrityTest(unittest.TestCase):
+    def test_prefix(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            p = Path(tmp)
+            self.assertEqual(prefix_length(p), 0)
+            stage_file(p, 1).touch()
+            self.assertEqual(prefix_length(p), 1)
+            stage_file(p, 10).touch()
+            with self.assertRaises(ValueError):
+                prefix_length(p)
+
+    def test_pilot_lock(self):
+        path = HERE/"preflight"/"selection.json"
+        self.assertEqual(check_selection(path), 5e-6)
+        with tempfile.TemporaryDirectory() as tmp:
+            corrupted = Path(tmp)/"selection.json"
+            write(corrupted, {**read(path), "lr": 2e-6})
+            with self.assertRaises(ValueError):
+                check_selection(corrupted)
+
+    def test_audit_rejects_wrong_order_and_bad_scores(self):
+        task = TASKS[0]
+        with tempfile.TemporaryDirectory() as tmp:
+            p = Path(tmp)/"toy.gz"
+            ids = [str(i) for i in range(400)]
+            cases = [dict(id=i, prediction="0", generated_tokens=1, finish_reason="stop",
+                          correct=True, format_valid=True, tokens=2, nll_sum=4.) for i in ids]
+            def save():
+                with gzip.open(p, "wt") as stream:
+                    for row in cases:
+                        stream.write(json.dumps(row)+"\n")
+                return sha(p)
+            point = dict(predictions_sha256=save(), count=400, ids_sha256=digest(ids),
+                         score=1., correct=400, format_valid=400, lengths=0, generated_tokens=400,
+                         nll=2., tokens=800, cap=24)
+            evidence = {task: dict(test_tokens=800, test_target_sizes_sha256=digest([2]*400))}
+            with patch.object(audit, "split", return_value=point), patch.object(
+                    audit, "input_evidence", return_value=evidence):
+                self.assertEqual(len(audit_cell(task, p, point)[0].correct), 400)
+                with self.assertRaisesRegex(ValueError, "aggregate"):
+                    audit_cell(task, p, dict(point, correct=399))
+                cases.reverse()
+                point["predictions_sha256"] = save()
+                with self.assertRaisesRegex(ValueError, "sample"):
+                    audit_cell(task, p, point)
+                p.write_bytes(b"broken")
+                with self.assertRaisesRegex(ValueError, "changed"):
+                    audit_cell(task, p, point)
+
+    def test_caps_and_eos_against_live_generation(self):
+        try:
+            from looplora.run import EVAL_TOKENS
+            from .decode import truncate
+        except ModuleNotFoundError as exc:
+            self.skipTest(f"Optional ML runtime missing: {exc.name}")
+        self.assertEqual(audit.CAPS, {t: EVAL_TOKENS[t] for t in TASKS})
+        self.assertEqual(truncate([0, 0, 0], 0), ([0], "stop"))
+        self.assertEqual(truncate([1, 2, 0], 0), ([1, 2, 0], "stop"))
+        self.assertEqual(truncate([1, 2, 3], 0), ([1, 2, 3], "length"))
+
+
+if __name__ == "__main__":
+    unittest.main()
