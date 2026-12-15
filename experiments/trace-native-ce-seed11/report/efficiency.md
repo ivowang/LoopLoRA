@@ -53,4 +53,6 @@ Ouro TRACE 的秩 8 Ours 同样复用引擎重评第 7、8 阶段，15,588 条�
 
 在 `string_manipulation` 的 400 条测试请求上，提交批量 64 的中位时间为 12.05 秒，两次复测均逐条匹配原始生成。批量 128 的中位时间为 10.55 秒，每次有 344 条匹配原始生成，另有 56 条的生成文本或结束原因不同。正式评测的提交批量为 64。 [批量与匹配计数](efficiency/inkling-reuse.json)
 
-Inkling CRG 的 InfLoRA 第 1、2 阶段已启动正式的引擎复用。该作业取得同一张物理卡及两个阶段各自的租约，继续写入原阶段日志、评测记录和预测路径。 [阶段范围入口](../vllm_stage_reuse.py)
+Inkling CRG 的 InfLoRA 第 1、2 阶段已完成正式的引擎复用，合计评测 8,000 条生成。该作业取得同一张物理卡及两个阶段各自的租约，继续写入原阶段日志、评测记录和预测路径。第 3–6 阶段随后使用一个引擎接续评测。 [阶段 1–2 的正式回执](efficiency/inkling-crg-inflora-grouped-1-2.json) · [阶段范围入口](../vllm_stage_reuse.py)
+
+Fisher 对照还提供冻结前置层复用选项。同一批输入上的多组读出探针共享前置层输出，各组按原配方计算循环核、采样得分梯度和更新摘要。使用固定版本 Inkling、Accelerate 和非重入重算的小规模 CPU 对照中，两个微批的 12 次探针产生了相同的预测 logits、采样 token、梯度与 Fisher 摘要，前置层命中 60 次。该选项等待正式权重下的双卡耗时与梯度核验。 [Fisher 前置层复用对照入口](../training_efficiency.py)
