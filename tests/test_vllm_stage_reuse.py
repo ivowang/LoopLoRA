@@ -7,6 +7,7 @@ from looplora.run import Config, write_json
 
 
 reuse = import_module("experiments.trace-native-ce-seed11.vllm_stage_reuse")
+dispatch = import_module("experiments.trace-native-ce-seed11.dispatch_vllm")
 
 
 def test_reuse_requires_identical_archived_answers_and_scores():
@@ -41,3 +42,12 @@ def test_request_batch_probe_counts_changed_answers_and_restores_settings(tmp_pa
     assert result["batches"]["128"]["matches"] == [1, 1]
     assert result["batches"]["64"]["exact_parity"]
     assert not result["batches"]["128"]["exact_parity"]
+
+
+def test_stage_range_stops_at_missing_or_already_evaluated_checkpoint():
+    ready = SimpleNamespace(complete=lambda: False, missing_inputs=lambda: ())
+    missing = SimpleNamespace(complete=lambda: False, missing_inputs=lambda: ("stage-3.pt",))
+    complete = SimpleNamespace(complete=lambda: True, missing_inputs=lambda: ())
+
+    assert dispatch.ready_stages({1: ready, 2: ready, 3: missing, 4: ready}, 1, 4) == [ready, ready]
+    assert dispatch.ready_stages({1: ready, 2: complete, 3: ready}, 1, 4) == [ready]

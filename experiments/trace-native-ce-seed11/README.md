@@ -59,7 +59,7 @@ TRACE 默认输出为 `/data0/ziyi/looplora/trace-native-ce-seed11/inkling`。�
 
 三个队列使用同一套物理 GPU 租约，可根据当前空卡调整 `--gpus`。阶段已落盘后可续跑。 [27 条 SwanLab 轨迹](swanlab-runs.json) · [SwanLab 追踪指南](../../docs/guides/swanlab.md)
 
-训练和评测的独立耗时、两卡利用率采样及提速对照入口见 [工程效率记录](report/efficiency.md)。
+训练和评测的独立耗时、两卡利用率采样及提速对照入口见 [工程效率记录](report/efficiency.md)。`experiments.trace-native-ce-seed11.dispatch_vllm` 使用同一套 GPU 和逐阶段租约，把同一方法已提交的相邻二至四个检查点交给一个 vLLM 引擎。入口读取正式配置和同评测配方的逐条一致性回执，写入原有阶段记录和逐条预测。 [分组入口](dispatch_vllm.py) · [Ouro TRACE 回执](report/efficiency/ouro-reuse.json) · [Inkling CRG 回执](report/efficiency/inkling-reuse.json)
 
 ## 真权重预检
 
