@@ -59,7 +59,7 @@ Inkling CRG 的 InfLoRA 使用 vLLM 引擎复用完成全部十阶段，40,000 �
 
 Ouro TRACE 的 O-LoRA 共三次启动 vLLM，完成八阶段正式评测。GPU 2 上第 1–3 和 4–7 阶段分别复用一次引擎，实际用时分别为 17.84 和 17.72 分钟。第 8 阶段在 GPU 3 上单独评测。全部 62,352 条生成通过样本覆盖、文件摘要及计分核验。 [阶段 1–3 回执](efficiency/ouro-o-lora-grouped-1-3.json) · [阶段 4–7 回执](efficiency/ouro-o-lora-grouped-4-7.json) · [O-LoRA 阶段矩阵](ouro-trace/o-lora.md)
 
-Ouro TRACE 的 SD-LoRA 第 1、2 阶段在 GPU 3 上复用一次 vLLM 引擎，共用时 13.61 分钟。两阶段合计 15,588 条生成，已核对全部样本 ID 并复算分数。 [SD-LoRA 阶段 1–2 回执](efficiency/ouro-sd-lora-grouped-1-2.json)
+Ouro TRACE 的 SD-LoRA 分三组完成八阶段评测。GPU 3 上第 1–2 阶段共用时 13.61 分钟，GPU 2 上第 3–6、7–8 阶段分别用时 19.24 和 10.19 分钟。每组启动一次 vLLM，合计 43.04 分钟。全部 62,352 条阶段生成已核对样本 ID 并复算分数。 [阶段 1–2 回执](efficiency/ouro-sd-lora-grouped-1-2.json) · [阶段 3–6 回执](efficiency/ouro-sd-lora-grouped-3-6.json) · [阶段 7–8 回执](efficiency/ouro-sd-lora-grouped-7-8.json) · [SD-LoRA 完整矩阵](ouro-trace/sd-lora.md)
 
 TRACE 的两条完整轨迹显示，评测的逐任务耗时主要花在生成请求上。Ouro O-LoRA 的生成请求耗时为 35.65 / 38.39 分钟，Inkling 顺序 LoRA 为 87.29 / 89.15 分钟。分母包括 token 化、解码、计分和逐条预测写入，引擎启动单独计时。MeetingBank 和 Py150 合计约占两个运行生成时间的 74% 和 81%。 [逐任务耗时及日志摘要](efficiency/trace-vllm-timing.json)
 

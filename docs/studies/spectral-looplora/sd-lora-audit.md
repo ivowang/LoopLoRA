@@ -4,7 +4,9 @@
 
 TRACE 官方顺序 1、种子 11 的秩 8 SD-LoRA 从冻结底座开始训练适配器，使用 $\mathrm{CE}_4$。训练完成 2,220 次更新，监督 2,199,155 个目标 token。逐阶段的训练样本、更新数和监督 token 与两档 Ours 及 InfLoRA 对齐。独立核验覆盖八个检查点，确认 48 个 Q/V 投影的旧方向跨阶段逐位一致，每任务的幅度跨投影共享并随训练更新。 [实验配方](../../../experiments/trace-native-ce-seed11/README.md) · [训练及检查点核验](../../../experiments/trace-native-ce-seed11/report/ouro-trace/sd-lora-training-audit.json)
 
-训练最后一个任务 20Minuten 后，七个旧幅度的绝对值降至前一阶段的 33.46%–40.99%。在每个投影合计七个历史增量再拼接全部投影，Frobenius 范数由 11.47 降至 4.37，前后余弦相似度为 0.9989。新任务增量的范数为 7.84。完整 vLLM 评测正在进行。 [精确幅度及末阶段参数统计](../../../experiments/trace-native-ce-seed11/report/ouro-trace/sd-lora-training-audit.json)
+训练最后一个任务 20Minuten 后，七个旧幅度的绝对值降至前一阶段的 33.46%–40.99%。在每个投影合计七个历史增量再拼接全部投影，Frobenius 范数由 11.47 降至 4.37，前后余弦相似度为 0.9989。新任务增量的范数为 7.84。 [精确幅度及末阶段参数统计](../../../experiments/trace-native-ce-seed11/report/ouro-trace/sd-lora-training-audit.json)
+
+完整 vLLM 评测的最终 OP 为 20.82，BWT 为 -42.16 个百分点。最后一阶段之前，前七任务均分为 52.78，学完 20Minuten 后降至 18.14。对四个整串匹配任务去除首尾空白，最终 OP 为 30.31，BWT 为 -31.31 个百分点。 [完整矩阵及输出格式核验](../../../experiments/trace-native-ce-seed11/report/ouro-trace/sd-lora.md)
 
 ## 早期 TRACE 归档
 

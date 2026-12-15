@@ -33,7 +33,7 @@ Ouro 的顺序 LoRA 最终 OP 为 42.09，去除四个整串匹配任务答案�
 
 Ouro 的 O-LoRA 最终 OP 为 52.23，BWT 为 -5.15 个百分点。 [Ouro TRACE O-LoRA](../experiments/trace-native-ce-seed11/report/ouro-trace/o-lora.md)
 
-Ouro 的 SD-LoRA 已完成八阶段训练。检查点复核确认 20Minuten 阶段七个历史增量的合计范数由 11.47 降至 4.37。 [SD-LoRA 末轮监督训练核验](studies/spectral-looplora/sd-lora-audit.md#原生第四轮监督重跑)
+Ouro 的 SD-LoRA 已完成八阶段训练与评测，严格计分下的最终 OP 为 20.82，BWT 为 -42.16 个百分点。 [SD-LoRA 完整矩阵](../experiments/trace-native-ce-seed11/report/ouro-trace/sd-lora.md) · [训练核验](studies/spectral-looplora/sd-lora-audit.md#原生第四轮监督重跑)
 
 Inkling 的顺序 LoRA 已核验完整的 8×8 矩阵。最终 OP 在严格匹配下为 22.89，去除四个整串匹配任务答案的首尾空白后为 53.90。 [Inkling TRACE 顺序 LoRA](../experiments/trace-native-ce-seed11/report/inkling-trace/lora.md) · [已核验方法的计分敏感性](../experiments/trace-native-ce-seed11/report/trace-whitespace.md)
 
