@@ -65,3 +65,16 @@ CUDA_VISIBLE_DEVICES="" "$inkling_python" -m "$study.inkling_storage" \
 ~~~
 
 可选 `trace` 和 `crg`，方法名与同目录的配置文件夹一致。调度器与原作业使用相同的物理 GPU 锁、训练锁、日志、检查点和 SwanLab 轨迹。单卡启动器额外写入 `frozen-storage.json`，其中包含预检、配置、加载结果和所有训练产物的摘要。若任务中断，须检查这份记录和训练日志，区分完整单卡训练与双卡续训。 [预检实现](storage_preflight.py) · [训练入口](packed_training.py)
+
+## 同一任务流内的调度与核验
+
+[单卡队列](packed_queue.py)按任务流接管后续训练，保留该研究的配置、vLLM 评测任务、每阶段日志、SwanLab 跟踪、最终合并和审计。每个训练进程独占一张物理卡。候选池沿用原调度器的接口，至少给出两张不同的候选卡。可先在没有空卡时做只读检查。
+
+~~~bash
+"$inkling_python" -m "$study.packed_queue" --bench trace --cache "$cache" \
+  --work "$proof" --priority inflora ours-rank32 --gpus 0 1 2 3 --check
+~~~
+
+在该任务流的原训练全部退出、旧调度器释放监督锁后，去掉 `--check` 启动。CRG 使用 `--bench crg`。可用 `--priority` 把指定训练排在待评测任务之前，其余训练在可执行的评测之后。优先级只影响物理卡分配顺序。队列每次启动都在 CPU 校验 653 个缓存张量，每个训练进程再次核验全部 693 个模型张量。
+
+切换时将既有双卡训练的配置、训练记录与每个检查点的 SHA-256 固定在输出根目录的 `two-card-trajectories.json`。已完成的训练从可执行队列移除。发现不完整训练、原训练仍持锁、单卡回执丢失或历史产物变化时停止切换。单卡训练结束时再次逐文件检查回执，最后才由对应的研究入口生成正式矩阵。 [队列回归测试](../../tests/test_inkling_packed_queue.py)
