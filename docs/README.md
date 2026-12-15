@@ -29,6 +29,8 @@ Ouro 的秩 8 Ours 和 InfLoRA 均已核验完整的 8×8 矩阵，最终 OP 分
 
 秩 32 Ours 的最终 OP 为 57.91。 [Ouro TRACE 秩 32 Ours](../experiments/trace-native-ce-seed11/report/ouro-trace/ours-rank32.md)
 
+Ouro 的顺序 LoRA 最终 OP 为 42.09，去除四个整串匹配任务答案的首尾空白后为 46.24。 [Ouro TRACE 顺序 LoRA](../experiments/trace-native-ce-seed11/report/ouro-trace/lora.md)
+
 Inkling 的顺序 LoRA 已核验完整的 8×8 矩阵。最终 OP 在严格匹配下为 22.89，去除四个整串匹配任务答案的首尾空白后为 53.90。 [Inkling TRACE 顺序 LoRA](../experiments/trace-native-ce-seed11/report/inkling-trace/lora.md) · [已核验方法的计分敏感性](../experiments/trace-native-ce-seed11/report/trace-whitespace.md)
 
 ## Inkling 2 Mini Base 的 CRG 比较

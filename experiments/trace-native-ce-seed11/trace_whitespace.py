@@ -5,7 +5,7 @@ import json
 from pathlib import Path
 
 from looplora.data import ORDERS, TRACE_EVALUATION_REVISION
-from looplora.deferred import _read_json
+from looplora.deferred import _read_json, _sample_identity
 from looplora.metrics import summarize_depth
 from looplora.report import _table
 from looplora.reproduce import require_digest
@@ -98,17 +98,23 @@ def rescore_model(root, arms, depth, require_complete):
     for task in ORDER:
         verify_split_hash(manifest, manifest_data, task, "test")
         examples[task] = load_rows(manifest, task, "test")
-    identities = {task: (point["count"], point["ids_sha256"]) for task, point in frozen.items()}
+    identities = {task: _sample_identity(rows) for task, rows in examples.items()}
+    ARCHIVE_REPORT.validate_row(frozen, identities, reference)
     frozen_adjusted, frozen_counts = rescore_row(reference.parent, 0, depth, frozen, examples)
     result = {}
     for arm, run in runs.items():
         directory = reference.parent / arm
-        ARCHIVE_REPORT.validate_grid(run["matrix"], identities, directory)
+        matrix = run["matrix"]
+        ARCHIVE_REPORT.validate_grid(matrix, identities, directory)
+        strict_scores = {stage: {str(depth): row} for stage, row in ({"0": frozen} | matrix).items()}
+        strict = summarize_depth(strict_scores, ORDER, depth)
+        if any(run["metrics"].get(key) != value for key, value in strict.items()):
+            raise ValueError(f"Recomputed strict aggregates differ in {directory}.")
         scores, counts = {"0": {str(depth): frozen_adjusted}}, {}
-        for stage, row in run["matrix"].items():
+        for stage, row in matrix.items():
             adjusted, counts[stage] = rescore_row(directory, stage, depth, row, examples, prompt=arm in PROMPTS)
             scores[stage] = {str(depth): adjusted}
-        result[arm] = {"strict": run["metrics"], "trimmed": summarize_depth(scores, ORDER, depth),
+        result[arm] = {"strict": strict, "trimmed": summarize_depth(scores, ORDER, depth),
                        "counts": counts}
     return {"depth": depth, "manifest_sha256": manifest_digest,
             "audit_receipts_sha256": receipts, "frozen_reference_sha256": dataset_hash(reference),

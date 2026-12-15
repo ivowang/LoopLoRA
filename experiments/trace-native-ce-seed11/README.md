@@ -67,4 +67,4 @@ Ouro 的 11 条配置和 Inkling 的 8 条配置均完成了末轮监督的两�
 
 四套比较完成后，`python -m experiments.trace-native-ce-seed11.comparison` 校验各轨迹的末轮监督、阶段覆盖和跨底座的测试样本 ID，并生成四列终点分数和 BWT。精确指标及每份报告的摘要写入 `report/comparison.json`，逐任务矩阵保存在各实验报告中。
 
-TRACE 主表采用发布的严格匹配规则。使用 `python -m experiments.trace-native-ce-seed11.trace_whitespace --require-complete` 在 CPU 上复算去首尾空白的敏感性分析。脚本读取已核验的报告和逐条生成，逐阶段检查文件摘要、样本 ID 和严格分数。复算结果写入 `report/trace-whitespace.md` 和 `report/trace-whitespace.json`。 [当前敏感性结果](report/trace-whitespace.md)
+TRACE 主表采用发布的严格匹配规则。使用 `python -m experiments.trace-native-ce-seed11.trace_whitespace --require-complete` 在 CPU 上复算去首尾空白的敏感性分析。脚本逐阶段核对八项任务的样本 ID，并重新验证四个整串匹配任务的逐条生成文件摘要及严格分数。复算结果写入 `report/trace-whitespace.md` 和 `report/trace-whitespace.json`。 [当前敏感性结果](report/trace-whitespace.md)
