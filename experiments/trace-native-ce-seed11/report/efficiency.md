@@ -93,6 +93,19 @@ Inkling TRACE LoRA 的 MeetingBank、20Minuten 和 Py150 合计占优化器循�
 
 Inkling TRACE 的单卡 InfLoRA 在 C-STANCE、FOMC 的优化器循环分别用时 21.49 和 20.22 分钟，各 315 次更新。双卡 LoRA 的相应计时为 23.82 和 22.04 分钟，双卡秩 8 Ours 为 23.26 和 23.01 分钟。方法之间的额外计算不同，且表内后两张卡经历了从标定到训练的切换。这里分别报告训练吞吐和采样窗口内的空闲情况，无法据此估算同一方法的加速比。 [切换前 100 次采样](efficiency/gpu-samples-20261215-inkling-inflora-meetingbank.csv) · [切换后 100 次采样](efficiency/gpu-samples-20261216-first-independent.csv)
 
+### 单卡 Fisher 仍有空闲时段
+
+Inkling TRACE 秩 32 Ours 在 GPU 3 上完成 C-STANCE 的 315 次优化器更新，用时 21.69 分钟。随后在 128 条留出样本上标定第 2 和第 3 轮，两个读出各观察 768 个目标位置，用时 20.94 分钟。单卡训练节省了原先占用的另一张卡，标定仍然耗时。
+
+| 上海时间，12 月 16 日 | GPU 0 | GPU 1 | GPU 2 | GPU 3 | GPU 3 零活跃采样 |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| [00:23:06，C-STANCE 标定](efficiency/gpu-samples-20261216-inkling-trace-fisher.csv) | 90.5% | 93.5% | 80.5% | 39.5% | 1 / 100 |
+| [01:05:17，FOMC 标定](efficiency/gpu-samples-20261216-inkling-trace-fomc-fisher.csv) | 95.2% | 98.7% | 89.3% | 36.6% | 0 / 100 |
+
+两次窗口中 GPU 0 训练 Inkling InfLoRA，GPU 1 训练 Ouro 无 Fisher，GPU 2 训练 Inkling CODA-Prompt。GPU 3 在第二个窗口的全部 100 次采样中都观测到计算，平均活跃率只有 36.6%。因此只看零活跃次数会低估等待。短窗口无法代表整个训练阶段。
+
+Ouro TRACE 的秩 8 Ours 与无 Fisher 对照都完成了 2,220 次更新，覆盖 2,199,155 个监督 token 和 18,438,000 个填充后位置。两条轨迹的优化器循环分别用时 116.80、115.00 分钟。主方法还用 29.74 分钟标定，约占优化器循环与标定合计时间的 20%。计时不包括 vLLM 评测。
+
 ## 引擎复用与训练对照
 
 Ouro 使用 vLLM 0.18.0 和 CUDA Graph，Inkling 使用 vLLM 0.35.0 的 eager 模式。各阶段评测均使用单卡。已完成的单阶段任务中，进程启动至引擎就绪的中位数分别为 Ouro TRACE 45 秒、Inkling TRACE 59 秒、Inkling CRG 60 秒。同一引擎连续读取两个已提交的检查点，可省去第二次启动。实际端到端节省还取决于评测的并行度。 [Ouro 后端](../../../looplora/vllm_backend.py) · [Inkling 后端](../../../looplora/inkling_vllm.py) · [vLLM 调优文档](https://docs.vllm.ai/en/stable/configuration/optimization/)
