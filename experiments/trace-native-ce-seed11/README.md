@@ -59,6 +59,8 @@ TRACE 默认输出为 `/data0/ziyi/looplora/trace-native-ce-seed11/inkling`。�
 
 三个队列使用同一套物理 GPU 租约，可根据当前空卡调整 `--gpus`。阶段已落盘后可续跑。 [27 条 SwanLab 轨迹](swanlab-runs.json) · [SwanLab 追踪指南](../../docs/guides/swanlab.md)
 
+训练和评测的独立耗时、两卡利用率采样及提速对照入口见 [工程效率记录](report/efficiency.md)。
+
 ## 真权重预检
 
 Ouro 的 11 条配置和 Inkling 的 8 条配置均完成了末轮监督的两阶段开发训练与 vLLM 检查，并核对了真实权重合并和连续提示路径。正式报告由完整任务流的检查点和全量测试生成。 [Ouro 回执](preflight/ouro-receipt.json) · [Ouro 输入摘要](preflight/ouro-preparation.json) · [Inkling 回执](preflight/inkling-receipt.json) · [Inkling 输入摘要](preflight/inkling-preparation.json)
