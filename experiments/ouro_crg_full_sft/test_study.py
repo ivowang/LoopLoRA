@@ -193,6 +193,28 @@ class IntegrityTest(unittest.TestCase):
             with self.assertRaises(ValueError), unpack(root/"records.zip", 22):
                 pass
 
+    def test_storage_keeps_header_and_all_data_bits(self):
+        from io import BytesIO
+        try:
+            from . import storage
+        except ModuleNotFoundError as exc:
+            self.skipTest(f"NumPy missing: {exc.name}")
+
+        def file(header, data):
+            return len(header).to_bytes(8, "little") + header + data
+
+        base = file(b"{}", bytes(range(30)))
+        data = file(b"{}      ", bytes(range(61, 91)))
+        with patch.object(storage, "BLOCK", 8):
+            packed = b"".join(storage.transform(BytesIO(data), BytesIO(base), recover=False))
+            self.assertNotEqual(packed, data)
+            decoded = b"".join(storage.transform(BytesIO(packed), BytesIO(base), recover=True))
+            self.assertEqual(data, decoded)
+            with self.assertRaises(ValueError):
+                list(storage.transform(BytesIO(packed[:-1]), BytesIO(base), recover=True))
+            with self.assertRaises(ValueError):
+                list(storage.transform(BytesIO(packed+b"x"), BytesIO(base), recover=True))
+
     def test_caps_and_eos_against_live_generation(self):
         try:
             from looplora.run import EVAL_TOKENS

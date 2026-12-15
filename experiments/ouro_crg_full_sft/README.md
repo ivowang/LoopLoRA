@@ -110,3 +110,17 @@ python -m "$STUDY.figures" --out "$ROOT/report"
 每个种子包含 33 个阶段、330 个评测单元和 132,000 条逐题预测。每份 `records.zip` 收录选择锁、训练配置、每步记录、推理环境、评分、逐题生成、终止原因与参考 NLL。原始权重和语料不提交至 Git。每题生成长度计入第一次 EOS，因长度到上限而停止的情况单独计数。各阶段在同一清单上逐行确认题目 ID、答案 token 数、预测哈希和格式。主要指标同时用仓库的 summarize_depth 与独立的正确数差计算。
 
 已有归档时，在仓库根目录运行 `python -m experiments.ouro_crg_full_sft.report verify` 即可仅用 Python 标准库复算每项指标和表格。可指定 `--seed 11` 单独审核主结果。增加 `--root "$ROOT"` 可从重建的 CRG 测试输入重新判定每道题。离线审核验证已有逐题 NLL 与哈希并复算聚合值，重新执行模型前向仍需相应检查点和 GPU。源文件哈希对应本研究分支上的执行版本。
+
+## 本机中间权重的无损归档
+
+完成全部评估、权重审核和首行探针后，可选用 [storage.py](storage.py) 节约本机空间。需要 NumPy 和 zstd 命令。发布的 Git 归档不含权重。每个中间阶段单独相对固定底座存放，恢复时无需其他训练阶段。默认操作第 1 至 9 项，可按深度和阶段单独选择。
+
+```bash
+# 在运行目录保存差分并核对还原值，默认保留原件
+CUDA_VISIBLE_DEVICES='' python -m "$STUDY.storage" "$ROOT" pack --seed 11
+# 对单个阶段作独立检查或还原到原始路径
+CUDA_VISIBLE_DEVICES='' python -m "$STUDY.storage" "$ROOT" verify --seed 11 --depths 4 --stages 8
+CUDA_VISIBLE_DEVICES='' python -m "$STUDY.storage" "$ROOT" restore --seed 11 --depths 4 --stages 8
+```
+
+每份 `checkpoint-archive/seed*/d*/stage-*.xor.zst` 经 zstd 解压后的开头是原始 safetensors 文件头。后续数据依次取最多 16 MiB，将该段相对底座相同数据偏移处的逐字节异或值分为偶数字节和奇数字节，再依次存放。恢复时逆置换并异或，核对完整 safetensors 文件 SHA-256。此操作不做量化。恢复命令不会覆盖校验不符的已有文件。若仅保留了中间阶段的压缩副本，在重新运行权重审核、推理或探针前先恢复所需阶段。最终阶段使用原始 BF16 文件。
