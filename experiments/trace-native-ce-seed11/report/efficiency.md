@@ -147,6 +147,6 @@ Fisher 对照还提供冻结前置层复用选项。同一批输入上的多组�
 
 同一读出的多个 Fisher 探针可以共享一次前向。各探针使用各自的输出投影和采样序列，分别计算梯度后按原顺序更新摘要。GPU 2、3 使用 MeetingBank 的正式 Inkling 检查点和四条标定样本，输入长度为 911、2,048、336 和 1,380 个 token。热身后各测两次，标定中位耗时由 46.94 降至 36.38 秒，降幅 22.51%。主卡峰值分配由 32.23 升至 33.25 GiB。两种实现的 24 次探针观测及其采样 token、梯度、随机状态和 Fisher 摘要完全一致。正式训练使用封存配方。 [同读出前向复用入口](../fisher_forward_efficiency.py) · [双卡实测回执](efficiency/inkling-fisher-forward.json)
 
-Inkling CRG 的秩 32 Ours 在 GPU 0 用两个引擎分别评测第 1–4、5–7 阶段，共 28,000 条生成。两次用时分别为 20.95 和 14.88 分钟。已核对七份评测记录与 70 份逐任务预测的文件摘要。 [阶段 1–4 回执](efficiency/inkling-crg-ours-rank32-grouped-1-4.json) · [阶段 5–7 回执](efficiency/inkling-crg-ours-rank32-grouped-5-7.json)
+Inkling CRG 的秩 32 Ours 用三个引擎完成十个阶段的评测，合计 45.30 分钟。GPU 0 评测第 1–4、5–7 阶段，分别用时 20.95 和 14.88 分钟。GPU 1 评测第 8–10 阶段，用时 9.47 分钟。全部 40,000 条生成均已核对样本 ID、文件摘要与逐题分数。 [阶段 1–4 回执](efficiency/inkling-crg-ours-rank32-grouped-1-4.json) · [阶段 5–7 回执](efficiency/inkling-crg-ours-rank32-grouped-5-7.json) · [阶段 8–10 回执](efficiency/inkling-crg-ours-rank32-grouped-8-10.json) · [完整矩阵](inkling-crg/ours-rank32.md)
 
 Ouro TRACE 的 HiDe-Prompt 第 1、2 阶段各自启动一次 vLLM。第 3–6 和 7–8 阶段在 GPU 0 上各共用一个引擎，分别耗时 22.58 和 12.09 分钟。全部 62,352 条生成完成了样本顺序与逐项计分核验。每阶段的任务路由命中率按当时已学过的任务单独计算。 [阶段 3–6 回执](efficiency/ouro-trace-hide-prompt-grouped-3-6.json) · [阶段 7–8 回执](efficiency/ouro-trace-hide-prompt-grouped-7-8.json) · [完整矩阵和提示选择](ouro-trace/hide-prompt.md)

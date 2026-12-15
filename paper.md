@@ -225,11 +225,13 @@ CRG 和 TRACE 的末轮监督配方均通过真权重预检。TRACE 上的顺序
 | HiDe-Prompt | — | — | — | — | — |
 | CODA-Prompt | — | — | — | — | — |
 | Ours，秩 8 | 47.850 | 48.175 | +38.175 | -0.361 | +11.111 |
-| Ours，秩 32 | — | — | — | — | — |
+| Ours，秩 32 | 48.575 | 48.325 | +38.500 | +0.278 | +10.917 |
 
-秩 8 Ours 的即时分数高 0.125 个百分点，最终分数低 0.075 个百分点，对应 4,000 道题中少答对 3 道。Ours 在 `ab` 上高 12.25 个百分点，InfLoRA 在 `binary_alternation`、`binary_matrix` 和 `jugs` 上分别高 5.75、3.00 和 3.00 个百分点。 [Ours 完整矩阵](experiments/trace-native-ce-seed11/report/inkling-crg/ours-rank8.md) · [InfLoRA 完整矩阵](experiments/trace-native-ce-seed11/report/inkling-crg/inflora.md)
+与同秩 InfLoRA 相比，秩 8 Ours 的即时分数高 0.125 个百分点，最终分数低 0.075 个百分点，对应 4,000 道题中少答对 3 道。Ours 在 `ab` 上高 12.25 个百分点，InfLoRA 在 `binary_alternation`、`binary_matrix` 和 `jugs` 上分别高 5.75、3.00 和 3.00 个百分点。 [Ours 完整矩阵](experiments/trace-native-ce-seed11/report/inkling-crg/ours-rank8.md) · [InfLoRA 完整矩阵](experiments/trace-native-ce-seed11/report/inkling-crg/inflora.md)
 
 秩 8 Ours 与 InfLoRA 在 341 道题上的对错不同，其中 169 道仅 Ours 答对，172 道仅 InfLoRA 答对。前九个任务从学完该任务到最终阶段，Ours 有 50 道题从对变错、37 道从错变对，InfLoRA 分别为 26 道和 21 道。两种方法的最终分数接近，题目层面的变化幅度却有差别。 [逐题计数与复算](experiments/trace-native-ce-seed11/report/crg-pairs.md)
+
+秩 32 Ours 的最终 pass@1 为 48.575%，比秩 8 Ours 高 0.725 个百分点，比秩 8 InfLoRA 高 0.650 个百分点。相对 InfLoRA 多答对的 26 道题来自明显的任务差异。最后一项任务 `ab` 多答对 58 道，前九项任务合计少答对 32 道。秩 32 Ours 在前九项任务上有 39 道题从对变错、49 道从错变对，因而 BWT 为 +0.278 个百分点。BWT 衡量各方法相对自身即时表现的变化，不能据此推断它在旧任务上的最终分数更高。 [秩 32 完整矩阵](experiments/trace-native-ce-seed11/report/inkling-crg/ours-rank32.md) · [逐任务配对](experiments/trace-native-ce-seed11/report/crg-pairs.json)
 
 ## 5. 讨论与局限
 
