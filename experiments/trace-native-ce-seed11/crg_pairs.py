@@ -12,7 +12,7 @@ from looplora.report import _table
 from looplora.reproduce import require_digest
 from looplora.run import load_rows, measured_score, write_json
 from . import trajectory
-from .comparison import INKLING, METHODS, display_score, json_digest
+from .comparison import INKLING, METHODS, all_runs, display_score, json_digest
 
 
 def counts(first, second):
@@ -119,7 +119,7 @@ def main():
     parser.add_argument("--require-complete", action="store_true")
     args = parser.parse_args()
     ref = INKLING.BASE.archive()["crg"]
-    ouro = ref["methods"] | ref["ablations"]
+    ouro = all_runs(ref)
     inkling = {}
     for arm in METHODS:
         path = trajectory.REPORT / "inkling-crg" / f"{arm}.json"

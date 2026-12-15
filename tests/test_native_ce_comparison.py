@@ -74,6 +74,50 @@ def test_published_inkling_trace_is_portable_between_home_directories(monkeypatc
     comparison.audit_trajectory("trace", 3, "lora", data["run"], data["frozen_scores"], path)
 
 
+@pytest.mark.parametrize("change", ["journal", "score", "cache", "aux", "readout", "fisher_tokens",
+                                    "frozen", "training_file", "penalty", "checkpoint"])
+def test_native_audit_binds_early_cells_frozen_scores_and_training(change):
+    path = comparison.BUNDLE / "report/ouro-trace/ours-rank8.json"
+    data = json.loads(path.read_bytes())
+    run, frozen = data["run"], data["frozen_scores"]
+    step = run["training"]["2"]
+    files = run["artifacts"]["files"]
+    if change == "score":
+        run["matrix"]["1"]["20Minuten"]["score"] = .95
+    elif change == "frozen":
+        frozen["20Minuten"]["score"] = .88
+    elif change == "readout":
+        step["calibration"]["readout_passes"] = {"4": 6}
+    elif change == "fisher_tokens":
+        step["calibration"]["tokens"] += 1
+    elif change == "aux":
+        step["auxiliary_loss"] = .1
+    elif change == "penalty":
+        step["mean_weighted_regularizer"] = 0
+    elif change == "journal":
+        files["trace/ours-rank8/evaluation-1-depth-4.json"] = "b" * 64
+    elif change == "training_file":
+        del files["trace/ours-rank8/training.json"]
+    elif change == "checkpoint":
+        run["artifacts"]["checkpoints"]["1"]["sha256"] = "b" * 64
+    else:
+        run["matrix"]["2"]["20Minuten"]["seconds"] = 999.
+    with pytest.raises(ValueError):
+        comparison.audit_trajectory("trace", 4, "ours-rank8", run, frozen, path)
+
+
+def test_reference_controls_share_the_native_crg_audit():
+    ref = comparison.INKLING.BASE.archive()["crg"]
+    for method, run in ref["ablations"].items():
+        comparison.audit_trajectory("crg", 4, method, run, ref["frozen_reference"]["scores"], archive)
+
+
+def test_duplicate_ours_entry_must_agree_in_the_main_and_ablation_reports():
+    case = {"methods": {"ours-rank8": {"x": 0}}, "ablations": {"ours-rank8": {"x": 1}}}
+    with pytest.raises(ValueError):
+        comparison.all_runs(case)
+
+
 def test_ouro_journals_remain_bound_to_their_training_configuration():
     path = comparison.BUNDLE / "report/ouro-trace/o-lora.json"
     data = json.loads(path.read_bytes())
@@ -157,6 +201,9 @@ def published_cell(column, method):
             return "—"
         data = json.loads(path.with_suffix(".json").read_bytes())
         text, order, run, suffix = path.read_text(), data["order"], data["run"], ""
+        fields = ("average", "immediate", "acquisition", "bwt", "forward_transfer")
+        values = [comparison.display_score(run["metrics"][k], name, signed=i >= 2) for i, k in enumerate(fields)]
+        assert "| " + " | ".join(values) + " |" in text
     check_matrix(text, order, run)
     score = comparison.display_score(run["metrics"]["average"], name)
     return f"[{score}](../{path.relative_to(comparison.BUNDLE.parents[1])}{suffix})"

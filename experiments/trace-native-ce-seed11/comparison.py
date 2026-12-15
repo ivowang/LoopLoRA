@@ -5,12 +5,13 @@ from decimal import Decimal, ROUND_HALF_UP
 from hashlib import sha256
 from importlib import import_module
 import json
+from math import isfinite
 from pathlib import Path
 
 from looplora.deferred import _read_json
 from looplora.metrics import summarize_depth
 from looplora.report import _table
-from looplora.reproduce import require_digest
+from looplora.reproduce import require_digest, saved_settings
 from looplora.run import Config, dataset_hash, signature_for_evaluation, write_json
 
 
@@ -29,10 +30,18 @@ COLUMNS = (
 )
 
 
+def all_runs(benchmark):
+    main = benchmark["methods"]
+    controls = benchmark.get("ablations", {})
+    if any(main[k] != controls[k] for k in main.keys() & controls.keys()):
+        raise ValueError("A method differs between the main and ablation tables.")
+    return main | controls
+
+
 def expected_recipe(name, depth, method, root):
     if depth == OURO.DEPTH:
         if name == "crg":
-            return INKLING.BASE.archive()[name]["methods"][method]["config"]
+            return all_runs(INKLING.BASE.archive()[name])[method]["config"]
         return OURO.payload(OURO.recipe(root, method))
     if depth != INKLING.BASE.DEPTH:
         raise ValueError(f"Unknown backbone depth {depth}.")
@@ -54,10 +63,55 @@ def json_digest(payload):
     return sha256(content.encode()).hexdigest()
 
 
-def check_artifacts(name, depth, method, run, location):
+def evaluation_inputs(name, depth):
+    model = "ouro" if depth == OURO.DEPTH else "inkling"
+    return _read_json(BUNDLE / "preflight/evaluation-inputs.json")[f"{model}-{name}"]
+
+
+def check_journals(name, depth, method, run, frozen, location):
+    inputs = evaluation_inputs(name, depth)
+    evaluator = inputs["evaluator"]
+    manifest = INKLING.BASE.archive()[name]["frozen_reference"]["evaluation"]["manifest_sha256"]
+    config = run["config"]
+    train = Config(**config.get("training", config))
+    signature = signature_for_evaluation(train, manifest)
+    # Every arm uses the same initial scores. The frozen generator's
+    # request batching is defined by the unadapted LoRA evaluation recipe.
+    baseline = Config(**expected_recipe(name, depth, "lora", Path(train.run_dir).parent.parent))
+    frozen_meta = {"evaluation": signature_for_evaluation(baseline, manifest), "evaluator": evaluator}
+    payload = {"meta": frozen_meta, "scores": {"0": {str(depth): frozen}}}
+    if json_digest(payload) != inputs["frozen_sha256"]:
+        raise ValueError(f"The native frozen reference changed in {location}.")
+    files = run["artifacts"]["files"]
+    prefix = f"{name}/{method}/"
+    required = {prefix + key for key in ("config.json", "training.json", "results.json", "train.log")}
+    if depth == OURO.DEPTH:
+        required.add(prefix + "started.json")
+    for stage, row in run["matrix"].items():
+        checkpoint = run["artifacts"]["checkpoints"][stage]["sha256"]
+        header = {"stage": int(stage), "depth": depth, "checkpoint_sha256": checkpoint}
+        if "training" in config:
+            file = f"{prefix}evaluation/stage-{stage}.json"
+            engine = evaluator | {"input_mode": "soft_prompt_embeddings",
+                                  "max_model_len": train.max_length + config["length"]}
+            journal = header | {"query_cache_sha256": inputs["queries_sha256"], "config_sha256": json_digest(config),
+                                "source_sha256": evaluator["source_sha256"], "manifest_sha256": manifest,
+                                "evaluator": engine, "scores": row}
+        else:
+            file = f"{prefix}evaluation-{stage}-depth-{depth}.json"
+            meta = header | {"config": saved_settings(train), "evaluation": signature, "evaluator": evaluator}
+            journal = {"_meta": meta, str(depth): row}
+        if files.get(file) != json_digest(journal):
+            raise ValueError(f"Stage {stage} differs from its recorded evaluation journal in {location}.")
+        required.add(file)
+    if set(files) != required or not all(map(ARCHIVE_REPORT.is_digest, files.values())):
+        raise ValueError(f"Missing or unexpected evidence files in {location}.")
+
+
+def check_artifacts(name, depth, method, run, frozen, location):
     if name == "crg" and depth == OURO.DEPTH:
         # The archived CRG methods use several earlier artifact layouts.
-        if run != INKLING.BASE.archive()[name]["methods"][method]:
+        if run != all_runs(INKLING.BASE.archive()[name])[method]:
             raise ValueError(f"Expected the verified Ouro CRG archive in {location}.")
         return
     artifacts = run.get("artifacts", {})
@@ -74,6 +128,7 @@ def check_artifacts(name, depth, method, run, location):
     if (not all(map(ARCHIVE_REPORT.is_digest, expected.values()))
             or artifacts.get("rescored_predictions") != expected):
         raise ValueError(f"Missing or inconsistent prediction digests in {location}.")
+    check_journals(name, depth, method, run, frozen, location)
 
 
 def audit_trajectory(name, depth, method, run, frozen, location):
@@ -95,7 +150,8 @@ def audit_trajectory(name, depth, method, run, frozen, location):
         directory = INKLING.BASE.BUNDLE / "report"
         digest = _read_json(directory / "preparation.json")["token_audit_sha256"]
         tokens = _read_json(require_digest(directory / "token-audit.json", digest))[name]
-    epochs = config["epochs"]
+    train = Config(**config)
+    epochs = train.epochs
     for index, task in enumerate(order, 1):
         stage = str(index)
         step = run["training"][stage]
@@ -103,15 +159,25 @@ def audit_trajectory(name, depth, method, run, frozen, location):
         fields = ("train_examples", "example_exposures", "updates")
         per_epoch = (prior["tokens"] // epochs if depth == OURO.DEPTH
                      else tokens[task]["train"]["target_tokens"])
-        if (step["task"] != task or any(step[field] != prior[field] for field in fields)
+        if (step["task"] != task or step.get("auxiliary_loss", 0.) != 0
+                or any(step[field] != prior[field] for field in fields)
                 or type(step["tokens"]) is not int or step["tokens"] != per_epoch * epochs
                 or step.get("target_tokens_by_epoch", [per_epoch] * epochs) != [per_epoch] * epochs):
             raise ValueError(f"Incorrect training exposure for {task} in {location}.")
+        if train.method == "shared_fisher_lora":
+            expected = (prior["calibration"]["tokens"] if depth == OURO.DEPTH
+                        else tokens[task]["calibration"]["target_tokens"])
+            if train.strength and "calibration" not in step:
+                raise ValueError(f"Missing Fisher calibration for {task} in {location}.")
+            OURO.SHARED.check_calibration(step, train, location, expected_tokens=expected)
+            penalty = step.get("mean_weighted_regularizer", float("nan"))
+            if not isfinite(penalty) or (penalty <= 0 if index > 1 and train.strength else penalty != 0):
+                raise ValueError(f"Invalid shared Fisher penalty for {task} in {location}.")
     cube = {stage: {str(depth): row} for stage, row in ({"0": frozen} | matrix).items()}
     calculated = summarize_depth(cube, order, depth)
     if any(run["metrics"].get(key) != value for key, value in calculated.items()):
         raise ValueError(f"Stored metrics disagree with the matrix and frozen reference in {location}.")
-    check_artifacts(name, depth, method, run, location)
+    check_artifacts(name, depth, method, run, frozen, location)
     return calculated
 
 

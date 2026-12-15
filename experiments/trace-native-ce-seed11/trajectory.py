@@ -2,6 +2,7 @@
 
 import argparse
 import json
+from math import isfinite
 import os
 from pathlib import Path
 import re
@@ -63,6 +64,19 @@ def verify_published_storage(name, method, record, artifacts):
         raise ValueError("Training evidence does not match the scored checkpoints.")
 
 
+def two_card_inventory(name):
+    path = compare.BUNDLE / f"preflight/inkling-{name}-two-card.json"
+    if name == "crg" and not path.is_file():
+        return None
+    return _read_json(path)
+
+
+def verify_losses(steps):
+    if not steps or any(not isfinite(step["loss"]) or step.get("auxiliary_loss", 0.) != 0.
+                        for step in steps.values()):
+        raise ValueError("Expected finite task losses and no intermediate supervision.")
+
+
 def audit(study, method):
     name, depth, root = STUDIES[study]
     native = OURO if depth == 4 else INK if name == "trace" else INK.BASE
@@ -76,6 +90,7 @@ def audit(study, method):
     jobs = native.planned_jobs(root)
     size = len(INK.BASE.TASKS[name])
     training = require_ready(jobs, path.parent, size)
+    verify_losses(_read_json(path.with_name("training.json"))["steps"])
     extra = {}
     if depth == 4:
         inputs = OURO.reference_inputs(root, evidence)
@@ -116,14 +131,26 @@ def verify(study, method, data):
     name, depth, _ = STUDIES[study]
     reference = INK.BASE.archive()[name]
     if (method not in (OURO.ARMS if depth == 4 else INK.ARMS) or data["model"] != MODELS[depth]
+            or data.get("source_sha256") != compare.evaluation_inputs(name, depth)["evaluator"]["source_sha256"]
             or (depth == 3 and data.get("model_revision") != INK.BASE.MODEL_REVISION)
             or (data["benchmark"], data["depth"], data["seed"], data["auxiliary_depth_weight"]) != (name, depth, 11, 0.)
             or data["order"] != reference["order"] or data["samples"] != reference["samples"]):
         raise ValueError(f"Study identity or samples changed for {study}/{method}.")
-    if "frozen_storage" in data:
-        if depth != 3:
-            raise ValueError("Unexpected Inkling training receipt for another backbone.")
-        verify_published_storage(name, method, data["frozen_storage"], data["run"]["artifacts"])
+    if depth == 3:
+        inventory = two_card_inventory(name)
+        artifacts = data["run"]["artifacts"]
+        native = None if inventory is None else inventory.get(f"{name} {method} training")
+        if "frozen_storage" in data:
+            if inventory is None or native is not None:
+                raise ValueError("Single-card receipt inconsistent with the archived execution plan.")
+            verify_published_storage(name, method, data["frozen_storage"], artifacts)
+        elif inventory is not None:
+            files = {p: artifacts["files"].get(f"{name}/{method}/{p}") for p in ("training.json", "config.json")}
+            files.update({f"stage-{i}.pt": h["sha256"] for i, h in artifacts["checkpoints"].items()})
+            if native != files:
+                raise ValueError(f"Missing one-GPU evidence or changed two-GPU files for {study}/{method}.")
+    elif "frozen_storage" in data:
+        raise ValueError("Unexpected Inkling training receipt for another backbone.")
     return compare.audit_trajectory(name, depth, method, data["run"], data["frozen_scores"], f"{study}/{method}")
 
 
@@ -183,7 +210,8 @@ def published(key, arm):
         section = {"ours-rank8": "ours-rank-8", "ours-rank32": "ours-rank-32", "without-fisher": "no-fisher",
                    "final-fisher": "fisher-4", "fisher24": "fisher-24"}.get(arm, arm)
         address = f"../experiments/trace-crg-shared-fisher-seed11/report/{file}.md#{section}"
-        metrics = reference["methods" if main else "ablations"][arm]["metrics"]
+        run = compare.all_runs(reference)[arm]
+        metrics = compare.audit_trajectory("crg", 4, arm, run, reference["frozen_reference"]["scores"], address)
     else:
         path = REPORT / study / f"{arm}.json"
         if path.exists() != path.with_suffix(".md").exists():

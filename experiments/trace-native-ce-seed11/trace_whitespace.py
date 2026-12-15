@@ -12,7 +12,7 @@ from looplora.reproduce import require_digest
 from looplora.run import dataset_hash, load_rows, measured_score, verify_split_hash, write_json
 from looplora.scoring import TRACE_EXACT_MATCH_TASKS
 
-from .comparison import ARCHIVE_REPORT, BASE, BUNDLE, LABELS, METHODS
+from .comparison import ARCHIVE_REPORT, BASE, BUNDLE, LABELS, METHODS, all_runs
 
 
 ORDER = list(ORDERS["trace"]["order1"])
@@ -56,7 +56,7 @@ def audited_runs(root, arms, depth, source, frozen):
         if (document["source_sha256"] != source or document["depth"] != depth
                 or benchmark["order"] != ORDER or benchmark["frozen_reference"]["scores"] != frozen):
             raise ValueError(f"Incompatible complete audit in {summary}.")
-        runs = benchmark["methods"] | benchmark.get("ablations", {})
+        runs = all_runs(benchmark)
         if set(runs) != set(arms):
             raise ValueError(f"Unexpected audited arms in {summary}.")
         return runs, {str(summary): dataset_hash(summary)}
@@ -128,8 +128,9 @@ def render(models):
     for model, data in models.items():
         for arm, values in data["runs"].items():
             strict, trimmed = values["strict"], values["trimmed"]
-            rows.append([model_names[model], labels[arm], f"{100 * strict['average']:.2f}", f"{100 * trimmed['average']:.2f}",
-                         f"{100 * strict['bwt']:+.2f}", f"{100 * trimmed['bwt']:+.2f}"])
+            rows.append([model_names[model], labels[arm],
+                         *(ARCHIVE_REPORT.percent(item[k], signed=k == "bwt")
+                           for k in ("average", "bwt") for item in (strict, trimmed))])
     total = sum(len(arms) for _, _, arms in MODELS)
     upstream = f"https://github.com/BeyonderXX/TRACE/blob/{TRACE_EVALUATION_REVISION}"
     return "\n".join(["# TRACE 的输出空白敏感性", "",

@@ -104,9 +104,29 @@ def test_single_card_trajectory_binds_every_checkpoint_and_training_record():
               "preflight_sha256": dataset_hash(mod.REPORT.parent / "preflight/inkling-single-receipt.json"),
               "worker_sha256": dataset_hash(Path(worker.__file__)), "status": "complete", "gpu": 0,
               "weights": {"state_sha256": worker.storage.STATE_SHA256, "checked": 693, "expanded": 40}}
-    mod.verify("inkling-trace", "lora", data | {"frozen_storage": record})
+    with pytest.raises(ValueError):
+        mod.verify("inkling-trace", "lora", data | {"frozen_storage": record})
+    mod.verify_published_storage("trace", "lora", record, data["run"]["artifacts"])
     for change in [{"config_sha256": "bad"}, {"worker_sha256": "bad"}, {"status": "started"},
                    {"relative_bias": {}}, {"weights": {}}, {"preflight_sha256": "bad"},
                    {"outputs": outputs | {"stage-6.pt": "bad"}}, {"outputs": outputs | {"training.json": "bad"}}]:
         with pytest.raises(ValueError):
-            mod.verify("inkling-trace", "lora", data | {"frozen_storage": record | change})
+            mod.verify_published_storage("trace", "lora", record | change, data["run"]["artifacts"])
+
+
+def test_inkling_runtime_attribution_requires_the_exact_two_card_inventory(monkeypatch):
+    data = _read_json(mod.REPORT / "inkling-trace/lora.json")
+    mod.verify("inkling-trace", "lora", data)
+    data["run"]["artifacts"]["files"]["trace/lora/training.json"] = "0" * 64
+    with pytest.raises(ValueError):
+        mod.verify("inkling-trace", "lora", data)
+    monkeypatch.setattr(mod, "two_card_inventory", lambda name: {})
+    with pytest.raises(ValueError):
+        mod.verify("inkling-trace", "lora", data)
+
+
+def test_native_trajectory_requires_finite_terminal_loss_at_each_saved_stage():
+    mod.verify_losses({"1": {"loss": 2.}, "2": {"loss": .25, "auxiliary_loss": 0.}})
+    for invalid in ({"auxiliary_loss": .2}, {"loss": float("inf")}, {"loss": float("nan")}):
+        with pytest.raises(ValueError):
+            mod.verify_losses({"1": {"loss": .1}, "2": {"loss": .25} | invalid})
