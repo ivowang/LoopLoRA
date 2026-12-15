@@ -4,7 +4,7 @@ import argparse
 from pathlib import Path
 import tempfile
 
-from ..analysis import SEEDS
+from ..analysis import SEEDS, percent
 from ..audit import require
 from ..common import TASKS, log, sha, write
 from ..report import table
@@ -72,6 +72,16 @@ def training_rows(logs):
                                                    last_loss=r["epochs"][-1]["loss"])
 
 
+def shared_rows(seed, diagnostic):
+    for subset in ("common", "common_new"):
+        for task, group in diagnostic[subset]["tasks"].items():
+            size = group["count"]
+            for d in DEPTHS:
+                lost = group["lost"][d]
+                yield dict(seed=seed, subset=subset, task=task, depth=d, count=size, lost=lost,
+                           retained=size-lost, lost_pct=percent(lost, size))
+
+
 def append_rows(report, tables):
     for run in report["runs"]:
         start = dict(seed=run["seed"], scoring=run["field"])
@@ -93,7 +103,8 @@ def collect(suite, data=None):
     order = ORDERS[suite]
     if suite == "crg":
         check_crg_pilot(data)
-    tables = {n: [] for n in ("matrix", "training", "metrics", "tasks", "trajectory", "contrasts", "leave_one_out")}
+    tables = {n: [] for n in ("matrix", "training", "metrics", "tasks", "trajectory", "contrasts",
+                              "leave_one_out", "shared_items")}
     runs, secondary, diagnostics, baselines = [], [], {}, {}
     for seed in SEEDS:
         cube, logs, diagnostic = load_seed(suite, seed, data)
@@ -108,6 +119,7 @@ def collect(suite, data=None):
                                      common_new=common_items(hits, order, new_only=True))
         else:
             diagnostics[seed] = diagnostic
+        tables["shared_items"].extend(shared_rows(seed, diagnostics[seed]))
         for d in DEPTHS:
             frozen = ({t: cube[d][0][t]["predictions_sha256"] for t in order} if suite == "crg"
                       else diagnostic[d]["frozen"])

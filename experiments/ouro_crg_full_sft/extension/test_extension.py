@@ -11,7 +11,7 @@ import zipfile
 from ..analysis import SEEDS
 from ..audit import Cell
 from ..common import digest, sha
-from . import compare, crg_records, trace_items, trace_layout, trace_records
+from . import compare, crg_records, results, tables, trace_items, trace_layout, trace_records
 from .trace_audit import verify_batches, verify_check, verify_point
 from .trace_data import DEPTHS, plan, reference
 from .trace_io import metrics, write_examples
@@ -86,6 +86,34 @@ class Comparisons(unittest.TestCase):
         self.assertEqual((all_items["count"], newly["count"], newly["nonempty"]), (3, 2, 1))
         self.assertEqual(all_items["scores"][1]["lost"], 1)
         self.assertEqual(newly["scores"][4]["micro"], 50.)
+        rows = list(results.shared_rows(11, dict(common=all_items, common_new=newly)))
+        self.assertEqual(len(rows), 2*len(DEPTHS)*len(crg_records.OLD))
+        self.assertAlmostEqual(rows[0]["lost_pct"], 100/3)
+        self.assertEqual(rows[0]["retained"], 2)
+        self.assertIsNone(rows[-1]["lost_pct"])
+
+    def test_common_items_missing_and_paired(self):
+        def diagnostic(size, lost):
+            hits = {d: {"task": {0: frozenset(), 1: frozenset(range(size)),
+                                  2: frozenset(range(size-lost-(d == 4)))}}
+                    for d in DEPTHS}
+            group = compare.common_items(hits, ("task", "final"))
+            return dict(common=group, common_new=group)
+        groups = {11: diagnostic(4, 1), 22: diagnostic(4, 2), 33: diagnostic(0, 0)}
+        body = "\n".join(tables.coverage(dict(suite="trace", diagnostics=groups)))
+        # The two usable seeds have different raw rates but identical paired changes.
+        self.assertIn("37.50 ± 17.68", body)
+        self.assertIn("62.50 ± 17.68 | 25.00 ± 0.00", body)
+        self.assertIn("33 | 0 | 0 | — | — | — | — | —", body)
+
+    def test_direction_of_invalid_format_transitions(self):
+        def stage(correct, valid):
+            return {t: Cell({}, frozenset(correct), frozenset(valid), frozenset()) for t in crg_records.OLD}
+        # 0 is lost to a valid wrong answer, 1 to malformed text. 2 and 3 recover from malformed text.
+        cells = {i: stage([0, 1], [0, 1]) for i in range(1, 10)}
+        cells[10] = stage([2, 3], [0, 2, 3])
+        for point in crg_records.transitions(cells).values():
+            self.assertEqual(point, dict(invalid=-1, valid_wrong=1, lost=2, gained=2))
 
 
 class TraceControls(unittest.TestCase):

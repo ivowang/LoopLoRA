@@ -2,7 +2,7 @@
 
 from statistics import mean
 
-from ..analysis import SEEDS
+from ..analysis import SEEDS, estimate
 from ..tables import fmt, grid, pm
 from .compare import PAIRS
 from .trace_data import DEPTHS
@@ -46,15 +46,21 @@ def coverage(result):
     sections = ["## 共同答对的题最终有多少转错",
                 f"限定在{tasks}。按洗牌种子分别取四个深度刚学完时均回答正确的题。"
                 "第二组还要求四个深度在学习对应任务之前均答错。右列为配对百分点差。"
-                "每个子集受选择条件影响，不能直接外推到全部测试题。"]
+                "每个子集受选择条件影响，不能直接外推到全部测试题。"
+                "见[各任务的选中题数、转错数和保留数](shared_items.csv)。"
+                "均值行只在有题入选的种子上计算，少于两次可用观测时不报告标准差。"]
     for weighting, title in (("micro", "按题数加权的转错率"), ("macro", "非空任务等权的转错率")):
         body = []
         for subset, name in (("common", "共同正确"), ("common_new", "共同新答对")):
+            pooled = []
             for s in SEEDS:
                 group = result["diagnostics"][s][subset]
                 rates = [group["scores"][d][weighting] for d in DEPTHS]
                 endpoint = rates[-1]-rates[0] if group["count"] else None
                 body.append([name, s, group["count"], group["nonempty"], *map(fmt, rates), signed(endpoint)])
+                pooled.append([*rates, endpoint])
+            summary = [estimate(col) for col in zip(*pooled, strict=True)]
+            body.append([name, "均值 ± SD", "—", "—", *map(pm, summary)])
         sections += [f"### {title}（%）", grid(["子集", "种子", "题数", "非空任务", *HEADERS, "4 − 1"], body)]
     return sections
 
@@ -66,6 +72,13 @@ def crg_detail(result):
         transitions = [t for seed in SEEDS for t in diag[seed]["transitions"][d].values()]
         counts = [sum(t[key] for t in transitions) for key in ("lost", "gained", "invalid", "valid_wrong")]
         rows.append([d, *counts, counts[0]-counts[1]])
+    changes = [hi-lo for lo, hi in zip(rows[0][1:], rows[-1][1:], strict=True)]
+    rows.append(["4 − 1", *(f"{x:+d}" for x in changes)])
+    by_task = []
+    for task in result["primary"]["order"][:-1]:
+        gaps = [sum(diag[s]["transitions"][4][task][field]-diag[s]["transitions"][1][task][field]
+                    for s in SEEDS) for field in ("invalid", "valid_wrong")]
+        by_task.append([task, *(f"{x:+d}" for x in gaps), f"{sum(gaps):+d}"])
     eos = []
     for d in DEPTHS:
         values = [diag[seed]["rotate"][d] for seed in SEEDS]
@@ -75,6 +88,9 @@ def crg_detail(result):
             "三个种子每个深度合计 10,800 个旧题题次。净转格式无效和净转有效但错均扣除相应反向恢复，"
             "两者之和等于转错数减去转对数。格式无效时内容也可能有误。",
             grid(["d", "转错", "转对", "净转格式无效", "净转有效但错", "净损失"], rows),
+            "逐任务列出四轮减一轮的净损失题次，分母为每任务三个种子共 1,200 题次。"
+            "负数表示四轮在该类转换上的净损失更少。仅划分正确与错误之间的转换，未计入错误类别之间的变化。",
+            grid(["旧任务", "净转格式无效差", "净转有效但错差", "净损失差"], by_task),
             "在全部 400 道 rotate_matrix 题上输入正确首行，统计下一 token 的首选为 EOS 的百分比。"
             "最后三列为正常贪心生成的正确率。表中数字均为三个种子的均值。"
             "这是沿用上次矩阵分析的探索性诊断，正式成绩始终采用原始生成。",
@@ -94,7 +110,18 @@ def trace_detail(result):
             "其余任务评分完全不变。下表是此规则下的 F，主结果仍为上方的严格判分。",
             forgetting(trimmed),
             "下表对比 d=1、4 的三种子均值。即时和最终分别按原始与去空白规则评分。",
-            grid(["任务", "d", "即时", "去空白", "最终", "去空白", "F", "去空白 F"], rows)]
+            grid(["任务", "d", "即时", "去空白即时", "最终", "去空白最终", "F", "去空白 F"], rows)]
+
+
+def archives(suite):
+    if suite == "crg":
+        columns = ["洗牌种子", "d=1", "d=2、3、4"]
+        rows = [[s, f"[追加结果](seed{s}/records.zip)", f"[最初三组](../../../report/seed{s}/records.zip)"]
+                for s in SEEDS]
+    else:
+        columns = ["洗牌种子", *HEADERS]
+        rows = [[s, *(f"[记录](seed{s}/d{d}/records.zip)" for d in DEPTHS)] for s in SEEDS]
+    return grid(columns, rows)
 
 
 def narrative(result):
@@ -109,8 +136,6 @@ def narrative(result):
         task = [report["depths"][d]["tasks"][t]["forgetting"]["mean"] for d in DEPTHS]
         rows.append([t, *map(fmt, task), signed(endpoint["per_task"][t]["mean"]),
                      signed(endpoint["leave_one_out"][t]["mean"])])
-    raw = ("[单轮逐题记录](seed11/records.zip) · [原三深度](../../../report/summary.md)"
-           if suite == "crg" else "[首个种子逐题记录](seed11/)")
     lines = [
         f"# Ouro-1.4B 全参数持续微调 · {suite.upper()}",
         f"固定训练深度等于推理深度，学习率 {result['lr']:g}。三个配对洗牌种子，"
@@ -118,7 +143,7 @@ def narrative(result):
         f"{counts['generations']:,} 条逐题生成。任务分数按 0 到 100 报告。总体表现采用{scale}。",
         "[实验与复现说明](../../README.md) · [全矩阵](matrix.csv) · [训练预算](training.csv) · "
         "[逐种子指标](metrics.csv) · [逐任务](tasks.csv) · [阶段轨迹](trajectory.csv) · "
-        "[配对差](contrasts.csv) · [逐项剔除](leave_one_out.csv) · [完整统计](summary.json) · "+raw,
+        "[配对差](contrasts.csv) · [逐项剔除](leave_one_out.csv) · [完整统计](summary.json)",
         "## 主要结果",
         f"F = −BWT，为前 {len(order)-1} 项各自刚学完到最终的得分下降均值，单位为百分点。"
         "正值表示遗忘，负值表示后续学习带来净改善。严格递增要求三个相邻差均大于零。",
@@ -149,6 +174,10 @@ def narrative(result):
                                  for d in DEPTHS)] for k in range(2, len(order)+1)]),
         *coverage(result),
         *(crg_detail(result) if suite == "crg" else trace_detail(result)),
+        "## 逐题记录",
+        "每个压缩包包含训练日志和从冻结底座到最终阶段的完整预测，"
+        "各自的校验和见同目录下的 `sha256.json`。可按[复核说明](../../REPRODUCE.md)重建整份报告。",
+        archives(suite),
         "## 解释范围",
         "三个种子改变训练洗牌，沿用相同底座、任务顺序和测试集。SD 描述洗牌差异，不能当作置信区间。"
         "深度同时影响学习、解码和计算量。d=1 仍使用循环预训练的 Ouro，结果不能分离预训练、"
