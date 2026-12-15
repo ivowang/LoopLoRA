@@ -26,6 +26,8 @@ Inkling TRACE LoRA 的 MeetingBank、20Minuten 和 Py150 合计占优化器循�
 
 原始采样保存在数据盘的 `trace-native-ce-seed11/gpu-samples-20261215.csv`。
 
+15:02 起的另一组 60 次采样中，GPU 0、1 分别承担 Inkling TRACE 的 MeetingBank Fisher 标定中的循环核和其他解码层，平均内核活跃率为 52.1% 和 10.0%。同时训练 Ouro SD-LoRA 与 HiDe-Prompt 的 GPU 2、3 分别为 96.8% 和 98.2%。该组采样保存在 `trace-native-ce-seed11/performance/gpu-samples-20261215-inkling-trace-fisher.csv`。
+
 ## 引擎复用与训练对照
 
 Ouro 使用 vLLM 0.18.0 和 CUDA Graph，Inkling 使用 vLLM 0.35.0 的 eager 模式。各阶段评测均使用单卡。已完成的单阶段任务中，进程启动至引擎就绪的中位数分别为 Ouro TRACE 45 秒、Inkling TRACE 59 秒、Inkling CRG 60 秒。同一引擎连续读取两个已提交的检查点，可省去第二次启动。实际端到端节省还取决于评测的并行度。 [Ouro 后端](../../../looplora/vllm_backend.py) · [Inkling 后端](../../../looplora/inkling_vllm.py) · [vLLM 调优文档](https://docs.vllm.ai/en/stable/configuration/optimization/)
@@ -62,3 +64,5 @@ Ouro TRACE 的 SD-LoRA 第 1、2 阶段在 GPU 3 上复用一次 vLLM 引擎，�
 TRACE 的两条完整轨迹显示，评测的逐任务耗时主要花在生成请求上。Ouro O-LoRA 的生成请求耗时为 35.65 / 38.39 分钟，Inkling 顺序 LoRA 为 87.29 / 89.15 分钟。分母包括 token 化、解码、计分和逐条预测写入，引擎启动单独计时。MeetingBank 和 Py150 合计约占两个运行生成时间的 74% 和 81%。 [逐任务耗时及日志摘要](efficiency/trace-vllm-timing.json)
 
 Fisher 对照还提供冻结前置层复用选项。同一批输入上的多组读出探针共享前置层输出，各组按原配方计算循环核、采样得分梯度和更新摘要。使用固定版本 Inkling、Accelerate 和非重入重算的小规模 CPU 对照中，两个微批的 12 次探针产生了相同的预测 logits、采样 token、梯度与 Fisher 摘要，前置层命中 60 次。该选项等待正式权重下的双卡耗时与梯度核验。 [Fisher 前置层复用对照入口](../training_efficiency.py)
+
+Fisher 的另一种提速候选让同一读出的多个探针使用一次前向。各探针仍使用各自的输出投影和采样序列，分别计算梯度后按原顺序更新摘要。独立复核使用固定版本的小规模 Inkling，在两个微批上将前向次数从 12 次降至 4 次。FP32 和 BF16 下的采样 token、梯度、随机状态及 Fisher 摘要均一致。正式权重下的双卡对照已排队，使用 MeetingBank 的已提交检查点及四条标定样本，包含 2,048 token 样本。候选与核验脚本位于 `trace-native-ce-seed11/performance/fisher-forward-probe/`。
