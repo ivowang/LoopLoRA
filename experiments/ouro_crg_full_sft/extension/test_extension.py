@@ -1,0 +1,199 @@
+"""CPU fixtures for the four-depth extension. No model or data cache is needed."""
+
+import json
+from pathlib import Path
+import shutil
+import tempfile
+import unittest
+import zipfile
+
+from ..analysis import SEEDS
+from ..audit import Cell
+from ..common import digest, sha
+from . import compare, crg_records, trace_layout, trace_records
+from .trace_audit import verify_batches, verify_check, verify_point
+from .trace_data import DEPTHS, plan, reference
+from .trace_io import metrics, write_examples
+from .trace_pilot import rank
+
+
+def fixture(values):
+    order = ("x", "y", "z")
+    cube = {}
+    for d, loss in zip(DEPTHS, values, strict=True):
+        def point(t, score):
+            return dict(ids_sha256=t, count=1000 if t == "x" else 1, tokens=2000,
+                        score=score, trimmed=score, nll=1-score)
+        cells = {k: {t: point(t, 0.) for t in order} for k in range(4)}
+        cells[1]["x"] = point("x", .6)
+        cells[2]["y"] = point("y", .5)
+        cells[3] = {t: point(t, value) for t, value in zip(order, (.6-2*loss/100, .5, .1), strict=True)}
+        cube[d] = cells
+    return order, cube
+
+
+class Comparisons(unittest.TestCase):
+    def test_macro_not_pooled_and_signed(self):
+        order, cube = fixture((-5, 0, 5, 10))
+        stats = compare.analyze_seed(cube, 11, order)
+        self.assertTrue(stats["strictly_increasing"])
+        s = stats["depths"][1]["metrics"]
+        self.assertAlmostEqual(s["forgetting"], -5.)
+        self.assertAlmostEqual(s["bwt"], 5.)
+        self.assertAlmostEqual(s["average"], 100*1.3/3)
+        self.assertAlmostEqual(s["relative"], -5/55*100)
+        self.assertAlmostEqual(s["delta_nll"], -.05)
+        pair = stats["contrasts"]["4-1"]
+        self.assertAlmostEqual(pair["metrics"]["forgetting"], 15.)
+        self.assertEqual(set(pair["per_task"]), {"x", "y"})
+        self.assertAlmostEqual(pair["leave_one_out"]["x"], 0.)
+        self.assertAlmostEqual(pair["leave_one_out"]["y"], 30.)
+
+    def test_ties_and_pairing(self):
+        runs = []
+        for seed, values in zip(SEEDS, [(0, 2, 3, 4), (6, 7, 7, 10), (12, 5, 7, 16)], strict=True):
+            order, cube = fixture(values)
+            runs.append(compare.analyze_seed(cube, seed, order))
+        grouped = compare.aggregate(runs, order)
+        self.assertEqual(grouped["increasing"], 1)
+        effect = grouped["contrasts"]["4-1"]
+        self.assertAlmostEqual(effect["metrics"]["forgetting"]["sd"], 0.)
+        self.assertAlmostEqual(grouped["depths"][1]["metrics"]["forgetting"]["sd"], 6.)
+        self.assertEqual(grouped["contrasts"]["3-2"]["direction"]["tied"], 1)
+        with self.assertRaises(ValueError):
+            compare.aggregate(runs[::-1], order)
+
+    def test_mismatch_and_zero(self):
+        order, cube = fixture((0, 0, 0, 0))
+        cube[1][1]["x"]["score"] = cube[1][2]["y"]["score"] = 0
+        self.assertIsNone(compare.analyze_depth(cube[1], order, 1)["metrics"]["relative"])
+        cube[1][1]["x"]["ids_sha256"] = "wrong"
+        with self.assertRaises(ValueError):
+            compare.analyze_seed(cube, 11, order)
+
+    def test_common_items(self):
+        def cell(ids):
+            return Cell({}, frozenset(ids), frozenset(range(6)), frozenset())
+        cube = {d: {k: {t: cell([]) for t in crg_records.OLD} for k in range(11)} for d in DEPTHS}
+        t = crg_records.OLD[0]
+        for d in DEPTHS:
+            cube[d][1][t] = cell([1, 2, 3, d+6])
+            cube[d][10][t] = cell([1, 2] if d == 1 else [3])
+        cube[2][0][t] = cell([1])
+        all_items = crg_records.common_losses(cube)
+        newly = crg_records.common_losses(cube, new_only=True)
+        self.assertEqual((all_items["count"], newly["count"], newly["nonempty"]), (3, 2, 1))
+        self.assertEqual(all_items["scores"][1]["lost"], 1)
+        self.assertEqual(newly["scores"][4]["micro"], 50.)
+
+
+class TraceControls(unittest.TestCase):
+    def test_protocol(self):
+        specs, _ = reference()
+        self.assertEqual(len(specs), 8)
+        base = verify_check(trace_records.PILOT, 1)
+        self.assertTrue(all(verify_check(trace_records.PILOT, d) == base for d in DEPTHS))
+        groups = trace_layout.verify()
+        cases = trace_layout.load(trace_layout.FILE)["tasks"]
+        self.assertEqual(sum(len(g) for g in groups.values()), 201)
+        self.assertEqual(sum(x["different_prefixes"] for x in cases.values()), 517)
+        self.assertEqual(sum(x["references_over_cap"] for x in cases.values()), 2087)
+        self.assertEqual(sum(x["padded_prompts"] for x in cases.values()), 3029405)
+        for task, sizes in groups.items():
+            verify_batches(task, sizes, specs[task]["splits"]["test"]["count"], 24576)
+        with self.assertRaises(ValueError):
+            verify_batches("Py150", [[10, 65]], 65, 24576)
+
+    def test_rate_exclusion_and_ties(self):
+        entries = [dict(stable=True, score=.5, lr=2e-6, nll=.6),
+                   dict(stable=True, score=.5, lr=5e-6, nll=.6),
+                   dict(stable=False, score=.8, lr=1e-5, nll=.2)]
+        self.assertEqual(rank(entries[::-1]), 2e-6)
+        entries[1]["nll"] = .2
+        self.assertEqual(rank(entries), 5e-6)
+        entries[0]["score"] = .51
+        self.assertEqual(rank(entries), 2e-6)
+        with self.assertRaises(ValueError):
+            rank(entries[2:])
+
+    def test_effective_batch(self):
+        rows = [(250+i*15, 1+i) for i in range(37)]
+        a, b = [plan(rows, 22, 5, 5, n) for n in (8192, 5120)]
+        for k in ("schedule_sha256", "tokens", "updates", "example_exposures"):
+            self.assertEqual(a[k], b[k])
+        self.assertEqual((a["updates"], a["example_exposures"]), (15, 185))
+        self.assertNotEqual(a["step_budgets_sha256"], b["step_budgets_sha256"])
+
+    def test_strict_scores_and_checksums(self):
+        refs = [dict(id="a", target="A"), dict(id="b", target="B")]
+        raw = [dict(id=r["id"], prediction=r["target"]+"\n", generated_tokens=2, finish_reason="stop",
+                    tokens=i+1, nll_sum=1.) for i, r in enumerate(refs)]
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder)/"task.jsonl.gz"
+            point = metrics("FOMC", raw, refs)
+            self.assertEqual((point["score"], point["trimmed"]), (0, 1))
+            self.assertAlmostEqual(point["nll"], 2/3)
+            self.assertEqual(metrics("ScienceQA", raw, refs)["score"], 1)
+            spec = dict(count=2, ids_sha256=digest(["a", "b"]), target_sizes_sha256=digest([1, 2]),
+                        target_tokens=3)
+            entry = dict(predictions_sha256=write_examples(path, raw), batches=[[12, 2]], metrics=point)
+            self.assertEqual(verify_point("FOMC", path, entry, spec, refs), point)
+            for change in ({"predictions_sha256": "wrong"}, {"batches": [[2048, 2]]},
+                           {"metrics": point | {"score": 1}}, {"metrics": point | {"tokens": 4}}):
+                with self.assertRaises(ValueError):
+                    verify_point("FOMC", path, entry | change, spec, refs)
+            with self.assertRaises(ValueError):
+                metrics("FOMC", raw, refs[::-1])
+
+    def test_zip_rejects_extra_members(self):
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder)/"incomplete.zip"
+            with zipfile.ZipFile(path, "w") as archive:
+                archive.writestr("../other", "unrelated")
+            with self.assertRaises(ValueError), trace_records.unpack(path, 11, 1):
+                pass
+
+    def test_offline_score_bounds(self):
+        point = dict(count=3, score=1/3, trimmed=2/3)
+        trace_records.score_invariants("C-STANCE", point)
+        for task in ("MeetingBank", "Py150", "20Minuten", "ScienceQA"):
+            with self.assertRaises(ValueError):
+                trace_records.score_invariants(task, point)
+        with self.assertRaises(ValueError):
+            trace_records.score_invariants("FOMC", point | {"trimmed": 0.})
+        with self.assertRaises(ValueError):
+            trace_records.score_invariants("NumGLUE-ds", point | {"score": .1})
+
+
+class MasterRecovery(unittest.TestCase):
+    @unittest.skipUnless(shutil.which("zstd"), "zstd required for exact master restore")
+    def test_halfway_and_corruption(self):
+        try:
+            import numpy as np
+            from . import masters
+        except ImportError:
+            self.skipTest("NumPy required for compression")
+        # Exact ties can round up OR down. Include sign changes and values close to zero.
+        bits = np.array([0, 0x80000000, 1, 0x3f808000, 0xbf818000, 0x3800ffff], dtype="<u4")
+        high = (bits >> 16).astype("<u2")
+        ref = (high+(((bits & 65535)+32767+(high & 1)) >> 16)).astype("<u2")
+
+        def stream(dtype, payload):
+            tensor = dict(dtype=dtype, shape=[len(bits)], data_offsets=[0, len(payload)])
+            head = json.dumps({"a": tensor}).encode()
+            return len(head).to_bytes(8, "little")+head+payload
+
+        with tempfile.TemporaryDirectory() as folder:
+            src, base, packed, recovered = [Path(folder)/n for n in ("src", "base", "zstd", "out")]
+            src.write_bytes(stream("F32", bits.tobytes()))
+            base.write_bytes(stream("BF16", ref.tobytes()))
+            masters.encode(src, base, packed)
+            with recovered.open("wb") as fp:
+                masters.decode(packed, base, sha(src), fp)
+            self.assertEqual(src.read_bytes(), recovered.read_bytes())
+            with self.assertRaises(ValueError):
+                masters.decode(packed, base, "0"*64)
+
+
+if __name__ == "__main__":
+    unittest.main()

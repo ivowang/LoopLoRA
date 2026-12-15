@@ -3,10 +3,12 @@
 import argparse
 from contextlib import contextmanager
 from functools import cache
+import math
 from pathlib import Path
 import tempfile
 import zipfile
 
+from looplora.scoring import TRACE_EXACT_MATCH_TASKS
 from ..analysis import SEEDS
 from ..audit import require
 from ..common import atomic, digest, log, read, run_dir, sha, stage_file, write
@@ -37,12 +39,25 @@ def check_peak(folder, expected):
 
 
 @cache
-def controls():
+def controls(data=None):
     reference()
     choice = read(PILOT/"selection.json")
-    require(choice == selection(PILOT), "Archived TRACE pilot disagrees with its selection")
+    require(choice == selection(PILOT, data), "Archived TRACE pilot disagrees with its selection")
     check_peak(PILOT, choice["identity"])
     return choice
+
+
+def score_invariants(task, point):
+    exact = task.casefold() in TRACE_EXACT_MATCH_TASKS
+    if exact:
+        require(point["trimmed"] >= point["score"], "Whitespace removal cannot remove a correct match")
+    else:
+        require(point["trimmed"] == point["score"], "Changed a task outside the whitespace check")
+    if exact or task in ("ScienceQA", "Py150"):
+        unit = 100 if task == "Py150" else 1
+        for field in ("score", "trimmed"):
+            total = point[field]*point["count"]*unit
+            require(math.isclose(total, round(total), rel_tol=0, abs_tol=1e-8), "Impossible score increments")
 
 
 def members(seed, d):
@@ -93,7 +108,7 @@ def test_data(data):
 
 
 def verify_run(root, seed, d, data=None):
-    choice = controls()
+    choice = controls(data)
     require(sha(root/"selection.json") == sha(PILOT/"selection.json"), "Different TRACE selection")
     inputs = read(root/"trace-inputs.json")["tasks"]
     training, hashes = checked_prefix(root, seed, d, complete=True)
@@ -130,6 +145,7 @@ def verify_run(root, seed, d, data=None):
                     f"Inconsistent receipt at {path}")
             scores[k][task] = verify_point(task, current/f"{task}.jsonl.gz", record,
                                            inputs[task]["test"], refs[task])
+            score_invariants(task, scores[k][task])
             require(record["batches"] == expected[task], "Unexpected generation layout")
             layout = digest(record["batches"])
             require(layouts.setdefault(task, layout) == layout, "Different generation batches across stages")
