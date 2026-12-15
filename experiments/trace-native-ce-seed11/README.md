@@ -83,6 +83,8 @@ Ouro 的 11 条配置和 Inkling 的 8 条配置均完成了末轮监督的两�
 
 ## 论文主表
 
+CRG 的配对分析用 `python -m experiments.trace-native-ce-seed11.crg_pairs` 复算。程序读取已核验的矩阵及其原始预测，检查测试集、样本顺序、格式与答案，分别对照最后阶段的 InfLoRA 和各方法学完当前任务时的表现。全部矩阵发布后加 `--require-complete`。 [逐题比较](report/crg-pairs.md) · [任务级计数](report/crg-pairs.json)
+
 单条轨迹完成后，可在对应底座的固定环境中从原始预测重算分数。下例使用 Inkling 环境。可选任务流为 `ouro-trace`、`inkling-trace` 和 `inkling-crg`，方法名与输出文件夹一致。
 
 ~~~bash

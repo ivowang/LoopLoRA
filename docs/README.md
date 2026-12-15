@@ -33,6 +33,7 @@
 ## 计分与核验
 
 - [TRACE 输出空白敏感性](../experiments/trace-native-ce-seed11/report/trace-whitespace.md) 复算去掉预测与参考首尾空白后的 OP 与 BWT。
+- [CRG 逐题比较](../experiments/trace-native-ce-seed11/report/crg-pairs.md) 统计各方法与 InfLoRA 在最后阶段分别单独答对的题数，并将旧任务的 BWT 拆成对转错与错转对。
 - [SD-LoRA 训练核验](studies/spectral-looplora/sd-lora-audit.md#原生第四轮监督重跑) 记录每阶段共享幅度和历史方向的变化。
 - [Ouro CRG 主表与实验预算](../experiments/trace-crg-shared-fisher-seed11/report/main-summary.md#crg-algorithmic) · [分数与原始预测摘要](../experiments/trace-crg-shared-fisher-seed11/report/summary.json)
 - [两套 TRACE 真权重预检](../experiments/trace-native-ce-seed11/README.md#真权重预检) · [Inkling CRG 真权重预检](../experiments/inkling-mini-trace-crg-seed11/report/preflight-receipt.json)

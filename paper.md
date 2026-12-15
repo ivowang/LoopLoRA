@@ -154,6 +154,8 @@ SD-LoRA 学完 20Minuten 后，前七项任务的均分由 52.78 降至 18.14。
 
 CRG 上，两档 Ours 的最终 pass@1 分别高于 InfLoRA 4.70 和 6.40 个百分点。即时分数分别提高 4.33 和 6.33 个百分点。对秩 8 配置，任务级提升主要来自 ab 和 binary_alternation，增幅分别为 35.50 和 15.25 个百分点。InfLoRA 在 binary_matrix、isomorphic_strings 和 rotate_matrix 上仍领先。 [CRG 八张完整矩阵](experiments/trace-crg-shared-fisher-seed11/report/crg-matrices.md)
 
+在前九个任务的 3,600 道题上，秩 8 Ours 有 52 道题从即时答对变为最终答错，54 道题从错变对。InfLoRA 对应为 29 道和 16 道。因此 Ours 较高的 BWT 来自更多原先答错的题在后续训练后变为正确。若只看学完对应任务时答对的题，Ours 失去其中 52 / 1,581 道，InfLoRA 失去 29 / 1,550 道。 [CRG 逐题比较](experiments/trace-native-ce-seed11/report/crg-pairs.md)
+
 ### 4.5 Ouro 上秩 8 的机制消融
 
 三种对照使用相同的逐任务共享 LoRA。以下为末轮监督的完整 CRG 结果。TRACE 的同一套消融随末轮监督重跑。
@@ -222,6 +224,8 @@ CRG 和 TRACE 的末轮监督配方均通过真权重预检。TRACE 上的顺序
 | Ours，秩 32 | — | — | — | — | — |
 
 秩 8 Ours 的即时分数高 0.125 个百分点，最终分数低 0.075 个百分点，对应 4,000 道题中少答对 3 道。Ours 在 `ab` 上高 12.25 个百分点，InfLoRA 在 `binary_alternation`、`binary_matrix` 和 `jugs` 上分别高 5.75、3.00 和 3.00 个百分点。 [Ours 完整矩阵](experiments/trace-native-ce-seed11/report/inkling-crg/ours-rank8.md) · [InfLoRA 完整矩阵](experiments/trace-native-ce-seed11/report/inkling-crg/inflora.md)
+
+秩 8 Ours 与 InfLoRA 在 341 道题上的对错不同，其中 169 道仅 Ours 答对，172 道仅 InfLoRA 答对。前九个任务从学完该任务到最终阶段，Ours 有 50 道题从对变错、37 道从错变对，InfLoRA 分别为 26 道和 21 道。两种方法的最终分数接近，题目层面的变化幅度却有差别。 [逐题计数与复算](experiments/trace-native-ce-seed11/report/crg-pairs.md)
 
 ## 5. 讨论与局限
 
