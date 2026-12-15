@@ -97,6 +97,7 @@ def process(root, directory, seed, d, k, action):
     reference = weights(root, seed, d, k)
     with lock(masters/".master.lock"):
         if not reference.is_file():
+            require(action != "verify", "Restore the final BF16 file with storage restore before verifying a master")
             operate(root, seed, d, k, "restore")
         require(sha(reference) == stage["sha256"], "Incorrect BF16 reference")
         if master.exists():

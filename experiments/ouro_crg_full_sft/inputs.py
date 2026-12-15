@@ -87,8 +87,13 @@ def reconstruct(root):
 if __name__ == "__main__":
     cli = argparse.ArgumentParser(description=__doc__)
     cli.add_argument("root", type=Path)
-    cli.add_argument("--prepare", action="store_true", help="Generate the CRG dataset before auditing")
+    mode = cli.add_mutually_exclusive_group()
+    mode.add_argument("--prepare", action="store_true", help="Generate the CRG dataset before auditing")
+    mode.add_argument("--data-only", action="store_true", help="Generate and verify all CRG splits without Ouro")
     args = cli.parse_args()
-    if args.prepare:
+    if args.prepare or args.data_only:
         prepare(args.root)
-    write(args.root/"preflight"/"inputs.json", reconstruct(args.root))
+    if args.data_only:
+        verify_data(args.root)
+    else:
+        write(args.root/"preflight"/"inputs.json", reconstruct(args.root))

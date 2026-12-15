@@ -26,13 +26,13 @@ study=experiments.ouro_crg_full_sft
 data=/path/to/inputs
 mkdir -p "$data"
 # 若已有同一划分，可跳过这两条数据生成命令
-python -m looplora.crg_data prepare --output-dir "$data/crg"
+python -m "$study.inputs" "$data" --data-only
 python -m looplora.data prepare --suite trace --seed 11 --output-dir "$data/trace" \
   --archive /path/to/TRACE-Benchmark.zip
 python -B -m "$study.extension.results" verify --data "$data"
 ```
 
-CRG 数据生成需 reasoning-gym 0.1.24。也可在持有底座快照的训练环境中用 `python -m "$study.inputs" "$data" --prepare` 代替第一条数据生成命令，只导入需要的生成器。TRACE 文本评分使用 rouge 1.0.1 和 sacrebleu 2.6.0。全量重判从逐题生成文本出发，核对参考答案、标签哈希与评分结果，包含开发预检。NLL 使用记录的逐题浮点和与有效 token 数重新聚合。
+CRG 数据生成使用 reasoning-gym 0.1.24、tokenizers 0.22.2 和原仓库依赖。`--data-only` 只导入所需的十种生成器，无须下载底座。TRACE 文本评分使用 rouge 1.0.1 和 sacrebleu 2.6.0。全量重判从逐题生成文本出发，核对参考答案、标签哈希与评分结果，包含开发预检。NLL 使用记录的逐题浮点和与有效 token 数重新聚合。
 
 ## 在 GPU 上重新训练与测试
 
@@ -73,7 +73,7 @@ CUDA_VISIBLE_DEVICES='' python -m "$study.extension.trace_records" local --data 
 | TRACE 一个种子四深度 | 85.5 GiB | 21.4 GiB | 106.9 GiB |
 | TRACE 三个种子四深度 | 256.5 GiB | 64.1 GiB | 320.6 GiB |
 
-本机通过无损压缩保存中间权重和最后的 FP32 状态。可用 NumPy 和 zstd 单独执行下列命令。程序默认保留原件。每个 BF16 阶段相对固定底座压缩，FP32 主权重相对同阶段的 BF16 值保存低 16 位和舍入残差。两种压缩均重建原始 safetensors 字节并按训练记录的 SHA-256 核验。恢复最后的 FP32 文件需底座、对应 BF16 文件或其压缩件和原阶段记录。
+本机通过无损压缩保存中间权重和最后的 FP32 状态。可用 NumPy 和 zstd 单独执行下列命令。程序默认保留原件。每个 BF16 阶段相对固定底座压缩，FP32 主权重相对同阶段的 BF16 值保存低 16 位和舍入残差。两种压缩均重建原始 safetensors 字节并按训练记录的 SHA-256 核验。核验 FP32 压缩件前请确保最后一份 BF16 文件在场。恢复 FP32 时若缺少该参考文件，程序会先从压缩件恢复并保留对应的 BF16 文件，需另有约 2.67 GiB 可用空间。
 
 ```bash
 export CUDA_VISIBLE_DEVICES=''

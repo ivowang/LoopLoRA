@@ -5,6 +5,7 @@ from pathlib import Path
 import shutil
 import tempfile
 import unittest
+from unittest.mock import patch
 import zipfile
 
 from ..analysis import SEEDS
@@ -176,6 +177,34 @@ class TraceControls(unittest.TestCase):
 
 
 class MasterRecovery(unittest.TestCase):
+    def test_existing_archive_does_not_hide_conflicts(self):
+        try:
+            from .. import storage
+            from . import masters
+        except ImportError:
+            self.skipTest("NumPy required for compression")
+        with tempfile.TemporaryDirectory() as folder, patch.dict("os.environ", LOOPLORA_OURO_SNAPSHOT=folder):
+            root = Path(folder)
+            stage = root/"seed11/d1"
+            stage.mkdir(parents=True)
+            (stage/"train-08.json").write_text(json.dumps(dict(seed=11, depth=1, stage=8, sha256="1"*64,
+                                                              master_sha256="2"*64)))
+            packed = storage.archive_path(root, 11, 1, 8)
+            packed.parent.mkdir(parents=True)
+            packed.write_bytes(b"prior")
+            with patch.object(storage, "decode") as decoder:
+                raw = stage/"stage-08.safetensors"
+                raw.write_bytes(b"inconsistent")
+                with self.assertRaisesRegex(ValueError, "differ"):
+                    storage.operate(root, 11, 1, 8, "pack")
+                self.assertEqual(raw.read_bytes(), b"inconsistent")
+                self.assertEqual(packed.read_bytes(), b"prior")
+                decoder.assert_not_called()
+            raw.unlink()
+            with self.assertRaisesRegex(ValueError, "Restore the final BF16"):
+                masters.process(root, root/"masters", 11, 1, 8, "verify")
+            self.assertFalse(raw.exists())
+
     @unittest.skipUnless(shutil.which("zstd"), "zstd required for exact master restore")
     def test_halfway_and_corruption(self):
         try:

@@ -73,7 +73,9 @@ archive=()
 if [[ -n ${TRACE_ARCHIVE:-} ]]; then
     archive=(--archive "$TRACE_ARCHIVE")
 fi
-python -m looplora.data prepare --suite trace --seed 11 --output-dir "$root/trace" "${archive[@]}"
+if [[ ! -e "$root/trace/manifest.json" ]]; then
+    python -m looplora.data prepare --suite trace --seed 11 --output-dir "$root/trace" "${archive[@]}"
+fi
 python -m "$ext.trace_data" "$root" --limit 5120
 python -m "$ext.trace_layout" --data "$root"
 if [[ ! -e "$root/selection.json" ]]; then

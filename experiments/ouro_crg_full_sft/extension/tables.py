@@ -45,16 +45,18 @@ def coverage(result):
     tasks = ("C-STANCE、FOMC、ScienceQA 与两项 NumGLUE" if trace else "九个旧任务")
     sections = ["## 共同答对的题最终有多少转错",
                 f"限定在{tasks}。按洗牌种子分别取四个深度刚学完时均回答正确的题。"
-                "第二组还要求四个深度在学习对应任务之前均答错。百分比按入选题数加权，"
-                "右列为配对百分点差。每个子集受选择条件影响，不能直接外推到全部测试题。"]
-    body = []
-    for subset, name in (("common", "共同正确"), ("common_new", "共同新答对")):
-        for s in SEEDS:
-            group = result["diagnostics"][s][subset]
-            rates = [group["scores"][d]["micro"] for d in DEPTHS]
-            endpoint = rates[-1]-rates[0] if group["count"] else None
-            body.append([name, s, group["count"], group["nonempty"], *map(fmt, rates), signed(endpoint)])
-    return sections + [grid(["子集", "种子", "题数", "非空任务", *HEADERS, "4 − 1"], body)]
+                "第二组还要求四个深度在学习对应任务之前均答错。右列为配对百分点差。"
+                "每个子集受选择条件影响，不能直接外推到全部测试题。"]
+    for weighting, title in (("micro", "按题数加权的转错率"), ("macro", "非空任务等权的转错率")):
+        body = []
+        for subset, name in (("common", "共同正确"), ("common_new", "共同新答对")):
+            for s in SEEDS:
+                group = result["diagnostics"][s][subset]
+                rates = [group["scores"][d][weighting] for d in DEPTHS]
+                endpoint = rates[-1]-rates[0] if group["count"] else None
+                body.append([name, s, group["count"], group["nonempty"], *map(fmt, rates), signed(endpoint)])
+        sections += [f"### {title}（%）", grid(["子集", "种子", "题数", "非空任务", *HEADERS, "4 − 1"], body)]
+    return sections
 
 
 def crg_detail(result):

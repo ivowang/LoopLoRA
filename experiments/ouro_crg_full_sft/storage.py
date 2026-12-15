@@ -95,6 +95,8 @@ def operate(root, seed, d, k, action):
     if (record["seed"], record["depth"], record["stage"]) != (seed, d, k):
         raise ValueError("Checkpoint identity mismatch")
     expected = record["sha256"]
+    if action == "pack" and archive.exists() and raw.exists() and sha(raw) != expected:
+        raise ValueError("Existing weights differ from the checkpoint already archived")
     if action == "pack" and not archive.exists():
         archive.parent.mkdir(parents=True, exist_ok=True)
         if shutil.disk_usage(archive.parent).free < 2*PARAMS + 8*1024**3:
