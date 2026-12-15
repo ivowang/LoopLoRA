@@ -12,7 +12,7 @@ import torch
 
 from looplora import deferred
 from looplora.backends import load_backend
-from looplora.run import Config, dataset_hash, encode_split, verify_split_hash, write_json
+from looplora.run import Config, dataset_hash, encode_split, event, verify_split_hash, write_json
 from looplora.shared_fisher import calibrate_shared
 from looplora.training import AdapterBank, METHODS, train_stage
 
@@ -165,7 +165,11 @@ def main():
     calibration = encode_split(backend, run.manifest, args.task, "calibration", args.calibration,
                                config.max_length) if args.calibration else []
     modes = ("original", candidate, "original", candidate, candidate, "original")
-    records = [trial(config, bank, checkpoint, train, calibration, mode) for mode in modes]
+    records = []
+    for index, mode in enumerate(modes, 1):
+        record = trial(config, bank, checkpoint, train, calibration, mode)
+        records.append(record)
+        event("training_efficiency_trial", trial=index, **record)
     observed_runtime = {"candidate", "seconds", "fisher_seconds", "peak_allocated_bytes", "peak_reserved_bytes",
                         "control_bytes_reused"}
     compared = [{key: value for key, value in row.items() if key not in observed_runtime} for row in records]

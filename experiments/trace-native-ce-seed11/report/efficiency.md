@@ -31,3 +31,5 @@ Inkling TRACE LoRA 的 MeetingBank、20Minuten 和 Py150 合计占优化器循�
 Ouro 使用 vLLM 0.18.0 和 CUDA Graph，Inkling 使用 vLLM 0.35.0 的 eager 模式。各阶段评测均使用单卡。已完成的单阶段任务中，进程启动至引擎就绪的中位数分别为 Ouro TRACE 45 秒、Inkling TRACE 59 秒、Inkling CRG 60 秒。同一引擎连续读取两个已提交的检查点，可省去第二次启动。实际端到端节省还取决于评测的并行度。 [Ouro 后端](../../../looplora/vllm_backend.py) · [Inkling 后端](../../../looplora/inkling_vllm.py) · [vLLM 调优文档](https://docs.vllm.ai/en/stable/configuration/optimization/)
 
 引擎复用对照在独立目录重评两个完整阶段，逐任务核对原始生成文件的摘要和得分，记录一次启动及总耗时。训练对照使用同一检查点、同一样本和微批次，比较 Inkling 跨卡复用相对位置与 mask 的开销，以及 Ouro 每四个解码层在一个层上保留激活时的显存与用时。对照记录梯度和更新后参数的摘要，Inkling Fisher 对照还核对标定统计和摘要张量。 [vLLM 实卡对照入口](../vllm_stage_reuse.py) · [训练实卡对照入口](../training_efficiency.py)
+
+Inkling 每次向引擎提交至多 64 条请求，引擎允许同时调度至多 128 条序列。复用实卡对照通过后，使用同一个已热身的引擎和 `string_manipulation` 的完整测试行，比较提交批量 64 和 128 的耗时及逐条生成匹配情况。 [Inkling 请求批处理](../../../looplora/inkling_vllm.py)
