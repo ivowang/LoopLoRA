@@ -2,7 +2,7 @@
 
 ## 摘要
 
-循环语言模型在多轮计算中复用同一组权重，因此一次任务更新会改变旧任务在多个深度的计算。我们提出 LoopLoRA，在各轮复用逐任务低秩更新，并从多个读出标定循环共享权重的 Fisher 摘要。学习新任务时，这些摘要约束从旧任务检查点累计的权重位移。部署时将低秩更新合并到共享投影中。在 Ouro-1.4B 的 CRG Algorithmic 十任务流上，秩 8 与秩 32 的最终 pass@1 分别为 48.30% 和 50.00%，秩 8 的 InfLoRA 为 43.60%。在秩 8 消融中，历史 Fisher 相对去掉历史正则的对照提高了最终分数和任务保持。
+循环语言模型在多轮计算中复用同一组权重，因此一次任务更新会改变旧任务在多个深度的计算。我们提出 LoopLoRA，在各轮复用逐任务低秩更新，并从多个读出标定循环共享权重的 Fisher 摘要。学习新任务时，这些摘要约束从旧任务检查点累计的权重位移。部署时将低秩更新合并到共享投影中。在 Ouro-1.4B 上，六种基线中表现最好的 InfLoRA 在 TRACE 和 CRG 上的最终分数分别为 56.03 和 43.60。同秩的 LoopLoRA 达到 56.73 和 48.30，秩 32 的版本达到 57.91 和 50.00。在 Inkling 2 Mini Base 上，秩 8 LoopLoRA 的 CRG 最终分数比同秩 InfLoRA 低 0.075 个百分点，秩 32 版本高 0.650 个百分点。这些结果来自每套任务流的单个顺序和种子。
 
 ## 1. 引言
 
@@ -82,9 +82,9 @@ SD-LoRA 采用论文式（4）的自回归移植。对每个任务 $i$ 和投影
 
 InfLoRA 在阶段开始时采集当前任务标定样本在各原生轮次的非 padding 投影输入。对输入 Gram 矩阵 $C$ 计算 $PCP$，其中 $P$ 投影到 DualGPM 未保护的空间。取主特征方向构成冻结的输入因子，只优化零初始化的输出因子。阶段结束后合并增量，再以当前阶段模型重估标定激活及历史空间。采用论文的激活迹能量定义，阈值为 $0.95+0.05(i-1)/K$。 [InfLoRA 论文](https://arxiv.org/html/2404.00228v3#S3.SS2.SSS2) · [移植细节](docs/studies/spectral-looplora/baselines.md)
 
-两个 prompt 基线各使用 32 个连续输入位置，保留原始文本和解码预算。路由查询取冻结底座原生最终读出在最后一个有效指令位置的状态。CODA-Prompt 对各已引入分量计算 $w_i=\cos(q\odot A_i,K_i)$ 并组合 $\sum_iw_iP_i$。每任务新增一组分量，对历史空间正交初始化，训练时冻结历史分量并保留其组合贡献。HiDe-Prompt 对当前任务使用历史 prompt 均值与新 prompt 的可训练组合，以因果 CE 和源位置对比正则优化。它用冻结查询的高斯统计回放拟合任务推断器，回放带 prompt 的目标 token 预测位置的状态统计，校准共享词表残差。评测路由只依赖待解指令。两个移植版本采用自回归输入和词表预测。 [CODA-Prompt](https://arxiv.org/abs/2211.13218) · [HiDe-Prompt](https://arxiv.org/abs/2310.07234) · [复现细节](experiments/trace-crg-seven-methods-seed11/README.md)
+两个 prompt 基线各使用 32 个连续输入位置，保留原始文本和解码预算。路由查询取冻结底座原生最终读出在最后一个有效指令位置的状态。CODA-Prompt 对各已引入分量计算 $w_i=\cos(q\odot A_i,K_i)$ 并组合 $\sum_iw_iP_i$。每任务新增一组分量，对历史空间正交初始化，训练时冻结历史分量并保留其组合贡献。HiDe-Prompt 对当前任务使用历史 prompt 均值与新 prompt 的可训练组合，以因果 CE 和源位置对比正则优化。它用冻结查询的高斯统计回放拟合任务推断器，回放带 prompt 的目标 token 预测位置的状态统计，校准共享词表残差。评测路由只依赖待解指令。两个移植版本采用自回归输入和词表预测。 [CODA-Prompt](https://arxiv.org/abs/2211.13218) · [HiDe-Prompt](https://arxiv.org/abs/2310.07234) · [Ouro 提示方法移植说明](experiments/trace-crg-seven-methods-seed11/README.md#prompt-methods-on-ouro)
 
-四个低秩基线的名义秩均为 8。顺序 LoRA 和 O-LoRA 使用 $3\times10^{-4}$ 的学习率，InfLoRA 使用 $5\times10^{-4}$。CODA-Prompt 在两套任务流上的提示学习率均为 $2\times10^{-3}$。HiDe-Prompt 在 TRACE 和 CRG 上分别用 $2\times10^{-3}$ 和 $10^{-2}$，词表残差学习率为 $3\times10^{-4}$。各方法的参数量取决于其更新范围，例如 InfLoRA 只训练 $B$，在 Ouro 上每阶段训练参数数目是秩 8 Ours 的一半。 [可训练参数与资源](experiments/trace-crg-shared-fisher-seed11/report/main-summary.md) · [实验配置](experiments/trace-crg-shared-fisher-seed11/report/summary.json)
+四个低秩基线的名义秩均为 8。顺序 LoRA 和 O-LoRA 使用 $3\times10^{-4}$ 的学习率，InfLoRA 使用 $5\times10^{-4}$。CODA-Prompt 在两套任务流上的提示学习率均为 $2\times10^{-3}$。HiDe-Prompt 在 TRACE 和 CRG 上分别用 $2\times10^{-3}$ 和 $10^{-2}$，词表残差学习率为 $3\times10^{-4}$。各方法的参数量取决于其更新范围，例如 InfLoRA 只训练 $B$，在 Ouro 上每阶段训练参数数目是秩 8 Ours 的一半。 [Ouro CRG 参数与资源](experiments/trace-crg-shared-fisher-seed11/report/main-summary.md#crg-algorithmic) · [末轮监督实验配置](experiments/trace-native-ce-seed11/README.md)
 
 ### 4.3 指标与矩阵
 
@@ -104,17 +104,17 @@ G &= \frac{1}{K}\sum_{i=1}^K (P_{i,i}-P_{i-1,i}),\\
 \end{aligned}
 $$
 
-净习得、BWT 与 FWT 均以百分点计。分析最终分差时，$A=I+(K-1)\operatorname{BWT}/K$ 将即时分数与后续变化的贡献对应到同一量纲。结果中的差值由未四舍五入的分数计算。 [完整计分口径](experiments/trace-crg-seven-methods-seed11/report/summary.md)
+净习得、BWT 与 FWT 均以百分点计。分析最终分差时，$A=I+(K-1)\operatorname{BWT}/K$ 将即时分数与后续变化的贡献对应到同一量纲。结果中的差值由未四舍五入的分数计算。 [任务评分](looplora/scoring.py) · [CRG 校验器](looplora/crg_scoring.py) · [阶段指标](looplora/metrics.py)
 
 为定位旧任务表现发生变化的阶段，我们将 BWT 写为各阶段贡献 $C_k=\sum_{i<k}(P_{k,i}-P_{k-1,i})/(K-1)$ 之和。按旧任务和阶段分别累计正向变化与负向变化，还能区分持续稳定与多次升降相抵的情况。 [两底座的逐阶段分解图](experiments/trace-native-ce-seed11/report/stage-transfer.md)
 
 ### 4.4 Ouro-1.4B 主结果
 
-CRG 的两档 Ours 和六条基线已完成四轮 Ouro 比较。TRACE 采用相同的末轮任务监督，八条正式轨迹从冻结 Ouro 重跑。 [CRG 主结果和资源统计](experiments/trace-crg-shared-fisher-seed11/report/main-summary.md#crg-algorithmic) · [TRACE 末轮监督的复现设置](experiments/trace-native-ce-seed11/README.md)
+两套基准都只在第 4 轮计算任务交叉熵。TRACE 的两档 Ours 和六条基线均从冻结 Ouro 重新训练，在 64 个训练阶段检查点上合计评测 498,816 条输入。CRG 的八条轨迹沿用原有的末轮监督，合计评测 320,000 条输入。 [CRG 主结果和资源统计](experiments/trace-crg-shared-fisher-seed11/report/main-summary.md#crg-algorithmic) · [TRACE 末轮监督的复现设置](experiments/trace-native-ce-seed11/README.md)
 
 #### TRACE 官方顺序 1
 
-以下各表用横线标出尚未完成全量评测与计分核验的配置。可从[结果索引](docs/README.md#主结果与阶段矩阵)逐项查阅每个训练阶段在全部任务上的得分。
+可从[结果索引](docs/README.md#主结果与阶段矩阵)逐项查阅每个训练阶段在全部任务上的得分。
 
 <!-- results ouro-trace -->
 
@@ -125,7 +125,7 @@ CRG 的两档 Ours 和六条基线已完成四轮 Ouro 比较。TRACE 采用相�
 | SD-LoRA | 20.82 | 57.71 | +35.66 | -42.16 | +13.92 |
 | InfLoRA | 56.03 | 56.06 | +40.28 | -0.03 | +6.76 |
 | HiDe-Prompt | 49.99 | 50.72 | +29.57 | -0.83 | +12.89 |
-| CODA-Prompt | — | — | — | — | — |
+| CODA-Prompt | 29.73 | 48.64 | +34.27 | -21.62 | +5.15 |
 | Ours，秩 8 | 56.73 | 56.48 | +34.46 | +0.29 | +13.88 |
 | Ours，秩 32 | 57.91 | 58.30 | +36.20 | -0.45 | +13.98 |
 
@@ -140,6 +140,8 @@ CRG 的两档 Ours 和六条基线已完成四轮 Ouro 比较。TRACE 采用相�
 SD-LoRA 学完 20Minuten 后，前七项任务的均分由 52.78 降至 18.14。去除首尾空白后，八项任务的最终 OP 为 30.31，BWT 为 -31.31 个百分点。同一阶段中，七个历史方向逐位一致，合计历史增量的 Frobenius 范数由 11.47 降至 4.37。 [SD-LoRA 完整矩阵](experiments/trace-native-ce-seed11/report/ouro-trace/sd-lora.md) · [训练检查点核验](docs/studies/spectral-looplora/sd-lora-audit.md#原生第四轮监督重跑)
 
 HiDe-Prompt 在最后阶段为 7,794 条测试样本中的 7,764 条选中了对应任务的提示，样本准确率为 99.62%。与 HiDe-Prompt 相比，秩 8 Ours 的最终 OP 高 6.74 个百分点，其中即时分数相差 5.76 个百分点，后续变化贡献 0.98 个百分点。 [HiDe-Prompt 完整矩阵与任务路由](experiments/trace-native-ce-seed11/report/ouro-trace/hide-prompt.md)
+
+CODA-Prompt 学完第三项任务 MeetingBank 后，C-STANCE 上输出单个合法选项的比例从 99.65% 降至 0.10%，FOMC 从 100% 降至 0.81%。这里先去掉首尾空白，再检查输出是否恰为 A、B 或 C。末阶段这两项任务的严格得分均为零，去掉首尾空白后的得分分别为 0 和 10.28。八项任务的最终 OP 从 29.73 变为 31.17，BWT 从 -21.62 变为 -19.97 个百分点。 [CODA-Prompt 完整矩阵](experiments/trace-native-ce-seed11/report/ouro-trace/coda-prompt.md) · [输出格式复算](experiments/trace-native-ce-seed11/report/trace-whitespace.md)
 
 #### CRG Algorithmic
 
@@ -191,7 +193,7 @@ Inkling 2 Mini Base 在第 6 至 17 层之间执行原生三轮循环，层号�
 
 16 条轨迹采用同一冻结 Inkling 快照作为起点，使用第 4.1 节的样本划分、种子 11、有效训练批量 16 和逐任务生成上限。监督 token 由各底座的原生 tokenizer 编码，并在同一底座的各方法之间对齐。Inkling 训练采用官方专家权重的 BF16 反量化值，评测加载发布时的 NVFP4 与 MXFP8 打包权重。所有方法在 vLLM 中按输入长度稳定排序，每批至多提交 64 条请求。 [末轮监督配方](experiments/trace-native-ce-seed11/README.md#inkling-trace-与-crg) · [冻结权重和训练一致性检查](experiments/trace-native-ce-seed11/inkling-storage.md)
 
-CRG 和 TRACE 的末轮监督配方均通过真权重预检。TRACE 上的顺序 LoRA 和秩 8 Ours 各完成 2,220 次更新，监督 2,049,440 个目标 token。秩 8 Ours 另在独立标定集的 53,038 个目标位置上估计 Fisher。下文只报告已经完成全量评测与计分核验的轨迹。 [统一监督的复现设置](experiments/trace-native-ce-seed11/README.md) · [CRG 真权重预检](experiments/inkling-mini-trace-crg-seed11/report/preflight-receipt.json) · [TRACE 分阶段训练统计](experiments/trace-native-ce-seed11/report/efficiency.md#inkling-trace-的秩-8-ours-训练分解)
+CRG 和 TRACE 的末轮监督配方均通过真权重预检。TRACE 上的顺序 LoRA 和秩 8 Ours 各完成 2,220 次更新，监督 2,049,440 个目标 token。秩 8 Ours 另在独立标定集的 53,038 个目标位置上估计 Fisher。下文只报告已经完成全量评测与计分核验的轨迹，横线表示尚未核验完毕。 [统一监督的复现设置](experiments/trace-native-ce-seed11/README.md) · [CRG 真权重预检](experiments/inkling-mini-trace-crg-seed11/report/preflight-receipt.json) · [TRACE 分阶段训练统计](experiments/trace-native-ce-seed11/report/efficiency.md#inkling-trace-的秩-8-ours-训练分解)
 
 #### Inkling 在 TRACE 官方顺序 1 上的结果
 

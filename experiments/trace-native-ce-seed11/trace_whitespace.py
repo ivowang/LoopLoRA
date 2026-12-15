@@ -18,6 +18,8 @@ from .comparison import ARCHIVE_REPORT, BASE, BUNDLE, LABELS, METHODS, all_runs
 ORDER = list(ORDERS["trace"]["order1"])
 MODELS = (("ouro", 4, METHODS + ("without-fisher", "final-fisher", "fisher24")), ("inkling", 3, METHODS))
 PROMPTS = {"coda-prompt", "hide-prompt"}
+CHOICE_TASKS = ("C-STANCE", "FOMC")
+OPTIONS = {"A", "B", "C"}
 
 
 def rescore_exact_match(path, task, examples, point):
@@ -35,6 +37,13 @@ def rescore_exact_match(path, task, examples, point):
     counts = {"strict_correct": round(strict["score"] * len(examples)),
               "trimmed_correct": round(score * len(examples)),
               "trailing_linefeed": sum(text.endswith("\n") for text in predictions)}
+    if task in CHOICE_TASKS:
+        if any(example["target"] not in OPTIONS for example in normalized):
+            raise ValueError(f"Unexpected three-choice label in {task}.")
+        counts["choices"] = {"count": len(predictions),
+                             "strict": sum(text in OPTIONS for text in predictions),
+                             "trimmed": sum(text.strip() in OPTIONS for text in predictions),
+                             "at_limit": sum(row["finish_reason"] == "length" for row in records)}
     return point | {"score": score}, counts
 
 
@@ -123,6 +132,7 @@ def rescore_model(root, arms, depth, require_complete):
 
 def render(models):
     rows = []
+    choice_rows = {task: [] for task in CHOICE_TASKS}
     labels = LABELS | {"without-fisher": "无 Fisher", "final-fisher": "单读出 Fisher", "fisher24": "双读出 Fisher"}
     model_names = {"ouro": "Ouro-1.4B", "inkling": "Inkling 2 Mini Base"}
     for model, data in models.items():
@@ -131,6 +141,20 @@ def render(models):
             rows.append([model_names[model], labels[arm],
                          *(ARCHIVE_REPORT.percent(item[k], signed=k == "bwt")
                            for k in ("average", "bwt") for item in (strict, trimmed))])
+            for task in CHOICE_TASKS:
+                stages = [data["frozen_counts"], *(values["counts"][str(i)] for i in range(1, len(ORDER) + 1))]
+                counts = [s[task]["choices"] for s in stages]
+                coverage = [ARCHIVE_REPORT.percent(s["trimmed"] / s["count"]) for s in counts]
+                choice_rows[task].append([model_names[model], labels[arm], *coverage])
+    detail = ["## 各阶段的合法选项输出率", "",
+              "去掉首尾空白后，整段输出恰好为大写 A、B 或 C 的样本占该任务全部测试样本的百分比。"
+              "答错但符合格式的样本也计入。含解释、其他标点、额外选项或小写字母的回答不计入。"
+              "此诊断不参与 OP 或 BWT 计算。", "",
+              "第 0 列为冻结底座，第 1 至 8 列为完成对应任务后的检查点。"
+              f"任务顺序为 {' → '.join(ORDER)}。", ""]
+    for task, table in choice_rows.items():
+        detail.extend([f"### {task}", "",
+                       *_table(["底座", "方法", *map(str, range(len(ORDER) + 1))], table), ""])
     total = sum(len(arms) for _, _, arms in MODELS)
     upstream = f"https://github.com/BeyonderXX/TRACE/blob/{TRACE_EVALUATION_REVISION}"
     return "\n".join(["# TRACE 的输出空白敏感性", "",
@@ -141,7 +165,7 @@ def render(models):
                       f" · [整串匹配]({upstream}/metrics.py#L74-L86)", "",
                       f"已核验并复算 {len(rows)} / {total} 条轨迹。OP 为百分制分数，BWT 以百分点计。"
                       " [各阶段计数与来源](trace-whitespace.json)", "",
-                      *_table(["底座", "方法", "严格 OP", "去空白 OP", "严格 BWT", "去空白 BWT"], rows), ""])
+                      *_table(["底座", "方法", "严格 OP", "去空白 OP", "严格 BWT", "去空白 BWT"], rows), "", *detail])
 
 
 def main():

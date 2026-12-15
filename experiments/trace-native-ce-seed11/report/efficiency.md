@@ -150,3 +150,5 @@ Fisher 对照还提供冻结前置层复用选项。同一批输入上的多组�
 Inkling CRG 的秩 32 Ours 用三个引擎完成十个阶段的评测，合计 45.30 分钟。GPU 0 评测第 1–4、5–7 阶段，分别用时 20.95 和 14.88 分钟。GPU 1 评测第 8–10 阶段，用时 9.47 分钟。全部 40,000 条生成均已核对样本 ID、文件摘要与逐题分数。 [阶段 1–4 回执](efficiency/inkling-crg-ours-rank32-grouped-1-4.json) · [阶段 5–7 回执](efficiency/inkling-crg-ours-rank32-grouped-5-7.json) · [阶段 8–10 回执](efficiency/inkling-crg-ours-rank32-grouped-8-10.json) · [完整矩阵](inkling-crg/ours-rank32.md)
 
 Ouro TRACE 的 HiDe-Prompt 第 1、2 阶段各自启动一次 vLLM。第 3–6 和 7–8 阶段在 GPU 0 上各共用一个引擎，分别耗时 22.58 和 12.09 分钟。全部 62,352 条生成完成了样本顺序与逐项计分核验。每阶段的任务路由命中率按当时已学过的任务单独计算。 [阶段 3–6 回执](efficiency/ouro-trace-hide-prompt-grouped-3-6.json) · [阶段 7–8 回执](efficiency/ouro-trace-hide-prompt-grouped-7-8.json) · [完整矩阵和提示选择](ouro-trace/hide-prompt.md)
+
+Ouro TRACE 的 CODA-Prompt 在 GPU 0 分两组完成八阶段 vLLM 评测。第 1–4 阶段用时 21.89 分钟，第 5–8 阶段用时 24.50 分钟，合计 46.39 分钟。全部 62,352 条生成通过核验。 [阶段 1–4 回执](efficiency/ouro-trace-coda-prompt-grouped-1-4.json) · [阶段 5–8 回执](efficiency/ouro-trace-coda-prompt-grouped-5-8.json) · [完整矩阵](ouro-trace/coda-prompt.md) · [选项格式与计分复算](trace-whitespace.md#各阶段的合法选项输出率)
