@@ -149,6 +149,10 @@ CUDA_VISIBLE_DEVICES="" "$inkling_python" -m experiments.trace-native-ce-seed11.
 
 按约 0.1 秒间隔记录 NVML，共 5,438 次。整卡空闲量从 34,540 MiB 降至最低 3,559 MiB，进程最高占用 30,976 MiB。诊断日志与原始序列保存在数据盘 `trace-native-ce-seed11/performance/inkling-crg-capacity-01.{log,csv}`。此结果仅覆盖这三条 CRG 训练路径，不能外推到连续提示、TRACE 或 vLLM。正式任务另起新进程，采用原配置、全部 3,000 步和原始的单卡重放回执。
 
+### 正式训练核对
+
+随后在 GPU 1 完成了 Inkling CRG 顺序 LoRA 的 3,000 步。十个阶段的监督位置数和填充后位置数逐项符合训练清单，优化器循环共 163.62 分钟。正式训练的 PyTorch 分配峰值为 29,900.3 MiB，与 LoRA 短测一致。12 月 16 日 01:23:02 至 04:07:50 的 9,876 次采样中，进程最高占用 30,834 MiB，整卡空闲量最低为 3,701 MiB，平均内核活跃率为 81.43%。03:24:16 起，原先约 5,900 MiB 的额外占用消失，后续空闲量最低为 9,598 MiB。[分阶段峰值和采样摘要](report/efficiency/inkling-crg-lora-memory.json)
+
 ## CRG 连续提示的批次与显存
 
 在训练输入前加上 32 个提示位置后，HiDe-Prompt 和 CODA-Prompt 每次更新仍使用 16 个样本，但每个微批的 2,080 个位置包含提示。用相同的样本顺序重放三个 epoch，逐任务核对原始提示训练拆批函数。两种方法的训练标签总数与低秩基线一致，前向和反向的微批总数增加约 26%。[逐任务形状](report/efficiency/inkling-crg-prompt-batches.json) · [低秩基线](report/efficiency/inkling-crg-batches.json)
