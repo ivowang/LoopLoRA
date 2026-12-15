@@ -90,7 +90,9 @@ InfLoRA 在阶段开始时采集当前任务标定样本在各原生轮次的非
 
 每学完一项任务，用该阶段的检查点评测全部任务，包括序列中尚未训练的任务。矩阵的第 $k$ 行对应训练完第 $k$ 项任务的检查点，第 $i$ 列对应第 $i$ 项任务的固定测试集。阶段 0 是同一底座、同一任务流各方法共享的冻结参照。
 
-TRACE 每项任务沿用其相应指标并缩放至 0–100，等权平均得到总体分数 OP。CRG 用固定的格式与答案校验器判定单个生成，在任务内求 pass@1，再对任务取宏平均。令 $P_{k,i}$ 为阶段 $k$ 在底座原生最终读出下对任务 $i$ 的分数，$K$ 为任务流长度。最终分数 $A$、即时分数 $I$、净习得 $G$ 及前后向迁移定义为
+TRACE 每项任务沿用其相应指标并缩放至 0–100，等权平均得到总体分数 OP。主结果在 C-STANCE、FOMC、NumGLUE-cm 和 NumGLUE-ds 上采用 TRACE 发布的严格字符串匹配。对这四项任务另报告去首尾空白后的敏感性分析。CRG 用固定的格式与答案校验器判定单个生成，在任务内求 pass@1，再对任务取宏平均。 [TRACE 空白敏感性分析](experiments/trace-native-ce-seed11/report/trace-whitespace.md)
+
+令 $P_{k,i}$ 为阶段 $k$ 在底座原生最终读出下对任务 $i$ 的分数，$K$ 为任务流长度。最终分数 $A$、即时分数 $I$、净习得 $G$ 及前后向迁移定义为
 
 $$
 \begin{aligned}
@@ -110,14 +112,17 @@ CRG 的两档 Ours 和六条基线已完成四轮 Ouro 比较。TRACE 采用相�
 
 #### TRACE 官方顺序 1
 
-下表为末轮监督重跑中已核验的两条名义秩 8 轨迹。
+下表为末轮监督重跑中已核验的两档 Ours 与 InfLoRA。
 
 | 方法 | 最终 OP | 即时 | 净习得 | BWT | FWT |
 | --- | ---: | ---: | ---: | ---: | ---: |
 | InfLoRA | 56.03 | 56.06 | +40.28 | -0.03 | +6.76 |
 | Ours，秩 8 | 56.73 | 56.48 | +34.46 | +0.29 | +13.88 |
+| Ours，秩 32 | 57.91 | 58.30 | +36.20 | -0.45 | +13.98 |
 
 在这一顺序与种子上，秩 8 Ours 的最终 OP 高 0.70 个百分点。即时分差和后续阶段的任务保持分别贡献 0.42 和 0.28 个百分点。 [Ours 完整矩阵](experiments/trace-native-ce-seed11/report/ouro-trace/ours-rank8.md) · [InfLoRA 完整矩阵](experiments/trace-native-ce-seed11/report/ouro-trace/inflora.md)
+
+秩 32 Ours 比秩 8 的最终 OP 高 1.18 个百分点，即时分数高 1.82 个百分点，BWT 低 0.73 个百分点。 [秩 32 Ours 完整矩阵](experiments/trace-native-ce-seed11/report/ouro-trace/ours-rank32.md)
 
 #### CRG Algorithmic
 
@@ -164,6 +169,8 @@ Inkling 2 Mini Base 在第 6 至 17 层之间执行原生三轮循环，层号�
 16 条轨迹均从同一冻结 Inkling 快照独立开始，使用第 4.1 节的样本划分、种子 11、有效训练批量 16 和逐任务生成上限。监督 token 由各底座的原生 tokenizer 编码，并在同一底座的各方法之间对齐。Inkling 训练采用官方专家权重的 BF16 反量化值，评测加载发布时的 NVFP4 与 MXFP8 打包权重。所有配置使用同一请求批量规则。 [Inkling 配方与复现](experiments/inkling-mini-trace-crg-seed11/README.md)
 
 CRG 的末轮监督配方已通过真权重预检。TRACE 使用同样的末轮任务监督，从冻结 Inkling 重新训练八条轨迹。16 张阶段矩阵以两套任务流的全量正式评测为准。 [统一监督的复现设置](experiments/trace-native-ce-seed11/README.md) · [CRG 真权重预检](experiments/inkling-mini-trace-crg-seed11/report/preflight-receipt.json)
+
+Inkling TRACE 的顺序 LoRA 已完成原生末轮监督的全量训练与评测。严格匹配下最终 OP 为 22.89，BWT 为 -48.50 个百分点。学完最后一个任务 20Minuten 后，四个整串匹配任务中有 2,850 / 2,902 条生成以换行结尾，前一阶段为 0 条。去除这四项任务预测与参考的首尾空白后，最终 OP 为 53.90，BWT 为 -13.06 个百分点。严格分数的下降包含显著的输出格式变化。 [完整阶段矩阵和逐任务计数](experiments/trace-native-ce-seed11/report/inkling-trace/lora.md)
 
 Inkling CRG 的秩 8 Ours 已完成全量训练与评测，最终 pass@1 为 47.85%，BWT 为 -0.36 个百分点。 [完整阶段矩阵](experiments/trace-native-ce-seed11/report/inkling-crg/ours-rank8.md)
 

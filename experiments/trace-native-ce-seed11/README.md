@@ -10,7 +10,7 @@ TRACE 和 CRG 都在原生第 $D$ 轮计算任务监督 $\mathrm{CE}_D$。Ouro �
 
 所有 TRACE 轨迹都从冻结底座重新训练。使用官方顺序 1、种子 11、每任务至多 1,000 条训练样本、5 个 epoch、有效批量 16，每阶段评测全部 7,794 条测试。Inkling CRG 沿用已锁定的末轮配方。Ouro CRG 已核验的主结果和秩 8 消融也采用此监督。 [Ouro CRG 主表](../trace-crg-shared-fisher-seed11/report/main-summary.md#crg-algorithmic) · [Ouro CRG 消融](../trace-crg-shared-fisher-seed11/report/ablation-summary.md#crg-algorithmic)
 
-历史 TRACE 的辅助读出监督训练、阶段矩阵及其配置保存在原归档。 [历史研究线](../../docs/archive.md)
+Ouro 的旧版 TRACE 配置对六条基线和两档 Ours 均使用 $\mathrm{CE}_4 + 0.2\,\mathrm{CE}_2$。原训练日志均记录了非零的第 2 轮辅助损失。本轮用 $\mathrm{CE}_4$ 从冻结底座重跑全部八条主轨迹及三条消融。旧版训练和阶段矩阵保存在原归档。 [历史研究线](../../docs/archive.md)
 
 ## Ouro TRACE
 
@@ -66,3 +66,5 @@ Ouro 的 11 条配置和 Inkling 的 8 条配置均完成了末轮监督的两�
 ## 论文主表
 
 四套比较完成后，`python -m experiments.trace-native-ce-seed11.comparison` 校验各轨迹的末轮监督、阶段覆盖和跨底座的测试样本 ID，并生成四列终点分数和 BWT。精确指标及每份报告的摘要写入 `report/comparison.json`，逐任务矩阵保存在各实验报告中。
+
+TRACE 主表采用发布的严格匹配规则。使用 `python -m experiments.trace-native-ce-seed11.trace_whitespace --require-complete` 在 CPU 上复算去首尾空白的敏感性分析。脚本读取已核验的报告和逐条生成，逐阶段检查文件摘要、样本 ID 和严格分数。复算结果写入 `report/trace-whitespace.md` 和 `report/trace-whitespace.json`。 [当前敏感性结果](report/trace-whitespace.md)
