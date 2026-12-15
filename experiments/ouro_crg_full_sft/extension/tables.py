@@ -1,0 +1,155 @@
+"""Readable study tables generated from paired measurements, in benchmark order."""
+
+from statistics import mean
+
+from ..analysis import SEEDS
+from ..tables import fmt, grid, pm
+from .compare import PAIRS
+from .trace_data import DEPTHS
+
+HEADERS = [f"d={d}" for d in DEPTHS]
+
+
+def signed(value):
+    return fmt(value, signed=True)
+
+
+def forgetting(report):
+    rows = []
+    for r in report["runs"]:
+        stats = [r["depths"][d]["metrics"]["forgetting"] for d in DEPTHS]
+        rows.append([r["seed"], *map(fmt, stats), signed(r["contrasts"]["4-1"]["metrics"]["forgetting"]),
+                     "是" if r["strictly_increasing"] else "否"])
+    rows.append(["均值 ± SD", *(pm(report["depths"][d]["metrics"]["forgetting"]) for d in DEPTHS),
+                 pm(report["contrasts"]["4-1"]["metrics"]["forgetting"]), f'{report["increasing"]}/3'])
+    return grid(["洗牌种子", *HEADERS, "F(4) − F(1)", "严格递增"], rows)
+
+
+def contrasts(report):
+    rows = []
+    for lo, hi in PAIRS:
+        diff = report["contrasts"][f"{hi}-{lo}"]
+        point = diff["metrics"]["forgetting"]
+        directions = "/".join(str(diff["direction"][k]) for k in ("positive", "tied", "negative"))
+        rows.append([f"{hi} − {lo}", *map(signed, point["values"]), pm(point), directions])
+    return grid(["较深 − 较浅", *SEEDS, "均值 ± SD", "正 / 零 / 负"], rows)
+
+
+def metric_rows(report, pairs):
+    return [[title, *(pm(report["depths"][d]["metrics"][key]) for d in DEPTHS),
+             pm(report["contrasts"]["4-1"]["metrics"][key])] for title, key in pairs]
+
+
+def coverage(result):
+    trace = result["suite"] == "trace"
+    tasks = ("C-STANCE、FOMC、ScienceQA 与两项 NumGLUE" if trace else "九个旧任务")
+    sections = ["## 共同答对的题最终有多少转错",
+                f"限定在{tasks}。按洗牌种子分别取四个深度刚学完时均回答正确的题。"
+                "第二组还要求四个深度在学习对应任务之前均答错。百分比按入选题数加权，"
+                "右列为配对百分点差。每个子集受选择条件影响，不能直接外推到全部测试题。"]
+    body = []
+    for subset, name in (("common", "共同正确"), ("common_new", "共同新答对")):
+        for s in SEEDS:
+            group = result["diagnostics"][s][subset]
+            rates = [group["scores"][d]["micro"] for d in DEPTHS]
+            endpoint = rates[-1]-rates[0] if group["count"] else None
+            body.append([name, s, group["count"], group["nonempty"], *map(fmt, rates), signed(endpoint)])
+    return sections + [grid(["子集", "种子", "题数", "非空任务", *HEADERS, "4 − 1"], body)]
+
+
+def crg_detail(result):
+    diag = result["diagnostics"]
+    rows = []
+    for d in DEPTHS:
+        transitions = [t for seed in SEEDS for t in diag[seed]["transitions"][d].values()]
+        counts = [sum(t[key] for t in transitions) for key in ("lost", "gained", "invalid", "valid_wrong")]
+        rows.append([d, *counts, counts[0]-counts[1]])
+    eos = []
+    for d in DEPTHS:
+        values = [diag[seed]["rotate"][d] for seed in SEEDS]
+        eos.append([d, *(fmt(mean(x[k]["forced"]["greedy_eos"] for x in values)) for k in (8, 9, 10)),
+                    *(fmt(mean(x[k]["correct"]/4 for x in values)) for k in (8, 9, 10))])
+    return ["## 回答变化与矩阵首行诊断",
+            "三个种子每个深度合计 10,800 个旧题题次。净转格式无效和净转有效但错均扣除相应反向恢复，"
+            "两者之和等于转错数减去转对数。格式无效时内容也可能有误。",
+            grid(["d", "转错", "转对", "净转格式无效", "净转有效但错", "净损失"], rows),
+            "在全部 400 道 rotate_matrix 题上输入正确首行，统计下一 token 的首选为 EOS 的百分比。"
+            "最后三列为正常贪心生成的正确率。表中数字均为三个种子的均值。"
+            "这是沿用上次矩阵分析的探索性诊断，正式成绩始终采用原始生成。",
+            grid(["d", "EOS · 8", "EOS · 9", "EOS · 10", "正确 · 8", "正确 · 9", "正确 · 10"], eos)]
+
+
+def trace_detail(result):
+    strict, trimmed = result["primary"], result["trimmed"]
+    rows = []
+    for t in ("C-STANCE", "FOMC", "NumGLUE-cm", "NumGLUE-ds"):
+        for d in (1, 4):
+            before, after = [r["depths"][d]["tasks"][t] for r in (strict, trimmed)]
+            rows.append([t, d, *(fmt(z[k]["mean"]) for k in ("immediate", "final", "forgetting")
+                                  for z in (before, after))])
+    return ["## 整串匹配对首尾空白的敏感性",
+            "仅对四项整串匹配任务，在比较前对预测和参考两端调用 strip()，再次计算完整八任务指标。"
+            "其余任务评分完全不变。下表是此规则下的 F，主结果仍为上方的严格判分。",
+            forgetting(trimmed),
+            "下表对比 d=1、4 的三种子均值。即时和最终分别按原始与去空白规则评分。",
+            grid(["任务", "d", "即时", "去空白", "最终", "去空白", "F", "去空白 F"], rows)]
+
+
+def narrative(result):
+    report = result["primary"]
+    suite = result["suite"]
+    order, counts = report["order"], result["counts"]
+    scale = "十项等权 pass@1" if suite == "crg" else "八项异质任务指标的等权平均"
+    endpoint = report["contrasts"]["4-1"]
+    diff = endpoint["metrics"]
+    rows = []
+    for t in order[:-1]:
+        task = [report["depths"][d]["tasks"][t]["forgetting"]["mean"] for d in DEPTHS]
+        rows.append([t, *map(fmt, task), signed(endpoint["per_task"][t]["mean"]),
+                     signed(endpoint["leave_one_out"][t]["mean"])])
+    raw = ("[单轮逐题记录](seed11/records.zip) · [原三深度](../../../report/summary.md)"
+           if suite == "crg" else "[首个种子逐题记录](seed11/)")
+    lines = [
+        f"# Ouro-1.4B 全参数持续微调 · {suite.upper()}",
+        f"固定训练深度等于推理深度，学习率 {result['lr']:g}。三个配对洗牌种子，"
+        f"{counts['trajectories']} 条训练轨迹，{counts['evaluations']} 次全套评测，"
+        f"{counts['generations']:,} 条逐题生成。任务分数按 0 到 100 报告。总体表现采用{scale}。",
+        "[实验与复现说明](../../README.md) · [全矩阵](matrix.csv) · [训练预算](training.csv) · "
+        "[逐种子指标](metrics.csv) · [逐任务](tasks.csv) · [阶段轨迹](trajectory.csv) · "
+        "[配对差](contrasts.csv) · [逐项剔除](leave_one_out.csv) · [完整统计](summary.json) · "+raw,
+        "## 主要结果",
+        f"F = −BWT，为前 {len(order)-1} 项各自刚学完到最终的得分下降均值，单位为百分点。"
+        "正值表示遗忘，负值表示后续学习带来净改善。严格递增要求三个相邻差均大于零。",
+        forgetting(report),
+        f"四轮比一轮的平均遗忘差为 **{pm(diff['forgetting'])} 个百分点**。"
+        f"同一批旧任务刚学完时相差 {signed(diff['old_immediate']['mean'])} 点，"
+        f"最终相差 {signed(diff['old_final']['mean'])} 点，前者减后者即遗忘差。"
+        "所有差值先在种子内计算，再报告三个种子的均值和样本标准差。显示数值四舍五入。",
+        contrasts(report),
+        "## 新任务习得与旧任务保持",
+        "前五行采用全部任务，前向迁移从第二项开始。净习得为即时减去学习前的得分，"
+        "前向迁移为学习前减冻结参照。相对遗忘为旧任务平均下降除以旧任务即时均分。"
+        "所有 4 − 1 列均为同一指标的配对差。",
+        grid(["指标", *HEADERS, "4 − 1"], metric_rows(report, (
+            ("冻结", "frozen_average"), ("即时 I", "immediate"), ("最终 A", "average"),
+            ("净习得 G", "acquisition"), ("最终减冻结", "gain_from_frozen"),
+            ("前向迁移", "forward_transfer"), ("旧任务即时", "old_immediate"), ("旧任务最终", "old_final"),
+            ("相对遗忘 %", "relative"), ("参考 ΔNLL", "delta_nll")))),
+        "ΔNLL 按每个旧任务最终减即时计算，再等权平均。正值表示参考答案在真实前缀下更难预测。",
+        "## 逐项遗忘和敏感性",
+        "每格为三种子的平均遗忘量。末列是只在统计时去掉对应任务后重新计算的 F(4) − F(1)。"
+        "训练仍包含全部任务。",
+        grid(["旧任务", *HEADERS, "4 − 1", "去掉后 4 − 1"], rows),
+        "## 逐阶段遗忘",
+        "阶段 k 只纳入前 k−1 项已学任务，各自以刚学完的得分为参照。随阶段变化，旧任务集合也在变化。",
+        grid(["阶段", "本阶段任务", *HEADERS],
+             [[k, order[k-1], *(fmt(report["depths"][d]["trajectory"][k]["forgetting"]["mean"])
+                                 for d in DEPTHS)] for k in range(2, len(order)+1)]),
+        *coverage(result),
+        *(crg_detail(result) if suite == "crg" else trace_detail(result)),
+        "## 解释范围",
+        "三个种子改变训练洗牌，沿用相同底座、任务顺序和测试集。SD 描述洗牌差异，不能当作置信区间。"
+        "深度同时影响学习、解码和计算量。d=1 仍使用循环预训练的 Ouro，结果不能分离预训练、"
+        "共享权重和额外计算各自的因果影响。",
+    ]
+    return "\n\n".join(lines)+"\n"

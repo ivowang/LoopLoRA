@@ -83,6 +83,7 @@ def analyze_depth(cells, order, d, field="score"):
     for key, value in metrics.items():
         check(value, 100*reference[key], "Mismatch with looplora.metrics for "+key)
     metrics.update(old_immediate=end["immediate"], old_final=end["retained"],
+                   gain_from_frozen=metrics["average"]-metrics["frozen_average"],
                    relative=100*forget/end["immediate"] if end["immediate"] else None,
                    delta_nll=end["delta_nll"])
     check(metrics["old_immediate"]-metrics["old_final"], forget, "Old-task decomposition failed")

@@ -40,15 +40,16 @@ def check_peak(folder, expected):
 
 
 @cache
-def controls(data=None):
+def controls(data=None, preflight=PILOT):
     reference()
-    index = PILOT/"sha256.json"
-    actual = {str(p.relative_to(PILOT)): sha(p) for p in PILOT.rglob("*")
-              if p.is_file() and p != index and not p.name.startswith(".")}
-    require(read(index) == actual, "Changed TRACE preflight archive")
-    choice = read(PILOT/"selection.json")
-    require(choice == selection(PILOT, data), "Archived TRACE pilot disagrees with its selection")
-    check_peak(PILOT, choice["identity"])
+    if preflight == PILOT:
+        index = PILOT/"sha256.json"
+        actual = {str(p.relative_to(PILOT)): sha(p) for p in PILOT.rglob("*")
+                  if p.is_file() and p != index and not p.name.startswith(".")}
+        require(read(index) == actual, "Changed TRACE preflight archive")
+    choice = read(preflight/"selection.json")
+    require(choice == selection(preflight, data), "TRACE pilot disagrees with its selection")
+    check_peak(preflight, choice["identity"])
     return choice
 
 
@@ -112,9 +113,9 @@ def test_data(data):
     return {task: rows(data, task, "test") if data is not None else None for task in ORDER}
 
 
-def verify_run(root, seed, d, data=None):
-    choice = controls(data)
-    require(sha(root/"selection.json") == sha(PILOT/"selection.json"), "Different TRACE selection")
+def verify_run(root, seed, d, data=None, *, preflight=PILOT):
+    choice = controls(data, preflight)
+    require(sha(root/"selection.json") == sha(preflight/"selection.json"), "Different TRACE selection")
     inputs = read(root/"trace-inputs.json")["tasks"]
     training, hashes = checked_prefix(root, seed, d, complete=True)
     require(sum(r["updates"] for r in training) == FORMAL_UPDATES
@@ -198,17 +199,21 @@ def publish(root, seed, d, dest=OUTPUT):
 
 if __name__ == "__main__":
     cli = argparse.ArgumentParser(description=__doc__)
-    cli.add_argument("action", choices=("publish", "verify"))
+    cli.add_argument("action", choices=("publish", "verify", "local"),
+                     help="local audits a fresh run and its own preflight without modifying the publication")
     cli.add_argument("--data", type=Path, help="Parent of trace/ for raw reference rescoring")
     cli.add_argument("--seeds", type=int, choices=SEEDS, nargs="+", default=SEEDS)
     cli.add_argument("--depths", type=int, choices=DEPTHS, nargs="+", default=DEPTHS)
     cli.add_argument("--dest", type=Path, default=OUTPUT)
     args = cli.parse_args()
-    if args.action == "publish" and args.data is None:
-        cli.error("--data must contain the complete run and trace/ inputs to publish")
+    if args.action in ("publish", "local") and args.data is None:
+        cli.error("--data must contain the complete run and trace/ inputs")
     for seed in args.seeds:
         for d in args.depths:
             if args.action == "publish":
                 publish(args.data, seed, d, args.dest)
+            elif args.action == "local":
+                verify_run(args.data, seed, d, args.data, preflight=args.data)
+                log("verified_local_trace", seed=seed, depth=d, answers=TEST_N*len(STAGES))
             else:
                 replay(seed, d, args.data, args.dest)
