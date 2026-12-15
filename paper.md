@@ -175,7 +175,14 @@ CRG 的末轮监督配方已通过真权重预检。TRACE 使用同样的末轮�
 
 Inkling TRACE 的顺序 LoRA 已完成原生末轮监督的全量训练与评测。严格匹配下最终 OP 为 22.89，BWT 为 -48.50 个百分点。学完最后一个任务 20Minuten 后，四个整串匹配任务中有 2,850 / 2,902 条生成以换行结尾，前一阶段为 0 条。去除这四项任务预测与参考的首尾空白后，最终 OP 为 53.90，BWT 为 -13.06 个百分点。严格分数的下降包含显著的输出格式变化。 [完整阶段矩阵和逐任务计数](experiments/trace-native-ce-seed11/report/inkling-trace/lora.md)
 
-Inkling CRG 的秩 8 Ours 已完成全量训练与评测，最终 pass@1 为 47.85%，BWT 为 -0.36 个百分点。 [完整阶段矩阵](experiments/trace-native-ce-seed11/report/inkling-crg/ours-rank8.md)
+Inkling CRG 上，秩 8 Ours 和 InfLoRA 已完成同一任务流的全量评测。二者均训练 3,000 步，监督 859,530 个目标 token。
+
+| 方法 | 最终 pass@1 | 即时 | 净习得 | BWT | FWT |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| InfLoRA | 47.925 | 48.050 | +39.275 | -0.139 | +9.750 |
+| Ours，秩 8 | 47.850 | 48.175 | +38.175 | -0.361 | +11.111 |
+
+秩 8 Ours 的即时分数高 0.125 个百分点，最终分数低 0.075 个百分点，对应 4,000 道题中少答对 3 道。Ours 在 `ab` 上高 12.25 个百分点，InfLoRA 在 `binary_alternation`、`binary_matrix` 和 `jugs` 上分别高 5.75、3.00 和 3.00 个百分点。 [Ours 完整矩阵](experiments/trace-native-ce-seed11/report/inkling-crg/ours-rank8.md) · [InfLoRA 完整矩阵](experiments/trace-native-ce-seed11/report/inkling-crg/inflora.md)
 
 ## 5. 讨论与局限
 

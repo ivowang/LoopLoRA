@@ -1,0 +1,226 @@
+{
+  "calibration_examples": 0,
+  "checkpoint_sha256": "a9ddbf28764d1855feb9c7dbc7f87f0e6532c5b023d716e1a1a4c4888664f2fe",
+  "config_sha256": "44bbe85ec799580e282606cdf19ffc751871fc74438f69e1e391680881ba2525",
+  "differences_from_last_original": {
+    "3": {
+      "adapter": {
+        "differing_elements": 725547,
+        "max_abs": 0.0005998021515551955,
+        "relative_l2": 0.002769766811731704
+      },
+      "candidate": "original",
+      "gradient": {
+        "differing_elements": 785040,
+        "max_abs": 9.269546717405319e-05,
+        "relative_l2": 0.010002562821986815
+      }
+    },
+    "4": {
+      "adapter": {
+        "differing_elements": 719670,
+        "max_abs": 0.0005997004918754101,
+        "relative_l2": 0.002516729928624093
+      },
+      "candidate": "selective-checkpointing",
+      "gradient": {
+        "differing_elements": 784753,
+        "max_abs": 9.140372276306152e-05,
+        "relative_l2": 0.008482136753144963
+      }
+    },
+    "5": {
+      "adapter": {
+        "differing_elements": 722504,
+        "max_abs": 0.0005996381805744022,
+        "relative_l2": 0.0027068247275144042
+      },
+      "candidate": "selective-checkpointing",
+      "gradient": {
+        "differing_elements": 784916,
+        "max_abs": 9.588897228240967e-05,
+        "relative_l2": 0.009021457847047235
+      }
+    }
+  },
+  "exact_parity": false,
+  "expected_prelude_layer_calls_reused": 0,
+  "measurements": [
+    {
+      "adapter_sha256": "fb569ab65ac1da9eb7fa95f61cff18191656418c373bb0d3ea7e7a49847bbc82",
+      "candidate": "original",
+      "clip_fraction": 0.0,
+      "control_bytes_reused": 0,
+      "epochs": [
+        {
+          "epoch": 1,
+          "loss": 1.8289777595766128,
+          "target_tokens": 1550
+        }
+      ],
+      "gradients_sha256": "05400d3aae751d942f732099a6a56ddd685c60e24a290ab137d78c9a361f8a97",
+      "loss": 1.8289777595766128,
+      "mean_weighted_regularizer": 0.004731683526188135,
+      "padded_tokens": 32768,
+      "peak_allocated_bytes": [
+        7438233600
+      ],
+      "peak_reserved_bytes": [
+        9353297920
+      ],
+      "prelude_layer_calls_reused": 0,
+      "seconds": 11.094337854534388,
+      "tokens": 1550,
+      "trainable_parameters": 1572864,
+      "updates": 1
+    },
+    {
+      "adapter_sha256": "ee44aa79daa9509a0fbfbe727bb16812db03e915af04843f6cfd3d5575962ad7",
+      "candidate": "selective-checkpointing",
+      "clip_fraction": 0.0,
+      "control_bytes_reused": 0,
+      "epochs": [
+        {
+          "epoch": 1,
+          "loss": 1.8289777595766128,
+          "target_tokens": 1550
+        }
+      ],
+      "gradients_sha256": "6d02a3e904f24197a7317778252c64f57efbfd9e8e794e897d7b343b89d17bab",
+      "loss": 1.8289777595766128,
+      "mean_weighted_regularizer": 0.004731683526188135,
+      "padded_tokens": 32768,
+      "peak_allocated_bytes": [
+        23115656192
+      ],
+      "peak_reserved_bytes": [
+        25937575936
+      ],
+      "prelude_layer_calls_reused": 0,
+      "seconds": 9.84019023925066,
+      "tokens": 1550,
+      "trainable_parameters": 1572864,
+      "updates": 1
+    },
+    {
+      "adapter_sha256": "ef2d61130c424a4831cb44da9c86740139881a7a431fa57967e55d6cf9a315c2",
+      "candidate": "original",
+      "clip_fraction": 0.0,
+      "control_bytes_reused": 0,
+      "epochs": [
+        {
+          "epoch": 1,
+          "loss": 1.8289777595766128,
+          "target_tokens": 1550
+        }
+      ],
+      "gradients_sha256": "3e3f7cf2531a7b549760a20e1cdaf9eb5dba8bb4cdeae1129e72e979cd28ad2c",
+      "loss": 1.8289777595766128,
+      "mean_weighted_regularizer": 0.004731683526188135,
+      "padded_tokens": 32768,
+      "peak_allocated_bytes": [
+        7438233600
+      ],
+      "peak_reserved_bytes": [
+        9378463744
+      ],
+      "prelude_layer_calls_reused": 0,
+      "seconds": 10.49833207949996,
+      "tokens": 1550,
+      "trainable_parameters": 1572864,
+      "updates": 1
+    },
+    {
+      "adapter_sha256": "a78163d273a5fd57aa8606a74e927a9c2d87be8a72ff214d905d3eef47a82a87",
+      "candidate": "selective-checkpointing",
+      "clip_fraction": 0.0,
+      "control_bytes_reused": 0,
+      "epochs": [
+        {
+          "epoch": 1,
+          "loss": 1.8289777595766128,
+          "target_tokens": 1550
+        }
+      ],
+      "gradients_sha256": "87512b83f1deb0df9b09a662e3f4670da423968c961ed705a7e930949102dfe8",
+      "loss": 1.8289777595766128,
+      "mean_weighted_regularizer": 0.004731683526188135,
+      "padded_tokens": 32768,
+      "peak_allocated_bytes": [
+        23115656192
+      ],
+      "peak_reserved_bytes": [
+        25937575936
+      ],
+      "prelude_layer_calls_reused": 0,
+      "seconds": 9.623247191309929,
+      "tokens": 1550,
+      "trainable_parameters": 1572864,
+      "updates": 1
+    },
+    {
+      "adapter_sha256": "22bc17ab33a5bcb2e4f7045dddafff20c29995ce7ac86ae11088ecee0cc6f80a",
+      "candidate": "selective-checkpointing",
+      "clip_fraction": 0.0,
+      "control_bytes_reused": 0,
+      "epochs": [
+        {
+          "epoch": 1,
+          "loss": 1.8289777595766128,
+          "target_tokens": 1550
+        }
+      ],
+      "gradients_sha256": "62bcf4a846eeda01ff1bea48c5886887ed73dd7f83c7e362faadb110cd7518c1",
+      "loss": 1.8289777595766128,
+      "mean_weighted_regularizer": 0.004731683526188135,
+      "padded_tokens": 32768,
+      "peak_allocated_bytes": [
+        23115656192
+      ],
+      "peak_reserved_bytes": [
+        25937575936
+      ],
+      "prelude_layer_calls_reused": 0,
+      "seconds": 9.873522069305182,
+      "tokens": 1550,
+      "trainable_parameters": 1572864,
+      "updates": 1
+    },
+    {
+      "adapter_sha256": "b4238a2826672ebf3a83371b52ffa785c5c028d8bac31d327522cc1aa8aebdfe",
+      "candidate": "original",
+      "clip_fraction": 0.0,
+      "control_bytes_reused": 0,
+      "epochs": [
+        {
+          "epoch": 1,
+          "loss": 1.8289777595766128,
+          "target_tokens": 1550
+        }
+      ],
+      "gradients_sha256": "c3da8557ae58eafb9e4e55949c506b5dd8d1f11c1c8af3703d3f04af957e2777",
+      "loss": 1.8289777595766128,
+      "mean_weighted_regularizer": 0.004731683526188135,
+      "padded_tokens": 32768,
+      "peak_allocated_bytes": [
+        7438233600
+      ],
+      "peak_reserved_bytes": [
+        9378463744
+      ],
+      "prelude_layer_calls_reused": 0,
+      "seconds": 10.346291560679674,
+      "tokens": 1550,
+      "trainable_parameters": 1572864,
+      "updates": 1
+    }
+  ],
+  "model": "ouro",
+  "prelude_coverage_matched": true,
+  "seconds": {
+    "original": 10.422311820089817,
+    "selective-checkpointing": 9.748384630307555
+  },
+  "task": "MeetingBank",
+  "training_examples": 16
+}

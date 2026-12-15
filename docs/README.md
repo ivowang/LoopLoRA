@@ -37,7 +37,7 @@ Inkling 的顺序 LoRA 已核验完整的 8×8 矩阵。最终 OP 在严格匹�
 
 原生三轮配方已通过真权重预检，完整比较涵盖两档 Ours 和六条基线。 [论文实验设置](../paper.md#46-inkling-2-mini-base-跨底座比较) · [真权重预检](../experiments/inkling-mini-trace-crg-seed11/report/preflight-receipt.json) · [SwanLab 轨迹索引](../experiments/inkling-mini-trace-crg-seed11/swanlab-runs.json)
 
-秩 8 Ours 已完成 10×10 全量评测，最终 pass@1 为 47.85%。 [Inkling CRG 秩 8 Ours](../experiments/trace-native-ce-seed11/report/inkling-crg/ours-rank8.md)
+秩 8 Ours 与 InfLoRA 已完成 10×10 全量评测，最终 pass@1 分别为 47.850% 和 47.925%。 [Inkling CRG 秩 8 Ours](../experiments/trace-native-ce-seed11/report/inkling-crg/ours-rank8.md) · [Inkling CRG InfLoRA](../experiments/trace-native-ce-seed11/report/inkling-crg/inflora.md)
 
 ## 方法、复现与日志
 

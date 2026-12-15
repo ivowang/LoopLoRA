@@ -43,7 +43,7 @@ Inkling 每次向引擎提交至多 64 条请求，引擎允许同时调度至�
 | Inkling CRG `cryptarithm`，跨卡复用 mask 和相对位置 | 16 条训练样本的更新用时 4.35 → 4.48 秒，两条样本的 Fisher 标定用时 20.88 → 18.96 秒 | 梯度、更新后参数与 Fisher 摘要全部一致 |
 | Ouro TRACE `MeetingBank`，6 个共享解码层保留激活 | 16 条 2,048 token 样本的更新用时 10.54 → 9.85 秒，GPU 峰值分配 6.93 → 21.53 GiB | 两个设定内各自的重复运行都出现不同的梯度和参数摘要。损失、token 数和更新步数一致 |
 
-Inkling 的标定样本量为两条，速度结果只覆盖该对照。Ouro 在同一设定重复时也存在逐位差异，下一轮需量化重复波动和两个设定之间的差异。完整训练目前使用封存配方。 [Inkling 实卡回执](efficiency/inkling-train.json) · [Ouro 实卡回执](efficiency/ouro-train.json)
+Inkling 的标定样本量为两条，速度结果只覆盖该对照。Ouro 在同一张卡复测，使用最后一次原设定为参照。另一次原设定与它的梯度相对 L2 差为 1.00%，两次保留激活的对照与它分别相差 0.85%、0.90%。同批更新的中位用时为 10.42 → 9.75 秒。一次更新的对照只能衡量这组样本的数值波动和用时。完整训练目前使用封存配方。 [Inkling 实卡回执](efficiency/inkling-train.json) · [Ouro 初测](efficiency/ouro-train.json) · [Ouro 同卡复测](efficiency/ouro-train-repeat.json)
 
 ## 已完成的 vLLM 提速对照
 
@@ -53,6 +53,6 @@ Ouro TRACE 的秩 8 Ours 同样复用引擎重评第 7、8 阶段，15,588 条�
 
 在 `string_manipulation` 的 400 条测试请求上，提交批量 64 的中位时间为 12.05 秒，两次复测均逐条匹配原始生成。批量 128 的中位时间为 10.55 秒，每次有 344 条匹配原始生成，另有 56 条的生成文本或结束原因不同。正式评测的提交批量为 64。 [批量与匹配计数](efficiency/inkling-reuse.json)
 
-Inkling CRG 的 InfLoRA 第 1、2 阶段已完成正式的引擎复用，合计评测 8,000 条生成。该作业取得同一张物理卡及两个阶段各自的租约，继续写入原阶段日志、评测记录和预测路径。第 3–6 阶段随后使用一个引擎接续评测。 [阶段 1–2 的正式回执](efficiency/inkling-crg-inflora-grouped-1-2.json) · [阶段范围入口](../vllm_stage_reuse.py)
+Inkling CRG 的 InfLoRA 使用 vLLM 引擎复用完成全部十阶段，40,000 条生成均已归档并独立复算。GPU 2 上分第 1–2、3–6 和 7–10 三组，三组各启动一次，共用时 51.02 分钟。各阶段得分继续从原评测记录写入 SwanLab。 [阶段 1–2 回执](efficiency/inkling-crg-inflora-grouped-1-2.json) · [阶段 3–6 回执](efficiency/inkling-crg-inflora-grouped-3-6.json) · [阶段 7–10 回执](efficiency/inkling-crg-inflora-grouped-7-10.json) · [InfLoRA 阶段矩阵](inkling-crg/inflora.md)
 
 Fisher 对照还提供冻结前置层复用选项。同一批输入上的多组读出探针共享前置层输出，各组按原配方计算循环核、采样得分梯度和更新摘要。使用固定版本 Inkling、Accelerate 和非重入重算的小规模 CPU 对照中，两个微批的 12 次探针产生了相同的预测 logits、采样 token、梯度与 Fisher 摘要，前置层命中 60 次。该选项等待正式权重下的双卡耗时与梯度核验。 [Fisher 前置层复用对照入口](../training_efficiency.py)
