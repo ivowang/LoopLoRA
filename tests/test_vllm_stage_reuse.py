@@ -51,3 +51,14 @@ def test_stage_range_stops_at_missing_or_already_evaluated_checkpoint():
 
     assert dispatch.ready_stages({1: ready, 2: ready, 3: missing, 4: ready}, 1, 4) == [ready, ready]
     assert dispatch.ready_stages({1: ready, 2: complete, 3: ready}, 1, 4) == [ready]
+
+
+def test_inkling_trace_reuse_uses_the_native_trace_study(tmp_path):
+    config = Config(manifest=str(tmp_path / "manifest.json"), run_dir=str(tmp_path), order="order1", model="inkling")
+    trace = import_module("experiments.trace-native-ce-seed11.inkling")
+
+    study, worker_env, extra = dispatch.study_for(config, "trace")
+
+    assert study is trace
+    assert worker_env(2)["CUDA_VISIBLE_DEVICES"] == "2"
+    assert extra["LOOPLORA_INKLING_SNAPSHOT"] == str(trace.BASE.MODEL_SNAPSHOT)

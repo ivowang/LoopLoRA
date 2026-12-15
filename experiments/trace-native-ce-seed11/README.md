@@ -61,6 +61,8 @@ TRACE 默认输出为 `/data0/ziyi/looplora/trace-native-ce-seed11/inkling`。�
 
 训练和评测的独立耗时、两卡利用率采样及提速对照入口见 [工程效率记录](report/efficiency.md)。`experiments.trace-native-ce-seed11.dispatch_vllm` 使用同一套 GPU 和逐阶段租约，把同一方法已提交的相邻二至四个检查点交给一个 vLLM 引擎。入口读取正式配置和同评测配方的逐条一致性回执，写入原有阶段记录和逐条预测。 [分组入口](dispatch_vllm.py) · [Ouro TRACE 回执](report/efficiency/ouro-reuse.json) · [Inkling CRG 回执](report/efficiency/inkling-reuse.json)
 
+Inkling TRACE 的分组入口核验 TRACE 的准备记录、原生末轮训练和评测配方。先用 `vllm_stage_reuse --probe-output` 在相同配方下复算至少两个完整的阶段，再把通过的逐条一致性回执交给分组入口。 [逐条复算入口](vllm_stage_reuse.py)
+
 可用 Inkling TRACE 秩 8 Ours 第三阶段的已提交检查点复测两种 Fisher 计算路径。对照使用两张空卡，输出独立的用时、显存与一致性回执。 [对照入口](fisher_forward_efficiency.py) · [MeetingBank 样本实测](report/efficiency/inkling-fisher-forward.json)
 
 ~~~bash

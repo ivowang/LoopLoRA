@@ -35,12 +35,13 @@ def study_for(config, benchmark):
     if config.model == "ouro" and benchmark == "trace":
         study = import_module(f"{__package__}.ouro")
         return study, study.SCHEDULER.worker_env, {}
-    if config.model == "inkling" and benchmark == "crg":
-        study = import_module("experiments.inkling-mini-trace-crg-seed11.runner")
-        extra = {"LOOPLORA_INKLING_SNAPSHOT": str(study.MODEL_SNAPSHOT),
-                 "VLLM_CACHE_ROOT": str(study.DATA_ROOT / "envs" / "inkling-vllm-cache"),
-                 "TRITON_CACHE_DIR": str(study.DATA_ROOT / "envs" / "inkling-triton-cache")}
-        return study, lambda ordinal: study.worker_env(str(ordinal)), extra
+    if config.model == "inkling" and benchmark in {"trace", "crg"}:
+        base = import_module("experiments.inkling-mini-trace-crg-seed11.runner")
+        study = import_module(f"{__package__}.inkling") if benchmark == "trace" else base
+        extra = {"LOOPLORA_INKLING_SNAPSHOT": str(base.MODEL_SNAPSHOT),
+                 "VLLM_CACHE_ROOT": str(base.DATA_ROOT / "envs" / "inkling-vllm-cache"),
+                 "TRITON_CACHE_DIR": str(base.DATA_ROOT / "envs" / "inkling-triton-cache")}
+        return study, lambda ordinal: base.worker_env(str(ordinal)), extra
     raise ValueError(f"No grouped evaluator for {config.model} on {benchmark}.")
 
 
@@ -54,13 +55,22 @@ def dispatch(config_path, proof_path, output, gpus, minimum, maximum, wait_secon
     root = directory.parent.parent
     if config_path != directory / "config.json" or config.auxiliary_depth_weight != 0:
         raise ValueError("Use a sealed native-final configuration from its run directory.")
-    study, worker_env, extra = study_for(config, directory.parent.name)
+    benchmark = directory.parent.name
+    inkling_trace = config.model == "inkling" and benchmark == "trace"
+    study, worker_env, extra = study_for(config, benchmark)
+    if config.model == "inkling":
+        os.environ["LOOPLORA_INKLING_SNAPSHOT"] = extra["LOOPLORA_INKLING_SNAPSHOT"]
     preparation = study.prepared(root)
     study.check_preflight(root, preparation)
     config_digest = preparation["configs"][config_path.relative_to(root).as_posix()]
     require_digest(config_path, config_digest)
-    train_study = study.SHARED.JOBS if config.model == "ouro" else study.CRG
-    train_study.verify_training(config, preparation["source_sha256"])
+    if inkling_trace:
+        study.verify_training(root, directory.name, preparation)
+        scheduler = study.BASE.SCHEDULER
+    else:
+        train_study = study.SHARED.JOBS if config.model == "ouro" else study.CRG
+        train_study.verify_training(config, preparation["source_sha256"])
+        scheduler = study.SCHEDULER
     run = ArchivedRun(config)
     if not proof["exact_parity"] or (run.evaluator, run.protocol) != (proof["evaluator"], proof["evaluation"]):
         raise ValueError("Expected a successful archived-output comparison for the same evaluator and test protocol.")
@@ -71,7 +81,6 @@ def dispatch(config_path, proof_path, output, gpus, minimum, maximum, wait_secon
     evaluations = {int(job.log.stem.removeprefix("eval-")): job for job in study.planned_jobs(root)
                    if job.log.parent == directory and job.log.stem.removeprefix("eval-").isdigit()}
     output.parent.mkdir(parents=True, exist_ok=True)
-    scheduler = study.SCHEDULER
     deadline = monotonic() + wait_seconds
     while monotonic() < deadline:
         inventory = scheduler.gpu_inventory()
@@ -96,10 +105,15 @@ def dispatch(config_path, proof_path, output, gpus, minimum, maximum, wait_secon
                         job.missing_inputs() or job.complete() for job in jobs
                     ):
                         continue
-                    verify_source = scheduler.verify_source if config.model == "ouro" else study.verify_source
-                    verify_source(preparation)
-                    if config.model == "ouro" and preparation["study_files"] != study.study_hashes():
-                        raise ValueError("The sealed Ouro study files changed while waiting for a GPU.")
+                    if inkling_trace:
+                        if study.prepared(root) != preparation:
+                            raise ValueError("The sealed Inkling TRACE study changed while waiting for a GPU.")
+                        study.verify_training(root, directory.name, preparation)
+                    else:
+                        verify_source = scheduler.verify_source if config.model == "ouro" else study.verify_source
+                        verify_source(preparation)
+                        if config.model == "ouro" and preparation["study_files"] != study.study_hashes():
+                            raise ValueError("The sealed Ouro study files changed while waiting for a GPU.")
                     require_digest(config_path, config_digest)
                     require_digest(proof_path, proof_digest)
                     if output.exists():
