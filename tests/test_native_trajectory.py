@@ -114,15 +114,32 @@ def test_single_card_trajectory_binds_every_checkpoint_and_training_record():
             mod.verify_published_storage("trace", "lora", record | change, data["run"]["artifacts"])
 
 
-def test_inkling_runtime_attribution_requires_the_exact_two_card_inventory(monkeypatch):
-    data = _read_json(mod.REPORT / "inkling-trace/lora.json")
-    mod.verify("inkling-trace", "lora", data)
-    data["run"]["artifacts"]["files"]["trace/lora/training.json"] = "0" * 64
+@pytest.mark.parametrize("name,arm", [("trace", "lora"), ("crg", "inflora")])
+def test_inkling_runtime_attribution_requires_the_exact_two_card_inventory(monkeypatch, name, arm):
+    study = f"inkling-{name}"
+    data = _read_json(mod.REPORT / study / f"{arm}.json")
+    mod.verify(study, arm, data)
+    data["run"]["artifacts"]["files"][f"{name}/{arm}/training.json"] = "0" * 64
     with pytest.raises(ValueError):
-        mod.verify("inkling-trace", "lora", data)
+        mod.verify(study, arm, data)
     monkeypatch.setattr(mod, "two_card_inventory", lambda name: {})
     with pytest.raises(ValueError):
-        mod.verify("inkling-trace", "lora", data)
+        mod.verify(study, arm, data)
+
+
+@pytest.mark.parametrize("name", ["trace", "crg"])
+def test_two_card_inventory_cannot_be_removed_or_truncated(tmp_path, monkeypatch, name):
+    import json
+    inventory = mod.two_card_inventory(name)
+    monkeypatch.setattr(mod.compare, "BUNDLE", tmp_path)
+    path = tmp_path / f"preflight/inkling-{name}-two-card.json"
+    path.parent.mkdir()
+    with pytest.raises(FileNotFoundError):
+        mod.two_card_inventory(name)
+    inventory.pop(f"{name} ours-rank8 training")
+    path.write_text(json.dumps(inventory))
+    with pytest.raises(ValueError, match="two-card"):
+        mod.two_card_inventory(name)
 
 
 def test_native_trajectory_requires_finite_terminal_loss_at_each_saved_stage():

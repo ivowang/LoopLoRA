@@ -76,6 +76,23 @@ Inkling TRACE LoRA 的 MeetingBank、20Minuten 和 Py150 合计占优化器循�
 
 两个窗口中 GPU 3 的零活跃采样均占一半以上，GPU 0 上的 vLLM 在第一个窗口中持续活跃。训练与标定的输入长度、算子和反传次数不同，表中的百分数只用于定位等待时段。真实训练吞吐量以完成的优化步和耗时衡量。 [评测期间原始采样](efficiency/gpu-samples-20261215-ouro-inkling-under-load.csv) · [单卡训练期间原始采样](efficiency/gpu-samples-20261215-inkling-inflora-stance.csv)
 
+### 四个训练任务并行
+
+12 月 15 日 23:51，Inkling CRG 秩 32 Ours 在最后一个任务 `ab` 上做双卡标定。标定与训练完成后，原来的两张卡各自启动一个 Inkling TRACE 训练。12 月 16 日 00:01 起，四张卡各有 100 次采样，均未观察到整次采样的利用率为零。GPU 2 的第二个窗口包含冻结查询计算和提示训练。
+
+| 采样开始 | GPU | 工作 | 平均内核活跃率 | 零活跃次数 | 平均功率 |
+| --- | ---: | --- | ---: | ---: | ---: |
+| 23:51:31 | 0 | Inkling InfLoRA，MeetingBank | 93.6% | 0 | 278.4 W |
+| 23:51:31 | 1 | Ouro 无 Fisher，MeetingBank | 97.5% | 0 | 370.8 W |
+| 23:51:31 | 2 | Inkling 双卡标定，循环核 | 30.5% | 1 | 100.6 W |
+| 23:51:31 | 3 | Inkling 双卡标定，首尾解码层 | 8.0% | 58 | 69.1 W |
+| 00:01:41 | 0 | Inkling InfLoRA，MeetingBank | 90.7% | 0 | 266.9 W |
+| 00:01:41 | 1 | Ouro 无 Fisher，MeetingBank | 97.3% | 0 | 358.3 W |
+| 00:01:41 | 2 | Inkling CODA-Prompt，C-STANCE | 84.5% | 0 | 216.8 W |
+| 00:01:41 | 3 | Inkling 秩 32 Ours，C-STANCE | 71.6% | 0 | 202.4 W |
+
+Inkling TRACE 的单卡 InfLoRA 在 C-STANCE、FOMC 的优化器循环分别用时 21.49 和 20.22 分钟，各 315 次更新。双卡 LoRA 的相应计时为 23.82 和 22.04 分钟，双卡秩 8 Ours 为 23.26 和 23.01 分钟。方法之间的额外计算不同，且表内后两张卡经历了从标定到训练的切换。这里分别报告训练吞吐和采样窗口内的空闲情况，无法据此估算同一方法的加速比。 [切换前 100 次采样](efficiency/gpu-samples-20261215-inkling-inflora-meetingbank.csv) · [切换后 100 次采样](efficiency/gpu-samples-20261216-first-independent.csv)
+
 ## 引擎复用与训练对照
 
 Ouro 使用 vLLM 0.18.0 和 CUDA Graph，Inkling 使用 vLLM 0.35.0 的 eager 模式。各阶段评测均使用单卡。已完成的单阶段任务中，进程启动至引擎就绪的中位数分别为 Ouro TRACE 45 秒、Inkling TRACE 59 秒、Inkling CRG 60 秒。同一引擎连续读取两个已提交的检查点，可省去第二次启动。实际端到端节省还取决于评测的并行度。 [Ouro 后端](../../../looplora/vllm_backend.py) · [Inkling 后端](../../../looplora/inkling_vllm.py) · [vLLM 调优文档](https://docs.vllm.ai/en/stable/configuration/optimization/)

@@ -83,7 +83,9 @@ Ouro 的 11 条配置和 Inkling 的 8 条配置均完成了末轮监督的两�
 
 ## 论文主表
 
-[归档核验](comparison.py)用[冻结参考与查询缓存的摘要](preflight/evaluation-inputs.json)、评测配置、检查点和原始分数重建各阶段评测文件，逐个比对 SHA-256。这样可以发现不影响最终 OP、BWT 或 FWT 的早期单元格改动。两档主方法与消融还要检查 Fisher 的读出集合、各深度的观测次数、目标 token 数和历史罚项。单卡训练切换前已经完成的 [Inkling TRACE 双卡轨迹](preflight/inkling-trace-two-card.json)保留独立的配置及训练产物摘要。这里的文件摘要用于核对本次发表的原始记录，包含计时的文件在独立复跑后会有不同的字节摘要。
+[归档核验](comparison.py)用[冻结参考与查询缓存的摘要](preflight/evaluation-inputs.json)、评测配置、检查点和原始分数重建各阶段评测文件，逐个比对 SHA-256。这样可以发现不影响最终 OP、BWT 或 FWT 的早期单元格改动。两档主方法与消融还要检查 Fisher 的读出集合、各深度的观测次数、目标 token 数和历史罚项。
+
+Inkling 切到单卡前，双卡训练已经完成 [TRACE 的 LoRA 和秩 8 Ours](preflight/inkling-trace-two-card.json)，以及 [CRG 的 InfLoRA 和两档 Ours](preflight/inkling-crg-two-card.json)。[轨迹审计](trajectory.py)核对两份清单和每条轨迹的配置、训练记录与各阶段检查点摘要。其余 11 条轨迹还须提供[单卡权重核验回执](inkling-storage.md)。这些文件摘要用于核对本次发表的原始记录，包含计时的文件在独立复跑后会有不同的字节摘要。
 
 每套任务流共用一次冻结参考评测。Ouro 的低秩方法按任务把 token ID 提交给 vLLM，两个连续提示方法按输入长度分批提交嵌入，每批至多 128 条。两种路径的引擎均允许同时调度 128 条请求和 8,192 个 token。Inkling 在所有方法上按长度排序，每批至多提交 64 条请求。连续提示占用额外 32 个位置，同一任务保留相同文本与输出预算。主表始终对完整测试集计分。
 

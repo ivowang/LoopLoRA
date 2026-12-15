@@ -66,9 +66,11 @@ def verify_published_storage(name, method, record, artifacts):
 
 def two_card_inventory(name):
     path = compare.BUNDLE / f"preflight/inkling-{name}-two-card.json"
-    if name == "crg" and not path.is_file():
-        return None
-    return _read_json(path)
+    inventory = _read_json(path)
+    original = {"trace": ("lora", "ours-rank8"), "crg": ("inflora", "ours-rank8", "ours-rank32")}
+    if set(inventory) != {f"{name} {arm} training" for arm in original[name]}:
+        raise ValueError(f"Unexpected two-card inventory for Inkling {name}.")
+    return inventory
 
 
 def verify_losses(steps):
@@ -139,12 +141,12 @@ def verify(study, method, data):
     if depth == 3:
         inventory = two_card_inventory(name)
         artifacts = data["run"]["artifacts"]
-        native = None if inventory is None else inventory.get(f"{name} {method} training")
+        native = inventory.get(f"{name} {method} training")
         if "frozen_storage" in data:
-            if inventory is None or native is not None:
+            if native is not None:
                 raise ValueError("Single-card receipt inconsistent with the archived execution plan.")
             verify_published_storage(name, method, data["frozen_storage"], artifacts)
-        elif inventory is not None:
+        else:
             files = {p: artifacts["files"].get(f"{name}/{method}/{p}") for p in ("training.json", "config.json")}
             files.update({f"stage-{i}.pt": h["sha256"] for i, h in artifacts["checkpoints"].items()})
             if native != files:
