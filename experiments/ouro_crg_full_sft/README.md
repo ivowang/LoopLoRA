@@ -75,6 +75,12 @@ python -m experiments.ouro_crg_full_sft.report verify
 python -m experiments.ouro_crg_full_sft.matrix_analysis verify
 ```
 
+可选用 `markdown-it-py==4.3.0` 把全部结果表和两张图导出为离线 HTML。按种子展开后可以查看每个深度的完整 pass@1 热图。在本分支中运行以下命令可将源文件链接固定到当前提交。
+
+```bash
+python -m experiments.ouro_crg_full_sft.export_html /tmp/ouro-crg-depth.html --ref "$(git rev-parse HEAD)"
+```
+
 | 种子 | 逐阶段成绩 | 逐任务统计 | 逐题生成与每步训练记录 |
 | --- | --- | --- | --- |
 | 11 | [matrix.csv](report/seed11/matrix.csv) | [tasks.csv](report/seed11/tasks.csv) | [records.zip](report/seed11/records.zip) |

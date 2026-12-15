@@ -154,6 +154,27 @@ class MatrixTest(unittest.TestCase):
 
 
 class IntegrityTest(unittest.TestCase):
+    def test_html_matrices_and_figure_embedding(self):
+        import csv
+        import re
+        try:
+            from .export_html import render
+        except ModuleNotFoundError as exc:
+            if exc.name == "markdown_it":
+                self.skipTest("Optional HTML export requires markdown-it-py")
+            raise
+        doc = render(HERE/"report", "looplora/ouro-crg-full-sft-depth")
+        self.assertEqual(doc.count("data:image/png;base64,"), 2)
+        self.assertEqual(doc.count("<details "), 4)
+        cells = re.findall(r'background:rgb[^"]+">(<strong>)?([\d.]+)', doc)
+        expected = []
+        for s in SEEDS:
+            with (HERE/f"report/seed{s}/matrix.csv").open(encoding="utf-8") as stream:
+                for row in csv.DictReader(stream):
+                    diag = int(row["stage"]) == TASKS.index(row["task"])+1
+                    expected.append(("<strong>" if diag else "", f'{float(row["pass_at_1_pct"]):.2f}'))
+        self.assertEqual(cells, expected)
+
     def test_pilot_records_and_gradient_coverage(self):
         from .verify_pilot import gradient_check, verify
         with patch("experiments.ouro_crg_full_sft.verify_pilot.log") as log:
