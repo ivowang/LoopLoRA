@@ -18,17 +18,17 @@ python -S -B -m "$study.extension.results" verify
 
 ## 重建图表和交互报告
 
-核对数字后可在仓库根目录运行以下命令。图使用 Matplotlib 3.11.2，交互报告还需 markdown-it-py 4.3.0。复核数字无需安装这两个包。默认输出使用两个基准，单独导出时在两条命令中都指定同一个 `--suite`。交互页会嵌入图、完整统计表、每个阶段的任务得分和 NLL，不需要联网加载任何样式或数据。页内的仓库链接以当前提交为准。
+核对数字后可在仓库根目录运行以下命令。图使用 Matplotlib 3.11.2，交互报告还需 markdown-it-py 4.3.0。复核数字无需安装这两个包。默认一起导出 CRG 和 TRACE。交互页会嵌入图、完整统计表、每个阶段的任务得分和 NLL，不需要联网加载任何样式或数据。页内的仓库链接以当前提交为准。
 
 ```bash
 study=experiments.ouro_crg_full_sft
 figs=/path/to/output
-python -m "$study.extension.figures" --suite crg --out "$figs"
-python -m "$study.extension.export_html" "$figs/crg.html" --suite crg --figures "$figs" \
-  --ref "$(git rev-parse HEAD)"
+revision=$(git rev-parse HEAD)  # 使用独立复核包时改为 revision=$(cat VERSION)
+python -m "$study.extension.figures" --out "$figs"
+python -m "$study.extension.export_html" "$figs/Ouro-CRG-TRACE.html" --figures "$figs" --ref "$revision"
 ```
 
-绘图时输出 `figures-sha256.json`，记录基准排列顺序、各基准统计数据及四张图的 PDF、PNG 哈希。导出前会核验这些信息。若切换基准或更新数据，先在目标目录重新绘图。
+绘图时输出 `figures-sha256.json`，记录基准排列顺序、各基准统计数据及四张图的 PDF、PNG 哈希。导出前会核验这些信息。若只导出一套基准，在绘图和导出命令的末尾都加上 `--suite crg` 或都加上 `--suite trace`。切换基准或更新数据后，先在目标目录重新绘图。若直接复用本目录下已核验的双基准图，跳过绘图命令，将导出命令中的 `--figures "$figs"` 去掉即可。
 
 ## 仅重算生成结果的分数
 
