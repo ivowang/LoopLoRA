@@ -88,6 +88,18 @@ class Comparisons(unittest.TestCase):
         with self.assertRaises(ValueError):
             compare.aggregate(runs[::-1], order)
 
+    def test_stage_contributions_use_the_final_denominator(self):
+        order, cube = fixture((0, 0, 0, 10))
+        cube[4][2]["x"]["score"] = .2
+        run = compare.analyze_seed(cube, 11, order)
+        step = run["depths"][4]["trajectory"]
+        self.assertAlmostEqual(step[2]["forgetting"], 40.)
+        self.assertAlmostEqual(step[2]["contribution"], 20.)
+        self.assertAlmostEqual(step[3]["contribution"], -10.)
+        self.assertAlmostEqual(step[3]["forgetting"], 10.)
+        self.assertAlmostEqual(run["contrasts"]["4-1"]["by_stage"][2], -10.)
+        self.assertAlmostEqual(run["contrasts"]["4-1"]["by_stage"][3], 20.)
+
     def test_mismatch_and_zero(self):
         order, cube = fixture((0, 0, 0, 0))
         cube[1][1]["x"]["score"] = cube[1][2]["y"]["score"] = 0
@@ -141,6 +153,17 @@ class Comparisons(unittest.TestCase):
 
 
 class TraceControls(unittest.TestCase):
+    def test_ending_format_uses_four_exact_tasks_and_counts(self):
+        counts = {"C-STANCE": 2000, "FOMC": 496, "NumGLUE-cm": 81, "NumGLUE-ds": 325}
+        cube = {d: {k: {t: dict(count=n, score=1/n, trimmed=(k-6)/n, trailing_newline=3*d, empty=1)
+                         for t, n in counts.items()} for k in (7, 8)} for d in DEPTHS}
+        ending = results.ending_format(cube)
+        self.assertEqual(ending[2][7], dict(count=2902, correct=4, recovered=0, trailing_newline=24, empty=4))
+        self.assertEqual(ending[4][8], dict(count=2902, correct=4, recovered=4, trailing_newline=48, empty=4))
+        cube[4][8]["FOMC"]["count"] -= 1
+        with self.assertRaises(ValueError):
+            results.ending_format(cube)
+
     def test_protocol(self):
         specs, _ = reference()
         self.assertEqual(len(specs), 8)

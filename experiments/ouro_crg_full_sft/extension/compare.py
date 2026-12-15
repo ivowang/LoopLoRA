@@ -66,13 +66,21 @@ def analyze_depth(cells, order, d, field="score"):
         tasks[task] = dict(index=i, count=start["count"], frozen=frozen, before=before, immediate=immediate,
                            final=final, acquisition=immediate-before, forgetting=immediate-final,
                            nll_immediate=start["nll"], nll_final=end["nll"], delta_nll=end["nll"]-start["nll"])
-    trajectory = {}
+    trajectory, changes = {}, {}
     for k in range(2, last+1):
         old = order[:k-1]
+        # These increments telescope to F. The running old-task average uses a different denominator.
+        changes[k] = {t: score(k-1, t)-score(k, t) for t in old}
         trajectory[k] = dict(immediate=mean(tasks[t]["immediate"] for t in old),
                              retained=mean(score(k, t) for t in old),
                              forgetting=mean(tasks[t]["immediate"]-score(k, t) for t in old),
+                             contribution=math.fsum(changes[k].values())/(last-1),
                              delta_nll=mean(cells[k][t]["nll"]-tasks[t]["nll_immediate"] for t in old))
+        check(math.fsum(row["contribution"] for row in trajectory.values()),
+              (k-1)*trajectory[k]["forgetting"]/(last-1), "Wrong cumulative stage contributions")
+    for i, t in enumerate(order[:-1], 1):
+        check(math.fsum(changes[k][t] for k in range(i+1, last+1)), tasks[t]["forgetting"],
+              "Per-task step losses do not sum to final forgetting")
     end = trajectory[last]
     forget = end["forgetting"]
     metrics = {key: mean(row[key] for row in tasks.values()) for key in ("immediate", "acquisition")}
@@ -88,7 +96,7 @@ def analyze_depth(cells, order, d, field="score"):
                    delta_nll=end["delta_nll"])
     check(metrics["old_immediate"]-metrics["old_final"], forget, "Old-task decomposition failed")
     check(metrics["immediate"]-metrics["average"], forget*(last-1)/last, "I−A decomposition failed")
-    return dict(metrics=metrics, tasks=tasks, trajectory=trajectory)
+    return dict(metrics=metrics, tasks=tasks, trajectory=trajectory, changes=changes)
 
 
 def difference(left, right):
@@ -104,9 +112,12 @@ def contrast(depths, order, lo, hi):
     changes = {key: difference(a[key], b[key]) for key in a}
     per_task = {t: right["tasks"][t]["forgetting"]-left["tasks"][t]["forgetting"] for t in order[:-1]}
     omitted = {t: mean(v for name, v in per_task.items() if name != t) for t in per_task}
+    by_stage = {k: right["trajectory"][k]["contribution"]-left["trajectory"][k]["contribution"]
+                for k in range(2, len(order)+1)}
     check(mean(per_task.values()), changes["forgetting"], "Task contributions disagree with F")
+    check(math.fsum(by_stage.values()), changes["forgetting"], "Stage contributions disagree with F")
     check(changes["old_immediate"]-changes["old_final"], changes["forgetting"], "Paired F mismatch")
-    return dict(metrics=changes, per_task=per_task, leave_one_out=omitted)
+    return dict(metrics=changes, per_task=per_task, leave_one_out=omitted, by_stage=by_stage)
 
 
 def analyze_seed(cube, seed, order, field="score", diagnostic=None):
@@ -144,7 +155,7 @@ def aggregate(runs, order):
         key = f"{hi}-{lo}"
         rows = [r["contrasts"][key] for r in runs]
         pair = {group: {k: estimate(row[group][k] for row in rows) for k in rows[0][group]}
-                for group in ("metrics", "per_task", "leave_one_out")}
+                for group in ("metrics", "per_task", "leave_one_out", "by_stage")}
         values = pair["metrics"]["forgetting"]["values"]
         pair["direction"] = dict(positive=sum(x > TOL for x in values),
                                  tied=sum(abs(x) <= TOL for x in values),

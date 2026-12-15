@@ -79,7 +79,8 @@ def build(suites, figures, ref):
                          SCALES="。".join(scales[s] for s in suites)+"。",
                          DETAILS="".join(details), DATA=payload,
                          REFERENCE=url+"README.md", REF=ref[:9], DEPTH=image(figures/"depth.png"),
-                         DECOMPOSITION=image(figures/"decomposition.png"), HISTORY=image(figures/"history.png"))
+                         DECOMPOSITION=image(figures/"decomposition.png"), HISTORY=image(figures/"history.png"),
+                         CHANGES=image(figures/"changes.png"))
     for key, value in substitutions.items():
         token = f"@@{key}@@"
         require(token in renderer, f"Template needs {token}")

@@ -105,12 +105,22 @@ def trace_detail(result):
             before, after = [r["depths"][d]["tasks"][t] for r in (strict, trimmed)]
             rows.append([t, d, *(fmt(z[k]["mean"]) for k in ("immediate", "final", "forgetting")
                                   for z in (before, after))])
+    ending = []
+    for d in DEPTHS:
+        for k in (7, 8):
+            counts = [result["diagnostics"][s]["ending_format"][d][k] for s in SEEDS]
+            ending.append([d, k, *(sum(r[key] for r in counts) for key in
+                                   ("count", "trailing_newline", "empty", "correct", "recovered"))])
     return ["## 整串匹配对首尾空白的敏感性",
             "仅对四项整串匹配任务，在比较前对预测和参考两端调用 strip()，再次计算完整八任务指标。"
             "其余任务评分完全不变。下表是此规则下的 F，主结果仍为上方的严格判分。",
             forgetting(trimmed),
             "下表对比 d=1、4 的三种子均值。即时和最终分别按原始与去空白规则评分。",
-            grid(["任务", "d", "即时", "去空白即时", "最终", "去空白最终", "F", "去空白 F"], rows)]
+            grid(["任务", "d", "即时", "去空白即时", "最终", "去空白最终", "F", "去空白 F"], rows),
+            "在学习最后一个任务 20Minuten 前后，统计四项整串匹配任务的输出。按题次合并三个种子，"
+            "每个种子每阶段 2,902 条。末列仅计去掉首尾空白后新增的正确答案，可能涉及不同种类的空白。"
+            "换行结尾和空串是输出特征，不代表对应答案一定能通过去空白恢复。此处的合并计数不参与宏平均。",
+            grid(["d", "阶段", "题次", "换行结尾", "空串", "严格正确", "去空白新增正确"], ending)]
 
 
 def archives(suite):
@@ -151,7 +161,7 @@ def narrative(result):
         f"四轮比一轮的平均遗忘差为 **{pm(diff['forgetting'])} 个百分点**。"
         f"同一批旧任务刚学完时相差 {signed(diff['old_immediate']['mean'])} 点，"
         f"最终相差 {signed(diff['old_final']['mean'])} 点，前者减后者即遗忘差。"
-        "所有差值先在种子内计算，再报告三个种子的均值和样本标准差。显示数值四舍五入。",
+        "所有差值先在种子内计算，再报告三个种子的均值和样本标准差。显示数值保留两位小数。",
         contrasts(report),
         "## 新任务习得与旧任务保持",
         "前五行采用全部任务，前向迁移从第二项开始。净习得为即时减去学习前的得分，"
@@ -172,6 +182,15 @@ def narrative(result):
         grid(["阶段", "本阶段任务", *HEADERS],
              [[k, order[k-1], *(fmt(report["depths"][d]["trajectory"][k]["forgetting"]["mean"])
                                  for d in DEPTHS)] for k in range(2, len(order)+1)]),
+        "## 最终遗忘差出现在哪些训练阶段",
+        f"探索性分解。每阶段对已经学过的任务计算本阶段训练前减训练后的分数，求和后统一除以 {len(order)-1}。"
+        "每列相加即最终 F 或配对差，负值表示该步抵消部分遗忘。"
+        "这与上表的分母不同。各阶段的影响依赖此前的训练历史，不能单独解释为任务的因果效应。"
+        "见[逐种子、逐阶段、逐旧任务变化](changes.csv)。",
+        grid(["阶段", "本阶段任务", *HEADERS, "4 − 1（均值 ± SD）"],
+             [[k, order[k-1], *(signed(report["depths"][d]["trajectory"][k]["contribution"]["mean"])
+                                 for d in DEPTHS), pm(endpoint["by_stage"][k])]
+              for k in range(2, len(order)+1)]),
         *coverage(result),
         *(crg_detail(result) if suite == "crg" else trace_detail(result)),
         "## 逐题记录",

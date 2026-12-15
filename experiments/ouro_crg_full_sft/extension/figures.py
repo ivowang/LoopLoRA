@@ -1,7 +1,9 @@
 """Draw paper figures from the audited four-depth tables. No checkpoint is loaded."""
 
 import argparse
+import math
 from pathlib import Path
+from statistics import mean
 
 from ..audit import require
 from ..common import read, sha, write
@@ -10,6 +12,8 @@ from .results import REPORT, figure_manifest
 from .trace_data import DEPTHS
 
 import matplotlib.pyplot as plt
+from matplotlib.colors import LinearSegmentedColormap
+from matplotlib.patches import Rectangle
 from matplotlib.ticker import MaxNLocator
 
 COLORS = ("#086F65", "#4962AC", "#A56517", "#9C3558")
@@ -157,11 +161,70 @@ def history(data, dest):
     save(fig, dest/"history", "Evolution of old-task forgetting and teacher-forced reference loss")
 
 
+def change_grid(report):
+    """Each cell contributes to the same scalar paired gap. Both margins are checked independently."""
+    order = report["order"]
+    m = len(order)-1
+    values = {}
+    for row, task in enumerate(order[:-1]):
+        for col in range(row, m):
+            def drop(run, d):
+                return run["depths"][d]["changes"][str(col+2)][task]
+            values[row, col] = mean(drop(r, "4")-drop(r, "1") for r in report["runs"])/m
+    target = report["contrasts"]["4-1"]
+    for i in range(m):
+        values[i, m] = math.fsum(values[i, col] for col in range(i, m))
+        values[m, i] = math.fsum(values[row, i] for row in range(i+1))
+        require(abs(values[i, m]-target["per_task"][order[i]]["mean"]/m) < 1e-10 and
+                abs(values[m, i]-target["by_stage"][str(i+2)]["mean"]) < 1e-10, "Wrong task or stage total")
+    values[m, m] = math.fsum(values[i, m] for i in range(m))
+    require(abs(values[m, m]-target["metrics"]["forgetting"]["mean"]) < 1e-10, "Wrong total gap")
+    return values
+
+
+def changes(data, dest):
+    panels = [(name, report["order"], change_grid(report)) for name, report in data]
+    n = len(panels)
+    fig, axes = plt.subplots(1, n, figsize=(6.45*n, 6.5), squeeze=False)
+    fig.subplots_adjust(left=1.38/(6.45*n), right=.975, top=.82, bottom=.26, wspace=.35)
+    scale_max = max(.01, *(abs(v) for _, order, grid in panels for (i, k), v in grid.items()
+                           if max(i, k) < len(order)-1))
+    cmap = LinearSegmentedColormap.from_list("gap", [COOL, "#F2F5F6", WARM])
+    for ax, (name, order, grid) in zip(axes[0], panels, strict=True):
+        m = len(order)-1
+        tasks = [*TASK_LABELS, "AB"] if name == "CRG" else order
+        ax.text(0, 1.19, name+"   ·   F(4) − F(1) by training stage", transform=ax.transAxes,
+                weight="bold", fontsize=11, va="bottom")
+        ax.text(0, 1.093, "Rows track prior tasks. Columns track the task just learned.",
+                transform=ax.transAxes, fontsize=8.8, color=MUTE, va="bottom")
+        ax.text(0, 1.02, "More forgetting at d = 4", color=WARM, fontsize=8.3, weight="bold",
+                transform=ax.transAxes, va="bottom")
+        ax.text(1, 1.02, "Less forgetting at d = 4", color=COOL, fontsize=8.3, weight="bold",
+                transform=ax.transAxes, ha="right", va="bottom")
+        ax.set_xlim(-.5, m+.5)
+        ax.set_ylim(m+.5, -.5)
+        ax.set_yticks(range(m+1), [*tasks[:-1], "Total (pp)"], fontsize=8.4)
+        ax.set_xticks(range(m+1), [*tasks[1:], "Total (pp)"], rotation=47, ha="right",
+                      rotation_mode="anchor", fontsize=8.4)
+        ax.spines["bottom"].set_visible(False)
+        for (row, col), value in grid.items():
+            total = max(row, col) == m
+            color = INK if row == col == m else "#E3EBEF" if total else cmap(.5+.5*value/scale_max)
+            ax.add_patch(Rectangle((col-.5, row-.5), 1, 1, fc=color, ec="white", lw=1.15))
+            light = (row == col == m) or (not total and abs(value)/scale_max > .72)
+            label = f"{value:+.2f}" if abs(value) >= .005 else "0.00"
+            ax.text(col, row, label, ha="center", va="center", fontsize=7.6, color="white" if light else INK,
+                    weight="bold" if total else "normal")
+    fig.text(.5, .031, "Cells show contributions to the paired gap in percentage points. "
+             "Totals use unrounded values.", color=MUTE, ha="center", fontsize=8.2)
+    save(fig, dest/"changes", "Stage and prior-task contributions to the four-loop versus one-loop gap")
+
+
 def generate(suites, dest):
     style()
     require(suites and len(suites) == len(set(suites)), "Select each benchmark only once")
     data = reports(suites)
-    for draw in (depth_curve, response, history):
+    for draw in (depth_curve, response, history, changes):
         draw(data, dest)
     require(data == reports(suites), "Inputs changed while rendering")
     write(dest/"figures-sha256.json", figure_manifest(suites, dest))

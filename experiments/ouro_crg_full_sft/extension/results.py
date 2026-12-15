@@ -4,6 +4,8 @@ import argparse
 from pathlib import Path
 import tempfile
 
+from looplora.scoring import TRACE_EXACT_MATCH_TASKS
+
 from ..analysis import SEEDS, percent
 from ..audit import require
 from ..common import TASKS, log, sha, write
@@ -15,7 +17,7 @@ from .trace_data import DEPTHS, EXT, ORDER, TEST_N
 
 REPORT = EXT/"report"
 ORDERS = {"crg": TASKS, "trace": ORDER}
-CHARTS = ("depth", "decomposition", "history")
+CHARTS = ("depth", "decomposition", "history", "changes")
 
 
 def figure_manifest(suites, folder, *, report=REPORT):
@@ -92,6 +94,22 @@ def shared_rows(seed, diagnostic):
                            retained=size-lost, lost_pct=percent(lost, size))
 
 
+def ending_format(cube):
+    """Pool the four exact-match tasks for inspecting output changes before and after the final task."""
+    exact = [t for t in ORDER if t.casefold() in TRACE_EXACT_MATCH_TASKS]
+    result = {}
+    for d in DEPTHS:
+        result[d] = {}
+        for k in (len(ORDER)-1, len(ORDER)):
+            cells = [cube[d][k][t] for t in exact]
+            counts = {field: sum(x[field] for x in cells) for field in ("count", "trailing_newline", "empty")}
+            hits = {key: sum(round(x["count"]*x[key]) for x in cells) for key in ("score", "trimmed")}
+            require(len(exact) == 4 and counts["count"] == 2902 and
+                    0 <= hits["score"] <= hits["trimmed"] <= counts["count"], "Inconsistent format diagnostic")
+            result[d][k] = counts | dict(correct=hits["score"], recovered=hits["trimmed"]-hits["score"])
+    return result
+
+
 def append_rows(report, tables):
     for run in report["runs"]:
         start = dict(seed=run["seed"], scoring=run["field"])
@@ -102,6 +120,10 @@ def append_rows(report, tables):
                 tables["tasks"].append(common | dict(task=task) | row)
             for k, row in values["trajectory"].items():
                 tables["trajectory"].append(common | dict(stage=k, learned=report["order"][k-1]) | row)
+                for t, drop in values["changes"][k].items():
+                    tables["changes"].append(common | dict(stage=k, learned=report["order"][k-1],
+                                                          old_task=t, drop=drop,
+                                                          contribution=drop/(len(report["order"])-1)))
         for key, row in run["contrasts"].items():
             tables["contrasts"].append(start | dict(pair=key) | row["metrics"])
             for task, effect in row["per_task"].items():
@@ -114,7 +136,7 @@ def collect(suite, data=None):
     if suite == "crg":
         check_crg_pilot(data)
     tables = {n: [] for n in ("matrix", "training", "metrics", "tasks", "trajectory", "contrasts",
-                              "leave_one_out", "shared_items")}
+                              "leave_one_out", "shared_items", "changes")}
     runs, secondary, diagnostics, baselines = [], [], {}, {}
     for seed in SEEDS:
         cube, logs, diagnostic = load_seed(suite, seed, data)
@@ -125,7 +147,7 @@ def collect(suite, data=None):
         if suite == "trace":
             secondary.append(analyze_seed(cube, seed, order, "trimmed"))
             hits = {d: diagnostic[d]["hits"] for d in DEPTHS}
-            diagnostics[seed] = dict(common=common_items(hits, order),
+            diagnostics[seed] = dict(ending_format=ending_format(cube), common=common_items(hits, order),
                                      common_new=common_items(hits, order, new_only=True))
         else:
             diagnostics[seed] = diagnostic

@@ -28,7 +28,7 @@ python -m "$study.extension.export_html" "$figs/crg.html" --suite crg --figures 
   --ref "$(git rev-parse HEAD)"
 ```
 
-绘图时输出 `figures-sha256.json`，记录基准排列顺序、各基准统计数据及六份图的哈希。导出前会核验这些信息。若切换基准或更新数据，先在目标目录重新绘图。
+绘图时输出 `figures-sha256.json`，记录基准排列顺序、各基准统计数据及四张图的 PDF、PNG 哈希。导出前会核验这些信息。若切换基准或更新数据，先在目标目录重新绘图。
 
 ## 仅重算生成结果的分数
 
