@@ -42,6 +42,20 @@ def test_writing_index_regeneration_keeps_prose_and_requires_linked_tables():
         mod.index_text(original.replace("## Ouro 秩 8 消融", "## other"))
 
 
+def test_manuscript_tables_match_audited_trajectories_and_preserve_prose():
+    text = (mod.REPORT.parents[2] / "paper.md").read_text()
+    assert mod.paper_text(text) == text
+    assert "| Ours，秩 8 | 56.73 | 56.48 | +34.46 | +0.29 | +13.88 |" in text
+    assert "| InfLoRA | 47.925 | 48.050 | +39.275 | -0.139 | +9.750 |" in text
+    assert "| Ours，Fisher(2,3,4) | 56.73 | +0.29 | 48.300 | +0.056 |" in text
+    modified = text.replace("| 56.73 |", "| 99.99 |") + "\nMore prose | 56.73 |\n"
+    assert mod.paper_text(modified) == text + "\nMore prose | 56.73 |\n"
+    marker = "<!-- results inkling-crg -->"
+    for change in ("", marker + "\n" + marker, marker + "\n\nNew paragraph"):
+        with pytest.raises(ValueError):
+            mod.paper_text(text.replace(marker, change))
+
+
 def test_review_never_modifies_an_existing_curated_page(tmp_path):
     path = mod.REPORT / "ouro-trace/lora.json"
     data = _read_json(path)

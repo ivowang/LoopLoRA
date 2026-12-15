@@ -16,6 +16,7 @@ from . import comparison as compare
 
 REPORT = compare.BUNDLE / "report"
 DOCS = compare.BUNDLE.parents[1] / "docs/README.md"
+PAPER = DOCS.parent.parent / "paper.md"
 INK = compare.INKLING
 OURO = compare.OURO
 STUDIES = {"ouro-trace": ("trace", 4, OURO.OUTPUT), "inkling-trace": ("trace", 3, INK.OUTPUT),
@@ -173,7 +174,7 @@ def publish(study, method, data, output=REPORT):
         page.write_text(text, encoding="utf-8")
 
 
-def link(key, name, arm):
+def published(key, arm):
     study = key.replace("_", "-")
     if study == "ouro-crg":
         reference = INK.BASE.archive()["crg"]
@@ -188,10 +189,54 @@ def link(key, name, arm):
         if path.exists() != path.with_suffix(".md").exists():
             raise ValueError(f"Missing manuscript page or data for {study}/{arm}.")
         if not path.exists():
-            return "—"
+            return None, None
         metrics = verify(study, arm, _read_json(path))
         address = f"../experiments/{compare.BUNDLE.name}/report/{study}/{arm}.md"
-    return f"[{compare.display_score(metrics['average'], name)}]({address})"
+    return metrics, address
+
+
+def link(key, name, arm):
+    metrics, address = published(key, arm)
+    return f"[{compare.display_score(metrics['average'], name)}]({address})" if metrics else "—"
+
+
+def main_labels():
+    return {arm: LABELS[arm].replace("（", "，").replace("）", "") for arm in compare.METHODS}
+
+
+def paper_text(text):
+    """Refresh only the marked tables. Missing trajectories have no provisional scores."""
+    def replace_table(key, headings, rows):
+        nonlocal text
+        marker = f"<!-- results {key} -->"
+        before, found, after = text.partition(marker)
+        if not found or marker in after:
+            raise ValueError(f"Missing or duplicate results marker for {key}.")
+        block = re.match(r"\n\n((?:\| [^\n]* \|\n)+)(?=\n|\Z)", after)
+        if not block or block[1].splitlines()[0] != "| " + " | ".join(headings) + " |":
+            raise ValueError(f"Expected a results table directly below {marker}.")
+        lines = [headings, ["---", *(["---:"] * (len(headings) - 1))], *rows]
+        table = "".join("| " + " | ".join(row) + " |\n" for row in lines)
+        text = before + marker + "\n\n" + table + after[block.end():]
+
+    def values(column, arm, fields):
+        key, name, _, _ = column
+        metrics, _ = published(key, arm)
+        if metrics is None:
+            return ["—"] * len(fields)
+        return [compare.display_score(metrics[k], name, signed=k not in ("average", "immediate"))
+                for k in fields]
+
+    for column in compare.COLUMNS:
+        key, name, _, _ = column
+        score = "最终 OP" if name == "trace" else "最终 pass@1"
+        fields = ("average", "immediate", "acquisition", "bwt", "forward_transfer")
+        replace_table(key.replace("_", "-"), ["方法", score, "即时", "净习得", "BWT", "FWT"],
+                      [[label, *values(column, arm, fields)] for arm, label in main_labels().items()])
+    rows = [[label, *(s for column in compare.COLUMNS[:2] for s in values(column, arm, ("average", "bwt")))]
+            for arm, label in ABLATIONS.items()]
+    replace_table("ouro-ablations", ["秩 8 的标定读出", "TRACE 最终 OP", "TRACE BWT", "CRG 最终 pass@1", "CRG BWT"], rows)
+    return text
 
 
 def index_text(text):
@@ -210,8 +255,7 @@ def index_text(text):
         text = text[:offset+table.start(1)] + "".join(rows) + text[offset+table.end(1):]
         return sum(row.count("](") for row in rows)
 
-    labels = {arm: LABELS[arm].replace("（", "，").replace("）", "") for arm in compare.METHODS}
-    count = replace_rows("主结果与阶段矩阵", labels, compare.COLUMNS)
+    count = replace_rows("主结果与阶段矩阵", main_labels(), compare.COLUMNS)
     replace_rows("Ouro 秩 8 消融", ABLATIONS, compare.COLUMNS[:2])
     text, changed = re.subn("已核验 [0-9]+ / 32 张主结果矩阵", f"已核验 {count} / 32 张主结果矩阵", text)
     if changed != 1:
@@ -223,7 +267,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("study", choices=STUDIES)
     parser.add_argument("method", choices=OURO.ARMS)
-    parser.add_argument("--publish", action="store_true", help="Also update the checkout and the docs index.")
+    parser.add_argument("--publish", action="store_true", help="Publish the matrix and refresh docs and paper tables.")
     args = parser.parse_args()
     data = audit(args.study, args.method)
     name, depth, root = STUDIES[args.study]
@@ -233,7 +277,10 @@ def main():
     write_if_unset(receipt, data)
     if args.publish:
         publish(args.study, args.method, data)
-        DOCS.write_text(index_text(DOCS.read_text(encoding="utf-8")), encoding="utf-8")
+        index = index_text(DOCS.read_text(encoding="utf-8"))
+        paper = paper_text(PAPER.read_text(encoding="utf-8"))
+        DOCS.write_text(index, encoding="utf-8")
+        PAPER.write_text(paper, encoding="utf-8")
     print(render(args.study, args.method, data))
 
 

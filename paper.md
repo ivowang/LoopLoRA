@@ -112,7 +112,9 @@ CRG 的两档 Ours 和六条基线已完成四轮 Ouro 比较。TRACE 采用相�
 
 #### TRACE 官方顺序 1
 
-下表列出末轮监督重跑中已核验的六条轨迹。
+以下各表用横线标出尚未完成全量评测与计分核验的配置。可从[结果索引](docs/README.md#主结果与阶段矩阵)逐项查阅每个训练阶段在全部任务上的得分。
+
+<!-- results ouro-trace -->
 
 | 方法 | 最终 OP | 即时 | 净习得 | BWT | FWT |
 | --- | ---: | ---: | ---: | ---: | ---: |
@@ -120,6 +122,8 @@ CRG 的两档 Ours 和六条基线已完成四轮 Ouro 比较。TRACE 采用相�
 | O-LoRA | 52.23 | 56.74 | +33.91 | -5.15 | +14.81 |
 | SD-LoRA | 20.82 | 57.71 | +35.66 | -42.16 | +13.92 |
 | InfLoRA | 56.03 | 56.06 | +40.28 | -0.03 | +6.76 |
+| HiDe-Prompt | — | — | — | — | — |
+| CODA-Prompt | — | — | — | — | — |
 | Ours，秩 8 | 56.73 | 56.48 | +34.46 | +0.29 | +13.88 |
 | Ours，秩 32 | 57.91 | 58.30 | +36.20 | -0.45 | +13.98 |
 
@@ -135,16 +139,18 @@ SD-LoRA 学完 20Minuten 后，前七项任务的均分由 52.78 降至 18.14。
 
 #### CRG Algorithmic
 
+<!-- results ouro-crg -->
+
 | 方法 | 最终 pass@1 | 即时 | 净习得 | BWT | FWT |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| LoRA | 26.78 | 45.50 | +39.40 | -20.81 | +6.78 |
-| O-LoRA | 24.30 | 46.23 | +40.13 | -24.36 | +6.78 |
-| SD-LoRA | 23.55 | 39.53 | +33.25 | -17.75 | +6.97 |
-| InfLoRA | 43.60 | 43.93 | +35.98 | -0.36 | +8.83 |
-| HiDe-Prompt | 25.95 | 26.85 | +26.85 | -1.00 | +0.00 |
-| CODA-Prompt | 10.18 | 27.20 | +20.43 | -18.92 | +7.53 |
-| Ours，秩 8 | 48.30 | 48.25 | +39.43 | +0.06 | +9.81 |
-| Ours，秩 32 | 50.00 | 50.25 | +41.83 | -0.28 | +9.36 |
+| LoRA | 26.775 | 45.500 | +39.400 | -20.806 | +6.778 |
+| O-LoRA | 24.300 | 46.225 | +40.125 | -24.361 | +6.778 |
+| SD-LoRA | 23.550 | 39.525 | +33.250 | -17.750 | +6.972 |
+| InfLoRA | 43.600 | 43.925 | +35.975 | -0.361 | +8.833 |
+| HiDe-Prompt | 25.950 | 26.850 | +26.850 | -1.000 | +0.000 |
+| CODA-Prompt | 10.175 | 27.200 | +20.425 | -18.917 | +7.528 |
+| Ours，秩 8 | 48.300 | 48.250 | +39.425 | +0.056 | +9.806 |
+| Ours，秩 32 | 50.000 | 50.250 | +41.825 | -0.278 | +9.361 |
 
 CRG 上，两档 Ours 的最终 pass@1 分别高于 InfLoRA 4.70 和 6.40 个百分点。即时分数分别提高 4.33 和 6.33 个百分点。对秩 8 配置，任务级提升主要来自 ab 和 binary_alternation，增幅分别为 35.50 和 15.25 个百分点。InfLoRA 在 binary_matrix、isomorphic_strings 和 rotate_matrix 上仍领先。 [CRG 八张完整矩阵](experiments/trace-crg-shared-fisher-seed11/report/crg-matrices.md)
 
@@ -160,12 +166,14 @@ CRG 上，两档 Ours 的最终 pass@1 分别高于 InfLoRA 4.70 和 6.40 个百
 
 主方法与 Fisher 对照每批各使用六组独立探针和模型抽样。按每次观察的读出深度求和，三读出、双读出和单读出每批分别展开 18、18 和 24 轮循环计算。由双读出改为三读出，会加入第三轮并降低第二、第四轮在混合中的权重。
 
-| 秩 8 的标定读出 | CRG 最终 pass@1 | CRG BWT |
-| --- | ---: | ---: |
-| Fisher(2,3,4)，Ours | 48.30 | +0.06 |
-| 无 Fisher | 29.18 | -19.31 |
-| Fisher(4) | 44.73 | -1.28 |
-| Fisher(2,4) | 48.95 | +0.11 |
+<!-- results ouro-ablations -->
+
+| 秩 8 的标定读出 | TRACE 最终 OP | TRACE BWT | CRG 最终 pass@1 | CRG BWT |
+| --- | ---: | ---: | ---: | ---: |
+| Ours，Fisher(2,3,4) | 56.73 | +0.29 | 48.300 | +0.056 |
+| 无 Fisher | — | — | 29.175 | -19.306 |
+| Fisher(4) | — | — | 44.725 | -1.278 |
+| Fisher(2,4) | — | — | 48.950 | +0.111 |
 
 秩 8 下，三读出 Ours 相对无 Fisher 在 CRG 上的最终分差为 19.13 个百分点。按第 4.3 节的分解，后续阶段的分数变化贡献 17.43 个百分点。以 CRG 的 binary_matrix 为例，无 Fisher 从学完该任务时的 96.75% 降至最后阶段的 16.75%，Ours 从 94.00% 变为 91.25%。
 
@@ -179,14 +187,39 @@ Inkling 2 Mini Base 在第 6 至 17 层之间执行原生三轮循环，层号�
 
 CRG 和 TRACE 的末轮监督配方均通过真权重预检。TRACE 上的顺序 LoRA 和秩 8 Ours 各完成 2,220 次更新，监督 2,049,440 个目标 token。秩 8 Ours 另在独立标定集的 53,038 个目标位置上估计 Fisher。下文只报告已经完成全量评测与计分核验的轨迹。 [统一监督的复现设置](experiments/trace-native-ce-seed11/README.md) · [CRG 真权重预检](experiments/inkling-mini-trace-crg-seed11/report/preflight-receipt.json) · [TRACE 分阶段训练统计](experiments/trace-native-ce-seed11/report/efficiency.md#inkling-trace-的秩-8-ours-训练分解)
 
-Inkling TRACE 的顺序 LoRA 已完成原生末轮监督的全量训练与评测。严格匹配下最终 OP 为 22.89，BWT 为 -48.50 个百分点。学完最后一个任务 20Minuten 后，四个整串匹配任务中有 2,850 / 2,902 条生成以换行结尾，前一阶段为 0 条。去除这四项任务预测与参考的首尾空白后，最终 OP 为 53.90，BWT 为 -13.06 个百分点。严格分数的下降包含显著的输出格式变化。 [完整阶段矩阵和逐任务计数](experiments/trace-native-ce-seed11/report/inkling-trace/lora.md)
+#### Inkling 在 TRACE 官方顺序 1 上的结果
 
-Inkling CRG 上，秩 8 Ours 和 InfLoRA 已完成同一任务流的全量评测。二者均训练 3,000 步，监督 859,530 个目标 token。
+<!-- results inkling-trace -->
+
+| 方法 | 最终 OP | 即时 | 净习得 | BWT | FWT |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| LoRA | 22.89 | 65.32 | +39.19 | -48.50 | +17.92 |
+| O-LoRA | — | — | — | — | — |
+| SD-LoRA | — | — | — | — | — |
+| InfLoRA | — | — | — | — | — |
+| HiDe-Prompt | — | — | — | — | — |
+| CODA-Prompt | — | — | — | — | — |
+| Ours，秩 8 | — | — | — | — | — |
+| Ours，秩 32 | — | — | — | — | — |
+
+顺序 LoRA 在严格匹配下的最终 OP 为 22.89，BWT 为 -48.50 个百分点。学完最后一个任务 20Minuten 后，四个整串匹配任务中有 2,850 / 2,902 条生成以换行结尾，前一阶段为 0 条。去除这四项任务预测与参考的首尾空白后，最终 OP 为 53.90，BWT 为 -13.06 个百分点。严格分数的下降包含明显的输出格式变化。 [完整阶段矩阵和逐任务计数](experiments/trace-native-ce-seed11/report/inkling-trace/lora.md)
+
+#### Inkling 在 CRG Algorithmic 上的结果
+
+每种方法在十个阶段合计训练 3,000 步，监督 859,530 个目标 token。最终 pass@1 每变化 0.025 个百分点，对应 4,000 道题中答对题数相差一道。
+
+<!-- results inkling-crg -->
 
 | 方法 | 最终 pass@1 | 即时 | 净习得 | BWT | FWT |
 | --- | ---: | ---: | ---: | ---: | ---: |
+| LoRA | — | — | — | — | — |
+| O-LoRA | — | — | — | — | — |
+| SD-LoRA | — | — | — | — | — |
 | InfLoRA | 47.925 | 48.050 | +39.275 | -0.139 | +9.750 |
+| HiDe-Prompt | — | — | — | — | — |
+| CODA-Prompt | — | — | — | — | — |
 | Ours，秩 8 | 47.850 | 48.175 | +38.175 | -0.361 | +11.111 |
+| Ours，秩 32 | — | — | — | — | — |
 
 秩 8 Ours 的即时分数高 0.125 个百分点，最终分数低 0.075 个百分点，对应 4,000 道题中少答对 3 道。Ours 在 `ab` 上高 12.25 个百分点，InfLoRA 在 `binary_alternation`、`binary_matrix` 和 `jugs` 上分别高 5.75、3.00 和 3.00 个百分点。 [Ours 完整矩阵](experiments/trace-native-ce-seed11/report/inkling-crg/ours-rank8.md) · [InfLoRA 完整矩阵](experiments/trace-native-ce-seed11/report/inkling-crg/inflora.md)
 

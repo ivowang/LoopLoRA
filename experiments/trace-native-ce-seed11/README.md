@@ -89,7 +89,7 @@ Ouro 的 11 条配置和 Inkling 的 8 条配置均完成了末轮监督的两�
 CUDA_VISIBLE_DEVICES="" "$inkling_python" -m experiments.trace-native-ce-seed11.trajectory inkling-crg inflora
 ~~~
 
-[逐轨迹核验](trajectory.py)检查全部阶段与任务的文件、样本标识、预测摘要、评分、监督预算和训练来源。结果写入该研究输出目录的 `verified-trajectories/`。加上 `--publish` 可在仓库中生成新矩阵及各任务学习前、即时和最终分数，并更新写作索引。已有数据必须与复核结果一致，手写的分析段落会保留。
+[逐轨迹核验](trajectory.py)检查全部阶段与任务的文件、样本标识、预测摘要、评分、监督预算和训练来源。结果写入该研究输出目录的 `verified-trajectories/`。加上 `--publish` 可在仓库中生成新矩阵及各任务学习前、即时和最终分数，同时刷新[写作索引](../../docs/README.md)和 [paper.md](../../paper.md) 中五处 `<!-- results … -->` 后的表格。四张主表和一张消融表均从已核验矩阵取数。TRACE 展示两位小数，CRG 展示三位小数。已有数据必须与复核结果一致，表外的分析段落会保留。写作时如需调整表头或行名，应同时修改生成逻辑及[表格校验](../../tests/test_native_trajectory.py)。
 
 [写作索引](../../docs/README.md#主结果与阶段矩阵)中的每个分数都链接到完整的训练阶段 × 测试任务矩阵。可用 `python -m pytest -q tests/test_native_ce_comparison.py` 在 CPU 上复核仓库里已发布的独立轨迹，以及汇总程序对错误配方、样本或分数的拒绝行为。
 
