@@ -2,11 +2,30 @@
 
 本研究检验同一 Ouro-1.4B 在等训练数据、等更新次数下，训练和推理深度一起从 2 增至 3 再增至 4 时，CRG 旧任务遗忘怎样变化。全部实验文件放在本目录，沿用仓库的数据生成、编码、批次和判题函数。底座与数据的对照版本为 `2559d6e`。本文件的首个提交记录查看实验分数之前的设计。另见[审查与复核记录](review.md)。
 
-## 结果入口
+## 主要结果
 
-[种子 11 完整结果](report/seed11/summary.md) · [逐阶段得分](report/seed11/matrix.csv) · [逐题生成与每步训练记录](report/seed11/records.zip) · [补充诊断方案](matrix.md)
+**在这组 CRG 实验中，d=4 比 d=2 平均多遗忘 2.47 个百分点。三个种子均出现这一差异，但没有一次满足 F(2) < F(3) < F(4)。** 本实验支持原生四轮与两轮之间的差异，无法据此声称每增加一轮都会加重遗忘。
 
-种子 11 下，d=2、3、4 的 F 分别为 17.83、22.19、21.89 个百分点。深度 3 和 4 均比深度 2 遗忘更多。深度 4 比深度 3 少净损失 11 题，此次运行不符合严格递增。深度 4 比深度 2 多净损失 146 题，其中 126 题来自矩阵旋转。按原计划另外报告种子 22、33，评估这些差别对训练洗牌的敏感性。
+F = −BWT，按前九项任务各自刚学完到学完第十项的正确率下降计算，单位为百分点。每组使用相同的 3,600 道旧题。差值先配对计算，再求均值和种子间样本标准差。
+
+| 训练种子 | F(2) | F(3) | F(4) | F(4) − F(2) |
+| --- | ---: | ---: | ---: | ---: |
+| [11，主结果](report/seed11/summary.md) | 17.83 | 22.19 | 21.89 | +4.06 |
+| [22](report/seed22/summary.md) | 23.81 | 21.25 | 24.67 | +0.86 |
+| [33](report/seed33/summary.md) | 22.14 | 18.03 | 24.64 | +2.50 |
+| 均值 ± 标准差 | 21.26 ± 3.08 | 20.49 ± 2.18 | 23.73 ± 1.60 | +2.47 ± 1.60 |
+
+![各深度的遗忘、旧任务得分与共同答对题的转错率](report/depth.png)
+
+[结果总表](report/summary.md) · [主图 PDF](report/depth.pdf) · [逐阶段与逐任务图 PDF](report/diagnostics.pdf) · [输出诊断](report/matrix/summary.md) · [数据与配方](#预先确定的比较)
+
+**如何解读差值**。在旧任务上，d=4 的即时正确率比 d=2 高 2.03 个百分点，最终正确率低 0.44 个百分点。两者相减得到 2.47 个百分点的遗忘差。种子 22 和 33 上，d=4 的旧任务最终正确率还略高于 d=2。若只看三个深度刚学完都答对的题，d=4 与 d=2 的逐题转错率差依次为 +7.39、−0.97、−0.77 个百分点。对同一批已学会题目的保持，三次方向不一致。
+
+**任务与输出的影响**。仅在统计时去掉任一旧任务，F(4) − F(2) 的三次均值始终为正。在事后枚举的 36 种双任务剔除组合中，仅同时去掉 jugs 和 rotate_matrix 时差值反向，为 −0.96 个百分点。两者也占额外净转格式无效的 439 / 501 题次。格式错误与内容错误可能同时出现。不能把整个分差解读为内部知识丢失。[诊断计划](matrix.md)在看到种子 11 的结果后记录，随后用另外两个种子复查了矩阵首行提前停止的现象。
+
+### 论文可用表述
+
+> We fine-tuned Ouro-1.4B sequentially on ten CRG tasks, fixing the same loop depth during training and inference. Across three paired training shuffles, mean forgetting (−BWT) was 21.26, 20.49, and 23.73 percentage points at depths 2, 3, and 4, respectively. The native four-loop model showed greater forgetting than the two-loop model in all three runs (paired difference of 2.47 ± 1.60 points, mean ± sample SD). No run showed a strictly monotonic increase across all three depths. The four-loop model scored 2.03 points higher immediately after learning the old tasks and 0.44 points lower at the end. These results describe one checkpoint and task order under equal update and token budgets.
 
 ## 预先确定的比较
 
@@ -22,7 +41,7 @@
 
 ## 指标与解释边界
 
-每个深度独立保留冻结参照与 10 个训练阶段。每阶段在同一批 4,000 道题上贪心生成，记录题目 ID、生成、终止原因、格式和正误。另以标准答案和真实前缀记录逐题目标 NLL，计入 EOS。完整三组共 132,000 条正式生成。记第 k 阶段、任务 i 的 pass@1 为 P(k,i)。
+每个深度独立保留冻结参照与 10 个训练阶段。每阶段在同一批 4,000 道题上贪心生成，记录题目 ID、生成、终止原因、格式和正误。另以标准答案和真实前缀记录逐题目标 NLL，计入 EOS。每个种子完整三组共 132,000 条正式生成，三个种子共 396,000 条。记第 k 阶段、任务 i 的 pass@1 为 P(k,i)。
 
 * 主要指标为与[论文](../../paper.md)一致的遗忘量 F = −BWT，即前九项 P(i,i) − P(10,i) 的等权均值，以百分点计。报告 F(3) − F(2)、F(4) − F(3) 和 F(4) − F(2)。仅当相邻两项差值都为正才称该次运行严格递增。保留负值和零分任务。
 * 同时报即时、最终、净习得和前向迁移。相对遗忘定义为前九项得分下降总和除以其即时得分总和，以降低单任务分母接近零导致的波动。分母为零时留空。
@@ -43,6 +62,21 @@
 在读取正式测试成绩之前增加两次洗牌重复。种子 11 仍单独给出主结果。种子 22、33 各自完整重复三个深度，复用已锁定的学习率。三者使用同一数据、任务顺序、冻结权重、更新预算和推理流程，只改变训练的阶段种子。每个种子内三组批次完全配对，跨种子填充量可能略有差别。另列三次的原始差值、配对差均值和样本标准差，以及严格递增的次数。无论方向如何都报告所有种子，不按测试成绩筛选。重复同一批试题不能把统计样本量扩大为三倍。
 
 原生贪心生成使用仓库的 Ouro 后端，逐步校验循环调用顺序，按 prompt 长度稳定排序，每批 50 条。所有深度使用相同的批次划分。不使用 vLLM 或自编静态解码图。预检阶段曾试过静态 KV 掩码，在 ab 开发题上与原生生成有差异，故予以排除。正式测试采用每题独立的 EOS 截止与原有生成上限。
+
+## 直接复核已发布的结果
+
+从仓库根目录运行以下命令。只需要 Python 3.11 或更新版本的标准库，可以在没有显卡、权重和训练数据的机器上重算所有统计表。各归档包含训练日志、原始预测、终止原因、逐题判分和参考答案 NLL。预测复判需另提供相同 CRG 数据，详见下方命令。
+
+```bash
+python -m experiments.ouro_crg_full_sft.report verify
+python -m experiments.ouro_crg_full_sft.matrix_analysis verify
+```
+
+| 种子 | 逐阶段成绩 | 逐任务统计 | 逐题生成与每步训练记录 |
+| --- | --- | --- | --- |
+| 11 | [matrix.csv](report/seed11/matrix.csv) | [tasks.csv](report/seed11/tasks.csv) | [records.zip](report/seed11/records.zip) |
+| 22 | [matrix.csv](report/seed22/matrix.csv) | [tasks.csv](report/seed22/tasks.csv) | [records.zip](report/seed22/records.zip) |
+| 33 | [matrix.csv](report/seed33/matrix.csv) | [tasks.csv](report/seed33/tasks.csv) | [records.zip](report/seed33/records.zip) |
 
 ## 复现
 

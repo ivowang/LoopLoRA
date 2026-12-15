@@ -101,18 +101,33 @@ def aggregate_text(a, results):
     seed11 = results[0]
     metrics = [fmt(seed11["depths"][d]["metrics"]["forgetting"]) for d in DEPTHS]
     diffs = a["contrasts"]
+    endpoint = diffs["4-2"]
+    changes = endpoint["paired_changes"]
+    omissions = endpoint["leave_two_out"]
+    lowest = min(omissions, key=lambda x: x["mean"])
+    stage_means = a["trajectory"]
+    highest = sum(all(x["means"][4] > x["means"][d] for d in (2, 3)) for x in stage_means.values())
+    change_labels = (("immediate", "旧题即时正确率"), ("final", "旧题最终正确率"),
+                     ("relative", "相对遗忘"), ("common_micro", "共同题转错率，逐题等权"),
+                     ("common_macro", "共同题转错率，非空任务等权"), ("delta_nll", "ΔNLL"))
     main_status = "严格递增" if seed11["strictly_increasing"] else "未严格递增"
     average_status = "严格递增" if a["increasing_mean"] else "未严格递增"
     frozen = "一致" if all(a["frozen_identical"].values()) else "存在差异，详见 JSON"
     sections = [
         "# 增加循环深度后，Ouro 对旧任务的遗忘如何变化？",
-        f"在 CRG 固定任务顺序下，种子 11 的三个深度依次遗忘 **{'、'.join(metrics)}** 个百分点，{main_status}。"
-        f"三次训练中有 **{a['increasing_count']} / 3** 次满足 F(2) < F(3) < F(4)。三次均值{average_status}。",
+        f"在 CRG 固定任务顺序下，d=2、3、4 的平均遗忘量为 "
+        f"**{'、'.join(fmt(scores[d]['forgetting']['mean']) for d in DEPTHS)}** 个百分点。"
+        f"有 **{endpoint['positive']} / 3** 个种子满足 F(4) > F(2)，平均配对差为 "
+        f"**{endpoint['mean']:+.2f}** 个百分点。只有 **{a['increasing_count']} / 3** 个种子满足 "
+        f"F(2) < F(3) < F(4)。三次均值{average_status}。",
+        f"主实验种子 11 的三个深度依次遗忘 {'、'.join(metrics)} 个百分点，{main_status}。"
+        "种子 22 和 33 使用相同配方，独立改变训练样本顺序。",
         "![旧任务遗忘、即时与最终成绩、共同答对题的转错率](depth.png)",
-        "左图和右图逐种子连线。中图只取前九项，点为三个种子的均值，误差线为最小值到最大值。"
-        "右图按各自学完时三组都答对的题计算转错率。分阶段与分任务图展示三个种子的均值。",
+        "左图和右图逐种子连线。左图 d=4 处种子 22 和 33 的点几乎重合。"
+        "中图只取前九项，点为三个种子的均值，误差线为最小值到最大值。"
+        "右图按各自学完时三组都答对的题计算转错率。",
         "[矢量图](depth.pdf) · [按阶段与任务拆解](diagnostics.png) · [拆解矢量图](diagnostics.pdf) · "
-        "[完整数字](summary.json) · [实验设计和复现](../README.md)",
+        "[完整数字](summary.json) · [输出诊断](matrix/summary.md) · [实验设计和复现](../README.md)",
         "## 主结果与洗牌重复",
         "F = −BWT，以百分点计。前九项任务分别比较学完当时与学完第十项后的 pass@1，等权平均。"
         "F 为正表示出现净遗忘，越大表示下降越多。三次训练的任务排序和题目完全相同，只有训练阶段种子变化。",
@@ -140,11 +155,34 @@ def aggregate_text(a, results):
         grid(["种子", "共同题数 / 3,600", "非空任务 / 9", "d=2 转错 %", "d=3 转错 %", "d=4 转错 %"], [
             [r["seed"], c["count"], c["nonempty"], *(fmt(c["scores"][d]["micro"]) for d in DEPTHS)]
             for r in results for c in [r["common"]]]),
+        "## 为什么 d=4 与 d=2 的遗忘量不同",
+        "同一批旧题上，ΔF 等于即时正确率差减去最终正确率差。按 d=4 减 d=2 计算，"
+        f"三次平均为 **{changes['immediate']['mean']:+.3f} − ({changes['final']['mean']:+.3f}) "
+        f"= {endpoint['mean']:+.3f}** 个百分点。逐项差值先用原始题数计算。"
+        "遗忘量较大可以和较高的即时正确率同时出现，不能由此推断最终成绩更差。",
+        "下表均为 d=4 减 d=2，除 ΔNLL 外均以百分点计。逐题等权反映共同答对题中有多少转错，"
+        "按任务等权时，只有少量共同题的任务与有几百道共同题的任务权重相同。两种口径都只覆盖所选子集。",
+        grid(["指标", "种子 11", "种子 22", "种子 33", "配对差均值 ± 标准差"], [
+            [label, *(fmt(v, digits, True) for v in changes[key]["values"]), pm(changes[key], digits)]
+            for key, label in change_labels for digits in [4 if key == "delta_nll" else 3]]),
+        "## 遗忘怎样随训练进度变化",
+        "![前九项遗忘的时间变化与末阶段任务拆解](diagnostics.png)",
+        f"学完第 k 项后只统计前 k−1 项。三个种子的平均 F 在 {highest} / {len(stage_means)} 个阶段以 d=4 最高。"
+        "各阶段的旧题范围不断变化，且沿用同一条训练轨迹，不能把阶段当作独立重复。",
+        grid(["阶段 k", "刚学完的任务", "旧题数", "平均 F₂", "平均 F₃", "平均 F₄", "F₄ > F₂ 的次数"], [
+            [k, TASKS[k-1], x["count"], *(fmt(x["means"][d]) for d in DEPTHS), f'{x["positive"]["4-2"]} / 3']
+            for k, x in stage_means.items()]),
         "## 各项任务的影响",
         "下表为三次训练的平均遗忘量及深度差，单位为百分点。最后一项任务 ab 没有后续学习阶段。",
         grid(["旧任务", "F₂", "F₃", "F₄", "F₃ − F₂", "F₄ − F₃", "F₄ − F₂"], [
             [t, *(fmt(sum(r["depths"][d]["per_task"][t]["forgetting"] for r in results)/3) for d in DEPTHS),
              *(fmt(diffs[k]["by_task"][t]["mean"], signed=True) for k in LABELS)] for t in OLD]),
+        "**事后敏感性分析**。逐一枚举九项旧任务中任意两项，仅在汇总时去掉这两项。"
+        f"在 {len(omissions)} 种组合中，有 {sum(x['mean'] > 0 for x in omissions)} 种的三次平均 F(4) − F(2) 仍为正。"
+        f"去掉 {' 和 '.join(lowest['omitted'])} 时差值最小，为 {lowest['mean']:+.3f} 个百分点。"
+        "训练顺序和试题预测均未改变。全部组合见 [summary.json](summary.json) 的 leave_two_out。",
+        "另见[输出诊断](matrix/summary.md)。矩阵旋转题中，只生成正确首行便停止的现象随种子而变，"
+        "未观察到稳定的逐深度上升。严格判分下的转错既包括格式无效，也包括格式正确但内容错误。",
         "## 解释范围",
         f"三组从同一底座开始，按开发成绩选用共同学习率 {a['lr']:g}。每条轨迹全参数微调 3,000 步，"
         f"监督量 865,647 个 token。共记录 396,000 条生成。每个深度的冻结预测和逐题 NLL 跨种子{frozen}。",

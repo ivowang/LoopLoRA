@@ -1,6 +1,7 @@
 """Paired task- and prompt-level contrasts. Scores use 0–100, NLL uses nats/token."""
 
 import math
+from itertools import combinations
 from statistics import mean, stdev
 
 from looplora.metrics import summarize_depth
@@ -134,6 +135,48 @@ def estimate(values):
                 sd=stdev(usable) if len(usable) >= 2 else None)
 
 
+def paired_changes(results, lo, hi):
+    """Contrast two depths within each seed. Keep the two accuracy denominators identical."""
+    def delta(r, key):
+        if key.startswith("common_"):
+            a, b = (r["common"]["scores"][d][key.removeprefix("common_")] for d in (lo, hi))
+        else:
+            left, right = (r["depths"][d]["old"] for d in (lo, hi))
+            if key in ("immediate", "final"):
+                require(left["count"] == right["count"], "Unpaired old tasks")
+                return percent(right[key] - left[key], left["count"])
+            a, b = left[key], right[key]
+        return None if a is None or b is None else b-a
+
+    return {key: estimate(delta(r, key) for r in results)
+            for key in ("immediate", "final", "relative", "common_micro", "common_macro", "delta_nll")}
+
+
+def leave_two_out(results, lo, hi):
+    """Descriptive sensitivity only. No model is retrained and all task pairs are included."""
+    def remaining(r, omit):
+        pairs = [(r["depths"][lo]["per_task"][t], r["depths"][hi]["per_task"][t])
+                 for t in OLD if t not in omit]
+        return percent(sum(b["net_lost"] - a["net_lost"] for a, b in pairs),
+                       sum(a["count"] for a, b in pairs))
+
+    return [{"omitted": list(omit), **estimate(remaining(r, omit) for r in results)}
+            for omit in combinations(OLD, 2)]
+
+
+def trajectory_means(results):
+    rows = {}
+    for k in range(2, len(TASKS)+1):
+        net = {d: [r["depths"][d]["trajectory"][k]["net_lost"] for r in results] for d in DEPTHS}
+        counts = {r["depths"][d]["trajectory"][k]["count"] for d in DEPTHS for r in results}
+        require(len(counts) == 1, "Unpaired stage sizes")
+        denom = counts.pop()
+        rows[k] = dict(count=denom, means={d: percent(sum(net[d]), len(results)*denom) for d in DEPTHS},
+                       positive={f"{hi}-{lo}": sum(b > a for a, b in zip(net[lo], net[hi], strict=True))
+                                 for lo, hi in CONTRASTS})
+    return rows
+
+
 def across_seeds(results):
     require([r["seed"] for r in results] == list(SEEDS), "Unpaired or missing replication")
     contrasts = {}
@@ -149,6 +192,8 @@ def across_seeds(results):
                              for t in OLD}
         effect["leave_one_out"] = {t: mean(r["contrasts"][key]["leave_one_out"][t] for r in results)
                                    for t in OLD}
+        effect["paired_changes"] = paired_changes(results, lo, hi)
+        effect["leave_two_out"] = leave_two_out(results, lo, hi)
         contrasts[key] = effect
     depths = {}
     for d in DEPTHS:
@@ -161,6 +206,6 @@ def across_seeds(results):
             for average in ("micro", "macro"):
                 metrics[f"{pop}_{average}"] = estimate(r[pop]["scores"][d][average] for r in results)
         depths[d] = metrics
-    return dict(seeds=list(SEEDS), depths=depths, contrasts=contrasts,
+    return dict(seeds=list(SEEDS), depths=depths, contrasts=contrasts, trajectory=trajectory_means(results),
                 increasing_count=sum(r["strictly_increasing"] for r in results),
                 increasing_mean=all(contrasts[k]["mean"] > 0 for k in ("3-2", "4-3")))

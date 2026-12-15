@@ -92,6 +92,33 @@ class MetricTest(unittest.TestCase):
         self.assertEqual(grouped["contrasts"]["3-2"]["mean"], 0)
         self.assertFalse(grouped["increasing_mean"])
 
+    def test_stage_means_and_posthoc_omissions(self):
+        results = [summarize(seed, toy_cube()) for seed in SEEDS]
+        grouped = across_seeds(results)
+        series = grouped["trajectory"]
+        self.assertEqual(series[2]["count"], 4)
+        self.assertEqual(series[2]["positive"]["4-2"], 0)
+        self.assertEqual(series[10]["positive"]["4-2"], 3)
+        effect = grouped["contrasts"]["4-2"]
+        self.assertAlmostEqual(series[10]["means"][4] - series[10]["means"][2], effect["mean"])
+        changes = effect["paired_changes"]
+        self.assertAlmostEqual(changes["immediate"]["mean"] - changes["final"]["mean"], effect["mean"])
+        self.assertEqual(changes["common_micro"]["values"], [50., 50., 50.])
+        omissions = effect["leave_two_out"]
+        self.assertEqual(len({tuple(x["omitted"]) for x in omissions}), 36)
+        for x in omissions:
+            self.assertAlmostEqual(x["mean"], 0 if TASKS[0] in x["omitted"] else 200/28)
+
+    def test_paired_changes_empty_overlap(self):
+        cube = toy_cube()
+        cube[3][1][TASKS[0]] = sample()
+        grouped = across_seeds([summarize(seed, cube) for seed in SEEDS])
+        changes = grouped["contrasts"]["3-2"]["paired_changes"]
+        for key in ("common_micro", "common_macro", "relative"):
+            self.assertEqual(changes[key]["n"], 0)
+            self.assertIsNone(changes[key]["mean"])
+        self.assertEqual(changes["immediate"]["n"], 3)
+
     def test_mismatched_ids_rejected_by_repo_metric(self):
         c = toy_cube()
         c[4][1][TASKS[0]].stats["ids_sha256"] = "different"

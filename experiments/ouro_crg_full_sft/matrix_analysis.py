@@ -148,6 +148,14 @@ def analyze(archive, probe_path, refs, seed):
 
 def narrative(all_runs, refs):
     rows_by_depth = [(r["seed"], d, item) for r in all_runs for d, item in r["by_depth"].items()]
+    # Keep signed counts until the final division. These are paired observations on repeated tests.
+    def net_difference(task, key):
+        return sum(r["by_depth"][4]["per_task"][task][key] - r["by_depth"][2]["per_task"][task][key]
+                   for r in all_runs)
+
+    fields = ("invalid", "valid_wrong", "net")
+    totals = [sum(net_difference(task, key) for task in OLD) for key in fields]
+    n = len(all_runs)*len(OLD)*400
     content = [
         "# 输出诊断与任务敏感性",
         "这是查看种子 11 后追加的[探索性分析](../../matrix.md)。种子 22 和 33 在诊断方案记录后才学到矩阵任务。"
@@ -159,6 +167,16 @@ def narrative(all_runs, refs):
         grid(["种子", "d", "净转格式无效", "净转有效但错", "净损失", "去旋转 F", "去旋转共同题转错率 %"], [
             [s, d, x["total"]["invalid"], x["total"]["valid_wrong"], x["total"]["net"],
              fmt(x["without_rotate"], 3), fmt(x["common_without_rotate"])] for s, d, x in rows_by_depth]),
+        "### d=4 比 d=2 多损失的题目来自哪里",
+        "下表按 d=4 减去 d=2，汇总三个种子的有符号题次差。正数表示该类净损失更多。"
+        "同一批题在三次训练中重复使用。这是对正式成绩的事后分解，保留全部原判分。",
+        grid(["任务", "净转格式无效差", "净转有效但错差", "净损失差"], [
+            [task, *(f"{net_difference(task, key):+d}" for key in fields)] for task in OLD
+        ] + [["合计", *(f"{v:+d}" for v in totals)]]),
+        f"除以 {n:,} 题次后，净转格式无效相差 {percent(totals[0], n):+.3f} 个百分点，"
+        f"净转有效但错相差 {percent(totals[1], n):+.3f} 个百分点，"
+        f"合计 {percent(totals[2], n):+.3f} 个百分点。"
+        "格式无效的答案也可能存在内容错误，不能由此判断只修复格式会恢复多少分。",
         "## 矩阵旋转题为何转错",
         "第 8 项为 rotate_matrix。表中转错统计仅限本深度在第 8 项学完时答对的题。"
         "首行停止指生成文本逐字等于正确答案的第一行，随后以 EOS 结束。所有题都要求至少两行。",
