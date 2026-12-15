@@ -83,3 +83,21 @@ done
 [inputs.py](inputs.py) 调用仓库原有的 prepare_dataset 和 verify_dataset。也可由 `python -m looplora.crg_data prepare --output-dir "$ROOT/crg"` 生成后去掉上面的 `--prepare`。本机与主实验的 Python 补丁版本不同，归档清单中的 40 份文件 SHA-256 及 ID 顺序完全相同。独立审核直接用 tokenizer.json 和原始样本重建每阶段的批次顺序、每步 token 数和测试答案长度，结果见 [inputs.json](preflight/inputs.json)。每阶段测试 71,306 个目标 token，包括 EOS。提示含 BOS 最长 350 个 token，最长提示加对应生成上限为 446，不触发上下文截断。
 
 每个深度保留 10 份完整 BF16 权重和一份滚动的 FP32 主权重，每个种子约需 80.2 GiB 检查点空间和 16.1 GiB 恢复空间，外加临时写入余量。训练中断后运行同一命令，从上一完整阶段重新开始本阶段。恢复前检查配置、实现、逐阶段父权重哈希及主权重文件。重新评测可并发执行相同命令，进程按阶段互斥，每个任务独立落盘。队列暂时清空仅表示当时没有可以领取的工作。若与训练并行，请在训练全部完成后再运行评测命令并执行完整性审核。
+
+## 计算结果与审核
+
+每个种子在十个任务训练全部提交后执行权重审核。训练过程只在阶段边界存盘。检查点审核在 CPU 上逐个核对底座和十份权重的形状、哈希、门参数以及最终 FP32 主权重与 BF16 副本的对应关系。部分归一化参数的小更新在 BF16 中可能与底座相同，完整梯度在训练时逐步检查。所有正式推理结束后再打包。
+
+```bash
+for seed in 11 22 33
+do
+    CUDA_VISIBLE_DEVICES='' python -m "$STUDY.checkpoints" "$ROOT" --resume-dir "$SCRATCH" --seed "$seed"
+    python -m "$STUDY.report" publish --root "$ROOT" --seed "$seed"
+done
+python -m "$STUDY.report" combine --root "$ROOT"
+python -m "$STUDY.report" verify --root "$ROOT"
+```
+
+每个种子包含 33 个阶段、330 个评测单元和 132,000 条逐题预测。每份 `records.zip` 收录选择锁、训练配置、每步记录、推理环境、评分、逐题生成、终止原因与参考 NLL。原始权重和语料不提交至 Git。每题生成长度计入第一次 EOS，因长度到上限而停止的情况单独计数。各阶段在同一清单上逐行确认题目 ID、答案 token 数、预测哈希和格式。主要指标同时用仓库的 summarize_depth 与独立的正确数差计算。
+
+已有归档时，在仓库根目录运行 `python -m experiments.ouro_crg_full_sft.report verify` 即可仅用 Python 标准库复算每项指标和表格。可指定 `--seed 11` 单独审核主结果。增加 `--root "$ROOT"` 可从重建的 CRG 测试输入重新判定每道题。离线审核验证已有逐题 NLL 与哈希并复算聚合值，重新执行模型前向仍需相应检查点和 GPU。源文件哈希对应本研究分支上的执行版本。
