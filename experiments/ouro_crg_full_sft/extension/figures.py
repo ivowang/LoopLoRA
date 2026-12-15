@@ -4,9 +4,9 @@ import argparse
 from pathlib import Path
 
 from ..audit import require
-from ..common import read, sha
+from ..common import read, sha, write
 from ..figures import GRID, INK, MARKERS, MUTE, SEED_PALETTE, TASK_LABELS, scale, style
-from .results import REPORT
+from .results import REPORT, figure_manifest
 from .trace_data import DEPTHS
 
 import matplotlib.pyplot as plt
@@ -159,9 +159,12 @@ def history(data, dest):
 
 def generate(suites, dest):
     style()
+    require(suites and len(suites) == len(set(suites)), "Select each benchmark only once")
     data = reports(suites)
     for draw in (depth_curve, response, history):
         draw(data, dest)
+    require(data == reports(suites), "Inputs changed while rendering")
+    write(dest/"figures-sha256.json", figure_manifest(suites, dest))
 
 
 if __name__ == "__main__":

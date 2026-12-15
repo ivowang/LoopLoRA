@@ -34,6 +34,30 @@ def fixture(values):
 
 
 class Comparisons(unittest.TestCase):
+    def test_figure_manifest_binds_benchmark_order_and_bytes(self):
+        with tempfile.TemporaryDirectory() as work:
+            root = Path(work)
+            for name in ("crg", "trace"):
+                (root/name).mkdir()
+                (root/name/"summary.json").write_text("{}", encoding="utf-8")
+            for chart in results.CHARTS:
+                for suffix in ("png", "pdf"):
+                    (root/f"{chart}.{suffix}").write_bytes(b"file")
+
+            def manifest(*suites):
+                return results.figure_manifest(suites, root, report=root)
+
+            baseline = manifest("crg", "trace")
+            self.assertNotEqual(baseline, manifest("trace", "crg"))
+            self.assertNotEqual(baseline, manifest("crg"))
+            with self.assertRaises(ValueError):
+                manifest("crg", "crg")
+            (root/"crg/summary.json").write_text('{"updated":true}', encoding="utf-8")
+            changed = manifest("crg", "trace")
+            self.assertNotEqual(baseline, changed)
+            (root/"depth.png").write_bytes(b"changed")
+            self.assertNotEqual(changed, manifest("crg", "trace"))
+
     def test_macro_not_pooled_and_signed(self):
         order, cube = fixture((-5, 0, 5, 10))
         stats = compare.analyze_seed(cube, 11, order)

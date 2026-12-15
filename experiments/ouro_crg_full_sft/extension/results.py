@@ -15,6 +15,16 @@ from .trace_data import DEPTHS, EXT, ORDER, TEST_N
 
 REPORT = EXT/"report"
 ORDERS = {"crg": TASKS, "trace": ORDER}
+CHARTS = ("depth", "decomposition", "history")
+
+
+def figure_manifest(suites, folder, *, report=REPORT):
+    """Bind a set of panels, including order, to the exact input summaries and rendered files."""
+    require(suites and len(suites) == len(set(suites)) and all(s in ORDERS for s in suites),
+            "Select each benchmark only once")
+    panels = [dict(suite=s, summary_sha256=sha(report/s/"summary.json")) for s in suites]
+    files = {f"{name}.{suffix}": sha(folder/f"{name}.{suffix}") for name in CHARTS for suffix in ("pdf", "png")}
+    return dict(panels=panels, files=files)
 
 
 def load_seed(suite, seed, data):

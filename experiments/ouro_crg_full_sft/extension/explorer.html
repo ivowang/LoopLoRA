@@ -1,0 +1,220 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Ouro-1.4B · 循环深度与灾难性遗忘</title>
+<style>
+*{box-sizing:border-box}
+:root{color-scheme:light;--ink:#142939;--slate:#475f70;--rule:#dce5e9;--accent:#096c68;--clay:#b65027}
+body{margin:0;color:var(--ink);background:#fff;font:16px/1.7 "Inter","Noto Sans SC","PingFang SC","Microsoft YaHei",sans-serif;font-variant-numeric:tabular-nums}
+main,footer{width:min(1070px,92vw);margin:auto}
+header{padding:44px 0 15px;border-top:5px solid var(--accent)}
+h1,h2,h3,p{margin:0 0 .7em}
+h1{font-size:clamp(1.9rem,4.6vw,3.1rem);line-height:1.3;letter-spacing:-.035em}
+h2{font-size:1.48rem;margin-top:.2em}h3{font-size:1.05rem}
+p{max-width:78ch}
+.kicker{font-size:.77rem;font-weight:750;letter-spacing:.18em;color:var(--accent);margin-bottom:1em}
+.quiet,figcaption,small{color:var(--slate);font-size:.88rem}
+a{color:var(--accent);text-decoration-thickness:1px;text-underline-offset:3px}
+strong{font-weight:720}
+nav{display:flex;gap:12px 28px;flex-wrap:wrap;padding:12px 0;border-top:1px solid var(--rule);border-bottom:1px solid var(--rule);font-size:.92rem}
+nav a{text-decoration:none}
+section{margin:30px 0 46px}
+figure{margin:26px 0 18px;text-align:center}
+img{max-width:100%;height:auto;display:block;margin:auto}
+.panels-1 img{width:min(100%,600px)}
+.notes{margin:18px 0;border-left:3px solid var(--accent);padding-left:15px}
+.notes p{max-width:none;font-size:.96rem}
+.notes strong{color:var(--accent)}
+.scroll-tip{display:none}
+figcaption{margin:10px auto 0;line-height:1.6}
+.scroll{overflow-x:auto;margin-bottom:16px}
+table{width:100%;border-spacing:0;border-collapse:separate;white-space:nowrap;font-size:.88rem}
+th,td{text-align:right;padding:9px;border-bottom:1px solid var(--rule)}
+thead th{font-weight:600;background:#eff4f6}
+th:first-child,td:first-child{text-align:left}
+tbody th{font-weight:650}
+.top td{font-size:1.08rem}
+.top small{display:block;font-size:.78rem}
+.top strong{color:var(--accent)}
+button,select{font:inherit;color:inherit;cursor:pointer}
+select{font-size:.95rem;border-radius:6px;border:1px solid #bccbd3;background:white;padding:6px 20px 6px 8px}
+button{border:0;padding:0;background:none;color:var(--accent);text-align:left}
+button:hover{color:var(--clay);text-decoration:underline}
+button:focus-visible,select:focus-visible,summary:focus-visible{outline:3px solid #df8b38;outline-offset:2px}
+label{display:grid;gap:4px;font-size:.8rem;color:var(--slate)}
+label select{font-size:.94rem;color:var(--ink)}
+.controls{display:flex;align-items:end;flex-wrap:wrap;gap:12px 20px;margin:18px 0}
+.stats{display:grid;grid-template-columns:repeat(4,1fr);border-block:1px solid var(--rule);margin:22px 0;padding:12px 0}
+.stats div{padding-left:14px;border-left:1px solid var(--rule)}
+.stats div:first-child{padding-left:0;border:none}
+.stats b{display:block;font-size:1.38rem}
+#matrix{font-size:.83rem}
+#matrix td{min-width:49px;padding:8px 6px;border:1px solid white}
+#matrix tr.selected th{border-left:3px solid var(--accent);padding-left:6px}
+#matrix th:first-child{position:sticky;left:0}
+#matrix tbody th{background:white}
+#matrix td.diagonal{box-shadow:inset 0 0 0 2px #d1792d}
+#matrix td.loss{font-weight:bold;color:#883610;background:#f8eee5}
+#matrix td.gain{font-weight:bold;color:var(--accent);background:#e4f4ef}
+.focus{margin:20px 0 0;padding:16px 20px;background:#f5f8fa;border-radius:7px}
+.focus h3{margin:0}
+.focus svg{display:block;width:100%;min-width:550px}
+.focus table{font-size:.85rem}
+.focus td,.focus th{padding:6px 8px}
+.focus .scroll{margin:4px 0}
+details{border-top:1px solid var(--rule);padding:15px 0}
+summary{font-weight:650;cursor:pointer;color:var(--accent)}
+details h1{font-size:1.36rem;margin:25px 0 12px}
+details h2{font-size:1.16rem;margin:24px 0 10px}
+details p{font-size:.92rem;max-width:none}
+footer{padding:12px 0 30px;border-top:1px solid var(--rule);font-size:.8rem;color:var(--slate)}
+@media(max-width:650px){header{padding-top:26px}.top td{font-size:.94rem}.controls{gap:8px 12px}.stats{grid-template-columns:1fr 1fr;row-gap:14px}.stats div:nth-child(odd){border:none;padding-left:0}.focus{padding:12px}section{margin:24px 0}th,td{padding:7px}}
+@media(max-width:900px){.scroll-tip{display:block}.scroll{scrollbar-width:thin}}
+@media(max-width:650px){
+h2{font-size:1.24rem}
+.controls{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
+.controls select{width:100%}
+.top th:nth-last-child(-n+2),.top td:nth-last-child(-n+2){display:none}
+.top td,.top th{padding:5px}.top small{font-size:.72rem}
+.focus svg{min-width:0}.focus svg text{font-size:22px}
+#matrix th:first-child{min-width:140px;max-width:140px;white-space:normal;line-height:1.45}
+#matrix button{font-size:.765rem;overflow-wrap:break-word}
+.stats b{font-size:1.22rem}
+}
+@media print{body{font-size:10pt}nav,footer,.scroll-tip{display:none}main{width:auto}figure,table{break-inside:avoid}.scroll{overflow:visible}table,#matrix,.focus table{font-size:7pt}.focus svg{min-width:0}th,td,#matrix td{min-width:0;padding:4px}*{print-color-adjust:exact}}
+</style>
+</head>
+<body>
+<main class="panels-@@SIZE@@">
+<header>
+<div class="kicker">OURO-1.4B &nbsp; / &nbsp; FULL-PARAMETER SFT</div>
+<h1>循环深度与灾难性遗忘</h1>
+<p>同一份底座按固定顺序逐项学习，训练和贪心推理均使用相同的循环深度 d。用刚学完旧任务时的分数减去最后的分数，再对旧任务等权平均，得到遗忘量 F = −BWT。</p>
+<p class="quiet">@@SCALES@@ 静态图和总表采用原始评分。控件只改变交互区的数值与图表。</p>
+</header>
+<nav><a href="#main">深度比较</a><a href="#explore">逐阶段矩阵</a><a href="#diagnostic">任务分解</a><a href="#appendix">完整统计</a></nav>
+<section id="main">
+<div class="kicker">01 &nbsp; / &nbsp; 配对比较</div>
+<h2>不同深度下，旧任务遗忘多少？</h2>
+<div class="scroll"><table class="top"><thead><tr><th>基准</th><th>F(1)</th><th>F(2)</th><th>F(3)</th><th>F(4)</th><th>4 − 1</th><th>F(4) &gt; F(1)</th><th>严格递增</th></tr></thead><tbody>@@SUMMARY@@</tbody></table></div>
+<p class="quiet">单位为百分点，显示三个训练洗牌种子的均值与样本标准差。4 − 1 先在同一种子内相减。严格递增指 F(1) &lt; F(2) &lt; F(3) &lt; F(4)。</p>
+<div class="notes">@@NOTES@@</div>
+<figure><img src="@@DEPTH@@" alt="配对种子的各深度遗忘量及其平均值"><figcaption>折线连接同一种子的四次实验，深色粗线和数字为三个种子的均值。</figcaption></figure>
+<p>F 大可能来自较高的即时得分，也可能来自较低的最终得分。d=1 同样使用经过循环预训练的 Ouro。此实验固定样本和更新次数，深度同时改变训练计算量和推理过程。</p>
+</section>
+<section id="explore">
+<div class="kicker">02 &nbsp; / &nbsp; 交互分析</div>
+<h2>每项任务的得分如何变化？</h2>
+<div class="controls">
+<label>基准<select id="suite"></select></label>
+<label>洗牌种子<select id="seed"><option value="mean">三个种子均值</option><option>11</option><option>22</option><option>33</option></select></label>
+<label>循环深度<select id="depth"><option>1</option><option>2</option><option>3</option><option selected>4</option></select></label>
+<label>判分<select id="mode"><option value="0">原始评分</option><option value="2">去首尾空白</option></select></label>
+</div>
+<p class="quiet" id="rule"></p>
+<div id="stats" class="stats" aria-live="polite"></div>
+<p class="quiet scroll-tip">左右滑动表格可看后续阶段。点击任务名查看四条曲线。</p>
+<div class="scroll" tabindex="0" role="region" aria-label="任务得分矩阵，可水平滚动"><table id="matrix" aria-label="任务成绩随阶段的变化"></table></div>
+<p class="quiet">列为阶段，0 为冻结底座。橙框是刚学完该项的得分，颜色越深分数越高。末列的正值表示下降，负值表示改善。最后学的任务不计入 F。点击任务名可比较同一项在四个深度下的轨迹。</p>
+<div class="focus">
+<h3 id="active"></h3>
+<div class="scroll" id="line"></div>
+<div class="scroll"><table id="task" aria-label="所选任务的四个深度比较"></table></div>
+<p class="quiet">ΔNLL 对每项任务先按答案 token 加权，再计算最终与即时的差。正值表示参考答案在真实前缀下更难预测。</p>
+</div>
+</section>
+<section id="diagnostic">
+<div class="kicker">03 &nbsp; / &nbsp; 任务分解</div>
+<h2>学习和保持各自贡献了多少？</h2>
+<figure><img src="@@DECOMPOSITION@@" alt="旧任务即时与最终均分和四轮减一轮的逐项遗忘差"><figcaption>上图只统计旧任务。下图中，横条为逐项遗忘差的均值，圆点代表各洗牌种子。正值表示四轮遗忘更多。</figcaption></figure>
+<figure><img src="@@HISTORY@@" alt="逐阶段旧任务遗忘与答案参考损失的变化"><figcaption>阶段 k 等权统计第 1 到 k−1 项，每项均相对自身刚学完时的分数或损失。</figcaption></figure>
+</section>
+<section id="appendix">
+<div class="kicker">04 &nbsp; / &nbsp; 核查</div>
+<h2>原始差值、共同答对题和敏感性分析</h2>
+<p class="quiet">展开查看完整统计。表内指向源文件和逐题记录的链接需要访问实验仓库。</p>
+@@DETAILS@@
+</section>
+</main>
+<footer>Ouro-1.4B &nbsp; · &nbsp; <a href="@@REFERENCE@@">实验方案与复现代码</a> &nbsp; · &nbsp; @@REF@@</footer>
+<script type="application/json" id="study">@@DATA@@</script>
+<script>
+"use strict";
+const element = id => document.getElementById(id);
+const study = JSON.parse(element("study").textContent);
+const colors = ["#086f65", "#4962ac", "#a56517", "#9c3558"];
+const depths = [1,2,3,4];
+const fixed = x => Math.abs(x) < .000001 ? "0.00" : x.toFixed(2);
+const signed = x => (x > .000001 ? "+" : "") + fixed(x);
+const mean = values => values.reduce((a,b) => a+b,0)/values.length;
+const opt = element("suite");
+for (const key of Object.keys(study)) opt.add(new Option(key.toUpperCase(), key));
+let active = 1;
+function refresh(){
+  const data = study[opt.value], depth = Number(element("depth").value);
+  const trace = opt.value === "trace", mode = element("mode");
+  mode.disabled = !trace;
+  if (!trace) mode.value="0";
+  const field=Number(mode.value), seed=element("seed").value;
+  const which=seed === "mean" ? data.seeds : [Number(seed)];
+  const value=(d,k,i,f=field)=>mean(which.map(s=>data.cells[[s,d,k,i].join("/")][f]));
+  const K=data.order.length, stages=Array.from({length:K+1},(_,i)=>i);
+  const old=stages.slice(1,-1);
+  const imm=mean(old.map(i=>value(depth,i,i))), end=mean(old.map(i=>value(depth,K,i)));
+  element("rule").textContent=trace ?
+    "TRACE 分数为任务各自的指标。去空白只调整 C-STANCE、FOMC 和两项 NumGLUE 的整串匹配。" :
+    "CRG 使用各项原始严格判题，分数为 pass@1 百分比。";
+  const metrics=[["旧任务即时",imm],["旧任务最终",end],["遗忘 F",imm-end],
+                 ["全部任务最终",mean(stages.slice(1).map(i=>value(depth,K,i)))]];
+  element("stats").innerHTML=metrics.map(([k,v])=>"<div><small>"+k+"</small><b>"+fixed(v)+"</b></div>").join("");
+  const head=items=>"<thead><tr>"+items.map(x=>"<th>"+x+"</th>").join("")+"</tr></thead>";
+  const rows=data.order.map((t,index)=>{
+    const i=index+1, loss=value(depth,i,i)-value(depth,K,i);
+    const dataCells=stages.map(k=>{
+      const x=value(depth,k,i), a=.025+.94*x/100;
+      const style="background:rgba(4,78,75,"+a+");color:"+(a>.704?"#fff":a>.57?"#000":"#102b36");
+      return '<td class="'+(i===k?"diagonal":"")+'" style="'+style+'">'+fixed(x)+"</td>";
+    }).join("");
+    return '<tr class="'+(i===active?"selected":"")+'"><th><button type="button" data-task="'+i+'" aria-pressed="'+(i===active)+'">'+i+" · "+t.replaceAll("_","_<wbr>")+"</button></th>"+dataCells+
+      '<td class="'+(i===K||Math.abs(loss)<.000001?"":loss>0?"loss":"gain")+'">'+(i===K?"—":signed(loss))+"</td></tr>";
+  }).join("");
+  element("matrix").innerHTML=head(["任务 / 阶段",...stages,"F"])+"<tbody>"+rows+"</tbody>";
+  element("active").textContent="任务 "+active+"   ·   "+data.order[active-1]+"   /   各阶段得分";
+  const X=k=>42+840*k/K, Y=v=>210-1.86*v;
+  let svg='<svg viewBox="-16 0 926 245" role="img" aria-label="四个深度的测试得分随训练阶段变化" xmlns="http://www.w3.org/2000/svg">';
+  for(const level of [0,25,50,75,100]) svg+='<path d="M42 '+Y(level)+' H882" stroke="#d7e4e9"/><text x="32" y="'+(Y(level)+4)+'" text-anchor="end" fill="#526b7c" font-size="12">'+level+"</text>";
+  for(const k of stages) svg+='<text x="'+X(k)+'" y="230" text-anchor="middle" fill="#526b7c" font-size="12">'+k+"</text>";
+  svg+='<path d="M'+X(active)+' 15 V214" stroke="#d1792d" stroke-width="1.7" stroke-dasharray="5 4"/>';
+  for(const d of depths){
+    const points=stages.map(k=>[X(k),Y(value(d,k,active))]);
+    svg+='<polyline points="'+points.map(x=>x.join(",")).join(" ")+'" fill="none" stroke="'+colors[d-1]+'" stroke-width="'+(depth===d?3:1.8)+'"/>';
+    for(const [k,[x,y]] of points.entries()) svg+='<circle cx="'+x+'" cy="'+y+'" r="3.3" fill="'+colors[d-1]+'" stroke="white"><title>d='+d+" · 阶段 "+k+" · "+fixed(value(d,k,active))+"</title></circle>";
+  }
+  element("line").innerHTML=svg+"</svg>";
+  const taskRows=depths.map(d=>{
+    const vals=[0,active-1,active,K].map(k=>value(d,k,active));
+    const loss=value(d,K,active,1)-value(d,active,active,1);
+    return '<tr><th style="color:'+colors[d-1]+'">● d = '+d+"</th>"+vals.map(v=>"<td>"+fixed(v)+"</td>").join("")+"<td>"+
+      (active===K?"—":signed(vals[2]-vals[3]))+"</td><td>"+(active===K?"—":loss.toFixed(4))+"</td></tr>";
+  }).join("");
+  element("task").innerHTML=head(["深度","冻结","学习前","即时","最终","F","ΔNLL"])+"<tbody>"+taskRows+"</tbody>";
+}
+for(const node of document.querySelectorAll("select")) node.addEventListener("change",()=>{
+  if(node===opt) active=1;
+  refresh();
+});
+element("matrix").addEventListener("click",e=>{
+  const button=e.target.closest("button[data-task]");
+  if(!button) return;
+  active=Number(button.dataset.task);
+  refresh();
+  const chosen=element("matrix").querySelector("button[aria-pressed=true]");
+  chosen.focus({preventScroll:true});
+  if(element("active").getBoundingClientRect().top>innerHeight-200) element("active").scrollIntoView({block:"center"});
+});
+refresh();
+</script>
+</body>
+</html>

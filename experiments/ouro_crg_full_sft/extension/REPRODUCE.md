@@ -12,9 +12,23 @@ python -S -B -m unittest "$study.test_study" "$study.extension.test_extension"
 python -S -B -m "$study.extension.results" verify
 ```
 
-可在最后一条命令末尾加 `--suite crg` 或 `--suite trace`。程序解压每个条件的逐步日志与逐题结果，在临时目录重建 Markdown、CSV 和 JSON 并逐文件比对 SHA-256。它还会核对已发布的开发集选择、数据清单、训练预算、检查点哈希链、阶段与深度、题目顺序、终止原因和答案 NLL 汇总。完整性检查不需要读取模型文件。前向计算或重新验证权重内容需要原始模型与检查点。
+可在最后一条命令末尾加 `--suite crg` 或 `--suite trace`。完整复核要求所选基准的 12 条轨迹均已归档。程序解压每个条件的逐步日志与逐题结果，在临时目录重建 Markdown、CSV 和 JSON 并逐文件比对 SHA-256。它还会核对已发布的开发集选择、数据清单、训练预算、检查点哈希链、阶段与深度、题目顺序、终止原因和答案 NLL 汇总。完整性检查不需要读取模型文件。前向计算或重新验证权重内容需要原始模型与检查点。
 
 离线 CRG 采用记录中的逐题正误和格式判断。TRACE 的五项准确率可通过标签哈希复算，另外三项文本指标采用存储分数。精确重判全部任务需要下节的数据和依赖。
+
+## 重建图表和交互报告
+
+核对数字后可在仓库根目录运行以下命令。图使用 Matplotlib 3.11.2，交互报告还需 markdown-it-py 4.3.0。复核数字无需安装这两个包。默认输出使用两个基准，单独导出时在两条命令中都指定同一个 `--suite`。交互页会嵌入图、完整统计表、每个阶段的任务得分和 NLL，不需要联网加载任何样式或数据。页内的仓库链接以当前提交为准。
+
+```bash
+study=experiments.ouro_crg_full_sft
+figs=/path/to/output
+python -m "$study.extension.figures" --suite crg --out "$figs"
+python -m "$study.extension.export_html" "$figs/crg.html" --suite crg --figures "$figs" \
+  --ref "$(git rev-parse HEAD)"
+```
+
+绘图时输出 `figures-sha256.json`，记录基准排列顺序、各基准统计数据及六份图的哈希。导出前会核验这些信息。若切换基准或更新数据，先在目标目录重新绘图。
 
 ## 仅重算生成结果的分数
 
