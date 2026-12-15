@@ -65,4 +65,4 @@ TRACE 的两条完整轨迹显示，评测的逐任务耗时主要花在生成�
 
 Fisher 对照还提供冻结前置层复用选项。同一批输入上的多组读出探针共享前置层输出，各组按原配方计算循环核、采样得分梯度和更新摘要。在 GPU 2、3 上使用正式 Inkling 权重及四条 FOMC 标定样本，热身后的标定中位时间由 36.00 降至 34.44 秒，降幅 4.31%。每次复用命中 120 个前置层调用，梯度、更新后的适配器与 Fisher 摘要均通过逐张量一致性核验。 [前置层复用对照入口](../training_efficiency.py) · [双卡实测回执](efficiency/inkling-fisher-prelude.json)
 
-Fisher 的另一种提速候选让同一读出的多个探针使用一次前向。各探针仍使用各自的输出投影和采样序列，分别计算梯度后按原顺序更新摘要。独立复核使用固定版本的小规模 Inkling，在两个微批上将前向次数从 12 次降至 4 次。FP32 和 BF16 下的采样 token、梯度、随机状态及 Fisher 摘要均一致。正式权重下的双卡对照已排队，使用 MeetingBank 的已提交检查点及四条标定样本，包含 2,048 token 样本。候选与核验脚本位于 `trace-native-ce-seed11/performance/fisher-forward-probe/`。
+同一读出的多个 Fisher 探针可以共享一次前向。各探针使用各自的输出投影和采样序列，分别计算梯度后按原顺序更新摘要。GPU 2、3 使用 MeetingBank 的正式 Inkling 检查点和四条标定样本，输入长度为 911、2,048、336 和 1,380 个 token。热身后各测两次，标定中位耗时由 46.94 降至 36.38 秒，降幅 22.51%。主卡峰值分配由 32.23 升至 33.25 GiB。两种实现的 24 次探针观测及其采样 token、梯度、随机状态和 Fisher 摘要完全一致。正式训练使用封存配方。 [同读出前向复用入口](../fisher_forward_efficiency.py) · [双卡实测回执](efficiency/inkling-fisher-forward.json)

@@ -61,6 +61,16 @@ TRACE 默认输出为 `/data0/ziyi/looplora/trace-native-ce-seed11/inkling`。�
 
 训练和评测的独立耗时、两卡利用率采样及提速对照入口见 [工程效率记录](report/efficiency.md)。`experiments.trace-native-ce-seed11.dispatch_vllm` 使用同一套 GPU 和逐阶段租约，把同一方法已提交的相邻二至四个检查点交给一个 vLLM 引擎。入口读取正式配置和同评测配方的逐条一致性回执，写入原有阶段记录和逐条预测。 [分组入口](dispatch_vllm.py) · [Ouro TRACE 回执](report/efficiency/ouro-reuse.json) · [Inkling CRG 回执](report/efficiency/inkling-reuse.json)
 
+可用 Inkling TRACE 秩 8 Ours 第三阶段的已提交检查点复测两种 Fisher 计算路径。对照使用两张空卡，输出独立的用时、显存与一致性回执。 [对照入口](fisher_forward_efficiency.py) · [MeetingBank 样本实测](report/efficiency/inkling-fisher-forward.json)
+
+~~~bash
+native_root=/data0/ziyi/looplora/trace-native-ce-seed11
+CUDA_DEVICE_ORDER=PCI_BUS_ID CUDA_VISIBLE_DEVICES=2,3 "$inkling_python" \
+  -m experiments.trace-native-ce-seed11.fisher_forward_efficiency \
+  --config "$native_root/inkling/trace/ours-rank8/config.json" \
+  --stage 3 --examples 4 --output "$native_root/performance/meetingbank-fisher-reproduction.json"
+~~~
+
 ## 真权重预检
 
 Ouro 的 11 条配置和 Inkling 的 8 条配置均完成了末轮监督的两阶段开发训练与 vLLM 检查，并核对了真实权重合并和连续提示路径。正式报告由完整任务流的检查点和全量测试生成。 [Ouro 回执](preflight/ouro-receipt.json) · [Ouro 输入摘要](preflight/ouro-preparation.json) · [Inkling 回执](preflight/inkling-receipt.json) · [Inkling 输入摘要](preflight/inkling-preparation.json)
