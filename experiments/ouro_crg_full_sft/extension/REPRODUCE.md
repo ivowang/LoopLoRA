@@ -77,6 +77,21 @@ python -m "$study.extension.trace_eval" "$run" --seeds 11 --depths 4
 CUDA_VISIBLE_DEVICES='' python -m "$study.extension.trace_records" local --data "$run" --seeds 11 --depths 4
 ```
 
+## 实测训练成本
+
+四个深度匹配训练数据与更新次数。更多轮次会增加前向和反向计算。以下数值来自单张 RTX 5090 上各条轨迹的 [CRG 训练记录](report/crg/training.csv)和 [TRACE 训练记录](report/trace/training.csv)。
+
+| 基准与统计量 | d=1 | d=2 | d=3 | d=4 |
+|---|---:|---:|---:|---:|
+| CRG 每条轨迹训练分钟数 | 12.08 | 21.78 | 31.37 | 40.83 |
+| CRG 训练显存峰值（GiB） | 24.30 | 24.30 | 24.30 | 24.30 |
+| CRG 裁剪前梯度范数大于 1 的步数占比 | 92.7% | 88.4% | 86.6% | 86.8% |
+| TRACE 每条轨迹训练分钟数 | 28.60 | 54.93 | 80.25 | 105.43 |
+| TRACE 训练显存峰值（GiB） | 27.66 | 28.20 | 28.72 | 29.24 |
+| TRACE 裁剪前梯度范数大于 1 的步数占比 | 94.8% | 93.6% | 96.0% | 96.4% |
+
+训练时间将每项任务的 `seconds` 相加后对三个种子取均值，包含优化器初始化与阶段内检查，另需预留数据准备、预检、读写权重和全量推理的时间。显存取全部种子和任务的 `peak_bytes` 最大值，按 PyTorch 已分配张量统计，设备还需要驱动和缓存空间。两套实验均在每次更新前以 1 为上限裁剪全局梯度范数。表中占比为该深度全部 `clipped_steps` 之和除以 `updates` 之和。
+
 ## 权重与存储
 
 训练状态与底座文件不提交到 Git。下面给出未压缩空间，另须预留写入临时文件的空间。整个运行目录保留同一任务的最终 FP32 续训状态和各个任务末尾的完整 BF16 推理权重。每个进程提交下个任务时会临时多占约 5.35 GiB 的主权重空间。
@@ -87,10 +102,13 @@ CUDA_VISIBLE_DEVICES='' python -m "$study.extension.trace_records" local --data 
 | TRACE 一个种子四深度 | 85.5 GiB | 21.4 GiB | 106.9 GiB |
 | TRACE 三个种子四深度 | 256.5 GiB | 64.1 GiB | 320.6 GiB |
 
-本机通过无损压缩保存中间权重和最后的 FP32 状态。可用 NumPy 和 zstd 单独执行下列命令。程序默认保留原件。每个 BF16 阶段相对固定底座压缩，FP32 主权重相对同阶段的 BF16 值保存低 16 位和舍入残差。两种压缩均重建原始 safetensors 字节并按训练记录的 SHA-256 核验。核验 FP32 压缩件前请确保最后一份 BF16 文件在场。恢复 FP32 时若缺少该参考文件，程序会先从压缩件恢复并保留对应的 BF16 文件，需另有约 2.67 GiB 可用空间。
+本机通过无损压缩保存中间权重和最后的 FP32 状态。可用 NumPy 和 zstd 单独执行下列命令。程序默认保留原件。每个 BF16 阶段相对固定底座压缩，FP32 主权重相对同阶段的 BF16 值保存低 16 位和舍入残差。两种压缩均重建原始 safetensors 字节并按训练记录的 SHA-256 核验。
+
+[BF16 工具](../storage.py)在每次写入新压缩件前检查约 10.68 GiB 可用空间，恢复一份原件前检查约 6.68 GiB。[FP32 工具](masters.py)写入压缩件和恢复原件时均检查约 6.35 GiB。核验 FP32 压缩件前应先恢复对应的 BF16 文件。恢复 FP32 时如果缺少该文件，程序会先恢复并保留这份约 2.67 GiB 的 BF16 文件。因此在同一分区从两份压缩件恢复这对原件时，起始需预留约 9.02 GiB。批量操作还应为已写出的文件预留空间。
 
 ```bash
 export CUDA_VISIBLE_DEVICES=''
+export LOOPLORA_OURO_SNAPSHOT=/path/to/Ouro-1.4B
 study=experiments.ouro_crg_full_sft
 run=/path/to/new-trace-run
 python -m "$study.storage" "$run" pack --seed 11 --depths 4 --stages 1 2 3 4 5 6 7 8
