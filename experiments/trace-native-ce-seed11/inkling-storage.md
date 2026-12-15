@@ -1,0 +1,67 @@
+# Inkling 单卡训练的等价性检查
+
+Inkling 的三轮读出、任务顺序、损失、适配器、Fisher、优化器和微批划分沿用本目录的[末轮监督配方](README.md#inkling-trace-与-crg)。本页说明冻结专家怎样存放，以及如何在同一张 40 GiB A800 上验证训练。vLLM 使用原始模型快照和原有推理入口。
+
+## 冻结权重
+
+官方加载器将文本模型实例化为 693 个张量，合计 48.60 GiB。前 20 个解码层各有两个 NVFP4 专家投影。保留发布快照里的编码和块缩放值，把每个专家的码值与缩放值组合预先转换为 BF16 查找表。查表遵循原加载器的取整顺序，并保留带符号的零。每次访问投影时在 GPU 上恢复原始 BF16 值，送入 Transformers 的 `grouped_mm`。其余 653 个张量按原始 dtype 加载，含 281 个 FP32 张量。模型常驻张量共 21.35 GiB，训练峰值还包括展开的投影、激活、梯度和优化器状态。
+
+每次启动都核验官方快照文件和 693 个张量的名称、形状、dtype、长度与 SHA-256。40 个投影的摘要由 GPU 还原后的张量计算。所有解码层启用非重入激活检查点，以便反向时重新展开投影。 [加载器与校验](inkling_storage.py) · [逐位解码](packed_experts.py)
+
+## 为什么还需要核对梯度
+
+双卡实现把前六层和末六层放在副卡，把循环核与最终读出放在主卡。不同层使用残差历史时，原本会各自获得跨设备副本。该层的多路梯度先汇入副本，再汇回原张量。如果一张卡上的所有层直接引用同一个张量，BF16 加法的分组就可能改变。即使前向损失完全相同，更新结果仍可能不同。
+
+单卡实现保留上述反向路径，在原跨卡边界创建同设备副本。一个极小的回归测试用 $-256x+256x+x$ 展示这种取整差异。 [边界处理](inkling_storage.py) · [回归测试](../../tests/test_inkling_storage.py)
+
+## 原尺寸模型上的实测
+
+两个版本都从同一份秩 8 检查点出发。省略边界复制时，cryptarithm 和 FOMC 的损失完全相同，但梯度和更新后的参数均发生变化。cryptarithm 上，两条标定样本的 Fisher 总迹从双卡的 2,547.94 变为 2,662.64。恢复边界复制后，两个任务各三次独立更新都匹配双卡的梯度和参数哈希，最后一次更新后的 Fisher 统计与摘要也全部匹配。
+
+| 样本和操作 | 双卡用时（秒） | 单卡用时（秒） | 单卡峰值分配（GiB） |
+| --- | ---: | ---: | ---: |
+| CRG cryptarithm，16 条训练样本的一次更新 | 4.35 | 4.51 | 29.38 |
+| TRACE FOMC，16 条训练样本的一次更新 | 4.76 | 5.05 | 29.32 |
+| TRACE MeetingBank，4 条标定样本的六探针 Fisher | 46.94 | 50.89 | 30.40 |
+
+表中用时为墙钟时间。训练计时取热身后两次更新的中位数。前两行显存为三次试验的峰值，第三次含标定。MeetingBank 的双卡用时取两次热身后测量的中位数，单卡计时为一次测量。四条样本的序列长度依次为 911、2,048、336、1,380。抽样结果、随机数状态、梯度和压缩摘要逐位一致。单个更新的耗时无法直接推算整个任务流的加速比。
+
+[无边界复制的失败记录](report/efficiency/inkling-single-no-copies.json) · [保留边界复制的记录](report/efficiency/inkling-single-with-copies.json) · [双卡 cryptarithm](report/efficiency/inkling-train.json) · [双卡 FOMC](report/efficiency/inkling-fisher-prelude.json) · [双卡 MeetingBank](report/efficiency/inkling-fisher-forward.json)
+
+## 开发集重放结果
+
+两套任务流各有八个配置。每个配置的两个阶段均通过了训练状态比对，共 32 个检查点。回执中的 `reference` 与 `replay` 是两个文件各自的字节摘要，`content` 是排除运行目录、计时和显存字段后，两侧独立计算并核对一致的内容摘要。控制实验覆盖开发集和上表所列样本。完整任务流的结果另行执行全量评测和计分审计。 [单卡重放回执](preflight/inkling-single-receipt.json) · [原 TRACE 预检](preflight/inkling-receipt.json) · [原 CRG 预检](../inkling-mini-trace-crg-seed11/report/preflight-receipt.json)
+
+| 显存压力检查 | 监督位置数 | 单卡峰值分配 |
+| --- | ---: | ---: |
+| MeetingBank，2,048 个文本位置及加提示后的 2,080 个位置 | 460 | 30.87 GiB |
+| ScienceQA，秩 32 Ours，4 条样本 | 1,781 | 31.41 GiB |
+| ScienceQA，HiDe-Prompt，3 条样本 | 1,707 | 31.15 GiB |
+
+## 如何复核
+
+先准备两套正式配置与双卡开发集预检记录，按[复现步骤](README.md#inkling-trace-与-crg)设置 Inkling 环境变量。下列命令使用同一个计算节点上的两个原始输出目录。首次准备缓存需要在 CPU 内存中实例化官方文本模型。重复使用已验证的缓存可跳过第一条 Python 命令。
+
+~~~bash
+study=experiments.trace-native-ce-seed11
+cache=/data0/ziyi/looplora/trace-native-ce-seed11/performance/inkling-single
+proof="$cache/replay-01"
+snapshot=/data0/ziyi/looplora/models/inkling-2-mini-base
+CUDA_VISIBLE_DEVICES="" "$inkling_python" -m "$study.inkling_storage" \
+  --cache "$cache" --snapshot "$snapshot"
+"$inkling_python" -m "$study.packed_training" preflight \
+  --cache "$cache" --work "$proof" --gpus 0 1 2 3
+~~~
+
+预检目录须为新路径。该过程只占一张卡，按顺序执行以下检查。
+
+1. 在 MeetingBank 上复现 2,048 个文本 token、460 个目标位置的反传和六次 Fisher 观测，另测带 32 个连续提示的 2,080 个位置。原始长序列记录提供 Fisher 汇总，单卡记录另存损失、梯度及每个摘要的哈希。
+2. 按训练种子重建 ScienceQA 的微批，选择监督位置最多的批次。普通输入的微批包含 1,781 个目标位置，带提示的微批包含 1,707 个。这里只测反传和峰值显存。
+3. 从冻结快照分别重放两套数据上的每个方法。每个配置使用原两阶段开发预检的 32 条训练样本上限、一个 epoch 和两条标定样本上限。核验 32 个检查点中的全部适配器、历史状态和训练统计。比较时去掉运行目录、计时与显存字段。所有检查通过后，才可用下列入口启动尚未开始的正式训练。
+
+~~~bash
+"$inkling_python" -m "$study.packed_training" train \
+  --cache "$cache" --work "$proof" --bench trace --arm inflora --gpus 0 1 2 3
+~~~
+
+可选 `trace` 和 `crg`，方法名与同目录的配置文件夹一致。调度器与原作业使用相同的物理 GPU 锁、训练锁、日志、检查点和 SwanLab 轨迹。单卡启动器额外写入 `frozen-storage.json`，其中包含预检、配置、加载结果和所有训练产物的摘要。若任务中断，须检查这份记录和训练日志，区分完整单卡训练与双卡续训。 [预检实现](storage_preflight.py) · [训练入口](packed_training.py)

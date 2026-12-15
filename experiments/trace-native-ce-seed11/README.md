@@ -35,6 +35,8 @@ Ouro 的旧版 TRACE 配置对六条基线和两档 Ours 均使用 $\mathrm{CE}_
 
 使用固定权重快照及 vLLM 0.35.0 环境。可为 TRACE 复用经样本 ID、模型权重、解码配方、查询签名和原始分数复核的冻结参考与查询缓存。TRACE 新建训练配置和两阶段真权重预检，所有正式训练阶段均从本次轨迹产生。 [模型与运行环境](../inkling-mini-trace-crg-seed11/README.md)
 
+下方是原始双卡训练入口。查阅[单卡训练的等价性检查](inkling-storage.md)可复核冻结专家的无损存储、BF16 梯度求和顺序，以及两套任务流中 32 个开发集检查点的逐位重放步骤。
+
 ~~~bash
 inkling_env=/data0/ziyi/looplora/envs/inkling-mini-vllm035
 inkling_archive=/data0/ziyi/looplora/inkling-mini-trace-crg-seed11
@@ -59,9 +61,11 @@ TRACE 默认输出为 `/data0/ziyi/looplora/trace-native-ce-seed11/inkling`。�
 
 三个队列使用同一套物理 GPU 租约，可根据当前空卡调整 `--gpus`。阶段已落盘后可续跑。 [27 条 SwanLab 轨迹](swanlab-runs.json) · [SwanLab 追踪指南](../../docs/guides/swanlab.md)
 
-训练和评测的独立耗时、两卡利用率采样及提速对照入口见 [工程效率记录](report/efficiency.md)。`experiments.trace-native-ce-seed11.dispatch_vllm` 使用同一套 GPU 和逐阶段租约，把同一方法已提交的相邻二至四个检查点交给一个 vLLM 引擎。入口读取正式配置和同评测配方的逐条一致性回执，写入原有阶段记录和逐条预测。 [分组入口](dispatch_vllm.py) · [Ouro TRACE 回执](report/efficiency/ouro-reuse.json) · [Inkling CRG 回执](report/efficiency/inkling-reuse.json)
+训练和评测的独立耗时、利用率采样及提速对照入口见 [工程效率记录](report/efficiency.md)。`experiments.trace-native-ce-seed11.dispatch_vllm` 使用同一套 GPU 和逐阶段租约，把同一方法已提交的相邻二至四个检查点交给一个 vLLM 引擎，写入原有阶段记录和逐条预测。 [分组入口](dispatch_vllm.py)
 
-Inkling TRACE 的分组入口核验 TRACE 的准备记录、原生末轮训练和评测配方。先用 `vllm_stage_reuse --probe-output` 在相同配方下复算至少两个完整的阶段，再把通过的逐条一致性回执交给分组入口。 [逐条复算入口](vllm_stage_reuse.py)
+对 LoRA 类方法，先用 `vllm_stage_reuse --probe-output` 在相同配方下复算至少两个完整的阶段，再用 `--proof` 指定通过的逐条一致性回执。 [逐条复算入口](vllm_stage_reuse.py) · [Ouro TRACE 回执](report/efficiency/ouro-reuse.json) · [Inkling CRG 回执](report/efficiency/inkling-reuse.json)
+
+HiDe-Prompt 和 CODA-Prompt 直接使用原生评测入口的 `--first` 和 `--last`，只改变连续的阶段范围。`--proof` 指向同一输出目录的 `preflight/receipt.json`。入口检查相同方法的两阶段开发集记录、模型、末轮监督、训练来源和各阶段锁。Inkling 的开发预检在同一引擎上切换两阶段，Ouro 的开发预检分别运行两个阶段，并单独验证词表头替换与恢复。这些预检只覆盖开发集。每阶段的正式分数都通过原有的全量预测和计分审计后才进入主表。 [原生连续提示评测](../../looplora/prompt_evaluation.py)
 
 可用 Inkling TRACE 秩 8 Ours 第三阶段的已提交检查点复测两种 Fisher 计算路径。对照使用两张空卡，输出独立的用时、显存与一致性回执。 [对照入口](fisher_forward_efficiency.py) · [MeetingBank 样本实测](report/efficiency/inkling-fisher-forward.json)
 

@@ -44,6 +44,17 @@ Inkling TRACE LoRA 的 MeetingBank、20Minuten 和 Py150 合计占优化器循�
 
 原始采样保存在数据盘的 `trace-native-ce-seed11/gpu-samples-20261215.csv`。
 
+2026 年 12 月 15 日 21:32 至 21:35，单卡等价性预检期间每秒采样一次，共 181 次。下表用于定位低活跃时段。各卡承担的模型、任务和计算阶段不同，不能用活跃率之比估算训练加速比。
+
+| GPU | 采样期间的任务 | 平均内核活跃率 | 零活跃采样 | 平均功率 |
+| --- | --- | ---: | ---: | ---: |
+| 0 | Inkling 两阶段开发集训练重放，多种方法 | 70.0% | 9/181 | 213.6 W |
+| 1 | Ouro TRACE，CODA-Prompt，MeetingBank | 97.9% | 0/181 | 346.3 W |
+| 2 | Inkling CRG，秩 32 Ours，jugs 标定，循环核 | 28.5% | 0/181 | 81.0 W |
+| 3 | 同一 jugs 标定，首尾解码层 | 7.6% | 98/181 | 65.8 W |
+
+单卡方案保持原有权重值、激活检查点、训练批次和算子，减少跨设备等待，并允许其他训练或评测独立占用空出的卡。原始观测保存在数据盘的 `trace-native-ce-seed11/performance/inkling-single-canary.csv`。 [单卡微批计时与逐位核验](../inkling-storage.md#原尺寸模型上的实测)
+
 15:02 起的另一组 60 次采样中，GPU 0、1 分别承担 Inkling TRACE 的 MeetingBank Fisher 标定中的循环核和其他解码层，平均内核活跃率为 52.1% 和 10.0%。同时训练 Ouro SD-LoRA 与 HiDe-Prompt 的 GPU 2、3 分别为 96.8% 和 98.2%。该组采样保存在 `trace-native-ce-seed11/performance/gpu-samples-20261215-inkling-trace-fisher.csv`。
 
 ## 引擎复用与训练对照
