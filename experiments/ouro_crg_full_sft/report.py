@@ -19,9 +19,9 @@ def table(path, items):
         writer.writerows(items)
 
 
-def verify_checkpoints(receipt, seed, training):
+def verify_checkpoints(receipt, seed, training, *, depths=DEPTHS):
     require(receipt["seed"] == seed, "Wrong checkpoint audit")
-    for d in DEPTHS:
+    for d in depths:
         group = receipt["depths"][str(d)]
         require(len(group) == len(TASKS), "Missing stage in checkpoint audit")
         for k, point in enumerate(group, 1):

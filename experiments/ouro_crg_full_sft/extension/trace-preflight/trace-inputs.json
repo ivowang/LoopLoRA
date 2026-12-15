@@ -1,0 +1,577 @@
+{
+  "limit": 8192,
+  "manifest": "dc7b6f9002898510a68ff990957d3cc79d914a3667448c23b205813102be0531",
+  "native": "62b4d48f8ea9947f97d636a43a8ab2fa12f8c5f25754d9862034fe682a151786",
+  "tasks": {
+    "20Minuten": {
+      "dev": {
+        "count": 200,
+        "ids_sha256": "8f995880ac8e00eee14d6655ee86c64d6bec7b28e4c67e2aa4f113ae9a7d6753",
+        "lengths_sha256": "a5a2b11bd2497cc84907929b545abf332c7a9bd4a3b487473766d5393d1cba0e",
+        "max_prompt": 2422,
+        "max_target": 234,
+        "prompt_truncations": 5,
+        "target_sizes_sha256": "9291299c57f1f42d0ffc2fda5042935762831bdcf90cc11c7bb20251f342244c",
+        "target_tokens": 21751,
+        "teacher_truncations": 5
+      },
+      "test": {
+        "count": 200,
+        "ids_sha256": "44f720ee8659b1f0232cb95c3f59d4927b1a35711877a40611ae065b8a727272",
+        "lengths_sha256": "a6e58f31366409112c4f8bb35ca6c834a7fc244cf7917dd7446f8751a9fd0c2d",
+        "max_prompt": 2637,
+        "max_target": 264,
+        "prompt_truncations": 6,
+        "target_sizes_sha256": "74b53879fe2540fcb532eb67d8a91eae0f2413d82ae5df92fc4e5f1e8ce5f9c4",
+        "target_tokens": 21573,
+        "teacher_truncations": 7
+      },
+      "train": {
+        "count": 1000,
+        "ids_sha256": "b295316ef404ee65281b3ece6e30b6046d73cf68eff1c4b089a736d8c36ea052",
+        "lengths_sha256": "0ad9641cbd23e414f0723980193b72496649d1fff59c090209d34c7e010a56d7",
+        "max_prompt": 3354,
+        "max_target": 326,
+        "plans": {
+          "11": {
+            "example_exposures": 5000,
+            "max_micro": 8192,
+            "microbatches": 798,
+            "padded_tokens": 5083083,
+            "schedule_sha256": "3f4e42a6c57df925072761639a546ec55130db24f4d7ea61686911aa0498bc74",
+            "step_budgets_sha256": "99dff43ba1ed621b870f58f749fe50f052cb7698527325bbedc007469b41589d",
+            "tokens": 514870,
+            "updates": 315
+          },
+          "22": {
+            "example_exposures": 5000,
+            "max_micro": 8192,
+            "microbatches": 800,
+            "padded_tokens": 5084054,
+            "schedule_sha256": "556dce1e689fd3e5ce1bee03f8176a57f9d8c92148f25adf83b2b692542aa3b9",
+            "step_budgets_sha256": "58aaed5d7f2288b027d08e83c567bb7925263ffa653d0693558e0ecf531a7bf2",
+            "tokens": 514870,
+            "updates": 315
+          },
+          "33": {
+            "example_exposures": 5000,
+            "max_micro": 8192,
+            "microbatches": 801,
+            "padded_tokens": 5082519,
+            "schedule_sha256": "3cee3dd8642f65b2f0907625761ca3e4b50d674ac233bc0333013d0b44fc56ad",
+            "step_budgets_sha256": "d013c160e7132853206a63effb13a6f051d469b69bbce04d7542facf8d8b9d87",
+            "tokens": 514870,
+            "updates": 315
+          }
+        },
+        "prompt_truncations": 18,
+        "target_sizes_sha256": "b7e754776e9fb06f968c170990bdf6bfd22f33c53d2f7bb79c9330bf9bb05fcf",
+        "target_tokens": 102974,
+        "teacher_truncations": 16
+      }
+    },
+    "C-STANCE": {
+      "dev": {
+        "count": 256,
+        "ids_sha256": "33379842a02a58777a79e96e5c7fafcc13cd039b83d1f942e497e2afd41654ab",
+        "lengths_sha256": "8953eb150cc8b6bc590623903aa95fe6c0811cca0d4fcfa84c65a16cfc9ff16d",
+        "max_prompt": 549,
+        "max_target": 2,
+        "prompt_truncations": 0,
+        "target_sizes_sha256": "8f3d2903e80c356756875e594920568624855a08853ed8161b9731f1055124a5",
+        "target_tokens": 512,
+        "teacher_truncations": 0
+      },
+      "test": {
+        "count": 2000,
+        "ids_sha256": "4da5e9efa5444d66fc0f7c2177037da4b845163578c04a68971565da6f7098e9",
+        "lengths_sha256": "4ac7c2fa7e68972f6d4f3ee3a04667a2e0a6ced562840c88317dc4981b329c8c",
+        "max_prompt": 557,
+        "max_target": 2,
+        "prompt_truncations": 0,
+        "target_sizes_sha256": "1aa183bcb0d8490383187ce7382fae918ebf11a0608374b7b7b09ba96ca42bc3",
+        "target_tokens": 4000,
+        "teacher_truncations": 0
+      },
+      "train": {
+        "count": 1000,
+        "ids_sha256": "86b4cb4c07e6838c97735bf2fe2836a2df55a51076f44f71d27b47a3affbfd72",
+        "lengths_sha256": "aa41832d6a7b0508f3330f8441c09b5e71598d045a16ad481eb99b7b8def8136",
+        "max_prompt": 476,
+        "max_target": 2,
+        "pilot": {
+          "example_exposures": 1024,
+          "max_micro": 7568,
+          "microbatches": 64,
+          "padded_tokens": 285664,
+          "schedule_sha256": "445aa5f9d317e0a6e18fba8d6b7c37be7680d325c9ee73b824cfc0bac9d402fa",
+          "step_budgets_sha256": "458b9b6a3097d90895b30e77af6662fbf5bd18bd1e058b74c361e39601a0012e",
+          "tokens": 2048,
+          "updates": 64
+        },
+        "pilot_ids_sha256": "0a86f43a978cabd1215e88cbcd0e3c184718f5566694e57735ee26532412d778",
+        "plans": {
+          "11": {
+            "example_exposures": 5000,
+            "max_micro": 7648,
+            "microbatches": 315,
+            "padded_tokens": 1402344,
+            "schedule_sha256": "9eb933fe0bcae5fbef6aef3bbfff8e501d3faa0ddedf6cd345f23843934fdaf9",
+            "step_budgets_sha256": "3f1233e305680e919100aee7e5769e20691bf01dbfb97923bdaa4eeafe657afc",
+            "tokens": 10000,
+            "updates": 315
+          },
+          "22": {
+            "example_exposures": 5000,
+            "max_micro": 7648,
+            "microbatches": 315,
+            "padded_tokens": 1403440,
+            "schedule_sha256": "4e58391650fdc6d76ed368899b84c11189ad19deeb5d30cb0b1d2974a88128a6",
+            "step_budgets_sha256": "a82a880e6977e1b5d41d15558b3de40ebe5a4e7c2df4a8ec81d045d3ff9b84f9",
+            "tokens": 10000,
+            "updates": 315
+          },
+          "33": {
+            "example_exposures": 5000,
+            "max_micro": 7648,
+            "microbatches": 315,
+            "padded_tokens": 1402736,
+            "schedule_sha256": "636a20d8ac48af6eae9f39bb69995a38615e03149520aedf63a2c7ced1f6288e",
+            "step_budgets_sha256": "3bd12d635e8a256ebf9cdc3490b534afb17dac00c14dbed60b60cac473571096",
+            "tokens": 10000,
+            "updates": 315
+          }
+        },
+        "prompt_truncations": 0,
+        "target_sizes_sha256": "6bc1575590ad91712fba5fa05fefdc16282375fa558baa332c98c146e5b14a44",
+        "target_tokens": 2000,
+        "teacher_truncations": 0
+      }
+    },
+    "FOMC": {
+      "dev": {
+        "count": 256,
+        "ids_sha256": "d4e5ad0924add7a64df27c9cd813eb460f7e7509584f1ba0778b3dd322aabdd8",
+        "lengths_sha256": "c0be3f145cf26346a417018f310954196bd92bfb3d0dfc97b21eb9f5f41414e6",
+        "max_prompt": 297,
+        "max_target": 2,
+        "prompt_truncations": 0,
+        "target_sizes_sha256": "8f3d2903e80c356756875e594920568624855a08853ed8161b9731f1055124a5",
+        "target_tokens": 512,
+        "teacher_truncations": 0
+      },
+      "test": {
+        "count": 496,
+        "ids_sha256": "040a620fcd9f086481128722486aa8535b662d87c73f97013a47db08952cd4a0",
+        "lengths_sha256": "16ccc2e2b102df46abfe10b77a04dcdfb40d3a3017baf36dff30ba97bfd5fcfd",
+        "max_prompt": 235,
+        "max_target": 2,
+        "prompt_truncations": 0,
+        "target_sizes_sha256": "de6efd7548d83fdb993940745111116b2509e3159429a5aefeabcea618be3670",
+        "target_tokens": 992,
+        "teacher_truncations": 0
+      },
+      "train": {
+        "count": 1000,
+        "ids_sha256": "d688703e94eccb29ced77d7230d7e79f5195e42ceb5014f59543c0703c257c53",
+        "lengths_sha256": "0293061d543c3c2b29a6992c4d939a59fe8a78ea178b4a101948c9bc8e8f0cfd",
+        "max_prompt": 235,
+        "max_target": 2,
+        "pilot": {
+          "example_exposures": 1024,
+          "max_micro": 3792,
+          "microbatches": 64,
+          "padded_tokens": 89504,
+          "schedule_sha256": "2d01e7e9fd996fac63ddd509bf44e4929b3785775541fa2e489c92270e7fac5b",
+          "step_budgets_sha256": "3b52aa354559c593f4d1c1f269c533cabcf8770da51512eda87191b6a33115eb",
+          "tokens": 2048,
+          "updates": 64
+        },
+        "pilot_ids_sha256": "fa5082040829dc48fbd5850297416855964fcdf85cdc15ae1ee0a11e491fe4b9",
+        "plans": {
+          "11": {
+            "example_exposures": 5000,
+            "max_micro": 3792,
+            "microbatches": 315,
+            "padded_tokens": 432800,
+            "schedule_sha256": "517dec15758c6a5d776a197e45750315d9fab237069b4c8fb83a5973778a527f",
+            "step_budgets_sha256": "2c9d66922548056f396ea8e00c1be1f03350984c9cd4c25a784ba826c1994fa1",
+            "tokens": 10000,
+            "updates": 315
+          },
+          "22": {
+            "example_exposures": 5000,
+            "max_micro": 3792,
+            "microbatches": 315,
+            "padded_tokens": 433088,
+            "schedule_sha256": "c87032129d12002178f642706033a403739552c390194292a804b88e7eda56b5",
+            "step_budgets_sha256": "d9feae7c12496fada6185b469d0df648ce0eafe98fc165d2417a6f33efa0b108",
+            "tokens": 10000,
+            "updates": 315
+          },
+          "33": {
+            "example_exposures": 5000,
+            "max_micro": 3792,
+            "microbatches": 315,
+            "padded_tokens": 430912,
+            "schedule_sha256": "42f842883d1d4e71c4ca503c2ce2d9d4cdb12248fcb7773b472e21fd4e9a38c4",
+            "step_budgets_sha256": "2a397a9a3512bc80058006400eda6ce663db21a1eebefc2e65b2f6bd3b00c225",
+            "tokens": 10000,
+            "updates": 315
+          }
+        },
+        "prompt_truncations": 0,
+        "target_sizes_sha256": "6bc1575590ad91712fba5fa05fefdc16282375fa558baa332c98c146e5b14a44",
+        "target_tokens": 2000,
+        "teacher_truncations": 0
+      }
+    },
+    "MeetingBank": {
+      "dev": {
+        "count": 256,
+        "ids_sha256": "3d009a4590d9b61943a200c98d201becd5cfb4585e912446bf6f010b8f691134",
+        "lengths_sha256": "d0a94e3927789970c0af4863a6cf8bdc4162070a53232c91d52237bb3f6bf1c1",
+        "max_prompt": 62147,
+        "max_target": 845,
+        "prompt_truncations": 115,
+        "target_sizes_sha256": "cc99e3827761df01d070832cc424b95c2d4fa41cd6ac5bf82dcda1d420521945",
+        "target_tokens": 26421,
+        "teacher_truncations": 112
+      },
+      "test": {
+        "count": 692,
+        "ids_sha256": "332893080424d4ec0464ba8a75a476a0e6a207eb8742f772e10b45d86dc3f88e",
+        "lengths_sha256": "83aa925a344ae80de1ca24411b0efdad4a4a4a05bfb2977f7f3d485d5e08ce1c",
+        "max_prompt": 76449,
+        "max_target": 737,
+        "prompt_truncations": 290,
+        "target_sizes_sha256": "73557880e562a3c0a04858cebea72e99b1ee6dc2572e461bd32c3886f38809f0",
+        "target_tokens": 65951,
+        "teacher_truncations": 280
+      },
+      "train": {
+        "count": 1000,
+        "ids_sha256": "03752b78dc17e6529e27593ef1c07d7e1e6ce1f8c69db75e7ecc5d17bf027e5a",
+        "lengths_sha256": "8e4b846614901db0b970f9204171f54d9bb997c003582162f49620fbc3e3cab3",
+        "max_prompt": 81684,
+        "max_target": 954,
+        "pilot": {
+          "example_exposures": 1024,
+          "max_micro": 8192,
+          "microbatches": 182,
+          "padded_tokens": 1333052,
+          "schedule_sha256": "e4a05ba2d4994745d04e741109ff7657d851287cc0fdb9b29a66c1db34352d72",
+          "step_budgets_sha256": "71df41cdb26c720608d2b981af3972a6d40b3ad861a5c18f6adbf59044a19476",
+          "tokens": 103424,
+          "updates": 64
+        },
+        "pilot_ids_sha256": "b10578222baab7b27e5cf92a12ddccf3e7c3f3df933e7e165c2608b5ebbb71c3",
+        "plans": {
+          "11": {
+            "example_exposures": 5000,
+            "max_micro": 8192,
+            "microbatches": 897,
+            "padded_tokens": 6534205,
+            "schedule_sha256": "98d70d613404df559ae8ab04af0318dec723271526589135d3f75f3b2987b8e8",
+            "step_budgets_sha256": "1870841573a66bd0aae89bdd8b518f4588cecf9758da8bbb3929590cf8c96931",
+            "tokens": 498790,
+            "updates": 315
+          },
+          "22": {
+            "example_exposures": 5000,
+            "max_micro": 8192,
+            "microbatches": 898,
+            "padded_tokens": 6534506,
+            "schedule_sha256": "c3d2d785caebaecbbcbb684a1726e8d2bbf1ff395a3aef556007271765aded2e",
+            "step_budgets_sha256": "a8640fa7fc1d3d8c0b0c822958ec7ff1ac37cc1f432f9d3e78e3596bd7f38221",
+            "tokens": 498790,
+            "updates": 315
+          },
+          "33": {
+            "example_exposures": 5000,
+            "max_micro": 8192,
+            "microbatches": 902,
+            "padded_tokens": 6535121,
+            "schedule_sha256": "da2cfe29f277474cad3be51768242d5411ae8b4006f1c958b6f665fab4b51b56",
+            "step_budgets_sha256": "c0c877b6f774677c9e312b107f58f771ceb843e81b9670bd7e971a0a9c20a907",
+            "tokens": 498790,
+            "updates": 315
+          }
+        },
+        "prompt_truncations": 380,
+        "target_sizes_sha256": "7746c67a8a3bb00cdb8d7a48f2a40e992b0d1e2e8ceeabf7e6d566ecb4460dc3",
+        "target_tokens": 99758,
+        "teacher_truncations": 373
+      }
+    },
+    "NumGLUE-cm": {
+      "dev": {
+        "count": 41,
+        "ids_sha256": "c8f299b9ea624355c2179fbae95d6bac03c6fe525cbc7978b5d72d5a00bd5e38",
+        "lengths_sha256": "3d068e1f2eb503ecf262bacdac7c7e7ac8d71c9b91573bc7355fb3e745759e7c",
+        "max_prompt": 75,
+        "max_target": 4,
+        "prompt_truncations": 0,
+        "target_sizes_sha256": "057231c4048fb63eb0fc25eb0b69179d95b44a99070b833c1a98f33798a9b90d",
+        "target_tokens": 118,
+        "teacher_truncations": 0
+      },
+      "test": {
+        "count": 81,
+        "ids_sha256": "510c979b1b6af7a17b68f038833b5e3d955658ff0ce41e58149c57fadf07682e",
+        "lengths_sha256": "7517a0ea31dc1cbbe3a834b7350eb2d3a747724c073eca0d39231f78e5a2935a",
+        "max_prompt": 84,
+        "max_target": 6,
+        "prompt_truncations": 0,
+        "target_sizes_sha256": "abf7dbb1177f03531d8f6ca836e18b4cc67308cbd6826118d4f9a78a6cb03f92",
+        "target_tokens": 266,
+        "teacher_truncations": 0
+      },
+      "train": {
+        "count": 154,
+        "ids_sha256": "659600493ccc08e0c7171252bf2f04174505ff5356f699706b363c1b4d3b9fe2",
+        "lengths_sha256": "cd071f3e2fb90461085569c0195cd7d8eaaf05810a7fe5b8d2590105901008db",
+        "max_prompt": 107,
+        "max_target": 19,
+        "plans": {
+          "11": {
+            "example_exposures": 770,
+            "max_micro": 1232,
+            "microbatches": 50,
+            "padded_tokens": 45200,
+            "schedule_sha256": "c0d865e40cb991c78848924695ee49d21d99a211797d5544c119ef53ea3b9e9e",
+            "step_budgets_sha256": "03339fe88f5ca6a5711ebb22e1383f8a51e73efbb6350d6ee53c0972be207b0a",
+            "tokens": 2615,
+            "updates": 50
+          },
+          "22": {
+            "example_exposures": 770,
+            "max_micro": 1232,
+            "microbatches": 50,
+            "padded_tokens": 45200,
+            "schedule_sha256": "5f81af1c1d5241321cb1098c3a512ee7384bad8176e21bc2fb303b049b112ba1",
+            "step_budgets_sha256": "90e38c20d96066be086e4c8483445bf9eaee0d7a0bf4adeee4e08cbad9b0925d",
+            "tokens": 2615,
+            "updates": 50
+          },
+          "33": {
+            "example_exposures": 770,
+            "max_micro": 1232,
+            "microbatches": 50,
+            "padded_tokens": 45200,
+            "schedule_sha256": "1dd2654d4da42b43c4bbb37c257e553f222e49398a6b4564bb55c05fa7418904",
+            "step_budgets_sha256": "01e5d065c3f61986711cc4506727b86aec3dbd98e9a3729647557152dc5ef481",
+            "tokens": 2615,
+            "updates": 50
+          }
+        },
+        "prompt_truncations": 0,
+        "target_sizes_sha256": "1d0f435139aceb11c3a8f38abdebe5e9dcb69a30b9eef04c0be80bd5c6f8fee4",
+        "target_tokens": 523,
+        "teacher_truncations": 0
+      }
+    },
+    "NumGLUE-ds": {
+      "dev": {
+        "count": 162,
+        "ids_sha256": "16d053f50dcf8c0b9cca6a29d15c45da1214c2d34e1a0cff651cb50063fe5103",
+        "lengths_sha256": "35d7e130508200478aea12f754d98740f85e27725768690fdb034095920bceaa",
+        "max_prompt": 60,
+        "max_target": 6,
+        "prompt_truncations": 0,
+        "target_sizes_sha256": "1b0993ea172f7a22edac7e22721b0ac02b6e3e3c3f2527bd8ead3b20e01e4834",
+        "target_tokens": 540,
+        "teacher_truncations": 0
+      },
+      "test": {
+        "count": 325,
+        "ids_sha256": "9eab63c7d5e0faeec84b11e0d37206637b8b26961353e671057bb0df30e08146",
+        "lengths_sha256": "124b58f79dcd87021431b1706e1a73afd15079d1fb04e36ae1bd88d06cb220df",
+        "max_prompt": 57,
+        "max_target": 6,
+        "prompt_truncations": 0,
+        "target_sizes_sha256": "21e942fab3bbaf20bc21f97f132474d5602d314adfebcbf5d0c0645278ef7c4b",
+        "target_tokens": 1064,
+        "teacher_truncations": 0
+      },
+      "train": {
+        "count": 893,
+        "ids_sha256": "1098fa34bf84cd40d52a52a1202aeaea8e583ebfa128e36bb021aada819d2b95",
+        "lengths_sha256": "798f73ce73b7260151444d78159fdd1a5cbed55e43c5d5bba4659ac6d6df2873",
+        "max_prompt": 76,
+        "max_target": 6,
+        "plans": {
+          "11": {
+            "example_exposures": 4465,
+            "max_micro": 1264,
+            "microbatches": 280,
+            "padded_tokens": 192282,
+            "schedule_sha256": "bcb405bc468bce5df6e36c90f28af2f2eca0c57dd550d54a8914ce5b30c6fab4",
+            "step_budgets_sha256": "69bd974f387c5bd5f736584e87c90928a4c5e45b5992c825322fd27281a19aa8",
+            "tokens": 14880,
+            "updates": 280
+          },
+          "22": {
+            "example_exposures": 4465,
+            "max_micro": 1264,
+            "microbatches": 280,
+            "padded_tokens": 192538,
+            "schedule_sha256": "c252e1c74df49c6d538766e43ba2e19aeccf2ed583f8c6d1982a9297f594a772",
+            "step_budgets_sha256": "4659628f14a3fb8b932daac4f25c7db5ea5339cf33380516e94f68e4c6016ec8",
+            "tokens": 14880,
+            "updates": 280
+          },
+          "33": {
+            "example_exposures": 4465,
+            "max_micro": 1264,
+            "microbatches": 280,
+            "padded_tokens": 192430,
+            "schedule_sha256": "679182333ec883f4b20c8b960ce8bb49aca61bd3b9f2161cb29e5deb28e0d15a",
+            "step_budgets_sha256": "927132efd2900e4adcbda5ff97692f3c889d6dc5d3a1faedbf45c108274d555b",
+            "tokens": 14880,
+            "updates": 280
+          }
+        },
+        "prompt_truncations": 0,
+        "target_sizes_sha256": "24a00c50b0b777cf77cf66262b587e47b2dd1c350642827b883e70bca0779c68",
+        "target_tokens": 2976,
+        "teacher_truncations": 0
+      }
+    },
+    "Py150": {
+      "dev": {
+        "count": 256,
+        "ids_sha256": "ff2bbf0d928970cf10986de505ee4ae67bad4fc4c8131ff03b11256ae733cfac",
+        "lengths_sha256": "46893c3e1406a9c6b67d0ca9f424fd4b67a2e8f4bf24042bf463336d0862a4c5",
+        "max_prompt": 14724,
+        "max_target": 144,
+        "prompt_truncations": 32,
+        "target_sizes_sha256": "ff6f8228c80ad06c19db71aedd2457c7e49460343cefb162d1eb2b651b810d34",
+        "target_tokens": 3764,
+        "teacher_truncations": 30
+      },
+      "test": {
+        "count": 2000,
+        "ids_sha256": "a7e8a58906dd39dd3c78f9380c9f0b601258ebb3c25c482e6497870aa22a6789",
+        "lengths_sha256": "77c2a9d29fcb0a48c2694d91fe8a7e5e1b2b5f8e41a344d4421a2386ede8c0da",
+        "max_prompt": 26579,
+        "max_target": 135,
+        "prompt_truncations": 220,
+        "target_sizes_sha256": "e4c02794be153be169aad409befb74207788a67b2e21651559b1c38f84506e38",
+        "target_tokens": 27819,
+        "teacher_truncations": 215
+      },
+      "train": {
+        "count": 1000,
+        "ids_sha256": "bbca403294cba85a791b9e9c0ffcd0618e166aa40cea224d84cbd058807b5b31",
+        "lengths_sha256": "d3e09a5758b5c05ac2ed03dc2b50dbc95494d3b857cc9caa731945b6dd92a90e",
+        "max_prompt": 65958,
+        "max_target": 111,
+        "plans": {
+          "11": {
+            "example_exposures": 5000,
+            "max_micro": 8192,
+            "microbatches": 566,
+            "padded_tokens": 3158143,
+            "schedule_sha256": "80c13b43da9cf42455ba844b9cdae2a719f80bf270271ec6c720762e9cf35f40",
+            "step_budgets_sha256": "4035948e845582cc9d234a3cf9d6e967ab6740907f94dd7e20b5da34ea938cab",
+            "tokens": 70630,
+            "updates": 315
+          },
+          "22": {
+            "example_exposures": 5000,
+            "max_micro": 8192,
+            "microbatches": 569,
+            "padded_tokens": 3155862,
+            "schedule_sha256": "e729d515efae2f0d844d23a2771da72af922879ba70ebde79343af25ecc1671a",
+            "step_budgets_sha256": "1c3c10d23c8c8c6d8816f5fc101abc9fb4bf9aaf4b8176421e5eaae0ba9afe06",
+            "tokens": 70630,
+            "updates": 315
+          },
+          "33": {
+            "example_exposures": 5000,
+            "max_micro": 8192,
+            "microbatches": 570,
+            "padded_tokens": 3154658,
+            "schedule_sha256": "661a9ff08b4308976bc7026798886f534d1456c35d28523158150e053071c7f3",
+            "step_budgets_sha256": "10966064bce781e9ac2ee94548080b9a299f7b01b83722e430f2c15ac37f15b8",
+            "tokens": 70630,
+            "updates": 315
+          }
+        },
+        "prompt_truncations": 105,
+        "target_sizes_sha256": "0180cd19975729905463026340b6ea24fd49a95c3515a6172ecd71f9a7477932",
+        "target_tokens": 14126,
+        "teacher_truncations": 102
+      }
+    },
+    "ScienceQA": {
+      "dev": {
+        "count": 256,
+        "ids_sha256": "142f97e93e88ffdf7eaa5f0245cc46acb86c535fba04822a50d8f275342ecf34",
+        "lengths_sha256": "7504a342980d8cbb3d1b67a2473bcbb80ed07d78da9b03caffd53398799ab511",
+        "max_prompt": 220,
+        "max_target": 720,
+        "prompt_truncations": 0,
+        "target_sizes_sha256": "f4ef6f080a83b44cdc5f7c3e0e686b18c8aca0bcfefc9d5260c423a04d884c09",
+        "target_tokens": 54227,
+        "teacher_truncations": 0
+      },
+      "test": {
+        "count": 2000,
+        "ids_sha256": "2a6f278c1a52025057981b928bb3fa005dfbfa9ebe95e7e308b1de3a00b3de11",
+        "lengths_sha256": "0750f9a153cef893d89638c94e537714cde20f45b6e2e2b6a20a746b0eeb48f1",
+        "max_prompt": 225,
+        "max_target": 870,
+        "prompt_truncations": 0,
+        "target_sizes_sha256": "e5ac3ed410fd541b76b9b94ed320b2b83f053d075fe630b07ec767e2c3fa26cb",
+        "target_tokens": 447297,
+        "teacher_truncations": 0
+      },
+      "train": {
+        "count": 1000,
+        "ids_sha256": "dc07857181bd021076696e5be57d0fca63caff30a97cb98e027cea6656353a6f",
+        "lengths_sha256": "5569cf6a23ecc409eb69dc673ddd0c2f9f9a325e5302d21e45ff7ccbd456ed05",
+        "max_prompt": 222,
+        "max_target": 891,
+        "plans": {
+          "11": {
+            "example_exposures": 5000,
+            "max_micro": 8192,
+            "microbatches": 343,
+            "padded_tokens": 1589943,
+            "schedule_sha256": "4b9e783b533464c45be740da3f8bac7240c27fbf01bc5c79779ca568a71c46c3",
+            "step_budgets_sha256": "54ab3b91b0ef4487f298dafc55497bc3145f6841467dd771fda0fe4477fd686e",
+            "tokens": 1077370,
+            "updates": 315
+          },
+          "22": {
+            "example_exposures": 5000,
+            "max_micro": 8192,
+            "microbatches": 342,
+            "padded_tokens": 1587391,
+            "schedule_sha256": "683e993afc6222edd342803f3c5781a18bdc59f0e3f1cf68e900d910f5c7c588",
+            "step_budgets_sha256": "fd888d1ad9743aca47f9e602a1908f29a51f2436e244296c5729e6e439649cd4",
+            "tokens": 1077370,
+            "updates": 315
+          },
+          "33": {
+            "example_exposures": 5000,
+            "max_micro": 8190,
+            "microbatches": 344,
+            "padded_tokens": 1585583,
+            "schedule_sha256": "0251cf0abfb0e993219b96f19dbbb87b53d3a3dad97c6a38e5a2901ab56b71a0",
+            "step_budgets_sha256": "2c02bd99d4e6f186184cb6a5542934652634ea7645a738006028016ebbb15421",
+            "tokens": 1077370,
+            "updates": 315
+          }
+        },
+        "prompt_truncations": 0,
+        "target_sizes_sha256": "5ebf9e1744c7f3a0fb1f42c3c136c965136a81756432445db31183d690d28426",
+        "target_tokens": 215474,
+        "teacher_truncations": 0
+      }
+    }
+  },
+  "tokenizer_sha256": "fcb808fe5e7642f5299be28aea07fc7f6d4f4364c3ac5e408e15a772cbc8fa8d"
+}

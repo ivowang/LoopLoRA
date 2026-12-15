@@ -125,7 +125,7 @@ if __name__ == "__main__":
     cli.add_argument("root", type=Path)
     cli.add_argument("action", choices=("pack", "verify", "restore"))
     cli.add_argument("--seed", type=int, choices=SEEDS, required=True)
-    cli.add_argument("--depths", type=int, choices=DEPTHS, nargs="+", default=DEPTHS)
+    cli.add_argument("--depths", type=int, choices=(1, *DEPTHS), nargs="+", default=DEPTHS)
     cli.add_argument("--stages", type=int, choices=range(1, 11), nargs="+", default=range(1, 10))
     args = cli.parse_args()
     verify_model()
