@@ -15,7 +15,8 @@ from ..common import atomic, digest, log, read, run_dir, sha, stage_file, write
 from ..verify_pilot import gradient_check
 from .trace_audit import verify_point
 from .trace_data import DEPTHS, EXT, FORMAL_UPDATES, ORDER, STAGES, TEST_N, reference, rows, verify_data
-from .trace_io import check_runtime, identity
+from .trace_io import check_runtime, identity, read_examples
+from . import trace_items
 from .trace_layout import verify as verify_layout
 from .trace_pilot import selection
 from .trace_protocol import EVAL_FILES, checked_prefix, evaluation_spec
@@ -41,6 +42,10 @@ def check_peak(folder, expected):
 @cache
 def controls(data=None):
     reference()
+    index = PILOT/"sha256.json"
+    actual = {str(p.relative_to(PILOT)): sha(p) for p in PILOT.rglob("*")
+              if p.is_file() and p != index and not p.name.startswith(".")}
+    require(read(index) == actual, "Changed TRACE preflight archive")
     choice = read(PILOT/"selection.json")
     require(choice == selection(PILOT, data), "Archived TRACE pilot disagrees with its selection")
     check_peak(PILOT, choice["identity"])
@@ -119,6 +124,8 @@ def verify_run(root, seed, d, data=None):
     refs = test_data(data)
     scores, layouts, frozen, envs = {}, {}, {}, set()
     expected = verify_layout()
+    labels = trace_items.load(data)
+    hits = {t: {} for t in labels}
 
     def environment(info):
         key = digest(info)
@@ -146,6 +153,9 @@ def verify_run(root, seed, d, data=None):
             scores[k][task] = verify_point(task, current/f"{task}.jsonl.gz", record,
                                            inputs[task]["test"], refs[task])
             score_invariants(task, scores[k][task])
+            if task in labels:
+                examples = read_examples(current/f"{task}.jsonl.gz")
+                hits[task][k] = trace_items.matches(task, examples, scores[k][task], labels[task])
             require(record["batches"] == expected[task], "Unexpected generation layout")
             layout = digest(record["batches"])
             require(layouts.setdefault(task, layout) == layout, "Different generation batches across stages")
@@ -156,7 +166,7 @@ def verify_run(root, seed, d, data=None):
         require(sum(r["count"] for r in scores[k].values()) == TEST_N
                 and sum(r["tokens"] for r in scores[k].values()) == 568962
                 and (n_batches, n_padded) == (201, 3029405), "Unmatched TRACE evaluation budget")
-    return scores, training, dict(layouts=layouts, frozen=frozen)
+    return scores, training, dict(layouts=layouts, frozen=frozen, hits=hits)
 
 
 def replay(seed, d, data=None, dest=OUTPUT):

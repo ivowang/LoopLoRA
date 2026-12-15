@@ -10,6 +10,7 @@ from ..common import CONTEXT, atomic, digest, log, read, sha, snapshot, verify_m
 from .trace_data import CAPS, EXT, ORDER, TEST_N, rows, verify_data
 
 FILE = EXT/"trace-preflight/trace-layout.json.gz"
+LAYOUT_SHA = "0e632cc588515afc60934bc4eb81511f8568a655dceebb77c628b06d4f277ac8"
 
 
 def load(path):
@@ -55,6 +56,7 @@ def measure(root):
 
 def verify(path=FILE):
     receipt = load(path)
+    require(digest(receipt) == LAYOUT_SHA, "Raw token lengths or generation layout changed")
     plan = path.parent/"trace-inputs.json"
     require(sha(plan) == receipt["schedule_sha256"] and set(receipt["tasks"]) == set(ORDER),
             "Layout uses a different plan")

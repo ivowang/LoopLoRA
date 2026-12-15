@@ -4,13 +4,36 @@ import math
 from statistics import mean
 
 from looplora.metrics import summarize_depth
-from ..analysis import SEEDS, estimate
+from ..analysis import SEEDS, estimate, percent
 from ..audit import require
 from .trace_data import DEPTHS
 
 ADJACENT = ((1, 2), (2, 3), (3, 4))
 PAIRS = (*ADJACENT, (1, 4), (2, 4))
 TOL = 1e-10
+
+
+def common_items(hits, order, *, new_only=False):
+    """Within a seed, pair the very same items at the four acquisition checkpoints."""
+    tasks = {}
+    require(set(hits) == set(DEPTHS), "Missing depth in common-item analysis")
+    for task in hits[1]:
+        k = order.index(task)+1
+        require(k < len(order), "Only old tasks enter the item analysis")
+        correct = {d: hits[d][task] for d in DEPTHS}
+        selected = frozenset.intersection(*(group[k] for group in correct.values()))
+        if new_only:
+            selected = selected.difference(*(group[k-1] for group in correct.values()))
+        lost = {d: len(selected-correct[d][len(order)]) for d in DEPTHS}
+        tasks[task] = dict(count=len(selected), lost=lost)
+    nonempty = [x for x in tasks.values() if x["count"]]
+    total = sum(x["count"] for x in nonempty)
+    scores = {}
+    for d in DEPTHS:
+        lost = sum(x["lost"][d] for x in nonempty)
+        scores[d] = dict(lost=lost, micro=percent(lost, total), macro=mean(
+            percent(x["lost"][d], x["count"]) for x in nonempty) if nonempty else None)
+    return dict(count=total, nonempty=len(nonempty), tasks=tasks, scores=scores)
 
 
 def check(left, right, message):

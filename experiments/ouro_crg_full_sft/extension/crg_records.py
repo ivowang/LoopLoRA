@@ -5,17 +5,17 @@ import gzip
 import json
 from pathlib import Path
 import shutil
-from statistics import mean
 import tempfile
 
-from ..analysis import OLD, SEEDS, depth_result, percent
+from ..analysis import OLD, SEEDS, depth_result
 from ..audit import audit_seed, audit_source, require
-from ..common import (DEPTHS as PREVIOUS, HERE, MANIFEST_SHA, SNAPSHOT_SHA, WEIGHT_SHA,
+from ..common import (DEPTHS as PREVIOUS, HERE, MANIFEST_SHA, SNAPSHOT_SHA, TASKS, WEIGHT_SHA,
                       log, read, run_dir, sha, training_identity, write)
 from ..matrix_analysis import PREFIX_SHA, ROTATE, anchors, rotation
 from ..records import pack, unpack
 from ..report import verify_checkpoints
 from ..verify_pilot import controls
+from .compare import common_items
 from .trace_data import DEPTHS, EXT
 
 OUTPUT = EXT/"report/crg"
@@ -38,21 +38,8 @@ def environment(env):
 
 
 def common_losses(cube, *, new_only=False):
-    by_task = {}
-    for k, task in enumerate(OLD, 1):
-        matched = frozenset.intersection(*(cube[d][k][task].correct for d in DEPTHS))
-        if new_only:
-            matched = matched.difference(*(cube[d][k-1][task].correct for d in DEPTHS))
-        lost = {d: len(matched-cube[d][10][task].correct) for d in DEPTHS}
-        by_task[task] = dict(count=len(matched), lost=lost)
-    nonempty = [x for x in by_task.values() if x["count"]]
-    total = sum(x["count"] for x in nonempty)
-    scores = {}
-    for d in DEPTHS:
-        lost = sum(x["lost"][d] for x in nonempty)
-        scores[d] = dict(lost=lost, micro=percent(lost, total), macro=mean(
-            percent(x["lost"][d], x["count"]) for x in nonempty) if nonempty else None)
-    return dict(count=total, nonempty=len(nonempty), tasks=by_task, scores=scores)
+    hits = {d: {t: {k: stage[t].correct for k, stage in cube[d].items()} for t in OLD} for d in DEPTHS}
+    return common_items(hits, TASKS, new_only=new_only)
 
 
 def transitions(cells):
