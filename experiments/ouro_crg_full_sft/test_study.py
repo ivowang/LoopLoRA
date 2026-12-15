@@ -170,6 +170,20 @@ class IntegrityTest(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "Changed dev predictions"):
             predictions(b"[]", TASKS[0], cell, None)
 
+    def test_preflight_input_tamper(self):
+        from .verify_pilot import controls
+        folder = HERE/"preflight"
+        expected = read(folder/"selection.json")["identity"]["inputs"]
+        for name in ("d2.json", "greedy-d2.json", "bptt-d2.json"):
+            def modified(path):
+                record = read(path)
+                if path.name == name:
+                    (record.get("device") or record["environment"])["inputs"]["weights"] = "changed"
+                return record
+            with self.subTest(name=name), patch("experiments.ouro_crg_full_sft.verify_pilot.read", modified):
+                with self.assertRaises(ValueError):
+                    controls(folder, 2, expected)
+
     def test_prefix(self):
         with tempfile.TemporaryDirectory() as tmp:
             p = Path(tmp)

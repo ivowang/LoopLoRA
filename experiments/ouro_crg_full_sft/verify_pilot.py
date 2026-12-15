@@ -11,9 +11,9 @@ import tarfile
 
 from looplora.crg_scoring import score_crg_example
 from .analysis import SEEDS
-from .audit import CAPS, check_selection, require
-from .common import (ACTIVE, DEPTHS, GATES, HERE, RATES, SEED, TASKS, digest, log, pilot_dir,
-                     read, rows, sha, stage_seed, training_identity)
+from .audit import CAPS, audit_source, check_selection, require
+from .common import (ACTIVE, DEPTHS, GATES, HERE, MANIFEST_SHA, RATES, SEED, SNAPSHOT_SHA, TASKS,
+                     WEIGHT_SHA, digest, log, pilot_dir, read, rows, sha, stage_seed, training_identity)
 
 
 def gradient_check(x):
@@ -22,10 +22,14 @@ def gradient_check(x):
             "Wrong gradient coverage or clipping")
 
 
-def controls(folder, d):
+def controls(folder, d, expected_inputs):
     api = read(folder/f"d{d}.json")
     bptt = read(folder/f"bptt-d{d}.json")
     greedy = read(folder/f"greedy-d{d}.json")
+    # The initial API checks predate the final training harness. Compare their inputs, not later code.
+    require(api["device"]["inputs"] == expected_inputs, "Wrong preflight inputs")
+    audit_source(bptt["environment"], ("common.py", "model.py", "verify_gradients.py"))
+    audit_source(greedy["device"], ("common.py", "model.py", "parity.py", "decode.py"))
     require(api["depth"] == bptt["depth"] == greedy["depth"] == d, "Mismatched control depth")
     require(api["api_max_abs_error"] == 0 and api["restore_identical"]
             and abs(api["reference_nll"]-api["teacher_nll"]) <= 1e-3
@@ -86,11 +90,13 @@ def verify(root=None):
     folder = HERE/"preflight"
     choice = folder/"selection.json"
     best, locked = check_selection(choice), read(choice)
+    inputs = dict(archive=MANIFEST_SHA, weights=WEIGHT_SHA, model_code=SNAPSHOT_SHA)
+    require(locked["identity"]["inputs"] == inputs, "Pilot used different data or model")
     for s in SEEDS:
         run = read(HERE/f"report/seed{s}/summary.json")
         require(run["selection_sha256"] == sha(choice) and run["lr"] == best, "Formal selection mismatch")
     for d in DEPTHS:
-        controls(folder, d)
+        controls(folder, d, inputs)
     files, schedules = {}, {}
     with tarfile.open(folder/"pilot.tar.gz", "r:gz") as archive:
         for item in archive:
