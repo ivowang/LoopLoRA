@@ -18,20 +18,34 @@
 
 ## 运行
 
-使用[主实验环境和数据](../trace-native-ce-seed11/README.md)，包括 Inkling 已校验的单卡冻结专家缓存与相对位置偏置实现。训练检查训练与测试文件摘要、样本数、原编码监督 token、参数数、冻结参考和有效批分组。每 50 步及每个检查点保存可恢复的训练状态。相同训练命令可以继续执行。运行目录为 `/data0/ziyi/looplora/mixed-lora-seed11/<model>/<bench>/lora-mixed`。原实验数据与检查点保持独立。
+使用[主实验环境和数据](../trace-native-ce-seed11/README.md)，包括 Inkling 已校验的单卡冻结专家缓存与相对位置偏置实现。训练检查训练与测试文件摘要、样本数、原编码监督 token、参数数、冻结参考和有效批分组。每 50 步及每个非末尾检查点保存包含 AdamW 动量和随机数状态的训练快照。相同训练命令可恢复。最后一段在运行校验通过后才发布，若在发布前中断，将从前一份快照重放。运行目录为 `/data0/ziyi/looplora/mixed-lora-seed11/<model>/<bench>/lora-mixed`。原实验数据与检查点保持独立。
 
 在仓库根目录运行以下命令。每张卡同一时间只用一个进程。评测可以在已有完整检查点后用空闲卡指定 `--first` 和 `--last` 评测闭区间，编号从 1 开始，省略则覆盖该组合全部检查点。
 
 ~~~bash
 job=experiments/mixed-lora-seed11/launch.sh
-"$job" 0 train inkling trace &
-"$job" 1 train inkling crg &
-"$job" 2 train ouro trace &
-"$job" 3 train ouro crg &
-wait
-"$job" 0 evaluate inkling trace &
-"$job" 1 evaluate inkling crg &
-"$job" 2 evaluate ouro trace &
-"$job" 3 evaluate ouro crg &
-wait
+set -e
+for action in train evaluate; do
+    jobs=()
+    "$job" 0 "$action" inkling trace & jobs+=($!)
+    "$job" 1 "$action" inkling crg & jobs+=($!)
+    "$job" 2 "$action" ouro trace & jobs+=($!)
+    "$job" 3 "$action" ouro crg & jobs+=($!)
+    for pid in "${jobs[@]}"; do wait "$pid"; done
+done
+~~~
+
+## SwanLab
+
+使用项目 `loora` 记录四组训练和评测。横轴为累计优化步数。训练曲线读取已提交的训练状态，评测曲线依次发布全任务评测完成的检查点。冻结参考位于第 0 步。
+
+| 底座 | TRACE | CRG |
+| --- | --- | --- |
+| Ouro-1.4B | [TRACE](https://swanlab.cn/@ziyiwang/loora/runs/looplora_017f72649877104a39a7) | [CRG](https://swanlab.cn/@ziyiwang/loora/runs/looplora_2d05fb2f584fe4c1dbbd) |
+| Inkling 2 Mini Base | [TRACE](https://swanlab.cn/@ziyiwang/loora/runs/looplora_e606a11c6cb936372e2b) | [CRG](https://swanlab.cn/@ziyiwang/loora/runs/looplora_2520ecd841244a341868) |
+
+训练启动写入 `config.json` 和 `started.json` 后，在仓库根目录为每组运行一次追踪器。以下命令使用本机的 SwanLab 环境。
+
+~~~bash
+/root/.cache/looplora/swanlab-venv/bin/python -m experiments.mixed-lora-seed11.tracking inkling trace
 ~~~
