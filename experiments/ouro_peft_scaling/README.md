@@ -1,6 +1,6 @@
 # Ouro-1.4B 的 CRG 数据量曲线
 
-> 已发布的八档结果与原始代码见 [c1d677f](https://github.com/ivowang/LoopLoRA/tree/c1d677f4077811136d76cfd0db677bed8fe6c46f/experiments/ouro_peft_scaling)。当前分支正在按[续训方案](REPRODUCE.md#从-128k-延长到-512k)增加 256k、512k 两档，原图表和计分保留至新结果核验完成。
+> 已发布的八档结果与原始代码见 [c1d677f](https://github.com/ivowang/LoopLoRA/tree/c1d677f4077811136d76cfd0db677bed8fe6c46f/experiments/ouro_peft_scaling)。新增的 [256k 逐题对照](../../docs/studies/crg-peft-scaling/README.md#从-128k-增至-256k-的逐项变化)已核验，512k 正在训练。原图表和归档保留至两档全部核验完成。
 
 在相同的监督样本暴露量下，比较批内混合的普通 LoRA 与串行训练的 LoopLoRA。每个点都用一个已经见过十项训练数据的模型评测同一批 2,560 道开发题，每项 256 题。下图每条线对应一项任务。横轴每格翻倍，16k 对应完整一遍。
 
