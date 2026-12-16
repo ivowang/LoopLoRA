@@ -230,7 +230,7 @@ O-LoRA 与秩 8 LoopLoRA 都为每项任务增加可训练的输入和输出因�
 
 | 方法 | 最终 pass@1 | 即时 | 净习得 | BWT | FWT |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| LoRA | — | — | — | — | — |
+| LoRA | 30.625 | 48.275 | +37.900 | -19.611 | +11.528 |
 | O-LoRA | — | — | — | — | — |
 | SD-LoRA | — | — | — | — | — |
 | InfLoRA | 47.925 | 48.050 | +39.275 | -0.139 | +9.750 |
@@ -238,6 +238,8 @@ O-LoRA 与秩 8 LoopLoRA 都为每项任务增加可训练的输入和输出因�
 | CODA-Prompt | — | — | — | — | — |
 | Ours，秩 8 | 47.850 | 48.175 | +38.175 | -0.361 | +11.111 |
 | Ours，秩 32 | 48.575 | 48.325 | +38.500 | +0.278 | +10.917 |
+
+顺序 LoRA 的即时分数为 48.275，与秩 8 LoopLoRA 的 48.175 接近。两者最终分数分别为 30.625 和 47.850。在前九项任务中，顺序 LoRA 有 849 道题从对变错，143 道从错变对。在 `binary_matrix` 的 400 道题中，它刚学完时答对 375 道，最后只答对 30 道。 [顺序 LoRA 完整矩阵](experiments/trace-native-ce-seed11/report/inkling-crg/lora.md)
 
 与同秩 InfLoRA 相比，秩 8 Ours 的即时分数高 0.125 个百分点，最终分数低 0.075 个百分点，对应 4,000 道题中少答对 3 道。Ours 在 `ab` 上高 12.25 个百分点，InfLoRA 在 `binary_alternation`、`binary_matrix` 和 `jugs` 上分别高 5.75、3.00 和 3.00 个百分点。 [Ours 完整矩阵](experiments/trace-native-ce-seed11/report/inkling-crg/ours-rank8.md) · [InfLoRA 完整矩阵](experiments/trace-native-ce-seed11/report/inkling-crg/inflora.md)
 
