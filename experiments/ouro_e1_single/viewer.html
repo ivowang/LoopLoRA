@@ -272,7 +272,7 @@ table("progress",["步数","训练样本","串行 token","混合 token","串行"
 const rep=audit.overlap.arms.mix, diff=rep.first_difference.grad_norm;
 el("repeat").textContent="数值复现性检查　本次混合与此前三遍实验前 "+rep.identical_batch_prefix+" 批输入相同。"+
  (diff?"第 "+diff.step+" 步的梯度范数首次出现差异。":"")+
- "两次独立训练在第 300、600、900 步的宏平均之差依次为 "+rep.common_observations.filter(r=>r.n===2560).map(r=>pp(r.gap_pp)).join("、")+" 个百分点。此前实验未计入本次成绩。";
+ "第 300、600、900 步的宏平均差（本次单遍混合减此前三遍混合）依次为 "+rep.common_observations.filter(r=>r.n===2560).map(r=>pp(r.gap_pp)).join("、")+" 个百分点。此前实验未计入本次成绩。";
 el("check").innerHTML="<dt>参数</dt><dd>四轮均有梯度，检查 267 个有效张量、1,434,650,624 个参数。FP32 主权重转为 BF16 后逐位匹配终点模型，早退门保持原值。</dd>"+
  "<dt>评测</dt><dd>含共同底座共 "+audit.dev.models+" 个模型时点，重判全部 "+num(audit.dev.answers)+" 条开发集回答。两个终点用原仓库生成入口独立复跑，5,120 条文本逐条一致。</dd>"+
  "<dt>范围</dt><dd>结果限于本次种子、串行顺序、底座和深度。单次实验无法估计跨种子波动或循环深度的影响。测试集留出。</dd>";

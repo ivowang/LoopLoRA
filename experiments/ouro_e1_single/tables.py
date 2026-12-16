@@ -6,7 +6,7 @@ from dataclasses import dataclass
 
 from experiments.ouro_crg_full_sft.common import atomic
 from experiments.ouro_e1_order.tables import compare, progress
-from .protocol import ARMS, BATCH, END, GRID, STRIDE, TASKS, load_plan, require
+from .protocol import ARMS, BATCH, END, GRID, SEED, STRIDE, TASKS, load_plan, require
 
 
 @dataclass
@@ -17,12 +17,25 @@ class Tables:
     pairs: list
 
     def save(self, folder):
-        for name, rows in vars(self).items():
+        for name, rows in {**vars(self), "batches": batch_table()}.items():
             with atomic(folder/f"{name}.csv") as tmp:
                 with tmp.open("w", newline="", encoding="utf-8") as out:
                     writer = csv.DictWriter(out, fieldnames=list(rows[0]), lineterminator="\n")
                     writer.writeheader()
                     writer.writerows(rows)
+
+
+def batch_table():
+    """One row per shared batch with the actual, compressed global step for each arm."""
+    plans, _ = load_plan()
+    mixed = {b: g for g, b in enumerate(plans["mix"], 1)}
+    result = []
+    for g, b in enumerate(plans["seq"], 1):
+        indices = {f"train_index_{i:02}": j for i, j in enumerate(b.indices, 1)}
+        result.append(dict(seed=SEED, task=b.task, task_step=b.local, seq_step=g, mix_step=mixed[b],
+                           target_tokens=b.tokens, padded_tokens=b.padded, **indices,
+                           batch_sha256=b.identity))
+    return result
 
 
 def observation(arm, g, task, info, done, rec):

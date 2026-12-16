@@ -65,7 +65,7 @@ def markdown(tables, report):
               f"{dev['cells']} 个评测单元。全部 {dev['answers']:,} 条回答从文本重新判分。"
               "另用仓库的原生生成函数独立复跑两组终点，5,120 条回答逐字一致。", "",
               f"本次混合与此前三遍全参实验前 {repeat['identical_batch_prefix']} 批输入相同。"
-              "下表比较共同批次中三次全量评测和第 951 步的单项评测，用于检查重复运行时的数值差异，此前三遍模型与分数不计入本次单遍实验。", "",
+              "下表比较共同批次中三次全量评测和第 951 步的单项评测。这里的差值为本次单遍混合减此前三遍混合，仅用于数值复核。此前模型与分数不计入本次单遍成绩。", "",
               "| 共同批次内的全局步 | 评测范围 | 题数 | 本次混合答对 | 此前三遍混合答对 | 差值（百分点） |",
               "| ---: | --- | ---: | ---: | ---: | ---: |"]
     for r in repeat["common_observations"]:
@@ -75,7 +75,7 @@ def markdown(tables, report):
     lines += ["", "本次只覆盖一个训练种子、任务顺序、底座和深度。各项分数仅描述当前开发集，"
               "无法据此估计跨种子波动或循环深度的影响。测试集留出。", "",
               "[四页报告](results.pdf) · [逐任务](tasks.csv) · [同题配对](pairs.csv) · "
-              "[全局进度](grid.csv) · [全部观测](observations.csv) · [审计](audit.json) · "
+              "[批次表](batches.csv) · [全局进度](grid.csv) · [全部观测](observations.csv) · [审计](audit.json) · "
               "[原始记录](records.zip) · [运行日志](events.zip) · [复现说明](../REPRODUCE.md)", ""]
     return "\n".join(lines)
 

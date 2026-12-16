@@ -94,7 +94,7 @@ def verify(folder, viewer=None, recheck=False):
         require(report == saved, "Audit does not reproduce")
         tables = build(scores, raw)
         write_tables(base, tables, report)
-        for name in ("summary.md", *(k+".csv" for k in vars(tables))):
+        for name in ("summary.md", "batches.csv", *(k+".csv" for k in vars(tables))):
             require(sha(base/name) == sha(folder/name), f"Published table {name}")
         if viewer:
             html(viewer, tables, raw, report)

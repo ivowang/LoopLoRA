@@ -7,7 +7,7 @@ from experiments.ouro_crg_full_sft.common import ACTIVE, GATES
 from experiments.ouro_e1_order import protocol as e1
 from .audit import check_update
 from .protocol import ARMS, END, TASKS, jobs, load_plan
-from .tables import build, compare_pairs
+from .tables import batch_table, build, compare_pairs
 
 
 class OnePass(unittest.TestCase):
@@ -25,6 +25,17 @@ class OnePass(unittest.TestCase):
         self.assertEqual([g for g, ts in points["mix"].items() if len(ts) == 1],
                          [951, 971, 976, 982, 983, 984, 990, 995, 999])
         self.assertEqual(sum(len(ts) for _, _, ts in jobs(points)), 219)
+
+    def test_single_pass_csv(self):
+        rows = batch_table()
+        self.assertEqual(len(rows), 1000)
+        for arm in ARMS:
+            ordered = sorted(rows, key=lambda r: r[arm+"_step"])
+            self.assertEqual([r[arm+"_step"] for r in ordered], list(range(1, 1001)))
+            for r, b in zip(ordered, load_plan()[0][arm], strict=True):
+                self.assertEqual(r["batch_sha256"], b.identity)
+                self.assertEqual((r["task"], r["task_step"]), (b.task, b.local))
+                self.assertEqual(tuple(r[f"train_index_{i:02}"] for i in range(1, 17)), b.indices)
 
     def test_peft_alignment(self):
         from experiments.ouro_peft_order.protocol import plans

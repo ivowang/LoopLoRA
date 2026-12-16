@@ -5,6 +5,7 @@ import csv
 from pathlib import Path
 
 from .protocol import END, GRID, HERE, TASKS, require
+from .report import fmt
 
 
 def plot(folder):
@@ -61,7 +62,7 @@ def plot(folder):
         shift = max(0., (top*.089-gap)/2)
         for k, adjust in ((low, -shift), (high, shift)):
             v = values[k]
-            b.annotate(f"{v:.2f}", (j, v+adjust), color=styles[k]["color"], va="center",
+            b.annotate(fmt(v), (j, v+adjust), color=styles[k]["color"], va="center",
                        ha="left" if j else "right", xytext=(6 if j else -6, 0),
                        textcoords="offset points", fontsize=8.7, weight="bold")
     a.set_ylabel("Macro pass@1 (%)")
@@ -70,7 +71,7 @@ def plot(folder):
     a.set_xlabel("Training examples seen", labelpad=7)
     b.set_xlim(-.48, 1.48)
     b.set_xticks([0, 1], ["Task end¹", "Run end"])
-    b.set_xlabel("Macro pass@1 (%)", labelpad=7)
+    b.set_xlabel("Evaluation point", labelpad=7)
     c.grid(axis="x", color=line, lw=.7)
     c.spines["left"].set_visible(False)
     for j, row in enumerate(tasks):
