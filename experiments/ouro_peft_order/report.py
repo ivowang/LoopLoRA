@@ -24,7 +24,7 @@ def repeatability(audit):
     if not audit.get("diagnostics"):
         return []
     original, strict = (audit["diagnostics"][k]["batches"]["5"] for k in ("default", "strict"))
-    return ["另外固定 m1 第 300 步的权重，用第 5 批样本在两张卡上各重复反传 4 次，每次恢复随机状态。"
+    return ["另外固定 m1 第 300 步的权重，使用第 5 批样本，每种计算设置在两张卡上各重复反传 4 次，每次恢复随机状态。"
             f'默认设置下有 {original["distinct_ce"]} 种前向损失、{original["distinct_gradients"]} 种梯度摘要，'
             f'开启确定性设置后有 {strict["distinct_gradients"]} 种梯度摘要。'
             "检查只计算梯度，无优化器更新。该权重比首次观测到差异的时点晚，无法识别导致整个终点差距的具体算子。", ""]

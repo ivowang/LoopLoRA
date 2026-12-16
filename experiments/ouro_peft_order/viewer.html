@@ -229,7 +229,7 @@ function firstDifference(metric,step){
 el("numeric").textContent=firstDifference("梯度范数",prefixStats.first_difference_grad_norm)+"，"+firstDifference("交叉熵",prefixStats.first_difference_ce)+"。";
 if(D.audit.diagnostics){
  const grad=k=>D.audit.diagnostics[k].batches["5"].distinct_gradients;
- el("numeric").textContent+="另固定单遍混合组第 300 步权重和原第 5 批输入。两张卡共 8 次重复反传，默认设置下有 "+grad("default")+" 种梯度摘要，开启确定性设置后有 "+grad("strict")+" 种。检查没有更新参数。";
+ el("numeric").textContent+="另固定单遍混合组第 300 步权重和原第 5 批输入。每种设置在两张卡上各重复反传 4 次。默认设置下有 "+grad("default")+" 种梯度摘要，开启确定性设置后有 "+grad("strict")+" 种。检查没有更新参数。";
 }
 el("coverage").textContent=`核对 ${count(D.audit.steps)} 步训练、${D.audit.checkpoints} 个观测时点（含共同底座）和 ${D.audit.dev.cells} 个任务评测单元。按原始题号重判 ${count(D.audit.dev.generations)} 条生成记录。独立合并终点权重，使用原仓库生成入口复算 ${count(D.audit.dev.replayed_texts)} 条终点回答，文本全部一致。`;
 const option=(node,key,value)=>el(node).add(new Option(value,key));
