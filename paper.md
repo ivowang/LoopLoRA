@@ -193,7 +193,7 @@ Inkling 2 Mini Base 在第 6 至 17 层之间执行原生三轮循环，层号�
 
 16 条轨迹采用同一冻结 Inkling 快照作为起点，使用第 4.1 节的样本划分、种子 11、有效训练批量 16 和逐任务生成上限。监督 token 由各底座的原生 tokenizer 编码，并在同一底座的各方法之间对齐。Inkling 训练采用官方专家权重的 BF16 反量化值，评测加载发布时的 NVFP4 与 MXFP8 打包权重。所有方法在 vLLM 中按输入长度稳定排序，每批至多提交 64 条请求。 [末轮监督配方](experiments/trace-native-ce-seed11/README.md#inkling-trace-与-crg) · [冻结权重和训练一致性检查](experiments/trace-native-ce-seed11/inkling-storage.md)
 
-CRG 和 TRACE 的末轮监督配方均通过真权重预检。TRACE 上的顺序 LoRA 和秩 8 Ours 各完成 2,220 次更新，监督 2,049,440 个目标 token。秩 8 Ours 另在独立标定集的 53,038 个目标位置上估计 Fisher。下文只报告已经完成全量评测与计分核验的轨迹，横线表示尚未核验完毕。 [统一监督的复现设置](experiments/trace-native-ce-seed11/README.md) · [CRG 真权重预检](experiments/inkling-mini-trace-crg-seed11/report/preflight-receipt.json) · [TRACE 分阶段训练统计](experiments/trace-native-ce-seed11/report/efficiency.md#inkling-trace-的秩-8-ours-训练分解)
+CRG 和 TRACE 的末轮监督配方均通过真权重预检。TRACE 上的顺序 LoRA、秩 8 和秩 32 LoopLoRA 各完成 2,220 次更新，监督 2,049,440 个目标 token。两种秩的 LoopLoRA 均在独立标定集的 53,038 个目标位置上估计 Fisher。下文只报告已经完成全量评测与计分核验的轨迹，横线表示尚未核验完毕。 [统一监督的复现设置](experiments/trace-native-ce-seed11/README.md) · [CRG 真权重预检](experiments/inkling-mini-trace-crg-seed11/report/preflight-receipt.json) · [TRACE 分阶段训练统计](experiments/trace-native-ce-seed11/report/efficiency.md#inkling-trace-的两种秩与训练耗时)
 
 #### Inkling 在 TRACE 官方顺序 1 上的结果
 
