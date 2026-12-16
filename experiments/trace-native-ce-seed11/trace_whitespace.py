@@ -36,6 +36,7 @@ def rescore_exact_match(path, task, examples, point):
     score = measured_score(task, normalized, [text.strip() for text in predictions])["score"]
     counts = {"strict_correct": round(strict["score"] * len(examples)),
               "trimmed_correct": round(score * len(examples)),
+              "leading_space": sum(text.startswith(" ") for text in predictions),
               "trailing_linefeed": sum(text.endswith("\n") for text in predictions)}
     if task in CHOICE_TASKS:
         if any(example["target"] not in OPTIONS for example in normalized):
@@ -131,7 +132,7 @@ def rescore_model(root, arms, depth, require_complete):
 
 
 def render(models):
-    rows = []
+    rows, learning = [], []
     choice_rows = {task: [] for task in CHOICE_TASKS}
     labels = LABELS | {"without-fisher": "无 Fisher", "final-fisher": "单读出 Fisher", "fisher24": "双读出 Fisher"}
     model_names = {"ouro": "Ouro-1.4B", "inkling": "Inkling 2 Mini Base"}
@@ -141,6 +142,10 @@ def render(models):
             rows.append([model_names[model], labels[arm],
                          *(ARCHIVE_REPORT.percent(item[k], signed=k == "bwt")
                            for k in ("average", "bwt") for item in (strict, trimmed))])
+            learning.append([model_names[model], labels[arm],
+                             *(ARCHIVE_REPORT.percent(item[k], signed=k != "immediate")
+                               for k in ("immediate", "acquisition", "forward_transfer")
+                               for item in (strict, trimmed))])
             for task in CHOICE_TASKS:
                 stages = [data["frozen_counts"], *(values["counts"][str(i)] for i in range(1, len(ORDER) + 1))]
                 counts = [s[task]["choices"] for s in stages]
@@ -165,7 +170,13 @@ def render(models):
                       f" · [整串匹配]({upstream}/metrics.py#L74-L86)", "",
                       f"已核验并复算 {len(rows)} / {total} 条轨迹。OP 为百分制分数，BWT 以百分点计。"
                       " [各阶段计数与来源](trace-whitespace.json)", "",
-                      *_table(["底座", "方法", "严格 OP", "去空白 OP", "严格 BWT", "去空白 BWT"], rows), "", *detail])
+                      *_table(["底座", "方法", "严格 OP", "去空白 OP", "严格 BWT", "去空白 BWT"], rows), "",
+                      "## 学习前的输出格式影响净习得和前向迁移", "",
+                      "净习得用即时分数减去学习前的分数。FWT 用学习前的分数减去冻结底座的分数，并排除第一项任务。"
+                      "因此，即使即时与最终分数完全不变，学习前的格式差异也可能改变这两项指标。"
+                      "逐阶段记录中的 `leading_space` 和 `trailing_linefeed` 分别计数以普通空格开头和以换行结尾的预测。", "",
+                      *_table(["底座", "方法", "严格即时", "去空白即时", "严格净习得", "去空白净习得",
+                               "严格 FWT", "去空白 FWT"], learning), "", *detail])
 
 
 def main():
