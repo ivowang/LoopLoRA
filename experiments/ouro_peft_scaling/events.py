@@ -5,7 +5,7 @@ import json
 
 from experiments.ouro_crg_full_sft.common import read
 from .audit import ACTIVE
-from .protocol import ARMS, MIX, TASKS, jobs, marks, require
+from .protocol import ARMS, CONFIG, DEPTH, MIX, TASKS, jobs, marks, require
 
 
 def log_rows(path):
@@ -139,8 +139,19 @@ def check_training(root, arm, events):
                 repeated_update_checks=sum(e["event"] == "update" for e in discarded))
 
 
+def replay_progress(e, pending, previous):
+    # run.generate_batched emits a progress line after each minute of a long task.
+    rows, seconds = previous
+    require(pending and pending[0] == "replay" and e["task"] == pending[3] and
+            e["depth"] == DEPTH and rows < e["rows"] < e["total"] == 256 and
+            e["rows"] % CONFIG["eval_batch"] == 0 and e["seconds"] >= seconds + 59.9,
+            "Invalid generation progress")
+    return e["rows"], e["seconds"]
+
+
 def check_logs(root, folder):
     training, seen, begun = {}, Counter(), Counter()
+    progress_events = 0
     interrupted = []
     logs = sorted(folder.glob("*.log"))
     expected = {(kind, a, b, t): g for kind in ("dev", "replay") for a, b, g in jobs() for t in TASKS}
@@ -155,7 +166,12 @@ def check_logs(root, folder):
         else:
             interrupted.append(path.name)
         pending = None
+        progress = (0, 0.)
         for e in events:
+            if e["event"] == "generating":
+                progress = replay_progress(e, pending, progress)
+                progress_events += 1
+                continue
             key = e["kind"], e["arm"], e["examples"], e["task"]
             g = expected[key]
             point = read(root/e["kind"]/e["arm"]/f"{g:04}"/(e["task"]+".json"))
@@ -163,10 +179,11 @@ def check_logs(root, folder):
                 require(all(e[k] == v for k, v in point["source"].items()), "Wrong decoding source")
                 require(pending is None, "Abandoned generation inside worker")
                 pending = key
+                progress = (0, 0.)
                 begun[key] += 1
             else:
                 require(pending == key and e["event"] == "scored" and e["correct"] == point["metrics"].get("correct")
-                        and e["seconds"] == round(point["seconds"], 2) and
+                        and e["seconds"] == round(point["seconds"], 2) and progress[1] <= e["seconds"] + .06 and
                         e["peak_mib"] == point["peak_bytes"]//2**20, "Wrong reported evaluation")
                 seen[key] += 1
                 pending = None
@@ -175,4 +192,4 @@ def check_logs(root, folder):
             begun[pending] -= 1
     require(set(training) == set(ARMS) and seen == begun == Counter(expected.keys()), "Incomplete logs")
     return dict(files=len(logs), train=training, decoded_and_replayed_cells=len(seen),
-                interrupted_workers=interrupted)
+                replay_progress_events=progress_events, interrupted_workers=interrupted)

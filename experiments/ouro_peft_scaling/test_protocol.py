@@ -6,7 +6,7 @@ from unittest import TestCase
 from unittest.mock import patch
 
 from . import protocol as p
-from .events import timeline
+from .events import replay_progress, timeline
 
 
 class Protocol(TestCase):
@@ -89,3 +89,19 @@ class Protocol(TestCase):
                 path.write_text('{"event": "calibrate"}\n'+log)
                 with self.assertRaises(ValueError):
                     log_rows(path)
+
+    def test_replay_progress_stays_inside_the_active_task(self):
+        event = dict(event="generating", task="jugs", depth=4, rows=200, total=256, seconds=70.3)
+        pending = ("replay", "cl001", 1000, "jugs")
+        first = replay_progress(event, pending, (0, 0.))
+        self.assertEqual(first, (200, 70.3))
+        self.assertEqual(replay_progress(dict(event, rows=250, seconds=130.4), pending, first),
+                         (250, 130.4))
+        for key in (None, ("dev", *pending[1:]), (*pending[:3], "ab")):
+            with self.assertRaisesRegex(ValueError, "generation progress"):
+                replay_progress(event, key, (0, 0.))
+        for change in (dict(rows=256), dict(rows=23), dict(depth=2), dict(seconds=32.5)):
+            with self.assertRaisesRegex(ValueError, "generation progress"):
+                replay_progress(dict(event, **change), pending, (0, 0.))
+        with self.assertRaisesRegex(ValueError, "generation progress"):
+            replay_progress(event, pending, first)
