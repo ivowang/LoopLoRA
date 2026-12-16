@@ -9,9 +9,9 @@ from tempfile import TemporaryDirectory
 import unittest
 from zipfile import ZipFile
 
-from experiments.ouro_crg_full_sft.common import TASKS, sha
+from experiments.ouro_crg_full_sft.common import ACTIVE, PARAMS, TASKS, WEIGHT_SHA, sha
 
-from .audit import archive, check_update, rescore
+from .audit import archive, check_update, check_weight_metadata, rescore
 from .protocol import jobs, load_plan
 from .reconstruct import interleave
 from .tables import build, endpoint
@@ -91,6 +91,26 @@ class ProtocolTests(unittest.TestCase):
 
 
 class RecordTests(unittest.TestCase):
+    def test_weight_report_cannot_claim_unverified_or_inconsistent_models(self):
+        finals = {"seq": "a"*64, "mix": "b"*64}
+        info = dict(dtype="bfloat16", bytes=PARAMS*2+100, changed_tensors=267,
+                    parameters=PARAMS, active=ACTIVE, gate_bitwise_unchanged=True, all_finite=True)
+        records = {a: dict(info, sha256=h) for a, h in finals.items()}
+        valid = dict(weights_checked=True, weights=records, final_sha256=finals)
+        check_weight_metadata(valid)
+        check_weight_metadata(dict(weights_checked=False))
+        for invalid in (dict(weights_checked=True), dict(valid, weights_checked=False),
+                        dict(valid, weights={"seq": records["seq"]})):
+            with self.assertRaises(ValueError):
+                check_weight_metadata(invalid)
+        for k, v in (("changed_tensors", 0), ("changed_tensors", 268), ("all_finite", False),
+                     ("gate_bitwise_unchanged", False), ("bytes", 0), ("dtype", "float16"),
+                     ("sha256", WEIGHT_SHA), ("sha256", finals["mix"])):
+            damaged = deepcopy(valid)
+            damaged["weights"]["seq"][k] = v
+            with self.subTest(key=k), self.assertRaises(ValueError):
+                check_weight_metadata(damaged)
+
     def test_rejudge_and_reject_damaged_records(self):
         rows = [dict(id=str(i), metadata=dict(target_base=2, source_base=10, source_repr="3"))
                 for i in range(256)]

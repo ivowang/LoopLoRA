@@ -1,0 +1,522 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src data:">
+<title>E1 · 串行与混合全参数微调 | LoopLoRA</title>
+<style>
+:root {
+  --fg:#172e3d; --muted:#506670; --line:#d9e3e7; --light:#f2f6f7;
+  --seq:#00698a; --mix:#ad4b20; --base:#647882; --wash:#e4f2f6;
+  --mono:"SFMono-Regular",Consolas,Menlo,"DejaVu Sans Mono",monospace;
+}
+* {box-sizing:border-box}
+html {scroll-padding-top:70px}
+body {margin:0; color:var(--fg); background:#e9eff0; font:15px/1.65 -apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei","Noto Sans CJK SC",sans-serif; font-variant-numeric:tabular-nums}
+button,select,input {font:inherit; font-size:14px; background:#fff; color:inherit; border:1px solid #b8c9d1; border-radius:6px; padding:5px 10px; max-width:100%}
+button,select {cursor:pointer}
+button:disabled {opacity:.45; cursor:default}
+:focus-visible {outline:3px solid #e39832; outline-offset:2px}
+a {color:var(--seq); text-decoration:none}
+button:enabled:hover,a:hover {text-decoration:underline}
+nav {position:sticky;top:0;z-index:10; background:#142f41; color:white; overflow-x:auto}
+nav div {display:flex; gap:20px; align-items:center; max-width:1024px; margin:auto; white-space:nowrap; padding:12px 18px}
+nav a {color:white; font-size:14px; font-weight:500}
+nav b {font:700 14px var(--mono); letter-spacing:.08em; margin-right:auto}
+nav button {color:white; background:none; border-color:#6792a5; padding:2px 10px}
+article,section {max-width:1000px; margin:24px auto; padding:34px 48px 26px; background:white; border-radius:10px; box-shadow:0 3px 15px #1c3b4510}
+header,footer,.flex {display:flex; align-items:center; justify-content:space-between; gap:10px}
+header,footer {font-size:12px; color:var(--muted)}
+header {border-bottom:1px solid var(--fg); padding-bottom:9px; letter-spacing:.04em}
+header strong {font:700 13px var(--mono); color:var(--seq); letter-spacing:.08em}
+footer {margin-top:28px; border-top:1px solid var(--line); padding-top:9px}
+footer b {font:600 12px var(--mono); color:var(--fg)}
+h1,h2,h3,p {margin:0}
+h1,h2 {font-size:29px; margin:20px 0 6px; line-height:1.35; letter-spacing:.015em}
+h3 {font-size:17px; margin:21px 0 7px; line-height:1.45}
+p {color:var(--muted)}
+p strong {color:var(--fg)}
+small,.fine {font-size:13px; color:var(--muted)}
+.deck {font-size:15px}
+.kpi {display:grid; grid-template-columns:repeat(3,1fr); background:var(--light); margin:20px 0; border-radius:7px}
+.kpi>div {padding:14px 19px 15px; display:flex; flex-direction:column; justify-content:center}
+.kpi b {font-size:32px; line-height:1.3; letter-spacing:-.03em}
+.kpi span {font-size:14px; font-weight:600}
+.s, .s b {color:var(--seq)}
+.m, .m b {color:var(--mix)}
+.legend {display:flex; gap:16px; flex-wrap:wrap; font-weight:600; font-size:13px; align-items:center}
+.legend span {display:inline-flex; gap:5px; align-items:center}
+.legend svg {height:14px; width:30px}
+.hscroll {overflow-x:auto; padding-bottom:1px}
+table {width:100%; text-align:right; border-collapse:collapse; font-size:14px; line-height:1.35; white-space:nowrap}
+th,td {padding:9px 7px; border-bottom:1px solid var(--line)}
+th {font-size:13px; color:var(--muted); background:#f3f6f7; font-weight:600}
+td:first-child,th:first-child {text-align:left}
+td.name {font:13px var(--mono)}
+td.name a {color:var(--fg)}
+tr.total td {font-weight:700; background:#eef4f6; border-bottom:0}
+tr.total td.name {font:inherit; font-weight:700}
+table tbody tr:hover {background:#f2f7f8}
+td svg {display:block; margin:auto; width:100%; min-width:70px; max-width:116px}
+.fmt {margin-top:8px}
+.note {background:var(--light); border-left:3px solid #7795a1; padding:12px 15px; margin-top:18px; border-radius:0 5px 5px 0}
+.note strong {color:var(--fg)}
+.plot-title {margin-top:17px; display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:5px}
+.plot-title h3 {margin:0}
+.plot {display:block; width:100%; margin:7px auto 0}
+.plot text {font-family:inherit; fill:#536773}
+.dual {display:grid; grid-template-columns:1fr 1fr; gap:13px}
+.minis {margin-top:10px; display:grid; grid-template-columns:1fr 1fr; column-gap:24px; row-gap:14px}
+.minis figure {margin:0; min-width:0; padding-top:8px; border-top:1px solid var(--line)}
+.minis figcaption {font:600 14px var(--mono)}
+.minis .plot {margin-top:2px}
+#steps th,#steps td,#decomp th,#decomp td {padding-left:5px; padding-right:5px}
+#steps th,#steps td:not(.name),#decomp td:not(.name) {font-size:13px}
+#steps tr:first-child th:not(:first-child) {text-align:center}
+#steps th.sep,#steps td.sep {border-left:1px solid var(--line)}
+#decomp .stair {color:var(--base)}
+#bridge>div {position:relative}
+#bridge>div+div:before {content:'+'; position:absolute; left:-8px; top:calc(50% - 16px); font-size:20px; color:var(--muted)}
+#bridge>div:last-child:before {content:'='}
+#steps thead tr:nth-child(2) th {text-align:right}
+.audits {display:grid; grid-template-columns:auto 1fr; gap:8px 20px; margin-top:10px; line-height:1.55}
+.audits b {font-weight:600}
+.audits span {color:var(--muted)}
+.controls {display:flex; flex-wrap:wrap; align-items:center; gap:8px 14px; margin:12px 0}
+.controls label {display:inline-flex; align-items:center; gap:7px; font-size:14px}
+.controls input[type=search] {width:235px}
+.controls input[type=number] {width:76px}
+#picker {margin-top:16px; padding-bottom:10px; border-bottom:1px solid var(--line)}
+#details .box {padding:15px; background:var(--light); border-radius:6px; min-width:0}
+#details .box h3 {margin:0 0 4px}
+#details pre {white-space:pre-wrap; overflow-wrap:anywhere; margin:7px 0 12px; line-height:1.55; font:14px/1.55 var(--mono); color:var(--fg)}
+#qid {font:12px var(--mono); overflow-wrap:anywhere}
+#answers {margin-top:10px}
+#answers>.box:nth-child(1) {border-top:3px solid var(--seq)}
+#answers>.box:nth-child(2) {border-top:3px solid var(--mix)}
+#qa {border-top:1px solid var(--line); padding-top:14px}
+#inquiry {border-top:1px solid var(--line); margin-top:15px; padding-top:2px}
+#downloads {margin-top:14px}
+#task-chart .plot {max-width:520px}
+#empty {padding:8px 0 16px}
+#match-count {margin-left:auto}
+.no-js {max-width:800px; margin:30px auto; color:var(--fg)}
+@media screen and (max-width:1020px) {
+  article,section {margin:12px}
+}
+@media screen and (max-width:750px) {
+  body {font-size:14px}
+  nav div {gap:16px}
+  nav {position:static}
+  html {scroll-padding-top:10px}
+  header strong {flex-shrink:0}
+  header span {letter-spacing:0; text-align:right}
+  #final :is(td,th):nth-child(2),#final :is(td,th):nth-child(6),#final :is(td,th):nth-child(7) {display:none}
+  #final td, #final th {font-size:12px; padding:8px 4px}
+  #final td.name a {font-size:clamp(10px,2.9vw,12px)}
+  #bar-caption {font-size:0}
+  #bar-caption::after {font-size:12px; content:'差值按串行减混合计算，单位为百分点。点击任务名可查看原始回答。'}
+  #bridge small {display:none}
+  #bridge>div {justify-content:space-between}
+  #bridge>div+div:before {font-size:15px; top:calc(50% - 10px); left:-4px}
+  article,section {padding:20px 15px; margin:10px 5px}
+  header,footer {font-size:11px; letter-spacing:0}
+  header strong {font-size:11px}
+  h1,h2 {font-size:23px}
+  .kpi {margin:12px 0}
+  .kpi>div {padding:8px; gap:3px; text-align:center}
+  .kpi b {font-size:clamp(18px,5.4vw,28px)}
+  .kpi small {font-size:11px}
+  .kpi span {font-size:12px}
+  .flex {flex-wrap:wrap}
+  .dual,.minis {grid-template-columns:1fr}
+  .audits {gap:9px}
+  .audits b {white-space:nowrap}
+  .hscroll .name {position:sticky; left:0; background:#fff; z-index:1}
+  .hscroll .name a {font-size:12px}
+  .large-plot {overflow:auto}
+  .large-plot .plot {min-width:510px}
+  #match-count {margin-left:0}
+}
+@page {size:A4; margin:0}
+@media print {
+  * {print-color-adjust:exact; -webkit-print-color-adjust:exact}
+  body {background:white; font-size:13px; line-height:1.55}
+  nav,.screen,section {display:none!important}
+  article {position:relative; width:210mm; height:296.6mm; margin:0; padding:11mm 13.5mm 10mm; border-radius:0; box-shadow:none; break-after:page}
+  article:last-of-type {break-after:auto}
+  footer {position:absolute; left:13.5mm; right:13.5mm; bottom:9mm; font-size:11px}
+  header,header strong {font-size:11.5px}
+  h1,h2 {font-size:25px; margin-top:16px}
+  h3 {font-size:15px; margin-top:17px}
+  .deck {font-size:13.5px}
+  .fine,small {font-size:12px}
+  .legend {font-size:12px}
+  .kpi b {font-size:29px}
+  .kpi span {font-size:13px}
+  .kpi>div {padding:12px 15px}
+  .kpi {margin:16px 0 17px}
+  .hscroll {overflow:visible}
+  table {font-size:12.75px}
+  th,td {padding:8px 5px}
+  th {font-size:11.75px}
+  td.name {font-size:11.3px}
+  #steps th,#steps td,#decomp th,#decomp td {padding:8px 3px}
+  #steps th,#steps td:not(.name),#decomp td:not(.name) {font-size:11.75px}
+  #steps td.name,#decomp td.name {font-size:10.9px}
+  .minis {column-gap:21px; row-gap:9px}
+  .minis figcaption {font-size:12px}
+  .note {margin-top:15px; padding:10px 13px}
+  .audits {gap:7px 14px}
+  .plot-title {margin-top:14px}
+  a {color:inherit}
+}
+</style>
+</head>
+<body>
+<nav aria-label="实验报告导航"><div>
+  <b>LoopLoRA / E1</b>
+  <a href="#end">终点</a><a href="#grid">总样本量</a><a href="#epochs">任务内进度</a>
+  <a href="#changes">后续变化</a><a href="#tasks">十项曲线</a><a href="#details">逐题查阅</a>
+  <button id="print" type="button">打印报告</button>
+</div></nav>
+<noscript><p class="no-js">本文件在浏览器本地绘制图表。请启用 JavaScript，或打开随附的 PDF 和 CSV。</p></noscript>
+<article id="end">
+  <header></header>
+  <main>
+    <h1>串行与混合全参数微调</h1>
+    <p class="deck">在同一份 Ouro-1.4B Base 上独立训练两次。两组共用 CRG 十项任务的全部 3,000 个批次和任务内顺序，只改变任务之间的批次排列。</p>
+    <div class="kpi" id="headline"></div>
+    <div class="flex"><h3>第 3,000 步 · 开发集 pass@1</h3><span class="fine">每项 256 题，十项等权</span></div>
+    <div class="hscroll" id="final"></div>
+    <p class="fine fmt" id="bar-caption"></p>
+    <h3>两组如何配对</h3>
+    <div class="audits">
+      <b class="s">串行 S</b><span>按表中顺序，每项任务连续更新 300 步，再切换到下一项。</span>
+      <b class="m">混合 M</b><span>每 300 步包含十项任务各 30 个整批，批间随机交错，批内始终只有一项任务。</span>
+      <b>训练量</b><span>各 16,000 条独立样本，每条训练三遍，每批 16 条，共 48,000 次样本暴露。两组均有 865,647 个答案及 EOS token。</span>
+      <b>更新方式</b><span>训练和推理固定四轮。两组分别连续使用一个 AdamW，学习率 5 × 10⁻⁶。无 LoRA、Fisher 或回放。</span>
+    </div>
+    <p class="note">本次采用训练种子 101、一个串行顺序和一个深度。结果描述这组开发集配对。跨种子波动、其他任务顺序和循环深度的影响需另行测量。</p>
+  </main><footer></footer>
+</article>
+<article id="grid">
+  <header></header><main>
+    <h2>累计样本暴露相同时</h2>
+    <p class="deck">全局每 300 步评测全部十项任务，包含训练尚未覆盖的任务。第 0 步共用一份底座输出。横轴每格增加 4,800 次样本暴露。</p>
+    <div class="plot-title"><h3>十任务宏平均 pass@1（%）</h3><div class="legend"></div></div>
+    <div class="large-plot" id="gridplot"></div>
+    <div class="flex"><h3>按全局步数对齐的观测</h3><span class="fine">差值为串行减混合，单位为百分点</span></div>
+    <div class="hscroll" id="gridtable"></div>
+    <p class="note">第 300 步，两组各见了 4,800 次样本。串行组覆盖第一项任务的 1,600 条独立样本，混合组已覆盖十项任务的 4,800 条独立样本。中途的答案长度和监督量随所见任务而变化。</p>
+    <p class="fine fmt">监督 token 包括答案和 EOS。训练结束时，两组实际使用的非填充 token 均为 7,250,139，含填充共 7,337,792。</p>
+  </main><footer></footer>
+</article>
+<article id="epochs">
+  <header></header><main>
+    <h2>每项任务学完同样多数据时</h2>
+    <p class="deck">在每项任务自身的第 100、200、300 批更新后立即评测该项。每遍包含该项的 1,600 条样本，两组对该项见到的批次内容和顺序完全相同。</p>
+    <div class="plot-title"><h3>各任务在对应进度的 pass@1 等权平均（%）</h3><div class="legend"></div></div>
+    <div class="large-plot" id="epochplot"></div>
+    <h3>各任务完成第 1、2、3 遍时的得分</h3>
+    <div class="hscroll" id="steps"></div>
+    <p class="fine fmt">S 和 M 为 pass@1（%），Δ 为串行减混合的百分点差。图的起点共用底座。相邻观测点用线连接。</p>
+    <p class="note">每列汇总十项任务在各自指定进度的得分，对应多个全局步的模型。两组学过的其他任务和累计训练量可能不同。下一页给出第三遍完成时的实际步号。</p>
+  </main><footer></footer>
+</article>
+<article id="changes">
+  <header></header><main>
+    <h2>从最后一次任务更新到训练终点</h2>
+    <p class="deck">对每项任务，记刚完成第 300 批更新的得分为 A，全局第 3,000 步的得分为 F。两组均按该任务真实的最后更新位置取 A，保留 F − A 的正负号。</p>
+    <div id="bridge" class="kpi"></div>
+    <h3>终点差 = 刚完成时的组间差 + 后续变化量的组间差</h3>
+    <div class="hscroll" id="decomp"></div>
+    <p class="fine fmt">除两个步号外，表中单位均为百分点。S 后续和 M 后续各为本组 F − A。后续差为前者减后者。所有差值先用整数题数计算，展示时分别保留两位小数。</p>
+    <h3>两组的后续更新量</h3>
+    <p id="remaining"></p>
+    <h3>运行核对</h3>
+    <div id="checks" class="audits"></div>
+  </main><footer></footer>
+</article>
+<article id="tasks">
+  <header></header><main>
+    <h2>十项任务沿全局训练过程的变化</h2>
+    <div class="plot-title"><span class="fine">纵轴为 pass@1（%），横轴为累计样本暴露（千次）</span><div class="legend"></div></div>
+    <div class="minis" id="minis"></div>
+    <p class="fine fmt">十幅图共用 0–100% 纵轴。浅色区域标记串行组集中训练该项的 300 步。混合组每个区间均更新该项 30 步。</p>
+  </main><footer></footer>
+</article>
+<section id="details">
+  <header><strong>E1 / 逐题查阅</strong><span>本地浏览 · 只读</span></header>
+  <h2>按任务和观测点对照</h2>
+  <p>对同一道开发题查看两组的原始生成。更换观测点后保留当前题目，若筛选条件排除该题，则显示首条匹配结果。</p>
+  <div class="controls" id="picker">
+    <label>任务<select id="task"></select></label>
+    <label>观测点<select id="point"></select></label>
+  </div>
+  <div class="flex"><div id="where" class="fine"></div><div class="legend"></div></div>
+  <div class="dual" id="task-chart">
+    <div><h3>累计样本暴露（千次）</h3><div id="selected-grid"></div></div>
+    <div><h3>该任务已完成遍数</h3><div id="selected-local"></div></div>
+  </div>
+  <div class="hscroll" id="selected"></div>
+  <div id="inquiry">
+    <div class="controls">
+      <label>筛选<select id="filter">
+        <option value="all">全部题目</option><option value="seq">仅串行答对</option>
+        <option value="mix">仅混合答对</option><option value="both">均答对</option>
+        <option value="neither">均未答对</option><option value="invalid">有格式无效</option>
+        <option value="cap">有输出因长度上限停止</option><option value="different">回答文本不同</option>
+      </select></label>
+      <label>查找<input id="search" type="search" placeholder="题号 ID、提示或回答"></label>
+      <span id="match-count" aria-live="polite"></span>
+    </div>
+    <div class="controls"><button id="prev" type="button">上一题</button>
+      <label>匹配序号<input id="index" type="number" min="1" value="1"></label>
+      <button id="next" type="button">下一题</button><span id="qid"></span></div>
+    <p id="empty" hidden>当前筛选没有匹配题目。</p>
+    <div id="qa">
+      <strong>原始提示</strong><pre id="prompt"></pre>
+      <strong>数据集参考答案</strong><pre id="target"></pre>
+      <p class="fine">部分任务存在多种可接受的答案。正确性由 CRG 任务判分器根据输入元数据判断。</p>
+      <div class="dual" id="answers"><div class="box">
+        <h3 class="s">串行</h3><p class="fine" id="seq-reason"></p><pre id="seq-text"></pre>
+      </div><div class="box">
+        <h3 class="m">混合</h3><p class="fine" id="mix-reason"></p><pre id="mix-text"></pre>
+      </div></div>
+      <p class="fine fmt">生成 token 数包含实际生成的 EOS。空文本显示为 〔空输出〕。</p>
+    </div>
+    <div class="controls" id="downloads"></div>
+  </div>
+</section>
+<script type="application/json" id="data">{{DATA}}</script>
+<script>
+"use strict";
+
+const $ = id => document.getElementById(id);
+const db = JSON.parse($("data").textContent), tasks=db.tasks, T=db.tables;
+const seq="#00698a",mix="#ad4b20",axis="#c9d6dc";
+const fmt=x=>x.toFixed(2);
+const diff=x=>(x===0?"":x<0?"−":"+")+Math.abs(x).toFixed(2);
+const count=x=>x.toLocaleString("en-US");
+const last=arr=>arr[arr.length-1], end=last(T.final);
+const td=(text,cls="")=>"<td class='"+cls+"'>"+text+"</td>";
+const row=(cells,total=false)=>"<tr"+(total?" class='total'":"")+">"+cells.join("")+"</tr>";
+const th=head=>"<tr>"+head.map(h=>"<th scope='col'>"+h+"</th>").join("")+"</tr>";
+const table=(id,label,head,body)=>{
+  $(id).innerHTML="<table aria-label='"+label+"'><thead>"+head+"</thead><tbody>"+body.join("")+"</tbody></table>";
+};
+const key=(a,g,t)=>[g?a:"base",g,t].join("/");
+const byPoint=new Map(T.observations.map(r=>[key(r.schedule,r.global_step,r.task),r]));
+const pick=(a,g,t)=>byPoint.get(key(a,g,t));
+const pair=(s,m)=>({seq_pct:s.pass_pct,mix_pct:m.pass_pct,gap_pp:100*(s.correct-m.correct)/256});
+const globals=t=>T.grid.map(r=>pair(pick("seq",r.global_step,t),pick("mix",r.global_step,t)));
+const local=t=>[t==="macro"?T.grid[0]:globals(t)[0],...T.local.filter(r=>r.task===t)];
+const taskName=(t,point="g3000")=>t==="macro"?td("宏平均","name"):td(
+  "<a href='#details' data-id='"+t+"' data-point='"+point+"'>"+t+"</a>","name");
+const kpi=(label,value,sub,cls="")=>"<div class='"+cls+"'><span>"+label+"</span><b>"+value+"</b><small>"+sub+"</small></div>";
+const line=(x1,y1,x2,y2,col=axis,width=1,dash="")=>
+  `<line x1="${x1}" x2="${x2}" y1="${y1}" y2="${y2}" stroke="${col}" stroke-width="${width}" stroke-dasharray="${dash}"/>`;
+const rect=(x,y,w,h,fill)=>`<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="${fill}"/>`;
+const text=(x,y,label,font=12,anchor="middle")=>`<text x="${x}" y="${y}" text-anchor="${anchor}" font-size="${font}">${label}</text>`;
+const symbol=(x,y,s,r)=>s?
+  `<circle cx="${x}" cy="${y}" r="${r}" stroke="${seq}" stroke-width="1.7" fill="white"/>`:
+  `<rect x="${x-r*.86}" y="${y-r*.86}" width="${r*1.72}" height="${r*1.72}" fill="${mix}" stroke="white" stroke-width=".6"/>`;
+const svg=(w,h,body,title,klass="plot")=>
+  `<svg class="${klass}" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${w} ${h}" role="img" aria-label="${title}"><title>${title}</title>${body}</svg>`;
+const leg=(isSeq)=>svg(30,14,line(0,7,30,7,isSeq?seq:mix,2,isSeq?"":"5 3")+symbol(15,7,isSeq,3.6),isSeq?"串行":"混合","symbol");
+document.querySelectorAll("header:empty").forEach((h,i)=>{
+  h.innerHTML="<strong>LoopLoRA &nbsp; / &nbsp; E1</strong><span>Ouro-1.4B &nbsp; · &nbsp; CRG Algorithmic &nbsp; · &nbsp; d = 4</span>";
+});
+document.querySelectorAll("footer").forEach((f,i)=>{
+  f.innerHTML="<span>种子 101 &nbsp; / &nbsp; 开发集 &nbsp; / &nbsp; 四轮贪心解码</span><b>0"+(i+1)+" &nbsp; / &nbsp; 05</b>";
+});
+document.querySelectorAll(".legend").forEach(el=>el.innerHTML="<span class='s'>"+leg(true)+"串行 S</span><span class='m'>"+leg(false)+"混合 M</span>");
+function plot(points,{mini=false,focus=false,stage=-1,current=-1,task="宏平均",mode="grid"}={}){
+  const localAxis=mode==="local", small=mini||focus;
+  const W=mini?336:focus?415:690, H=mini?136:focus?216:localAxis?224:241;
+  const L=small?35:38,R=small?15:22,U=small?11:14,B=mini?21:focus?28:42;
+  const fs=mini?10.8:focus?12:12.5;
+  const high=Math.max(...points.flatMap(p=>[p.seq_pct,p.mix_pct]));
+  const top=small?100:Math.min(100,Math.max(20,Math.ceil((high+3)/20)*20));
+  const x=i=>L+i*(W-R-L)/(points.length-1), y=v=>H-B-v*(H-B-U)/top;
+  let body="";
+  if(stage>=0)body+=rect(x(stage),U,x(stage+1)-x(stage),H-B-U,"#e2f0f5");
+  const ticks=mini?[0,50,100]:[0,top/4,top/2,3*top/4,top];
+  ticks.forEach(v=>{
+    body+=line(L,y(v),W-R,y(v),v?"#dbe4e7":"#9fb4bc",v ? .9 : 1.1)+text(L-7,y(v)+3.5,v,fs,"end");
+  });
+  if(current>=0)body+=line(x(current),U,x(current),H-B,"#6c7f86",1.6,"3 3");
+  points.forEach((p,i)=>{
+    const label=localAxis?i:parseFloat((4.8*i).toFixed(1));
+    body+=line(x(i),H-B,x(i),H-B+3.5);
+    if(!small||i%2===0||localAxis)body+=text(x(i),H-B+17,label,fs);
+  });
+  if(!small) body+=text((L+W-R)/2,H-2,localAxis?"该任务已完成的训练遍数":"累计样本暴露（千次）",12.5);
+  for (const isSeq of [true,false]){
+    const field=isSeq?"seq_pct":"mix_pct", col=isSeq?seq:mix, path=points.map((v,i)=>x(i)+","+y(v[field])).join(" ");
+    body+=`<polyline points="${path}" fill="none" stroke="${col}" stroke-width="${mini?1.85:2.55}" stroke-linejoin="round" stroke-dasharray="${isSeq?"":"6 4"}"/>`;
+  }
+  for (const isSeq of [true,false]){
+    const field=isSeq?"seq_pct":"mix_pct";
+    points.forEach((p,i)=>{
+      const v=p[field],size=(mini?2.45:3.75)+(i===current?1.5:0);
+      const name=(isSeq?"串行":"混合")+" · "+(localAxis?"第 "+i+" 遍":"第 "+i*300+" 步")+" · "+fmt(v)+"%";
+      body+="<g><title>"+name+"</title>"+symbol(x(i),y(v),isSeq,size)+"</g>";
+    });
+  }
+  return svg(W,H,body,task+"的"+(localAxis?"任务进度":"全局训练")+"曲线");
+}
+
+const limit=Math.max(10,Math.ceil(Math.max(...T.final.map(r=>Math.abs(r.gap_pp)))/10)*10);
+function bar(value){
+  const d=54*value/limit;
+  return svg(116,15,line(4,7.5,112,7.5,"#e0e8ec",1.5)+rect(58+Math.min(0,d),3.5,Math.abs(d),8,d>0?seq:mix)+line(58,0,58,15,"#90a3ab"),diff(value)+" 个百分点","");
+}
+
+$("headline").innerHTML=kpi("串行 · 终点",fmt(end.seq_pct)+"%",count(end.seq_correct)+" / 2,560 题","s")+
+  kpi("混合 · 终点",fmt(end.mix_pct)+"%",count(end.mix_correct)+" / 2,560 题","m")+
+  kpi("串行 − 混合",diff(end.gap_pp),"百分点");
+table("final","十项任务的终点分数",th(["任务","底座 %","串行 %","混合 %","差值","&nbsp;","答对题数 S / M"]),
+  T.final.map(r=>{
+    const base=r.task==="macro"?T.grid[0].seq_pct:pick("seq",0,r.task).pass_pct;
+    return row([taskName(r.task),td(fmt(base)),td(fmt(r.seq_pct),"s"),td(fmt(r.mix_pct),"m"),
+      td(diff(r.gap_pp)),td(bar(r.gap_pp)),td(count(r.seq_correct)+" / "+count(r.mix_correct))],r.task==="macro");
+  }));
+$("bar-caption").textContent="差值单位为百分点。横条范围为 −"+limit+" 至 +"+limit+"，中心为零，向右表示串行分数更高，向左表示混合分数更高。";
+$("gridplot").innerHTML=plot(T.grid);
+table("gridtable","同一步数下的样本与正确率",th(["全局步","样本暴露","串行监督 token","混合监督 token","串行 %","混合 %","差值"]),
+  T.grid.map(r=>row([td(count(r.global_step)),td(count(r.total_examples)),td(count(r.seq_target_tokens)),
+    td(count(r.mix_target_tokens)),td(fmt(r.seq_pct),"s"),td(fmt(r.mix_pct),"m"),td(diff(r.gap_pp))],r.global_step===3000)));
+$("epochplot").innerHTML=plot(local("macro"),{mode:"local"});
+const epochHeader="<tr><th rowspan='2'>任务</th>"+[1,2,3].map(i=>"<th colspan='3' class='sep'>第 "+i+" 遍</th>").join("")+
+  "</tr><tr>"+Array(3).fill("<th class='sep s'>S</th><th class='m'>M</th><th>Δ</th>").join("")+"</tr>";
+table("steps","任务进度对齐后的得分",epochHeader,[...tasks,"macro"].map(t=>{
+  const cells=local(t).slice(1).flatMap(r=>[td(fmt(r.seq_pct),"s sep"),td(fmt(r.mix_pct),"m"),td(diff(r.gap_pp))]);
+  return row([taskName(t,"l3"),...cells],t==="macro");
+}));
+$("bridge").innerHTML=kpi("刚完成时的差值",diff(end.a_gap_pp),"A 的组间差 · 百分点")+
+  kpi("后续变化量的差值",diff(end.after_gap_pp),"F − A 的组间差 · 百分点")+
+  kpi("终点差",diff(end.gap_pp),"F 的组间差 · 百分点");
+table("decomp","完成任务后的得分变化",th(["任务","S 步号","M 步号","A 差","S 后续","M 后续","后续差","终点差"]),
+  T.final.map(r=>row([taskName(r.task,"l3"),td(r.seq_last_step,"stair"),td(r.mix_last_step,"stair"),
+  td(diff(r.a_gap_pp)),td(diff(r.seq_after_pp),"s"),td(diff(r.mix_after_pp),"m"),
+  td(diff(r.after_gap_pp)),td(diff(r.gap_pp))],r.task==="macro")));
+$("remaining").textContent="串行组完成各任务后还有 0 至 2,700 步。混合组最后一批位于第 2,978 至 3,000 步，余下 0 至 22 步。后续训练量和任务不同，分解仅描述学习轨迹。";
+const checks=db.audit.dev;
+$("checks").innerHTML="<b>参数更新</b><span>每组 3,000 步，固定四轮路径上的 1,434,650,624 个参数参与训练。早退门不在该路径上。每个训练快照均核对 AdamW 步数。</span>"+
+  "<b>开发集复核</b><span>"+checks.snapshots+" 个模型时点共 "+checks.cells+" 组独立预测，含共用底座。已对 "+count(checks.rescored)+" 条回答逐题重判，并核对模型来源、解码器和文件哈希。</span>"+
+  "<b>预检</b><span>四轮反传均有非零梯度。跨任务恢复后的下一步更新与连续训练一致。500 道开发题与原生解码逐题一致。</span>";
+if(db.audit.native_replay){
+  $("checks").lastElementChild.textContent="四轮均有梯度。跨任务恢复后下一步更新一致。原仓库生成函数复核了全部 5,120 条终点回答，文本完全匹配。";
+  $("checks").lastElementChild.previousElementSibling.textContent="复验";
+}
+$("minis").innerHTML=tasks.map((t,i)=>
+  "<figure><figcaption><a href='#details' data-id='"+t+"'>"+String(i+1).padStart(2,"0")+" · "+t+"</a></figcaption>"+
+  plot(globals(t),{task:t,stage:i,mini:true})+"</figure>").join("");
+
+const add=(id,label,v)=>$(id).add(new Option(label,v));
+tasks.forEach((t,i)=>add("task",String(i+1).padStart(2,"0")+" · "+t,t));
+T.grid.forEach(r=>add("point","全局第 "+count(r.global_step)+" 步","g"+r.global_step));
+for(let e=1;e<=3;e++)add("point","该任务第 "+e+" 遍结束","l"+e);
+$("point").value="g3000";
+let ix=0, matched=[], view={};
+function currentView(){
+  const task=$("task").value, point=$("point").value;
+  const n=Number(point.slice(1)), byTask=point[0]==="l";
+  const [gs,gm]=byTask?[local(task)[n].seq_step,local(task)[n].mix_step]:[n,n];
+  return {task,byTask,n,gs,gm,s:pick("seq",gs,task),m:pick("mix",gm,task),q:db.questions[task],
+    a:db.predictions[key("seq",gs,task)],b:db.predictions[key("mix",gm,task)]};
+}
+
+function setView(){
+  view=currentView();
+  const {task:t,n,byTask,s,m}=view;
+  $("where").textContent="串行第 "+count(s.global_step)+" 步 · 混合第 "+count(m.global_step)+" 步 · 每组 256 题";
+  $("selected-grid").innerHTML=plot(globals(t),{stage:tasks.indexOf(t),task:t,focus:true,current:byTask?-1:n/300});
+  $("selected-local").innerHTML=plot(local(t),{mode:"local",task:t,focus:true,current:byTask?n:-1});
+  const status=(r,title,cls)=>row([td(title,cls),td(count(r.global_step)),td(count(r.total_examples)),
+    td(r.task_batches_seen),td(count(r.task_examples_seen)),td(count(r.task_target_tokens)),td(r.correct+" / 256"),td(fmt(r.pass_pct)+"%",cls)]);
+  table("selected","选中观测点的得分与样本",th(["组别","全局步","全部样本暴露","本项批数","本项样本暴露","本项监督 token","答对","pass@1"]),
+    [status(s,"串行","s"),status(m,"混合","m")]);
+  findRows();
+}
+function findRows(){
+  const {q,a,b}=view, key=$("filter").value, query=$("search").value.toLowerCase().trim();
+  matched=[];
+  for(let i=0;i<q.length;i++){
+    const l=a[i], r=b[i];
+    const keep={all:true,seq:l[1]&&!r[1],mix:!l[1]&&r[1],both:l[1]&&r[1],
+      neither:!l[1]&&!r[1],invalid:!l[2]||!r[2],cap:l[3]==="length"||r[3]==="length",different:l[0]!==r[0]};
+    if(!keep[key])continue;
+    if(query&&![...q[i],l[0],r[0]].some(v=>String(v).toLowerCase().includes(query)))continue;
+    matched.push(i);
+  }
+  if(matched.length&&!matched.includes(ix))ix=matched[0];
+  $("index").max=Math.max(1,matched.length);
+  $("match-count").textContent="匹配 "+matched.length+" / "+q.length+" 题";
+  show();
+}
+function show(){
+  const i=matched.indexOf(ix), none=i<0;
+  $("index").value=none?"":i+1;
+  $("index").disabled=none;
+  $("prev").disabled=none||i===0;
+  $("next").disabled=none||i===matched.length-1;
+  $("qa").hidden=none;
+  $("empty").hidden=!none;
+  $("qid").textContent=none?"":view.q[ix][0];
+  if(none)return;
+  $("prompt").textContent=view.q[ix][1];
+  $("target").textContent=view.q[ix][2];
+  for(const [arm,r] of [["seq",view.a[ix]],["mix",view.b[ix]]]){
+    $(arm+"-reason").textContent=[r[1]?"答对":"未答对",r[2]?"格式有效":"格式无效",
+      r[3]==="stop"?"EOS":"达到上限",r[4]+" token"].join(" · ");
+    $(arm+"-text").textContent=r[0]||"〔空输出〕";
+  }
+}
+function moveTo(number){
+  if(!matched.length)return;
+  const position=Math.min(matched.length,Math.max(1,parseInt(number,10)||1))-1;
+  ix=matched[position];show();
+}
+$("prev").onclick=()=>moveTo(matched.indexOf(ix));
+$("next").onclick=()=>moveTo(matched.indexOf(ix)+2);
+$("index").onchange=()=>moveTo($("index").value);
+$("filter").onchange=findRows;
+$("search").oninput=findRows;
+$("point").onchange=setView;
+$("task").onchange=()=>{ix=0;setView()};
+document.querySelectorAll("a[data-id]").forEach(a=>a.onclick=()=>{
+  $("task").value=a.dataset.id;$("point").value=a.dataset.point||"g3000";
+  $("filter").value="all";$("search").value="";ix=0;setView();
+});
+$("print").onclick=()=>window.print();
+function download(name,contents,type){
+  const url=URL.createObjectURL(new Blob([contents],{type}));
+  const a=document.createElement("a");a.href=url;a.download=name;document.body.append(a);a.click();a.remove();
+  setTimeout(()=>URL.revokeObjectURL(url),30000);
+}
+for(const [id,label] of Object.entries({final:"终点与分解",grid:"全局曲线",local:"任务内曲线",observations:"全部观测",matched:"当前筛选的两组回答"})){
+  const button=document.createElement("button");button.type="button";
+  button.textContent=label+(id==="matched"?" · JSONL":" · CSV");
+  button.onclick=()=>{
+    if(id==="matched"){
+      const {task,gs,gm,q,a,b}=view;
+      const answer=(r,g)=>({step:g,prediction:r[0],correct:r[1],format_valid:r[2],finish_reason:r[3],generated_tokens:r[4]});
+      const rows=matched.map(i=>JSON.stringify({task,id:q[i][0],prompt:q[i][1],target:q[i][2],seq:answer(a[i],gs),mix:answer(b[i],gm)}));
+      download("E1-"+task+"-"+gs+"-"+gm+".jsonl",rows.map(x=>x+"\n").join(""),"application/x-ndjson;charset=utf-8");
+    }else{
+      const cols=Object.keys(T[id][0]);
+      const escape=v=>/[",\r\n]/.test(String(v))?'"'+String(v).replaceAll('"','""')+'"':String(v);
+      const lines=[cols.join(","),...T[id].map(r=>cols.map(c=>escape(r[c])).join(","))];
+      download("E1-"+id+".csv",lines.join("\n")+"\n","text/csv;charset=utf-8");
+    }
+  };
+  $("downloads").appendChild(button);
+}
+setView();
+</script>
+</body>
+</html>

@@ -82,8 +82,9 @@ def check_train(root, arm, plan, points, reference, files, partial):
             totals.update(steps=1, examples=BATCH, target_tokens=u["tokens"],
                           padded_tokens=u["padded"], gradient_checks=int("gradient_tensors" in u))
         cursor, parent = g, rec["model_sha256"]
-        require(re.fullmatch("[0-9a-f]{64}", parent) and parent != rec["parent_sha256"],
-                f"Bad checkpoint digest at {arm} {g}")
+        require(re.fullmatch("[0-9a-f]{64}", parent)
+                and parent != WEIGHT_SHA and parent not in models.values(),
+                f"Invalid or repeated checkpoint digest at {arm} {g}")
         models[(arm, g)] = parent
     if not partial:
         require(dict(totals) == dict(steps=3000, examples=48000, target_tokens=865647,
@@ -164,11 +165,27 @@ def check_weights(arm, expected):
             total += v.numel()
             if not torch.equal(v.view(torch.int16), original.view(torch.int16)):
                 updated.append(key)
-    require(total == PARAMS and set(updated).isdisjoint(GATES),
-            f"Wrong size or changed gate: {arm}")
+    require(total == PARAMS and updated and set(updated).isdisjoint(GATES),
+            f"Wrong size, unchanged model or changed gate: {arm}")
     return dict(sha256=expected, bytes=path.stat().st_size, dtype="bfloat16",
                 parameters=total, active=ACTIVE, changed_tensors=len(updated),
                 gate_bitwise_unchanged=True, all_finite=True)
+
+
+def check_weight_metadata(audit):
+    """Validate recorded tensor checks even when the models are not available."""
+    require(audit["weights_checked"] is ("weights" in audit), "Missing or extra tensor audit")
+    if not audit["weights_checked"]:
+        return
+    require(set(audit["weights"]) == set(ARMS), "Incomplete model audit")
+    for arm, info in audit["weights"].items():
+        require(info["sha256"] == audit["final_sha256"][arm] != WEIGHT_SHA
+                and type(info["bytes"]) is int and info["bytes"] > PARAMS*2
+                and info["dtype"] == "bfloat16" and info["parameters"] == PARAMS
+                and info["active"] == ACTIVE and type(info["changed_tensors"]) is int
+                and 1 <= info["changed_tensors"] <= 267
+                and info["gate_bitwise_unchanged"] is True and info["all_finite"] is True,
+                f"Invalid tensor audit for {arm}")
 
 
 def archive(root, files, dest):
@@ -187,7 +204,8 @@ def verify(root, *, partial=False, weights=False, pack=None):
     train = inputs("train")
     reference = read(root/"train/seq/config.json")["environment"]
     models, files = {("base", 0): WEIGHT_SHA}, set()
-    audit = dict(complete=not partial, config=CONFIG, train={}, train_rows=sum(map(len, train.values())))
+    audit = dict(complete=not partial, weights_checked=weights, config=CONFIG, train={},
+                 train_rows=sum(map(len, train.values())))
     for arm in ARMS:
         hashes, audit["train"][arm] = check_train(
             root, arm, schedules[arm], points[arm], reference, files, partial)
@@ -200,9 +218,11 @@ def verify(root, *, partial=False, weights=False, pack=None):
         require(audit["train"]["seq"]["training_version"] ==
                 audit["train"]["mix"]["training_version"], "Different training engines")
         audit["final_sha256"] = {a: models[a, END] for a in ARMS}
+        audit["distinct_model_hashes"] = len(set(models.values()))
     if weights:
         verify_model()
         audit["weights"] = {a: check_weights(a, models[a, END]) for a in ARMS}
+    check_weight_metadata(audit)
     if pack:
         audit["archive"] = archive(root, files, pack)
     return scores, audit
