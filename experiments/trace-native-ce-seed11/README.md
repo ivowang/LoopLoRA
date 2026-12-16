@@ -2,11 +2,13 @@
 
 TRACE 和 CRG 都在原生第 $D$ 轮计算任务监督 $\mathrm{CE}_D$。Ouro 取 $D=4$，Inkling 2 Mini Base 取 $D=3$。LoRA 更新、各基线的持续学习项和 Ours 的多读出 Fisher 保持原配方。Ouro 的 Fisher 等权读出为第 2、3、4 轮，Inkling 等权读出为第 2、3 轮。 [论文设置](../../paper.md#41-实验设置) · [方法推导](../../docs/studies/shared-fisher-lora/method.md)
 
-| 底座和任务流 | 配置 | 保存及评测范围 |
-| --- | --- | --- |
-| Ouro TRACE | 两档 Ours、六条基线、三项秩 8 消融 | 11 张 8×8 阶段矩阵 |
-| Inkling TRACE | 两档 Ours 和六条基线 | 8 张 8×8 阶段矩阵 |
-| Inkling CRG | 两档 Ours 和六条基线 | 8 张 10×10 阶段矩阵 |
+| 底座和任务流 | 配置数 | 已训练阶段 | 每配置更新步数 | 每配置监督 token 数 | 每张评测矩阵 |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Ouro TRACE | 11 | 88 / 88 | 2,220 | 2,199,155 | 8×8 |
+| Inkling TRACE | 8 | 64 / 64 | 2,220 | 2,049,440 | 8×8 |
+| Inkling CRG | 8 | 80 / 80 | 3,000 | 859,530 | 10×10 |
+
+本轮 27 条轨迹合计完成 232 个训练阶段、66,180 次优化器更新和 47,462,465 个监督 token。每套主实验包括两档 LoopLoRA 和六个基线，Ouro TRACE 另有三项消融。根据各轨迹的 `config.json`、`training.json` 和阶段检查点核对了深度、零辅助损失和每个任务的更新数与监督 token 数。已完成评测的配置见[矩阵索引](../../docs/README.md#主结果与阶段矩阵)。
 
 所有 TRACE 轨迹都从冻结底座重新训练。使用官方顺序 1、种子 11、每任务至多 1,000 条训练样本、5 个 epoch、有效批量 16，每阶段评测全部 7,794 条测试。Inkling CRG 沿用已锁定的末轮配方。Ouro CRG 已核验的主结果和秩 8 消融也采用此监督。 [Ouro CRG 主表](../trace-crg-shared-fisher-seed11/report/main-summary.md#crg-algorithmic) · [Ouro CRG 消融](../trace-crg-shared-fisher-seed11/report/ablation-summary.md#crg-algorithmic)
 
@@ -108,5 +110,7 @@ CUDA_VISIBLE_DEVICES="" "$inkling_python" -m experiments.trace-native-ce-seed11.
 发布完整汇总表后，在另一台机器上也可以用已安装项目依赖的 CPU 环境运行 `python -m experiments.trace-native-ce-seed11.comparison --check-published`。它只读仓库中的轨迹和归档，核对逐阶段记录、每条轨迹的 SHA-256、精确指标、资源统计及 Markdown 表。核对单卡训练来源时直接读取预检回执和对应源码字节，无需导入 Triton 内核。该命令不访问原机器的绝对路径。要再次按每条生成文本计分，仍需原始预测文件和上文的 `trajectory` 入口。
 
 Ouro 的四组秩 8 对照还会逐基准核对首阶段 LoRA 因子的 SHA-256。首阶段历史为空，各组应当学到相同参数。独立解码的预测可能不同，因而仍对各组分别计分。主表汇总时，两个 TRACE 和 Inkling CRG 的冻结参照及提示查询缓存分别与预检摘要绑定，Ouro CRG 用仓库内的原始归档核对。
+
+[首阶段核验程序](first_stage.py)读取两套任务流的原始检查点、底座和预测，按样本 ID 比较输出文本与停止原因。运行 `python -m experiments.trace-native-ce-seed11.first_stage` 可在 CPU 上重建 vLLM 使用的 48 个 Q/V 投影并计算摘要，结果保存至 `report/first-stage.json`。投影摘要来自同一 CPU 环境的权重重建，文本与停止原因来自正式 GPU 评测。
 
 TRACE 主表采用发布的严格匹配规则。使用 `python -m experiments.trace-native-ce-seed11.trace_whitespace --require-complete` 在 CPU 上复算去首尾空白的敏感性分析。脚本逐阶段核对八项任务的样本 ID，并重新验证四个整串匹配任务的逐条生成文件摘要及严格分数。复算结果写入 `report/trace-whitespace.md` 和 `report/trace-whitespace.json`。 [当前敏感性结果](report/trace-whitespace.md)
