@@ -20,7 +20,7 @@ TRACE 报告 8 项任务的平均分 OP，CRG 报告 10 项任务的平均 pass@
 | O-LoRA | 52.23 | 24.300 | 60.42 | 35.850 |
 | SD-LoRA | 20.82 | 23.550 | 20.67 | — |
 | InfLoRA | 56.03 | 43.600 | 64.24 | 47.925 |
-| HiDe-Prompt | 49.99 | 25.950 | — | — |
+| HiDe-Prompt | 49.99 | 25.950 | 52.63 | — |
 | CODA-Prompt | 29.73 | 10.175 | — | — |
 | Ours，秩 8 | 56.73 | 48.300 | 65.58 | 47.850 |
 | Ours，秩 32 | 57.91 | 50.000 | 66.50 | 48.575 |
@@ -241,7 +241,7 @@ Inkling 2 Mini Base 在第 6 至 17 层之间执行原生三轮循环，层号�
 | O-LoRA | 60.42 | 64.86 | +43.37 | -5.08 | +12.61 |
 | SD-LoRA | 20.67 | 63.61 | +47.62 | -49.08 | +6.34 |
 | InfLoRA | 64.24 | 64.00 | +47.22 | +0.28 | +7.23 |
-| HiDe-Prompt | — | — | — | — | — |
+| HiDe-Prompt | 52.63 | 57.57 | +30.15 | -5.65 | +19.39 |
 | CODA-Prompt | — | — | — | — | — |
 | Ours，秩 8 | 65.58 | 65.44 | +48.93 | +0.16 | +6.93 |
 | Ours，秩 32 | 66.50 | 66.34 | +49.13 | +0.19 | +7.71 |
@@ -253,6 +253,8 @@ Inkling 2 Mini Base 在第 6 至 17 层之间执行原生三轮循环，层号�
 O-LoRA 与秩 8 LoopLoRA 都为每项任务增加可训练的输入和输出因子，各更新 835,584 个参数。LoopLoRA 的最终分数高 5.16 个百分点，即时分差贡献 0.58，后续训练中的变化贡献 4.58。O-LoRA 在 Py150 和 MeetingBank 上从即时到最终分别下降 12.85 和 11.21 个百分点，LoopLoRA 分别上升 0.27 和 0.03 个百分点。 [O-LoRA 完整矩阵](experiments/trace-native-ce-seed11/report/inkling-trace/o-lora.md)
 
 SD-LoRA 学完 20Minuten 后，ScienceQA 的得分从 88.45 变为 0，NumGLUE-cm 从 69.14 变为 8.64，NumGLUE-ds 从 66.46 变为 0.31。去掉四项整串匹配任务预测与参考的首尾空白后，最终 OP 从 20.67 变为 26.74，BWT 从 −49.08 变为 −42.14 个百分点。 [SD-LoRA 完整矩阵](experiments/trace-native-ce-seed11/report/inkling-trace/sd-lora.md) · [两种计分的复算](experiments/trace-native-ce-seed11/report/trace-whitespace.md)
+
+HiDe-Prompt 在末阶段为 7,794 个样本中的 7,751 个选中对应任务的提示，按样本计算的准确率为 99.45%，按任务等权为 98.38%。43 次任务选择错误中有 37 次来自 NumGLUE-ds。ScienceQA 的 2,000 个样本在末阶段均选中对应提示，该任务的即时分数和最终分数分别为 81.70 和 54.95。 [HiDe-Prompt 完整矩阵与路由统计](experiments/trace-native-ce-seed11/report/inkling-trace/hide-prompt.md)
 
 相比同秩 InfLoRA，秩 8 LoopLoRA 在八个任务中有七个最终分数更高，Py150 低 0.10 个百分点。最终 OP 高 1.34 个百分点，其中即时分数贡献 +1.45 个百分点，旧任务的后续变化贡献 −0.11 个百分点。NumGLUE-cm、C-STANCE 和 NumGLUE-ds 的即时分差分别为 +4.94、+2.95 和 +2.46 个百分点。两种方法的最终 OP 与 BWT 均不受去除首尾空白影响。 [InfLoRA 完整矩阵](experiments/trace-native-ce-seed11/report/inkling-trace/inflora.md) · [逐阶段变化](experiments/trace-native-ce-seed11/report/stage-transfer.md#trace)
 
