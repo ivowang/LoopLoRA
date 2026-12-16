@@ -23,7 +23,7 @@ button[disabled]{opacity:.54;cursor:default}.actions{display:flex;gap:8px;font-s
 .plots,.tables{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:clamp(20px,3.3vw,50px)}
 .plots figure{min-width:0}.chart{width:100%;display:block;margin-top:7px;touch-action:pan-y;outline-offset:3px}
 .chart text{fill:var(--text);font-size:14px}.chart .tick-now{fill:var(--accent);font-weight:bold}
-.trace{transition:opacity .12s}.trace.fade{opacity:.08}
+.trace{transition:opacity .12s}.trace.fade{opacity:.08;pointer-events:none}
 .controls{padding:10px 0;border-top:1px solid var(--edge);border-bottom:1px solid var(--edge);margin-top:14px;font-size:14px}
 #options{display:grid;grid-template-columns:repeat(8,1fr);gap:4px}
 #options button{font-weight:600;min-width:49px;padding:5px 8px}
@@ -76,7 +76,7 @@ th,td{padding:6px 2px;font-size:12px}td small{display:block;font-size:10px}th{fo
 <table><thead><tr><th>总暴露量</th><th>Mixed</th><th>串行</th><th>串行 − Mixed</th></tr></thead><tbody id="byx"></tbody></table>
 <p class="hint">分数为 pass@1，括号内为答对题数。末列为按原始计数计算的百分点差。<span class="print-hide">点击任务名或数据量可切换视图。</span></p></section></div>
 <details><summary>训练与评测口径</summary>
-<p>横轴按 2 的幂递增，表示十项任务合计的监督样本暴露量。每项占十分之一，重复训练时重复计数。两组按任务匹配训练样本、任务内顺序、更新数及监督 token 总量。曲线只连接实测点，未做平滑。</p>
+<p>横轴按 2 的幂递增，表示十项任务合计的监督样本暴露量。每项占十分之一，重复训练时重复计数。每项的训练样本、任务内顺序与监督 token 数相同，两组全局更新数相同。曲线只连接实测点，未做平滑。</p>
 <p>普通 LoRA 自始至终复用一组 rank 8 因子和同一个 AdamW。Mixed 每个 batch 包含十项，每项一至两条，按批内监督 token 总数归一交叉熵。串行 LoopLoRA 每项新增一组 rank 8 因子和独立优化器，冻结先前分支，并用第 2、3、4 轮读出进行联合 Fisher 标定。标定只用已经训练过的样本，1k 每项用 100 条，其余每项取 128 条。</p>
 <p>每个模型使用相同的 2,560 道开发题和贪心生成。格式错误与触及长度上限的回答均保留在分母内。两组在累计参数量、历史保护、损失权重和计算开销上存在差异。这里只比较这两套方法在固定深度和一个种子下的结果。</p>
 </details>
@@ -184,7 +184,7 @@ function refresh(){
  $('focus').textContent=K[i]+'　·　'+(t<0?'全部十项':T[t]);
  $('clear').disabled=t===-1;
  $('titleA').textContent=K[i]+' 时的十项表现';
- $('metaA').textContent='每项 '+(D.grid[i]/10).toLocaleString('en-US')+' 条　·　'+D.steps[i].toLocaleString('en-US')+' 步';
+ $('metaA').textContent='每项 '+(D.grid[i]/10).toLocaleString('en-US')+' 条　·　全局 '+D.steps[i].toLocaleString('en-US')+' 步';
  $('titleB').textContent=(t<0?'十项平均':T[t])+' · 全部训练量';
  $('bytask').innerHTML=T.map((s,j)=>row(j,i,s,'task')).join('');
  $('mean').innerHTML=row(-1,i,'十项平均','task');

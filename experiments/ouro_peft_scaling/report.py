@@ -85,7 +85,7 @@ def summary(data):
         text.append(f'| {b//1000}k | {STEPS[b]:,} | {fmt(avg["mixed_pct"])} | {fmt(avg["cl_pct"])} | '
                     f'{fmt(avg["cl_minus_mixed_pp"], True)} | {higher} / {N-higher-lower} / {lower} |')
     text += ["", "差值从原始答对题数独立计算。横轴重复计入多遍训练中见到的样本，16k 为完整的一遍。"
-             "同一预算下两种方法在每项的样本及其顺序、监督 token 数、更新步数和批大小分布一致。"]
+             "同一预算下，每项的样本、任务内顺序与监督 token 数相同。两组全局更新数和批大小分布相同。"]
     for mode in (MIX, "cl"):
         note = ("同一条训练轨迹的八个快照，每个 batch 都有十项任务。" if mode == MIX else
                 "八次独立训练的终点。每次从同一底座依次完成十个任务，各任务占该点总预算的十分之一。")

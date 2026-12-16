@@ -5,6 +5,7 @@ from tempfile import TemporaryDirectory
 from unittest import TestCase
 
 from .budget import csv_file
+from .viewer import html
 from .protocol import CL, GRID, MIX, TASKS, jobs
 from .report import export, fmt, read_series, tables
 
@@ -56,3 +57,14 @@ class Report(TestCase):
             csv_file(path/"series.csv", data["series"])
             with self.assertRaisesRegex(ValueError, "Missing plot point"):
                 read_series(path)
+
+    def test_rejects_inconsistent_download(self):
+        data = tables([dict(examples=1000)], [dict(task="dummy")], *fixture())
+        with TemporaryDirectory() as folder:
+            path = Path(folder)
+            export(path, data)
+            self.assertNotIn("@@DATA@@", html(path))
+            data["scores"][0]["correct"] += 1
+            csv_file(path/"scores.csv", data["scores"])
+            with self.assertRaisesRegex(ValueError, "CSV and figure disagree"):
+                html(path)
