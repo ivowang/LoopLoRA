@@ -229,7 +229,10 @@ def render(study, method, data):
         change.append([t, percent(frozen), percent(prior), percent(immediate), percent(final),
                        percent(immediate - prior, signed=True), percent(final - immediate, signed=True)])
     extra = []
+    update_label, calibration = "更新", ""
     if method == "hide-prompt":
+        update_label = "主监督更新"
+        calibration = "[路由器和词表残差的校准更新另计](../../README.md#hide-prompt-校准更新)。"
         extra = ["## 已学任务的提示选择", "",
                  "先用冻结底座的查询特征预测任务，生成时使用预测任务对应的提示。这里事后核对路由选择与真实任务是否一致。"
                  "尚未学习的任务没有对应提示，因此只计入上方完整评测矩阵。两列百分数分别按样本和任务等权计算。", "",
@@ -237,7 +240,7 @@ def render(study, method, data):
                          prompt_routes(order, run["matrix"])), ""]
     return "\n".join([
         f"# {backbone} {name.upper()} 的 {label}", "",
-        f"{task}，种子 11。任务交叉熵仅取原生第 {depth} 轮，共 {updates:,} 次更新和 {tokens:,} 个监督 token。"
+        f"{task}，种子 11。任务交叉熵仅取原生第 {depth} 轮，共 {updates:,} 次{update_label}和 {tokens:,} 个监督 token。{calibration}"
         f"vLLM {version} 在每个阶段对全部 {samples:,} 条测试输入解码，共复核 {len(order)*samples:,} 条阶段预测。"
         f" [配方与预检](../../README.md) · [精确分数和产物摘要]({method}.json)", "",
         *_table(["方法", title, "即时分数", "净习得", "BWT", "FWT"], [[label, *scores]]), "",

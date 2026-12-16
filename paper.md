@@ -110,7 +110,7 @@ $$
 
 ### 4.1 实验设置
 
-每套任务流固定样本划分、任务顺序和种子 11。设底座的原生轮数为 $D$。所有方法均在原生最后一轮计算任务监督交叉熵，并在同一底座上对齐训练样本、优化器更新数、目标 token 数、测试样本及逐任务生成上限。有效训练批量为 16，文本上限为 2,048 个 token。评测始终在该底座的第 $D$ 轮做贪心生成，逐阶段覆盖该任务流的全部固定测试样本。
+每套任务流固定样本划分、任务顺序和种子 11。设底座的原生轮数为 $D$。所有方法均在原生最后一轮计算任务监督交叉熵，并在同一底座上对齐训练样本、主监督训练步数、目标 token 数、测试样本及逐任务生成上限。方法各自的标定与回放计算另计。有效训练批量为 16，文本上限为 2,048 个 token。评测始终在该底座的第 $D$ 轮做贪心生成，逐阶段覆盖该任务流的全部固定测试样本。
 
 | Benchmark | 任务流 | 每阶段监督训练 | 损失读出 | 每阶段测试 |
 | --- | --- | --- | --- | --- |
@@ -134,9 +134,15 @@ SD-LoRA 采用论文式（4）的自回归移植。对每个任务 $i$ 和投影
 
 InfLoRA 在阶段开始时采集当前任务标定样本在各原生轮次的非 padding 投影输入。对输入 Gram 矩阵 $C$ 计算 $PCP$，其中 $P$ 投影到 DualGPM 未保护的空间。取主特征方向构成冻结的输入因子，只优化零初始化的输出因子。阶段结束后合并增量，再以当前阶段模型重估标定激活及历史空间。采用论文的激活迹能量定义，阈值为 $0.95+0.05(i-1)/K$。 [InfLoRA 论文](https://arxiv.org/html/2404.00228v3#S3.SS2.SSS2) · [移植细节](docs/studies/spectral-looplora/baselines.md)
 
-两个 prompt 基线各使用 32 个连续输入位置，保留原始文本和解码预算。路由查询取冻结底座原生最终读出在最后一个有效指令位置的状态。CODA-Prompt 对各已引入分量计算 $w_i=\cos(q\odot A_i,K_i)$ 并组合 $\sum_iw_iP_i$。每任务新增一组分量，对历史空间正交初始化，训练时冻结历史分量并保留其组合贡献。HiDe-Prompt 对当前任务使用历史 prompt 均值与新 prompt 的可训练组合，以因果 CE 和源位置对比正则优化。它用冻结查询的高斯统计回放拟合任务推断器，回放带 prompt 的目标 token 预测位置的状态统计，校准共享词表残差。评测路由只依赖待解指令。两个移植版本采用自回归输入和词表预测。 [CODA-Prompt](https://arxiv.org/abs/2211.13218) · [HiDe-Prompt](https://arxiv.org/abs/2310.07234) · [Ouro 提示方法移植说明](experiments/trace-crg-seven-methods-seed11/README.md#prompt-methods-on-ouro)
+四个低秩基线的名义秩均为 8。顺序 LoRA 和 O-LoRA 使用 $3\times10^{-4}$ 的学习率，InfLoRA 使用 $5\times10^{-4}$。InfLoRA 只训练 $B$，在 Ouro 上每阶段训练参数数目是秩 8 Ours 的一半。 [各方法参数量](experiments/trace-native-ce-seed11/report/comparison.md#peak-trainable-parameters) · [末轮监督实验配置](experiments/trace-native-ce-seed11/README.md)
 
-四个低秩基线的名义秩均为 8。顺序 LoRA 和 O-LoRA 使用 $3\times10^{-4}$ 的学习率，InfLoRA 使用 $5\times10^{-4}$。CODA-Prompt 在两套任务流上的提示学习率均为 $2\times10^{-3}$。HiDe-Prompt 在 TRACE 和 CRG 上分别用 $2\times10^{-3}$ 和 $10^{-2}$，词表残差学习率为 $3\times10^{-4}$。各方法的参数量取决于其更新范围，例如 InfLoRA 只训练 $B$，在 Ouro 上每阶段训练参数数目是秩 8 Ours 的一半。 [Ouro CRG 参数与资源](experiments/trace-crg-shared-fisher-seed11/report/main-summary.md#crg-algorithmic) · [末轮监督实验配置](experiments/trace-native-ce-seed11/README.md)
+两个提示基线各使用 32 个连续输入位置，保留原始文本和解码预算。路由查询取冻结底座原生最终读出在最后一个有效指令位置的状态。评测路由只依赖待解指令。两个移植版本均采用自回归输入和词表预测。 [提示方法移植说明](experiments/trace-crg-seven-methods-seed11/README.md#prompt-methods-on-ouro)
+
+CODA-Prompt 对各已引入分量计算 $w_i=\cos(q\odot A_i,K_i)$ 并组合 $\sum_iw_iP_i$。TRACE 和 CRG 每项任务分别新增 12 和 10 个分量。新分量相对历史空间正交初始化，正交惩罚系数为 0.1。历史分量冻结，仍参与组合。每个阶段以 $2\times10^{-3}$ 的学习率起步，逐步按余弦退火。 [CODA-Prompt](https://arxiv.org/abs/2211.13218) · [监督训练](looplora/prompt_train.py)
+
+HiDe-Prompt 首阶段直接训练新提示。后续阶段用上一个提示初始化新提示，按固定权重 0.9 和 0.1 组合可训练的新提示和冻结的历史提示均值。主监督训练采用因果交叉熵和源位置对比正则。提示学习率在 TRACE 和 CRG 上分别为 $2\times10^{-3}$ 和 $10^{-2}$，秩 8 词表残差的学习率为 $3\times10^{-4}$。
+
+从第二个阶段起，HiDe-Prompt 在主监督训练结束后从冻结查询的高斯分布回放特征，拟合任务路由器（TII）。每个阶段还按目标 token 回放带提示的隐状态，校准共享词表残差（TAP）。两项学习率分别为 $10^{-2}$ 和 $10^{-3}$。每个底座在 TRACE 上额外执行 448 步 TII 和 576 步 TAP，在 CRG 上额外执行 576 步 TII 和 880 步 TAP。 [HiDe-Prompt](https://arxiv.org/abs/2310.07234) · [校准步数与实现](experiments/trace-native-ce-seed11/README.md#hide-prompt-校准更新)
 
 ### 4.3 指标与矩阵
 
@@ -245,7 +251,7 @@ Inkling 2 Mini Base 在第 6 至 17 层之间执行原生三轮循环，层号�
 
 16 条轨迹采用同一冻结 Inkling 快照作为起点，使用第 4.1 节的样本划分、种子 11、有效训练批量 16 和逐任务生成上限。监督 token 由各底座的原生 tokenizer 编码，并在同一底座的各方法之间对齐。Inkling 训练采用官方专家权重的 BF16 反量化值，评测加载发布时的 NVFP4 与 MXFP8 打包权重。所有方法在 vLLM 中按输入长度稳定排序，每批至多提交 64 条请求。 [末轮监督配方](experiments/trace-native-ce-seed11/README.md#inkling-trace-与-crg) · [冻结权重和训练一致性检查](experiments/trace-native-ce-seed11/inkling-storage.md)
 
-两个基准的 144 个训练阶段使用相同的末轮监督规则。TRACE 上八种配置各完成 2,220 次更新，监督 2,049,440 个目标 token。CRG 上各完成 3,000 次更新，监督 859,530 个目标 token。两种秩的 LoopLoRA 均使用 TRACE 独立标定集上的 53,038 个目标位置和 CRG 训练集上的 23,192 个目标位置来估计 Fisher。八种配置在 TRACE 和 CRG 上分别生成并核验了 498,816 和 320,000 条阶段预测。 [统一监督的复现设置](experiments/trace-native-ce-seed11/README.md) · [CRG 真权重预检](experiments/inkling-mini-trace-crg-seed11/report/preflight-receipt.json) · [TRACE 分阶段训练统计](experiments/trace-native-ce-seed11/report/efficiency.md#inkling-trace-的两种秩与训练耗时)
+两个基准的 144 个训练阶段使用相同的末轮监督规则。TRACE 上八种配置各完成 2,220 次主监督更新，监督 2,049,440 个目标 token。CRG 上各完成 3,000 次主监督更新，监督 859,530 个目标 token。两种秩的 LoopLoRA 均使用 TRACE 独立标定集上的 53,038 个目标位置和 CRG 训练集上的 23,192 个目标位置来估计 Fisher。八种配置在 TRACE 和 CRG 上分别生成并核验了 498,816 和 320,000 条阶段预测。 [统一监督的复现设置](experiments/trace-native-ce-seed11/README.md) · [CRG 真权重预检](experiments/inkling-mini-trace-crg-seed11/report/preflight-receipt.json) · [TRACE 分阶段训练统计](experiments/trace-native-ce-seed11/report/efficiency.md#inkling-trace-的两种秩与训练耗时)
 
 #### Inkling 在 TRACE 官方顺序 1 上的结果
 
@@ -282,7 +288,7 @@ CODA-Prompt 学完第 4 项任务 Py150 后，C-STANCE 上仅输出单个合法�
 
 #### Inkling 在 CRG Algorithmic 上的结果
 
-每种方法在十个阶段合计训练 3,000 步，监督 859,530 个目标 token。最终 pass@1 每变化 0.025 个百分点，对应 4,000 道题中答对题数相差一道。
+每种方法在十个阶段合计执行 3,000 次主监督更新，监督 859,530 个目标 token。最终 pass@1 每变化 0.025 个百分点，对应 4,000 道题中答对题数相差一道。
 
 <!-- results inkling-crg -->
 

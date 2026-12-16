@@ -34,6 +34,15 @@ def test_audited_trajectory_table_and_evidence(study, method):
         mod.render(study, method, incomplete)
 
 
+@pytest.mark.parametrize("study,steps", [("ouro-trace", "2,220"), ("inkling-trace", "2,220"),
+                                          ("inkling-crg", "3,000")])
+def test_hide_prompt_distinguishes_main_updates_from_replay_calibration(study, steps):
+    data = _read_json(mod.REPORT / study / "hide-prompt.json")
+    text = mod.render(study, "hide-prompt", data)
+    assert f"{steps} 次主监督更新" in text
+    assert "路由器和词表残差的校准更新另计" in text
+
+
 def test_writing_index_regeneration_keeps_prose_and_requires_linked_tables():
     docs = mod.REPORT.parents[2] / "docs/README.md"
     original = docs.read_text()

@@ -30,7 +30,7 @@ Inkling TRACE LoRA 的 MeetingBank、20Minuten 和 Py150 合计占优化器循�
 | Ours，秩 8 | 2 | 470.2 | 649.7 | 21.66 | 2 | 182.8 | 395.2 | 13.17 |
 | Ours，秩 32 | 1 | 422.1 | 598.1 | 9.97 | 2 | 184.5 | 395.7 | 13.19 |
 
-TRACE 每条轨迹均为 2,220 步、2,049,440 个监督 token。CRG 每条均为 3,000 步、859,530 个监督 token。秩 8 和秩 32 Ours 在 CRG 上的标定分别用了 208.6、207.4 分钟，均超过各自的优化器循环时间。 [原始计时、设备和训练记录摘要](efficiency/inkling-training-times.json)
+TRACE 每条轨迹均为 2,220 次主监督更新、2,049,440 个监督 token。CRG 每条均为 3,000 次主监督更新、859,530 个监督 token。HiDe-Prompt 的[回放校准更新](../README.md#hide-prompt-校准更新)另计，耗时包含在总用时内。秩 8 和秩 32 Ours 在 CRG 上的标定分别用了 208.6、207.4 分钟，均超过各自的优化器循环时间。 [原始计时、设备和训练记录摘要](efficiency/inkling-training-times.json)
 
 ## Inkling TRACE 的两种秩与训练耗时
 

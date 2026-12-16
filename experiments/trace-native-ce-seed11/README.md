@@ -2,13 +2,13 @@
 
 TRACE 和 CRG 都在原生第 $D$ 轮计算任务监督 $\mathrm{CE}_D$。Ouro 取 $D=4$，Inkling 2 Mini Base 取 $D=3$。LoRA 更新、各基线的持续学习项和 Ours 的多读出 Fisher 保持原配方。Ouro 的 Fisher 等权读出为第 2、3、4 轮，Inkling 等权读出为第 2、3 轮。 [论文设置](../../paper.md#41-实验设置) · [方法推导](../../docs/studies/shared-fisher-lora/method.md)
 
-| 底座和任务流 | 配置数 | 已训练阶段 | 每配置更新步数 | 每配置监督 token 数 | 每张评测矩阵 |
+| 底座和任务流 | 配置数 | 已训练阶段 | 每配置主监督步数 | 每配置监督 token 数 | 每张评测矩阵 |
 | --- | ---: | ---: | ---: | ---: | ---: |
 | Ouro TRACE | 11 | 88 / 88 | 2,220 | 2,199,155 | 8×8 |
 | Inkling TRACE | 8 | 64 / 64 | 2,220 | 2,049,440 | 8×8 |
 | Inkling CRG | 8 | 80 / 80 | 3,000 | 859,530 | 10×10 |
 
-本轮 27 条轨迹合计完成 232 个训练阶段、66,180 次优化器更新和 47,462,465 个监督 token。每套主实验包括两档 LoopLoRA 和六个基线，Ouro TRACE 另有三项消融。根据各轨迹的 `config.json`、`training.json` 和阶段检查点核对了深度、零辅助损失和每个任务的更新数与监督 token 数。逐阶段评测见[矩阵索引](../../docs/README.md#主结果与阶段矩阵)。
+本轮 27 条轨迹合计完成 232 个训练阶段、66,180 次主监督更新和 47,462,465 个监督 token。每套主实验包括两档 LoopLoRA 和六个基线，Ouro TRACE 另有三项消融。根据各轨迹的 `config.json`、`training.json` 和阶段检查点核对了深度、零辅助损失和每个任务的主监督更新数与监督 token 数。逐阶段评测见[矩阵索引](../../docs/README.md#主结果与阶段矩阵)。
 
 所有 TRACE 轨迹都从冻结底座重新训练。使用官方顺序 1、种子 11、每任务至多 1,000 条训练样本、5 个 epoch、有效批量 16，每阶段评测全部 7,794 条测试。Inkling CRG 沿用已锁定的末轮配方。Ouro CRG 已核验的主结果和秩 8 消融也采用此监督。 [Ouro CRG 主表](../trace-crg-shared-fisher-seed11/report/main-summary.md#crg-algorithmic) · [Ouro CRG 消融](../trace-crg-shared-fisher-seed11/report/ablation-summary.md#crg-algorithmic)
 
@@ -17,6 +17,17 @@ Ouro 的旧版 TRACE 配置对六条基线和两档 Ours 均使用 $\mathrm{CE}_
 ## 汇总数据
 
 [四套实验汇总表](report/comparison.md)和[精确数据](report/comparison.json)合并本轮 27 条轨迹与原先采用末轮监督的 11 条 Ouro CRG 轨迹。32 张主结果矩阵含 288 个阶段、2,624 个评测单元和 1,637,632 条预测。6 张独立消融矩阵含 54 个阶段、492 个评测单元和 307,056 条预测。两处均排除冻结参照。每个单元对应某一训练阶段在一项测试任务上的评测。
+
+## HiDe-Prompt 校准更新
+
+上表和汇总 JSON 中的更新数均指在真实训练样本上执行的主监督更新。HiDe-Prompt 在完成各阶段主监督训练后，还用回放特征校准任务路由器（TII）和共享词表残差（TAP）。下表给出每个底座的步数，两底座相同。
+
+| 任务流 | 主监督训练 | 路由器校准 | 词表残差校准 | 合计优化器步数 |
+| --- | ---: | ---: | ---: | ---: |
+| TRACE | 2,220 | 448 | 576 | 3,244 |
+| CRG | 3,000 | 576 | 880 | 4,456 |
+
+阶段从 1 开始编号。路由器首阶段无需拟合，此后每阶段更新 64 步。词表残差在第 $k$ 阶段校准 $16k$ 步。两项回放使用 AdamW，学习率依次为 0.01 和 0.001。校准的合成样本不计入主监督目标 token 数。四份原始 `training.json` 的每个阶段分别记录 `updates`、`tii_steps` 和 `tap_steps`。 [主监督训练](../../looplora/prompt_train.py) · [路由器与词表校准](../../looplora/hide_prompt.py) · [论文中的基线设置](../../paper.md#42-对比基线)
 
 ## Ouro TRACE
 
