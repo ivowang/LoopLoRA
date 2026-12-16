@@ -1,6 +1,7 @@
 """Rescore a complete trajectory from the formal journals and prepare its manuscript table."""
 
 import argparse
+from importlib import import_module
 import json
 from math import isfinite
 import os
@@ -27,6 +28,7 @@ ABLATIONS = {"ours-rank8": "Ours，Fisher(2,3,4)", "without-fisher": "无 Fisher
              "final-fisher": "Fisher(4)", "fisher24": "Fisher(2,4)"}
 LABELS = ABLATIONS | compare.LABELS
 percent = compare.ARCHIVE_REPORT.percent
+JOINT_LABEL = "LoRA + mixed training（离线）"
 
 
 def require_ready(jobs, directory, length):
@@ -265,6 +267,13 @@ def publish(study, method, data, output=REPORT):
 
 def published(key, arm):
     study = key.replace("_", "-")
+    if arm == "lora-mixed":
+        offline = import_module("experiments.mixed-lora-seed11.report")
+        model, bench = study.split("-")
+        files = (offline.REPORT / f"{study}.json", offline.REPORT / f"{study}.md", offline.LOGS / f"{study}.csv")
+        if not any(p.is_file() for p in files):
+            return None, None
+        return offline.published(model, bench), f"../experiments/mixed-lora-seed11/report/{study}.md"
     if study == "ouro-crg":
         reference = INK.BASE.archive()["crg"]
         main = arm in reference["methods"]
@@ -319,13 +328,17 @@ def paper_text(text):
 
     overview = [[label, *(values(column, arm, ("average",))[0] for column in compare.COLUMNS)]
                 for arm, label in main_labels().items()]
+    mixed = {column[0]: values(column, "lora-mixed", ("average",))[0] for column in compare.COLUMNS}
+    overview.append([JOINT_LABEL, *mixed.values()])
     replace_table("overview", ["方法", *(title.rsplit(" ", 1)[0] for _, _, _, title in compare.COLUMNS)], overview)
     for column in compare.COLUMNS:
         key, name, _, _ = column
         score = "最终 OP" if name == "trace" else "最终 pass@1"
         fields = ("average", "immediate", "acquisition", "bwt", "forward_transfer")
-        replace_table(key.replace("_", "-"), ["方法", score, "即时", "净习得", "BWT", "FWT"],
-                      [[label, *values(column, arm, fields)] for arm, label in main_labels().items()])
+        rows = [[label, *values(column, arm, fields)] for arm, label in main_labels().items()]
+        if mixed[key] != "—":
+            rows.append([JOINT_LABEL, mixed[key], "—", "—", "—", "—"])
+        replace_table(key.replace("_", "-"), ["方法", score, "即时", "净习得", "BWT", "FWT"], rows)
     rows = [[label, *(s for column in compare.COLUMNS[:2] for s in values(column, arm, ("average", "bwt")))]
             for arm, label in ABLATIONS.items()]
     replace_table("ouro-ablations", ["秩 8 的标定读出", "TRACE 最终 OP", "TRACE BWT", "CRG 最终 pass@1", "CRG BWT"], rows)
@@ -333,7 +346,7 @@ def paper_text(text):
 
 
 def index_text(text):
-    """Only replace the two data tables and coverage count. Retain manuscript notes."""
+    """Refresh the CL, joint and ablation tables while keeping their denominators separate."""
     def replace_rows(section, labels, columns):
         nonlocal text
         heading, start, _ = text.partition(f"## {section}\n")
@@ -349,6 +362,7 @@ def index_text(text):
         return sum(row.count("](") for row in rows)
 
     count = replace_rows("主结果与阶段矩阵", main_labels(), compare.COLUMNS)
+    replace_rows("离线混合训练", {"lora-mixed": JOINT_LABEL}, compare.COLUMNS)
     replace_rows("Ouro 秩 8 消融", ABLATIONS, compare.COLUMNS[:2])
     text, changed = re.subn("已核验 [0-9]+ / 32 张主结果矩阵", f"已核验 {count} / 32 张主结果矩阵", text)
     if changed != 1:

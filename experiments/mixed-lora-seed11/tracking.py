@@ -1,0 +1,81 @@
+"""Report joint LoRA to loora against cumulative optimizer steps."""
+
+import argparse
+import fcntl
+import json
+from pathlib import Path
+import time
+
+from experiments import swanlab_tracking as online
+from .protocol import BENCHMARKS, MODELS, ROOT, read
+
+
+def collect(directory, cfg, frozen, benchmark, since=0):
+    train = online.read_json(directory / "training.json")
+    progress = train or online.read_json(directory / "progress.json") or read(directory / "started.json")
+    meta = progress["meta"]
+    cuts = meta["budget_cuts"]
+    points = []
+    tokens, total = 0, 0.
+    for row in progress.get("rows", []):
+        step = row["update"]
+        tokens += row["target_tokens"]
+        total += row["target_tokens"] * row["batch_loss"]
+        if step <= since or (step != 1 and step % 10 and step not in cuts):
+            continue
+        point = dict(row, loss=total / tokens, optimizer_update=step, cumulative_target_tokens=tokens)
+        fields = online.TRAIN_FIELDS + ("optimizer_update", "examples", "tasks", "padded_tokens",
+                                        "peak_bytes", "cumulative_target_tokens")
+        points.append(online.Point("train", step, online.scalars("train", point, fields)))
+    evaluations, complete = online.evaluation_points(directory, meta["order"], cfg["depths"], frozen,
+                                                      benchmark=benchmark)
+    for p in evaluations:
+        points.append(online.Point(p.stream, cuts[p.step - 1] if p.step else 0, p.values))
+    result = online.read_json(directory / "results.json")
+    done = bool(train and result and complete == len(cuts) and len(evaluations) == len(cuts) + 1)
+    if done:
+        values = online.score_metrics("final", result["final"], benchmark=benchmark)
+        points.append(online.Point("final", cfg["train_depth"], values))
+    return points, done
+
+
+def follow(model, bench):
+    import swanlab
+
+    root = ROOT / model
+    directory = root / bench / "lora-mixed"
+    sdk = directory / "swanlab"
+    sdk.mkdir(exist_ok=True)
+    cfg = read(directory / "config.json")
+    frozen = read(Path(cfg["frozen_reference"]))["scores"]["0"]
+    with (sdk / "tracker.lock").open("a") as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        group = Path(f"{ROOT.name}-{model}")
+        run = online.open_run(swanlab, group, directory, cfg, sdk, "online")
+        seen = {}
+        try:
+            receipt = dict(project=online.PROJECT, mode=run.mode, id=run.id, url=run.url)
+            print(json.dumps(receipt), flush=True)
+            (directory / "swanlab.json").write_text(json.dumps(receipt) + "\n")
+            while True:
+                points, done = collect(directory, cfg, frozen, bench, since=seen.get("train", 0))
+                for point in points:
+                    if point.step > seen.get(point.stream, -1):
+                        run.log(point.values, step=point.step)
+                        seen[point.stream] = point.step
+                if done:
+                    break
+                time.sleep(30)
+        except Exception as error:
+            run.finish(state="crashed", error=type(error).__name__)
+            raise
+        else:
+            run.finish(state="success")
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("model", choices=MODELS)
+    parser.add_argument("bench", choices=BENCHMARKS)
+    args = parser.parse_args()
+    follow(args.model, args.bench)
