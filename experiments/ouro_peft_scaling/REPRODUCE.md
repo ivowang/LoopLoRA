@@ -23,10 +23,44 @@ python -B -m "$mod.figure" "$work/report"
 最后一条命令使用带 Matplotlib 的 Python。本次制图使用 3.11.2。上面的流程支持按阶段执行，在 replicate 命令末尾选择 `--phase check`、`--phase train`、`--phase evaluate`、`--phase replay` 或 `--phase audit`。
 
 1. **check** 校验精确预算、混合组每批十任务和各任务出现顺序，使用独立分词入口记录 prompt（含 BOS）与 target（含 EOS）长度，运行 CPU 协议与训练测试。
-2. **train** 从同一底座执行九次独立训练，固定 seed 101，启用 PyTorch 确定性算法及 `CUBLAS_WORKSPACE_CONFIG=:4096:8`。只用物理 GPU 4、5、6、7。4 跑 Mixed，5 跑串行 128k，6 跑串行 64k、2k、8k，7 跑串行 1k、32k、4k、16k。复现命令在每张卡上依次训练。实跑根据显存余量允许独立任务并发，训练与只读评测也可以重叠。
+2. **train** 从头复现时，混合组训练一次，串行组独立训练十次。固定 seed 101，启用 PyTorch 确定性算法及 `CUBLAS_WORKSPACE_CONFIG=:4096:8`。物理 GPU 4 跑 Mixed，5 跑串行 512k，6 跑串行 256k、16k、2k，7 跑串行 128k、64k、32k、8k、4k、1k。每个作业只占用一张卡，每张卡按队列顺序执行。附加预算的正式运行使用下文的续训路径。
 3. **evaluate** 从头加载底座，以仓库 AdapterBank 恢复推理因子并合并，使用 d=4 原生贪心生成。按提示长度排序，每批最多 50 题，各任务生成上限见 [CAPS](../ouro_e1_order/protocol.py)。每项保存完整的 256 条开发集回答、结束原因、生成 token 数与分数。
-4. **replay** 对 16 个模型分别重新加载底座，把各分支的 B 横向连接、A 纵向连接，在 FP32 计算更新，加到底座后转回 BF16。绕开 AdapterBank 合并缓存，经 [generate_batched](../../looplora/run.py) 重新生成所有回答。
-5. **audit** 检查每份实际因子、恢复文件、优化器状态与 Fisher 摘要，逐条重判 40,960 份原始输出，并逐字比较另一次生成。复核训练日志和快照，导出五张表、原始记录与离线交互页面。重新训练的低位浮点值仍可能受软硬件环境影响。
+4. **replay** 对 20 个模型分别重新加载底座，把各分支的 B 横向连接、A 纵向连接，在 FP32 计算更新，加到底座后转回 BF16。绕开 AdapterBank 合并缓存，经 [generate_batched](../../looplora/run.py) 重新生成所有回答。
+5. **audit** 检查每份实际因子、恢复文件、优化器状态与 Fisher 摘要，逐条重判 51,200 份原始输出，并逐字比较另一次生成。复核训练日志和快照，导出五张表、原始记录与离线交互页面。重新训练的低位浮点值仍可能受软硬件环境影响。
+
+## 从 128k 延长到 512k
+
+最初的 1k 至 128k 数据和代码保存在 [c1d677f](https://github.com/ivowang/LoopLoRA/tree/c1d677f4077811136d76cfd0db677bed8fe6c46f/experiments/ouro_peft_scaling)。论文和文档首次收录这八档的版本为 [307fbf6](https://github.com/ivowang/LoopLoRA/tree/307fbf6)。旧报告可在对应提交上单独重建。新预算沿用原采样器的种子，继续各任务的无放回洗牌，依次使用第 9 至 32 遍。表中步数为自底座起计的累计更新数。
+
+| 总暴露量 | 每项暴露 | 等效遍数 | 总步数 | 串行每项步数 | 每组监督 token |
+| ---: | ---: | ---: | ---: | ---: | ---: |
+| 256k | 25,600 | 16 | 16,000 | 1,600 | 4,616,784 |
+| 512k | 51,200 | 32 | 32,000 | 3,200 | 9,233,568 |
+
+从旧运行继续时，需保留原始运行的完整模型目录，包括推理因子、优化器、随机状态和 Fisher 历史。只需要从底座复现时，直接用上一节的新目录命令。下列命令演示有原始模型目录时如何建立单独副本，使用仓库中归档的原始日志和记录。默认已按上文设置模型和输入路径。
+
+```bash
+set -e
+work=$(mktemp -d /path/to/storage/crg512-XXXXXXXX)
+models128=/path/to/original-128k/models
+mod=experiments.ouro_peft_scaling
+for name in records events; do
+    git show "c1d677f4077811136d76cfd0db677bed8fe6c46f:experiments/ouro_peft_scaling/report/$name.zip" >"$work/$name.zip"
+done
+python -B -S -m zipfile -e "$work/records.zip" "$work/run"
+python -B -S -m zipfile -e "$work/events.zip" "$work/logs"
+mv "$work/run/weights.json" "$work/weights-128k.json"
+cp -a --reflink=auto "$models128" "$work/models"
+python -B -m "$mod.replicate" "$work"
+```
+
+入口识别原始八档的清单，逐字节核对 749 份训练、分词与生成记录和 28 份日志。物理权重检查在完整运行结束后重新生成 `weights.json`。续训与新训分四张卡进行。
+
+- GPU 4 从混合组第 8,000 步恢复 LoRA、96 组 AdamW 状态和 CPU、CUDA 随机状态，在第 16,000 和 32,000 步取点。续训清单和日志分别为 `train/mixed/continuation.json` 与 `logs/continued.log`，保留原清单与日志。
+- GPU 5 和 6 分别从相同底座独立开始 512k 和 256k 的串行运行。每次均按原任务顺序训练十项，标定样本仍为该任务已见序列的前 128 条。
+- GPU 7 在内存中独立重演混合组第 7,501 至 8,000 步，逐步核对交叉熵、惩罚和梯度范数，终点另比对因子、优化器两阶矩和随机状态。只写入 `run/continuity.json`，不把这 500 步写回模型或计入横轴。
+
+重新生成已有的样本量曲线时，用归档内的答案重判。新增的四个模型分别运行主评测和独立重放。使用新目录从底座完整复现时，二十个模型均重新评测。
 
 ### 检查与恢复
 
@@ -59,7 +93,7 @@ python -B -m "$mod.figure" "$report" --dest /tmp/CRG-scaling-plots
 
 图中每个点来自 series.csv 对应的任务列。scores.csv 给出原始计数，comparison.csv 保留同题对错的配对结果。budgets.csv 区分监督与标定，ce_weights.csv 给出每批任务监督 token 占比的算术平均。最后两条命令分别生成一个可离线使用的交互页面及两栏和单栏版本的 PDF、SVG、PNG。
 
-可选浏览器检查使用 Playwright 和 Chromium。它验证 160 个点的实际坐标、88 种任务及预算选择下的两张表、键盘与 CSV 下载，并检查七个视口宽度。
+可选浏览器检查使用 Playwright 和 Chromium。它验证 200 个点的实际坐标、110 种任务及预算选择下的两张表、键盘与 CSV 下载，并检查七个视口宽度。
 
 ```bash
 python -B -m "$mod.browser" /tmp/CRG-scaling.html --browser /path/to/chromium --proofs /tmp/scaling-views
@@ -91,7 +125,7 @@ python -B -m "$mod.evaluate" --arm cl008 --budget 8000 --replay >"$(mktemp "$wor
 
 ## 可编辑图和独立归档
 
-`figure` 同时生成 `paper.pdf`（7.05 英寸宽的双栏图）及 SVG、PNG 版本。`workbook` 可另生成带两张原生 Excel 折线图的工作簿。图表的横轴类别为按倍增顺序排列的八个样本量，等间距对应 log₂ 刻度。两张图只引用任务行，平均分单列在表中。可编辑下方蓝色的答对题数更新图表及百分点差。工作簿需要 XlsxWriter，本次使用 3.3.6。
+`figure` 同时生成 `paper.pdf`（7.05 英寸宽的双栏图）及 SVG、PNG 版本。`workbook` 可另生成带两张原生 Excel 折线图的工作簿。图表的横轴类别为按倍增顺序排列的十个样本量，等间距对应 log₂ 刻度。两张图只引用任务行，平均分单列在表中。可编辑下方蓝色的答对题数更新图表及百分点差。工作簿需要 XlsxWriter，本次使用 3.3.6。
 
 ```bash
 python -B -m "$mod.workbook" "$report" /tmp/CRG-scaling.xlsx

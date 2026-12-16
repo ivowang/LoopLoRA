@@ -19,8 +19,8 @@ def plot(book, mode):
         line = dict(color=color, width=1.85)
         if i in (3, 4):
             line["dash_type"] = "dash" if i == 3 else "dot"
-        chart.add_series(dict(name=[name, i+4, 0], categories=[name, 3, 1, 3, 8],
-                              values=[name, i+4, 1, i+4, 8], line=line,
+        chart.add_series(dict(name=[name, i+4, 0], categories=[name, 3, 1, 3, len(GRID)],
+                              values=[name, i+4, 1, i+4, len(GRID)], line=line,
                               marker=dict(type=MARKS[i], size=6 if i != 3 else 8,
                                           fill=dict(color=color if i != 3 else "white"),
                                           border=dict(color=color))))
@@ -65,7 +65,7 @@ def create(folder, path):
             w.hide_gridlines(2)
             w.set_zoom(82 if charts else 95)
             w.set_default_row(21)
-            w.set_column(0, 8, 12)
+            w.set_column(0, len(GRID), 12)
             w.set_column(0, 0, 27)
             w.set_row(0, 34)
             if not charts:
@@ -79,12 +79,12 @@ def create(folder, path):
         cover.set_column_pixels(0, 17, 80)
         cover.merge_range("A1:R1", "Ouro-1.4B Base    /    CRG 十任务学习曲线", title)
         cover.merge_range("A2:R2", "横轴为十个任务合计的训练样本暴露量，每档翻倍。16k 为完整一遍。每个模型评测同一套 2,560 道开发题。d = 4，seed = 101。", note)
-        cover.merge_range("A4:I4", "同一次训练的八个检查点，每批含全部十项任务", hdr)
-        cover.merge_range("J4:R4", "八次独立串行训练，每次完成十项后评测", hdr)
+        cover.merge_range("A4:I4", "同一次训练的十个检查点，每批含全部十项任务", hdr)
+        cover.merge_range("J4:R4", "十次独立串行训练，每次完成十项后评测", hdr)
         for idx, mode in enumerate(MODES):
             w = sheet(NAMES[mode])
-            w.merge_range("A1:I1", NAMES[mode]+"    /    Dev pass@1", title)
-            w.merge_range("A2:I2", "上表分数来自下方答对题数。每项 256 题。修改蓝色计数后，图表和分数会随之更新。", note)
+            w.merge_range("A1:K1", NAMES[mode]+"    /    Dev pass@1", title)
+            w.merge_range("A2:K2", "上表分数来自下方答对题数。每项 256 题。修改蓝色计数后，图表和分数会随之更新。", note)
             header(w, 3, "任务")
             header(w, 16, "答对题数")
             for i, (t, label) in enumerate(zip(TASKS, LABELS, strict=True)):
@@ -94,7 +94,7 @@ def create(folder, path):
                     x = series[mode][b][t]/100
                     w.write_number(17+i, j, int(256*x), count)
                     w.write_formula(4+i, j, f"={chr(65+j)}{18+i}/256", rate, x)
-            w.data_validation("B18:I27", dict(validate="integer", criteria="between", minimum=0, maximum=256))
+            w.data_validation("B18:K27", dict(validate="integer", criteria="between", minimum=0, maximum=256))
             w.write(14, 0, "十任务平均", total_pct)
             w.write(27, 0, "答对总数", total_n)
             for j, b in enumerate(GRID, 1):
@@ -106,8 +106,8 @@ def create(folder, path):
         cover.merge_range("A24:R24", "两张图都可以在 Excel 中编辑。各任务的分数与原始计数见对应工作表，差值见最后一页。重复出现的训练样本重复计数。", note)
         cover.print_area("A1:R24")
         d = sheet("差值")
-        d.merge_range("A1:I1", "串行 LoopLoRA 减 Mixed LoRA    /    百分点", title)
-        d.merge_range("A2:I2", "正值表示串行得分较高，负值表示混合得分较高。差值由答对题数计算，均值按十项等权。", note)
+        d.merge_range("A1:K1", "串行 LoopLoRA 减 Mixed LoRA    /    百分点", title)
+        d.merge_range("A2:K2", "正值表示串行得分较高，负值表示混合得分较高。差值由答对题数计算，均值按十项等权。", note)
         header(d, 3, "任务")
         for i, t in enumerate((*TASKS, None)):
             d.write(4+i, 0, t or "十任务平均", name if t else total_d)
@@ -117,10 +117,10 @@ def create(folder, path):
                 diffs = {k: series["cl"][b][k]-series[MIX][b][k] for k in TASKS}
                 value = diffs[t] if t else sum(diffs.values())/10
                 d.write_formula(4+i, j, formula, delta if t else total_d, value)
-        d.conditional_format("B5:I14", dict(type="3_color_scale", min_type="min", max_type="max",
+        d.conditional_format("B5:K14", dict(type="3_color_scale", min_type="min", max_type="max",
                                              mid_type="num", mid_value=0, min_color="#F8C9A8",
                                              mid_color="white", max_color="#77CFC4"))
-        d.merge_range("A17:I18", "同一预算匹配各任务的样本和顺序、监督 token 数与全局更新数。两组在累计容量、优化器切换、损失权重和标定等方面仍有差异。", note)
+        d.merge_range("A17:K18", "同一预算匹配各任务的样本和顺序、监督 token 数与全局更新数。两组在累计容量、优化器切换、损失权重和标定等方面仍有差异。", note)
 
 
 if __name__ == "__main__":

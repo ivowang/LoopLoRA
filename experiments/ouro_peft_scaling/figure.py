@@ -17,8 +17,8 @@ MARKERS = ("v", "s", "o", "D", "+", "^", ">", "X", "h", "*")
 STYLES = ("-", "-", "-", (0, (3, 3)), (3, (3, 3)), "-", "-", "-", "-", "-")
 WIDTHS = (1.5, 1.9, 1.9, 1.55, 1.55, 1.9, 1.75, 1.95, 1.8, 1.95)
 SIZES = (5.4, 5.6, 6.3, 6.2, 6.5, 6.5, 6.7, 6.4, 7.2, 9.6)
-EXPLAIN = {MIX: "Eight checkpoints from one training run",
-           "cl": "Final models from eight independent runs"}
+EXPLAIN = {MIX: "Ten checkpoints from one training run",
+           "cl": "Final models from ten independent runs"}
 
 
 def style(i, compact=False):

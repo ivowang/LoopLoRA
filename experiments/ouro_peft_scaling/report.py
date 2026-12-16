@@ -24,7 +24,7 @@ def fmt(value, signed=False):
 def tables(volumes, shares, scores, answers):
     points, series, pairs = [], [], []
     cells = {(a, b, t) for a, b, g in jobs() for t in TASKS}
-    require(set(scores) == set(answers) == cells, "Expected exactly 160 scores and answer groups")
+    require(set(scores) == set(answers) == cells, "Expected exactly one score and one answer group per model and task")
     for a, b, g in jobs():
         label = NAMES[MIX if a == MIX else "cl"]
         totals = {}
@@ -87,8 +87,8 @@ def summary(data):
     text += ["", "差值从原始答对题数独立计算。横轴重复计入多遍训练中见到的样本，16k 为完整的一遍。"
              "同一预算下，每项的样本、任务内顺序与监督 token 数相同。两组全局更新数和批大小分布相同。"]
     for mode in (MIX, "cl"):
-        note = ("同一条训练轨迹的八个快照，每个 batch 都有十项任务。" if mode == MIX else
-                "八次独立训练的终点。每次从同一底座依次完成十个任务，各任务占该点总预算的十分之一。")
+        note = ("同一条训练轨迹的十个快照，每个 batch 都有十项任务。" if mode == MIX else
+                "十次独立训练的终点。每次从同一底座依次完成十个任务，各任务占该点总预算的十分之一。")
         text.extend(["", "## "+NAMES[mode], "", note, "",
                      "| 任务 | " + " | ".join(f"{b//1000}k" for b in GRID) + " |",
                      "| --- |" + " ---: |"*len(GRID)])

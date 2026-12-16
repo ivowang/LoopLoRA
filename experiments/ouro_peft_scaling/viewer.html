@@ -25,7 +25,7 @@ button[disabled]{opacity:.54;cursor:default}.actions{display:flex;gap:8px;font-s
 .chart text{fill:var(--text);font-size:14px}.chart .tick-now{fill:var(--accent);font-weight:bold}
 .trace{transition:opacity .12s}.trace.fade{opacity:.08;pointer-events:none}
 .controls{padding:10px 0;border-top:1px solid var(--edge);border-bottom:1px solid var(--edge);margin-top:14px;font-size:14px}
-#options{display:grid;grid-template-columns:repeat(8,1fr);gap:4px}
+#options{display:grid;grid-template-columns:repeat(10,1fr);gap:4px}
 #options button{font-weight:600;min-width:49px;padding:5px 8px}
 #options button[aria-pressed=true]{background:var(--accent);color:white;border-color:var(--accent)}
 #focus{font-weight:bold;color:var(--accent)}.tables{margin-top:24px;align-items:start}
@@ -45,7 +45,7 @@ details p{max-width:88ch;line-height:1.76;font-size:14px;margin:8px 0}
 @media(max-width:900px){.plots,.tables{grid-template-columns:1fr}#key{grid-template-columns:repeat(3,1fr)}.plots{gap:24px}td small{display:inline}main{padding-top:16px}.sub{font-size:13px}h2{font-size:18px}}
 @media(max-width:590px){#key{grid-template-columns:repeat(2,minmax(0,1fr));margin:10px 0 18px}
 #key button{font-size:clamp(11px,3.2vw,14px);gap:3px}.actions{font-size:12px}
-.keyicon{width:21px}.chart text{font-size:18px}#options{width:100%;gap:3px}#options button{font-size:12px;min-width:0;padding:7px 0}
+.keyicon{width:21px}.chart text{font-size:18px}#options{grid-template-columns:repeat(5,1fr);width:100%;gap:3px}#options button{font-size:12px;min-width:0;padding:7px 0}
 th,td{padding:6px 2px;font-size:12px}td small{display:block;font-size:10px}th{font-size:11px}
 .hint{font-size:12px}.controls{gap:8px}.tables{margin-top:18px}main{padding:12px}.sub{font-size:12px}}
 @media print{@page{size:A4 landscape;margin:8mm}*{print-color-adjust:exact}main{padding:0}header{padding-bottom:5px}
@@ -61,10 +61,10 @@ th,td{padding:6px 2px;font-size:12px}td small{display:block;font-size:10px}th{fo
 <div class="actions"><button id="csv">下载逐任务 CSV</button><button id="print">打印</button></div></header>
 <nav id="key" aria-label="选择任务，在两张图中同步突出显示"></nav>
 <div class="plots">
-<figure><h2>Mixed LoRA</h2><p class="sub">连续训练一次，读取八个检查点。每批包含全部十项任务。</p>
-<svg id="left" class="chart" role="slider" aria-label="Mixed LoRA 总样本暴露量" aria-valuemin="0" aria-valuemax="7" tabindex="0" viewBox="0 0 602 370"></svg></figure>
-<figure><h2>Sequential LoopLoRA</h2><p class="sub">从同一底座独立训练八次，每次依次完成全部十项任务。</p>
-<svg id="right" class="chart" role="slider" aria-label="Sequential LoopLoRA 总样本暴露量" aria-valuemin="0" aria-valuemax="7" tabindex="0" viewBox="0 0 602 370"></svg></figure>
+<figure><h2>Mixed LoRA</h2><p class="sub">连续训练一次，读取十个检查点。每批包含全部十项任务。</p>
+<svg id="left" class="chart" role="slider" aria-label="Mixed LoRA 总样本暴露量" aria-valuemin="0" aria-valuemax="9" tabindex="0" viewBox="0 0 602 370"></svg></figure>
+<figure><h2>Sequential LoopLoRA</h2><p class="sub">从同一底座独立训练十次，每次依次完成全部十项任务。</p>
+<svg id="right" class="chart" role="slider" aria-label="Sequential LoopLoRA 总样本暴露量" aria-valuemin="0" aria-valuemax="9" tabindex="0" viewBox="0 0 602 370"></svg></figure>
 </div>
 <div class="controls"><div id="options" aria-label="总训练样本暴露量"></div>
 <span id="focus" aria-live="polite"></span><button id="clear">显示全部任务</button></div>
@@ -89,7 +89,7 @@ const D=JSON.parse($('results').textContent);
 const K=D.grid.map(n=>n/1000+'k'), T=D.labels;
 const S={index:4, task:-1, hover:-1};
 const panels=[$('left'),$('right')];
-const left=46, span=523, X=i=>left+span*i/7, Y=value=>311-2.76*value;
+const last=K.length-1, left=46, span=523, X=i=>left+span*i/last, Y=value=>311-2.76*value;
 const score=(count,n)=>count*100/n;
 const fmt=x=>Number(x).toFixed(2);
 const shape=[
@@ -114,7 +114,7 @@ function txt(x,y,s,anchor='middle',cls=''){
  return '<text class="'+cls+'" x="'+x+'" y="'+y+'" text-anchor="'+anchor+'">'+s+'</text>';
 }
 function selectTask(i){S.task=S.task===i?-1:i;S.hover=-1;refresh()}
-function setBudget(i){i=Math.max(0,Math.min(i,7));if(i!==S.index){S.index=i;refresh()}}
+function setBudget(i){i=Math.max(0,Math.min(i,last));if(i!==S.index){S.index=i;refresh()}}
 const key=T.map((s,t)=>{
  const btn=document.createElement('button');
  btn.innerHTML='<svg class="keyicon" aria-hidden="true" viewBox="0 0 36 14">'+line(t,'0,7 36,7')+marker(t,18,7)+'</svg>'+s;
@@ -147,12 +147,12 @@ function build(svg,m){
  svg.innerHTML=layer;
  function move(e){
    const rect=svg.getBoundingClientRect(),x=602*(e.clientX-rect.left)/rect.width;
-   setBudget(Math.round((x-left)/span*7));
+   setBudget(Math.round((x-left)/span*last));
  }
  svg.onpointermove=e=>{if(e.pointerType==='mouse')move(e)};
  svg.onclick=move;
  svg.onkeydown=e=>{
-   const choices={ArrowLeft:S.index-1,ArrowDown:S.index-1,ArrowRight:S.index+1,ArrowUp:S.index+1,Home:0,End:7};
+   const choices={ArrowLeft:S.index-1,ArrowDown:S.index-1,ArrowRight:S.index+1,ArrowUp:S.index+1,Home:0,End:last};
    if(e.key in choices){e.preventDefault();setBudget(choices[e.key])}
  };
 }

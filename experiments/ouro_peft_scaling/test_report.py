@@ -15,7 +15,8 @@ def fixture():
     for a, b, _ in jobs():
         for i, t in enumerate(TASKS):
             # Use known sets, including one task with a shared zero.
-            n = 0 if i == 0 else i*16 + (1 if a != MIX else 0)
+            # Distinct values across the ten budgets expose dropped or transposed columns.
+            n = 0 if i == 0 else i*16 + GRID.index(b)*(i+1) + int(a != MIX)
             rows = [dict(id=str(j), correct=(j < n if a == MIX else j >= 256-n)) for j in range(256)]
             cells[a, b, t] = dict(count=256, correct=n, score=n/256, format_valid=256,
                                   length_stops=0, generated_tokens=256)
@@ -26,7 +27,7 @@ def fixture():
 class Report(TestCase):
     def test_exact_and_paired(self):
         data = tables([dict(examples=1000)], [dict(task="dummy")], *fixture())
-        self.assertEqual([len(data[n]) for n in ("scores", "series", "comparison")], [160, 16, 88])
+        self.assertEqual([len(data[n]) for n in ("scores", "series", "comparison")], [200, 20, 110])
         for r in data["comparison"]:
             self.assertEqual(r["cl_only"]+r["mixed_only"]+r["both"]+r["neither"], r["count"])
             delta = 9 if r["task"] == "mean" else int(r["task"] != TASKS[0])
@@ -49,6 +50,8 @@ class Report(TestCase):
             export(path, data)
             loaded = read_series(path)
             self.assertEqual(loaded["cl"][GRID[0]][TASKS[1]], 100*17/256)
+            self.assertEqual(loaded[MIX][256000][TASKS[9]], 100*224/256)
+            self.assertEqual(loaded["cl"][512000][TASKS[9]], 100*235/256)
             data["series"][-1]["correct"] += 1
             export(path, data)
             with self.assertRaisesRegex(ValueError, "Malformed series"):

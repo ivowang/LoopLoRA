@@ -102,6 +102,18 @@ class Protocol(TestCase):
         with self.assertRaisesRegex(ValueError, "Unknown original arm"):
             p.signature("cl512", version)
 
+    def test_extension_queue_does_not_reopen_initial_logs(self):
+        from . import replicate
+        from pathlib import Path
+        with patch.object(replicate, "launch") as submit:
+            for gpu, arms in replicate.EXTENSION.items():
+                replicate.train_queue(gpu, arms, Path("/tmp"), extended=True)
+            self.assertEqual([c.args[0] for c in submit.call_args_list], [
+                {4: ("continued", replicate.MOD+".train", "mixed")},
+                {5: ("cl512", replicate.MOD+".stable", "cl512")},
+                {6: ("cl256", replicate.MOD+".stable", "cl256")},
+            ])
+
     def test_rejects_reused_sample_with_identical_batch_length(self):
         original = p.plan
         selected = p.CL[1000]

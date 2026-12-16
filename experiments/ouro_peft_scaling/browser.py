@@ -4,7 +4,7 @@ from argparse import ArgumentParser
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
-from .protocol import require
+from .protocol import GRID, TASKS, require
 
 
 TEST = """() => {
@@ -22,10 +22,10 @@ TEST = """() => {
    must(lines.length===10,'number of traces');
    for(const g of lines){
      const t=+g.dataset.task,pts=g.querySelector('polyline').points;
-     must(pts.length===8&&g.querySelectorAll('.pt').length===8,'markers');
-     for(let i=0;i<8;i++){
+     must(pts.length===D.grid.length&&g.querySelectorAll('.pt').length===D.grid.length,'markers');
+     for(let i=0;i<D.grid.length;i++){
        const a=pts.getItem(i);
-       must(Math.abs((a.x-46)/523*7-Math.log2(D.grid[i]/1000))<1e-5,'x');
+       must(Math.abs((a.x-46)/523*(D.grid.length-1)-Math.log2(D.grid[i]/1000))<1e-5,'x');
        must(Math.abs((311-a.y)/2.76-D.hits[p][t][i]*100/256)<1e-4,'y');
        points++;
      }
@@ -34,7 +34,7 @@ TEST = """() => {
  for(let t=-1;t<10;t++){
    if(t>=0)key[t].click();
    must(S.task===t,'task selection');
-   for(let i=0;i<8;i++){
+   for(let i=0;i<D.grid.length;i++){
      controls[i].click();
      must(S.index===i,'budget selection');
      must(document.querySelectorAll('.trace:not(.fade)').length===(t<0?20:2),'linked selection');
@@ -57,7 +57,13 @@ def verify(src, browser, proofs=None):
     page.goto(src.resolve().as_uri())
     page.evaluate("() => document.fonts.ready")
     result = page.evaluate(TEST)
-    require(result == dict(states=88, points=160), "Missing point")
+    require(result == dict(states=(len(TASKS)+1)*len(GRID), points=2*len(TASKS)*len(GRID)), "Missing point")
+    page.locator("#left").focus()
+    page.keyboard.press("End")
+    require(page.evaluate("S.index") == len(GRID)-1, "Last budget unavailable")
+    page.keyboard.press("ArrowLeft")
+    require(page.evaluate("S.index") == len(GRID)-2, "Penultimate budget unavailable")
+    page.locator("#options button").nth(4).click()
     page.locator("#left").focus()
     page.keyboard.press("ArrowRight")
     require(page.evaluate("S.index") == 5, "Keyboard focus")

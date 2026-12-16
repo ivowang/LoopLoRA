@@ -1,4 +1,4 @@
-"""Run the complete exposure comparison in a fresh directory using physical GPUs 4 to 7."""
+"""Run the ten-budget study from scratch or extend a verified copy of the first eight."""
 
 from argparse import ArgumentParser
 from concurrent.futures import ThreadPoolExecutor
@@ -8,22 +8,34 @@ import subprocess
 import sys
 import time
 
+from experiments.ouro_crg_full_sft.common import read
 from experiments.ouro_e1_order.replicate import launch
+from .prefix import check_initial, is_initial
 from .protocol import ARMS, CONFIG, HERE, require
 
 MOD = "experiments.ouro_peft_scaling"
 QUEUES = {4: ("mixed",), 5: ("cl512",), 6: ("cl256", "cl016", "cl002"),
           7: ("cl128", "cl064", "cl032", "cl008", "cl004", "cl001")}
+EXTENSION = {4: ("mixed",), 5: ("cl512",), 6: ("cl256",)}
 
 
 def cpu(name, *args):
     subprocess.run([sys.executable, "-B", "-m", name, *args], check=True)
 
 
-def train_queue(gpu, arms, logs):
+def train_queue(gpu, arms, logs, extended=False):
     for arm in arms:
         module = ".train" if arm == "mixed" else ".stable"
-        launch({gpu: (arm, MOD+module, arm)}, logs)
+        name = "continued" if extended and arm == "mixed" else arm
+        launch({gpu: (name, MOD+module, arm)}, logs)
+
+
+def extends_initial(work):
+    first = work/"run"/"train"/"mixed"/"manifest.json"
+    if first.is_file() and is_initial(read(first)):
+        check_initial(work/"run", work/"logs")
+        return True
+    return False
 
 
 def main():
@@ -44,6 +56,7 @@ def main():
                       OMP_WAIT_POLICY="passive", CUBLAS_WORKSPACE_CONFIG=CONFIG["cublas_workspace"],
                       SCALE_STORE=str(work/"models"), SCALE_RUN=str(work/"run"))
     inputs = Path(os.environ.setdefault("E1_INPUT_ROOT", str(work/"inputs")))
+    extended = extends_initial(work)
     if args.phase in ("check", "all"):
         if not (inputs/"crg").is_dir():
             cpu("experiments.ouro_crg_full_sft.inputs", inputs, "--data-only")
@@ -53,8 +66,11 @@ def main():
             "experiments.ouro_peft_order.test_engine")
     if args.phase in ("train", "all"):
         require(sorted(a for queue in QUEUES.values() for a in queue) == sorted(ARMS), "Incomplete queue")
+        queues = EXTENSION if extended else QUEUES
         with ThreadPoolExecutor(max_workers=4) as executor:
-            runs = [executor.submit(train_queue, g, arms, logs) for g, arms in QUEUES.items()]
+            runs = [executor.submit(train_queue, g, arms, logs, extended) for g, arms in queues.items()]
+            if extended and not (work/"run"/"continuity.json").exists():
+                runs.append(executor.submit(launch, {7: ("continuity", MOD+".continuity")}, work/"qa"))
             for future in runs:
                 future.result()
     for phase in ("evaluate", "replay"):

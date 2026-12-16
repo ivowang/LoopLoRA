@@ -27,7 +27,7 @@ def html(folder):
                 and correct*100/256 == float(item["pass1_pct"]) == data[mode][b][task],
                 "CSV and figure disagree")
         seen.add((arm, b, task))
-    require(len(seen) == len(points) == 160, "Missing or duplicated task score")
+    require(len(seen) == len(points) == 2*len(GRID)*len(TASKS), "Missing or duplicated task score")
     payload = dict(grid=GRID, labels=LABELS, steps=[STEPS[b] for b in GRID], colors=COLORS, hits=hits,
                    csv=csv_text)
     encoded = json.dumps(payload, ensure_ascii=False, separators=(",", ":")).replace("<", "\\u003c")
