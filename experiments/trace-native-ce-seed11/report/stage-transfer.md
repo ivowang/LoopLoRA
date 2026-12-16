@@ -31,8 +31,8 @@ Gains 与 Losses 在求和前先把每个旧任务每一阶段的变化按正负
 
 这些数值描述单一顺序和种子下相邻检查点的变化。训练进度、任务身份及顺序相互关联，无法凭该分解确定任务间的因果干扰，或判断增加循环深度是否放大遗忘。
 
-复算时在仓库根目录运行以下命令。全部矩阵归档后加上 `--require-complete` 即可检查覆盖率。 [复算与作图代码](../stage_transfer.py)
+在仓库根目录运行以下命令，可检查 38 张矩阵的覆盖率并复算两张图。 [复算与作图代码](../stage_transfer.py)
 
 ~~~bash
-python -m experiments.trace-native-ce-seed11.stage_transfer
+python -m experiments.trace-native-ce-seed11.stage_transfer --require-complete
 ~~~

@@ -10,7 +10,7 @@ LoopLoRA 在冻结循环语言模型的 Q/V 投影上为每个任务增加一组
 
 ### 表 1 两个底座上的最终表现
 
-TRACE 报告 8 项任务的平均分 OP，CRG 报告 10 项任务的平均 pass@1，均以百分制表示。每个数都来自学完最后一项任务后的全量评测。横线表示评测或核验尚未完成。 [逐阶段矩阵与实验日志](docs/README.md#主结果与阶段矩阵)
+TRACE 报告 8 项任务的平均分 OP，CRG 报告 10 项任务的平均 pass@1，均以百分制表示。每个数都来自学完最后一项任务后的全量评测。 [逐阶段矩阵与实验日志](docs/README.md#主结果与阶段矩阵) · [五项指标与训练资源](experiments/trace-native-ce-seed11/report/comparison.md)
 
 <!-- results overview -->
 
@@ -21,7 +21,7 @@ TRACE 报告 8 项任务的平均分 OP，CRG 报告 10 项任务的平均 pass@
 | SD-LoRA | 20.82 | 23.550 | 20.67 | 27.250 |
 | InfLoRA | 56.03 | 43.600 | 64.24 | 47.925 |
 | HiDe-Prompt | 49.99 | 25.950 | 52.63 | 33.800 |
-| CODA-Prompt | 29.73 | 10.175 | 29.19 | — |
+| CODA-Prompt | 29.73 | 10.175 | 29.19 | 9.075 |
 | Ours，秩 8 | 56.73 | 48.300 | 65.58 | 47.850 |
 | Ours，秩 32 | 57.91 | 50.000 | 66.50 | 48.575 |
 
@@ -245,7 +245,7 @@ Inkling 2 Mini Base 在第 6 至 17 层之间执行原生三轮循环，层号�
 
 16 条轨迹采用同一冻结 Inkling 快照作为起点，使用第 4.1 节的样本划分、种子 11、有效训练批量 16 和逐任务生成上限。监督 token 由各底座的原生 tokenizer 编码，并在同一底座的各方法之间对齐。Inkling 训练采用官方专家权重的 BF16 反量化值，评测加载发布时的 NVFP4 与 MXFP8 打包权重。所有方法在 vLLM 中按输入长度稳定排序，每批至多提交 64 条请求。 [末轮监督配方](experiments/trace-native-ce-seed11/README.md#inkling-trace-与-crg) · [冻结权重和训练一致性检查](experiments/trace-native-ce-seed11/inkling-storage.md)
 
-两个基准的 144 个训练阶段使用相同的末轮监督规则。TRACE 上八种配置各完成 2,220 次更新，监督 2,049,440 个目标 token。CRG 上各完成 3,000 次更新，监督 859,530 个目标 token。两种秩的 LoopLoRA 均使用 TRACE 独立标定集上的 53,038 个目标位置和 CRG 训练集上的 23,192 个目标位置来估计 Fisher。下文只报告已经完成全量评测与计分核验的轨迹，横线表示尚未核验完毕。 [统一监督的复现设置](experiments/trace-native-ce-seed11/README.md) · [CRG 真权重预检](experiments/inkling-mini-trace-crg-seed11/report/preflight-receipt.json) · [TRACE 分阶段训练统计](experiments/trace-native-ce-seed11/report/efficiency.md#inkling-trace-的两种秩与训练耗时)
+两个基准的 144 个训练阶段使用相同的末轮监督规则。TRACE 上八种配置各完成 2,220 次更新，监督 2,049,440 个目标 token。CRG 上各完成 3,000 次更新，监督 859,530 个目标 token。两种秩的 LoopLoRA 均使用 TRACE 独立标定集上的 53,038 个目标位置和 CRG 训练集上的 23,192 个目标位置来估计 Fisher。八种配置在 TRACE 和 CRG 上分别生成并核验了 498,816 和 320,000 条阶段预测。 [统一监督的复现设置](experiments/trace-native-ce-seed11/README.md) · [CRG 真权重预检](experiments/inkling-mini-trace-crg-seed11/report/preflight-receipt.json) · [TRACE 分阶段训练统计](experiments/trace-native-ce-seed11/report/efficiency.md#inkling-trace-的两种秩与训练耗时)
 
 #### Inkling 在 TRACE 官方顺序 1 上的结果
 
@@ -293,7 +293,7 @@ CODA-Prompt 学完第 4 项任务 Py150 后，C-STANCE 上仅输出单个合法�
 | SD-LoRA | 27.250 | 41.275 | +35.600 | -15.583 | +6.306 |
 | InfLoRA | 47.925 | 48.050 | +39.275 | -0.139 | +9.750 |
 | HiDe-Prompt | 33.800 | 34.950 | +27.225 | -1.278 | +8.583 |
-| CODA-Prompt | — | — | — | — | — |
+| CODA-Prompt | 9.075 | 21.375 | +14.875 | -13.667 | +7.222 |
 | Ours，秩 8 | 47.850 | 48.175 | +38.175 | -0.361 | +11.111 |
 | Ours，秩 32 | 48.575 | 48.325 | +38.500 | +0.278 | +10.917 |
 
@@ -304,6 +304,8 @@ O-LoRA 和秩 8 LoopLoRA 每阶段各训练 835,584 个参数。LoopLoRA 减去 
 SD-LoRA 在前九项任务的 3,600 道题中，有 650 道从学完该任务时答对变为最终答错，89 道从错变对。学习 `ab` 前后，前九项任务的方向保持不变，合计历史增量的 Frobenius 范数从 6.78 变为 5.94。 [SD-LoRA 完整矩阵](experiments/trace-native-ce-seed11/report/inkling-crg/sd-lora.md) · [两个底座的历史增量核验](docs/studies/spectral-looplora/sd-lora-audit.md#两个底座的历史增量)
 
 HiDe-Prompt 在末阶段选对任务提示的样本数为 3,950 / 4,000，答对题数为 1,352 / 4,000。最后一项任务 `ab` 共 400 道题，其中 351 道选中对应提示，55 道答对。 [HiDe-Prompt 完整矩阵与路由统计](experiments/trace-native-ce-seed11/report/inkling-crg/hide-prompt.md)
+
+CODA-Prompt 在前九项任务中有 637 道题从对变错，145 道从错变对。`rotate_matrix` 的即时分数和最终分数分别为 53.50 和 12.75，`string_manipulation` 分别为 41.00 和 0.25。 [CODA-Prompt 完整矩阵](experiments/trace-native-ce-seed11/report/inkling-crg/coda-prompt.md) · [逐题计数](experiments/trace-native-ce-seed11/report/crg-pairs.md)
 
 与同秩 InfLoRA 相比，秩 8 Ours 的即时分数高 0.125 个百分点，最终分数低 0.075 个百分点，对应 4,000 道题中少答对 3 道。Ours 在 `ab` 上高 12.25 个百分点，InfLoRA 在 `binary_alternation`、`binary_matrix` 和 `jugs` 上分别高 5.75、3.00 和 3.00 个百分点。 [Ours 完整矩阵](experiments/trace-native-ce-seed11/report/inkling-crg/ours-rank8.md) · [InfLoRA 完整矩阵](experiments/trace-native-ce-seed11/report/inkling-crg/inflora.md)
 
