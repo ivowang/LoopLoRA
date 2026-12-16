@@ -14,7 +14,7 @@ from looplora.crg_scoring import score_crg_example
 from .budget import compute, counts, load_lengths
 from .evaluate import decoder
 from .protocol import (
-    ARMS, CL, CONFIG, GRID, MIX, N, TASKS, calibration, identity, inputs, jobs,
+    ARMS, CL, CONFIG, GRID, HERE, MIX, N, TASKS, calibration, identity, inputs, jobs,
     marks, method, plan, require, run, signature,
 )
 
@@ -33,7 +33,7 @@ def train_records(root, arm, ref, lengths, physical, partial):
             (arm, expected, sig, method(arm), True, ACTIVE), "Invalid training identity")
     parent, previous, updates, models = WEIGHT_SHA, [], [], {}
     totals = Counter()
-    factors = []
+    factors, recovered = [], []
     ours = arm != MIX
     for i, g in enumerate(marks(arm), 1):
         path = folder/f"{g:04}.json"
@@ -59,6 +59,19 @@ def train_records(root, arm, ref, lengths, physical, partial):
             rows = calibration(arm, task)
             require(stat["task"] == task and stat["indices"] == list(rows), "Wrong calibration")
             check_calibration(stat, sum(lengths[task][j][1] for j in rows))
+            if "numerics" in stat:
+                solver = stat["numerics"]
+                require(solver["code"] == sha(HERE/"stable.py") and solver["calls"] == len(rows)//4+1,
+                        "Unexpected decomposition path")
+                for entry in solver["retries"]:
+                    require(valid_hash(entry["sha256"]) and valid_hash(entry["input_sha256"]) and
+                            1 <= entry["call"] <= solver["calls"] and 0 <= entry["index"] < 48 and
+                            entry["rank"] == 24 and entry["shape"][-1] == 2048 and
+                            0 <= entry["retained"] <= entry["trace"]*1.000001 and
+                            math.isclose(entry["retained"], entry["optimal_trace"], rel_tol=1e-8),
+                            "Invalid SVD recovery evidence")
+                    recovered.append(entry["sha256"])
+                    totals.update(svd_recoveries=1)
             totals.update(calibrations=1, calibration_rows=len(rows), calibration_tokens=stat["tokens"])
         else:
             require(r["calibration"] is None, "Unexpected calibration in Mixed")
@@ -79,6 +92,9 @@ def train_records(root, arm, ref, lengths, physical, partial):
     if not partial:
         require(len(updates) == len(plan(arm)) and totals["calibrations"] == (N if ours else 0),
                 f"Incomplete training {arm}")
+        require([item["sha256"] for item in physical["svd"]] == recovered and
+                all(0 <= item["relative_squared_error_gap"] < 1e-8 for item in physical["svd"]),
+                "Numerical reconstruction check")
         require(physical["files"] == factors and len(physical["memory_sha256"]) == (N if ours else 0)
                 and all(map(valid_hash, physical["memory_sha256"])), "Mismatch with checkpoint audit")
     return dict(totals, signature=sig, checkpoints=len(models)), updates, models

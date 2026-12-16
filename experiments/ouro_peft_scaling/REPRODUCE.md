@@ -25,12 +25,13 @@ python -B -m "$mod.figure" "$work/report"
 1. **check** 校验精确预算、混合组每批十任务和各任务出现顺序，使用独立分词入口记录 prompt（含 BOS）与 target（含 EOS）长度，运行 CPU 协议与训练测试。
 2. **train** 从同一底座执行九次独立训练，固定 seed 101，启用 PyTorch 确定性算法及 `CUBLAS_WORKSPACE_CONFIG=:4096:8`。只用物理 GPU 4、5、6、7。4 跑 Mixed，5 跑串行 128k，6 跑串行 64k、2k、8k，7 跑串行 1k、32k、4k、16k。复现命令在每张卡上依次训练。实跑根据显存余量允许独立任务并发，训练与只读评测也可以重叠。
 3. **evaluate** 从头加载底座，以仓库 AdapterBank 恢复推理因子并合并，使用 d=4 原生贪心生成。按提示长度排序，每批最多 50 题，各任务生成上限见 [CAPS](../ouro_e1_order/protocol.py)。每项保存完整的 256 条开发集回答、结束原因、生成 token 数与分数。
-4. **replay** 对 16 个模型各重新加载一次底座，把各分支的 B 横向连接、A 纵向连接，在 FP32 计算更新，加到底座后转回 BF16。绕开 AdapterBank 合并缓存，经 [generate_batched](../../looplora/run.py) 重新生成所有回答。
+4. **replay** 对 16 个模型分别重新加载底座，把各分支的 B 横向连接、A 纵向连接，在 FP32 计算更新，加到底座后转回 BF16。绕开 AdapterBank 合并缓存，经 [generate_batched](../../looplora/run.py) 重新生成所有回答。
 5. **audit** 检查每份实际因子、恢复文件、优化器状态与 Fisher 摘要，逐条重判 40,960 份原始输出，并逐字比较另一次生成。复核训练日志和快照，导出五张表、原始记录与离线交互页面。重新训练的低位浮点值仍可能受软硬件环境影响。
 
 ### 检查与恢复
 
 ```bash
+export E1_INPUT_ROOT="${E1_INPUT_ROOT:-$work/inputs}"
 export SCALE_RUN="$work/run" SCALE_STORE="$work/models"
 export CUBLAS_WORKSPACE_CONFIG=:4096:8
 CUDA_VISIBLE_DEVICES='' python -B -S -m "$mod.audit" --partial
@@ -42,7 +43,7 @@ CUDA_VISIBLE_DEVICES='' python -B -m "$mod.weights" --partial
 - `train/<arm>/<step>.json` 记录从上次快照开始的逐步批次摘要、样本数、监督及补齐 token 数、交叉熵、正则项、梯度范数、父权重及各分支摘要。
 - `models/factors` 仅含推理所需的 FP32 分支。Mixed 的 `models/resume` 还保存同一优化器的两阶矩和随机状态。串行每次在任务完成并标定后保存，包含全部历史分支与 Fisher 摘要。下一个任务重新初始化优化器。
 - `dev/<arm>/<step>` 与 `replay/<arm>/<step>` 各有 10 份任务凭据和压缩原文。没有在串行任务中途评测全局预算。Mixed 的部分中途快照仅用于恢复。
-- 训练和推理均可单独用一张卡运行。例如先设置 `CUDA_VISIBLE_DEVICES` 为指定卡的 UUID，再运行 `python -B -m "$mod.train" cl008`。评测单点可使用 `python -B -m "$mod.evaluate" --arm cl008 --budget 8000`。复跑时加 `--replay`。多工作进程按任务加锁，`--available` 跳过未就绪模型。只有完整核验才能判定两套生成均覆盖全表。
+- 训练和推理均可单独用一张卡运行。例如先设置 `CUDA_VISIBLE_DEVICES` 为指定卡的 UUID，再运行 `python -B -m "$mod.train" cl008`。评测单点可使用 `python -B -m "$mod.evaluate" --arm cl008 --budget 8000`。复跑时加 `--replay`。若要纳入归档，手动命令必须保留标准输出和错误日志，见下例。多工作进程按任务加锁，`--available` 跳过未就绪模型。只有完整核验才能判定两套生成均覆盖全表。
 
 ## 从已发布的原始回答重建
 
@@ -63,3 +64,25 @@ python -B -m "$mod.figure" "$report" --dest /tmp/CRG-scaling-plots
 ```bash
 python -B -m "$mod.browser" /tmp/CRG-scaling.html --browser /path/to/chromium --proofs /tmp/scaling-views
 ```
+
+### 保留单卡运行记录
+
+单独启动时，先执行上面的环境变量设置，使用指定卡的 UUID。训练按运行名追加写入同一个文件，生成和重放每次使用新日志名。以下示例对应独立的 8k 串行训练，复现入口已经自动记录这些日志。
+
+```bash
+mkdir -p "$work/logs"
+export CUDA_VISIBLE_DEVICES=$(nvidia-smi --id=6 --query-gpu=uuid --format=csv,noheader)
+python -B -m "$mod.train" cl008 >>"$work/logs/cl008.log" 2>&1
+python -B -m "$mod.evaluate" --arm cl008 --budget 8000 >"$(mktemp "$work/logs/dev-XXXXXX.log")" 2>&1
+python -B -m "$mod.evaluate" --arm cl008 --budget 8000 --replay >"$(mktemp "$work/logs/replay-XXXXXX.log")" 2>&1
+```
+
+## Fisher 数值恢复
+
+校准时要对堆叠的梯度矩阵 R 计算秩 24 的主方向。主仓实现先在 GPU 上求 R Rᵀ 的特征向量，再计算 UᵀR。对 R = UΣVᵀ，同一截断结果可直接写为 ΣᵣVᵣᵀ。主方向符号不影响 Fisher 二次型。
+
+复现入口给串行训练使用 [stable.py](stable.py)。它优先调用原分解器。只有 GPU 的批量特征分解报告了具体的不收敛矩阵，且输入有限时，才对该矩阵在 CPU 上直接做 FP64 薄 SVD，保留相同的秩，再转回 FP32。它在原批位置放入一个可分解的占位矩阵，保持其他投影的批形状与 GPU 求解路径，最后完全替换占位结果。没有增加对角正则项、跳过任务或更改监督数据。作用域仅限本进程的标定调用，共享源码保持原样。单独启动需要这条保护路径时，把命令中的 `"$mod.train"` 改为 `"$mod.stable"`。
+
+每次恢复都会将数值矩阵与输出保存在 `$SCALE_STORE/numerics`，训练凭据额外记录代码、输入与文件摘要、秩、最优保留迹及实际保留迹。物理检查使用独立的 FP64 Gram 特征值，比较截断矩阵 Y 的相对误差。对 X = R 和秩 r，最优的 ‖XᵀX − YᵀY‖²_F 等于 X Xᵀ 尾部特征值的平方和。检查用小矩阵计算等价表达式，避免构造完整的 2,048 × 2,048 矩阵。
+
+日志和凭据分开写入。手动运行期间若在凭据已写入、对应日志尚未写入的短间隔内强制中断，后续重启会保留有效凭据，但缺失日志仍会阻止正式归档。应保留原始日志以供核查，避免拼接不同训练。

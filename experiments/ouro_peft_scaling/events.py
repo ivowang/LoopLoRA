@@ -10,9 +10,30 @@ from .protocol import ARMS, MIX, TASKS, jobs, marks, require
 
 def log_rows(path):
     lines = path.read_text(encoding="utf-8").splitlines()
-    require(not any("reduced_evaluation_batch" in line or "Traceback (" in line for line in lines),
-            f"Check failure or decoding batch change in {path}")
-    return [json.loads(line) for line in lines if line.startswith("{")]
+    events = []
+    failed = None
+    for line in lines:
+        require("reduced_evaluation_batch" not in line, "Unexpected decoding batch change")
+        if line.startswith("Traceback ("):
+            require(path.stem in ARMS and events[-1]["event"] == "calibrate" and failed is None,
+                    f"Unexpected failure in {path}")
+            failed = []
+        elif line.startswith("{"):
+            event = json.loads(line)
+            if failed is not None:
+                require(event["event"] == "loading" and
+                        any("in _principal_rows" in s for s in failed) and
+                        failed[-1].startswith("torch._C._LinAlgError: linalg.eigh: (Batch element "),
+                        "Unknown training exception")
+                trigger = events[-1]
+                events.append(dict(event="failed_eigh", arm=trigger["arm"], step=trigger["step"],
+                                   message=failed[-1].split(": ", 1)[1]))
+                failed = None
+            events.append(event)
+        elif failed is not None and line:
+            failed.append(line)
+    require(failed is None, f"Unrecovered traceback in {path}")
+    return events
 
 
 def timeline(events, arm):
@@ -43,6 +64,7 @@ def check_training(root, arm, events):
     updates = {u["step"]: u for r in receipts.values() for u in r["updates"]}
     active, calibration, saved, steps = [], [], [], []
     width = marks(arm)[0]
+    svd = []
     for e in trace:
         name = e["event"]
         if name == "complete":
@@ -59,6 +81,10 @@ def check_training(root, arm, events):
             r = receipts[g]["calibration"]
             require(e["task"] == r["task"] and e["count"] == len(r["indices"]), "Calibration log")
             calibration.append(g)
+        elif name == "svd_recovery":
+            require(e["stage"]*width == g, "Incorrect SVD event")
+            svd.append((g, {k: v for k, v in e.items() if k not in
+                            {"arm", "stage", "event", "time", "step"}}))
         elif name == "active":
             stage = e["stage"]
             require(e["params"] == ACTIVE and g == 1+(stage-1)*width and
@@ -76,6 +102,9 @@ def check_training(root, arm, events):
     require(tuple(saved) == marks(arm) and tuple(calibration) == (() if arm == MIX else marks(arm))
             and active == ([1] if arm == MIX else list(range(1, len(TASKS)+1)))
             and steps == sorted(set(starts).union(range(25, marks(arm)[-1]+1, 25))), "Missing events")
+    require(svd == [(g, m) for g, r in receipts.items() if r["calibration"]
+                    for m in r["calibration"].get("numerics", {}).get("retries", [])],
+            "Unreported eigensolver recovery")
     # Restarts roll back unfinished updates. Check any logged diagnostics on
     # that discarded suffix against the committed steps at the same indices.
     for e in discarded:
@@ -85,8 +114,19 @@ def check_training(root, arm, events):
         elif e["event"] == "active":
             require(e["initialization"] == receipts[e["stage"]*width]["initialization"],
                     "Non-reproducible initialization after restart")
+        elif e["event"] == "calibrate":
+            cal = receipts[e["step"]]["calibration"]
+            require(e["task"] == cal["task"] and e["count"] == len(cal["indices"]),
+                    "Calibration changed on resume")
+        elif e["event"] == "failed_eigh":
+            cal = receipts[e["step"]]["calibration"]
+            require(any(m["error"] == e["message"] for m in cal["numerics"]["retries"]),
+                    "Missing evidence for the recovered eigensolver failure")
+        else:
+            raise ValueError(f"Unsupported discarded event {e['event']}")
     return dict(events=len(trace), starts=starts, checked_updates=len(steps),
-                discarded_events=len(discarded))
+                discarded_events=len(discarded), svd_recoveries=len(svd),
+                repeated_update_checks=sum(e["event"] == "update" for e in discarded))
 
 
 def check_logs(root, folder):

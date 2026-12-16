@@ -22,7 +22,8 @@ def cpu(name, *args):
 
 def train_queue(gpu, arms, logs):
     for arm in arms:
-        launch({gpu: (arm, MOD+".train", arm)}, logs)
+        module = ".train" if arm == "mixed" else ".stable"
+        launch({gpu: (arm, MOD+module, arm)}, logs)
 
 
 def main():
@@ -48,7 +49,8 @@ def main():
             cpu("experiments.ouro_crg_full_sft.inputs", inputs, "--data-only")
         cpu(MOD+".protocol")
         cpu(MOD+".budget")
-        cpu("unittest", MOD+".test_protocol", MOD+".test_report", "experiments.ouro_peft_order.test_engine")
+        cpu("unittest", MOD+".test_protocol", MOD+".test_report", MOD+".test_stable",
+            "experiments.ouro_peft_order.test_engine")
     if args.phase in ("train", "all"):
         require(sorted(a for queue in QUEUES.values() for a in queue) == sorted(ARMS), "Incomplete queue")
         with ThreadPoolExecutor(max_workers=4) as executor:
