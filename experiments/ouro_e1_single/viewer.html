@@ -1,0 +1,356 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src data:">
+<title>一次遍历 CRG · 串行和混合全参微调</title>
+<style>
+:root{--ink:#162f3e;--low:#49626e;--rule:#d4e1e5;--lite:#f0f5f6;--s:#006988;--m:#ab451c;--mono:ui-monospace,"SFMono-Regular",Consolas,"DejaVu Sans Mono",monospace}
+*{box-sizing:border-box}
+body{color:var(--ink);margin:0;background:#eaf0f0;font:15px/1.64 -apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Noto Sans CJK SC","Microsoft YaHei",sans-serif;font-variant-numeric:tabular-nums}
+html{scroll-padding-top:72px}
+nav{background:var(--ink);color:white;position:sticky;top:0;z-index:3;white-space:nowrap;overflow:auto}
+nav div,header,footer,.row,.ctrl{display:flex;align-items:center;justify-content:space-between;gap:15px}
+nav div{margin:auto;padding:12px;max-width:1000px;font-size:14px}
+nav b,header b,footer b,.name,code{font-family:var(--mono)}
+nav b{letter-spacing:.05em;margin-right:auto}
+a{color:inherit;text-decoration:none}
+a:hover,button:enabled:hover{text-decoration:underline}
+nav button{background:none;color:white;border-color:#6d8c99}
+article,section{margin:25px auto;max-width:990px;background:white;padding:36px 49px 28px;box-shadow:0 3px 12px #152f400b;border-radius:7px}
+header,footer{font-size:12px;color:var(--low)}
+header{padding-bottom:9px;border-bottom:1px solid var(--ink)}
+header b{color:var(--s);letter-spacing:.05em}
+footer{padding-top:9px;border-top:1px solid var(--rule);margin-top:25px}
+footer b{color:var(--ink)}
+h1,h2,h3,p{margin:0}
+h1,h2{font-size:29px;line-height:1.3;margin:22px 0 9px}
+h3{font-size:17px;margin:20px 0 8px;line-height:1.45}
+p,small{color:var(--low)}
+p strong{color:var(--ink)}
+.small,small,.legend{font-size:13px}
+.s,.s b{color:var(--s)}.m,.m b{color:var(--m)}
+.trio{display:grid;grid-template-columns:repeat(3,1fr);background:var(--lite);border-radius:6px;margin:20px 0}
+.trio div{padding:13px 18px 15px;display:grid;gap:1px}
+.trio strong{font-size:14px}.trio b{font-size:32px;line-height:1.35;letter-spacing:-.02em}
+.wide{overflow:auto}
+table{border-collapse:collapse;text-align:right;width:100%;white-space:nowrap;line-height:1.4;font-size:14px}
+th,td{padding:9px 6px;border-bottom:1px solid var(--rule)}
+th{font-size:13px;color:var(--low);background:#f4f7f8}
+td:first-child,th:first-child{text-align:left}
+.name{font-size:13px}
+.name a{color:#035e7c}
+tr.em td{font-weight:bold;background:var(--lite)}
+.spark{width:24%;padding:3px 9px}
+.spark svg{width:100%;display:block}
+.legend{display:flex;gap:16px;white-space:nowrap;font-weight:600}
+.note{background:var(--lite);margin-top:17px;padding:12px 15px;border-left:3px solid var(--s)}
+.hint{margin-top:10px}
+#trajectory svg,.mini svg{display:block;width:100%;height:auto}
+.mini{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:32px;row-gap:12px;margin:16px 0 12px}
+.mini b{font:600 13px var(--mono)}
+#trajectory svg{min-width:570px}
+dl{display:grid;grid-template-columns:max-content 1fr;gap:8px 13px;margin:8px 0 0}
+dt{font-weight:650}dd{margin:0;color:var(--low)}
+button,select,input{border:1px solid #b5cbd1;border-radius:5px;font:inherit;font-size:14px;color:inherit;background:#fff;padding:5px 10px;max-width:100%}
+button,select{cursor:pointer}
+button:disabled{opacity:.4;cursor:default}
+:focus-visible{outline:3px solid #d38246;outline-offset:2px}
+.ctrl{justify-content:flex-start;gap:11px;flex-wrap:wrap;margin:16px 0}
+.ctrl label{display:grid;gap:4px;color:var(--low);font-size:13px;max-width:100%}
+.ctrl select{color:var(--ink)}
+#jump{width:84px}
+#export{margin-left:auto}
+pre{white-space:pre-wrap;overflow-wrap:anywhere;font:14px/1.6 var(--mono);padding:14px 16px;border-radius:5px;margin:8px 0;background:var(--lite);color:var(--ink)}
+#qid{overflow-wrap:anywhere}
+.duo{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:19px}
+.duo h3{margin:6px 0}.duo pre{min-height:96px}
+@media screen and (max-width:760px){
+article,section{padding:18px 15px;margin:9px 4px}
+nav div{gap:12px}nav b{display:none}
+h1,h2{font-size:23px}h3{font-size:16px}
+header,footer{font-size:11px;gap:5px}
+.trio{margin:14px 0}.trio div{padding:9px 5px;text-align:center}
+.trio b{font-size:clamp(19px,5.6vw,28px)}.trio strong{font-size:12px}.trio small{font-size:11px}
+.mini,.duo{grid-template-columns:1fr}.mini svg{max-height:168px}
+.row{flex-wrap:wrap;gap:2px;margin-bottom:5px}.legend{font-size:12px}
+.name{font-size:11px;position:sticky;left:0;background:#fff}
+table{font-size:13px}td,th{padding:8px 6px}.spark{min-width:130px}
+#export{margin-left:0}dl{grid-template-columns:1fr;gap:4px}
+}
+@page{size:A4;margin:0}
+@media print{
+*{print-color-adjust:exact;-webkit-print-color-adjust:exact}
+nav,section,.only-screen{display:none!important}
+body{background:white;font-size:13px;line-height:1.55}
+article{position:relative;width:210mm;height:296.6mm;max-width:none;margin:0;padding:11mm 13mm 10mm;border-radius:0;box-shadow:none;break-after:page}
+article:last-of-type{break-after:auto}
+header{font-size:11.7px}
+footer{font-size:11.3px;position:absolute;left:13mm;right:13mm;bottom:9mm}
+h1,h2{font-size:25px;margin:17px 0 8px}
+h3{font-size:15.3px;margin:16px 0 7px}
+.trio{margin:16px 0}.trio div{padding:12px 14px}.trio strong{font-size:13px}.trio b{font-size:29px}
+.small,small,.legend{font-size:12px}
+.wide{overflow:visible}
+table{font-size:12.5px}td,th{padding:6px 5px}th{font-size:11.8px}
+.name{font-size:11.15px}
+#change td,#change th,#pairs td,#pairs th{padding:5px 4px}
+#change td.name{font-size:10.75px}
+.mini{gap:7px 21px;margin:12px 0}
+.mini b{font-size:11.8px}
+.note{margin-top:14px;padding:11px 13px}
+dl{gap:6px 12px}
+.name a{color:inherit}
+}
+</style>
+</head>
+<body>
+<nav aria-label="页内导航"><div>
+<b>LoopLoRA / CRG</b>
+<a href="#end">终点</a><a href="#stages">后续变化</a><a href="#grid">训练进度</a>
+<a href="#paths">十项轨迹</a><a href="#reader">逐题对照</a><button id="print">打印报告</button>
+</div></nav>
+<noscript>请用支持 JavaScript 的浏览器打开此离线文件，或阅读配套 PDF。</noscript>
+<article id="end">
+<header></header><main>
+<h1>单遍全参数微调 · 串行与混合</h1>
+<p>从同一份 Ouro-1.4B Base 出发，在 CRG 的十项算法任务上做两次独立的全参数微调。两组共用相同的 1,000 个整批和任务内顺序，只改变任务之间的批次排列。</p>
+<div class="trio" id="head"></div>
+<div class="row"><h3>第 1,000 步的开发集 pass@1</h3><div class="legend"></div></div>
+<div class="wide" id="final"></div>
+<p id="win" class="small hint"></p>
+<h3>两种训练顺序</h3>
+<dl>
+<dt class="s">串行</dt><dd>按上表顺序，每项连续训练 100 批后切换到下一项，每个任务只出现一个连续阶段。</dd>
+<dt class="m">混合</dt><dd>将十项任务的整批随机交错。每个批次只含一个任务。每项共 100 批，最后一批出现在第 951 至 1,000 步之间。</dd>
+<dt>数据量</dt><dd>每项 1,600 条训练样本，全部使用且每条只用一次。每批 16 条，每组共 16,000 条，监督答案与 EOS 共 288,549 个 token。</dd>
+<dt>参数更新</dt><dd>固定训练与推理深度 d = 4，训练种子 101。每组连续使用一个 AdamW，学习率 5 × 10⁻⁶。没有回放、LoRA、Fisher 或任务间优化器重置。</dd>
+</dl>
+<p class="note"><strong>如何读表</strong>　每项 256 道相同开发题，十项等权。报告预定训练量结束时的模型。差值均为串行减混合，单位为百分点，按原始计数计算后再舍入。</p>
+</main><footer></footer></article>
+<article id="stages">
+<header></header><main>
+<h2>任务刚学完时与全程结束时</h2>
+<p><strong>A</strong> 在各项最后一批更新后立即测该项，再对十项取平均。<strong>F</strong> 在第 1,000 步用同一个模型评测全部十项。A 汇集了不同步数的模型，F 代表每组的最终模型。</p>
+<div id="movement" class="trio"></div>
+<h3>每项任务的完成步、当时成绩和后续变化</h3>
+<div class="wide" id="change"></div>
+<p class="small hint">A 用百分数表示。变化为 F 减 A，单位为百分点。最后完成的任务 <code>ab</code> 在两组的 A 和 F 都是同一个观测。</p>
+<h3>按题目 ID 对齐的答题变化</h3>
+<div class="wide" id="pairs"></div>
+<p class="small hint">前两行中，“仅左侧对”表示由对转错，“仅右侧对”表示由错转对。后者减去前者即为答对题数的净变化。</p>
+<p id="account" class="note"></p>
+<p class="hint"><strong>解释范围</strong>　从 A 到 F，串行各项还有 0–900 步，混合各项只有 0–49 步。两组后续更新量和训练内容不同，表中的变化量只描述实际训练过程。</p>
+</main><footer></footer></article>
+<article id="grid">
+<header></header><main>
+<h2>按累计训练样本数对齐</h2>
+<p>每增加 1,600 条训练样本，评测一次全部十项任务，包含当时还未训练的任务。第 0 步使用同一份底座输出。折线只连接实际观测点。</p>
+<div class="row"><h3>十任务宏平均 pass@1（%）</h3><div class="legend"></div></div>
+<div id="trajectory" class="wide"></div>
+<h3>每个观测点累计使用的监督 token 和得分</h3>
+<div class="wide" id="progress"></div>
+<p class="small hint">表内 token 只含答案与 EOS。两组训练结束时各使用 2,416,713 个非填充 token，按各批次的最长样本补齐后为 2,445,280 个 token。</p>
+<p class="note"><strong>中途的任务覆盖不同</strong>　第 100 步时，串行组看完了第一项的全部 1,600 条样本，混合组已看过十项任务。此时两组的答案长度分布和累计监督量也不同。</p>
+<p id="repeat" class="hint small"></p>
+</main><footer></footer></article>
+<article id="paths">
+<header></header><main>
+<h2>十项任务在训练中如何变化</h2>
+<div class="row"><p>每张图横轴为 0 至 1,000 步，纵轴为 pass@1（%）。</p><div class="legend"></div></div>
+<div class="mini" id="mini"></div>
+<p class="small">竖线标出串行组刚完成该任务的时点。混合组在第 951–1,000 步完成各任务，精确步号见第 2 页。</p>
+<h3>训练与评测核验</h3>
+<dl id="check"></dl>
+</main><footer></footer></article>
+<section id="reader">
+<h2>同一道题，两份回答</h2>
+<p>选择全局步、任务完成时，或查看同一组从完成到终点的回答变化。CRG 任务可能有多个合法解，正误由任务规则判定。</p>
+<div class="ctrl"><label>任务<select id="task"></select></label><label>对照方式<select id="mode"></select></label>
+<label>按正误筛选<select id="filter"><option value="all">全部题目</option><option value="left">仅左侧正确</option><option value="right">仅右侧正确</option><option value="both">两侧都正确</option><option value="neither">两侧都错误</option><option value="different">正误不同</option><option value="limit">至少一侧达到长度上限</option></select></label></div>
+<div id="comparison"></div>
+<div class="ctrl"><button id="prev">上一题</button><button id="next">下一题</button>
+<span id="position"></span><label for="jump">筛选后序号</label><input type="number" id="jump" min="1" value="1">
+<button id="export">导出筛选结果 JSONL</button></div>
+<div id="item">
+<code id="qid"></code><pre id="prompt"></pre><details><summary>查看参考答案</summary><pre id="answer"></pre></details>
+<div class="duo"><div><h3 id="side0"></h3><p id="status0"></p><pre id="output0"></pre></div>
+<div><h3 id="side1"></h3><p id="status1"></p><pre id="output1"></pre></div></div>
+</div></section>
+<script id="payload" type="application/json">{{DATA}}</script>
+<script>
+"use strict";
+const el=id=>document.getElementById(id), num=n=>n.toLocaleString("en-US");
+const data=JSON.parse(el("payload").textContent), {names,results:R,answers,questions,audit}=data;
+const tasks=R.tasks.slice(0,10), f=R.tasks[10], pair=R.pairs.filter(x=>x.task==="all");
+const seq="#006988",mix="#ab451c",muted="#506771",line="#dae4e7";
+const fixed=n=>Math.abs(n).toFixed(2), pct=n=>fixed(n)+"%", pp=n=>(n>0?"+":n<0?"−":"")+fixed(n);
+const sign=n=>(n>0?"+":n<0?"−":"")+num(Math.abs(n));
+const c=(text,cl="")=>'<td class="'+cl+'">'+text+'</td>';
+const name=t=>c('<a href="#reader" data-task="'+t+'">'+t+'</a>',"name");
+const td=a=>a.map(x=>c(x)).join("");
+const table=(id,heads,rows,summary="")=>{
+  el(id).innerHTML="<table><thead><tr>"+heads.map(x=>"<th>"+x+"</th>").join("")+
+  "</tr></thead><tbody>"+rows.map(r=>"<tr>"+r+"</tr>").join("")+
+  (summary?'<tr class="em">'+summary+"</tr>":"")+"</tbody></table>";
+};
+const metric=(label,val,note,cl="")=>'<div class="'+cl+'"><strong>'+label+"</strong><b>"+val+"</b><small>"+note+"</small></div>";
+document.querySelectorAll("article").forEach((a,i)=>{
+  a.querySelector("header").innerHTML="<b>LoopLoRA　 /　 FULL SFT</b><span>CRG Algorithmic　 ·　 1 epoch</span>";
+  a.querySelector("footer").innerHTML="<span>Ouro-1.4B Base　 ·　 d = 4　 ·　 CRG 开发集</span><b>0"+(i+1)+" / 04</b>";
+});
+for(const node of document.querySelectorAll(".legend")){
+  node.innerHTML='<span class="s">○ 串行</span><span class="m">■ 混合</span>';
+}
+el("print").onclick=()=>window.print();
+const svg=(w,h,body,alt)=>'<svg role="img" aria-label="'+alt+'" viewBox="0 0 '+w+' '+h+'" xmlns="http://www.w3.org/2000/svg">'+body+'</svg>';
+const bar=(x,y,s,t,color,width=1,dash="")=>'<line x1="'+x+'" y1="'+y+'" x2="'+s+'" y2="'+t+'" stroke="'+color+'" stroke-width="'+width+'" stroke-dasharray="'+dash+'"/>';
+const label=(x,y,text,side="middle",size=12)=>'<text x="'+x+'" y="'+y+'" text-anchor="'+side+'" font-size="'+size+'" fill="'+muted+'">'+text+'</text>';
+const mark=(x,y,a,r=4)=>a==="seq"?'<circle cx="'+x+'" cy="'+y+'" r="'+r+'" stroke="'+seq+'" stroke-width="1.8" fill="white"/>':
+  '<rect x="'+(x-r*.75)+'" y="'+(y-r*.75)+'" width="'+r*1.5+'" height="'+r*1.5+'" fill="'+mix+'"/>';
+function strip(r){
+  const s=6+1.58*r.seq_f_pct,m=6+1.58*r.mix_f_pct;
+  return svg(170,21,bar(6,10.5,164,10.5,line)+bar(s,10.5,m,10.5,"#8fa4ae",2)+mark(s,10.5,"seq",4.6)+mark(m,10.5,"mix",3.6),"串行 "+pct(r.seq_f_pct)+"，混合 "+pct(r.mix_f_pct));
+}
+el("head").innerHTML=metric("串行",pct(f.seq_f_pct),num(f.seq_f)+" / 2,560 题","s")+
+ metric("混合",pct(f.mix_f_pct),num(f.mix_f)+" / 2,560 题","m")+
+ metric("串行减混合（百分点）",pp(f.f_gap_pp),"答对数相差 "+sign(f.seq_f-f.mix_f)+" 题");
+function endrow(r,all=false){
+  return (all?c("合计 / 均值"):name(r.task))+td([num(r.seq_f),num(r.mix_f)])+
+  c(pct(r.seq_f_pct),"s")+c(pct(r.mix_f_pct),"m")+c(strip(r),"spark")+c(pp(r.f_gap_pp));
+}
+table("final",["任务","串行答对","混合答对","串行","混合","得分范围 0–100%","差值"],tasks.map(r=>endrow(r)),endrow(f,true));
+const wins=tasks.filter(r=>r.f_gap_pp>0).length,ties=tasks.filter(r=>r.f_gap_pp===0).length;
+el("win").textContent="十项任务中，串行得分较高 "+wins+" 项，持平 "+ties+" 项，混合得分较高 "+(10-wins-ties)+" 项。各列均保留所有任务。";
+el("movement").innerHTML=metric("串行变化（百分点）",pp(f.seq_change_pp),pct(f.seq_a_pct)+" → "+pct(f.seq_f_pct),"s")+
+ metric("混合变化（百分点）",pp(f.mix_change_pp),pct(f.mix_a_pct)+" → "+pct(f.mix_f_pct),"m")+
+ metric("后续变化之差",pp(f.change_gap_pp),"单位为百分点");
+function stage(r,all=false){
+  return (all?c("宏平均"):name(r.task))+td([r.seq_last_step||"—",r.mix_last_step||"—"])+
+    c(fixed(r.seq_a_pct),"s")+c(fixed(r.mix_a_pct),"m")+c(pp(r.a_gap_pp))+
+    c(pp(r.seq_change_pp),"s")+c(pp(r.mix_change_pp),"m")+c(pp(r.f_gap_pp));
+}
+table("change",["任务","串行步","混合步","串行 A","混合 A","A 差","串行变化","混合变化","F 差"],
+  tasks.map(r=>stage(r)),stage(f,true));
+const title={seq_A:"串行 A",seq_F:"串行 F",mix_A:"混合 A",mix_F:"混合 F"};
+table("pairs",["左侧与右侧","两侧都对","仅左侧对","仅右侧对","两侧都错"],pair.map(r=>
+  td([title[r.left]+"　/　"+title[r.right],num(r.both),num(r.only_left),num(r.only_right),num(r.neither)])));
+el("account").textContent="按答对题数分解终点差　两组刚学完时相差 "+sign(f.seq_a-f.mix_a)+
+  " 题，之后净变化相差 "+sign((f.seq_f-f.seq_a)-(f.mix_f-f.mix_a))+" 题，合计 "+sign(f.seq_f-f.mix_f)+" 题。";
+const obs=new Map(R.observations.map(r=>[[r.arm,r.step,r.task].join("/"),r]));
+function plot(task=null){
+  const mini=task!==null,W=mini?332:690,H=mini?105:220,L=mini?31:42,T=mini?11:15,B=H-(mini?20:32),Rgt=W-(mini?15:20);
+  const top=mini?100:Math.max(10,Math.ceil((Math.max(...R.grid.flatMap(x=>[x.seq_pct,x.mix_pct]))+2)/10)*10);
+  const x=i=>L+(Rgt-L)*i/10,y=v=>B-(B-T)*v/top;
+  let p="";
+  for(let v=0;v<=top;v+=mini?50:10){
+    p+=bar(L,y(v),Rgt,y(v),line)+label(L-6,y(v)+4,v,"end",mini?10:12);
+  }
+  (mini?[0,5,10]:[0,1,2,3,4,5,6,7,8,9,10]).forEach(i=>{
+    p+=label(x(i),B+(mini?15:20),num(i*(mini?100:1600)),"middle",mini?10:12);
+  });
+  if(mini){
+    const z=x(task.seq_last_step/100);
+    p+=bar(z,T,z,B,"#78929d",1,"3 3");
+  }
+  for(const a of ["seq","mix"]){
+    const points=R.grid.map((g,i)=>[x(i),y(mini?obs.get([a,g.step,task.task].join("/")).pass_pct:g[a+"_pct"])]);
+    p+='<polyline fill="none" stroke="'+(a==="seq"?seq:mix)+'" stroke-width="'+(mini?1.65:2.6)+
+      '" stroke-dasharray="'+(a==="seq"?"":"5 3")+'" points="'+points.map(v=>v.join(",")).join(" ")+'"/>';
+    p+=points.map(v=>mark(v[0],v[1],a,mini?2.5:4.3)).join("");
+  }
+  return svg(W,H,p,mini?task.task+" 的得分变化":"累计样本量和十项宏平均成绩");
+}
+el("trajectory").innerHTML=plot();
+el("mini").innerHTML=tasks.map(t=>'<div><b><a href="#reader" data-task="'+t.task+'">'+t.task+"</a></b>"+plot(t)+"</div>").join("");
+function progress(g){
+  return td([num(g.step),num(g.examples),num(g.seq_target_tokens),num(g.mix_target_tokens)])+
+  c(pct(g.seq_pct),"s")+c(pct(g.mix_pct),"m")+c(pp(g.gap_pp));
+}
+table("progress",["步数","训练样本","串行 token","混合 token","串行","混合","差值"],R.grid.slice(0,-1).map(progress),progress(R.grid[10]));
+const rep=audit.overlap.arms.mix, diff=rep.first_difference.grad_norm;
+el("repeat").textContent="数值复现性检查　本次混合与此前三遍实验前 "+rep.identical_batch_prefix+" 批输入相同。"+
+ (diff?"第 "+diff.step+" 步的梯度范数首次出现差异。":"")+
+ "两次独立训练在第 300、600、900 步的宏平均之差依次为 "+rep.common_observations.filter(r=>r.n===2560).map(r=>pp(r.gap_pp)).join("、")+" 个百分点。此前实验未计入本次成绩。";
+el("check").innerHTML="<dt>参数</dt><dd>四轮均有梯度，检查 267 个有效张量、1,434,650,624 个参数。FP32 主权重转为 BF16 后逐位匹配终点模型，早退门保持原值。</dd>"+
+ "<dt>评测</dt><dd>含共同底座共 "+audit.dev.models+" 个模型时点，重判全部 "+num(audit.dev.answers)+" 条开发集回答。两个终点用原仓库生成入口独立复跑，5,120 条文本逐条一致。</dd>"+
+ "<dt>范围</dt><dd>结果限于本次种子、串行顺序、底座和深度。单次实验无法估计跨种子波动或循环深度的影响。测试集留出。</dd>";
+function option(id,val,text){el(id).add(new Option(text,val));}
+names.forEach(t=>option("task",t,t));
+option("mode","g1000","训练终点 F · 串行 vs 混合");
+option("mode","a","任务刚完成 A · 串行 vs 混合");
+option("mode","seq","串行 · A → F");
+option("mode","mix","混合 · A → F");
+R.grid.slice(0,10).forEach(g=>option("mode","g"+g.step,"全局第 "+num(g.step)+" 步 · 串行 vs 混合"));
+let view, selected=[], cursor=0;
+const key=(a,g,t)=>[g===0?"base":a,g,t].join("/");
+function side(a,g,t){
+  const tag=(a==="seq"?"串行":"混合")+" · 第 "+num(g)+" 步";
+  const cell=obs.get([a,g,t].join("/")), k=key(a,g,t);
+  return {a,g,tag,cell,k,rows:answers[k]};
+}
+function select(){
+  const t=el("task").value, m=el("mode").value, task=tasks.find(x=>x.task===t);
+  const comparison=m==="seq"||m==="mix";
+  const left=comparison?m:"seq", right=comparison?m:"mix";
+  const g=m.startsWith("g")?Number(m.slice(1)):null;
+  const l=side(left,g??task[left+"_last_step"],t);
+  const r=side(right,g??(comparison?1000:task.mix_last_step),t);
+  view={t,m,q:questions[t],l,r};
+  el("comparison").textContent=[l,r].map(x=>x.tag+"　"+x.cell.correct+" / 256 题正确").join("　｜　");
+  filterRows();
+}
+function filterRows(){
+  const rule=el("filter").value;
+  selected=[];
+  view.q.forEach((_,i)=>{
+    const a=view.l.rows[i],b=view.r.rows[i],x=a[1],y=b[1];
+    const ok={all:true,left:x&&!y,right:y&&!x,both:x&&y,neither:!x&&!y,different:x!==y,limit:a[3]==="length"||b[3]==="length"};
+    if(ok[rule])selected.push(i);
+  });
+  move(0);
+}
+function move(n){
+  const count=selected.length;
+  cursor=Math.min(Math.max(0,Math.trunc(Number(n)||0)),Math.max(0,count-1));
+  const i=selected[cursor];
+  el("prev").disabled=!cursor; el("next").disabled=cursor+1>=count;
+  el("jump").disabled=el("export").disabled=!count;
+  el("jump").max=Math.max(count,1);el("jump").value=count?cursor+1:"";
+  el("position").textContent=count?(cursor+1)+" / "+count+" 题":"当前条件没有匹配题目";
+  el("item").hidden=!count;if(!count)return;
+  const [id,prompt,target]=view.q[i];
+  el("qid").textContent="开发集第 "+(i+1)+" 题　"+id;
+  el("prompt").textContent=prompt;el("answer").textContent=target;
+  [view.l,view.r].forEach((x,j)=>{
+    const [text,correct,valid,stop,tokens]=x.rows[i];
+    el("side"+j).textContent=x.tag;el("side"+j).className=x.a[0];
+    el("status"+j).textContent=(correct?"正确":valid?"格式有效，答案错误":"格式无效")+" · "+tokens+
+      " token · "+(stop==="length"?"达到长度上限":"正常停止");
+    el("output"+j).textContent=text||"〔空输出〕";
+  });
+}
+el("task").onchange=el("mode").onchange=select;el("filter").onchange=filterRows;
+el("prev").onclick=()=>move(cursor-1);el("next").onclick=()=>move(cursor+1);
+el("jump").onchange=()=>move(el("jump").valueAsNumber-1);
+for(const node of document.querySelectorAll("[data-task]")){
+  node.onclick=()=>{el("task").value=node.dataset.task;el("filter").value="all";el("mode").value="g1000";select();};
+}
+el("export").onclick=()=>{
+  function row(x,i){
+    const [prediction,correct,valid,finish_reason,generated_tokens]=x.rows[i];
+    return {arm:x.a,step:x.g,prediction,correct:!!correct,format_valid:!!valid,finish_reason,generated_tokens};
+  }
+  const lines=selected.map(i=>{
+    const [id,prompt,target]=view.q[i];
+    return JSON.stringify({task:view.t,id,prompt,target,left:row(view.l,i),right:row(view.r,i)})+"\n";
+  });
+  const link=document.createElement("a");
+  link.href=URL.createObjectURL(new Blob(lines,{type:"application/x-ndjson;charset=utf-8"}));
+  link.download=["CRG",view.t,view.m,el("filter").value].join("-")+".jsonl";
+  link.click();setTimeout(()=>URL.revokeObjectURL(link.href),1000);
+};
+select();
+</script>
+</body></html>
