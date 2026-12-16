@@ -86,3 +86,18 @@ python -B -m "$mod.evaluate" --arm cl008 --budget 8000 --replay >"$(mktemp "$wor
 每次恢复都会将数值矩阵与输出保存在 `$SCALE_STORE/numerics`，训练凭据额外记录代码、输入与文件摘要、秩、最优保留迹及实际保留迹。物理检查使用独立的 FP64 Gram 特征值，比较截断矩阵 Y 的相对误差。对 X = R 和秩 r，最优的 ‖XᵀX − YᵀY‖²_F 等于 X Xᵀ 尾部特征值的平方和。检查用小矩阵计算等价表达式，避免构造完整的 2,048 × 2,048 矩阵。
 
 日志和凭据分开写入。手动运行期间若在凭据已写入、对应日志尚未写入的短间隔内强制中断，后续重启会保留有效凭据，但缺失日志仍会阻止正式归档。应保留原始日志以供核查，避免拼接不同训练。
+
+## 可编辑图和独立归档
+
+`figure` 同时生成 `paper.pdf`（7.05 英寸宽的双栏图）及 SVG、PNG 版本。`workbook` 可另生成带两张原生 Excel 折线图的工作簿。图表的横轴类别为按倍增顺序排列的八个样本量，等间距对应 log₂ 刻度。两张图只引用任务行，平均分单列在表中。可编辑下方蓝色的答对题数更新图表及百分点差。工作簿需要 XlsxWriter，本次使用 3.3.6。
+
+```bash
+python -B -m "$mod.workbook" "$report" /tmp/CRG-scaling.xlsx
+```
+
+从本目录的正式发布版打包时，设置 `E1_INPUT_ROOT`、`SCALE_RUN` 和 `SCALE_STORE` 为对应的原始路径。归档中的推理适配器必须与发布的训练凭据逐项一致。结果包自带开发集、训练集和代码，可用标准库运行 `python -B -S verify.py`。另用 `python -B verify.py --tensors` 检查数值恢复证据时需要 PyTorch。
+
+```bash
+python -B -m "$mod.bundle" --evidence /tmp/CRG-scaling-evidence.zip \
+    --adapters /tmp/CRG-scaling-adapters.zip
+```
