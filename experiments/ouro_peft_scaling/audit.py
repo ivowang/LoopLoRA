@@ -14,7 +14,7 @@ from looplora.crg_scoring import score_crg_example
 from .budget import compute, counts, load_lengths
 from .evaluate import decoder
 from .protocol import (
-    ARMS, CL, CONFIG, GRID, HERE, MIX, N, TASKS, calibration, identity, inputs, jobs,
+    ARMS, CL, CONFIG, EPOCH, GRID, HERE, MIX, N, TASKS, calibration, identity, inputs, jobs,
     marks, method, plan, require, run, signature,
 )
 
@@ -125,7 +125,11 @@ def read_score(root, arm, budget, g, task, key, rows, ref, version, kind):
 
 
 def scoring(root, ref, models, partial):
-    dev = inputs("dev")
+    train, dev = inputs("train"), inputs("dev")
+    for field in ("prompt", "id"):
+        a, b = ({r[field] for rows in split.values() for r in rows} for split in (train, dev))
+        require(len(a) == N*EPOCH and len(b) == N*256 and a.isdisjoint(b),
+                f"Duplicate or overlapping {field} across train and dev")
     for t, data in dev.items():
         require(len(data) == 256 and all(score_crg_example(t, r["target"], r) == (True, True)
                 for r in data), f"Invalid reference answer {t}")
