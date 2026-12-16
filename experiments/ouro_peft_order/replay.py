@@ -1,6 +1,7 @@
 """Independently materialize each final Q/V weight and re-decode through run.py."""
 
 from argparse import ArgumentParser
+import gc
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -43,6 +44,10 @@ def replay(arm, data):
     require((meta["arm"], meta["step"], meta["sha256"]) == (arm, end, sha(path)), "Bad final model")
     cfg = SimpleNamespace(max_new_tokens=0, max_length=CONTEXT, eval_cache_gib=0.,
                           eval_batch=CONFIG["eval_batch"], device="cuda")
+    # Prior backends register bound forward hooks. Collect their cycles before
+    # allocating a fresh base for the next arm in this process.
+    gc.collect()
+    torch.cuda.empty_cache()
     torch.manual_seed(SEED)
     backend = load(DEPTH)
     merge(backend, torch.load(path, map_location="cpu", weights_only=True), 10 if arm[0] == "o" else 1)

@@ -1,0 +1,278 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>六组 PEFT 训练对照 · Ouro-1.4B × CRG</title>
+<style>
+:root{--ink:#122a43;--muted:#4b6176;--line:#d6e1e6;--paper:#fff;--back:#edf2f4;--s:#3858aa;--o:#087561;--m:#ad4b09;--soft:#f3f7f9}
+*{box-sizing:border-box}html{scroll-behavior:smooth}
+body{margin:0;background:var(--back);color:var(--ink);font:15px/1.6 "Inter","Helvetica Neue",Arial,"PingFang SC","Noto Sans CJK SC","WenQuanYi Micro Hei","Microsoft YaHei",sans-serif;font-variant-numeric:tabular-nums}
+a{color:inherit}h1,h2,h3,p{margin:0}h1{font-size:2.14em;line-height:1.26;letter-spacing:-.03em;margin:.65em 0 .3em}
+h2{font-size:1.27em;line-height:1.35;margin:1.34em 0 .49em;letter-spacing:-.015em}h3{font-size:1.02em;margin:0 0 .3em}p{color:var(--muted);max-width:72em}
+b,strong{color:var(--ink)}code,.mono{font-family:"SFMono-Regular",Consolas,"Liberation Mono",monospace;font-size:.9em}
+main,.nav{max-width:1000px;margin:auto}nav{position:sticky;top:0;z-index:3;background:var(--ink);color:white}
+.nav,.toolbar,.row,.line,footer{display:flex;align-items:center;justify-content:space-between;gap:1em}
+.nav{padding:13px 22px;flex-wrap:wrap;font-size:14px}
+.nav a{text-decoration:none;color:#d9e6ed}.nav a:hover{text-decoration:underline}.nav strong{color:#fff;letter-spacing:.03em}.links{display:flex;align-items:center;flex-wrap:wrap;gap:1.5em}
+.sheet{margin:24px 0;padding:44px 54px 34px;background:var(--paper);box-shadow:0 2px 7px #1233430c;border-radius:6px;scroll-margin-top:80px}
+.line{font-size:.82em;border-top:3px solid var(--ink);padding-top:.8em;color:var(--muted);letter-spacing:.045em;font-weight:600}.line span:first-child{color:var(--o);letter-spacing:.12em}
+footer{font-size:.81em;color:var(--muted);padding-top:.9em;border-top:1px solid var(--line);margin-top:2.65em}
+table{border-collapse:collapse;width:100%;font-size:.94em;line-height:1.46;white-space:nowrap}
+th,td{text-align:right;padding:.62em .68em;border-bottom:1px solid var(--line)}
+th{background:var(--soft);color:var(--muted);font-weight:600}
+th:first-child,td:first-child{text-align:left}
+th.s,th.o,th.m{border-top:2px solid currentColor}
+.s{color:var(--s)}.o{color:var(--o)}.m{color:var(--m)}.split{border-left:2px solid var(--line)}
+.small,.note{font-size:.88em;line-height:1.55}.note{margin-top:.68em}.scroll{overflow-x:auto}
+#summary td{padding-top:.7em;padding-bottom:.7em}#summary strong{font-size:1.5em;font-weight:700}
+#summary small{display:block;font-size:.91em;color:var(--muted);margin-top:.15em}
+.dense td,.dense th{padding:.46em .52em}
+tfoot{font-weight:700;background:var(--soft)}
+.key{display:flex;gap:1.3em;flex-wrap:wrap;font-size:.87em;font-weight:600;margin:.6em 0 .15em}
+.charts{display:grid;grid-template-columns:1fr 1fr;gap:1.1em}
+.chart{min-width:0}svg{width:100%;height:auto;display:block;overflow:visible}
+.callout{margin-top:1.1em;background:#f1f7f6;border-left:3px solid var(--o);padding:.82em 1.05em;font-size:.93em;line-height:1.6}
+.settings{display:grid;grid-template-columns:7em 1fr;gap:0;font-size:.96em;margin:.5em 0 0}
+.settings dt,.settings dd{margin:0;padding:.67em 0;border-bottom:1px solid var(--line)}
+.settings dt{font-weight:700}.settings dd{color:var(--muted)}
+button,select,input{font:inherit;background:white;border:1px solid #b4c6d0;border-radius:.35em;color:var(--ink);padding:.42em .62em;min-height:2.35em}
+button{cursor:pointer}button:hover,button:focus,select:focus{background:var(--soft);border-color:var(--o)}button:disabled{cursor:default;opacity:.5}
+.toolbar{gap:.8em;flex-wrap:wrap;justify-content:flex-start;margin:1.2em 0;font-size:.93em}
+label{display:flex;gap:.5em;align-items:center}label.picker{flex-direction:column;align-items:flex-start;gap:.18em;font-size:.95em;color:var(--muted)}
+#counter{color:var(--muted)}#number{width:5.5em}#identity{overflow-wrap:anywhere;font-size:.9em}
+.prompt{background:var(--soft);padding:1.2em;border-radius:.4em;overflow-wrap:anywhere}
+.prompt pre,article pre{color:var(--ink);white-space:pre-wrap;word-break:break-word;overflow-wrap:anywhere;font:14px/1.52 "SFMono-Regular",Consolas,"Liberation Mono","WenQuanYi Micro Hei",monospace;margin:.5em 0}
+.answers{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.9em;margin:.8em 0}
+article{border:1px solid var(--line);border-top:3px solid currentColor;padding:.82em .9em;border-radius:.32em}
+article .row{gap:.22em;align-items:flex-start;flex-wrap:wrap}article .row b{color:inherit;font-size:.92em}
+article .small{color:var(--muted);font-size:.82em}
+.ok,.bad{font-size:.82em;border-radius:.28em;padding:0 .4em}.ok{background:#daf3e9;color:#075e47}.bad{color:#9d3526;background:#fff0eb}
+@media screen and (max-width:760px){
+body{font-size:14px}nav{position:static}.nav{gap:.5em}.links{gap:.85em}.sheet{margin:12px 0;padding:24px 15px}.line{font-size:.7em}.charts,.answers{grid-template-columns:1fr}h1{font-size:1.7em}th,td{padding:.55em .5em}footer{flex-wrap:wrap}.settings{grid-template-columns:6em 1fr}.key{gap:.8em}}
+@page{size:A4;margin:0}
+@media print{
+html,body{margin:0;padding:0;background:white;font-size:13.25px;print-color-adjust:exact;-webkit-print-color-adjust:exact}
+main{max-width:none}nav,.screen{display:none!important}
+.sheet{width:210mm;height:296.6mm;padding:13mm 14mm 11mm;position:relative;margin:0;break-after:page;border-radius:0;box-shadow:none}
+#checks{break-after:auto}footer{position:absolute;left:14mm;right:14mm;bottom:10mm;margin:0}
+.scroll{overflow:visible}th,td{padding:.55em .52em}.dense td,.dense th{padding:.295em .48em}.dense table{line-height:1.34}
+#learning .dense table{line-height:1.28}#learning .dense td,#learning .dense th{padding:.172em .48em}
+#checks .settings dt,#checks .settings dd{padding:.96em 0}#checks .dense td,#checks .dense th{padding:.6em .5em}
+h1{font-size:2.06em}h2{margin-top:1.24em}#checks .settings{font-size:.94em}
+}
+</style>
+</head>
+<body>
+<nav><div class="nav"><strong>LoopLoRA　/　CRG</strong><div class="links"><a href="#top">终点对照</a><a href="#per-task">十项明细</a><a href="#learning">任务内变化</a><a href="#checks">实验设置</a><a href="#examples">逐题核查</a></div></div></nav>
+<main>
+<section class="sheet" id="top">
+<div class="line"><span>01　/　终点对照</span><span>Ouro-1.4B Base　·　d = 4　·　CRG dev</span></div>
+<h1>同一份数据，三种微调方式</h1>
+<p>在 10 项 CRG 任务上分别训练 1 遍和 3 遍。每个终点用同一个模型回答 2,560 道开发题，按任务等权计算 pass@1。六组均从原始底座独立起训。</p>
+<h2>训练结束后，模型答对了多少题？</h2>
+<div class="scroll" id="summary"></div>
+<p class="note">每遍每项有 1,600 条训练样本。串行组在一项上学完指定遍数再切换，混合组交错安排各任务的完整批次。</p>
+<h2>同档方法之间相差多少？</h2>
+<div class="scroll" id="contrasts"></div>
+<p class="note">按左组减右组计算，正值表示左组终点更高。差值以未舍入的正确题数计算。</p>
+<h2>从底座到终点的十任务平均分</h2>
+<div class="key"><span class="s">■　串行 LoRA</span><span class="o">●　串行 LoopLoRA</span><span class="m">▲　混合 LoRA</span></div>
+<div class="charts" id="curves"></div>
+<p class="note">横轴为本组已用训练样本量占计划总量的比例，纵轴为 pass@1（%）。每个点都评测全部十项任务，含当时未学过的任务。</p>
+<div class="callout">每步均训练 157 万个因子参数。LoopLoRA 终点保留 10 个分支，普通 LoRA 只有 1 个分支。容量、优化器切换和 Fisher 约束一起改变，无法用这六组单独估计 Fisher 的贡献。</div>
+<footer><span>LoopLoRA　·　训练顺序与参数高效微调</span><span>01 / 04</span></footer>
+</section>
+<section class="sheet" id="per-task">
+<div class="line"><span>02　/　十项明细</span><span>每格 256 题　·　按串行任务顺序排列</span></div>
+<h1>六个最终模型在各项任务上的表现</h1>
+<p>每列对应一个模型，使用预定训练量用尽时的权重。列标题中“串”为串行，“混”为混合。底色深浅使用同一个百分比刻度。</p>
+<h2>十任务终点 pass@1（%）</h2>
+<div class="scroll dense" id="finals"></div>
+<h2>同一道题上，哪个模型答对？</h2>
+<div class="scroll dense" id="paired"></div>
+<p class="note">仅左组、仅右组、两组都对和两组都错四类相加为 2,560。终点答对净差等于仅左组答对减去仅右组答对。每档只在同一题序内配对。</p>
+<h2>从 1 遍到 3 遍，终点分数如何变化？</h2>
+<div class="scroll dense" id="budget"></div>
+<p class="note">两档均独立起训。差值为三遍组减一遍组，同时包含训练量和独立运行产生的数值差异。第 4 页列出混合组共同批次区间的检查。</p>
+<footer><span>LoopLoRA　·　逐任务终点和同题比较</span><span>02 / 04</span></footer>
+</section>
+<section class="sheet" id="learning">
+<div class="line"><span>03　/　任务内变化</span><span>等量任务暴露　·　后续更新</span></div>
+<h1>刚学完时和训练结束时相差多少？</h1>
+<p>每项任务训练满 100 批即学完一遍。达到每个局部批数时立即测该项，再对十项取平均。这些得分来自不同的全局步。每行最后一次局部观测记为 A，单个最终模型的得分记为 F。</p>
+<h2>每项达到同样遍数时的平均分（%）</h2>
+<div class="scroll dense" id="exposure"></div>
+<h2>从 A 到 F，哪些题改变了正误？</h2>
+<div class="scroll dense" id="switches"></div>
+<p class="note">错转对和对转错分别计数。F − A 为净变化，降分以负数表示。平均分不变时仍可能存在相互抵消的变化。</p>
+<h2>各项的 F − A（百分点）</h2>
+<div class="scroll dense" id="shifts"></div>
+<div class="callout">串行组各项学完后还剩 0–900 步或 0–2,700 步。混合组对应为 0–49 步或 0–22 步。F − A 描述这些实际训练间隔里的变化。两种顺序在任务结束后经历的其他更新量不同，不能直接作为等间隔遗忘的因果估计。</div>
+<footer><span>LoopLoRA　·　任务内观测与后续变化</span><span>03 / 04</span></footer>
+</section>
+<section class="sheet" id="checks">
+<div class="line"><span>04　/　实验设置和核验</span><span>数据种子 20261212　·　训练种子 101</span></div>
+<h1>对齐了哪些条件？</h1>
+<dl class="settings">
+<dt>训练量</dt><dd>1 遍为 1,000 步、16,000 次样本暴露、288,549 个监督 token。3 遍为 3,000 步、48,000 次暴露、865,647 个监督 token。每档共用同一批次集合与任务内顺序。训练量按数据固定。</dd>
+<dt>混合方式</dt><dd>每批 16 条，同一批属于同一任务。三遍混合组在每个 300 步段内随机交错十项各 30 批。单遍组保留各项前 100 批，维持相对顺序。</dd>
+<dt>优化目标</dt><dd>底座冻结，24 层 Q/V 共 48 个投影，rank 8，缩放为 1。第四轮计算答案和 EOS 的交叉熵，反传经过四轮。AdamW 学习率 0.0003，权重衰减 0，梯度范数裁剪 1。BF16 计算，FP32 因子。</dd>
+<dt>普通 LoRA</dt><dd>串行与混合都在全部任务上复用同一组因子和同一个 AdamW，保留优化器状态。两种训练方式只改变整批的先后顺序。</dd>
+<dt>LoopLoRA</dt><dd>每项新增一组因子与新优化器，冻结旧分支。任务结束后用本项训练集的 128 条子集，在第 2、3、4 轮各标定两次。Fisher 摘要秩 24，探针宽度 8，惩罚系数 0.1，按历史任务数归一。标定没有额外监督更新。</dd>
+<dt>推理</dt><dd>每个模型将所有已学分支合入底座，不使用任务标签路由。固定四轮贪心生成，原生 CRG 评分。格式错误和长度截断均保留在分母内。全程只在开发集评测。</dd>
+</dl>
+<h2>共同批次区间的数值复核</h2>
+<div class="scroll dense" id="prefix"></div>
+<p class="note">单遍与三遍混合组的前 965 批完全相同，起始因子也相同。首次梯度范数差异出现在第 5 步，交叉熵差异出现在第 6 步。原因未定位。表中每行都比较同一全局步的 2,560 道题。</p>
+<h2>记录覆盖</h2>
+<p id="coverage"></p>
+<div class="callout">本次采用单个模型、深度、任务顺序与种子。比较范围限于当前六条轨迹。确认更广泛的趋势需要额外的独立重复。</div>
+<footer><span>LoopLoRA　·　CRG Algorithmic　·　未使用测试集</span><span>04 / 04</span></footer>
+</section>
+<section class="sheet screen" id="examples">
+<div class="line"><span>交互附录　/　逐题核查</span><span>可离线浏览全部原始回答</span></div>
+<h1>对照同一道开发题</h1>
+<p>可按全局进度比较，也可定位至每项刚学满指定遍数时的模型。每格显示全局步、该任务已训练的批数，以及原始生成文本。</p>
+<div class="toolbar">
+<label class="picker">任务<select id="task"></select></label>
+<label class="picker">时点<select id="point"></select></label>
+<label class="picker">显示组别<select id="group"><option value="all">全部可用组别</option><option value="1">仅 1 遍</option><option value="3">仅 3 遍</option></select></label>
+<label class="picker">按正误筛题<select id="filter"><option value="all">全部题目</option><option value="split">有对有错</option><option value="correct">全部答对</option><option value="wrong">全部答错</option></select></label>
+</div>
+<div class="toolbar">
+<button id="prev">上一题</button><button id="next">下一题</button><label>列表序号 <input id="number" type="number" min="1" value="1" step="1"></label><span id="counter" aria-live="polite"></span>
+</div>
+<div id="detail">
+<div class="prompt"><h3 id="identity"></h3><pre id="question"></pre><b>参考答案</b><pre id="target"></pre></div>
+<div class="answers" id="answers"></div>
+<p class="note">判定以任务评分器为准，部分任务存在多种有效答案。“长度上限”表示生成达到了该项限制且没有提前遇到 EOS。生成长度包含遇到的首个 EOS。选择“刚学满 2 遍”或“刚学满 3 遍”时，仅三遍组有对应记录。</p>
+</div>
+</section>
+</main>
+<script type="application/json" id="data">@@PAYLOAD@@</script>
+<script>
+(function chartUi(){
+"use strict";
+const el=id=>document.getElementById(id), D=JSON.parse(el("data").textContent);
+const {arms,names,taskNames:tasks,summary}=D;
+const sum=a=>summary.find(x=>x.arm===a), cell=(a,t)=>D.tasks.find(x=>x.arm===a&&x.task===t);
+const count=n=>n.toLocaleString("en-US"), dec=(n,signed=false)=>(n<0?"−":signed&&n>0?"+":"")+Math.abs(n).toFixed(2);
+const label=a=>`<span class="${a[0]}">${names[a[0]]}</span>`;
+const smallLabel=k=>({s:"串 LoRA",o:"串 LoopLoRA",m:"混 LoRA"})[k];
+const pair=(a,b)=>D.pairs.find(x=>x.left===a&&x.right===b&&x.task==="all");
+const heads=labels=>"<tr>"+labels.map(s=>"<th>"+s+"</th>").join("")+"</tr>";
+const tr=vals=>"<tr>"+vals.map(s=>"<td>"+s+"</td>").join("")+"</tr>";
+function table(id,header,rows,foot=""){
+  el(id).innerHTML=`<table><thead>${header}</thead><tbody>${rows.join("")}</tbody>${foot?"<tfoot>"+foot+"</tfoot>":""}</table>`;
+}
+const methods=["s","o","m"], match=[["o","s"],["o","m"],["s","m"]];
+const pairName=([a,b])=>label(a)+" − "+label(b);
+table("summary",`<tr><th>每项遍数</th><th>每组更新</th>${methods.map(k=>`<th class="${k}">${names[k]}</th>`).join("")}</tr>`,
+[1,3].map(e=>tr([e+" 遍",count(1000*e)+" 步",...methods.map(k=>{
+ const r=sum(k+e);
+ return `<strong class="${k}">${dec(r.F_pct)}%</strong><small>${count(r.F_correct)} / 2,560</small>`;
+})])));
+table("contrasts",heads(["左组 − 右组","1 遍（百分点）","3 遍（百分点）"]),
+match.map(p=>tr([pairName(p),...[1,3].map(e=>dec(pair(p[0]+e,p[1]+e).F_delta_pp,true))])));
+const top=Math.min(100,Math.ceil((Math.max(...D.grid.map(g=>g.pass1_pct))+4)/10)*10);
+function chart(e){
+ const x=g=>35+g*3.06,y=v=>151-(v/top)*119;
+ let s=`<svg role="img" aria-label="每项 ${e} 遍，训练样本进度与十任务平均分" viewBox="0 0 360 180" font-family="inherit" font-size="11" fill="#52697b">`;
+ s+=`<text x="35" y="18" fill="#122a43" font-size="13" font-weight="bold">${e} 遍 · ${count(16000*e)} 次样本暴露</text>`;
+ for(let v=0;v<=top;v+=10) s+=`<line x1="35" x2="341" y1="${y(v)}" y2="${y(v)}" stroke="#d6e1e6"/><text x="27" y="${y(v)+4}" text-anchor="end">${v}</text>`;
+ for(let v=0;v<=100;v+=20) s+=`<text x="${x(v)}" y="169" text-anchor="middle">${v}%</text>`;
+ for(const k of methods){
+   const color={s:"#3858aa",o:"#087561",m:"#b5500a"}[k];
+   const pts=D.grid.filter(g=>g.arm===k+e).map(g=>[x(g.progress_pct),y(g.pass1_pct),g]);
+   s+=`<polyline points="${pts.map(p=>p[0]+","+p[1]).join(" ")}" stroke="${color}" stroke-dasharray="${{s:"4 3",o:"none",m:"7 2 1 2"}[k]}" stroke-width="2" fill="none"/>`;
+   for(const [i,j,g] of pts){
+     s+=`<g fill="${color}" stroke="white" stroke-width=".7" transform="translate(${i} ${j})"><title>${names[k]} · ${g.step} 步 · ${g.correct}/2560 · ${dec(g.pass1_pct)}%</title>`;
+     s+=k==="o"?'<circle r="3.3"/>':k==="s"?'<rect x="-3" y="-3" width="6" height="6"/>':'<path d="M0,-4 L3.6,3 L-3.6,3 Z"/>';
+     s+="</g>";
+   }
+ }
+ return `<div class="chart">${s}</svg></div>`;
+}
+el("curves").innerHTML=chart(1)+chart(3);
+function taskTable(id,key,signed=false){
+ const head=`<tr><th rowspan="2">任务</th><th colspan="3" style="text-align:center">每项 1 遍</th><th colspan="3" class="split" style="text-align:center">每项 3 遍</th></tr><tr>`+
+ arms.map(a=>`<th class="${a[0]} ${a==="s3"?"split":""}">${smallLabel(a[0])}</th>`).join("")+"</tr>";
+ function bodyRow(t){
+   return "<tr><td>"+(t?`<code>${t}</code>`:"十项平均")+"</td>"+arms.map(a=>{
+      const n=(t?cell(a,t):sum(a))[key];
+      const tint=signed&&n<0?"206,92,29":"0,133,116";
+      const bg=t?`background:rgba(${tint},${Math.min(.25,Math.abs(n)*(signed ? .0038 : .0025))})`:"";
+      return `<td class="${a==="s3"?"split":""}" style="${bg}">${dec(n,signed)}</td>`;
+   }).join("")+"</tr>";
+ }
+ table(id,head,tasks.map(bodyRow),bodyRow(null));
+}
+taskTable("finals","F_pct");
+taskTable("shifts","F_minus_A_pp",true);
+const paired=D.pairs.filter(r=>r.task==="all"&&r.left[1]===r.right[1]);
+table("paired",heads(["左组 − 右组","遍数","仅左组","仅右组","都对","都错","答对净差"]),
+ paired.map(r=>tr([pairName([r.left,r.right]),r.left[1],count(r.left_only),count(r.right_only),count(r.both),count(r.neither),(r.F_delta_correct>0?"+":"")+r.F_delta_correct])));
+table("budget",heads(["方法","1 遍终点","3 遍终点","差值（百分点）","较高 / 持平 / 较低"]),
+ methods.map(k=>{const p=pair(k+"3",k+"1");return tr([label(k),dec(sum(k+"1").F_pct)+"%",dec(sum(k+"3").F_pct)+"%",dec(p.F_delta_pp,true),[p.tasks_higher,p.tasks_equal,p.tasks_lower].join(" / ")])}));
+const idName=a=>a[1]+" 遍　"+label(a);
+table("exposure",heads(["训练设置","第 100 批后","第 200 批后","第 300 批后","终点 F"]),
+ summary.map(r=>tr([idName(r.arm),...[1,2,3].map(i=>i<=r.epochs?dec(r["local_"+i+"_pct"]):"—"),dec(r.F_pct)])));
+table("switches",heads(["训练设置","A 答对","错转对","对转错","F 答对","F − A（百分点）"]),
+ summary.map(r=>tr([idName(r.arm),count(r.A_correct),r.gained,r.lost,count(r.F_correct),dec(r.F_minus_A_pp,true)])));
+table("prefix",heads(["左 / 右组","全局步","左组答对","右组答对","文本不同","正误不同"]),
+ D.prefix.map(p=>tr([p.left[0]==="m"?"混合 1 遍 / 3 遍":`串 LoRA / 串 LoopLoRA ×${p.left[1]}`,p.step,count(p.left_correct),count(p.right_correct),count(p.texts_differ),count(p.scores_differ)])));
+el("coverage").textContent=`核对 ${count(D.audit.steps)} 步训练、${D.audit.checkpoints} 个观测时点（含共同底座）和 ${D.audit.dev.cells} 个任务评测单元。按原始题号重判 ${count(D.audit.dev.generations)} 条生成记录。独立合并终点权重，使用原仓库生成入口复算 ${count(D.audit.dev.replayed_texts)} 条终点回答，文本全部一致。`;
+const option=(node,key,value)=>el(node).add(new Option(value,key));
+for(const t of tasks) option("task",t,t);
+option("point","g10","训练结束（100%）");
+option("point","a","该任务最后一批后 A");
+for(let i=1;i<=3;i++)option("point","e"+i,`该任务刚学满 ${i} 遍`);
+for(let i=9;i>=0;i--)option("point","g"+i,i?`全局进度 ${i*10}%`:"共同底座");
+const keys=new Map(D.observations.map(r=>[[r.arm,r.step,r.task].join("/"),r]));
+let selected=[],indices=[],ix=0;
+function current(){
+ const task=el("task").value,point=el("point").value,grp=el("group").value;
+ let allowed=arms.filter(a=>grp==="all"||a[1]===grp);
+ if(point==="g0") allowed=["base"];
+ if(point==="e2"||point==="e3") allowed=allowed.filter(a=>a[1]==="3");
+ selected=allowed.map(a=>{
+   const n=Number(a[1]);
+   const key=point[0]==="g"?[a,a==="base"?0:Number(point.slice(1))*100*n,task].join("/"):
+     [a,D.local.find(r=>r.arm===a&&r.task===task&&r.completed_epoch===(point==="a"?n:Number(point[1]))).step,task].join("/");
+   return {a,key,meta:keys.get(key),records:D.answers[key]};
+ });
+ const mode=el("filter").value;
+ indices=D.q[task].map((_,j)=>j).filter(j=>{
+    const good=selected.filter(s=>s.records[j][1]).length;
+    return selected.length>0&&({all:true,split:good>0&&good<selected.length,correct:good===selected.length,wrong:good===0})[mode];
+ });
+ move(0);
+}
+function move(to){
+ ix=Math.max(0,Math.min(indices.length-1,to));
+ el("number").value=indices.length?ix+1:"";
+ el("number").max=indices.length||1;
+ el("prev").disabled=ix===0;el("next").disabled=ix>=indices.length-1;el("number").disabled=!indices.length;
+ el("counter").textContent=!selected.length?"当前时点只适用于三遍组，请切换组别。":`匹配 ${indices.length} / 256 题`;
+ el("detail").hidden=!indices.length;
+ el("answers").replaceChildren();
+ if(!indices.length)return;
+ const j=indices[ix],task=el("task").value,[id,prompt,target]=D.q[task][j];
+ el("identity").textContent=`原题序号 ${j+1}　·　${id}`;el("question").textContent=prompt;el("target").textContent=target;
+ for(const {a,meta:r,records} of selected){
+    const [text,ok,valid,stop,len]=records[j];
+    const title=a==="base"?"共同底座":a[1]+" 遍 · "+names[a[0]];
+    const article=document.createElement("article");article.className=a==="base"?"s":a[0];
+    article.innerHTML=`<div class="row"><b>${title}</b><span class="${ok?"ok":"bad"}">${ok?"正确":"错误"}</span></div><div class="small">全局 ${r.step} 步 · 该项 ${r.local_updates} 批</div><pre></pre><div class="small">${valid?"格式有效":"格式无效"} · ${stop==="length"?"长度上限":"EOS"} · ${len} token</div>`;
+    article.querySelector("pre").textContent=text||"〔空输出〕";
+    el("answers").appendChild(article);
+ }
+}
+for(const id of ["task","point","group","filter"])el(id).addEventListener("change",current);
+el("number").onchange=()=>move((parseInt(el("number").value,10)||1)-1);
+el("prev").onclick=()=>move(ix-1);el("next").onclick=()=>move(ix+1);
+window.inspector={D,keys,current,move,get selected(){return selected;},get indices(){return indices;}};
+current();
+})();
+</script></body></html>
