@@ -314,6 +314,9 @@ def paper_text(text):
         return [compare.display_score(metrics[k], name, signed=k not in ("average", "immediate"))
                 for k in fields]
 
+    overview = [[label, *(values(column, arm, ("average",))[0] for column in compare.COLUMNS)]
+                for arm, label in main_labels().items()]
+    replace_table("overview", ["方法", *(title.rsplit(" ", 1)[0] for _, _, _, title in compare.COLUMNS)], overview)
     for column in compare.COLUMNS:
         key, name, _, _ = column
         score = "最终 OP" if name == "trace" else "最终 pass@1"

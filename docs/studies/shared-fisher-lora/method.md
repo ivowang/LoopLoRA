@@ -26,10 +26,10 @@ TRACE 与 CRG 均以原生最后一轮的交叉熵作为任务监督。中间读
 任务 $k$ 对历史锚点 $i$ 的有效权重位移为 $E_{i,k,\ell}=W_{k,\ell}-W_{i,\ell}=\sum_{i<j\le k}B_{j,\ell}A_{j,\ell}$。目标为
 
 $$
-\mathcal L_k=\mathcal L_{\rm sup}+
+\mathcal L_k=\mathrm{CE}_{D}+
 \frac{\lambda}{k-1}\sum_{i<k}\sum_\ell\lVert E_{i,k,\ell}C_{i,\ell}\rVert_F^2.
 $$
 
-首阶段历史项为零，后续阶段的历史系数 $\lambda=0.1$。标定结束后保存对应任务的因子和摘要。部署阶段把全部已学增量合入一个共享 Q/V 权重版本，vLLM 按底座的原生轮数生成。推理路径由普通低秩乘积及静态权重合并定义。
+首阶段只优化 $\mathrm{CE}_{D}$。上式用于 $k>1$，历史系数 $\lambda=0.1$。标定结束后保存对应任务的因子和摘要。部署阶段把全部已学增量合入一个共享 Q/V 权重版本，vLLM 按底座的原生轮数生成。推理路径由普通低秩乘积及静态权重合并定义。
 
-共享权重的单深度 Fisher 已依链式法则包含该读出下的跨轮相关性。多深度标定将各读出分别求得的二阶统计混合。Ouro 的消融固定 LoRA 与摘要预算，比较第四轮单读出、第二和第四轮双读出以及第二、三和第四轮三读出。 [Ouro 消融与复现](../../../experiments/trace-crg-shared-fisher-seed11/README.md) · [Inkling 配方与复现](../../../experiments/inkling-mini-trace-crg-seed11/README.md)
+共享权重的单深度 Fisher 已依链式法则包含该读出下的跨轮相关性。多深度标定将各读出分别求得的二阶统计混合。Ouro 的消融固定 LoRA 与摘要预算，比较第四轮单读出、第二和第四轮双读出以及第二、三和第四轮三读出。 [Ouro 消融与结果](../../../paper.md#表-2-多深度标定的作用) · [两套 TRACE 与 Inkling CRG 复现](../../../experiments/trace-native-ce-seed11/README.md) · [Ouro CRG 复现](../../../experiments/trace-crg-shared-fisher-seed11/README.md#复现)

@@ -47,6 +47,9 @@ def test_writing_index_regeneration_keeps_prose_and_requires_linked_tables():
 def test_manuscript_tables_match_audited_trajectories_and_preserve_prose():
     text = (mod.REPORT.parents[2] / "paper.md").read_text()
     assert mod.paper_text(text) == text
+    overview = "| Ours，秩 8 | 56.73 | 48.300 | 65.58 | 47.850 |"
+    assert overview in text
+    assert mod.paper_text(text.replace(overview, overview.replace("47.850", "00.000"))) == text
     assert "| Ours，秩 8 | 56.73 | 56.48 | +34.46 | +0.29 | +13.88 |" in text
     assert "| InfLoRA | 47.925 | 48.050 | +39.275 | -0.139 | +9.750 |" in text
     assert "| Ours，Fisher(2,3,4) | 56.73 | +0.29 | 48.300 | +0.056 |" in text
