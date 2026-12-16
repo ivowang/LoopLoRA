@@ -62,13 +62,16 @@ CUDA_VISIBLE_DEVICES="" python -m experiments.mixed-lora-seed11.audit ouro trace
 
 核验通过后，`logs/<model>-<bench>.csv` 记录每个优化步，`report/<model>-<bench>.json` 保存精确分数和检查点摘要，同名 Markdown 提供可读矩阵。逐条文本和模型权重保留在数据盘。[仓库内复核](report.py) 可独立从逐步日志、批次计划和精确分数重算各项预算及四张表。
 
+`logs/lengths/<model>-<bench>.json` 依照任务顺序和原训练集行序记录每条样本的序列长度和监督长度，不含文本。[任务权重核算](supervision.py) 先比对长度摘要，再用样本分组重建每个优化步的监督 token 数。每步将各任务在该步的监督 token 数除以总监督 token 数，再对所有步取平均。
+
 ~~~bash
 python -m experiments.mixed-lora-seed11.report
+python -m experiments.mixed-lora-seed11.supervision
 ~~~
 
 ## 相同优化步数下的对比
 
-[绘图程序](curves.py) 对各检查点的全体测试任务取等权平均。顺序 LoRA、秩 8 和秩 32 的 LoopLoRA 也纳入尚未训练的任务。起点使用各自的冻结参考。横坐标保留真实优化步数，包括 TRACE 上相距 50 步的两个检查点。对齐优化步数时，顺序方法和联合训练已经接触的任务集合和监督 token 组成可以不同。以下命令使用 Matplotlib 3.10.9 在 CPU 上从四组核验结果生成论文插图。
+[绘图程序](curves.py) 对各检查点的全体测试任务取等权平均。顺序 LoRA、秩 8 和秩 32 的 LoopLoRA 也纳入尚未训练的任务。起点使用各自的冻结参考。横坐标保留真实优化步数，包括 TRACE 上相距 50 步的两个检查点。对齐优化步数时，顺序方法和联合训练已经接触的任务集合和监督 token 组成可以不同。以下命令使用 Matplotlib 3.10.9 在 CPU 上从四组核验结果生成论文插图和最后一步的逐任务对比表。
 
 ~~~bash
 python -m experiments.mixed-lora-seed11.curves

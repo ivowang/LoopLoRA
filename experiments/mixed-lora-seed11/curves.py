@@ -1,4 +1,4 @@
-"""Paper figure with actual update budgets on the x axis and the entire test grid on the y axis."""
+"""Compare the full test grid by optimizer update and the final scores by task."""
 
 from itertools import accumulate
 from math import ceil, isclose
@@ -37,13 +37,65 @@ def comparison(model, bench, mixed):
         values = [anchor]
         for i in range(1, n + 1):
             row = run["matrix"][str(i)]
-            if row.keys() != frozen.keys() or any(row[t]["ids_sha256"] != frozen[t]["ids_sha256"] for t in row):
+            if row.keys() != frozen.keys() or any(row[t][k] != frozen[t][k]
+                                                   for t in row for k in ("ids_sha256", "count")):
                 raise ValueError("Every checkpoint must cover the same complete test split.")
             values.append(mean(x["score"] for x in row.values()))
         if not isclose(values[-1], run["metrics"]["average"], abs_tol=1e-12, rel_tol=0.):
             raise ValueError("Inconsistent last checkpoint.")
         curves[arm] = [100 * score for score in values]
-    return [0, *cuts], curves
+    final = {}
+    for task in source["order"]:
+        final[task] = {arm: run["matrix"][str(n)][task]["score"] for arm, run in runs.items()}
+        final[task]["count"] = frozen[task]["count"]
+    return [0, *cuts], curves, final
+
+
+def macro_scores(final):
+    macro = {key: mean(row[key] for row in final.values()) for key in STYLES}
+    macro["count"] = sum(row["count"] for row in final.values())
+    return macro
+
+
+def differences(row, bench):
+    return [percent(row["mixed"] - row[key], bench, True) for key in ("lora", "ours-rank8", "ours-rank32")]
+
+
+def delta_table(panels):
+    lines = ["| 底座与基准 | 混合 − 顺序 LoRA | 混合 − Ours 秩 8 | 混合 − Ours 秩 32 |",
+             "| --- | ---: | ---: | ---: |"]
+    for model in MODELS:
+        for bench in BENCHMARKS:
+            row = macro_scores(panels[model, bench][2])
+            lines.append(f"| {model.title()} {bench.upper()} | " + " | ".join(differences(row, bench)) + " |")
+    return "\n".join(lines)
+
+
+def task_table(final, bench):
+    lines = ["| 测试任务 | 条数 | 混合 | 顺序 | Ours 8 | Ours 32 | 混合 − 顺序 | 混合 − Ours 8 | 混合 − Ours 32 |",
+             "| --- | " + " | ".join(["---:"] * 8) + " |"]
+    for name, row in [*final.items(), ("宏平均", macro_scores(final))]:
+        scores = [percent(row[key], bench) for key in ("mixed", "lora", "ours-rank8", "ours-rank32")]
+        deltas = differences(row, bench)
+        lines.append("| " + " | ".join([name, f"{row['count']:,}", *scores, *deltas]) + " |")
+    return "\n".join(lines)
+
+
+def task_report(panels):
+    lines = ["# 最后一步的逐任务对照", "",
+             "混合和顺序分别指离线混合训练与逐任务训练的普通 LoRA。两者全程各使用一组秩 8 因子。"
+             "Ours 8 和 Ours 32 的秩按单任务计算。四种方法的主监督样本、累计优化步数和测试样本对齐。", "",
+             "各列采用百分制，最后三列为混合训练减对应方法的分差，单位为百分点。宏平均对所有任务等权，"
+             "分差在舍入前计算。点击标题查看各个混合训练检查点的完整矩阵。", "",
+             delta_table(panels), "",
+             "[训练配方](../README.md) · [按优化步数对齐的曲线](performance-by-step.svg) · "
+             "[持续学习矩阵](../../../docs/README.md#主结果与阶段矩阵)", ""]
+    for model in MODELS:
+        for bench in BENCHMARKS:
+            steps, _, final = panels[model, bench]
+            lines.extend([f"## [{model.title()} {bench.upper()}]({model}-{bench}.md) · 第 {steps[-1]:,} 步",
+                          "", task_table(final, bench), ""])
+    return "\n".join(lines)
 
 
 def label_positions(values, top):
@@ -76,7 +128,7 @@ def draw(panels, path, *, preview=None):
         top = min(100, 10 * ceil((peak + 4) / 10))
         for c, model in enumerate(MODELS):
             ax = grid[r, c]
-            steps, curves = panels[model, bench]
+            steps, curves, _ = panels[model, bench]
             if r == 0:
                 title = "Ouro-1.4B  ·  D = 4" if c == 0 else "Inkling 2 Mini Base  ·  D = 3"
                 ax.set_title(title, pad=12, weight="bold", fontsize=12)
@@ -111,10 +163,16 @@ def draw(panels, path, *, preview=None):
     plt.close(fig)
 
 
-if __name__ == "__main__":
+def collect():
     panels = {}
     for model in MODELS:
         for bench in BENCHMARKS:
             published(model, bench)
             panels[model, bench] = comparison(model, bench, read(REPORT / f"{model}-{bench}.json"))
+    return panels
+
+
+if __name__ == "__main__":
+    panels = collect()
     draw(panels, REPORT / "performance-by-step.svg")
+    (REPORT / "comparison.md").write_text(task_report(panels))

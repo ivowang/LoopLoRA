@@ -3,6 +3,7 @@
 import argparse
 from hashlib import sha256
 from importlib import import_module
+import json
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -15,6 +16,10 @@ from . import report, worker
 from .protocol import BENCHMARKS, HERE, MODELS, archive, digest, read
 
 ARCHIVE = import_module("experiments.trace-crg-seven-methods-seed11.report")
+
+
+def length_pairs(data):
+    return [[[len(x.ids), len(x.target_ids)] for x in task] for task in data]
 
 
 def replay_batches(data, cfg, batches, rows):
@@ -46,7 +51,7 @@ def replay_batches(data, cfg, batches, rows):
         raise ValueError("Unexpected unplanned updates.")
     return dict(microbatches=micro, max_microbatch_padded_tokens=peak_padded,
                 max_microbatch_target_tokens=peak_target,
-                lengths_sha256=digest([[(len(x.ids), len(x.target_ids)) for x in task] for task in data]))
+                lengths_sha256=digest(length_pairs(data)))
 
 
 def geometry(model):
@@ -175,6 +180,12 @@ def audit(model, bench, *, progress_only=False):
     write_if_unset(report.REPORT / f"{stem}.json", data)
     (report.REPORT / f"{stem}.md").write_text(report.render(model, bench, data))
     report.published(model, bench)
+    lengths = report.LOGS / "lengths" / f"{stem}.json"
+    lengths.parent.mkdir(exist_ok=True)
+    body = ",\n".join(json.dumps(task, separators=(",", ":")) for task in length_pairs(examples))
+    lengths.write_text("[\n" + body + "\n]\n")
+    if digest(read(lengths)) != replay["lengths_sha256"]:
+        raise ValueError("The archived token lengths differ from the training data.")
     write_if_unset(folder / "results.json", data)
     run.event("published", model=model, bench=bench, **metrics)
 

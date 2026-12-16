@@ -75,6 +75,38 @@ def test_crg_rejects_wrong_correct_count():
             report.summarize({"1": {"a": row["a"] | bad}}, samples, "crg")
 
 
+def test_task_weight_is_the_mean_of_per_step_fractions():
+    mix = import_module("experiments.mixed-lora-seed11.supervision")
+    lengths = [[[10, 9], [3, 1]], [[4, 1], [3, 1]]]
+    batches = [[[(0, 0), (1, 0)], [(0, 1), (1, 1)]]]
+    rows = [dict(target_tokens=k) for k in (10, 2)]
+    weights = mix.fractions(lengths, batches, rows)
+    assert weights == pytest.approx([.7, .3])
+    assert weights[0] != pytest.approx(10 / 12)
+    with pytest.raises(ValueError):
+        mix.fractions(lengths, batches, rows[::-1])
+    with pytest.raises(ValueError):
+        mix.fractions(lengths, batches, rows[:1])
+    lengths[0][0] = [9, 9]
+    with pytest.raises(ValueError):
+        mix.fractions(lengths, batches, rows)
+
+
+def test_archived_lengths_recover_the_training_loss_denominators():
+    mix = import_module("experiments.mixed-lora-seed11.supervision")
+    trace = mix.weights("ouro", "trace")
+    assert sum(t[0] for t in trace.values()) == 35_235
+    assert sum(t[2] for t in trace.values()) == 2_199_155
+    assert trace["FOMC"][:3] == (5_000, 315 / 2220, 10_000)
+    assert trace["ScienceQA"][0] == trace["FOMC"][0]
+    assert trace["ScienceQA"][3] == pytest.approx(.47579, abs=.00001)
+    assert trace["FOMC"][3] == pytest.approx(.00484, abs=.00001)
+    crg = mix.weights("ouro", "crg")
+    assert {t[:2] for t in crg.values()} == {(4_800, .1)}
+    assert sum(t[2] for t in crg.values()) == 865_647
+    assert crg["binary_matrix"][3] == pytest.approx(.25077, abs=.00001)
+
+
 def test_check_actual_microbatches_and_lora_weights():
     from types import SimpleNamespace
 
@@ -107,15 +139,43 @@ def test_comparison_uses_every_task_at_each_true_budget(model, bench, cuts):
     source, run = curves.archive(model, bench)
     row = {"matrix": run["matrix"], "meta": {"budget_cuts": cuts, "order": source["order"]},
            "metrics": {"average": run["metrics"]["average"]}}
-    steps, scores = curves.comparison(model, bench, row)
+    steps, scores, final = curves.comparison(model, bench, row)
     assert steps == [0, *cuts]
     assert set(scores) == {"lora", "mixed", "ours-rank8", "ours-rank32"}
     assert scores["mixed"] == scores["lora"]
     assert scores["lora"][-1] == pytest.approx(100 * run["metrics"]["average"])
     assert len({s[0] for s in scores.values()}) == 1
+    assert list(final) == source["order"]
+    for task, values in final.items():
+        point = run["matrix"][str(len(cuts))][task]
+        assert values["count"] == point["count"]
+        assert values["mixed"] == values["lora"] == point["score"]
+    for key in scores:
+        assert 100 * sum(v[key] for v in final.values()) / len(final) == pytest.approx(scores[key][-1])
+    task = source["order"][0]
+    row["matrix"]["1"][task]["count"] += 1
+    with pytest.raises(ValueError):
+        curves.comparison(model, bench, row)
+    row["matrix"]["1"][task]["count"] -= 1
     row["meta"]["budget_cuts"] = [0, *cuts[1:]]
     with pytest.raises(ValueError):
         curves.comparison(model, bench, row)
+
+
+def test_comparison_differences_use_full_precision_and_task_macro_average():
+    curves = import_module("experiments.mixed-lora-seed11.curves")
+    final = {
+        "a": {"count": 3, "mixed": .65006, "lora": .50004, "ours-rank8": .7, "ours-rank32": .6},
+        "b": {"count": 555, "mixed": .1, "lora": .2, "ours-rank8": .2, "ours-rank32": .4},
+    }
+    table = curves.task_table(final, "trace")
+    assert "| a | 3 | 65.01 | 50.00 | 70.00 | 60.00 | +15.00 | -4.99 | +5.01 |" in table
+    assert "| 宏平均 | 558 | 37.50 | 35.00 | 45.00 | 50.00 | +2.50 | -7.50 | -12.50 |" in table
+    panels = {(m, b): ([0, 1], None, final) for m in curves.MODELS for b in curves.BENCHMARKS}
+    differences = curves.delta_table(panels)
+    assert "| Inkling TRACE | +2.50 | -7.50 | -12.50 |" in differences
+    assert "| Ouro CRG | +2.501 | -7.497 | -12.497 |" in differences
+    assert differences in curves.task_report(panels)
 
 
 def test_manuscript_includes_only_audited_joint_endpoints():
