@@ -2,7 +2,7 @@
 
 仅在 C-STANCE、FOMC、NumGLUE-cm 和 NumGLUE-ds 上去掉预测与参考的首尾空白，再使用同一个整串匹配器。每个已核验方法的阶段 0 与全部训练阶段使用同一规则。主结果使用固定版本的严格计分。 [TRACE 解码](https://github.com/BeyonderXX/TRACE/blob/462e39f616134f4f819efeb3baea8638c03c7db4/inference/infer_single.py#L182-L195) · [整串匹配](https://github.com/BeyonderXX/TRACE/blob/462e39f616134f4f819efeb3baea8638c03c7db4/metrics.py#L74-L86)
 
-已核验并复算 18 / 19 条轨迹。OP 为百分制分数，BWT 以百分点计。 [各阶段计数与来源](trace-whitespace.json)
+已核验并复算 19 / 19 条轨迹。OP 为百分制分数，BWT 以百分点计。 [各阶段计数与来源](trace-whitespace.json)
 
 | 底座 | 方法 | 严格 OP | 去空白 OP | 严格 BWT | 去空白 BWT |
 | --- | --- | --- | --- | --- | --- |
@@ -22,6 +22,7 @@
 | Inkling 2 Mini Base | SD-LoRA | 20.67 | 26.74 | -49.08 | -42.14 |
 | Inkling 2 Mini Base | InfLoRA | 64.24 | 64.24 | +0.28 | +0.28 |
 | Inkling 2 Mini Base | HiDe-Prompt | 52.63 | 52.63 | -5.65 | -5.65 |
+| Inkling 2 Mini Base | CODA-Prompt | 29.19 | 29.47 | -37.96 | -37.66 |
 | Inkling 2 Mini Base | Ours（秩 8） | 65.58 | 65.58 | +0.16 | +0.16 |
 | Inkling 2 Mini Base | Ours（秩 32） | 66.50 | 66.50 | +0.19 | +0.19 |
 
@@ -47,6 +48,7 @@
 | Inkling 2 Mini Base | SD-LoRA | 63.61 | 63.61 | +47.62 | +41.12 | +6.34 | +13.36 |
 | Inkling 2 Mini Base | InfLoRA | 64.00 | 64.00 | +47.22 | +39.04 | +7.23 | +16.19 |
 | Inkling 2 Mini Base | HiDe-Prompt | 57.57 | 57.57 | +30.15 | +29.81 | +19.39 | +19.39 |
+| Inkling 2 Mini Base | CODA-Prompt | 62.40 | 62.43 | +45.61 | +38.03 | +7.25 | +15.54 |
 | Inkling 2 Mini Base | Ours（秩 8） | 65.44 | 65.44 | +48.93 | +41.29 | +6.93 | +15.26 |
 | Inkling 2 Mini Base | Ours（秩 32） | 66.34 | 66.34 | +49.13 | +41.15 | +7.71 | +16.45 |
 
@@ -76,6 +78,7 @@
 | Inkling 2 Mini Base | SD-LoRA | 5.85 | 99.95 | 100.00 | 100.00 | 39.10 | 31.60 | 90.25 | 95.20 | 100.00 |
 | Inkling 2 Mini Base | InfLoRA | 5.85 | 99.95 | 99.95 | 99.95 | 99.95 | 99.95 | 99.95 | 99.95 | 99.95 |
 | Inkling 2 Mini Base | HiDe-Prompt | 5.85 | 100.00 | 100.00 | 100.00 | 100.00 | 100.00 | 100.00 | 100.00 | 100.00 |
+| Inkling 2 Mini Base | CODA-Prompt | 5.85 | 100.00 | 100.00 | 99.90 | 8.35 | 36.90 | 56.45 | 40.55 | 52.90 |
 | Inkling 2 Mini Base | Ours（秩 8） | 5.85 | 100.00 | 100.00 | 100.00 | 100.00 | 100.00 | 100.00 | 100.00 | 100.00 |
 | Inkling 2 Mini Base | Ours（秩 32） | 5.85 | 100.00 | 100.00 | 100.00 | 100.00 | 99.95 | 99.95 | 99.95 | 99.95 |
 
@@ -99,5 +102,6 @@
 | Inkling 2 Mini Base | SD-LoRA | 0.00 | 88.10 | 99.80 | 100.00 | 67.34 | 98.39 | 99.40 | 98.59 | 77.62 |
 | Inkling 2 Mini Base | InfLoRA | 0.00 | 99.80 | 100.00 | 100.00 | 100.00 | 100.00 | 100.00 | 100.00 | 100.00 |
 | Inkling 2 Mini Base | HiDe-Prompt | 0.00 | 98.59 | 100.00 | 100.00 | 100.00 | 100.00 | 100.00 | 100.00 | 100.00 |
+| Inkling 2 Mini Base | CODA-Prompt | 0.00 | 93.75 | 100.00 | 92.54 | 0.60 | 3.02 | 22.38 | 45.16 | 5.04 |
 | Inkling 2 Mini Base | Ours（秩 8） | 0.00 | 99.80 | 100.00 | 100.00 | 100.00 | 100.00 | 100.00 | 100.00 | 100.00 |
 | Inkling 2 Mini Base | Ours（秩 32） | 0.00 | 100.00 | 100.00 | 100.00 | 100.00 | 100.00 | 100.00 | 100.00 | 100.00 |

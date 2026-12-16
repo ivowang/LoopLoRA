@@ -21,7 +21,7 @@ TRACE 报告 8 项任务的平均分 OP，CRG 报告 10 项任务的平均 pass@
 | SD-LoRA | 20.82 | 23.550 | 20.67 | 27.250 |
 | InfLoRA | 56.03 | 43.600 | 64.24 | 47.925 |
 | HiDe-Prompt | 49.99 | 25.950 | 52.63 | 33.800 |
-| CODA-Prompt | 29.73 | 10.175 | — | — |
+| CODA-Prompt | 29.73 | 10.175 | 29.19 | — |
 | Ours，秩 8 | 56.73 | 48.300 | 65.58 | 47.850 |
 | Ours，秩 32 | 57.91 | 50.000 | 66.50 | 48.575 |
 
@@ -72,7 +72,23 @@ G_{i,\ell}^{(d)}
   \right|_{W_{i,\ell,t}=W_{i,\ell}}.
 $$
 
-每轮使用同一个零值探针 $HM$，$H$ 为包含 $p$ 列随机符号的输出侧矩阵。对 $M$ 求导得到 $H^\top G_{i,\ell}^{(d)}$。同一次观察的选择位置各自独立抽样并对数概率求和。以相同的目标位置和观测数混合各读出，将其探针梯度行流式压缩为秩至多 $q$ 的摘要 $C_{i,\ell}$。用全部观测的目标位置数和 $p$ 归一化，使 $C_{i,\ell}C_{i,\ell}^\top$ 近似读出混合后的输入侧二阶矩 $\mathbb E_d\mathbb E[(G_{i,\ell}^{(d)})^\top G_{i,\ell}^{(d)}]$。各轮梯度在形成二阶统计之前相加，因此单个最终读出的 Fisher 也已包含跨轮二阶项。多读出的额外作用是将中间深度的预测分布纳入同一个敏感度度量。 [推导与实现](docs/studies/shared-fisher-lora/method.md)
+同一读出内，各轮的梯度先相加，所以单个末轮读出的二阶矩已包含跨轮项。多个读出之间则分别计算二阶矩，再等权混合。对固定的任务和投影，省略下标 $i,\ell$，用 $\mathcal D$ 表示标定读出的集合。输入侧 Fisher 的目标矩阵为
+
+$$
+F_{\mathrm{in}}=\frac{1}{|\mathcal D|}\sum_{d\in\mathcal D}
+\mathbb E_{x}\,\mathbb E_{\tilde y\sim p^{(d)}(\cdot\mid x)}
+\left[(G^{(d)})^\top G^{(d)}\right].
+$$
+
+这里 $x$ 取自标定集的有效答案位置。每个批次在各读出上使用相同的位置与相等的观测次数。一次观测 $o$ 选定读出 $d_o$，在该批次的 $N_o$ 个位置独立抽样。设投影有 $m$ 个输出维和 $n$ 个输入维。在所有循环轮次的同一投影上加入探针 $H_o M_o$，其中 $H_o\in\{-1,+1\}^{m\times p}$ 的元素独立等概率取值，$M_o\in\mathbb R^{p\times n}$ 初始化为零。对抽样 token 的对数概率之和关于 $M_o$ 求导，得到
+
+$$
+R_o=H_o^\top\sum_{z=1}^{N_o}G^{(d_o)}(z),\qquad
+C_{i,\ell}C_{i,\ell}^\top\ \approx\
+\frac{\sum_o R_o^\top R_o}{p\sum_o N_o}.
+$$
+
+式中 $G^{(d_o)}(z)$ 是位置 $z$ 的共享权重梯度。实现按批次拼接 $R_o$ 的行，累积到至少 $2q$ 行时压缩为前 $q$ 个主方向，保留对应的奇异值尺度。最后一次压缩与归一化得到至多 $q$ 列的摘要 $C_{i,\ell}$。 [推导](docs/studies/shared-fisher-lora/method.md) · [探针与标定](looplora/shared_fisher.py) · [行压缩](looplora/fisher.py)
 
 ### 3.3 历史正则与合并
 
@@ -242,7 +258,7 @@ Inkling 2 Mini Base 在第 6 至 17 层之间执行原生三轮循环，层号�
 | SD-LoRA | 20.67 | 63.61 | +47.62 | -49.08 | +6.34 |
 | InfLoRA | 64.24 | 64.00 | +47.22 | +0.28 | +7.23 |
 | HiDe-Prompt | 52.63 | 57.57 | +30.15 | -5.65 | +19.39 |
-| CODA-Prompt | — | — | — | — | — |
+| CODA-Prompt | 29.19 | 62.40 | +45.61 | -37.96 | +7.25 |
 | Ours，秩 8 | 65.58 | 65.44 | +48.93 | +0.16 | +6.93 |
 | Ours，秩 32 | 66.50 | 66.34 | +49.13 | +0.19 | +7.71 |
 
@@ -255,6 +271,8 @@ O-LoRA 与秩 8 LoopLoRA 都为每项任务增加可训练的输入和输出因�
 SD-LoRA 学完 20Minuten 后，ScienceQA 的得分从 88.45 变为 0，NumGLUE-cm 从 69.14 变为 8.64，NumGLUE-ds 从 66.46 变为 0.31。去掉四项整串匹配任务预测与参考的首尾空白后，最终 OP 从 20.67 变为 26.74，BWT 从 −49.08 变为 −42.14 个百分点。 [SD-LoRA 完整矩阵](experiments/trace-native-ce-seed11/report/inkling-trace/sd-lora.md) · [两种计分的复算](experiments/trace-native-ce-seed11/report/trace-whitespace.md)
 
 HiDe-Prompt 在末阶段为 7,794 个样本中的 7,751 个选中对应任务的提示，按样本计算的准确率为 99.45%，按任务等权为 98.38%。43 次任务选择错误中有 37 次来自 NumGLUE-ds。ScienceQA 的 2,000 个样本在末阶段均选中对应提示，该任务的即时分数和最终分数分别为 81.70 和 54.95。 [HiDe-Prompt 完整矩阵与路由统计](experiments/trace-native-ce-seed11/report/inkling-trace/hide-prompt.md)
+
+CODA-Prompt 学完第 4 项任务 Py150 后，C-STANCE 上仅输出单个合法选项的比例从 99.90% 变为 8.35%，FOMC 从 92.54% 变为 0.60%。最后阶段这两个比例分别为 52.90% 和 5.04%。去掉四项整串匹配任务预测与参考的首尾空白后，最终 OP 从 29.19 变为 29.47。 [CODA-Prompt 完整矩阵](experiments/trace-native-ce-seed11/report/inkling-trace/coda-prompt.md) · [逐阶段的合法选项输出率](experiments/trace-native-ce-seed11/report/trace-whitespace.md)
 
 相比同秩 InfLoRA，秩 8 LoopLoRA 在八个任务中有七个最终分数更高，Py150 低 0.10 个百分点。最终 OP 高 1.34 个百分点，其中即时分数贡献 +1.45 个百分点，旧任务的后续变化贡献 −0.11 个百分点。NumGLUE-cm、C-STANCE 和 NumGLUE-ds 的即时分差分别为 +4.94、+2.95 和 +2.46 个百分点。两种方法的最终 OP 与 BWT 均不受去除首尾空白影响。 [InfLoRA 完整矩阵](experiments/trace-native-ce-seed11/report/inkling-trace/inflora.md) · [逐阶段变化](experiments/trace-native-ce-seed11/report/stage-transfer.md#trace)
 

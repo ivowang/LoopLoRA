@@ -179,6 +179,7 @@ Fisher 对照还提供冻结前置层复用选项。同一批输入上的多组�
 | Inkling TRACE | [SD-LoRA](inkling-trace/sd-lora.md) | [2–5 · GPU 2 · 46.76](efficiency/inkling-trace-sd-lora-grouped-2-5.json) / [6–8 · GPU 2 · 35.31](efficiency/inkling-trace-sd-lora-grouped-6-8.json) | 82.07 | 1 |
 | Inkling TRACE | [InfLoRA](inkling-trace/inflora.md) | [2–5 · GPU 1 · 44.48](efficiency/inkling-trace-inflora-grouped-2-5.json) / [6–8 · GPU 1 · 31.10](efficiency/inkling-trace-inflora-grouped-6-8.json) | 75.58 | 1 |
 | Inkling TRACE | [HiDe-Prompt](inkling-trace/hide-prompt.md) | [1–4 · GPU 1 · 49.19](efficiency/inkling-trace-hide-prompt-grouped-1-4.json) | 49.19 | 5、6、7、8 |
+| Inkling TRACE | [CODA-Prompt](inkling-trace/coda-prompt.md) | [1–4 · GPU 2 · 52.38](efficiency/inkling-trace-coda-prompt-grouped-1-4.json) / [7–8 · GPU 3 · 29.22](efficiency/inkling-trace-coda-prompt-grouped-7-8.json) | 81.60 | 5、6 |
 | Inkling TRACE | [Ours，秩 8](inkling-trace/ours-rank8.md) | [4–6 · GPU 1 · 31.75](efficiency/inkling-trace-ours-rank8-grouped-4-6.json) / [7–8 · GPU 1 · 21.18](efficiency/inkling-trace-ours-rank8-grouped-7-8.json) | 52.93 | 1、2、3 |
 | Inkling TRACE | [Ours，秩 32](inkling-trace/ours-rank32.md) | [1–4 · GPU 1 · 45.43](efficiency/inkling-trace-ours-rank32-grouped-1-4.json) / [5–8 · GPU 1 · 42.78](efficiency/inkling-trace-ours-rank32-grouped-5-8.json) | 88.21 | — |
 | Inkling CRG | [LoRA](inkling-crg/lora.md) | [4–7 · GPU 3 · 21.00](efficiency/inkling-crg-lora-grouped-4-7.json) / [8–10 · GPU 3 · 16.21](efficiency/inkling-crg-lora-grouped-8-10.json) | 37.21 | 1、2、3 |
