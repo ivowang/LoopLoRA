@@ -18,7 +18,7 @@ TRACE 报告 8 项任务的平均分 OP，CRG 报告 10 项任务的平均 pass@
 | --- | ---: | ---: | ---: | ---: |
 | LoRA | 42.09 | 26.775 | 22.89 | 30.625 |
 | O-LoRA | 52.23 | 24.300 | 60.42 | 35.850 |
-| SD-LoRA | 20.82 | 23.550 | — | — |
+| SD-LoRA | 20.82 | 23.550 | 20.67 | — |
 | InfLoRA | 56.03 | 43.600 | 64.24 | 47.925 |
 | HiDe-Prompt | 49.99 | 25.950 | — | — |
 | CODA-Prompt | 29.73 | 10.175 | — | — |
@@ -239,7 +239,7 @@ Inkling 2 Mini Base 在第 6 至 17 层之间执行原生三轮循环，层号�
 | --- | ---: | ---: | ---: | ---: | ---: |
 | LoRA | 22.89 | 65.32 | +39.19 | -48.50 | +17.92 |
 | O-LoRA | 60.42 | 64.86 | +43.37 | -5.08 | +12.61 |
-| SD-LoRA | — | — | — | — | — |
+| SD-LoRA | 20.67 | 63.61 | +47.62 | -49.08 | +6.34 |
 | InfLoRA | 64.24 | 64.00 | +47.22 | +0.28 | +7.23 |
 | HiDe-Prompt | — | — | — | — | — |
 | CODA-Prompt | — | — | — | — | — |
@@ -251,6 +251,8 @@ Inkling 2 Mini Base 在第 6 至 17 层之间执行原生三轮循环，层号�
 秩 8 LoopLoRA 的最终 OP 在两种计分下均为 65.58，BWT 均为 +0.16 个百分点。去除首尾空白后，它比顺序 LoRA 的即时分数高 0.12 个百分点，最终分数高 11.68 个百分点。其中 11.56 个百分点来自旧任务在后续训练中的分数变化。 [秩 8 完整矩阵](experiments/trace-native-ce-seed11/report/inkling-trace/ours-rank8.md) · [计分敏感性分析](experiments/trace-native-ce-seed11/report/trace-whitespace.md)
 
 O-LoRA 与秩 8 LoopLoRA 都为每项任务增加可训练的输入和输出因子，各更新 835,584 个参数。LoopLoRA 的最终分数高 5.16 个百分点，即时分差贡献 0.58，后续训练中的变化贡献 4.58。O-LoRA 在 Py150 和 MeetingBank 上从即时到最终分别下降 12.85 和 11.21 个百分点，LoopLoRA 分别上升 0.27 和 0.03 个百分点。 [O-LoRA 完整矩阵](experiments/trace-native-ce-seed11/report/inkling-trace/o-lora.md)
+
+SD-LoRA 学完 20Minuten 后，ScienceQA 的得分从 88.45 变为 0，NumGLUE-cm 从 69.14 变为 8.64，NumGLUE-ds 从 66.46 变为 0.31。去掉四项整串匹配任务预测与参考的首尾空白后，最终 OP 从 20.67 变为 26.74，BWT 从 −49.08 变为 −42.14 个百分点。 [SD-LoRA 完整矩阵](experiments/trace-native-ce-seed11/report/inkling-trace/sd-lora.md) · [两种计分的复算](experiments/trace-native-ce-seed11/report/trace-whitespace.md)
 
 相比同秩 InfLoRA，秩 8 LoopLoRA 在八个任务中有七个最终分数更高，Py150 低 0.10 个百分点。最终 OP 高 1.34 个百分点，其中即时分数贡献 +1.45 个百分点，旧任务的后续变化贡献 −0.11 个百分点。NumGLUE-cm、C-STANCE 和 NumGLUE-ds 的即时分差分别为 +4.94、+2.95 和 +2.46 个百分点。两种方法的最终 OP 与 BWT 均不受去除首尾空白影响。 [InfLoRA 完整矩阵](experiments/trace-native-ce-seed11/report/inkling-trace/inflora.md) · [逐阶段变化](experiments/trace-native-ce-seed11/report/stage-transfer.md#trace)
 
@@ -304,7 +306,7 @@ InfLoRA 固定输入因子，LoopLoRA 同时学习输入、输出因子。单任
 
 ## 5. 实验范围与重复计量
 
-每套任务流使用一个顺序和一个训练种子。输入侧 Fisher 将权重敏感度压缩为逐投影的低秩近似。消融对齐标定样本、观测次数和摘要秩，前后向的总循环次数随标定深度而变。项目早期对 TRACE 的结构与超参探索接触过官方测试集。不同底座上的结果各自对应其原生轮数、tokenizer 和评测精度。
+每套任务流使用一个顺序和一个训练种子。输入侧 Fisher 将权重敏感度压缩为逐投影的低秩近似。Ouro 上三组启用 Fisher 的秩 8 配置对齐标定样本、观测次数和摘要秩，前后向的总循环次数随标定深度而变。无 Fisher 配置跳过标定。项目早期对 TRACE 的结构与超参探索接触过官方测试集。不同底座上的结果各自对应其原生轮数、tokenizer 和评测精度。
 
 在 Ouro 的每个基准内，四组秩 8 配置的首阶段 LoRA 因子逐张量一致。在同一 CPU 环境下按评测代码重建的 48 个 Q/V 投影也具有相同摘要。以下列出首阶段检查点在全部任务上的平均分，以及独立 vLLM 贪心评测中与 Fisher(2,3,4) 的输出文本不同的样本数。 [逐任务计数和权重摘要](experiments/trace-native-ce-seed11/report/first-stage.json) · [核验程序](experiments/trace-native-ce-seed11/first_stage.py)
 
