@@ -49,3 +49,19 @@ done
 ~~~bash
 /root/.cache/looplora/swanlab-venv/bin/python -m experiments.mixed-lora-seed11.tracking inkling trace
 ~~~
+
+## 计分和复核
+
+用各底座的原环境在 CPU 上运行以下命令，参数为底座和基准。加上 `--progress-only` 可在训练期间检查最近一次提交的更新和检查点，不发布分数。
+
+~~~bash
+CUDA_VISIBLE_DEVICES="" python -m experiments.mixed-lora-seed11.audit ouro trace
+~~~
+
+[核验程序](audit.py) 从原始数据重新编码训练样本，逐步重建批内样本数、任务数、监督长度和填充长度。逐个检查 Q/V 因子的形状、数值和摘要，并验证检查点与 vLLM 日志的对应关系。按测试样本 ID 核对预测顺序，再用主实验的评分器从生成文本复算每项得分。Ouro CRG 的顺序 LoRA 来自较早的代码版本，归档中保留了源码摘要差异。核对范围包括权重、分词器、引擎设置、依赖、样本和计分规则。
+
+核验通过后，`logs/<model>-<bench>.csv` 记录每个优化步，`report/<model>-<bench>.json` 保存精确分数和检查点摘要，同名 Markdown 提供可读矩阵。逐条文本和模型权重保留在数据盘。[仓库内复核](report.py) 可独立从逐步日志、批次计划和精确分数重算各项预算及四张表。
+
+~~~bash
+python -m experiments.mixed-lora-seed11.report
+~~~

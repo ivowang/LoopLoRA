@@ -24,3 +24,73 @@ def test_mixed_swanlab_uses_budget_axis_and_omits_transfer(tmp_path):
     final, = [p for p in points if p.stream == "final"]
     assert final.values["final/trace_macro"] == pytest.approx(60.)
     assert not any("bwt" in k or "immediate" in k for k in final.values)
+
+
+def test_offline_final_is_unweighted_and_last_only():
+    report = import_module("experiments.mixed-lora-seed11.report")
+    identities = {"a": {"ids_sha256": "a", "count": 1}, "b": {"ids_sha256": "b", "count": 9}}
+
+    def row(a, b):
+        return {t: dict(identities[t], score=score, predictions_sha256=t*64)
+                for t, score in (("a", a), ("b", b))}
+
+    matrix = {"1": row(.8, .8), "2": row(.1, .6)}
+    metrics = report.summarize(matrix, identities, "trace")
+    assert metrics == {"average": .35, "scores": {"1": .8, "2": .35}, "generations": 20}
+    with pytest.raises(ValueError):
+        report.summarize({"1": row(.8, .8)}, identities, "trace")
+    for bad in ({"ids_sha256": "z"}, {"score": float("nan")}, {"count": 2}, {"predictions_sha256": ""}):
+        matrix["2"] = row(.1, .6)
+        matrix["2"]["a"].update(bad)
+        with pytest.raises(ValueError):
+            report.summarize(matrix, identities, "trace")
+
+
+def test_training_audit_checks_sequence_coverage_and_target_lengths():
+    report = import_module("experiments.mixed-lora-seed11.report")
+    groups = [[[(0, 0), (1, 0)], [(0, 1), (1, 1)]]]
+    history = [{"task": t, "tokens": 6, "train_examples": 2, "example_exposures": 2,
+                "updates": 1} for t in ["a", "b"]]
+    rows = [dict(update=i, epoch=1, examples=2, tasks=2, target_tokens=6, padded_tokens=16,
+                 peak_bytes=1000, seconds=i/2, batch_loss=.25, grad_norm=.1) for i in (1, 2)]
+    out = report.audit_budget(history, groups, rows)
+    assert out["updates"] == 2 and out["tokens"] == 12 and out["examples"] == 4
+    assert out["task_coverage"] == {"2": 2}
+    assert report.decode_csv(report.encode_csv(rows)) == rows
+    for bad in ({"update": 2}, {"tasks": 1}, {"target_tokens": 1}, {"seconds": -1},
+                {"grad_norm": float("inf")}, {"examples": 3}, {"epoch": 2}):
+        with pytest.raises(ValueError):
+            report.audit_budget(history, groups, [rows[0] | bad, rows[1]])
+    with pytest.raises(ValueError):
+        report.audit_budget(history, [[groups[0][0]] * 2], rows)
+
+
+def test_crg_rejects_wrong_correct_count():
+    report = import_module("experiments.mixed-lora-seed11.report")
+    samples = {"a": dict(count=400, ids_sha256="a")}
+    row = {"a": dict(samples["a"], predictions_sha256="a"*64, score=.25, correct=100, format_valid=150)}
+    assert report.summarize({"1": row}, samples, "crg")["average"] == .25
+    for bad in ({"score": .26}, {"correct": 101}, {"format_valid": 45}):
+        with pytest.raises(ValueError):
+            report.summarize({"1": {"a": row["a"] | bad}}, samples, "crg")
+
+
+def test_check_actual_microbatches_and_lora_weights():
+    from types import SimpleNamespace
+
+    import torch
+    from looplora.training import Encoded
+
+    audit = import_module("experiments.mixed-lora-seed11.audit")
+    examples = [[Encoded([1] * i, [1] * j)] for i, j in [(7, 2), (2, 1), (3, 1)]]
+    config = SimpleNamespace(micro_batch=2, microbatch_tokens=8)
+    groups = [[[(0, 0), (1, 0), (2, 0)]]]
+    row = dict(examples=3, tasks=3, epoch=1, update=1, target_tokens=4, padded_tokens=13)
+    assert audit.replay_batches(examples, config, groups, [row])["microbatches"] == 2
+    with pytest.raises(ValueError):
+        audit.replay_batches(examples, config, groups, [row | {"padded_tokens": 14}])
+    bank = {"core.0.q_proj": {"all": {"branches": [{"a": torch.ones(8, 2), "b": torch.ones(3, 8)}]}}}
+    assert len(audit.factors(bank, {"core.0.q_proj": (2, 3)})) == 64
+    bank["core.0.q_proj"]["all"]["branches"][0]["b"][0, 0] = float("nan")
+    with pytest.raises(ValueError):
+        audit.factors(bank, {"core.0.q_proj": (2, 3)})
