@@ -43,6 +43,63 @@ def test_comparison_writes_audited_resource_tables(tmp_path, monkeypatch):
     assert "| Ours（秩 8） | 150.00 |" in markdown
 
 
+def test_ouro_counts_reference_once_and_decomposes_matched_fisher_differences(tmp_path, monkeypatch):
+    key = "ouro_crg"
+    monkeypatch.setattr(comparison, "COLUMNS", ((key, "crg", 4, "Ouro CRG pass@1"),))
+    comparison.consolidate({key: archive}, tmp_path)
+    data = json.loads((tmp_path / "comparison.json").read_bytes())
+    assert data["coverage"] == {"matrices": 8, "stages": 80, "cells": 800, "predictions": 320000}
+    assert data["ablation_coverage"] == {"matrices": 3, "stages": 30, "cells": 300, "predictions": 120000}
+    deltas = data["ablation_differences"][key]
+    assert set(deltas) == {"without-fisher", "final-fisher", "fisher24"}
+    for arm, difference in zip(("without-fisher", "final-fisher", "fisher24"), (.19125, .03575, -.0065)):
+        row = deltas[arm]
+        assert row["average"] == pytest.approx(difference)
+        assert row["immediate"] + row["retention"] == pytest.approx(difference)
+    assert "| Ouro CRG | Fisher 2/4 | -0.650 |" in (tmp_path / "comparison.md").read_text()
+
+
+@pytest.mark.parametrize("field", ["coverage", "metrics", "ablation_differences", "run_sha256", "markdown", "reports"])
+def test_portable_comparison_recovers_every_number_without_the_original_report(tmp_path, monkeypatch, field):
+    key = "ouro_crg"
+    monkeypatch.setattr(comparison, "COLUMNS", ((key, "crg", 4, "Ouro CRG pass@1"),))
+    original = tmp_path / "original-summary.json"
+    original.write_bytes(archive.read_bytes())
+    comparison.consolidate({key: original}, tmp_path)
+    original.unlink()
+    comparison.check_published(tmp_path)
+    if field == "markdown":
+        (tmp_path / "comparison.md").write_text("Obsolete table")
+    else:
+        path = tmp_path / "comparison.json"
+        data = json.loads(path.read_bytes())
+        if field == "reports":
+            data[field][key]["benchmark"] = "trace"
+        else:
+            data[field] = {}
+        path.write_text(json.dumps(data))
+    with pytest.raises(ValueError, match="comparison"):
+        comparison.check_published(tmp_path)
+
+
+@pytest.mark.parametrize("error", ["missing", "extra", "inconsistent", "changed_score"])
+def test_benchmark_audits_each_control_even_when_the_main_table_is_intact(tmp_path, error):
+    report = json.loads(archive.read_bytes())
+    arms = report["benchmarks"]["crg"]["ablations"]
+    if error == "missing":
+        del arms["fisher24"]
+    elif error == "extra":
+        arms["unknown"] = arms["without-fisher"]
+    elif error == "inconsistent":
+        arms["ours-rank8"] = arms["fisher24"]
+    else:
+        arms["final-fisher"]["metrics"]["average"] += .01
+    path = tmp_path / "summary.json"
+    path.write_text(json.dumps(report))
+    with pytest.raises(ValueError):
+        comparison.audited_benchmark(path, "crg", 4)
+
+
 @pytest.mark.parametrize("field,invalid", [
     ("adapter_state_tensor_bytes", 0), ("trainable_parameters", -1),
     ("trainable_parameters", True), ("tokens", 1.5), ("updates", None),

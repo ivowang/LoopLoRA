@@ -101,6 +101,10 @@ CUDA_VISIBLE_DEVICES="" "$inkling_python" -m experiments.trace-native-ce-seed11.
 
 [写作索引](../../docs/README.md#主结果与阶段矩阵)中的每个分数都链接到完整的训练阶段 × 测试任务矩阵。可用 `python -m pytest -q tests/test_native_ce_comparison.py` 在 CPU 上复核仓库里已发布的独立轨迹，以及汇总程序对错误配方、样本或分数的拒绝行为。
 
-四套比较完成后，`python -m experiments.trace-native-ce-seed11.comparison` 核对方法配置、训练和测试划分摘要、各阶段监督预算及冻结参考，再从每张矩阵复算最终分数、即时分数、净习得、BWT 和 FWT。两种底座的目标 token 数各自在同底座内对齐。CRG 保留三位小数，单题差距为 0.025 个百分点。精确指标及每份报告的摘要写入 `report/comparison.json`，逐任务矩阵保存在各实验报告中。 同一入口还在 `report/comparison.md` 按配置汇总任务监督阶段的可训练参数峰值和末阶段状态大小。后者取训练日志中末阶段 `adapter_state_tensor_bytes`，已包含历史状态和适用的 Fisher 张量。该值排除冻结底座和文件元数据。配套 JSON 保留精确字节数、更新步数和监督 token 总数。
+四套比较完成后，在实验机器上运行 `python -m experiments.trace-native-ce-seed11.comparison`。程序检查方法配置、训练和测试划分摘要、各阶段监督预算及冻结参考，再从每张矩阵复算最终分数、即时分数、净习得、BWT 和 FWT。两种底座的目标 token 数各自在同底座内对齐。CRG 保留三位小数，单题差距为 0.025 个百分点。
+
+汇总表 `report/comparison.md` 还列出各个秩 8 消融相对主方法的差距，方向统一为主方法减对照。最终差距拆成即时差距和旧任务后续变化。资源表按配置汇总可训练参数峰值和末阶段状态大小。后者取训练日志中末阶段的 `adapter_state_tensor_bytes`，包含历史状态和适用的 Fisher 张量，排除冻结底座和文件元数据。配套 `report/comparison.json` 保留精确指标、字节数、更新步数、监督 token 总数和每条轨迹的摘要。覆盖率分为 32 张主结果和 6 张额外消融，排除共享的阶段 0，每个基准的秩 8 主方法只计入一次。
+
+发布完整汇总表后，在另一台机器上也可以用已安装项目依赖的 CPU 环境运行 `python -m experiments.trace-native-ce-seed11.comparison --check-published`。它只读仓库中的轨迹和归档，核对逐阶段记录、每条轨迹的 SHA-256、精确指标、资源统计及 Markdown 表。该命令不读取原机器的绝对路径。要再次按每条生成文本计分，仍需原始预测文件和上文的 `trajectory` 入口。
 
 TRACE 主表采用发布的严格匹配规则。使用 `python -m experiments.trace-native-ce-seed11.trace_whitespace --require-complete` 在 CPU 上复算去首尾空白的敏感性分析。脚本逐阶段核对八项任务的样本 ID，并重新验证四个整串匹配任务的逐条生成文件摘要及严格分数。复算结果写入 `report/trace-whitespace.md` 和 `report/trace-whitespace.json`。 [当前敏感性结果](report/trace-whitespace.md)

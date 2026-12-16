@@ -193,12 +193,15 @@ def audited_benchmark(path, name, depth):
     document = _read_json(path)
     benchmark = document["benchmarks"][name]
     reference = INKLING.BASE.archive()[name]
+    controls = set(OURO.FISHER_REPORT.ABLATIONS) if depth == OURO.DEPTH else set()
     if (benchmark["order"] != reference["order"] or benchmark["samples"] != reference["samples"]
-            or set(benchmark["methods"]) != set(METHODS)):
+            or set(benchmark["methods"]) != set(METHODS)
+            or set(benchmark.get("ablations", {})) != controls):
         raise ValueError(f"Incomplete or mismatched comparison in {path}.")
     identities = {task: (sample["count"], sample["ids_sha256"]) for task, sample in benchmark["samples"].items()}
     frozen = benchmark["frozen_reference"]
-    for method, run in benchmark["methods"].items():
+    runs = all_runs(benchmark)
+    for method, run in runs.items():
         audit_trajectory(name, depth, method, run, frozen["scores"], f"{path} {method}")
     manifest = reference["frozen_reference"]["evaluation"]["manifest_sha256"]
     lora = Config(**benchmark["methods"]["lora"]["config"])
@@ -215,7 +218,7 @@ def audited_benchmark(path, name, depth):
                 or frozen["evaluator"]["source_sha256"] != document["source_sha256"]
                 or frozen["evaluator"]["backend"] != "vllm"):
             raise ValueError(f"Frozen reference or evaluator mismatch in {path}.")
-    ARCHIVE_REPORT.assert_matched_budgets(benchmark["methods"])
+    ARCHIVE_REPORT.assert_matched_budgets(runs)
     return benchmark, identities
 
 
@@ -237,6 +240,27 @@ def training_resources(run):
     }
 
 
+def coverage(runs):
+    """Count scored checkpoints only, excluding the shared frozen reference."""
+    matrices = [run["matrix"] for run in runs]
+    rows = [row for matrix in matrices for row in matrix.values()]
+    return {"matrices": len(matrices), "stages": len(rows), "cells": sum(map(len, rows)),
+            "predictions": sum(cell["count"] for row in rows for cell in row.values())}
+
+
+def ablation_differences(benchmark):
+    """Rank-8 LoopLoRA minus each matched control, in the original score units."""
+    reference = benchmark["methods"]["ours-rank8"]["metrics"]
+    n = len(benchmark["order"])
+    rows = {}
+    for arm in OURO.ABLATION_ARMS:
+        control = benchmark["ablations"][arm]["metrics"]
+        rows[arm] = {"average": reference["average"] - control["average"],
+                     "immediate": reference["immediate"] - control["immediate"],
+                     "retention": (reference["bwt"] - control["bwt"]) * (n - 1) / n}
+    return rows
+
+
 def consolidate(reports, output):
     benchmarks, identities, provenance = {}, {}, {}
     for key, name, depth, _ in COLUMNS:
@@ -247,17 +271,28 @@ def consolidate(reports, output):
             raise ValueError(f"Task order or test IDs differ between backbones for {name}.")
         provenance[key] = {"file": str(path), "sha256": dataset_hash(path), "depth": depth, "benchmark": name}
 
+    data, markdown = comparison_tables(benchmarks)
+    output.mkdir(parents=True, exist_ok=True)
+    write_json(output / "comparison.json", data | {"reports": provenance})
+    (output / "comparison.md").write_text(markdown, encoding="utf-8")
+
+
+def comparison_tables(benchmarks):
+    """Build the same tables from the formal reports or the individual published trajectories."""
     metrics = {method: {key: {field: benchmark["methods"][method]["metrics"][field] for field in
                                ("average", "immediate", "acquisition", "bwt", "forward_transfer")}
                         for key, benchmark in benchmarks.items()} for method in METHODS}
     resources = {method: {key: training_resources(benchmark["methods"][method])
                           for key, benchmark in benchmarks.items()} for method in METHODS}
-    counts = {"matrices": len(METHODS) * len(benchmarks),
-              "stages": len(METHODS) * sum(len(benchmark["order"]) for benchmark in benchmarks.values()),
-              "cells": len(METHODS) * sum(len(benchmark["order"]) ** 2 for benchmark in benchmarks.values())}
-    output.mkdir(parents=True, exist_ok=True)
-    write_json(output / "comparison.json", {"seed": 11, "auxiliary_depth_weight": 0., "coverage": counts,
-                                             "reports": provenance, "metrics": metrics, "resources": resources})
+    counts = coverage(run for b in benchmarks.values() for run in b["methods"].values())
+    controls = coverage(run for b in benchmarks.values() for arm, run in b.get("ablations", {}).items()
+                        if arm not in b["methods"])
+    differences = {key: ablation_differences(b) for key, b in benchmarks.items() if b.get("ablations")}
+    hashes = {key: {arm: json_digest(run) for arm, run in all_runs(b).items()}
+              for key, b in benchmarks.items()}
+    data = {"seed": 11, "auxiliary_depth_weight": 0., "coverage": counts, "run_sha256": hashes,
+            "ablation_coverage": controls, "ablation_differences": differences,
+            "metrics": metrics, "resources": resources}
     lines = ["# TRACE and CRG with native-final supervision", "",
              "TRACE reports OP and CRG reports macro pass@1. Changes are in percentage points.", ""]
     header = ["Method", *(title for _, _, _, title in COLUMNS)]
@@ -270,6 +305,17 @@ def consolidate(reports, output):
                       for key, name, _, _ in COLUMNS]
             rows.append([LABELS[method], *scores])
         lines.extend([f"## {title}", "", *_table(header, rows), ""])
+    if differences:
+        rows = []
+        for key, _, _, title in COLUMNS:
+            for arm, delta in differences.get(key, {}).items():
+                rows.append([title.rsplit(" ", 1)[0], OURO.FISHER_REPORT.ABLATIONS[arm],
+                             *(f"{100 * delta[field]:+.3f}" for field in ("average", "immediate", "retention"))])
+        lines.extend(["## Effect of the Fisher readouts at rank 8", "",
+                      "Each row subtracts a control from LoopLoRA with readouts 2, 3 and 4. "
+                      "The final gap equals the immediate gap plus (K − 1)/K times the BWT gap, "
+                      "where K is the number of tasks. Columns are rounded independently.", "",
+                      *_table(["Benchmark", "Control", "Final gap", "Immediate gap", "Later changes"], rows), ""])
     header = ["Method", *(title.rsplit(" ", 1)[0] for _, _, _, title in COLUMNS)]
     parameters, state = [], []
     for method, costs in resources.items():
@@ -281,7 +327,45 @@ def consolidate(reports, output):
                   "Tensor bytes for continued training after the last task, including retained history. "
                   "The count excludes the backbone and file metadata. Each MiB is 2²⁰ bytes.", "",
                   *_table(header, state), ""])
-    (output / "comparison.md").write_text("\n".join(lines), encoding="utf-8")
+    return data, "\n".join(lines)
+
+
+def check_published(output):
+    """Check the repository copy without access to the training machine or raw predictions."""
+    from . import trajectory
+
+    benchmarks = {}
+    for key, name, depth, _ in COLUMNS:
+        if key == "ouro_crg":
+            archive = BUNDLE.parent / "trace-crg-shared-fisher-seed11/report/summary.json"
+            benchmarks[key], _ = audited_benchmark(archive, name, depth)
+            continue
+        study = key.replace("_", "-")
+        runs = {}
+        for arm in OURO.ARMS if depth == OURO.DEPTH else METHODS:
+            item = _read_json(trajectory.REPORT / study / f"{arm}.json")
+            trajectory.verify(study, arm, item)
+            runs[arm] = item["run"]
+        ARCHIVE_REPORT.assert_matched_budgets(runs)
+        benchmarks[key] = {"order": INKLING.BASE.archive()[name]["order"],
+                           "methods": {arm: runs[arm] for arm in METHODS}}
+        if depth == OURO.DEPTH:
+            benchmarks[key]["ablations"] = {arm: runs[arm] for arm in OURO.FISHER_REPORT.ABLATIONS}
+
+    expected, table = comparison_tables(benchmarks)
+    stored = _read_json(output / "comparison.json")
+    # Report locations belong to the original machine. The per-run digests bind
+    # the individual matrices, training counters and journals to those reports.
+    sources = stored.pop("reports", {})
+    for key, name, depth, _ in COLUMNS:
+        source = sources.get(key, {})
+        if (source.get("benchmark") != name or source.get("depth") != depth
+                or not ARCHIVE_REPORT.is_digest(source.get("sha256")) or not source.get("file")):
+            raise ValueError(f"Invalid comparison source for {key}.")
+    if (set(sources) != set(benchmarks) or stored != expected
+            or (output / "comparison.md").read_text(encoding="utf-8") != table):
+        raise ValueError("Published comparison does not match the archived trajectories.")
+    return expected
 
 
 def main():
@@ -293,7 +377,13 @@ def main():
     parser.add_argument("--inkling-crg", type=Path,
                         default=BASE / "inkling-mini-trace-crg-seed11/report-crg/summary.json")
     parser.add_argument("--output", type=Path, default=BUNDLE / "report")
+    parser.add_argument("--check-published", action="store_true",
+                        help="Check the tables against the committed matrices on CPU, without writing files.")
     args = parser.parse_args()
+    if args.check_published:
+        data = check_published(args.output)
+        print(json.dumps({key: data[key] for key in ("coverage", "ablation_coverage")}))
+        return
     consolidate({key: getattr(args, key) for key, _, _, _ in COLUMNS}, args.output.resolve())
 
 
