@@ -122,6 +122,7 @@ def check_dev(root, points, models, reference, files, partial):
     dev = inputs("dev")
     version = identity(reference, ("protocol.py", "evaluate.py"))
     scored, done_count = {}, 0
+    devices, shared = Counter(), {}
     for arm, g, names in jobs(points):
         folder = root/"dev"/arm/f"{g:04}"
         path = folder/"done.json"
@@ -134,19 +135,27 @@ def check_dev(root, points, models, reference, files, partial):
         require(done["source"] == source and set(done["scores"]) == set(names),
                 f"Snapshot to score mapping at {arm} {g}")
         done_count += 1
+        assignments = {}
         for name in names:
             record, output = folder/f"{name}.json", folder/f"{name}.jsonl.gz"
             files.update((record, output))
             task = read(record)
             require(task["source"] == source and task["task"] == name, f"Source: {record}")
+            require(task["gpu"] and math.isfinite(task["elapsed"]) and task["elapsed"] > 0,
+                    f"Invalid evaluation receipt: {record}")
+            assignments[name] = task["gpu"]
+            devices[task["gpu"]] += 1
             metrics = rescore(name, dev[name], output)
             require(metrics == task["metrics"] == done["scores"][name],
                     f"Recomputed scores/bytes differ at {record}")
             scored[arm, g, name] = metrics
+        if set(assignments.values()) != {done["environment"]["gpu_uuid"]}:
+            shared[f"{arm}/{g:04}"] = assignments
     n = sum(m["count"] for m in scored.values())
     if not partial:
         require((done_count, len(scored), n) == (70, 259, 66304), "Missing observations")
     return scored, dict(snapshots=done_count, cells=len(scored), rescored=n,
+                        cells_by_gpu=dict(devices), multi_worker_snapshots=shared,
                         evaluator_version=version, decode_sha256=sha(common.HERE/"decode.py"))
 
 

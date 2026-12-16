@@ -95,3 +95,18 @@ python -B -m "$e1.release" verify --weights --folder "$work/report"
 | `report/records.zip` | 全部执行配置、逐步训练记录、模型哈希链、生成文本及计分记录 |
 
 CSV 中 `*_pct` 是 0–100 的百分数，`*_pp` 是百分点。所有差值都按串行减混合计算。`*_after_pp` 是各组自己的 F − A。由于每项均有 256 题，宏平均等于总答对题数除以 2,560。终点差由原始计数计算，分别显示的两位小数相减或相加可能相差 0.01。每项完成时取真实的第 300 批更新，后续全局节点可能仍显示同样的已见批数。
+
+## 导出图和离线包
+
+`figure` 从已审计的 CSV 生成适合论文排版的英文矢量 PDF 和 PNG，本次使用 Matplotlib 3.11.2。`browser` 使用 Playwright 1.55.0 与 Chromium，离线遍历全部 140 种任务与观测位置的配对视图，检查筛选、逐题导航、JSONL 下载、移动端宽度和打印排版。浏览器环境需有可显示中文的字体。若使用系统 Chromium，可在命令末尾添加 `--browser /path/to/chromium`。
+
+以下命令在发布目录已包含 `audit.json`、记录和表格后执行，`E1_INPUT_ROOT` 仍指向同一份数据。HTML 可从原始档案重新生成。离线包仅收录 E1 需要的 train 和 dev、本实验代码、供核验的基础模块与结果文件，解压后运行根目录下的 `python -S -B verify.py` 即可重判。
+
+```bash
+e1=experiments.ouro_e1_order
+folder=experiments/ouro_e1_order/report
+python -B -m "$e1.release" verify --html /tmp/LoopLoRA-E1.html &&
+python -B -m "$e1.figure" --folder "$folder" &&
+python -B -m "$e1.browser" /tmp/LoopLoRA-E1.html --pdf "$folder/results.pdf" &&
+python -B -m "$e1.bundle" /tmp/LoopLoRA-E1.zip
+```
