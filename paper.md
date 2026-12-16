@@ -20,7 +20,7 @@ TRACE 报告 8 项任务的平均分 OP，CRG 报告 10 项任务的平均 pass@
 | O-LoRA | 52.23 | 24.300 | 60.42 | 35.850 |
 | SD-LoRA | 20.82 | 23.550 | 20.67 | — |
 | InfLoRA | 56.03 | 43.600 | 64.24 | 47.925 |
-| HiDe-Prompt | 49.99 | 25.950 | 52.63 | — |
+| HiDe-Prompt | 49.99 | 25.950 | 52.63 | 33.800 |
 | CODA-Prompt | 29.73 | 10.175 | — | — |
 | Ours，秩 8 | 56.73 | 48.300 | 65.58 | 47.850 |
 | Ours，秩 32 | 57.91 | 50.000 | 66.50 | 48.575 |
@@ -274,7 +274,7 @@ HiDe-Prompt 在末阶段为 7,794 个样本中的 7,751 个选中对应任务的
 | O-LoRA | 35.850 | 44.150 | +34.925 | -9.222 | +10.250 |
 | SD-LoRA | — | — | — | — | — |
 | InfLoRA | 47.925 | 48.050 | +39.275 | -0.139 | +9.750 |
-| HiDe-Prompt | — | — | — | — | — |
+| HiDe-Prompt | 33.800 | 34.950 | +27.225 | -1.278 | +8.583 |
 | CODA-Prompt | — | — | — | — | — |
 | Ours，秩 8 | 47.850 | 48.175 | +38.175 | -0.361 | +11.111 |
 | Ours，秩 32 | 48.575 | 48.325 | +38.500 | +0.278 | +10.917 |
@@ -282,6 +282,8 @@ HiDe-Prompt 在末阶段为 7,794 个样本中的 7,751 个选中对应任务的
 顺序 LoRA 和秩 8 LoopLoRA 的即时分数分别为 48.275 和 48.175。两者最终分数分别为 30.625 和 47.850。在前九项任务中，顺序 LoRA 有 849 道题从对变错，143 道从错变对。在 `binary_matrix` 的 400 道题中，它刚学完时答对 375 道，最后答对 30 道。 [顺序 LoRA 完整矩阵](experiments/trace-native-ce-seed11/report/inkling-crg/lora.md)
 
 O-LoRA 和秩 8 LoopLoRA 每阶段各训练 835,584 个参数。LoopLoRA 减去 O-LoRA 的即时分差为 +4.025 个百分点，旧任务后续变化项为 +7.975 个百分点，最终分差为 +12.000 个百分点。 [O-LoRA 完整矩阵](experiments/trace-native-ce-seed11/report/inkling-crg/o-lora.md)
+
+HiDe-Prompt 在末阶段选对任务提示的样本数为 3,950 / 4,000，答对题数为 1,352 / 4,000。最后一项任务 `ab` 共 400 道题，其中 351 道选中对应提示，55 道答对。 [HiDe-Prompt 完整矩阵与路由统计](experiments/trace-native-ce-seed11/report/inkling-crg/hide-prompt.md)
 
 与同秩 InfLoRA 相比，秩 8 Ours 的即时分数高 0.125 个百分点，最终分数低 0.075 个百分点，对应 4,000 道题中少答对 3 道。Ours 在 `ab` 上高 12.25 个百分点，InfLoRA 在 `binary_alternation`、`binary_matrix` 和 `jugs` 上分别高 5.75、3.00 和 3.00 个百分点。 [Ours 完整矩阵](experiments/trace-native-ce-seed11/report/inkling-crg/ours-rank8.md) · [InfLoRA 完整矩阵](experiments/trace-native-ce-seed11/report/inkling-crg/inflora.md)
 
