@@ -95,6 +95,38 @@ class Protocol(TestCase):
         self.assertNotEqual(result["experiments/ouro_peft_scaling/train.py"], "new")
         self.assertEqual(set(inputs.values()), {"new"})
 
+    def test_replay_must_match_both_diagnostics_and_physical_state(self):
+        from pathlib import Path
+        from tempfile import TemporaryDirectory
+        from experiments.ouro_crg_full_sft.common import sha, write
+        from . import audit
+
+        rows = [dict(step=g, batch=p.digest(g), ce=1.2, grad_norm=0.4, penalty=0.)
+                for g in range(7501, 8001)]
+        anchor = dict(through_step=8000, factors=FACTORS)
+        state = dict(optimizer="3"*64, rng=["4"*64, "5"*64])
+        physical = {p.MIX: dict(continuity=state)}
+        data = dict(first=7501, last=8000, metrics=p.digest(rows), environment={},
+                    source_resume="1"*64, branches=["2"*64], anchor=anchor,
+                    code=sha(p.HERE/"continuity.py"), **state)
+        with TemporaryDirectory() as folder, patch.object(audit, "code_check"), \
+                patch.object(audit, "check_initial", return_value=anchor):
+            root = Path(folder)
+            path = root/"continuity.json"
+            write(root/"train"/p.MIX/"7500.json", dict(resume=data["source_resume"]))
+            write(root/"train"/p.MIX/"8000.json", dict(branches=data["branches"], updates=rows))
+            self.assertEqual(audit.check_continuity(root, {}, {}, True), anchor)
+            write(path, data)
+            result = audit.check_continuity(root, {}, physical, False)
+            self.assertEqual(result["verified_updates"], 500)
+            for change in (dict(metrics=p.digest(rows[1:])), dict(source_resume="6"*64),
+                           dict(last=7999), dict(branches=["0"*64]), dict(optimizer="7"*64),
+                           dict(rng=state["rng"][::-1])):
+                with self.subTest(change=change):
+                    write(path, dict(data, **change))
+                    with self.assertRaisesRegex(ValueError, "replay mismatch|moments or RNG"):
+                        audit.check_continuity(root, {}, physical, False)
+
     def test_initial_signature_excludes_later_batches(self):
         version = dict(config=dict(grid=list(p.INITIAL_GRID)))
         expected = p.digest([version, p.MIX, p.plan(p.MIX)[:8000]])

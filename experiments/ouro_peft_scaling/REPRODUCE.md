@@ -50,13 +50,15 @@ done
 python -B -S -m zipfile -e "$work/records.zip" "$work/run"
 python -B -S -m zipfile -e "$work/events.zip" "$work/logs"
 mv "$work/run/weights.json" "$work/weights-128k.json"
-cp -a --reflink=auto "$models128" "$work/models"
+mkdir -p "$work/models"
+cp -a --reflink=auto "$models128/." "$work/models/"
+test ! "$models128" -ef "$work/models"
 python -B -m "$mod.replicate" "$work"
 ```
 
 入口识别原始八档的清单，逐字节核对 749 份训练、分词与生成记录和 28 份日志。物理权重检查在完整运行结束后重新生成 `weights.json`。续训与新训分四张卡进行。
 
-- GPU 4 从混合组第 8,000 步恢复 LoRA、96 组 AdamW 状态和 CPU、CUDA 随机状态，在第 16,000 和 32,000 步取点。续训清单和日志分别为 `train/mixed/continuation.json` 与 `logs/continued.log`，保留原清单与日志。
+- GPU 4 从混合组第 8,000 步恢复 LoRA、96 个参数张量各自的 AdamW 步数与一阶、二阶矩，以及 CPU、CUDA 随机状态，在第 16,000 和 32,000 步取点。续训清单和日志分别为 `train/mixed/continuation.json` 与 `logs/continued.log`，保留原清单与日志。
 - GPU 5 和 6 分别从相同底座独立开始 512k 和 256k 的串行运行。每次均按原任务顺序训练十项，标定样本仍为该任务已见序列的前 128 条。
 - GPU 7 在内存中独立重演混合组第 7,501 至 8,000 步，逐步核对交叉熵、惩罚和梯度范数，终点另比对因子、优化器两阶矩和随机状态。只写入 `run/continuity.json`，不把这 500 步写回模型或计入横轴。
 
@@ -101,7 +103,9 @@ python -B -m "$mod.browser" /tmp/CRG-scaling.html --browser /path/to/chromium --
 
 ### 保留单卡运行记录
 
-单独启动时，先执行上面的环境变量设置，使用指定卡的 UUID。训练按运行名追加写入同一个文件，生成和重放每次使用新日志名。以下示例对应独立的 8k 串行训练，复现入口已经自动记录这些日志。
+以下示例仅用于全新工作目录中的独立 8k 串行训练。先执行上面的环境变量设置，使用指定卡的 UUID。训练按运行名追加写入同一个文件，生成和重放每次使用新日志名。复现入口会自动记录这些日志。
+
+从 128k 续训时请保留原来的 28 份日志。混合组的新日志追加至 `continued.log`，新增的串行日志分别写至 `cl256.log` 和 `cl512.log`。对 `mixed.log`、`cl008.log` 等任何原始日志的改动都会导致旧记录校验失败。
 
 ```bash
 mkdir -p "$work/logs"
