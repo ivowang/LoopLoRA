@@ -1,4 +1,4 @@
-"""Exact exposure grid, with one joint stream and eight fresh continual runs."""
+"""Exact exposure grid, with one joint stream and ten fresh continual runs."""
 
 from collections import Counter
 from functools import lru_cache
@@ -12,7 +12,9 @@ from experiments.ouro_peft_order.protocol import (
 )
 
 HERE = Path(__file__).resolve().parent
-GRID = tuple(1000 * 2**i for i in range(8))
+GRID = tuple(1000 * 2**i for i in range(10))
+INITIAL_GRID = GRID[:8]
+BOUNDARY = 8000
 N = len(TASKS)
 EPOCH = 1600
 MIX = "mixed"
@@ -22,7 +24,7 @@ ARMS = (MIX, *CL.values())
 # All arms have the same batch size histogram at each checkpoint.
 FIRST = (17, 17, 16) * 4 + (15, 16, 15) * 4 + (16,)
 WIDTHS = FIRST + (16,) * ((GRID[-1]//N - sum(FIRST))//16)
-STEPS = dict(zip(GRID, (60, 120, 250, 500, 1000, 2000, 4000, 8000), strict=True))
+STEPS = dict(zip(GRID, (60, 120, 250, 500, 1000, 2000, 4000, 8000, 16000, 32000), strict=True))
 CONFIG = {k: v for k, v in PEFT.items() if k not in ("parent_plan_sha256", "batch", "calibration")}
 CONFIG.update(grid=list(GRID), tasks=list(TASKS), epoch=EPOCH, batch_nominal=16,
               first_widths=list(FIRST), mix="ten tasks in every update",
@@ -50,7 +52,7 @@ def jobs():
 
 
 def marks(arm):
-    """Restart points. Only the 16 checkpoints from jobs() are scored."""
+    """Restart points. Only checkpoints from jobs() are scored."""
     if arm == MIX:
         return tuple(sorted(set(STEPS.values()) | set(range(500, STEPS[GRID[-1]]+1, 500))))
     end = next(STEPS[b] for b in GRID if arm == CL[b])
@@ -150,17 +152,26 @@ def validate():
     return info
 
 
-def identity(env):
+def identity(env, original=False):
+    from .prefix import initial_sources
     parent = HERE.parent/"ouro_peft_order"
     files = [HERE/"protocol.py", HERE/"train.py", parent/"protocol.py", parent/"train.py",
              HERE.parent/"ouro_e1_order/protocol.py"]
     files.extend(HERE.parents[1]/"looplora"/f"{x}.py" for x in
                  ("lora", "adapters", "fisher", "shared_fisher", "training", "backends"))
-    return dict(config=CONFIG, shared=training_identity(env), source=source(files))
+    if original:
+        return dict(config=dict(CONFIG, grid=list(INITIAL_GRID)), shared=training_identity(env),
+                    source=initial_sources(source(files)))
+    return dict(config=CONFIG, shared=training_identity(env), source=source(files+[HERE/"prefix.py"]))
 
 
 def signature(arm, version):
-    return digest([version, arm, plan(arm)])
+    batches = plan(arm)
+    if version["config"]["grid"] == list(INITIAL_GRID):
+        require(arm in (MIX, *(CL[b] for b in INITIAL_GRID)), "Unknown original arm")
+        if arm == MIX:
+            batches = batches[:BOUNDARY]
+    return digest([version, arm, batches])
 
 
 if __name__ == "__main__":

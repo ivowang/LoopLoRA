@@ -14,14 +14,15 @@ from experiments.ouro_peft_order.train import (
     ACTIVE, activate, calibrate, check_optimizer, factors, hashes, save, update,
 )
 from looplora.training import AdapterBank, METHODS
+from .prefix import check_initial, is_initial
 from .protocol import (
-    ARMS, CONFIG, DEPTH, MIX, SEED, TASKS, calibration, identity, inputs, locations,
+    ARMS, BOUNDARY, CONFIG, DEPTH, MIX, SEED, TASKS, calibration, identity, inputs, locations,
     marks, method, plan, require, run, signature, validate,
 )
 
 
-def restored(arm, sig):
-    """Only resume a contiguous prefix belonging to this run and code version."""
+def restored(arm, sig, initial_sig=None):
+    """Only resume a contiguous prefix, including a verified 8k boundary if provided."""
     last, parent = None, WEIGHT_SHA
     seen_gap = False
     for step in marks(arm):
@@ -30,11 +31,27 @@ def restored(arm, sig):
             seen_gap = True
             continue
         info = read(rec)
+        wanted = initial_sig if initial_sig and step <= BOUNDARY else sig
         require(not seen_gap and (info["arm"], info["signature"], info["parent"], info["step"],
-                info["sha256"], info["resume"]) == (arm, sig, parent, step, sha(path), sha(backup)),
+                info["sha256"], info["resume"]) == (arm, wanted, parent, step, sha(path), sha(backup)),
                 f"Checkpoint chain {arm} {step}")
         last, parent = info, info["sha256"]
     return last
+
+
+def restore_mixed(bank, state, step):
+    params, opt = activate(bank, 1)
+    opt.load_state_dict(state["optimizer"])
+    check_optimizer(opt, step)
+    actual = opt.state_dict()
+    expected = state["optimizer"]
+    require(actual["param_groups"] == expected["param_groups"] and
+            set(actual["state"]) == set(expected["state"]) and
+            all(torch.equal(parts[k].cpu(), expected["state"][i][k])
+                for i, parts in actual["state"].items() for k in ("step", "exp_avg", "exp_avg_sq")),
+            "AdamW state changed on restore")
+    require(hashes(factors(bank)) == hashes(state["bank"]), "Mixed adapter reset on restore")
+    return params, opt
 
 
 def train(arm):
@@ -50,14 +67,26 @@ def train(arm):
     version = identity(env)
     sig = signature(arm, version)
     manifest = run()/"train"/arm/"manifest.json"
+    initial_sig, extra = None, {}
+    if arm == MIX and manifest.exists() and is_initial(read(manifest)):
+        anchor = check_initial(run(), run().parent/"logs")
+        old = read(manifest)
+        prior = identity(env, original=True)
+        initial_sig = signature(arm, prior)
+        require(old["version"] == prior and old["signature"] == initial_sig, "Changed 128k prefix")
+        extra = dict(prefix=anchor, prefix_signature=initial_sig)
+        manifest = manifest.with_name("continuation.json")
     if manifest.exists():
-        require(read(manifest)["signature"] == sig, "Changed plan or implementation")
+        meta = read(manifest)
+        require(meta["signature"] == sig and all(meta[k] == v for k, v in extra.items()),
+                "Changed plan or implementation")
     else:
         write(manifest, dict(arm=arm, signature=sig, version=version, environment=env,
                              method=method(arm), trainable=ACTIVE,
-                             deterministic=torch.are_deterministic_algorithms_enabled()))
-    committed = restored(arm, sig)
+                             deterministic=torch.are_deterministic_algorithms_enabled(), **extra))
+    committed = restored(arm, sig, initial_sig)
     start = committed["step"] if committed else 0
+    require(not initial_sig or start >= BOUNDARY, "Missing mixed anchor")
     if start == len(batches):
         log("already_complete", arm=arm)
         return
@@ -71,13 +100,11 @@ def train(arm):
     if committed:
         previous, parent = committed["branches"], committed["sha256"]
         state = torch.load(locations(arm, start)[3], weights_only=True, map_location="cpu")
-        require(state["step"] == start and state["signature"] == sig and
+        require(state["step"] == start and state["signature"] == committed["signature"] and
                 hashes(state["bank"]) == previous, "Invalid recovery state")
         bank.restore(state["bank"])
         if not ours:
-            params, opt = activate(bank, 1)
-            opt.load_state_dict(state["optimizer"])
-            check_optimizer(opt, start)
+            params, opt = restore_mixed(bank, state, start)
         torch.set_rng_state(state["cpu"])
         torch.cuda.set_rng_state(state["cuda"])
         del state
