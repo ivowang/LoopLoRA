@@ -154,19 +154,7 @@ Ouro TRACE 的秩 8 Ours 同样复用引擎重评第 7、8 阶段，15,588 条�
 
 Inkling TRACE 的顺序 LoRA 在 GPU 3 上共用一个引擎重评第 3、4 阶段。两行各含 7,794 个样本，全部 15,588 条生成和 16 个任务分数均与独立评测一致。引擎初始化耗时 34.25 秒，两阶段合计耗时 1,329.41 秒。此前在 GPU 2 上分别启动两个进程，从各自启动到最后一项分数写入合计 1,372.60 秒。两轮实测的显卡与计时范围不同。 [Inkling TRACE 一致性回执](efficiency/inkling-trace-reuse.json)
 
-Inkling TRACE 的秩 8 Ours 在前三个阶段分别启动 vLLM，后五个阶段在 GPU 1 分两组完成。第 4–6 阶段耗时 31.75 分钟，第 7–8 阶段耗时 21.18 分钟。八阶段 62,352 条生成均已复核。 [阶段 4–6 回执](efficiency/inkling-trace-ours-rank8-grouped-4-6.json) · [阶段 7–8 回执](efficiency/inkling-trace-ours-rank8-grouped-7-8.json) · [完整矩阵](inkling-trace/ours-rank8.md)
-
-Inkling TRACE 的 InfLoRA 单独评测首阶段，随后在 GPU 1 上分两组完成。第 2–5 和 6–8 阶段各启动一次 vLLM，分别耗时 44.48 和 31.10 分钟。 [阶段 2–5 回执](efficiency/inkling-trace-inflora-grouped-2-5.json) · [阶段 6–8 回执](efficiency/inkling-trace-inflora-grouped-6-8.json) · [完整矩阵](inkling-trace/inflora.md)
-
-Inkling TRACE 的秩 32 Ours 在 GPU 1 分两组评测，第 1–4 阶段和第 5–8 阶段分别耗时 45.43 和 42.78 分钟。两次初始化合计覆盖八个检查点和 62,352 条生成。 [阶段 1–4 回执](efficiency/inkling-trace-ours-rank32-grouped-1-4.json) · [阶段 5–8 回执](efficiency/inkling-trace-ours-rank32-grouped-5-8.json) · [完整矩阵](inkling-trace/ours-rank32.md)
-
 在 `string_manipulation` 的 400 条测试请求上，提交批量 64 的中位时间为 12.05 秒，两次复测均逐条匹配原始生成。批量 128 的中位时间为 10.55 秒，每次有 344 条匹配原始生成，另有 56 条的生成文本或结束原因不同。正式评测的提交批量为 64。 [批量与匹配计数](efficiency/inkling-reuse.json)
-
-Inkling CRG 的 InfLoRA 使用 vLLM 引擎复用完成全部十阶段，40,000 条生成均已归档并独立复算。GPU 2 上分第 1–2、3–6 和 7–10 三组，三组各启动一次，共用时 51.02 分钟。各阶段得分继续从原评测记录写入 SwanLab。 [阶段 1–2 回执](efficiency/inkling-crg-inflora-grouped-1-2.json) · [阶段 3–6 回执](efficiency/inkling-crg-inflora-grouped-3-6.json) · [阶段 7–10 回执](efficiency/inkling-crg-inflora-grouped-7-10.json) · [InfLoRA 阶段矩阵](inkling-crg/inflora.md)
-
-Ouro TRACE 的 O-LoRA 共三次启动 vLLM，完成八阶段正式评测。GPU 2 上第 1–3 和 4–7 阶段分别复用一次引擎，实际用时分别为 17.84 和 17.72 分钟。第 8 阶段在 GPU 3 上单独评测。全部 62,352 条生成通过样本覆盖、文件摘要及计分核验。 [阶段 1–3 回执](efficiency/ouro-o-lora-grouped-1-3.json) · [阶段 4–7 回执](efficiency/ouro-o-lora-grouped-4-7.json) · [O-LoRA 阶段矩阵](ouro-trace/o-lora.md)
-
-Ouro TRACE 的 SD-LoRA 分三组完成八阶段评测。GPU 3 上第 1–2 阶段共用时 13.61 分钟，GPU 2 上第 3–6、7–8 阶段分别用时 19.24 和 10.19 分钟。每组启动一次 vLLM，合计 43.04 分钟。全部 62,352 条阶段生成已核对样本 ID 并复算分数。 [阶段 1–2 回执](efficiency/ouro-sd-lora-grouped-1-2.json) · [阶段 3–6 回执](efficiency/ouro-sd-lora-grouped-3-6.json) · [阶段 7–8 回执](efficiency/ouro-sd-lora-grouped-7-8.json) · [SD-LoRA 完整矩阵](ouro-trace/sd-lora.md)
 
 TRACE 的两条完整轨迹显示，评测的逐任务耗时主要花在生成请求上。Ouro O-LoRA 的生成请求耗时为 35.65 / 38.39 分钟，Inkling 顺序 LoRA 为 87.29 / 89.15 分钟。分母包括 token 化、解码、计分和逐条预测写入，引擎启动单独计时。MeetingBank 和 Py150 合计约占两个运行生成时间的 74% 和 81%。 [逐任务耗时及日志摘要](efficiency/trace-vllm-timing.json)
 
@@ -174,8 +162,19 @@ Fisher 对照还提供冻结前置层复用选项。同一批输入上的多组�
 
 同一读出的多个 Fisher 探针可以共享一次前向。各探针使用各自的输出投影和采样序列，分别计算梯度后按原顺序更新摘要。GPU 2、3 使用 MeetingBank 的正式 Inkling 检查点和四条标定样本，输入长度为 911、2,048、336 和 1,380 个 token。热身后各测两次，标定中位耗时由 46.94 降至 36.38 秒，降幅 22.51%。主卡峰值分配由 32.23 升至 33.25 GiB。两种实现的 24 次探针观测及其采样 token、梯度、随机状态和 Fisher 摘要完全一致。正式训练使用封存配方。 [同读出前向复用入口](../fisher_forward_efficiency.py) · [双卡实测回执](efficiency/inkling-fisher-forward.json)
 
-Inkling CRG 的秩 32 Ours 用三个引擎完成十个阶段的评测，合计 45.30 分钟。GPU 0 评测第 1–4、5–7 阶段，分别用时 20.95 和 14.88 分钟。GPU 1 评测第 8–10 阶段，用时 9.47 分钟。全部 40,000 条生成均已核对样本 ID、文件摘要与逐题分数。 [阶段 1–4 回执](efficiency/inkling-crg-ours-rank32-grouped-1-4.json) · [阶段 5–7 回执](efficiency/inkling-crg-ours-rank32-grouped-5-7.json) · [阶段 8–10 回执](efficiency/inkling-crg-ours-rank32-grouped-8-10.json) · [完整矩阵](inkling-crg/ours-rank32.md)
+## 正式评测中的引擎复用
 
-Ouro TRACE 的 HiDe-Prompt 第 1、2 阶段各自启动一次 vLLM。第 3–6 和 7–8 阶段在 GPU 0 上各共用一个引擎，分别耗时 22.58 和 12.09 分钟。全部 62,352 条生成完成了样本顺序与逐项计分核验。每阶段的任务路由命中率按当时已学过的任务单独计算。 [阶段 3–6 回执](efficiency/ouro-trace-hide-prompt-grouped-3-6.json) · [阶段 7–8 回执](efficiency/ouro-trace-hide-prompt-grouped-7-8.json) · [完整矩阵和提示选择](ouro-trace/hide-prompt.md)
+表中每个链接对应一次引擎启动，标明评测的阶段范围、物理 GPU 编号和分钟数。合计仅覆盖共用引擎的阶段，其余阶段各自启动一次。点击方法名可查看经逐条核验的完整矩阵。原始的阶段记录与预测文件均按任务分别归档。
 
-Ouro TRACE 的 CODA-Prompt 在 GPU 0 分两组完成八阶段 vLLM 评测。第 1–4 阶段用时 21.89 分钟，第 5–8 阶段用时 24.50 分钟，合计 46.39 分钟。全部 62,352 条生成通过核验。 [阶段 1–4 回执](efficiency/ouro-trace-coda-prompt-grouped-1-4.json) · [阶段 5–8 回执](efficiency/ouro-trace-coda-prompt-grouped-5-8.json) · [完整矩阵](ouro-trace/coda-prompt.md) · [选项格式与计分复算](trace-whitespace.md#各阶段的合法选项输出率)
+| 任务流 | 方法 | 各组回执（阶段 · 卡号 · 分钟） | 复用组耗时（分） | 单独评测的阶段 |
+| --- | --- | --- | ---: | --- |
+| Ouro TRACE | [O-LoRA](ouro-trace/o-lora.md) | [1–3 · GPU 2 · 17.84](efficiency/ouro-o-lora-grouped-1-3.json) / [4–7 · GPU 2 · 17.72](efficiency/ouro-o-lora-grouped-4-7.json) | 35.56 | 8 |
+| Ouro TRACE | [SD-LoRA](ouro-trace/sd-lora.md) | [1–2 · GPU 3 · 13.61](efficiency/ouro-sd-lora-grouped-1-2.json) / [3–6 · GPU 2 · 19.24](efficiency/ouro-sd-lora-grouped-3-6.json) / [7–8 · GPU 2 · 10.19](efficiency/ouro-sd-lora-grouped-7-8.json) | 43.04 | — |
+| Ouro TRACE | [HiDe-Prompt](ouro-trace/hide-prompt.md) | [3–6 · GPU 0 · 22.58](efficiency/ouro-trace-hide-prompt-grouped-3-6.json) / [7–8 · GPU 0 · 12.09](efficiency/ouro-trace-hide-prompt-grouped-7-8.json) | 34.68 | 1、2 |
+| Ouro TRACE | [CODA-Prompt](ouro-trace/coda-prompt.md) | [1–4 · GPU 0 · 21.89](efficiency/ouro-trace-coda-prompt-grouped-1-4.json) / [5–8 · GPU 0 · 24.50](efficiency/ouro-trace-coda-prompt-grouped-5-8.json) | 46.39 | — |
+| Inkling TRACE | [O-LoRA](inkling-trace/o-lora.md) | [6–8 · GPU 2 · 34.20](efficiency/inkling-trace-o-lora-grouped-6-8.json) | 34.20 | 1、2、3、4、5 |
+| Inkling TRACE | [InfLoRA](inkling-trace/inflora.md) | [2–5 · GPU 1 · 44.48](efficiency/inkling-trace-inflora-grouped-2-5.json) / [6–8 · GPU 1 · 31.10](efficiency/inkling-trace-inflora-grouped-6-8.json) | 75.58 | 1 |
+| Inkling TRACE | [Ours，秩 8](inkling-trace/ours-rank8.md) | [4–6 · GPU 1 · 31.75](efficiency/inkling-trace-ours-rank8-grouped-4-6.json) / [7–8 · GPU 1 · 21.18](efficiency/inkling-trace-ours-rank8-grouped-7-8.json) | 52.93 | 1、2、3 |
+| Inkling TRACE | [Ours，秩 32](inkling-trace/ours-rank32.md) | [1–4 · GPU 1 · 45.43](efficiency/inkling-trace-ours-rank32-grouped-1-4.json) / [5–8 · GPU 1 · 42.78](efficiency/inkling-trace-ours-rank32-grouped-5-8.json) | 88.21 | — |
+| Inkling CRG | [InfLoRA](inkling-crg/inflora.md) | [1–2 · GPU 2 · 12.96](efficiency/inkling-crg-inflora-grouped-1-2.json) / [3–6 · GPU 2 · 22.20](efficiency/inkling-crg-inflora-grouped-3-6.json) / [7–10 · GPU 2 · 15.86](efficiency/inkling-crg-inflora-grouped-7-10.json) | 51.02 | — |
+| Inkling CRG | [Ours，秩 32](inkling-crg/ours-rank32.md) | [1–4 · GPU 0 · 20.95](efficiency/inkling-crg-ours-rank32-grouped-1-4.json) / [5–7 · GPU 0 · 14.88](efficiency/inkling-crg-ours-rank32-grouped-5-7.json) / [8–10 · GPU 1 · 9.47](efficiency/inkling-crg-ours-rank32-grouped-8-10.json) | 45.30 | — |

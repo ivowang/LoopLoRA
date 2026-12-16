@@ -202,7 +202,7 @@ Inkling 2 Mini Base 在第 6 至 17 层之间执行原生三轮循环，层号�
 | 方法 | 最终 OP | 即时 | 净习得 | BWT | FWT |
 | --- | ---: | ---: | ---: | ---: | ---: |
 | LoRA | 22.89 | 65.32 | +39.19 | -48.50 | +17.92 |
-| O-LoRA | — | — | — | — | — |
+| O-LoRA | 60.42 | 64.86 | +43.37 | -5.08 | +12.61 |
 | SD-LoRA | — | — | — | — | — |
 | InfLoRA | 64.24 | 64.00 | +47.22 | +0.28 | +7.23 |
 | HiDe-Prompt | — | — | — | — | — |
@@ -213,6 +213,8 @@ Inkling 2 Mini Base 在第 6 至 17 层之间执行原生三轮循环，层号�
 顺序 LoRA 在严格匹配下的最终 OP 为 22.89，BWT 为 -48.50 个百分点。学完最后一个任务 20Minuten 后，四个整串匹配任务中有 2,850 / 2,902 条生成以换行结尾，前一阶段为 0 条。去除这四项任务预测与参考的首尾空白后，最终 OP 为 53.90，BWT 为 -13.06 个百分点。严格分数的下降包含明显的输出格式变化。 [完整阶段矩阵和逐任务计数](experiments/trace-native-ce-seed11/report/inkling-trace/lora.md)
 
 秩 8 LoopLoRA 的最终 OP 在两种计分下均为 65.58，BWT 均为 +0.16 个百分点。去除首尾空白后，它比顺序 LoRA 的即时分数高 0.12 个百分点，最终分数高 11.68 个百分点。其中 11.56 个百分点来自旧任务在后续训练中的分数变化。两种方法还在是否为每项任务新增低秩分支上有区别，单凭这一对照无法分离 Fisher 的贡献。 [秩 8 完整矩阵](experiments/trace-native-ce-seed11/report/inkling-trace/ours-rank8.md) · [计分敏感性分析](experiments/trace-native-ce-seed11/report/trace-whitespace.md)
+
+O-LoRA 与秩 8 LoopLoRA 都为每项任务增加可训练的输入和输出因子，各更新 835,584 个参数。LoopLoRA 的最终分数高 5.16 个百分点，即时分差贡献 0.58，后续训练中的变化贡献 4.58。两者的保留差距在 Py150 和 MeetingBank 上较大。O-LoRA 在这两项上从即时到最终分别下降 12.85 和 11.21 个百分点，LoopLoRA 分别上升 0.27 和 0.03 个百分点。 [O-LoRA 完整矩阵](experiments/trace-native-ce-seed11/report/inkling-trace/o-lora.md)
 
 相比同秩 InfLoRA，秩 8 LoopLoRA 在八个任务中有七个最终分数更高，Py150 低 0.10 个百分点。最终 OP 高 1.34 个百分点，其中即时分数贡献 +1.45 个百分点，旧任务的后续变化贡献 −0.11 个百分点。NumGLUE-cm、C-STANCE 和 NumGLUE-ds 的即时分差最大，分别为 +4.94、+2.95 和 +2.46 个百分点。两种方法的最终 OP 与 BWT 均不受去除首尾空白影响。 [InfLoRA 完整矩阵](experiments/trace-native-ce-seed11/report/inkling-trace/inflora.md) · [逐阶段变化](experiments/trace-native-ce-seed11/report/stage-transfer.md#trace)
 
