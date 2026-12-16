@@ -32,11 +32,11 @@
 
 ## 离线混合训练
 
-混合训练从一开始就能访问所有训练任务。点击分数查看累计优化步数 × 测试任务矩阵。TRACE 在 2,220 步、CRG 在 3,000 步取最后一次全量评测。混合训练单独列出，不计入上方 32 张持续学习矩阵。 [分批和核验](../experiments/mixed-lora-seed11/README.md) · [逐步日志](../experiments/mixed-lora-seed11/logs/)
+混合训练从一开始就能访问所有训练任务。点击分数查看累计优化步数 × 测试任务矩阵。TRACE 在 2,220 步、CRG 在 3,000 步取最后一步的首次全量评测。混合训练单独列出，不计入上方 32 张持续学习矩阵。 [分批和核验](../experiments/mixed-lora-seed11/README.md) · [逐步日志](../experiments/mixed-lora-seed11/logs/)
 
 | 方法 | Ouro TRACE | Ouro CRG | Inkling TRACE | Inkling CRG |
 | --- | ---: | ---: | ---: | ---: |
-| LoRA + mixed training（离线） | — | [46.725](../experiments/mixed-lora-seed11/report/ouro-crg.md) | — | — |
+| LoRA + mixed training（离线） | [57.12](../experiments/mixed-lora-seed11/report/ouro-trace.md) | [46.725](../experiments/mixed-lora-seed11/report/ouro-crg.md) | — | — |
 
 ## Ouro 秩 8 消融
 
@@ -68,10 +68,10 @@
 
 | 内容 | 入口 |
 | --- | --- |
-| 六个基线 | [论文说明](../paper.md#42-对比基线) · [末轮监督与评测](../experiments/trace-native-ce-seed11/README.md) · [提示方法移植](../experiments/trace-crg-seven-methods-seed11/README.md#prompt-methods-on-ouro) |
+| 六个顺序训练基线 | [论文说明](../paper.md#42-对比基线) · [末轮监督与评测](../experiments/trace-native-ce-seed11/README.md) · [提示方法移植](../experiments/trace-crg-seven-methods-seed11/README.md#prompt-methods-on-ouro) |
 | 数据与计分 | [主实验设置](../paper.md#41-实验设置) · [TRACE 数据](studies/spectral-looplora/protocol.md) · [CRG 划分](../experiments/crg-algorithmic-seed11/README.md) |
 | 原始日志与复现 | [两套 TRACE 与 Inkling CRG](../experiments/trace-native-ce-seed11/README.md) · [Ouro CRG 复现](../experiments/trace-crg-shared-fisher-seed11/README.md#复现) · [历史审查与旧配方](archive.md) |
-| 评测后端与实验追踪 | [Ouro vLLM](guides/ouro-vllm.md) · [32 条主实验和 6 条消融的 SwanLab 直达链接](guides/swanlab.md) |
+| 评测后端与实验追踪 | [Ouro vLLM](guides/ouro-vllm.md) · [顺序训练与混合训练的 SwanLab 记录](guides/swanlab.md) |
 
 ## 补充实验与历史记录
 

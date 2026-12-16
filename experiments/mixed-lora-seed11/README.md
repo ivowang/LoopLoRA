@@ -37,7 +37,7 @@ done
 
 ## SwanLab
 
-使用项目 `loora` 记录四组训练和评测。横轴为累计优化步数。训练曲线读取已提交的训练状态，评测曲线依次发布全任务评测完成的检查点。冻结参考位于第 0 步。
+使用项目 `loora` 记录四组训练和评测。训练和评测曲线的横轴为累计优化步数，`final/*` 单点的横轴为推理深度。训练曲线读取已提交的训练状态，评测曲线依次发布全任务评测完成的检查点。冻结参考位于第 0 步。
 
 | 底座 | TRACE | CRG |
 | --- | --- | --- |
@@ -73,3 +73,17 @@ python -m experiments.mixed-lora-seed11.report
 ~~~bash
 python -m experiments.mixed-lora-seed11.curves
 ~~~
+
+## 最后一步的重复生成
+
+主结果使用固定预算最后一步的首次全量生成。为核对实际加载的权重和生成波动，另起一个 vLLM 进程，直接加载最后一步，连续生成同一测试集两次。重复生成单独归档，不参与模型选择或主表计分。[核验代码](replay.py) 从 vLLM 的实际融合投影中读取每个 Q/V 切片，与从冻结权重和检查点独立计算的 $W_0+BA$ 逐张量比较。随后加载倒数第二个检查点再切回最后一步，检查切换前后的 Q/V 摘要。以下以 Ouro CRG 为例。
+
+~~~bash
+experiments/mixed-lora-seed11/launch.sh 3 repeat ouro crg
+CUDA_VISIBLE_DEVICES="" python -m experiments.mixed-lora-seed11.replay ouro crg --compare
+CUDA_VISIBLE_DEVICES="" python -m experiments.mixed-lora-seed11.repeats --publish ouro crg
+~~~
+
+Ouro CRG 另做两项检查。第一项用主实验的 `vllm_stage_reuse --probe-output` 在一个新引擎上依次生成步骤 2,700 和 3,000 的完整测试集。[该次检查](report/repeats/ouro-crg-pair.json)的逐条一致性判定为失败。两步分别答对 1,907 和 1,870 题，首次评测为 1,907 和 1,869 题。该工具保留各任务摘要和预测哈希，临时生成文本随检查结束清理。第二项使用 `repeat ouro crg --switch`，先在新的引擎上生成两次最后一步的结果，再用倒数第二个检查点做一次完整生成，最后切回末步重新生成。比较脚本与发布脚本均加 `--switch`。所有诊断都保持原始训练与评测文件不变。
+
+[Ouro CRG 末步全量重复生成](report/repeats/ouro-crg.json)在新进程 A 中答对 1,870 题，两次生成文本相同。[第二个新进程 B](report/repeats/ouro-crg-switch.json)答对 1,873 题，B 内两次连续生成和切换回末步后的生成文本全部相同。A 与 B 的末步 Q/V 权重摘要一致，文本不同 400 条，11 题从对变错、14 题从错变对。以上各次生成使用同一训练种子和同一套检查点。

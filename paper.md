@@ -24,7 +24,7 @@ TRACE 报告 8 项任务的平均分 OP，CRG 报告 10 项任务的平均 pass@
 | CODA-Prompt | 29.73 | 10.175 | 29.19 | 9.075 |
 | Ours，秩 8 | 56.73 | 48.300 | 65.58 | 47.850 |
 | Ours，秩 32 | 57.91 | 50.000 | 66.50 | 48.575 |
-| LoRA + mixed training（离线） | — | 46.725 | — | — |
+| LoRA + mixed training（离线） | 57.12 | 46.725 | — | — |
 
 ### 表 2 Ouro 秩 8 的 Fisher 标定读出
 
@@ -173,7 +173,7 @@ $$
 
 ### 4.4 Ouro-1.4B 主结果
 
-两套基准都只在第 4 轮计算任务交叉熵。TRACE 的两档 Ours 和六条基线均从冻结 Ouro 重新训练，在 64 个训练阶段检查点上合计评测 498,816 条输入。CRG 的八条轨迹沿用原有的末轮监督，合计评测 320,000 条输入。 [CRG 主结果和资源统计](experiments/trace-crg-shared-fisher-seed11/report/main-summary.md#crg-algorithmic) · [TRACE 末轮监督的复现设置](experiments/trace-native-ce-seed11/README.md)
+两套基准都只在第 4 轮计算任务交叉熵。TRACE 的两档 Ours 和六条顺序训练基线均从冻结 Ouro 重新训练，在 64 个训练阶段检查点上合计评测 498,816 条输入。CRG 的八条持续学习轨迹沿用原有的末轮监督，合计评测 320,000 条输入。 [CRG 主结果和资源统计](experiments/trace-crg-shared-fisher-seed11/report/main-summary.md#crg-algorithmic) · [TRACE 末轮监督的复现设置](experiments/trace-native-ce-seed11/README.md)
 
 #### TRACE 官方顺序 1
 
@@ -191,6 +191,7 @@ $$
 | CODA-Prompt | 29.73 | 48.64 | +34.27 | -21.62 | +5.15 |
 | Ours，秩 8 | 56.73 | 56.48 | +34.46 | +0.29 | +13.88 |
 | Ours，秩 32 | 57.91 | 58.30 | +36.20 | -0.45 | +13.98 |
+| LoRA + mixed training（离线） | 57.12 | — | — | — | — |
 
 在这一顺序与种子上，秩 8 Ours 的最终 OP 比 InfLoRA 高 0.70 个百分点。即时分差和后续阶段的任务保持分别贡献 0.42 和 0.28 个百分点。 [Ours 完整矩阵](experiments/trace-native-ce-seed11/report/ouro-trace/ours-rank8.md) · [InfLoRA 完整矩阵](experiments/trace-native-ce-seed11/report/ouro-trace/inflora.md)
 
@@ -253,11 +254,11 @@ CRG 上，秩 8 和秩 32 LoopLoRA 与 InfLoRA 的最终 pass@1 分差分别为 
 
 ### 4.6 Inkling 2 Mini Base 跨底座比较
 
-Inkling 2 Mini Base 在第 6 至 17 层之间执行原生三轮循环，层号从 0 开始。前六层和末六层各执行一次。两档 Ours 和四个低秩基线适配循环核的 24 个 Q/V 投影，两个提示基线使用 32 个连续输入位置。Ours 等权标定第 2、3 轮，每批各三组探针观测，摘要秩、探针宽度和历史强度沿用 Ouro 配方。每个读出经过底座的末六层和词表头。 [模型配置](https://huggingface.co/thinkingmachines/Inkling-2-Mini-Base/blob/b733a3f3232b24bf3f8015d80ca16705d972d40a/config.json)
+Inkling 2 Mini Base 在第 6 至 17 层之间执行原生三轮循环，层号从 0 开始。前六层和末六层各执行一次。两档 Ours、四个顺序低秩基线和离线混合 LoRA 均适配循环核的 24 个 Q/V 投影，两个提示基线使用 32 个连续输入位置。Ours 等权标定第 2、3 轮，每批各三组探针观测，摘要秩、探针宽度和历史强度沿用 Ouro 配方。每个读出经过底座的末六层和词表头。 [模型配置](https://huggingface.co/thinkingmachines/Inkling-2-Mini-Base/blob/b733a3f3232b24bf3f8015d80ca16705d972d40a/config.json)
 
-16 条轨迹采用同一冻结 Inkling 快照作为起点，使用第 4.1 节的样本划分、种子 11、有效训练批量 16 和逐任务生成上限。监督 token 由各底座的原生 tokenizer 编码，并在同一底座的各方法之间对齐。Inkling 训练采用官方专家权重的 BF16 反量化值，评测加载发布时的 NVFP4 与 MXFP8 打包权重。所有方法在 vLLM 中按输入长度稳定排序，每批至多提交 64 条请求。 [末轮监督配方](experiments/trace-native-ce-seed11/README.md#inkling-trace-与-crg) · [冻结权重和训练一致性检查](experiments/trace-native-ce-seed11/inkling-storage.md)
+16 条持续学习轨迹和两条离线混合训练轨迹采用同一冻结 Inkling 快照作为起点，使用第 4.1 节的样本划分、种子 11、有效训练批量 16 和逐任务生成上限。监督 token 由各底座的原生 tokenizer 编码，并在同一底座的各方法之间对齐。Inkling 训练采用官方专家权重的 BF16 反量化值，评测加载发布时的 NVFP4 与 MXFP8 打包权重。所有方法在 vLLM 中按输入长度稳定排序，每批至多提交 64 条请求。 [末轮监督配方](experiments/trace-native-ce-seed11/README.md#inkling-trace-与-crg) · [冻结权重和训练一致性检查](experiments/trace-native-ce-seed11/inkling-storage.md)
 
-两个基准的 144 个训练阶段使用相同的末轮监督规则。TRACE 上八种配置各完成 2,220 次主监督更新，监督 2,049,440 个目标 token。CRG 上各完成 3,000 次主监督更新，监督 859,530 个目标 token。两种秩的 LoopLoRA 均使用 TRACE 独立标定集上的 53,038 个目标位置和 CRG 训练集上的 23,192 个目标位置来估计 Fisher。八种配置在 TRACE 和 CRG 上分别生成并核验了 498,816 和 320,000 条阶段预测。 [统一监督的复现设置](experiments/trace-native-ce-seed11/README.md) · [CRG 真权重预检](experiments/inkling-mini-trace-crg-seed11/report/preflight-receipt.json) · [TRACE 分阶段训练统计](experiments/trace-native-ce-seed11/report/efficiency.md#inkling-trace-的两种秩与训练耗时)
+两个基准的 144 个持续学习阶段使用相同的末轮监督规则。TRACE 上八种持续学习配置各完成 2,220 次主监督更新，监督 2,049,440 个目标 token。CRG 上各完成 3,000 次主监督更新，监督 859,530 个目标 token。两种秩的 LoopLoRA 均使用 TRACE 独立标定集上的 53,038 个目标位置和 CRG 训练集上的 23,192 个目标位置来估计 Fisher。八种持续学习配置在 TRACE 和 CRG 上分别生成并核验了 498,816 和 320,000 条阶段预测。 [统一监督的复现设置](experiments/trace-native-ce-seed11/README.md) · [CRG 真权重预检](experiments/inkling-mini-trace-crg-seed11/report/preflight-receipt.json) · [TRACE 分阶段训练统计](experiments/trace-native-ce-seed11/report/efficiency.md#inkling-trace-的两种秩与训练耗时)
 
 #### Inkling 在 TRACE 官方顺序 1 上的结果
 
@@ -354,5 +355,7 @@ InfLoRA 固定输入因子，LoopLoRA 同时学习输入、输出因子。单任
 | 无 Fisher | 16.728 | 0 | 7.825 | 0 |
 | Fisher(4) | 16.680 | 1,156 | 7.750 | 408 |
 | Fisher(2,4) | 16.648 | 1,151 | 7.875 | 415 |
+
+混合训练的主结果固定采用最后一步首次全量生成的分数。Ouro CRG 首次答对 1,869/4,000 题，两个独立新进程直接加载末步后分别答对 1,870 和 1,873 题。两个新进程中，实测 48 个 Q/V 投影都与冻结权重加末步 LoRA 的结果逐位一致。两个进程间有 400 条生成文本不同，各进程内连续两次生成的文本均相同。第二个进程随后加载第 2,700 步做一次全量生成，再加载第 3,000 步，其末步文本与该进程首次末步文本逐条相同。 [重复生成与检查点切换](experiments/mixed-lora-seed11/README.md#最后一步的重复生成)
 
 旧版 TRACE 辅助监督实验、早期硬谱分段、路由探索和多深度对照保存在独立实验归档。 [补充实验与历史记录](docs/archive.md)

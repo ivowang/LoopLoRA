@@ -144,3 +144,85 @@ def test_manuscript_includes_only_audited_joint_endpoints():
     overview = f"| {label} | " + " | ".join(cells) + " |"
     assert overview in paper
     assert trajectory.paper_text(paper.replace(overview, overview.replace(cells[1], "99.123"))) == paper
+
+
+def test_generation_replay_detects_text_and_accuracy_independently():
+    replay = import_module("experiments.mixed-lora-seed11.replay")
+    old = [{"id": "a", "prediction": "1", "correct": True, "finish_reason": "stop"},
+           {"id": "b", "prediction": "2", "correct": False, "finish_reason": "stop"}]
+    fresh = [old[0] | {"prediction": "0", "correct": False},
+             old[1] | {"prediction": "3", "correct": True, "finish_reason": "length"}]
+    checked = replay.diff(old, fresh)
+    assert checked == {"count": 2, "text": 2, "finish": 1, "correct_to_wrong": 1, "wrong_to_correct": 1}
+    with pytest.raises(ValueError):
+        replay.diff(old, fresh[::-1])
+
+
+@pytest.mark.parametrize("model", ["ouro", "inkling"])
+def test_deployed_hash_reads_real_q_and_v_slices(tmp_path, model):
+    from types import SimpleNamespace as Node
+    from safetensors.torch import save_file
+    import torch
+    replay = import_module("experiments.mixed-lora-seed11.replay")
+    bank = {}
+    frozen = {}
+    weight = torch.zeros((6, 2), dtype=torch.bfloat16)
+    for target, index, value in [("q_proj", 0, .5), ("v_proj", 5, 1.)]:
+        a = torch.ones(1, 2)
+        b = torch.tensor([[value]])
+        bank[f"core.0.{target}"] = {"all": {"branches": [{"a": a, "b": b}]}}
+        name = f"model.layers.0.self_attn.{target}.weight"
+        if model == "inkling":
+            name = f"model.llm.layers.0.attn.{'wq_du' if index == 0 else 'wv_dv'}.weight"
+        frozen[name] = torch.ones((1, 2), dtype=weight.dtype)
+        weight[index] = 1 + value
+    path = tmp_path / "model.safetensors"
+    save_file(frozen, str(path))
+    layer = Node(self_attn=Node(q_size=1, kv_size=1, qkv_proj=Node(weight=weight)),
+                 attn=Node(qkvr=Node(weight=weight), split_sizes=[1] * 6))
+    net = Node(model=Node(layers=[layer]))
+    opts = dict(backbone=model, weights=str(path), bank=bank)
+    original = replay.deployed(net, **opts)
+    weight[1, 0] = 11
+    assert replay.deployed(net, **opts) == original
+    weight[-1, 0] = 7
+    with pytest.raises(ValueError, match="vLLM"):
+        replay.deployed(net, **opts)
+
+
+def test_offline_replay_audit_is_bound_to_the_primary_checkpoint():
+    from copy import deepcopy
+    repeat = import_module("experiments.mixed-lora-seed11.repeats")
+    report = import_module("experiments.mixed-lora-seed11.report")
+    main = report.read(report.REPORT / "ouro-crg.json")
+    replay = report.read(report.REPORT / "repeats/ouro-crg.json")
+    repeat.verify(main, replay)
+    assert replay["averages"]["original"] == main["metrics"]["average"]
+    for field in ("fresh", "restored"):
+        bad = deepcopy(replay)
+        bad["weights"]["final"][field] = "9" * 64
+        with pytest.raises(ValueError):
+            repeat.verify(main, bad)
+    bad = deepcopy(replay)
+    bad["totals"]["original_to_fresh"]["text"] += 1
+    with pytest.raises(ValueError):
+        repeat.verify(main, bad)
+    bad = deepcopy(replay)
+    bad["averages"]["unchanged"] += .001
+    with pytest.raises(ValueError):
+        repeat.verify(main, bad)
+
+
+def test_diagnostic_switch_requires_both_distinct_engines():
+    audit = import_module("experiments.mixed-lora-seed11.repeats")
+    main = audit.read(audit.REPORT / "ouro-crg.json")
+    repeat = audit.read(audit.REPORT / "repeats/ouro-crg.json")
+    with pytest.raises(ValueError):
+        audit.verify(main, repeat, switch=True, previous=repeat)
+    switch = audit.read(audit.REPORT / "repeats/ouro-crg-switch.json")
+    audit.verify(main, switch, switch=True, previous=repeat)
+    assert switch['totals']['fresh_to_restored']['text'] == 0
+    assert switch['totals']['between_fresh_processes']['text'] == 400
+    switch["scores"]["first_fresh"]["ab"]["predictions_sha256"] = "9"*64
+    with pytest.raises(ValueError):
+        audit.verify(main, switch, switch=True, previous=repeat)

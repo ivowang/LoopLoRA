@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
-# Usage: launch.sh GPU train|evaluate ouro|inkling trace|crg [--first I --last J]
+# Usage: launch.sh GPU train|evaluate|repeat ouro|inkling trace|crg [--first I --last J]
 set -euo pipefail
 cd "$(dirname "$0")/../.."
 gpu=$1
 shift
 action=$1 model=$2 bench=$3
-[[ $gpu =~ ^[0-3]$ && $action =~ ^(train|evaluate|check)$ &&
+[[ $gpu =~ ^[0-3]$ && $action =~ ^(train|evaluate|check|repeat)$ &&
    $model =~ ^(ouro|inkling)$ && $bench =~ ^(trace|crg)$ ]] || exit 2
 base=/data0/ziyi/looplora
 study="$base/mixed-lora-seed11"
@@ -48,4 +48,9 @@ if [[ $action == evaluate ]]; then
     log="$out/evaluate-gpu-$gpu.log"
 fi
 echo "$(date -Iseconds) GPU $gpu $* log $log" | tee -a "$log"
+if [[ $action == repeat ]]; then
+    [[ -s $out/training.json ]] || exit 2
+    shift
+    exec "$python" -m experiments.mixed-lora-seed11.replay "$@" >>"$log" 2>&1
+fi
 exec "$python" -m "$module" "$@" >>"$log" 2>&1
