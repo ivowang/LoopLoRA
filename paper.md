@@ -10,7 +10,7 @@ LoopLoRA 在冻结循环语言模型的 Q/V 投影上为每个任务增加一组
 
 ### 表 1 两个底座上的最终表现
 
-TRACE 报告 8 项任务的平均分 OP，CRG 报告 10 项任务的平均 pass@1，均以百分制表示。每个数都来自学完最后一项任务后的全量评测。 [逐阶段矩阵与实验日志](docs/README.md#主结果与阶段矩阵) · [五项指标与训练资源](experiments/trace-native-ce-seed11/report/comparison.md)
+TRACE 报告 8 项任务的平均分 OP，CRG 报告 10 项任务的平均 pass@1，均以百分制表示。每个数都来自固定训练预算最后一步的全量评测。离线混合训练从一开始就可以使用全部任务的训练样本。该行中尚未完成核验的组合以横线标记。 [混合训练矩阵](docs/README.md#离线混合训练) · [逐阶段矩阵与实验日志](docs/README.md#主结果与阶段矩阵) · [五项指标与训练资源](experiments/trace-native-ce-seed11/report/comparison.md)
 
 <!-- results overview -->
 
@@ -24,6 +24,7 @@ TRACE 报告 8 项任务的平均分 OP，CRG 报告 10 项任务的平均 pass@
 | CODA-Prompt | 29.73 | 10.175 | 29.19 | 9.075 |
 | Ours，秩 8 | 56.73 | 48.300 | 65.58 | 47.850 |
 | Ours，秩 32 | 57.91 | 50.000 | 66.50 | 48.575 |
+| LoRA + mixed training（离线） | — | 46.725 | — | — |
 
 ### 表 2 Ouro 秩 8 的 Fisher 标定读出
 
@@ -219,6 +220,7 @@ CODA-Prompt 学完第三项任务 MeetingBank 后，C-STANCE 上输出单个合�
 | CODA-Prompt | 10.175 | 27.200 | +20.425 | -18.917 | +7.528 |
 | Ours，秩 8 | 48.300 | 48.250 | +39.425 | +0.056 | +9.806 |
 | Ours，秩 32 | 50.000 | 50.250 | +41.825 | -0.278 | +9.361 |
+| LoRA + mixed training（离线） | 46.725 | — | — | — | — |
 
 CRG 上，秩 8 和秩 32 LoopLoRA 与 InfLoRA 的最终 pass@1 分差分别为 +4.700 和 +6.400 个百分点，即时分差分别为 +4.325 和 +6.325 个百分点。秩 8 LoopLoRA 在 `ab` 和 `binary_alternation` 上相对 InfLoRA 的分差分别为 +35.50 和 +15.25 个百分点。 [CRG 八张完整矩阵](experiments/trace-crg-shared-fisher-seed11/report/crg-matrices.md)
 

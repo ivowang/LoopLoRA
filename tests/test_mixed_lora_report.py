@@ -116,3 +116,31 @@ def test_comparison_uses_every_task_at_each_true_budget(model, bench, cuts):
     row["meta"]["budget_cuts"] = [0, *cuts[1:]]
     with pytest.raises(ValueError):
         curves.comparison(model, bench, row)
+
+
+def test_manuscript_includes_only_audited_joint_endpoints():
+    report = import_module("experiments.mixed-lora-seed11.report")
+    trajectory = import_module("experiments.trace-native-ce-seed11.trajectory")
+    paper = trajectory.PAPER.read_text()
+    index = trajectory.DOCS.read_text()
+    label = "LoRA + mixed training（离线）"
+    cells = []
+    checked = []
+    for model in ("ouro", "inkling"):
+        for bench in ("trace", "crg"):
+            stem = f"{model}-{bench}"
+            if not (report.REPORT / f"{stem}.json").exists():
+                cells.append("—")
+                continue
+            metrics = report.published(model, bench)
+            value = report.percent(metrics["average"], bench)
+            assert metrics["generations"] == (62352 if bench == "trace" else 40000)
+            cells.append(value)
+            checked.append(stem)
+            assert f"[{value}](../experiments/mixed-lora-seed11/report/{stem}.md)" in index
+            section = paper.partition(f"<!-- results {stem} -->")[2].strip().split("\n\n")[0]
+            assert f"| {label} | {value} | — | — | — | — |" in section
+    assert checked
+    overview = f"| {label} | " + " | ".join(cells) + " |"
+    assert overview in paper
+    assert trajectory.paper_text(paper.replace(overview, overview.replace(cells[1], "99.123"))) == paper
