@@ -207,10 +207,12 @@ CRG 和 TRACE 的末轮监督配方均通过真权重预检。TRACE 上的顺序
 | InfLoRA | — | — | — | — | — |
 | HiDe-Prompt | — | — | — | — | — |
 | CODA-Prompt | — | — | — | — | — |
-| Ours，秩 8 | — | — | — | — | — |
+| Ours，秩 8 | 65.58 | 65.44 | +48.93 | +0.16 | +6.93 |
 | Ours，秩 32 | — | — | — | — | — |
 
 顺序 LoRA 在严格匹配下的最终 OP 为 22.89，BWT 为 -48.50 个百分点。学完最后一个任务 20Minuten 后，四个整串匹配任务中有 2,850 / 2,902 条生成以换行结尾，前一阶段为 0 条。去除这四项任务预测与参考的首尾空白后，最终 OP 为 53.90，BWT 为 -13.06 个百分点。严格分数的下降包含明显的输出格式变化。 [完整阶段矩阵和逐任务计数](experiments/trace-native-ce-seed11/report/inkling-trace/lora.md)
+
+秩 8 LoopLoRA 的最终 OP 在两种计分下均为 65.58，BWT 均为 +0.16 个百分点。去除首尾空白后，它比顺序 LoRA 的即时分数高 0.12 个百分点，最终分数高 11.68 个百分点。其中 11.56 个百分点来自旧任务在后续训练中的分数变化。两种方法还在是否为每项任务新增低秩分支上有区别，单凭这一对照无法分离 Fisher 的贡献。 [秩 8 完整矩阵](experiments/trace-native-ce-seed11/report/inkling-trace/ours-rank8.md) · [计分敏感性分析](experiments/trace-native-ce-seed11/report/trace-whitespace.md)
 
 #### Inkling 在 CRG Algorithmic 上的结果
 
