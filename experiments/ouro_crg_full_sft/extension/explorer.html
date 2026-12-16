@@ -101,7 +101,7 @@ h2{font-size:1.24rem}
 <div class="scroll"><table class="top"><thead><tr><th>基准</th><th>F(1)</th><th>F(2)</th><th>F(3)</th><th>F(4)</th><th>4 − 1</th><th>F(4) &gt; F(1)</th><th>严格递增</th></tr></thead><tbody>@@SUMMARY@@</tbody></table></div>
 <p class="quiet">单位为百分点，显示三个训练洗牌种子的均值与样本标准差。4 − 1 先在同一种子内相减。严格递增指 F(1) &lt; F(2) &lt; F(3) &lt; F(4)。</p>
 <div class="notes">@@NOTES@@</div>
-<figure><img src="@@DEPTH@@" alt="配对种子的各深度遗忘量及其平均值"><figcaption>折线连接同一种子的四次实验，深色粗线和数字为三个种子的均值。</figcaption></figure>
+<figure><img src="@@DEPTH@@" alt="配对种子的各深度遗忘量及其平均值"><figcaption>折线连接同一种子的四次实验，深色粗线和数字为三个种子的均值。各基准的纵轴按自身分数范围标注。</figcaption></figure>
 <p>F 大可能来自较高的即时得分，也可能来自较低的最终得分。d=1 同样使用经过循环预训练的 Ouro。此实验固定样本和更新次数，深度同时改变训练计算量和推理过程。</p>
 </section>
 <section id="explore">
@@ -132,7 +132,7 @@ h2{font-size:1.24rem}
 <figure><img src="@@HISTORY@@" alt="逐阶段旧任务遗忘与答案参考损失的变化"><figcaption>阶段 k 等权统计第 1 到 k−1 项，每项均相对自身刚学完时的分数或损失。</figcaption></figure>
 <h2>差距是在哪一步出现的？</h2>
 <p>对每个旧任务，先计算本阶段训练前减去训练后的分数，再用四轮的变化减去单轮的变化，最后除以旧任务总数。将右侧和下方合计栏以外的单元相加，就得到 F(4) − F(1)。</p>
-<figure><img src="@@CHANGES@@" alt="每个旧任务和后续学习阶段对四轮与单轮遗忘差的贡献"><figcaption>行是旧任务，列是本阶段新学的任务。橙色增加差距，蓝色抵消差距，空白处不参与计算。最右列和最下行是两种求和方式，右下角给出总差值。</figcaption></figure>
+<figure><img src="@@CHANGES@@" alt="每个旧任务和后续学习阶段对四轮与单轮遗忘差的贡献"><figcaption>行是旧任务，列是本阶段新学的任务。橙色表示对 F(4) − F(1) 的正贡献，蓝色表示负贡献，空白处不参与计算。最右列和最下行是两种求和方式，右下角给出总差值。</figcaption></figure>
 </section>
 <section id="appendix">
 <div class="kicker">04 &nbsp; / &nbsp; 核查</div>

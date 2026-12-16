@@ -52,10 +52,17 @@ def records(name, url):
                f'<td>{primary["increasing"]}/3</td></tr>')
     immediate = endpoint["metrics"]["old_immediate"]["mean"]
     final = endpoint["metrics"]["old_final"]["mean"]
-    counts = (f'在 {endpoint["direction"]["positive"]}/3 个种子上四轮比单轮遗忘更多，'
-              f'有 {primary["increasing"]}/3 个种子随深度严格递增。')
-    note = (f'<p><strong>{name.upper()}</strong>　{counts}前 {len(primary["order"])-1} 项任务的四轮减单轮得分差，'
-            f'刚学完时为 {immediate:+.2f} 点，最终为 {final:+.2f} 点。</p>')
+    direction = endpoint["direction"]
+    if direction["positive"] and direction["negative"]:
+        finding = "四轮与单轮的遗忘差随种子改变方向。"
+    elif direction["positive"] == len(primary["seeds"]):
+        finding = "三个种子上，四轮均比单轮遗忘更多。"
+    else:
+        finding = f'四轮比单轮遗忘更多的种子有 {direction["positive"]} 个。'
+    reduced = [item["mean"] for item in endpoint["leave_one_out"].values()]
+    note = (f'<p><strong>{name.upper()}</strong>　{finding}前 {len(primary["order"])-1} 项任务的四轮减单轮得分差，'
+            f'刚学完时为 {immediate:+.2f} 点，最终为 {final:+.2f} 点。'
+            f'仅在汇总时逐一去掉一项旧任务，平均遗忘差在 {min(reduced):+.2f} 与 {max(reduced):+.2f} 点之间。</p>')
     return dict(order=primary["order"], seeds=primary["seeds"], cells=cells), summary, note, details
 
 
