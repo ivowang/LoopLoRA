@@ -1,0 +1,103 @@
+{
+  "batch_probe": null,
+  "depth": 3,
+  "differences": {},
+  "evaluation": {
+    "depths": [
+      3
+    ],
+    "dtype": "bfloat16",
+    "eval_batch": 64,
+    "eval_cache_gib": 12.0,
+    "eval_cap": 0,
+    "eval_seed": 3417,
+    "eval_split": "test",
+    "manifest_sha256": "dc7b6f9002898510a68ff990957d3cc79d914a3667448c23b205813102be0531",
+    "max_length": 2048,
+    "max_new_tokens": 0,
+    "model": "inkling",
+    "model_revision": [
+      "thinkingmachines/Inkling-2-Mini-Base",
+      "b733a3f3232b24bf3f8015d80ca16705d972d40a"
+    ],
+    "panel_cap": 0,
+    "primary_depths": [
+      3
+    ]
+  },
+  "evaluator": {
+    "backend": "vllm",
+    "engine": {
+      "vllm_gpu_memory_utilization": 0.85,
+      "vllm_max_num_batched_tokens": 8192,
+      "vllm_max_num_seqs": 128
+    },
+    "hf_snapshot_implementation_sha256": "ff1df2a787cde756ab9058d7d4546b271f2e24976d15abc722dd134c23961337",
+    "hf_snapshot_weights_sha256": "7a728d33fe4b5f3a385ba147330cbbf57590419eb2c11eab6af85d04656480b0",
+    "packages": {
+      "flashinfer-python": {
+        "record_sha256": "02981763e70331aebe8b9226cf60f3b1ee4bd535f03c14ee1874161be6d202cb",
+        "version": "0.7.6.post1"
+      },
+      "huggingface-hub": {
+        "record_sha256": "1ff187f34b24237cf3b6ecc6257caed6e7e3fb6acedf1d1bb032c186a8d8d6a2",
+        "version": "2.7.0"
+      },
+      "rouge": {
+        "record_sha256": "39935500ac7838305594a9c93f486e408e1547f6a6a414938c3bd2120d047f16",
+        "version": "1.0.1"
+      },
+      "sacrebleu": {
+        "record_sha256": "ce7a87ef1646e048e831d3b29801ef7833f923f24b2d0725d97ac2eae0fd43b3",
+        "version": "2.6.0"
+      },
+      "safetensors": {
+        "record_sha256": "c5110881c0c39a4f163a23b2ccc88cad19ce1823b6dce1ceef353d33f16c004b",
+        "version": "0.8.0"
+      },
+      "tokenizers": {
+        "record_sha256": "594502c82016a506018a24f94c695aedbb52432e63e705b29c75e80e886500a5",
+        "version": "0.23.3"
+      },
+      "torch": {
+        "record_sha256": "7e04332d9c7e3f41ab7afefe40088976bbbf4dae365886440972da207596af10",
+        "version": "2.14.0"
+      },
+      "transformers": {
+        "record_sha256": "8a140a83314c5d16ed3e687ca1685100ff0b9bd80eb58a5bd9101a36d96095fb",
+        "version": "5.25.1"
+      },
+      "triton": {
+        "record_sha256": "1d5f0df0b0aae7286bb561d2087ff18a0f12107d55b7975d05767892f52f2925",
+        "version": "3.8.0"
+      },
+      "vllm": {
+        "record_sha256": "33e8782bd34c45fd9199c044492ce31f928b20f6334f98fba940ed03cf1ddbf7",
+        "version": "0.35.0"
+      }
+    },
+    "source_sha256": "60b7e53ecdac8c8434530ac5804aa4af41829afd5fb6aeaeca5ed7d91a3c94ea",
+    "torch_cuda": "13.0",
+    "torch_revision": "08187d9e0fba026dc8217405802ab5381dc88d90",
+    "torch_version": "2.14.0+cu130",
+    "worker_environment": {
+      "VLLM_BATCH_INVARIANT": "0",
+      "VLLM_ENABLE_V1_MULTIPROCESSING": "0",
+      "VLLM_FLOAT32_MATMUL_PRECISION": "highest"
+    }
+  },
+  "exact_parity": true,
+  "model": "inkling",
+  "predictions_compared": 15588,
+  "reference_journals_sha256": {
+    "3": "eee4fe6c7834310478440734b5070b106b6a4c8b9df79ae4ade7a21325263c9d",
+    "4": "6ecfa079306a7ab394afe70d34a47ec8b4fc5cc09092dc0c19eb00d00fda8f66"
+  },
+  "run": "/data0/ziyi/looplora/trace-native-ce-seed11/inkling/trace/lora",
+  "stages": [
+    3,
+    4
+  ],
+  "total_seconds": 1329.4098611399531,
+  "vllm_start_seconds": 34.251078344881535
+}

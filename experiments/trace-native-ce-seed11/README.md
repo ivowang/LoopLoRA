@@ -63,7 +63,7 @@ TRACE 默认输出为 `/data0/ziyi/looplora/trace-native-ce-seed11/inkling`。�
 
 训练和评测的独立耗时、利用率采样及提速对照入口见 [工程效率记录](report/efficiency.md)。`experiments.trace-native-ce-seed11.dispatch_vllm` 使用同一套 GPU 和逐阶段租约，把同一方法已提交的相邻二至四个检查点交给一个 vLLM 引擎，写入原有阶段记录和逐条预测。 [分组入口](dispatch_vllm.py)
 
-对 LoRA 类方法，先用 `vllm_stage_reuse --probe-output` 在相同配方下复算至少两个完整的阶段，再用 `--proof` 指定通过的逐条一致性回执。 [逐条复算入口](vllm_stage_reuse.py) · [Ouro TRACE 回执](report/efficiency/ouro-reuse.json) · [Inkling CRG 回执](report/efficiency/inkling-reuse.json)
+对 LoRA 类方法，先用 `vllm_stage_reuse --probe-output` 在相同配方下复算至少两个完整的阶段，再用 `--proof` 指定通过的逐条一致性回执。 [逐条复算入口](vllm_stage_reuse.py) · [Ouro TRACE 回执](report/efficiency/ouro-reuse.json) · [Inkling TRACE 回执](report/efficiency/inkling-trace-reuse.json) · [Inkling CRG 回执](report/efficiency/inkling-reuse.json)
 
 HiDe-Prompt 和 CODA-Prompt 直接使用原生评测入口的 `--first` 和 `--last`，只改变连续的阶段范围。`--proof` 指向同一输出目录的 `preflight/receipt.json`。入口检查相同方法的两阶段开发集记录、模型、末轮监督、训练来源和各阶段锁。Inkling 的开发预检在同一引擎上切换两阶段，Ouro 的开发预检分别运行两个阶段，并单独验证词表头替换与恢复。这些预检只覆盖开发集。每阶段的正式分数都通过原有的全量预测和计分审计后才进入主表。 [原生连续提示评测](../../looplora/prompt_evaluation.py)
 
