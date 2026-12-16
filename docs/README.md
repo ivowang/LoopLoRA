@@ -13,13 +13,13 @@
 
 ## 主结果与阶段矩阵
 
-已核验 29 / 32 张主结果矩阵。**点击分数可查看完整的训练阶段 × 测试任务矩阵。** TRACE 报告严格计分的最终 OP，CRG 报告最终宏平均 pass@1，均为百分制。横线表示全量评测或核验尚未完成。两套任务流都只在原生最后一轮监督，Ouro 为第 4 轮，Inkling 为第 3 轮。
+已核验 30 / 32 张主结果矩阵。**点击分数可查看完整的训练阶段 × 测试任务矩阵。** TRACE 报告严格计分的最终 OP，CRG 报告最终宏平均 pass@1，均为百分制。横线表示全量评测或核验尚未完成。两套任务流都只在原生最后一轮监督，Ouro 为第 4 轮，Inkling 为第 3 轮。
 
 | 方法 | Ouro TRACE | Ouro CRG | Inkling TRACE | Inkling CRG |
 | --- | ---: | ---: | ---: | ---: |
 | LoRA | [42.09](../experiments/trace-native-ce-seed11/report/ouro-trace/lora.md) | [26.775](../experiments/trace-crg-shared-fisher-seed11/report/crg-matrices.md#lora) | [22.89](../experiments/trace-native-ce-seed11/report/inkling-trace/lora.md) | [30.625](../experiments/trace-native-ce-seed11/report/inkling-crg/lora.md) |
 | O-LoRA | [52.23](../experiments/trace-native-ce-seed11/report/ouro-trace/o-lora.md) | [24.300](../experiments/trace-crg-shared-fisher-seed11/report/crg-matrices.md#o-lora) | [60.42](../experiments/trace-native-ce-seed11/report/inkling-trace/o-lora.md) | [35.850](../experiments/trace-native-ce-seed11/report/inkling-crg/o-lora.md) |
-| SD-LoRA | [20.82](../experiments/trace-native-ce-seed11/report/ouro-trace/sd-lora.md) | [23.550](../experiments/trace-crg-shared-fisher-seed11/report/crg-matrices.md#sd-lora) | [20.67](../experiments/trace-native-ce-seed11/report/inkling-trace/sd-lora.md) | — |
+| SD-LoRA | [20.82](../experiments/trace-native-ce-seed11/report/ouro-trace/sd-lora.md) | [23.550](../experiments/trace-crg-shared-fisher-seed11/report/crg-matrices.md#sd-lora) | [20.67](../experiments/trace-native-ce-seed11/report/inkling-trace/sd-lora.md) | [27.250](../experiments/trace-native-ce-seed11/report/inkling-crg/sd-lora.md) |
 | InfLoRA | [56.03](../experiments/trace-native-ce-seed11/report/ouro-trace/inflora.md) | [43.600](../experiments/trace-crg-shared-fisher-seed11/report/crg-matrices.md#inflora) | [64.24](../experiments/trace-native-ce-seed11/report/inkling-trace/inflora.md) | [47.925](../experiments/trace-native-ce-seed11/report/inkling-crg/inflora.md) |
 | HiDe-Prompt | [49.99](../experiments/trace-native-ce-seed11/report/ouro-trace/hide-prompt.md) | [25.950](../experiments/trace-crg-shared-fisher-seed11/report/crg-matrices.md#hide-prompt) | [52.63](../experiments/trace-native-ce-seed11/report/inkling-trace/hide-prompt.md) | [33.800](../experiments/trace-native-ce-seed11/report/inkling-crg/hide-prompt.md) |
 | CODA-Prompt | [29.73](../experiments/trace-native-ce-seed11/report/ouro-trace/coda-prompt.md) | [10.175](../experiments/trace-crg-shared-fisher-seed11/report/crg-matrices.md#coda-prompt) | — | — |
@@ -47,7 +47,7 @@
 - [逐阶段 BWT 分解](../experiments/trace-native-ce-seed11/report/stage-transfer.md) 将旧任务分数变化定位到每次训练。 [TRACE 图](../experiments/trace-native-ce-seed11/report/trace-stage-transfer.svg) · [CRG 图](../experiments/trace-native-ce-seed11/report/crg-stage-transfer.svg)
 - [TRACE 输出空白敏感性](../experiments/trace-native-ce-seed11/report/trace-whitespace.md) 比较严格计分与去除首尾空白后的最终分数、即时分数、净习得、BWT 和 FWT，并列出 C-STANCE 和 FOMC 各阶段的合法选项输出率。
 - [CRG 逐题比较](../experiments/trace-native-ce-seed11/report/crg-pairs.md) 统计各方法与 InfLoRA 在最后阶段分别单独答对的题数，并将旧任务的 BWT 拆成对转错与错转对。
-- [SD-LoRA 训练核验](studies/spectral-looplora/sd-lora-audit.md#原生第四轮监督重跑) 记录每阶段共享幅度和历史方向的变化。
+- [SD-LoRA 训练核验](studies/spectral-looplora/sd-lora-audit.md#两个底座的历史增量) 记录两个底座全部 36 个检查点的共享幅度、历史方向与末阶段前后的增量范数。
 - [Ouro CRG 主表与实验预算](../experiments/trace-crg-shared-fisher-seed11/report/main-summary.md#crg-algorithmic) · [Ouro CRG 与旧版 TRACE 的原始归档](../experiments/trace-crg-shared-fisher-seed11/report/summary.json)
 - [两套 TRACE 真权重预检](../experiments/trace-native-ce-seed11/README.md#真权重预检) · [Inkling CRG 真权重预检](../experiments/inkling-mini-trace-crg-seed11/report/preflight-receipt.json)
 - [训练与 vLLM 评测耗时](../experiments/trace-native-ce-seed11/report/efficiency.md) 汇总运行时间、GPU 利用率与逐条一致性对照。

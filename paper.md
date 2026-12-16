@@ -18,7 +18,7 @@ TRACE 报告 8 项任务的平均分 OP，CRG 报告 10 项任务的平均 pass@
 | --- | ---: | ---: | ---: | ---: |
 | LoRA | 42.09 | 26.775 | 22.89 | 30.625 |
 | O-LoRA | 52.23 | 24.300 | 60.42 | 35.850 |
-| SD-LoRA | 20.82 | 23.550 | 20.67 | — |
+| SD-LoRA | 20.82 | 23.550 | 20.67 | 27.250 |
 | InfLoRA | 56.03 | 43.600 | 64.24 | 47.925 |
 | HiDe-Prompt | 49.99 | 25.950 | 52.63 | 33.800 |
 | CODA-Prompt | 29.73 | 10.175 | — | — |
@@ -272,7 +272,7 @@ HiDe-Prompt 在末阶段为 7,794 个样本中的 7,751 个选中对应任务的
 | --- | ---: | ---: | ---: | ---: | ---: |
 | LoRA | 30.625 | 48.275 | +37.900 | -19.611 | +11.528 |
 | O-LoRA | 35.850 | 44.150 | +34.925 | -9.222 | +10.250 |
-| SD-LoRA | — | — | — | — | — |
+| SD-LoRA | 27.250 | 41.275 | +35.600 | -15.583 | +6.306 |
 | InfLoRA | 47.925 | 48.050 | +39.275 | -0.139 | +9.750 |
 | HiDe-Prompt | 33.800 | 34.950 | +27.225 | -1.278 | +8.583 |
 | CODA-Prompt | — | — | — | — | — |
@@ -282,6 +282,8 @@ HiDe-Prompt 在末阶段为 7,794 个样本中的 7,751 个选中对应任务的
 顺序 LoRA 和秩 8 LoopLoRA 的即时分数分别为 48.275 和 48.175。两者最终分数分别为 30.625 和 47.850。在前九项任务中，顺序 LoRA 有 849 道题从对变错，143 道从错变对。在 `binary_matrix` 的 400 道题中，它刚学完时答对 375 道，最后答对 30 道。 [顺序 LoRA 完整矩阵](experiments/trace-native-ce-seed11/report/inkling-crg/lora.md)
 
 O-LoRA 和秩 8 LoopLoRA 每阶段各训练 835,584 个参数。LoopLoRA 减去 O-LoRA 的即时分差为 +4.025 个百分点，旧任务后续变化项为 +7.975 个百分点，最终分差为 +12.000 个百分点。 [O-LoRA 完整矩阵](experiments/trace-native-ce-seed11/report/inkling-crg/o-lora.md)
+
+SD-LoRA 在前九项任务的 3,600 道题中，有 650 道从学完该任务时答对变为最终答错，89 道从错变对。学习 `ab` 前后，前九项任务的方向保持不变，合计历史增量的 Frobenius 范数从 6.78 变为 5.94。 [SD-LoRA 完整矩阵](experiments/trace-native-ce-seed11/report/inkling-crg/sd-lora.md) · [两个底座的历史增量核验](docs/studies/spectral-looplora/sd-lora-audit.md#两个底座的历史增量)
 
 HiDe-Prompt 在末阶段选对任务提示的样本数为 3,950 / 4,000，答对题数为 1,352 / 4,000。最后一项任务 `ab` 共 400 道题，其中 351 道选中对应提示，55 道答对。 [HiDe-Prompt 完整矩阵与路由统计](experiments/trace-native-ce-seed11/report/inkling-crg/hide-prompt.md)
 
