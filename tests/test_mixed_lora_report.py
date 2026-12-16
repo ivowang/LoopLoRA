@@ -273,16 +273,17 @@ def test_offline_replay_audit_is_bound_to_the_primary_checkpoint():
         repeat.verify(main, bad)
 
 
-def test_diagnostic_switch_requires_both_distinct_engines():
+@pytest.mark.parametrize("bench,text_differences", [("crg", 400), ("trace", 573)])
+def test_diagnostic_switch_requires_both_distinct_engines(bench, text_differences):
     audit = import_module("experiments.mixed-lora-seed11.repeats")
-    main = audit.read(audit.REPORT / "ouro-crg.json")
-    repeat = audit.read(audit.REPORT / "repeats/ouro-crg.json")
+    main = audit.read(audit.REPORT / f"ouro-{bench}.json")
+    repeat = audit.read(audit.REPORT / f"repeats/ouro-{bench}.json")
     with pytest.raises(ValueError):
         audit.verify(main, repeat, switch=True, previous=repeat)
-    switch = audit.read(audit.REPORT / "repeats/ouro-crg-switch.json")
+    switch = audit.read(audit.REPORT / f"repeats/ouro-{bench}-switch.json")
     audit.verify(main, switch, switch=True, previous=repeat)
     assert switch['totals']['fresh_to_restored']['text'] == 0
-    assert switch['totals']['between_fresh_processes']['text'] == 400
-    switch["scores"]["first_fresh"]["ab"]["predictions_sha256"] = "9"*64
+    assert switch['totals']['between_fresh_processes']['text'] == text_differences
+    switch["scores"]["first_fresh"][main["meta"]["order"][0]]["predictions_sha256"] = "9"*64
     with pytest.raises(ValueError):
         audit.verify(main, switch, switch=True, previous=repeat)

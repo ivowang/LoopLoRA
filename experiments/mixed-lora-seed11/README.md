@@ -90,3 +90,7 @@ CUDA_VISIBLE_DEVICES="" python -m experiments.mixed-lora-seed11.repeats --publis
 Ouro CRG 另做两项检查。第一项用主实验的 `vllm_stage_reuse --probe-output` 在一个新引擎上依次生成步骤 2,700 和 3,000 的完整测试集。[该次检查](report/repeats/ouro-crg-pair.json)的逐条一致性判定为失败。两步分别答对 1,907 和 1,870 题，首次评测为 1,907 和 1,869 题。该工具保留各任务摘要和预测哈希，临时生成文本随检查结束清理。第二项使用 `repeat ouro crg --switch`，先在新的引擎上生成两次最后一步的结果，再用倒数第二个检查点做一次完整生成，最后切回末步重新生成。比较脚本与发布脚本均加 `--switch`。所有诊断都保持原始训练与评测文件不变。
 
 [Ouro CRG 末步全量重复生成](report/repeats/ouro-crg.json)在新进程 A 中答对 1,870 题，两次生成文本相同。[第二个新进程 B](report/repeats/ouro-crg-switch.json)答对 1,873 题，B 内两次连续生成和切换回末步后的生成文本全部相同。A 与 B 的末步 Q/V 权重摘要一致，文本不同 400 条，11 题从对变错、14 题从错变对。以上各次生成使用同一训练种子和同一套检查点。
+
+Ouro TRACE 首次在 GPU 2 上评测第 2,220 步，OP 为 57.12。[新进程 A](report/repeats/ouro-trace.json) 在 GPU 3 上两次得到 56.89。[新进程 B](report/repeats/ouro-trace-switch.json) 回到 GPU 2，使用 `--switch` 两次得到 56.78。B 在评测第 1,905 步后切回第 2,220 步，7,794 条文本与 B 首次生成完全一致。B 与主结果有 583 条文本不同，A 与 B 有 573 条不同。A 与 B 的 48 个 Q/V 权重摘要一致。独立进程之间的差异未定位到具体算子。
+
+[Inkling CRG](report/repeats/inkling-crg.json) 首次评测与独立新进程的两次生成均答对 1,880 题。三次的 4,000 条输出文本和停止原因逐条相同。新进程在两次生成前后以及切换到第 2,700 步再切回后，对第 3,000 步的 24 个 Q/V 投影进行核验，权重均与独立计算结果相同。
