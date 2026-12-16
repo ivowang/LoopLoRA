@@ -1,5 +1,6 @@
 """Compare the full test grid by optimizer update and the final scores by task."""
 
+from io import StringIO
 from itertools import accumulate
 from math import ceil, isclose
 from statistics import mean
@@ -122,7 +123,7 @@ def draw(panels, path, *, preview=None):
                          "axes.spines.left": False, "axes.edgecolor": "#9DA8B4", "xtick.color": "#425368",
                          "ytick.color": "#425368", "text.color": "#1C3047", "axes.labelcolor": "#1C3047"})
     fig, grid = plt.subplots(2, 2, figsize=(12, 7.8))
-    fig.subplots_adjust(left=.067, right=.91, top=.832, bottom=.103, wspace=.34, hspace=.25)
+    fig.subplots_adjust(left=.067, right=.91, top=.862, bottom=.103, wspace=.34, hspace=.25)
     for r, bench in enumerate(BENCHMARKS):
         peak = max(max(v) for model in MODELS for v in panels[model, bench][1].values())
         top = min(100, 10 * ceil((peak + 4) / 10))
@@ -135,7 +136,7 @@ def draw(panels, path, *, preview=None):
             if not c:
                 ax.set_ylabel("TRACE OP (%)" if not r else "CRG pass@1 (%)", labelpad=9, weight="medium")
             ax.set_ylim(0, top)
-            ax.set_xlim(0, steps[-1] * 1.012)
+            ax.set_xlim(-steps[-1] * .013, steps[-1] * 1.012)
             ax.set_yticks(range(0, top + 1, 10))
             ax.set_xticks([0, 500, 1000, 1500, 2220] if not r else range(0, 3001, 600))
             ax.grid(axis="y", color="#DFE5EC", linewidth=.75)
@@ -157,7 +158,9 @@ def draw(panels, path, *, preview=None):
     fig.legend(handles, labels, ncol=len(labels), frameon=False, loc="upper center", bbox_to_anchor=(.5, .99),
                handlelength=3, columnspacing=2.5)
     fig.supxlabel("Cumulative optimizer updates", y=.022, fontsize=11)
-    fig.savefig(path, format="svg", metadata={"Date": None, "Title": "Full-test performance by optimizer update"})
+    svg = StringIO()
+    fig.savefig(svg, format="svg", metadata={"Date": None, "Title": "Full-test performance by optimizer update"})
+    path.write_text("\n".join(line.rstrip() for line in svg.getvalue().splitlines()) + "\n", encoding="utf-8")
     if preview:
         fig.savefig(preview, dpi=110)
     plt.close(fig)

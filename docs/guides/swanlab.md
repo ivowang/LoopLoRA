@@ -1,8 +1,10 @@
 # 用 SwanLab 查看 TRACE 与 CRG 实验日志
 
-项目 `loora` 中与[论文结果](../../paper.md)对应的 38 条顺序训练运行均已结束。另有 [4 条 LoRA 混合训练记录](../../experiments/mixed-lora-seed11/README.md#swanlab)，训练和评测曲线以累计优化步数为横轴。链接按[主表与消融](../README.md#主结果与阶段矩阵)的顺序排列。每格打开一条独立记录。可从[四套实验汇总](../../experiments/trace-native-ce-seed11/report/comparison.md)查阅各方法的五项指标和训练资源。
+项目 `loora` 中与[论文结果](../../paper.md)对应的 42 条运行均已结束，包括 32 条持续学习主实验、6 条独立消融和 [4 条普通 LoRA 离线混合训练](../../experiments/mixed-lora-seed11/README.md#swanlab)。下方链接按[顺序训练主表与消融](../README.md#主结果与阶段矩阵)的顺序排列。每格打开一条独立记录。可从[四套持续学习实验汇总](../../experiments/trace-native-ce-seed11/report/comparison.md)查阅各方法的五项指标和训练资源。
 
 2026 年 12 月 16 日核对时，38 条在线运行的状态均为 `FINISHED`。本轮 27 条轨迹的 1,920 项指标最新值及步数与本地日志一致。另 11 条 Ouro CRG 记录的最终 pass@1 和 BWT 与归档矩阵一致。
+
+2026 年 12 月 17 日核对时，四条混合训练记录的状态均为 `FINISHED`。每条 TRACE 记录包含 39 个指标、3,094 个标量点，每条 CRG 记录包含 67 个指标、4,237 个标量点。合计 14,662 个标量点的步数和值通过[逐点核验](../../experiments/mixed-lora-seed11/README.md#swanlab)。训练和评测曲线使用累计优化步数，`final/*` 的横坐标是原生推理深度。
 
 ## 主实验
 
@@ -33,6 +35,8 @@
 
 TRACE 主表的最终 OP 读取 `final/trace_macro`，CRG 的宏平均 pass@1 读取 `final/pass_at_1_macro`，两者均以百分制记录。TRACE 的 `final/pass_at_1_macro` 只汇总其中适用的准确率任务。
 
+下表列出顺序训练的图表区和横轴。
+
 | 图表区 | 记录内容 | 横轴 |
 | --- | --- | --- |
 | Training | 主损失、辅助损失、历史惩罚、梯度范数和累计优化步 | 训练日志位置，保留重试的观测 |
@@ -41,11 +45,13 @@ TRACE 主表的最终 OP 读取 `final/trace_macro`，CRG 的宏平均 pass@1 �
 | Final scores by depth | 终点成绩、即时分数、BWT 和 pass@1 | 推理深度 |
 | Progress | 预检、冻结参考、训练和评测的已完成数量 | 完成数量累计 |
 
-评测作业可以乱序完成。某阶段的全部测试任务及前序阶段数据齐备后，得分曲线补上该阶段。Ouro 主比较在深度 4，Inkling 主比较在深度 3。跨方法比较每阶段的监督 token 总量时使用 `stage/tokens`。`train/target_tokens` 在低秩方法中按阶段累计，在 prompt 方法中按当前优化步记录。
+评测作业可以乱序完成。某阶段的全部测试任务及前序阶段数据齐备后，得分曲线补上该阶段。Ouro 主比较在深度 4，Inkling 主比较在深度 3。跨方法比较每阶段的监督 token 总量时使用 `stage/tokens`。`train/target_tokens` 在顺序训练的低秩方法中按阶段累计，在 prompt 方法中按当前优化步记录。
+
+离线混合 LoRA 的 `train/target_tokens` 记录当前一步的监督 token，`train/cumulative_target_tokens` 记录从训练开始到当前步的总量。`train/batch_loss` 是当前有效批的交叉熵，`train/loss` 是截至当前步按监督 token 数加权的累计平均。混合训练没有任务到达顺序，评测曲线按累计优化步数对齐，不记录 BWT 或 FWT。
 
 ## 启动追踪
 
-从仓库根目录使用装有 SwanLab 0.10.7 的 Python，传入已经准备好的实验输出目录。追踪器启动时读取已有的配置。选参完成后可追踪整个主实验目录，也可使用 `--trajectory trace/hide-prompt` 跟踪指定轨迹。
+离线混合训练使用[独立追踪器与核验命令](../../experiments/mixed-lora-seed11/README.md#swanlab)。顺序训练从仓库根目录使用装有 SwanLab 0.10.7 的 Python，传入已经准备好的实验输出目录。追踪器启动时读取已有的配置。选参完成后可追踪整个主实验目录，也可使用 `--trajectory trace/hide-prompt` 跟踪指定轨迹。
 
 ~~~bash
 output=/data0/ziyi/looplora/trace-native-ce-seed11/ouro

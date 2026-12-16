@@ -2,6 +2,7 @@
 
 from itertools import chain
 from math import fsum, isclose
+from types import SimpleNamespace
 
 from .protocol import BENCHMARKS, MODELS, digest, plan, read, reference
 from .report import LOGS, REPORT, decode_csv, published
@@ -27,7 +28,25 @@ def fractions(lengths, batches, rows):
     return weights
 
 
-def weights(model, bench):
+def packing(lengths, batches, rows, cfg):
+    """Recreate length-sorted microbatches from lengths alone, preserving ties."""
+    from looplora.training import microbatches
+
+    single = total = 0
+    for group, row in zip(chain.from_iterable(batches), rows, strict=True):
+        items = [SimpleNamespace(ids=range(lengths[t][i][0]), task=t) for t, i in group]
+        items.sort(key=lambda item: len(item.ids))
+        padded = 0
+        for subset in microbatches(items, cfg.micro_batch, cfg.microbatch_tokens):
+            padded += len(subset) * len(subset[-1].ids)
+            single += len({item.task for item in subset}) == 1
+            total += 1
+        if row["padded_tokens"] != padded:
+            raise ValueError("Logged padding differs from the reconstructed microbatches.")
+    return single, total
+
+
+def measure(model, bench):
     published(model, bench)
     stem = f"{model}-{bench}"
     data = read(REPORT / f"{stem}.json")
@@ -41,8 +60,12 @@ def weights(model, bench):
     batches = plan(counts, cfg.effective_batch, cfg.epochs, cfg.seed)
     rows = decode_csv((LOGS / f"{stem}.csv").read_text())
     values = fractions(lengths, batches, rows)
-    return {h["task"]: (h["example_exposures"], h["updates"] / len(rows), h["tokens"], w)
-            for h, w in zip(history, values, strict=True)}
+    weights = {h["task"]: (h["example_exposures"], h["updates"] / len(rows), h["tokens"], w)
+               for h, w in zip(history, values, strict=True)}
+    single, total = packing(lengths, batches, rows, cfg)
+    if data["replay"]["microbatches"] != total:
+        raise ValueError("Microbatch count differs from the training audit.")
+    return weights, (sum(h["padded_tokens"] for h in history), data["budget"]["padded_tokens"], single, total)
 
 
 def report():
@@ -58,8 +81,9 @@ def report():
              "监督长度含编码器附加的结束标记，不含提示和填充。"
              "按[样本长度](../logs/lengths/)与[分批方案](../protocol.py)重建分母，"
              "逐步核对[训练日志](../logs/)。[逐任务最终表现](comparison.md) · [训练配方](../README.md)", ""]
+    results = {(m, b): measure(m, b) for m in MODELS for b in BENCHMARKS}
     for bench in BENCHMARKS:
-        ouro, ink = (weights(model, bench) for model in MODELS)
+        ouro, ink = (results[model, bench][0] for model in MODELS)
         if list(ouro) != list(ink) or any(ouro[t][:2] != ink[t][:2] for t in ouro):
             raise ValueError("Mismatched task order, sample count or sequential update fraction.")
         lines.extend([f"## {bench.upper()}", "",
@@ -69,6 +93,16 @@ def report():
             lines.append(f"| {task} | {examples:,} | {seq:.2%} | {tok:,} | {mixed:.2%} | "
                          f"{ink[task][2]:,} | {ink[task][3]:.2%} |")
         lines.append("")
+    lines.extend(["## 有效批和微批", "",
+                  "每个优化步的有效批都混合多个任务。按长度拆分后，一个微批可能只含一个任务。"
+                  "下表汇总主监督前向中计入提示、答案和填充的序列位置。"
+                  "比值为混合与顺序 LoRA 的含填充 token 数之比，不能直接换算为耗时或浮点运算量。", "",
+                  "| 底座与基准 | 顺序 LoRA 含填充 token | 混合 LoRA 含填充 token | 比值 | 混合训练中单任务微批 / 全部微批 |",
+                  "| --- | ---: | ---: | ---: | ---: |"])
+    for (model, bench), (_, (sequential, mixed, single, total)) in results.items():
+        lines.append(f"| {model.title()} {bench.upper()} | {sequential:,} | {mixed:,} | "
+                     f"{mixed / sequential:.3f} | {single:,} / {total:,} |")
+    lines.append("")
     return "\n".join(lines)
 
 

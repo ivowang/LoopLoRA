@@ -85,7 +85,7 @@ def publish(model, bench, *, switch=False):
 
 
 def table():
-    lines = ["| 底座与基准 | 主结果 | 新引擎 | 同引擎再次生成 | 主结果与新引擎文本不同数 | 同引擎两次文本不同数 |",
+    lines = ["| 底座与基准 | 主评 | 复测 1 | 复测 2 | 主评与复测 1 文本不同数 | 两次复测文本不同数 |",
              "| --- | ---: | ---: | ---: | ---: | ---: |"]
     for model in MODELS:
         for bench in BENCHMARKS:
