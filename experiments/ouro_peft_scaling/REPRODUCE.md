@@ -64,6 +64,19 @@ python -B -m "$mod.replicate" "$work"
 
 重新生成已有的样本量曲线时，用归档内的答案重判。新增的四个模型分别运行主评测和独立重放。使用新目录从底座完整复现时，二十个模型均重新评测。
 
+### 跨越第 8,000 步的独立检查
+
+为确认切换进程对后续更新的影响，本次又从第 7,500 步的状态出发，连续执行到第 8,500 步。这个进程在第 8,000 步只比较数值，保持自己的模型、优化器和随机状态继续运行。1,000 条逐步记录全部吻合，第 8,000 和 8,500 步的 LoRA 因子、96 个参数张量各自的 AdamW 步数与两阶矩、CPU 和 GPU 随机状态也都一致。[独立检查脚本](verification/check-boundary.py) 与[执行记录](verification/boundary.jsonl)保留了本次检查的源码和摘要。两次独立复核分别执行 500 和 1,000 步，均不更新正式模型。
+
+复核这一区间需要前述续训目录内的原始记录、日志和第 7,500、8,000、8,500 步的完整状态。复核脚本只读这些文件。以下命令在仓库根目录执行，使用一张空闲卡。
+
+```bash
+export SCALE_RUN="$work/run" SCALE_STORE="$work/models"
+export CUBLAS_WORKSPACE_CONFIG=:4096:8
+export CUDA_VISIBLE_DEVICES=$(nvidia-smi --id=7 --query-gpu=uuid --format=csv,noheader)
+PYTHONPATH="$PWD:${PYTHONPATH:-}" python -B experiments/ouro_peft_scaling/verification/check-boundary.py
+```
+
 ### 检查与恢复
 
 ```bash
