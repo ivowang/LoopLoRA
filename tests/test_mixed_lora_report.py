@@ -94,3 +94,25 @@ def test_check_actual_microbatches_and_lora_weights():
     bank["core.0.q_proj"]["all"]["branches"][0]["b"][0, 0] = float("nan")
     with pytest.raises(ValueError):
         audit.factors(bank, {"core.0.q_proj": (2, 3)})
+
+
+@pytest.mark.parametrize("model,bench,cuts", [
+    ("ouro", "trace", [315, 630, 945, 1260, 1575, 1625, 1905, 2220]),
+    ("inkling", "trace", [315, 630, 945, 1260, 1575, 1625, 1905, 2220]),
+    ("ouro", "crg", list(range(300, 3001, 300))),
+    ("inkling", "crg", list(range(300, 3001, 300))),
+])
+def test_comparison_uses_every_task_at_each_true_budget(model, bench, cuts):
+    curves = import_module("experiments.mixed-lora-seed11.curves")
+    source, run = curves.archive(model, bench)
+    row = {"matrix": run["matrix"], "meta": {"budget_cuts": cuts, "order": source["order"]},
+           "metrics": {"average": run["metrics"]["average"]}}
+    steps, scores = curves.comparison(model, bench, row)
+    assert steps == [0, *cuts]
+    assert set(scores) == {"lora", "mixed", "ours-rank8", "ours-rank32"}
+    assert scores["mixed"] == scores["lora"]
+    assert scores["lora"][-1] == pytest.approx(100 * run["metrics"]["average"])
+    assert len({s[0] for s in scores.values()}) == 1
+    row["meta"]["budget_cuts"] = [0, *cuts[1:]]
+    with pytest.raises(ValueError):
+        curves.comparison(model, bench, row)
