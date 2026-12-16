@@ -219,6 +219,24 @@ def audited_benchmark(path, name, depth):
     return benchmark, identities
 
 
+def training_resources(run):
+    """Summarize stage counters. The saved adapter bank already includes its Fisher state."""
+    records = run["training"]
+    if not records or set(records) != {str(i) for i in range(1, len(records) + 1)}:
+        raise ValueError("Training resource records must cover consecutive stages.")
+    fields = ("trainable_parameters", "adapter_state_tensor_bytes", "updates", "tokens")
+    for stage, row in records.items():
+        for field in fields:
+            if type(row.get(field)) is not int or row[field] <= 0:
+                raise ValueError(f"Invalid training resource {field} at stage {stage}.")
+    return {
+        "peak_trainable_parameters": max(row["trainable_parameters"] for row in records.values()),
+        "final_state_bytes": records[str(len(records))]["adapter_state_tensor_bytes"],
+        "updates": sum(row["updates"] for row in records.values()),
+        "supervised_tokens": sum(row["tokens"] for row in records.values()),
+    }
+
+
 def consolidate(reports, output):
     benchmarks, identities, provenance = {}, {}, {}
     for key, name, depth, _ in COLUMNS:
@@ -232,12 +250,14 @@ def consolidate(reports, output):
     metrics = {method: {key: {field: benchmark["methods"][method]["metrics"][field] for field in
                                ("average", "immediate", "acquisition", "bwt", "forward_transfer")}
                         for key, benchmark in benchmarks.items()} for method in METHODS}
+    resources = {method: {key: training_resources(benchmark["methods"][method])
+                          for key, benchmark in benchmarks.items()} for method in METHODS}
     counts = {"matrices": len(METHODS) * len(benchmarks),
               "stages": len(METHODS) * sum(len(benchmark["order"]) for benchmark in benchmarks.values()),
               "cells": len(METHODS) * sum(len(benchmark["order"]) ** 2 for benchmark in benchmarks.values())}
     output.mkdir(parents=True, exist_ok=True)
     write_json(output / "comparison.json", {"seed": 11, "auxiliary_depth_weight": 0., "coverage": counts,
-                                             "reports": provenance, "metrics": metrics})
+                                             "reports": provenance, "metrics": metrics, "resources": resources})
     lines = ["# TRACE and CRG with native-final supervision", "",
              "TRACE reports OP and CRG reports macro pass@1. Changes are in percentage points.", ""]
     header = ["Method", *(title for _, _, _, title in COLUMNS)]
@@ -250,6 +270,17 @@ def consolidate(reports, output):
                       for key, name, _, _ in COLUMNS]
             rows.append([LABELS[method], *scores])
         lines.extend([f"## {title}", "", *_table(header, rows), ""])
+    header = ["Method", *(title.rsplit(" ", 1)[0] for _, _, _, title in COLUMNS)]
+    parameters, state = [], []
+    for method, costs in resources.items():
+        parameters.append([LABELS[method], *(f"{c['peak_trainable_parameters']:,}" for c in costs.values())])
+        state.append([LABELS[method], *(f"{c['final_state_bytes'] / 2**20:.2f}" for c in costs.values())])
+    lines.extend(["## Peak trainable parameters", "",
+                  "Maximum parameter count in the supervised optimizer across stages.", "",
+                  *_table(header, parameters), "", "## Final adapter state in MiB", "",
+                  "Tensor bytes for continued training after the last task, including retained history. "
+                  "The count excludes the backbone and file metadata. Each MiB is 2²⁰ bytes.", "",
+                  *_table(header, state), ""])
     (output / "comparison.md").write_text("\n".join(lines), encoding="utf-8")
 
 

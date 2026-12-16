@@ -193,7 +193,7 @@ Inkling 2 Mini Base 在第 6 至 17 层之间执行原生三轮循环，层号�
 
 16 条轨迹采用同一冻结 Inkling 快照作为起点，使用第 4.1 节的样本划分、种子 11、有效训练批量 16 和逐任务生成上限。监督 token 由各底座的原生 tokenizer 编码，并在同一底座的各方法之间对齐。Inkling 训练采用官方专家权重的 BF16 反量化值，评测加载发布时的 NVFP4 与 MXFP8 打包权重。所有方法在 vLLM 中按输入长度稳定排序，每批至多提交 64 条请求。 [末轮监督配方](experiments/trace-native-ce-seed11/README.md#inkling-trace-与-crg) · [冻结权重和训练一致性检查](experiments/trace-native-ce-seed11/inkling-storage.md)
 
-CRG 和 TRACE 的末轮监督配方均通过真权重预检。TRACE 上的顺序 LoRA、秩 8 和秩 32 LoopLoRA 各完成 2,220 次更新，监督 2,049,440 个目标 token。两种秩的 LoopLoRA 均在独立标定集的 53,038 个目标位置上估计 Fisher。下文只报告已经完成全量评测与计分核验的轨迹，横线表示尚未核验完毕。 [统一监督的复现设置](experiments/trace-native-ce-seed11/README.md) · [CRG 真权重预检](experiments/inkling-mini-trace-crg-seed11/report/preflight-receipt.json) · [TRACE 分阶段训练统计](experiments/trace-native-ce-seed11/report/efficiency.md#inkling-trace-的两种秩与训练耗时)
+CRG 和 TRACE 的末轮监督配方均通过真权重预检。TRACE 上八种配置各完成 2,220 次更新，监督 2,049,440 个目标 token。两种秩的 LoopLoRA 均在独立标定集的 53,038 个目标位置上估计 Fisher。下文只报告已经完成全量评测与计分核验的轨迹，横线表示尚未核验完毕。 [统一监督的复现设置](experiments/trace-native-ce-seed11/README.md) · [CRG 真权重预检](experiments/inkling-mini-trace-crg-seed11/report/preflight-receipt.json) · [TRACE 分阶段训练统计](experiments/trace-native-ce-seed11/report/efficiency.md#inkling-trace-的两种秩与训练耗时)
 
 #### Inkling 在 TRACE 官方顺序 1 上的结果
 
@@ -253,6 +253,8 @@ CRG 和 TRACE 的末轮监督配方均通过真权重预检。TRACE 上的顺序
 LoopLoRA 在这四条任务流上的平均即时分数均较高。后续训练对分差的贡献随底座而变，在 Ouro 上为正，在 Inkling 上为负。Inkling CRG 的后续变化抵消了原本很小的即时优势。 [逐任务矩阵](docs/README.md#主结果与阶段矩阵) · [各阶段的影响](experiments/trace-native-ce-seed11/report/stage-transfer.md)
 
 InfLoRA 固定输入因子，LoopLoRA 同时学习输入、输出因子。因此相同名义秩对应不同的可训练参数量。Ouro 上两者每阶段分别训练 786,432 和 1,572,864 个参数，Inkling 上分别训练 393,216 和 835,584 个参数。这组比较衡量完整方法的差异，Fisher 读出选择的影响由第 4.5 节的同结构消融检验。
+
+若要在最后一项任务后继续学习，需保留适配器及其历史状态。按检查点中这些张量的字节数计算，在 TRACE 上，秩 8 LoopLoRA 和 InfLoRA 分别占用 120.0 和 108.4 MiB（Ouro）、66.0 和 55.1 MiB（Inkling）。在 CRG 上，分别为 150.0 和 233.1 MiB（Ouro）、82.5 和 106.4 MiB（Inkling）。该统计包含历史摘要，排除底座与文件元数据。推理时两种方法都可以将更新合并到冻结投影。
 
 ## 5. 讨论与局限
 

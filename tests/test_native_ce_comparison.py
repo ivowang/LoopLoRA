@@ -19,6 +19,54 @@ def test_native_ce_comparison_rejects_superseded_trace_results():
         comparison.audited_benchmark(archive, "trace", 4)
 
 
+def test_resource_report_uses_last_numeric_stage_and_counts_fisher_once():
+    crg, _ = comparison.audited_benchmark(archive, "crg", 4)
+    runs = crg["methods"]
+    ours = comparison.training_resources(runs["ours-rank8"])
+    assert ours["peak_trainable_parameters"] == 1572864
+    assert ours["final_state_bytes"] == (60 + 90) * 2**20
+    assert comparison.training_resources(runs["inflora"])["peak_trainable_parameters"] == 786432
+    assert comparison.training_resources(runs["sd-lora"])["peak_trainable_parameters"] == 1572864 + 10
+    assert ours["updates"] == 3000
+    assert ours["supervised_tokens"] == sum(x["tokens"] for x in runs["lora"]["training"].values())
+
+
+def test_comparison_writes_audited_resource_tables(tmp_path, monkeypatch):
+    # Run the real CRG audit and renderer without requiring the other three studies on disk.
+    key = "ouro_crg"
+    monkeypatch.setattr(comparison, "COLUMNS", ((key, "crg", 4, "Ouro CRG pass@1"),))
+    comparison.consolidate({key: archive}, tmp_path)
+    data = json.loads((tmp_path / "comparison.json").read_bytes())
+    assert data["resources"]["ours-rank8"][key]["final_state_bytes"] == 150 * 2**20
+    markdown = (tmp_path / "comparison.md").read_text()
+    assert "| Ours（秩 8） | 1,572,864 |" in markdown
+    assert "| Ours（秩 8） | 150.00 |" in markdown
+
+
+@pytest.mark.parametrize("field,invalid", [
+    ("adapter_state_tensor_bytes", 0), ("trainable_parameters", -1),
+    ("trainable_parameters", True), ("tokens", 1.5), ("updates", None),
+])
+def test_resource_report_rejects_bad_counts(field, invalid):
+    run = json.loads(archive.read_bytes())["benchmarks"]["crg"]["methods"]["lora"]
+    run["training"]["2"][field] = invalid
+    with pytest.raises(ValueError, match="resource"):
+        comparison.training_resources(run)
+
+
+def test_paper_rank8_contributions_use_the_number_of_old_tasks():
+    trajectory = import_module("experiments.trace-native-ce-seed11.trajectory")
+    paper = (comparison.BUNDLE.parents[1] / "paper.md").read_text()
+    for key, name, _, label in comparison.COLUMNS:
+        a, b = (trajectory.published(key, arm)[0] for arm in ("ours-rank8", "inflora"))
+        n = 8 if name == "trace" else 10
+        values = [a["average"] - b["average"], a["immediate"] - b["immediate"],
+                  (a["bwt"] - b["bwt"]) * (n - 1) / n]
+        assert values[0] == pytest.approx(sum(values[1:]))
+        formatted = [f"{100 * v:+.3f}".replace("-", "−") for v in values]
+        assert "| " + " | ".join([label.rsplit(" ", 1)[0], *formatted]) + " |" in paper
+
+
 @pytest.mark.parametrize("change", [
     "stale_bwt", "stale_acquisition", "wrong_frozen_ids", "invalid_early_cell",
     "mismatched_budget", "wrong_rank", "swapped_label", "wrong_order", "repeat_task",
