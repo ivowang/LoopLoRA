@@ -1,0 +1,128 @@
+"""Check training and generation logs against checkpoint and scoring receipts."""
+
+from collections import Counter
+import json
+
+from experiments.ouro_crg_full_sft.common import read
+from .audit import ACTIVE
+from .protocol import ARMS, MIX, TASKS, jobs, marks, require
+
+
+def log_rows(path):
+    lines = path.read_text(encoding="utf-8").splitlines()
+    require(not any("reduced_evaluation_batch" in line or "Traceback (" in line for line in lines),
+            f"Check failure or decoding batch change in {path}")
+    return [json.loads(line) for line in lines if line.startswith("{")]
+
+
+def timeline(events, arm):
+    """An invocation after a completed run only verifies existing snapshots."""
+    trace, starts, discarded = [], [], []
+    for e in events:
+        require(e["arm"] == arm, "Mixed training logs")
+        if e["event"] == "already_complete":
+            require(trace and trace[-1]["event"] == "complete", "Unverified previous run")
+            continue
+        if e["event"] == "loading":
+            g = e["start"]
+            require(e["total"] == marks(arm)[-1] and (g == 0 or
+                    any(r["event"] == "snapshot" and r["step"] == g for r in trace)), "Resume gap")
+            discarded.extend(r for r in trace if r.get("step", 0) > g)
+            trace = [r for r in trace if r.get("step", 0) <= g]
+            starts = [s for s in starts if s <= g] + [g+1]
+            continue
+        require(starts and (not trace or trace[-1]["event"] != "complete"), "Invalid training trace")
+        trace.append(e)
+    require(starts and starts[0] == 1 and trace[-1]["event"] == "complete", "Incomplete trace")
+    return trace, starts, discarded
+
+
+def check_training(root, arm, events):
+    trace, starts, discarded = timeline(events, arm)
+    receipts = {g: read(root/"train"/arm/f"{g:04}.json") for g in marks(arm)}
+    updates = {u["step"]: u for r in receipts.values() for u in r["updates"]}
+    active, calibration, saved, steps = [], [], [], []
+    width = marks(arm)[0]
+    for e in trace:
+        name = e["event"]
+        if name == "complete":
+            require((e["steps"], e["sha256"]) == (marks(arm)[-1], receipts[marks(arm)[-1]]["sha256"]),
+                    "Wrong completion digest")
+            continue
+        g = e["step"]
+        if name == "snapshot":
+            r = receipts[g]
+            require((e["examples"], e["branches"], e["seconds"]) ==
+                    (r["examples"], len(r["branches"]), round(r["seconds"], 2)), "Snapshot log")
+            saved.append(g)
+        elif name == "calibrate":
+            r = receipts[g]["calibration"]
+            require(e["task"] == r["task"] and e["count"] == len(r["indices"]), "Calibration log")
+            calibration.append(g)
+        elif name == "active":
+            stage = e["stage"]
+            require(e["params"] == ACTIVE and g == 1+(stage-1)*width and
+                    e["initialization"] == receipts[stage*width]["initialization"], "Initialization log")
+            active.append(stage)
+        elif name == "update":
+            u = updates[g]
+            require(all(u[k] == e[k] for k in ("ce", "grad_norm", "penalty")) and
+                    e["stage"] == (1 if arm == MIX else 1+(g-1)//width) and
+                    e["examples"] == sum(updates[s]["examples"] for s in range(1, g+1)),
+                    f"Update log {arm} {g}")
+            steps.append(g)
+        else:
+            raise ValueError(f"Unknown training event {name}")
+    require(tuple(saved) == marks(arm) and tuple(calibration) == (() if arm == MIX else marks(arm))
+            and active == ([1] if arm == MIX else list(range(1, len(TASKS)+1)))
+            and steps == sorted(set(starts).union(range(25, marks(arm)[-1]+1, 25))), "Missing events")
+    # Restarts roll back unfinished updates. Check any logged diagnostics on
+    # that discarded suffix against the committed steps at the same indices.
+    for e in discarded:
+        if e["event"] == "update":
+            require(all(updates[e["step"]][k] == e[k] for k in ("ce", "grad_norm", "penalty")),
+                    "Non-reproducible update after restart")
+        elif e["event"] == "active":
+            require(e["initialization"] == receipts[e["stage"]*width]["initialization"],
+                    "Non-reproducible initialization after restart")
+    return dict(events=len(trace), starts=starts, checked_updates=len(steps),
+                discarded_events=len(discarded))
+
+
+def check_logs(root, folder):
+    training, seen, begun = {}, Counter(), Counter()
+    interrupted = []
+    logs = sorted(folder.glob("*.log"))
+    expected = {(kind, a, b, t): g for kind in ("dev", "replay") for a, b, g in jobs() for t in TASKS}
+    for path in logs:
+        events = log_rows(path)
+        if path.stem in ARMS:
+            training[path.stem] = check_training(root, path.stem, events)
+            continue
+        require(events, "Empty worker log")
+        if events[-1]["event"] == "worker_complete":
+            events = events[:-1]
+        else:
+            interrupted.append(path.name)
+        pending = None
+        for e in events:
+            key = e["kind"], e["arm"], e["examples"], e["task"]
+            g = expected[key]
+            point = read(root/e["kind"]/e["arm"]/f"{g:04}"/(e["task"]+".json"))
+            if e["event"] == "decoding":
+                require(all(e[k] == v for k, v in point["source"].items()), "Wrong decoding source")
+                require(pending is None, "Abandoned generation inside worker")
+                pending = key
+                begun[key] += 1
+            else:
+                require(pending == key and e["event"] == "scored" and e["correct"] == point["metrics"].get("correct")
+                        and e["seconds"] == round(point["seconds"], 2) and
+                        e["peak_mib"] == point["peak_bytes"]//2**20, "Wrong reported evaluation")
+                seen[key] += 1
+                pending = None
+        if pending:
+            require(path.name in interrupted, "Unfinished decode in completed worker")
+            begun[pending] -= 1
+    require(set(training) == set(ARMS) and seen == begun == Counter(expected.keys()), "Incomplete logs")
+    return dict(files=len(logs), train=training, decoded_and_replayed_cells=len(seen),
+                interrupted_workers=interrupted)

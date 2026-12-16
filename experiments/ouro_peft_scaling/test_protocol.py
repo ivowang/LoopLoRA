@@ -1,0 +1,79 @@
+"""CPU-only invariants for the exact grid, sampling, and raw-record checks."""
+
+from collections import Counter
+from random import Random
+from unittest import TestCase
+from unittest.mock import patch
+
+from . import protocol as p
+from .events import timeline
+
+
+class Protocol(TestCase):
+    def test_all_checkpoints(self):
+        self.assertEqual(len(p.ARMS), 9)
+        self.assertEqual(len(p.GRID), 8)
+        self.assertEqual(sum(len(p.plan(a)) for a in p.ARMS), 23930)
+        self.assertEqual(sum(sum(map(len, p.plan(a))) for a in p.ARMS), 383000)
+        self.assertEqual(len(list(p.jobs())), 16)
+        for i, budget in enumerate(p.GRID):
+            self.assertEqual(budget, 1000*2**i)
+            g, serial = p.STEPS[budget], p.CL[budget]
+            self.assertIn(g, p.marks(p.MIX))
+            self.assertEqual(set(p.marks(serial)), set(range(g//10, g+1, g//10)))
+            self.assertEqual([a for a, b, s in p.jobs() if b == budget and s == g], [p.MIX, serial])
+            a, b = p.plan(p.MIX)[:g], p.plan(serial)
+            self.assertEqual(Counter(map(len, a)), Counter(map(len, b)))
+            self.assertEqual(sum(map(len, a)), budget)
+        self.assertEqual(len(p.validate()), 8)
+
+    def test_independent_streams(self):
+        mixed = {t: [] for t in p.TASKS}
+        for batch in p.plan(p.MIX):
+            self.assertEqual(set(t for t, _ in batch), set(p.TASKS))
+            for name, i in batch:
+                mixed[name].append(i)
+        for stage, t in enumerate(p.TASKS, 1):
+            rng = Random(101*1009+stage)
+            ids = []
+            for _ in range(8):
+                rows = list(range(1600))
+                rng.shuffle(rows)
+                ids.extend(rows)
+            self.assertEqual(mixed[t], ids)
+            for budget, arm in p.CL.items():
+                n = budget//10
+                stride = p.STEPS[budget]//10
+                rows = [pair for batch in p.plan(arm)[(stage-1)*stride:stage*stride] for pair in batch]
+                self.assertEqual(rows, [(t, i) for i in ids[:n]])
+                self.assertEqual(list(p.calibration(arm, t)), ids[:min(128, n)])
+
+    def test_rejects_single_task_batch(self):
+        original = p.plan
+        bad = (p.plan(p.CL[1000])[0], *p.plan(p.MIX)[1:])
+        with patch.object(p, "plan", lambda a: bad if a == p.MIX else original(a)):
+            with self.assertRaisesRegex(ValueError, "mixed batch"):
+                p.validate()
+
+    def test_rejects_unseen_calibration(self):
+        original = p.calibration
+        def future(arm, task):
+            if arm == p.CL[1000]:
+                return p.streams()[task][1:101]
+            return original(arm, task)
+        with patch.object(p, "calibration", future):
+            with self.assertRaisesRegex(ValueError, "Calibration outside"):
+                p.validate()
+
+    def test_resume_requires_checkpoint(self):
+        with self.assertRaisesRegex(ValueError, "Resume gap"):
+            timeline([dict(event="loading", start=60, arm="mixed", total=8000)], "mixed")
+
+    def test_rejects_reused_sample_with_identical_batch_length(self):
+        original = p.plan
+        selected = p.CL[1000]
+        head, *rest = original(selected)
+        altered = ((head[1], *head[1:]), *rest)
+        with patch.object(p, "plan", lambda a: altered if a == selected else original(a)):
+            with self.assertRaisesRegex(ValueError, "Unequal data"):
+                p.validate()
