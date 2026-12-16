@@ -16,6 +16,20 @@ def fmt(x, signed=False):
     return ("+" if signed and d > 0 else "") + f"{d:.2f}".replace("-", "−")
 
 
+def first_difference(label, step):
+    return (label+"在共同区间内未见差异" if step is None else f"{label}首次差异出现在第 {step} 步")
+
+
+def repeatability(audit):
+    if not audit.get("diagnostics"):
+        return []
+    original, strict = (audit["diagnostics"][k]["batches"]["5"] for k in ("default", "strict"))
+    return ["另外固定 m1 第 300 步的权重，用第 5 批样本在两张卡上各重复反传 4 次，每次恢复随机状态。"
+            f'默认设置下有 {original["distinct_ce"]} 种前向损失、{original["distinct_gradients"]} 种梯度摘要，'
+            f'开启确定性设置后有 {strict["distinct_gradients"]} 种梯度摘要。'
+            "检查只计算梯度，无优化器更新。该权重比首次观测到差异的时点晚，无法识别导致整个终点差距的具体算子。", ""]
+
+
 def markdown(tables, audit):
     out = ["# 六组 PEFT 的开发集结果", "",
            "Ouro-1.4B Base，训练和推理固定 d = 4，种子 101。每个终点评测相同的 2,560 道 CRG 开发题。每项 256 题，十项等权。每组均报告预定数据量用尽时的模型。", "",
@@ -57,9 +71,10 @@ def markdown(tables, audit):
                    f'{r["right_correct"]} | {r["texts_differ"]} | {r["scores_differ"]} |')
     common = audit["prefixes"]["m1_m3"]
     out += ["", f'两组混合 LoRA（m1 / m3）初始化相同，前 {common["length"]} 个批次完全相同。'
-            f'本次首次观察到梯度范数不同是第 {common["first_difference_grad_norm"]} 步，交叉熵不同是第 {common["first_difference_ce"]} 步。'
-            "日志不足以确定数值差异来自哪个运算。单遍和三遍均独立训练，跨遍数的差值同时包含重跑波动。", "",
-            "## 解释边界", "",
+            + first_difference("梯度范数", common["first_difference_grad_norm"]) + "，"
+            + first_difference("交叉熵", common["first_difference_ce"])
+            + "。单遍和三遍均独立训练，跨遍数的差值可能同时包含重跑波动。", "",
+            *repeatability(audit), "## 解释边界", "",
             "- 串行 LoRA 和混合 LoRA 均全程使用同一组 rank 8 因子和同一个 AdamW。该对照对齐每批样本、每任务顺序和训练量。混训采用任务间整批交错。",
             "- 串行 LoopLoRA 每项新增一组 rank 8 因子。与串行 LoRA 相比，累计容量、优化器切换和多读出 Fisher 同时改变，无法将结果单独归因于 Fisher。",
             "- 任务刚学完到训练终点，串行组剩余 0–900 或 0–2,700 步，混合组剩余 0–49 或 0–22 步。F − A 只描述这些实际间隔下的变化。",

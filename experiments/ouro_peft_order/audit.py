@@ -183,6 +183,53 @@ def check_dev(root, ref, files, snapshots, partial):
     return dict(totals, decoder=need, workers=sorted(workers)), answers, scores, dev
 
 
+def check_gradients(root, ref, files, snapshots):
+    """Optional zero-update measurements on the m1 checkpoint at step 300."""
+    paths = list((root/"diagnostics").glob("*.json"))
+    if not paths:
+        return None
+    result = {}
+    for strict in (False, True):
+        selected, devices = [], set()
+        for path in sorted(paths):
+            data = read(path)
+            if data["deterministic"] is not strict:
+                continue
+            files.add(path)
+            env = data["environment"]
+            code_check(env, ref)
+            devices.add(env["gpu_uuid"])
+            require((data["arm"], data["checkpoint"], data["source"], data["code"],
+                     data["optimizer_updates"]) ==
+                    ("m1", 300, snapshots["m1", 300], sha(HERE/"numerics.py"), 0),
+                    "Gradient diagnostic source")
+            require([row["position"] for row in data["batches"]] == [1, 5, 301, 303],
+                    "Diagnostic batch order")
+            selected.append(data)
+        require(len(selected) == len(devices) == 2, "Gradient diagnostic device pair")
+        results = {}
+        for batches in zip(*(x["batches"] for x in selected), strict=True):
+            pos = batches[0]["position"]
+            b = plans()["m1"][0][pos-1]
+            for item in batches:
+                trials = item["trials"]
+                require((item["task"], item["padded_width"], item["batch"]) ==
+                        (b.task, b.padded//BATCH, b.identity) and len(trials) == 4 and
+                        item["unique"] == len({r["sha256"] for r in trials}), "Gradient receipt")
+                require(all(valid_hash(r["sha256"]) and 0 <= r["unequal"] <= 1572864 and
+                            all(math.isfinite(r[k]) and r[k] >= 0 for k in ("norm", "ce", "relative_l2"))
+                            and ((r["sha256"] == trials[0]["sha256"]) ==
+                                 (r["unequal"] == 0 and r["relative_l2"] == 0))
+                            for r in trials), "Invalid diagnostic measurement")
+            group = [t for item in batches for t in item["trials"]]
+            results[str(pos)] = dict(count=len(group), distinct_ce=len({x["ce"] for x in group}),
+                                     distinct_gradients=len({x["sha256"] for x in group}),
+                                     max_intra_gpu_relative_l2=max(x["relative_l2"] for x in group))
+        result["strict" if strict else "default"] = dict(gpus=sorted(devices), batches=results)
+    require(result["strict"]["gpus"] == result["default"]["gpus"], "Diagnostic devices differ")
+    return result
+
+
 def audit(root, partial=False):
     files, snapshots = set(), {("base", 0): WEIGHT_SHA}
     ref = read(root/"train"/"s1"/"manifest.json")["environment"]
@@ -201,11 +248,12 @@ def audit(root, partial=False):
     prefix = {a+"_"+b: compare_prefix(steps, branches, a, b, n) for a, b, n in
               (("s1", "o1", 100), ("s3", "o3", 300), ("s1", "s3", 100), ("m1", "m3", 965))}
     devstats, answers, scores, dev = check_dev(root, ref, files, snapshots, partial)
-    summary = dict(training=arms, prefixes=prefix, dev=devstats, checkpoints=len(snapshots),
+    diagnostic = check_gradients(root, ref, files, snapshots)
+    summary = dict(training=arms, prefixes=prefix, diagnostics=diagnostic, dev=devstats, checkpoints=len(snapshots),
                    steps=sum(len(items) for items in steps.values()), weight_audit=weights)
     if not partial:
         require(summary["steps"] == 12000 and len(snapshots) == 139, "Coverage of six trajectories")
-        physical = {p for folder in ("train", "dev", "workers", "replay")
+        physical = {p for folder in ("train", "dev", "workers", "replay", "diagnostics")
                     for p in (root/folder).rglob("*") if p.is_file()} | {root/"weights.json"}
         require(physical == files, f"Unexpected or missing records {physical ^ files}")
     return summary, answers, scores, dev, files

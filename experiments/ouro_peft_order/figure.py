@@ -12,6 +12,7 @@ from matplotlib import pyplot as plt
 from matplotlib.lines import Line2D
 
 from .protocol import TASKS, require
+from .report import fmt
 from .tables import NAMES, pct
 
 COLORS = {"s": "#3858aa", "o": "#087963", "m": "#bc570d"}
@@ -74,7 +75,7 @@ def draw(folder):
                     markeredgewidth=.7, linewidth=2., linestyle=DASHES[k])
         fig.text(x0, .491, "Final mean", size=10, color=MUTED)
         for i, k in enumerate("som"):
-            fig.text(x0+.093+.093*i, .491, f"{macro[k+str(epoch)][-1]:.2f}%", color=COLORS[k],
+            fig.text(x0+.093+.093*i, .491, fmt(macro[k+str(epoch)][-1])+"%", color=COLORS[k],
                      size=11, weight="bold")
         axis = fig.add_axes([x0, .118, width, .302])
         style(axis, "x")

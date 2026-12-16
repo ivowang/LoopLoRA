@@ -3,7 +3,9 @@
 from copy import deepcopy
 from unittest import TestCase
 
+from .archive import training_trace
 from .audit import check_calibration
+from .report import first_difference
 from .protocol import TASKS, jobs
 from .tables import derive, indices, last, pct
 
@@ -54,3 +56,16 @@ class Records(TestCase):
             broken[key] = value
             with self.assertRaises(ValueError):
                 check_calibration(broken, 20)
+
+    def test_resume_log(self):
+        def event(name, **kwargs):
+            return dict(arm="s1", event=name, **kwargs)
+        first = [event("loading", start=0), event("update", step=1), event("snapshot", step=100)]
+        end = [event("update", step=101), event("complete", steps=1000)]
+        events = first + [event("update", step=125), event("loading", start=100)]
+        retained, starts = training_trace(events + end + [event("already_complete")], "s1")
+        self.assertEqual(retained, first[1:] + end)
+        self.assertEqual(starts, [1, 101])
+        with self.assertRaises(ValueError):
+            training_trace(first + [event("loading", start=200)], "s1")
+        self.assertNotIn("None", first_difference("交叉熵", None))

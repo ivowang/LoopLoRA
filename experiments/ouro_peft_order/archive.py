@@ -36,6 +36,29 @@ def unpack(path, root):
     return len(seen)
 
 
+def training_trace(events, arm):
+    """Discard only an abandoned suffix when a run resumes at a published grid point."""
+    retained, attempts = [], []
+    require(events and all(e["arm"] == arm for e in events), f"Log arm {arm}")
+    for e in events:
+        if e["event"] == "already_complete":
+            require(retained and retained[-1]["event"] == "complete", f"Unproven completion {arm}")
+            continue
+        if e["event"] == "loading":
+            g = e["start"]
+            require((not retained or retained[-1]["event"] != "complete")
+                    and (g == 0 or (g % stride(arm) == 0 and
+                         any(r["event"] == "snapshot" and r["step"] == g for r in retained))),
+                    f"Invalid resume anchor {arm} {g}")
+            retained = [r for r in retained if r.get("step", 0) <= g]
+            attempts = [i for i in attempts if i < g] + [g]
+            continue
+        require(attempts and (not retained or retained[-1]["event"] != "complete"),
+                f"Training outside a run {arm}")
+        retained.append(e)
+    return retained, sorted({i+1 for i in attempts})
+
+
 def event_summary(root, logs):
     def rows(path):
         return [json.loads(line) for line in path.read_text().splitlines() if line.startswith("{")]
@@ -43,12 +66,10 @@ def event_summary(root, logs):
     initial, draws, snapshots = {}, {}, {}
     training_count = 0
     for a, (plan, points) in plans().items():
-        events = rows(logs/f"{a}.log")
-        require(events and all(e.get("arm") == a for e in events), "Training log mapped to wrong arm")
-        starts = [e for e in events if e["event"] == "loading"]
+        events, starts = training_trace(rows(logs/f"{a}.log"), a)
         branch = [e for e in events if e["event"] == "active"]
         req = range(1, 11) if a.startswith("o") else [1]
-        require(starts and starts[0]["start"] == 0 and [e["stage"] for e in branch] == list(req),
+        require(starts and starts[0] == 1 and [e["stage"] for e in branch] == list(req),
                 f"Initialization record {a}")
         require(all(e["params"] == 1572864 and e["step"] == (e["stage"]-1)*stride(a)+1 for e in branch),
                 f"Activation timing {a}")
@@ -65,7 +86,8 @@ def event_summary(root, logs):
             for u in rec["updates"]:
                 updates[u["step"]] = u
         samples = [e for e in events if e["event"] == "update"]
-        require([e["step"] for e in samples] == [1, *range(25, len(plan)+1, 25)], f"Missing log {a}")
+        expected_samples = sorted(set(starts).union(range(25, len(plan)+1, 25)))
+        require([e["step"] for e in samples] == expected_samples, f"Missing log {a}")
         for event in samples:
             u = updates[event["step"]]
             require(all(event[k] == u[k] for k in ("task", "local", "ce", "grad_norm", "penalty")),

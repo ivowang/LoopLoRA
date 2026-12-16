@@ -48,3 +48,53 @@ python -B -m "$mod.audit" --partial
 - `python -B -m "$mod.weights"` 用 CPU 核对实际权重、所有恢复点、优化器状态和 Fisher 历史摘要，写入 `$PEFT_RUN/weights.json`。然后 `python -B -m "$mod.audit"` 核对全部批次、任务时点和原始回答。正式验收使用完整模式。
 
 开发集评测给出单次贪心 pass@1，分母包括格式无效及触及长度上限的输出。没有把每道题当成训练的独立重复。训练、标定、推理、重放的计数分别保留。
+
+## 从归档重建与重新打包
+
+已发表结果可以不加载模型复算。Linux 或 WSL 下使用 Python 3.11 及以上版本，指定 `E1_INPUT_ROOT` 后执行以下命令。CPU 核验会解压本目录的原始记录、逐条重判，校对七份 CSV、报告正文及核验摘要。下载的证据包自带这三种数据切分，可直接在其解压目录执行 `python -B -S verify.py`。
+
+```bash
+mod=experiments.ouro_peft_order
+export E1_INPUT_ROOT=/path/to/inputs
+python -B -S -m "$mod.release" verify --html /tmp/LoopLoRA-PEFT-results.html
+```
+
+另一次训练的报告可写入新目录。先运行完整的 `weights`、`evaluate` 与 `replay`，保留 `$work/logs` 下的所有正式日志。下面的静态图需要 Matplotlib，PDF 需要 Playwright、Chromium 和中文字体。本次用 Matplotlib 3.11.2 及文泉驿微米黑字体。浏览器验收离线遍历 430 种非空视图和全部题目，检查窄屏、打印布局、时点跳转和筛题。
+
+```bash
+dest="$work/report"
+html="$work/LoopLoRA-PEFT-results.html"
+export PEFT_RUN="$work/run"
+export PEFT_STORE="$work/models"
+python -B -m "$mod.release" build --dest "$dest" --logs "$work/logs" --html "$html"
+python -B -m "$mod.release" verify --dest "$dest"
+python -B -m "$mod.figure" "$dest"
+python -B -m "$mod.browser" "$html" --pdf "$dest/results.pdf" --browser /path/to/chromium
+```
+
+`bundle.py` 只为仓库内已经发布的 `report/` 生成便携包。发布前需要将所有已验证的表格、图、PDF 和归档放入本目录的 `report/`，并确认环境变量指向对应的推理因子。打包时会比对每个终点的原始训练凭据，防止混入不同运行的适配器。示例命令如下。
+
+```bash
+python -B -m "$mod.bundle" --html "$html" --evidence "$work/LoopLoRA-PEFT-results.zip" \
+    --adapters "$work/LoopLoRA-PEFT-adapters.zip"
+```
+
+## 梯度重复性检查
+
+在 m1 第 300 步已保存的同一份因子上，对计划中的第 1、5、301、303 批各重复四次反传，每次重置 CPU 与 CUDA 的随机状态。第 5 批对应实际训练日志首次出现梯度范数差异的输入，第 301 批是这份权重的下一批。仅用训练样本，不创建优化器，不更新底座或因子。首尾核对参数版本和文件摘要。
+
+原始计算环境和确定性设置各在物理 GPU 4 与 7 执行一次。以下命令供已具备 m1 第 300 步权重的独立复核使用。两种设置共四份 JSON，放在 `$PEFT_RUN/diagnostics` 后会随报告一起核验与归档。如果没有这项可选检查，六组训练与开发集评测仍可单独复现。
+
+```bash
+mkdir -p "$PEFT_RUN/diagnostics"
+for gpu in 4 7
+do
+  uuid=$(nvidia-smi --id="$gpu" --query-gpu=uuid --format=csv,noheader)
+  CUDA_VISIBLE_DEVICES="$uuid" python -B -m "$mod.numerics" \
+    "$PEFT_RUN/diagnostics/diagnostic-$gpu.json"
+  CUDA_VISIBLE_DEVICES="$uuid" CUBLAS_WORKSPACE_CONFIG=:4096:8 python -B -m "$mod.numerics" \
+    "$PEFT_RUN/diagnostics/diagnostic-$gpu-strict.json" --deterministic
+done
+```
+
+正式训练保持仓库默认的计算选项。仅在上面第二种核查模式中启用 PyTorch 确定性算法及指定的 cuBLAS 工作区。用较晚权重复测早期输入可以观察到重复反传的差异，无法还原第 5 步的完整训练状态，亦未测量确定性训练的终点分数。

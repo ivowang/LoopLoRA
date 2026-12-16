@@ -49,7 +49,7 @@ TRAVERSE = r"""() => {
                             throw Error('Wrong grid time');
                         if(opt.value[0]==='e' && r.completed_epoch!==+opt.value[1])
                             throw Error('Wrong local time');
-                        if(opt.value==='a' && r.local_updates!==100*n)throw Error('Wrong last step');
+                        if(opt.value==='a' && (r.local_updates!==100*n || r.completed_epoch!==n))throw Error('Wrong last step');
                     }
                     if(s.records.filter(x=>x[1]).length!==r.correct ||
                        s.records.filter(x=>x[2]).length!==r.format_valid ||

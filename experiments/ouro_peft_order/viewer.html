@@ -124,7 +124,7 @@ h1{font-size:2.06em}h2{margin-top:1.24em}#checks .settings{font-size:.94em}
 </dl>
 <h2>共同批次区间的数值复核</h2>
 <div class="scroll dense" id="prefix"></div>
-<p class="note">单遍与三遍混合组的前 965 批完全相同，起始因子也相同。首次梯度范数差异出现在第 5 步，交叉熵差异出现在第 6 步。原因未定位。表中每行都比较同一全局步的 2,560 道题。</p>
+<p class="note">单遍与三遍混合组的前 965 批完全相同，起始因子也相同。<span id="numeric"></span>表中每行都比较同一全局步的 2,560 道题。</p>
 <h2>记录覆盖</h2>
 <p id="coverage"></p>
 <div class="callout">本次采用单个模型、深度、任务顺序与种子。比较范围限于当前六条轨迹。确认更广泛的趋势需要额外的独立重复。</div>
@@ -222,6 +222,15 @@ table("switches",heads(["训练设置","A 答对","错转对","对转错","F 答
  summary.map(r=>tr([idName(r.arm),count(r.A_correct),r.gained,r.lost,count(r.F_correct),dec(r.F_minus_A_pp,true)])));
 table("prefix",heads(["左 / 右组","全局步","左组答对","右组答对","文本不同","正误不同"]),
  D.prefix.map(p=>tr([p.left[0]==="m"?"混合 1 遍 / 3 遍":`串 LoRA / 串 LoopLoRA ×${p.left[1]}`,p.step,count(p.left_correct),count(p.right_correct),count(p.texts_differ),count(p.scores_differ)])));
+const prefixStats=D.audit.prefixes.m1_m3;
+function firstDifference(metric,step){
+ return step===null?metric+"在共同区间内未见差异":metric+"首次差异出现在第 "+step+" 步";
+}
+el("numeric").textContent=firstDifference("梯度范数",prefixStats.first_difference_grad_norm)+"，"+firstDifference("交叉熵",prefixStats.first_difference_ce)+"。";
+if(D.audit.diagnostics){
+ const grad=k=>D.audit.diagnostics[k].batches["5"].distinct_gradients;
+ el("numeric").textContent+="另固定单遍混合组第 300 步权重和原第 5 批输入。两张卡共 8 次重复反传，默认设置下有 "+grad("default")+" 种梯度摘要，开启确定性设置后有 "+grad("strict")+" 种。检查没有更新参数。";
+}
 el("coverage").textContent=`核对 ${count(D.audit.steps)} 步训练、${D.audit.checkpoints} 个观测时点（含共同底座）和 ${D.audit.dev.cells} 个任务评测单元。按原始题号重判 ${count(D.audit.dev.generations)} 条生成记录。独立合并终点权重，使用原仓库生成入口复算 ${count(D.audit.dev.replayed_texts)} 条终点回答，文本全部一致。`;
 const option=(node,key,value)=>el(node).add(new Option(value,key));
 for(const t of tasks) option("task",t,t);

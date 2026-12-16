@@ -14,7 +14,7 @@ from .protocol import ARMS, DEPTH, HERE, RANK, REPO, TASKS, WEIGHT_SHA, location
 INFO = """# Ouro-1.4B · CRG 六组 PEFT 开发集实验
 
 打开 LoopLoRA-PEFT-results.html 可离线查看四页报告和 176,128 条生成记录。也可以直接打开 experiments/ouro_peft_order/report 下的 results.pdf、summary.md 和七张 CSV。
-在解压目录执行以下命令，可用 Python 3.11 及以上版本核对文件、重判所有原始回答，并复算统计表。
+在 Linux 或 WSL 下，进入解压目录并执行以下命令。可用 Python 3.11 及以上版本核对文件、重判所有原始回答，并复算统计表。
 
 ```bash
 python -B -S verify.py
@@ -93,13 +93,19 @@ def package(path, files):
 
 def evidence(dest, viewer):
     e1, full = (HERE.parent/p for p in ("ouro_e1_order", "ouro_crg_full_sft"))
+    report = HERE/"report"
+    for name in ("records.zip", "events.zip", "audit.json", "results.pdf", "summary.md", "curves.pdf",
+                 "curves.png", "summary.csv", "tasks.csv", "pairs.csv", "grid.csv",
+                 "local.csv", "observations.csv", "prefix.csv"):
+        require((report/name).is_file(), f"Missing report output {name}")
     files = {Path("README.md"): INFO.encode(), Path("verify.py"): VERIFY.encode(),
              Path("LoopLoRA-PEFT-results.html"): viewer}
     selected = [*HERE.glob("*.py"), *HERE.glob("*.md"), HERE/"viewer.html", *(HERE/"report").glob("*"),
-                ARCHIVE, REPO/"requirements.txt", *(REPO/"looplora").glob("*.py"),
-                *(e1/"plan").glob("*.csv"), e1/"report/records.zip"]
+                ARCHIVE, *(REPO/"looplora").glob("*.py"),
+                *(e1/"plan").glob("*.csv"), e1/"report/records.zip",
+                HERE.parent/"trace-crg-shared-fisher-seed11/runner.py"]
     for folder, names in ((e1, ("__init__", "audit", "protocol", "evaluate", "reconstruct", "replicate")),
-                          (full, ("__init__", "common", "decode", "inputs", "model", "train"))):
+                          (full, ("__init__", "analysis", "audit", "common", "decode", "inputs", "model", "train"))):
         selected += [folder/(k+".py") for k in names]
     for path in selected:
         require(path.is_file(), f"Missing artifact {path}")
@@ -118,6 +124,9 @@ def adapters(dest):
         g = 10*stride(arm)
         receipt, weights, _ = locations(arm, g)
         row = read(receipt)
+        with ZipFile(HERE/"report/records.zip") as published:
+            report_row = json.loads(published.read(f"train/{arm}/{g:04}.json"))
+        require(report_row == row, f"Adapter does not match the published run: {arm}")
         require((row["arm"], row["step"], row["sha256"]) == (arm, g, sha(weights)), "Invalid final adapter")
         filename = f"{arm}.pt"
         files[Path(filename)] = weights
