@@ -1,4 +1,4 @@
-"""Score the sixteen prescribed points and independently reproduce their decoded text."""
+"""Score the prescribed checkpoints and independently reproduce their decoded text."""
 
 from argparse import ArgumentParser
 from contextlib import ExitStack
@@ -11,17 +11,19 @@ from types import SimpleNamespace
 from experiments.ouro_crg_full_sft.common import (
     CONTEXT, atomic, digest, environment, lock, log, read, sha, verify_model, write,
 )
+from .prefix import initial_sources, is_initial, manifest_for
 from .protocol import (
     ARMS, CAPS, CONFIG, DEPTH, GRID, HERE, MIX, SEED, TASKS, identity, inputs, jobs, locations,
     method, require, run, signature, source,
 )
 
 
-def decoder(env):
-    return digest([identity(env), source([
+def decoder(env, original=False):
+    code = source([
         HERE/"evaluate.py", HERE.parent/"ouro_peft_order/replay.py",
         HERE.parent/"ouro_e1_order/evaluate.py", HERE.parent/"ouro_crg_full_sft/decode.py",
-    ])])
+    ])
+    return digest([identity(env, original), initial_sources(code) if original else code])
 
 
 def prepare(arm, budget, step, env, replay):
@@ -32,7 +34,8 @@ def prepare(arm, budget, step, env, replay):
     from looplora.training import AdapterBank, METHODS
 
     rec, path, _, _ = locations(arm, step)
-    info, manifest = read(rec), read(rec.parent/"manifest.json")
+    info, manifest = read(rec), manifest_for(run(), arm, step)
+    require(not is_initial(manifest), "Published answers must be retained with their original decoder")
     n = 1 if arm == MIX else len(TASKS)
     key = sha(path)
     require((info["arm"], info["examples"], info["step"], info["sha256"], len(info["branches"])) ==
@@ -83,7 +86,8 @@ def score_point(job, data, env, replay, tasks):
     kind = "replay" if replay else "dev"
     folder = run()/kind/arm/f"{step:04}"
     require(replay or folder == dev, "Dev path mismatch")
-    source_id, version = read(rec)["sha256"], decoder(env)
+    original = is_initial(manifest_for(run(), arm, step))
+    source_id, version = read(rec)["sha256"], decoder(env, original)
     backend = None
     for t in tasks:
         point, output = folder/f"{t}.json", folder/f"{t}.jsonl.gz"

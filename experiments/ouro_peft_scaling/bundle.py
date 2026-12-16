@@ -1,4 +1,4 @@
-"""Package results, or the 16 inference adapters separately, against the archived records."""
+"""Package results, or the 20 inference adapters separately, against the archived records."""
 
 from argparse import ArgumentParser
 import json
@@ -54,7 +54,7 @@ if args.tensors:
     from experiments.ouro_peft_scaling.weights import check_svd
     with ZipFile(report/"records.zip") as z:
         for name in z.namelist():
-            if name.startswith("train/") and not name.endswith("manifest.json"):
+            if name.startswith("train/") and Path(name).stem.isdigit():
                 rec = json.loads(z.read(name))
                 cal = rec.get("calibration") or {}
                 for e in cal.get("numerics", {}).get("retries", []):
@@ -107,7 +107,7 @@ def companion_sources():
 def contents(report):
     with ZipFile(report/"records.zip") as z:
         for name in sorted(z.namelist()):
-            if name.startswith("train/") and not name.endswith("manifest.json"):
+            if name.startswith("train/") and Path(name).stem.isdigit():
                 yield json.loads(z.read(name))
 
 

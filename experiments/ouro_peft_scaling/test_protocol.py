@@ -7,15 +7,17 @@ from unittest.mock import patch
 
 from . import protocol as p
 from .events import replay_progress, timeline
+from .prefix import FACTORS, initial_sources
 
 
 class Protocol(TestCase):
     def test_all_checkpoints(self):
-        self.assertEqual(len(p.ARMS), 9)
-        self.assertEqual(len(p.GRID), 8)
-        self.assertEqual(sum(len(p.plan(a)) for a in p.ARMS), 23930)
-        self.assertEqual(sum(sum(map(len, p.plan(a))) for a in p.ARMS), 383000)
-        self.assertEqual(len(list(p.jobs())), 16)
+        self.assertEqual(len(p.ARMS), 11)
+        self.assertEqual(len(p.GRID), 10)
+        self.assertEqual(sum(len(p.plan(a)) for a in p.ARMS), 95930)
+        self.assertEqual(sum(sum(map(len, p.plan(a))) for a in p.ARMS), 1535000)
+        self.assertEqual(sum(len(p.marks(a)) for a in p.ARMS), 167)
+        self.assertEqual(len(list(p.jobs())), 20)
         for i, budget in enumerate(p.GRID):
             self.assertEqual(budget, 1000*2**i)
             g, serial = p.STEPS[budget], p.CL[budget]
@@ -25,7 +27,7 @@ class Protocol(TestCase):
             a, b = p.plan(p.MIX)[:g], p.plan(serial)
             self.assertEqual(Counter(map(len, a)), Counter(map(len, b)))
             self.assertEqual(sum(map(len, a)), budget)
-        self.assertEqual(len(p.validate()), 8)
+        self.assertEqual(len(p.validate()), 10)
 
     def test_independent_streams(self):
         mixed = {t: [] for t in p.TASKS}
@@ -36,7 +38,7 @@ class Protocol(TestCase):
         for stage, t in enumerate(p.TASKS, 1):
             rng = Random(101*1009+stage)
             ids = []
-            for _ in range(8):
+            for _ in range(32):
                 rows = list(range(1600))
                 rng.shuffle(rows)
                 ids.extend(rows)
@@ -67,7 +69,38 @@ class Protocol(TestCase):
 
     def test_resume_requires_checkpoint(self):
         with self.assertRaisesRegex(ValueError, "Resume gap"):
-            timeline([dict(event="loading", start=60, arm="mixed", total=8000)], "mixed")
+            timeline([dict(event="loading", start=60, arm="mixed", total=32000)], "mixed")
+
+    def test_mixed_handoff(self):
+        def record(name, **extras):
+            return dict(arm=p.MIX, event=name, **extras)
+        early = [record("loading", start=0, total=8000), record("snapshot", step=8000),
+                 record("complete", steps=8000, sha256=FACTORS)]
+        late = [record("loading", start=8000, total=32000), record("complete", steps=32000)]
+        trace, starts, discarded = timeline(early, p.MIX, late)
+        self.assertEqual(starts, [1, 8001])
+        self.assertEqual(trace, [early[1], late[1]])
+        self.assertEqual(discarded, [])
+        for start in (0, 7500, 7999, 8001, 8500):
+            with self.assertRaisesRegex(ValueError, "verified checkpoint"):
+                timeline(early, p.MIX, [dict(late[0], start=start), late[1]])
+        with self.assertRaisesRegex(ValueError, "verified checkpoint"):
+            timeline(early[:-1]+[dict(early[-1], sha256="0"*64)], p.MIX, late)
+
+    def test_initial_sources_are_scoped(self):
+        inputs = {f"experiments/{part}/train.py": "new"
+                  for part in ("ouro_peft_order", "ouro_peft_scaling")}
+        result = initial_sources(inputs)
+        self.assertEqual(result["experiments/ouro_peft_order/train.py"], "new")
+        self.assertNotEqual(result["experiments/ouro_peft_scaling/train.py"], "new")
+        self.assertEqual(set(inputs.values()), {"new"})
+
+    def test_initial_signature_excludes_later_batches(self):
+        version = dict(config=dict(grid=list(p.INITIAL_GRID)))
+        expected = p.digest([version, p.MIX, p.plan(p.MIX)[:8000]])
+        self.assertEqual(p.signature(p.MIX, version), expected)
+        with self.assertRaisesRegex(ValueError, "Unknown original arm"):
+            p.signature("cl512", version)
 
     def test_rejects_reused_sample_with_identical_batch_length(self):
         original = p.plan

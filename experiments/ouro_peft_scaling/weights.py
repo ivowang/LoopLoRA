@@ -10,8 +10,10 @@ from experiments.ouro_crg_full_sft.common import read, sha, verify_model, write
 from experiments.ouro_peft_order.train import ACTIVE, hashes
 from experiments.ouro_peft_order.weights import TARGETS, history, optimizer
 from .budget import load_lengths, tokenize
+from .continuity import moments, tensor_key
+from .prefix import is_initial
 from .protocol import (
-    ARMS, MIX, TASKS, calibration, locations, marks, require, run, store,
+    ARMS, BOUNDARY, MIX, TASKS, calibration, locations, marks, require, run, store,
 )
 
 
@@ -41,6 +43,7 @@ def check_svd(path, entry):
 
 def inspect(arm, lengths, partial=False):
     memory, traces, checked, svd = [], [], [], []
+    continuity = None
     for i, step in enumerate(marks(arm), 1):
         rec, path, _, backup = locations(arm, step)
         if partial and not rec.exists():
@@ -60,6 +63,13 @@ def inspect(arm, lengths, partial=False):
                         for p in item["all"]["branches"]), "Empty or unexpected adapter")
         if arm == MIX:
             optimizer(saved["optimizer"], step)
+            if step == BOUNDARY and is_initial(read(rec.parent/"manifest.json")):
+                continuity = dict(optimizer=moments(saved["optimizer"]),
+                                  rng=[tensor_key(saved[k]) for k in ("cpu", "cuda")])
+                if not partial or (run()/"continuity.json").exists():
+                    replay = read(run()/"continuity.json")
+                    require(all(replay[k] == v for k, v in continuity.items()),
+                            "Mixed optimizer or RNG does not match replay")
             require(len(info["branches"]) == 1 and all(
                 torch.count_nonzero(s[k]) > 0 for s in saved["optimizer"]["state"].values()
                 for k in ("exp_avg", "exp_avg_sq")), "Missing mixed optimizer state")
@@ -78,7 +88,10 @@ def inspect(arm, lengths, partial=False):
             memory = new
         checked.append(dict(step=step, sha256=info["sha256"], resume=info["resume"],
                             parameters=len(info["branches"])*ACTIVE))
-    return dict(files=checked, memory_sha256=memory, svd=svd)
+    result = dict(files=checked, memory_sha256=memory, svd=svd)
+    if continuity:
+        result["continuity"] = continuity
+    return result
 
 
 if __name__ == "__main__":

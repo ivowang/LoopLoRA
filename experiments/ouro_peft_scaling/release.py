@@ -8,12 +8,16 @@ from experiments.ouro_crg_full_sft.common import read, sha, write
 from experiments.ouro_peft_order.archive import unpack, write_zip
 from .audit import audit
 from .events import check_logs
-from .protocol import ARMS, HERE, TASKS, jobs, marks, require, run
+from .prefix import is_initial
+from .protocol import ARMS, HERE, MIX, TASKS, jobs, marks, require, run
 from .report import export, read_series, tables
 
 
 def evidence(root):
     names = [Path("lengths.json.gz"), Path("weights.json")]
+    extended = is_initial(read(root/"train"/MIX/"manifest.json"))
+    if extended:
+        names += [Path("continuity.json"), Path("train")/MIX/"continuation.json"]
     for arm in ARMS:
         folder = Path("train")/arm
         names.append(folder/"manifest.json")
@@ -23,10 +27,11 @@ def evidence(root):
             for kind, suffix in (("dev", ".jsonl.gz"), ("replay", ".json.gz")):
                 folder = Path(kind)/arm/f"{g:04}"
                 names.extend([folder/f"{t}.json", folder/(t+suffix)])
-    require(len(names) == len(set(names)) == 750, "Incorrect archive manifest")
+    require(len(names) == len(set(names)) == (982 if extended else 980), "Incorrect archive manifest")
     present = {p.relative_to(root) for kind in ("train", "dev", "replay")
                for p in (root/kind).rglob("*") if p.is_file() and not p.name.startswith(".")}
-    require(present == set(names[2:]), "Unexpected or missing raw records")
+    require(present == {name for name in names if len(name.parts) > 1},
+            "Unexpected or missing raw records")
     return {name: root/name for name in names}
 
 

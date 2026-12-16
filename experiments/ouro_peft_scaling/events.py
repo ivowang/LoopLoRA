@@ -5,7 +5,8 @@ import json
 
 from experiments.ouro_crg_full_sft.common import read
 from .audit import ACTIVE
-from .protocol import ARMS, CONFIG, DEPTH, MIX, TASKS, jobs, marks, require
+from .prefix import FACTORS, check_initial, is_initial
+from .protocol import ARMS, BOUNDARY, CONFIG, DEPTH, MIX, TASKS, jobs, marks, require
 
 
 def log_rows(path):
@@ -36,17 +37,29 @@ def log_rows(path):
     return events
 
 
-def timeline(events, arm):
+def timeline(events, arm, continuation=None):
     """An invocation after a completed run only verifies existing snapshots."""
     trace, starts, discarded = [], [], []
-    for e in events:
+    split = len(events) if continuation is not None else 0
+    if continuation is not None:
+        require(arm == MIX and events and continuation and events[-1]["event"] == "complete"
+                and (events[-1]["steps"], events[-1]["sha256"]) == (BOUNDARY, FACTORS)
+                and continuation[0]["event"] == "loading" and continuation[0]["start"] == BOUNDARY
+                and all(e["start"] >= BOUNDARY for e in continuation if e["event"] == "loading"),
+                "Mixed continuation does not follow the verified checkpoint")
+    for i, e in enumerate(events + (continuation or [])):
         require(e["arm"] == arm, "Mixed training logs")
+        if i == split-1:
+            require(trace and trace[-1]["event"] == "snapshot" and trace[-1]["step"] == BOUNDARY,
+                    "Missing Mixed continuation boundary")
+            continue
         if e["event"] == "already_complete":
             require(trace and trace[-1]["event"] == "complete", "Unverified previous run")
             continue
         if e["event"] == "loading":
             g = e["start"]
-            require(e["total"] == marks(arm)[-1] and (g == 0 or
+            target = BOUNDARY if i < split else marks(arm)[-1]
+            require(e["total"] == target and (g == 0 or
                     any(r["event"] == "snapshot" and r["step"] == g for r in trace)), "Resume gap")
             discarded.extend(r for r in trace if r.get("step", 0) > g)
             trace = [r for r in trace if r.get("step", 0) <= g]
@@ -58,18 +71,21 @@ def timeline(events, arm):
     return trace, starts, discarded
 
 
-def check_training(root, arm, events):
-    trace, starts, discarded = timeline(events, arm)
+def check_training(root, arm, events, continuation=None):
+    trace, starts, discarded = timeline(events, arm, continuation)
     receipts = {g: read(root/"train"/arm/f"{g:04}.json") for g in marks(arm)}
     updates = {u["step"]: u for r in receipts.values() for u in r["updates"]}
     active, calibration, saved, steps = [], [], [], []
     width = marks(arm)[0]
+    exposures = [0]
+    for g in range(1, len(updates)+1):
+        exposures.append(exposures[-1]+updates[g]["examples"])
 
     def same_update(e):
         g = e["step"]
         return (all(updates[g][k] == e[k] for k in ("ce", "grad_norm", "penalty")) and
                 e["stage"] == (1 if arm == MIX else 1+(g-1)//width) and
-                e["examples"] == sum(updates[s]["examples"] for s in range(1, g+1)))
+                e["examples"] == exposures[g])
 
     svd = []
     for e in trace:
@@ -154,11 +170,18 @@ def check_logs(root, folder):
     progress_events = 0
     interrupted = []
     logs = sorted(folder.glob("*.log"))
+    continuation = None
+    if is_initial(read(root/"train"/MIX/"manifest.json")):
+        check_initial(root, folder)
+        continuation = log_rows(folder/"continued.log")
     expected = {(kind, a, b, t): g for kind in ("dev", "replay") for a, b, g in jobs() for t in TASKS}
     for path in logs:
+        if path.name == "continued.log" and continuation is not None:
+            continue
         events = log_rows(path)
         if path.stem in ARMS:
-            training[path.stem] = check_training(root, path.stem, events)
+            training[path.stem] = check_training(root, path.stem, events,
+                                                 continuation if path.stem == MIX else None)
             continue
         require(events, "Empty worker log")
         if events[-1]["event"] == "worker_complete":

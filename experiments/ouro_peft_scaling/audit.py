@@ -13,24 +13,60 @@ from experiments.ouro_peft_order.audit import check_calibration, valid_hash
 from looplora.crg_scoring import score_crg_example
 from .budget import compute, counts, load_lengths
 from .evaluate import decoder
+from .prefix import check_initial, is_initial, manifest_for
 from .protocol import (
-    ARMS, CL, CONFIG, EPOCH, GRID, HERE, MIX, N, TASKS, calibration, identity, inputs, jobs,
+    ARMS, BOUNDARY, CL, CONFIG, EPOCH, GRID, HERE, MIX, N, TASKS, calibration, identity, inputs, jobs,
     marks, method, plan, require, run, signature,
 )
 
 ACTIVE = 48 * 2 * 2048 * CONFIG["rank"]
 
 
-def train_records(root, arm, ref, lengths, physical, partial):
-    folder = root/"train"/arm
-    manifest = read(folder/"manifest.json")
+def check_manifest(arm, manifest, ref):
     env = manifest["environment"]
     code_check(env, ref)
-    expected = identity(env)
+    expected = identity(env, original=is_initial(manifest))
     sig = signature(arm, expected)
     require((manifest["arm"], manifest["version"], manifest["signature"], manifest["method"],
              manifest["deterministic"], manifest["trainable"]) ==
             (arm, expected, sig, method(arm), True, ACTIVE), "Invalid training identity")
+    return sig
+
+
+def check_continuity(root, ref, physical, partial):
+    anchor = check_initial(root)
+    path = root/"continuity.json"
+    if not path.exists() and partial:
+        return anchor
+    data = read(path)
+    code_check(data["environment"], ref)
+    first = read(root/"train"/MIX/f"{BOUNDARY-500:04}.json")
+    last = read(root/"train"/MIX/f"{BOUNDARY:04}.json")
+    rows = [{k: u[k] for k in ("step", "batch", "ce", "grad_norm", "penalty")}
+            for u in last["updates"]]
+    require(data["anchor"] == anchor and data["source_resume"] == first["resume"]
+            and data["code"] == sha(HERE/"continuity.py")
+            and data["first"] == BOUNDARY-499 and data["last"] == BOUNDARY
+            and len(rows) == 500 and data["metrics"] == digest(rows)
+            and data["branches"] == last["branches"] and valid_hash(data["optimizer"])
+            and len(data["rng"]) == 2 and all(map(valid_hash, data["rng"])),
+            "Mixed continuation replay mismatch")
+    if not partial:
+        require(physical[MIX]["continuity"] == {k: data[k] for k in ("optimizer", "rng")},
+                "Mixed moments or RNG differ from the 8,000-step checkpoint")
+    return dict(anchor, verified_updates=len(rows), optimizer=data["optimizer"])
+
+
+def train_records(root, arm, ref, lengths, physical, partial):
+    folder = root/"train"/arm
+    manifest = read(folder/"manifest.json")
+    sig = check_manifest(arm, manifest, ref)
+    suffix = None
+    if arm == MIX and is_initial(manifest) and (not partial or (folder/"continuation.json").exists()):
+        extended = read(folder/"continuation.json")
+        require(not is_initial(extended) and extended["prefix_signature"] == sig and
+                extended["prefix"] == check_initial(root), "Unbound Mixed extension")
+        suffix = check_manifest(arm, extended, ref)
     parent, previous, updates, models = WEIGHT_SHA, [], [], {}
     totals = Counter()
     factors, recovered = [], []
@@ -43,7 +79,8 @@ def train_records(root, arm, ref, lengths, physical, partial):
         stage = i if ours else 1
         local = marks(arm)[0] if ours else g
         require((r["signature"], r["step"], r["arm"], r["parent"], r["optimizer_step"]) ==
-                (sig, g, arm, parent, local), f"Checkpoint mismatch {path}")
+                (suffix if suffix and g > BOUNDARY else sig, g, arm, parent, local),
+                f"Checkpoint mismatch {path}")
         require(r["peak_bytes"] > 0 and r["seconds"] > 0 and valid_hash(r["resume"])
                 and valid_hash(r["sha256"]) and r["sha256"] != parent, "Invalid checkpoint metadata")
         branches = r["branches"]
@@ -97,7 +134,10 @@ def train_records(root, arm, ref, lengths, physical, partial):
                 "Numerical reconstruction check")
         require(physical["files"] == factors and len(physical["memory_sha256"]) == (N if ours else 0)
                 and all(map(valid_hash, physical["memory_sha256"])), "Mismatch with checkpoint audit")
-    return dict(totals, signature=sig, checkpoints=len(models)), updates, models
+    summary = dict(totals, signature=sig, checkpoints=len(models))
+    if suffix:
+        summary["continuation_signature"] = suffix
+    return summary, updates, models
 
 
 def read_score(root, arm, budget, g, task, key, rows, ref, version, kind):
@@ -134,11 +174,15 @@ def scoring(root, ref, models, partial):
         require(len(data) == 256 and all(score_crg_example(t, r["target"], r) == (True, True)
                 for r in data), f"Invalid reference answer {t}")
     scores, answers, verified = {}, {}, Counter()
-    version = decoder(ref)
+    decoders = {}
     for arm, b, g in jobs():
         if partial and (arm not in models or g not in models[arm]):
             continue
         rec = models[arm][g]
+        original = is_initial(manifest_for(root, arm, g))
+        if original not in decoders:
+            decoders[original] = decoder(ref, original)
+        version = decoders[original]
         require(rec["examples"] == b and len(rec["branches"]) == (1 if arm == MIX else N),
                 "Not the final point for the stated budget")
         for task, rows in dev.items():
@@ -155,15 +199,17 @@ def scoring(root, ref, models, partial):
                     require([r["prediction"] for r in answers[key]] == out, f"Text mismatch {key}")
                     verified.update(replay_cells=1, matched_texts=len(out))
     if not partial:
-        require(len(scores) == verified["cells"] == verified["replay_cells"] == 160 and
-                verified["judged"] == verified["matched_texts"] == 40960, "Missing evaluations")
-    return dict(verified, decoder=version), scores, answers
+        require(len(scores) == verified["cells"] == verified["replay_cells"] == 2*N*len(GRID) and
+                verified["judged"] == verified["matched_texts"] == 2*N*len(GRID)*256, "Missing evaluations")
+    return dict(verified, decoders={("initial" if k else "current"): v for k, v in decoders.items()}), scores, answers
 
 
 def audit(root, partial=False):
-    ref = read(root/"train"/MIX/"manifest.json")["environment"]
+    base = read(root/"train"/MIX/"manifest.json")
+    ref = base["environment"]
     lengths = load_lengths(root)
     physical = {} if partial else read(root/"weights.json")
+    continuity = check_continuity(root, ref, physical, partial) if is_initial(base) else None
     volumes, shares = compute(lengths)
     train, rows, models = {}, {}, {}
     for arm in ARMS:
@@ -195,9 +241,10 @@ def audit(root, partial=False):
     total = {k: sum(r.get(k, 0) for r in train.values()) for k in
              ("steps", "examples", "checkpoints", "calibrations", "calibration_rows")}
     if not partial:
-        require(total == dict(steps=23930, examples=383000, checkpoints=99, calibrations=80,
-                              calibration_rows=9960), "Unexpected training totals")
-    result = dict(total=total, train=train, first_task_comparisons=common, dev=evaluation)
+        require(total == dict(steps=95930, examples=1535000, checkpoints=167, calibrations=100,
+                              calibration_rows=12520), "Unexpected training totals")
+    result = dict(total=total, train=train, first_task_comparisons=common, dev=evaluation,
+                  continuity=continuity)
     return result, volumes, shares, scores, answers
 
 

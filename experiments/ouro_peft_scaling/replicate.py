@@ -12,8 +12,8 @@ from experiments.ouro_e1_order.replicate import launch
 from .protocol import ARMS, CONFIG, HERE, require
 
 MOD = "experiments.ouro_peft_scaling"
-QUEUES = {4: ("mixed",), 5: ("cl128",), 6: ("cl064", "cl002", "cl008"),
-          7: ("cl001", "cl032", "cl004", "cl016")}
+QUEUES = {4: ("mixed",), 5: ("cl512",), 6: ("cl256", "cl016", "cl002"),
+          7: ("cl128", "cl064", "cl032", "cl008", "cl004", "cl001")}
 
 
 def cpu(name, *args):
