@@ -30,6 +30,8 @@ python -m "$study.extension.export_html" "$figs/Ouro-CRG-TRACE.html" --figures "
 
 绘图时输出 `figures-sha256.json`，记录基准排列顺序、各基准统计数据及四张图的 PDF、PNG 哈希。导出前会核验这些信息。若只导出一套基准，在绘图和导出命令的末尾都加上 `--suite crg` 或都加上 `--suite trace`。切换基准或更新数据后，先在目标目录重新绘图。若直接复用本目录下已核验的双基准图，跳过绘图命令，将导出命令中的 `--figures "$figs"` 去掉即可。
 
+在交互页点选矩阵中的任务名，可查看该任务在四个深度的分数轨迹。默认根据所选任务、种子和判分方式下的全部四条曲线共同选择纵轴范围。若要跨任务比较变化幅度，可取消“按当前任务缩放纵轴”，将纵轴固定在 0–100。静态图和总表始终使用原始判分。
+
 ## 仅重算生成结果的分数
 
 将准备好的 `crg/` 和 `trace/` 放在同一个目录。也可分别指定不同的父目录。TRACE 的源文件来自仓库[固定的公开版本](https://drive.google.com/file/d/1S0SmU0WEw5okW_XvP2Ns0URflNzZq6sV/view)。ZIP 大小为 80,126,476 字节，预处理会校验 SHA-256。未提供本地 ZIP 时可去掉 `--archive` 选项，由仓库的数据脚本下载。

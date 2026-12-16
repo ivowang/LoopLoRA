@@ -60,6 +60,9 @@ label select{font-size:.94rem;color:var(--ink)}
 #matrix td.gain{font-weight:bold;color:var(--accent);background:#e4f4ef}
 .focus{margin:20px 0 0;padding:16px 20px;background:#f5f8fa;border-radius:7px}
 .focus h3{margin:0}
+.scale-option{display:flex;align-items:center;gap:6px;font-size:.87rem;cursor:pointer}
+.scale-option input{margin:0;accent-color:var(--accent)}
+.plot-title{display:flex;align-items:center;justify-content:space-between;gap:7px 15px;flex-wrap:wrap}
 .focus svg{display:block;width:100%;min-width:550px}
 .focus table{font-size:.85rem}
 .focus td,.focus th{padding:6px 8px}
@@ -76,7 +79,6 @@ footer{padding:12px 0 30px;border-top:1px solid var(--rule);font-size:.8rem;colo
 h2{font-size:1.24rem}
 .controls{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
 .controls select{width:100%}
-.top th:nth-last-child(-n+2),.top td:nth-last-child(-n+2){display:none}
 .top td,.top th{padding:5px}.top small{font-size:.72rem}
 .focus svg{min-width:0}.focus svg text{font-size:22px}
 #matrix th:first-child{min-width:140px;max-width:140px;white-space:normal;line-height:1.45}
@@ -98,7 +100,8 @@ h2{font-size:1.24rem}
 <section id="main">
 <div class="kicker">01 &nbsp; / &nbsp; 配对比较</div>
 <h2>不同深度下，旧任务遗忘多少？</h2>
-<div class="scroll"><table class="top"><thead><tr><th>基准</th><th>F(1)</th><th>F(2)</th><th>F(3)</th><th>F(4)</th><th>4 − 1</th><th>F(4) &gt; F(1)</th><th>严格递增</th></tr></thead><tbody>@@SUMMARY@@</tbody></table></div>
+<p class="quiet scroll-tip">左右滑动查看表格末尾的种子计数。</p>
+<div class="scroll" tabindex="0" role="region" aria-label="四深度均值与配对种子计数"><table class="top"><thead><tr><th>基准</th><th>F(1)</th><th>F(2)</th><th>F(3)</th><th>F(4)</th><th>4 − 1</th><th>F(4) &gt; F(1)</th><th>严格递增</th></tr></thead><tbody>@@SUMMARY@@</tbody></table></div>
 <p class="quiet">单位为百分点，显示三个训练洗牌种子的均值与样本标准差。4 − 1 先在同一种子内相减。严格递增指 F(1) &lt; F(2) &lt; F(3) &lt; F(4)。</p>
 <div class="notes">@@NOTES@@</div>
 <figure><img src="@@DEPTH@@" alt="配对种子的各深度遗忘量及其平均值"><figcaption>折线连接同一种子的四次实验，深色粗线和数字为三个种子的均值。各基准的纵轴按自身分数范围标注。</figcaption></figure>
@@ -119,9 +122,13 @@ h2{font-size:1.24rem}
 <div class="scroll" tabindex="0" role="region" aria-label="任务得分矩阵，可水平滚动"><table id="matrix" aria-label="任务成绩随阶段的变化"></table></div>
 <p class="quiet">列为阶段，0 为冻结底座。橙框是刚学完该项的得分，颜色越深分数越高。末列的正值表示下降，负值表示改善。最后学的任务不计入 F。点击任务名可比较同一项在四个深度下的轨迹。</p>
 <div class="focus">
+<div class="plot-title">
 <h3 id="active"></h3>
+<label class="scale-option"><input type="checkbox" checked id="zoom">按当前任务缩放纵轴</label>
+</div>
+<p class="quiet">横轴为训练阶段，橙色虚线标记刚学完所选任务的阶段。取消缩放可将纵轴固定在 0–100。</p>
 <div class="scroll" id="line"></div>
-<div class="scroll"><table id="task" aria-label="所选任务的四个深度比较"></table></div>
+<div class="scroll" tabindex="0" role="region" aria-label="得分与参考损失变化"><table id="task" aria-label="所选任务的四个深度比较"></table></div>
 <p class="quiet">ΔNLL 对每项任务先按答案 token 加权，再计算最终与即时的差。正值表示参考答案在真实前缀下更难预测。</p>
 </div>
 </section>
@@ -155,6 +162,16 @@ const mean = values => values.reduce((a,b) => a+b,0)/values.length;
 const opt = element("suite");
 for (const key of Object.keys(study)) opt.add(new Option(key.toUpperCase(), key));
 let active = 1;
+function scoreTicks(values){
+  if(element("zoom").checked){
+    const low=Math.min(...values), high=Math.max(...values);
+    for(const step of [1,2,5,10,20]){
+      const start=Math.max(0,Math.min(100-4*step,Math.round((low+high)/(2*step)-2)*step));
+      if(low>=start && high<=start+4*step) return [0,1,2,3,4].map(i=>start+i*step);
+    }
+  }
+  return [0,25,50,75,100];
+}
 function refresh(){
   const data = study[opt.value], depth = Number(element("depth").value);
   const trace = opt.value === "trace", mode = element("mode");
@@ -187,9 +204,10 @@ function refresh(){
   }).join("");
   element("matrix").innerHTML=head(["任务 / 阶段",...stages,"F"])+"<tbody>"+rows+"</tbody>";
   element("active").textContent="任务 "+active+"   ·   "+data.order[active-1]+"   /   各阶段得分";
-  const X=k=>42+840*k/K, Y=v=>210-1.86*v;
+  const ticks=scoreTicks(depths.flatMap(d=>stages.map(k=>value(d,k,active))));
+  const X=k=>42+840*k/K, Y=v=>210-186*(v-ticks[0])/(ticks[4]-ticks[0]);
   let svg='<svg viewBox="-16 0 926 245" role="img" aria-label="四个深度的测试得分随训练阶段变化" xmlns="http://www.w3.org/2000/svg">';
-  for(const level of [0,25,50,75,100]) svg+='<path d="M42 '+Y(level)+' H882" stroke="#d7e4e9"/><text x="32" y="'+(Y(level)+4)+'" text-anchor="end" fill="#526b7c" font-size="12">'+level+"</text>";
+  for(const level of ticks) svg+='<path d="M42 '+Y(level)+' H882" stroke="#d7e4e9"/><text x="32" y="'+(Y(level)+4)+'" text-anchor="end" fill="#526b7c" font-size="12">'+level+"</text>";
   for(const k of stages) svg+='<text x="'+X(k)+'" y="230" text-anchor="middle" fill="#526b7c" font-size="12">'+k+"</text>";
   svg+='<path d="M'+X(active)+' 15 V214" stroke="#d1792d" stroke-width="1.7" stroke-dasharray="5 4"/>';
   for(const d of depths){
@@ -206,7 +224,7 @@ function refresh(){
   }).join("");
   element("task").innerHTML=head(["深度","冻结","学习前","即时","最终","F","ΔNLL"])+"<tbody>"+taskRows+"</tbody>";
 }
-for(const node of document.querySelectorAll("select")) node.addEventListener("change",()=>{
+for(const node of document.querySelectorAll("select,#zoom")) node.addEventListener("change",()=>{
   if(node===opt) active=1;
   refresh();
 });
