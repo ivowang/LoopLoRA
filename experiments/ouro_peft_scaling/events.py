@@ -64,6 +64,13 @@ def check_training(root, arm, events):
     updates = {u["step"]: u for r in receipts.values() for u in r["updates"]}
     active, calibration, saved, steps = [], [], [], []
     width = marks(arm)[0]
+
+    def same_update(e):
+        g = e["step"]
+        return (all(updates[g][k] == e[k] for k in ("ce", "grad_norm", "penalty")) and
+                e["stage"] == (1 if arm == MIX else 1+(g-1)//width) and
+                e["examples"] == sum(updates[s]["examples"] for s in range(1, g+1)))
+
     svd = []
     for e in trace:
         name = e["event"]
@@ -91,11 +98,7 @@ def check_training(root, arm, events):
                     e["initialization"] == receipts[stage*width]["initialization"], "Initialization log")
             active.append(stage)
         elif name == "update":
-            u = updates[g]
-            require(all(u[k] == e[k] for k in ("ce", "grad_norm", "penalty")) and
-                    e["stage"] == (1 if arm == MIX else 1+(g-1)//width) and
-                    e["examples"] == sum(updates[s]["examples"] for s in range(1, g+1)),
-                    f"Update log {arm} {g}")
+            require(same_update(e), f"Update log {arm} {g}")
             steps.append(g)
         else:
             raise ValueError(f"Unknown training event {name}")
@@ -107,10 +110,10 @@ def check_training(root, arm, events):
             "Unreported eigensolver recovery")
     # Restarts roll back unfinished updates. Check any logged diagnostics on
     # that discarded suffix against the committed steps at the same indices.
+    recomputed = []
     for e in discarded:
         if e["event"] == "update":
-            require(all(updates[e["step"]][k] == e[k] for k in ("ce", "grad_norm", "penalty")),
-                    "Non-reproducible update after restart")
+            require(same_update(e), "Non-reproducible update after restart")
         elif e["event"] == "active":
             require(e["initialization"] == receipts[e["stage"]*width]["initialization"],
                     "Non-reproducible initialization after restart")
@@ -118,6 +121,12 @@ def check_training(root, arm, events):
             cal = receipts[e["step"]]["calibration"]
             require(e["task"] == cal["task"] and e["count"] == len(cal["indices"]),
                     "Calibration changed on resume")
+            # Reaching calibration certifies completion of all updates for that
+            # stage, even when the sparse progress log ends before its last step.
+            block = receipts[e["step"]]["updates"]
+            recomputed.append(dict(task=e["task"], end=e["step"], steps=len(block),
+                                   examples=sum(u["examples"] for u in block),
+                                   target_tokens=sum(u["tokens"] for u in block)))
         elif e["event"] == "failed_eigh":
             cal = receipts[e["step"]]["calibration"]
             require(any(m["error"] == e["message"] for m in cal["numerics"]["retries"]),
@@ -126,6 +135,7 @@ def check_training(root, arm, events):
             raise ValueError(f"Unsupported discarded event {e['event']}")
     return dict(events=len(trace), starts=starts, checked_updates=len(steps),
                 discarded_events=len(discarded), svd_recoveries=len(svd),
+                recomputed_stages=recomputed,
                 repeated_update_checks=sum(e["event"] == "update" for e in discarded))
 
 

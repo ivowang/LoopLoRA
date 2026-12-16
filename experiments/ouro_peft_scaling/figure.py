@@ -108,7 +108,11 @@ def render(folder, dest):
                         ("mixed", (MIX,)), ("sequential", ("cl",))):
         fig = draw(data, modes, compact=name == "paper")
         for ext, meta in (("pdf", {"CreationDate": None}), ("svg", {"Date": None}), ("png", {})):
-            fig.savefig(dest/f"{name}.{ext}", dpi=360 if name == "paper" else 240, metadata=meta)
+            path = dest/f"{name}.{ext}"
+            fig.savefig(path, dpi=360 if name == "paper" else 240, metadata=meta)
+            if ext == "svg":
+                # Separate path commands by a newline, without trailing spaces in Git.
+                path.write_text("".join(line.rstrip()+"\n" for line in path.read_text().splitlines()))
         plt.close(fig)
 
 
