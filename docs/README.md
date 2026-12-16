@@ -2,14 +2,14 @@
 
 以 main 分支上的论文草稿为写作入口。本页索引完整分数、方法定义、复现实验和运行日志。 [paper.md](../paper.md) · [共享 LoRA 与多深度 Fisher](studies/shared-fisher-lora/method.md) · [指标定义](../paper.md#43-指标与矩阵)
 
-## 论文讨论入口
+## 论文与数据索引
 
-| 想核对的问题 | 直接查看 |
+| 内容 | 直接查看 |
 | --- | --- |
-| 哪些结果可以引用 | [跨底座主表](../paper.md#表-1-两个底座上的最终表现) · [同结构消融表](../paper.md#表-2-多深度标定的作用) |
-| 深度如何影响历史约束 | [共享权重梯度与读出混合](../paper.md#32-共享权重的多读出-fisher) · [第三个任务的正则项](../paper.md#33-历史正则与合并) |
-| 分差来自即时学习还是后续保持 | [同秩分差分解](../paper.md#47-同秩的-looplora-与-inflora) · [逐阶段变化图](../experiments/trace-native-ce-seed11/report/stage-transfer.md) |
-| 计分和实验设计有哪些限制 | [TRACE 空白敏感性](../experiments/trace-native-ce-seed11/report/trace-whitespace.md) · [CRG 逐题比较](../experiments/trace-native-ce-seed11/report/crg-pairs.md) · [局限](../paper.md#5-讨论与局限) |
+| 主结果与消融 | [跨底座主表](../paper.md#表-1-两个底座上的最终表现) · [同结构消融表](../paper.md#表-2-ouro-秩-8-的-fisher-标定读出) |
+| 方法定义 | [共享权重梯度与读出混合](../paper.md#32-共享权重的多读出-fisher) · [第三个任务的正则项](../paper.md#33-历史正则与合并) |
+| 即时分数与后续变化 | [同秩分差分解](../paper.md#47-同秩的-looplora-与-inflora) · [逐阶段变化图](../experiments/trace-native-ce-seed11/report/stage-transfer.md) |
+| 计分与核验 | [TRACE 空白敏感性](../experiments/trace-native-ce-seed11/report/trace-whitespace.md) · [CRG 逐题比较](../experiments/trace-native-ce-seed11/report/crg-pairs.md) · [实验范围与重复计量](../paper.md#5-实验范围与重复计量) |
 
 ## 主结果与阶段矩阵
 
@@ -30,13 +30,13 @@
 
 ## Ouro 秩 8 消融
 
-每列的首行复用主实验秩 8，其余三行是独立训练的消融。无 Fisher 保留逐任务分支，顺序 LoRA 持续改写同一组因子。比较读出深度时应以 Fisher(4) 为参照。
+每列的首行复用主实验秩 8，其余三行是独立训练的消融。无 Fisher 保留逐任务分支，顺序 LoRA 持续改写同一组因子。Fisher(4) 只使用末轮读出。
 
 | 方法 | TRACE OP | CRG pass@1 |
 | --- | ---: | ---: |
 | Ours，Fisher(2,3,4) | [56.73](../experiments/trace-native-ce-seed11/report/ouro-trace/ours-rank8.md) | [48.300](../experiments/trace-crg-shared-fisher-seed11/report/crg-matrices.md#ours-rank-8) |
 | 无 Fisher | [28.47](../experiments/trace-native-ce-seed11/report/ouro-trace/without-fisher.md) | [29.175](../experiments/trace-crg-shared-fisher-seed11/report/crg-ablations.md#no-fisher) |
-| Fisher(4) | — | [44.725](../experiments/trace-crg-shared-fisher-seed11/report/crg-ablations.md#fisher-4) |
+| Fisher(4) | [56.85](../experiments/trace-native-ce-seed11/report/ouro-trace/final-fisher.md) | [44.725](../experiments/trace-crg-shared-fisher-seed11/report/crg-ablations.md#fisher-4) |
 | Fisher(2,4) | — | [48.950](../experiments/trace-crg-shared-fisher-seed11/report/crg-ablations.md#fisher-24) |
 
 [消融设计与指标](../paper.md#45-ouro-上秩-8-的机制消融) · [CRG 消融汇总](../experiments/trace-crg-shared-fisher-seed11/report/ablation-summary.md#crg-algorithmic) · [CRG 消融矩阵](../experiments/trace-crg-shared-fisher-seed11/report/crg-ablations.md)

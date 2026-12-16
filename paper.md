@@ -2,11 +2,11 @@
 
 ## 摘要
 
-循环语言模型在多个深度复用同一组权重。持续学习时，一次新任务更新会同时改变旧任务在每轮计算中的表示。哪些权重变化最值得限制？我们提出 LoopLoRA，在每个任务上训练一组跨轮共享的 LoRA，用模型在多个深度的预测分布估计共享权重的敏感方向。学习后续任务时，正则项约束相对各旧任务检查点的累计位移。任务交叉熵始终在原生最后一轮计算。推理时把所有分支合并到共享投影。
+LoopLoRA 在冻结循环语言模型的 Q/V 投影上为每个任务增加一组 LoRA 因子。每轮复用同一组投影权重。任务交叉熵只在原生最后一轮计算。每个任务训练结束后，从多个循环深度的预测分布抽样，估计共享投影的输入侧 Fisher 摘要。后续任务的损失包含相对各历史检查点的累计权重位移正则。推理时将各任务增量合并到共享投影。
 
-在 Ouro-1.4B 上，秩 8 LoopLoRA 在 TRACE 和 CRG 的最终分数分别比同秩 InfLoRA 高 0.70 和 4.70 个百分点。在 Inkling 2 Mini Base 上，TRACE 高 1.34 个百分点，CRG 低 0.075 个百分点。四组比较中，LoopLoRA 刚学完各任务时的平均分都较高，后续训练对分差的贡献则随底座而变。Ouro 的同结构消融显示，保留历史 Fisher 对两个基准都有帮助。CRG 上，加入中间读出进一步改善了单读出的结果，两个读出取得最高分。实验采用单一任务顺序和种子 11。
+实验使用 Ouro-1.4B 和 Inkling 2 Mini Base，在 TRACE 官方顺序 1 与 CRG Algorithmic 发布顺序上分别训练和评测。种子为 11。主实验包括秩 8 和秩 32 的 LoopLoRA 以及六个基线。Ouro 另有三组秩 8 消融。
 
-## 核心结果
+## 实验结果汇总
 
 ### 表 1 两个底座上的最终表现
 
@@ -25,13 +25,9 @@ TRACE 报告 8 项任务的平均分 OP，CRG 报告 10 项任务的平均 pass@
 | Ours，秩 8 | 56.73 | 48.300 | 65.58 | 47.850 |
 | Ours，秩 32 | 57.91 | 50.000 | 66.50 | 48.575 |
 
-**同秩比较。** 秩 8 LoopLoRA 在四组比较中有三组高于 InfLoRA。Inkling CRG 上，两者分别答对 1,914 和 1,917 道题，差 3 道。秩 8 指单任务更新的秩。InfLoRA 固定输入因子，LoopLoRA 同时训练两个因子，参数预算见[第 4.7 节](#47-同秩的-looplora-与-inflora)。
+### 表 2 Ouro 秩 8 的 Fisher 标定读出
 
-**扩大秩的收益。** 秩 32 在四组实验中均高于秩 8，但任务间差异较大。以 Inkling TRACE 为例，秩 32 的 OP 高 0.92 个百分点，其中 0.77 个百分点来自 NumGLUE-cm 多答对的 5 道题。该任务只有 81 道题，在 OP 中与其余任务等权。
-
-### 表 2 多深度标定的作用
-
-固定 Ouro 的逐任务秩 8 LoRA、训练样本与末轮监督。第一组对照去掉历史正则，其余配置每个标定批次都使用六次探针观测。BWT 衡量旧任务从即时到最终的平均分数变化，单位为百分点。 [消融设置与计分检查](#45-ouro-上秩-8-的机制消融)
+四组配置使用相同的逐任务秩 8 LoRA、训练样本和末轮监督。含 Fisher 的配置每个标定批次使用六次探针观测。BWT 为旧任务最终分数减即时分数的平均值，单位为百分点。 [消融设置与逐阶段结果](#45-ouro-上秩-8-的机制消融)
 
 <!-- results ouro-ablations -->
 
@@ -39,26 +35,20 @@ TRACE 报告 8 项任务的平均分 OP，CRG 报告 10 项任务的平均 pass@
 | --- | ---: | ---: | ---: | ---: |
 | Ours，Fisher(2,3,4) | 56.73 | +0.29 | 48.300 | +0.056 |
 | 无 Fisher | 28.47 | -34.22 | 29.175 | -19.306 |
-| Fisher(4) | — | — | 44.725 | -1.278 |
+| Fisher(4) | 56.85 | -1.16 | 44.725 | -1.278 |
 | Fisher(2,4) | — | — | 48.950 | +0.111 |
 
-**历史约束与读出选择是两个问题。** 在 Ouro CRG 上，从无 Fisher 改为末轮 Fisher，最终分数提高 15.550 个百分点。在末轮基础上改用双读出或三读出，分别再提高 4.225 和 3.575 个百分点。双读出比三读出高 0.650 个百分点，现有结果不支持读出越多越好的推断。
+## 1. 任务定义
 
-**TRACE 的严格匹配放大了部分分差。** 在四项整串匹配任务上去除预测与参考的首尾空白后，三读出与无 Fisher 的最终 OP 差距由 28.26 缩至 7.38 个百分点。主表保留官方计分，同时报告[格式敏感性](experiments/trace-native-ce-seed11/report/trace-whitespace.md)。仅凭两个底座原生轮数下的表现，无法判断增加循环深度是否会放大遗忘。
+令 $D$ 为底座的原生循环轮数，$K$ 为任务数。模型依次学习 $K$ 项任务。第 $k$ 个阶段使用当前任务的训练数据、前 $k-1$ 项任务的低秩增量和 Fisher 摘要。循环核在 $D$ 轮计算中复用相同的参数。 [Ouro](https://arxiv.org/abs/2510.25741)
 
-## 1. 引言
+每个阶段训练结束后，在全部任务的固定测试集上用第 $D$ 轮读出进行贪心解码。LoopLoRA 评测时使用全部已训练分支的增量之和，输入中不提供任务编号。
 
-循环语言模型反复执行同一计算块。对循环核中的一个权重做更新，会改变每一次调用时的投影和后续隐状态。其影响取决于读出深度。冻结底座的持续学习需要在吸收当前任务知识的同时，保留已学任务的输出。我们研究能否通过多个循环深度标定旧任务的权重敏感方向。 [Ouro](https://arxiv.org/abs/2510.25741)
-
-考虑一个四轮循环核。如果只观察最后的预测，一项更新在第二轮造成的变化可能在后两轮被抵消。观察第二轮的预测，就能单独估计这项更新对中间读出的影响。中间读出也可能限制有利于新任务的权重变化。因此，多读出能否改善最终任务表现需要通过同结构消融检验。
-
-LoopLoRA 将深度信息用于历史约束。各轮共享同一个增量，标定时分别估计不同读出对这组共享权重的敏感度，再压缩为每个历史任务、每个投影各一份的输入侧摘要。部署时无需选择任务或深度对应的适配器。
-
-## 2. 相关工作
+## 2. 方法与基准来源
 
 LoRA 冻结底座并以低秩因子学习矩阵增量。O-LoRA 正则化新旧任务输入因子间的重叠。InfLoRA 用 DualGPM 保存历史输入空间，并从其正交补选择当前任务的输入方向。SD-LoRA 冻结历史低秩方向并继续学习共享幅度。 [LoRA](https://arxiv.org/abs/2106.09685) · [O-LoRA](https://arxiv.org/abs/2310.14152) · [InfLoRA](https://arxiv.org/abs/2404.00228) · [SD-LoRA](https://proceedings.iclr.cc/paper_files/paper/2025/file/92f43b1d33fae4aa1958f75317f0cec1-Paper-Conference.pdf)
 
-EWC 用 Fisher 信息度量对历史任务敏感的参数变化。我们沿用该历史约束思想，度量循环共享投影在多个读出下的输入侧敏感度。HiDe-Prompt 和 CODA-Prompt 则通过可扩展的输入提示适配任务。实验使用 TRACE 的生成式持续学习任务流与 CRG Algorithmic 的逐题可验证算法任务。 [EWC](https://doi.org/10.1073/pnas.1611835114) · [HiDe-Prompt](https://arxiv.org/abs/2310.07234) · [CODA-Prompt](https://arxiv.org/abs/2211.13218) · [TRACE](https://arxiv.org/abs/2310.06762) · [CRG Algorithmic](https://arxiv.org/html/2608.18574v3#A1)
+EWC 用 Fisher 信息度量对历史任务敏感的参数变化。LoopLoRA 使用多个读出的输入侧 Fisher 摘要。HiDe-Prompt 和 CODA-Prompt 则通过可扩展的输入提示适配任务。实验使用 TRACE 的生成式持续学习任务流与 CRG Algorithmic 的逐题可验证算法任务。 [EWC](https://doi.org/10.1073/pnas.1611835114) · [HiDe-Prompt](https://arxiv.org/abs/2310.07234) · [CODA-Prompt](https://arxiv.org/abs/2211.13218) · [TRACE](https://arxiv.org/abs/2310.06762) · [CRG Algorithmic](https://arxiv.org/html/2608.18574v3#A1)
 
 ## 3. 方法
 
@@ -152,7 +142,7 @@ $$
 
 净习得、BWT 与 FWT 均以百分点计。分析最终分差时，$A=I+(K-1)\operatorname{BWT}/K$ 将即时分数与后续变化的贡献对应到同一量纲。结果中的差值由未四舍五入的分数计算。 [任务评分](looplora/scoring.py) · [CRG 校验器](looplora/crg_scoring.py) · [阶段指标](looplora/metrics.py)
 
-为定位旧任务表现发生变化的阶段，我们将 BWT 写为各阶段贡献 $C_k=\sum_{i<k}(P_{k,i}-P_{k-1,i})/(K-1)$ 之和。按旧任务和阶段分别累计正向变化与负向变化，还能区分持续稳定与多次升降相抵的情况。 [两底座的逐阶段分解图](experiments/trace-native-ce-seed11/report/stage-transfer.md)
+为定位旧任务表现发生变化的阶段，我们将 BWT 写为各阶段贡献 $C_k=\sum_{i<k}(P_{k,i}-P_{k-1,i})/(K-1)$ 之和。图中分别累计各旧任务在相邻阶段的正、负分数变化。 [两底座的逐阶段分解图](experiments/trace-native-ce-seed11/report/stage-transfer.md)
 
 ### 4.4 Ouro-1.4B 主结果
 
@@ -179,7 +169,7 @@ $$
 
 秩 32 Ours 比秩 8 的最终 OP 高 1.18 个百分点，即时分数高 1.82 个百分点，BWT 低 0.73 个百分点。 [秩 32 Ours 完整矩阵](experiments/trace-native-ce-seed11/report/ouro-trace/ours-rank32.md)
 
-顺序 LoRA 在四项整串匹配任务上去除预测与参考的首尾空白后，最终 OP 为 46.24，BWT 为 -13.21 个百分点。严格分数中受换行影响最大的是 C-STANCE。 [LoRA 完整矩阵](experiments/trace-native-ce-seed11/report/ouro-trace/lora.md)
+顺序 LoRA 在四项整串匹配任务上去除预测与参考的首尾空白后，最终 OP 为 46.24，BWT 为 -13.21 个百分点。 [LoRA 完整矩阵](experiments/trace-native-ce-seed11/report/ouro-trace/lora.md)
 
 严格计分下，O-LoRA 的即时分数比顺序 LoRA 低 1.05 个百分点，BWT 提高 12.80 个百分点。两种计分下，O-LoRA 的最终 OP 均为 52.23，BWT 均为 -5.15 个百分点。 [O-LoRA 完整矩阵](experiments/trace-native-ce-seed11/report/ouro-trace/o-lora.md)
 
@@ -204,9 +194,9 @@ CODA-Prompt 学完第三项任务 MeetingBank 后，C-STANCE 上输出单个合�
 | Ours，秩 8 | 48.300 | 48.250 | +39.425 | +0.056 | +9.806 |
 | Ours，秩 32 | 50.000 | 50.250 | +41.825 | -0.278 | +9.361 |
 
-CRG 上，两档 Ours 的最终 pass@1 分别高于 InfLoRA 4.70 和 6.40 个百分点。即时分数分别提高 4.33 和 6.33 个百分点。对秩 8 配置，任务级提升主要来自 ab 和 binary_alternation，增幅分别为 35.50 和 15.25 个百分点。InfLoRA 在 binary_matrix、isomorphic_strings 和 rotate_matrix 上仍领先。 [CRG 八张完整矩阵](experiments/trace-crg-shared-fisher-seed11/report/crg-matrices.md)
+CRG 上，秩 8 和秩 32 LoopLoRA 与 InfLoRA 的最终 pass@1 分差分别为 +4.700 和 +6.400 个百分点，即时分差分别为 +4.325 和 +6.325 个百分点。秩 8 LoopLoRA 在 `ab` 和 `binary_alternation` 上相对 InfLoRA 的分差分别为 +35.50 和 +15.25 个百分点。 [CRG 八张完整矩阵](experiments/trace-crg-shared-fisher-seed11/report/crg-matrices.md)
 
-在前九个任务的 3,600 道题上，秩 8 Ours 有 52 道题从即时答对变为最终答错，54 道题从错变对。InfLoRA 对应为 29 道和 16 道。因此 Ours 较高的 BWT 来自更多原先答错的题在后续训练后变为正确。若只看学完对应任务时答对的题，Ours 失去其中 52 / 1,581 道，InfLoRA 失去 29 / 1,550 道。 [CRG 逐题比较](experiments/trace-native-ce-seed11/report/crg-pairs.md)
+前九个任务共 3,600 道题。秩 8 LoopLoRA 即时答对 1,581 道，其中 52 道在最终阶段答错，另有 54 道从错变对。InfLoRA 即时答对 1,550 道，其中 29 道在最终阶段答错，另有 16 道从错变对。 [CRG 逐题比较](experiments/trace-native-ce-seed11/report/crg-pairs.md)
 
 ### 4.5 Ouro 上秩 8 的机制消融
 
@@ -220,7 +210,9 @@ CRG 上，两档 Ours 的最终 pass@1 分别高于 InfLoRA 4.70 和 6.40 个百
 
 主方法与 Fisher 对照每批各使用六组独立探针和模型抽样。按每次观察的读出深度求和，三读出、双读出和单读出每批分别展开 18、18 和 24 轮循环计算。由双读出改为三读出，会加入第三轮并降低第二、第四轮在混合中的权重。
 
-[表 2](#表-2-多深度标定的作用)汇总四组同结构对照。下面分别分析历史约束、读出选择和输出格式对分差的影响。
+[表 2](#表-2-ouro-秩-8-的-fisher-标定读出)列出四组配置的最终分数与 BWT。
+
+在 TRACE 上，Fisher(2,3,4) 减去 Fisher(4) 的即时分差为 −1.383 个百分点，后续变化项为 +1.264 个百分点，最终 OP 分差为 −0.118 个百分点。NumGLUE-cm 共 81 题，Fisher(4) 的即时和最终答对数分别为 45 和 39，Fisher(2,3,4) 均为 37。 [末轮 Fisher 阶段矩阵](experiments/trace-native-ce-seed11/report/ouro-trace/final-fisher.md)
 
 在 TRACE 上，三读出 LoopLoRA 与无 Fisher 的首阶段 LoRA 参数和 7,794 条测试生成完全一致。加入 Fisher 后，平均即时分数低 1.94 个百分点，旧任务后续变化的贡献高 30.20 个百分点，最终 OP 高 28.26 个百分点。 [无 Fisher 阶段矩阵](experiments/trace-native-ce-seed11/report/ouro-trace/without-fisher.md)
 
@@ -228,7 +220,7 @@ CRG 上，两档 Ours 的最终 pass@1 分别高于 InfLoRA 4.70 和 6.40 个百
 
 秩 8 下，三读出 Ours 相对无 Fisher 在 CRG 上的最终分差为 19.13 个百分点。按第 4.3 节的分解，后续阶段的分数变化贡献 17.43 个百分点。以 CRG 的 binary_matrix 为例，无 Fisher 从学完该任务时的 96.75% 降至最后阶段的 16.75%，Ours 从 94.00% 变为 91.25%。
 
-在这一条 CRG 任务流上，双读出的最终分数比单读出高 4.23 个百分点，比三读出高 0.65 个百分点。有无历史 Fisher 的差异在本实验中更大。 [CRG 消融指标与耗时](experiments/trace-crg-shared-fisher-seed11/report/ablation-summary.md#crg-algorithmic) · [CRG 对照矩阵](experiments/trace-crg-shared-fisher-seed11/report/crg-ablations.md)
+在 CRG 上，Fisher(2,4) 的最终分数比 Fisher(4) 高 4.225 个百分点，比 Fisher(2,3,4) 高 0.650 个百分点。 [CRG 消融指标与耗时](experiments/trace-crg-shared-fisher-seed11/report/ablation-summary.md#crg-algorithmic) · [CRG 对照矩阵](experiments/trace-crg-shared-fisher-seed11/report/crg-ablations.md)
 
 ### 4.6 Inkling 2 Mini Base 跨底座比较
 
@@ -253,17 +245,17 @@ Inkling 2 Mini Base 在第 6 至 17 层之间执行原生三轮循环，层号�
 | Ours，秩 8 | 65.58 | 65.44 | +48.93 | +0.16 | +6.93 |
 | Ours，秩 32 | 66.50 | 66.34 | +49.13 | +0.19 | +7.71 |
 
-顺序 LoRA 在严格匹配下的最终 OP 为 22.89，BWT 为 -48.50 个百分点。学完最后一个任务 20Minuten 后，四个整串匹配任务中有 2,850 / 2,902 条生成以换行结尾，前一阶段为 0 条。去除这四项任务预测与参考的首尾空白后，最终 OP 为 53.90，BWT 为 -13.06 个百分点。严格分数的下降包含明显的输出格式变化。 [完整阶段矩阵和逐任务计数](experiments/trace-native-ce-seed11/report/inkling-trace/lora.md)
+顺序 LoRA 在严格匹配下的最终 OP 为 22.89，BWT 为 -48.50 个百分点。学完最后一个任务 20Minuten 后，四个整串匹配任务中有 2,850 / 2,902 条生成以换行结尾，前一阶段为 0 条。去除这四项任务预测与参考的首尾空白后，最终 OP 为 53.90，BWT 为 -13.06 个百分点。 [完整阶段矩阵和逐任务计数](experiments/trace-native-ce-seed11/report/inkling-trace/lora.md)
 
-秩 8 LoopLoRA 的最终 OP 在两种计分下均为 65.58，BWT 均为 +0.16 个百分点。去除首尾空白后，它比顺序 LoRA 的即时分数高 0.12 个百分点，最终分数高 11.68 个百分点。其中 11.56 个百分点来自旧任务在后续训练中的分数变化。两种方法还在是否为每项任务新增低秩分支上有区别，单凭这一对照无法分离 Fisher 的贡献。 [秩 8 完整矩阵](experiments/trace-native-ce-seed11/report/inkling-trace/ours-rank8.md) · [计分敏感性分析](experiments/trace-native-ce-seed11/report/trace-whitespace.md)
+秩 8 LoopLoRA 的最终 OP 在两种计分下均为 65.58，BWT 均为 +0.16 个百分点。去除首尾空白后，它比顺序 LoRA 的即时分数高 0.12 个百分点，最终分数高 11.68 个百分点。其中 11.56 个百分点来自旧任务在后续训练中的分数变化。 [秩 8 完整矩阵](experiments/trace-native-ce-seed11/report/inkling-trace/ours-rank8.md) · [计分敏感性分析](experiments/trace-native-ce-seed11/report/trace-whitespace.md)
 
-O-LoRA 与秩 8 LoopLoRA 都为每项任务增加可训练的输入和输出因子，各更新 835,584 个参数。LoopLoRA 的最终分数高 5.16 个百分点，即时分差贡献 0.58，后续训练中的变化贡献 4.58。两者的保留差距在 Py150 和 MeetingBank 上较大。O-LoRA 在这两项上从即时到最终分别下降 12.85 和 11.21 个百分点，LoopLoRA 分别上升 0.27 和 0.03 个百分点。 [O-LoRA 完整矩阵](experiments/trace-native-ce-seed11/report/inkling-trace/o-lora.md)
+O-LoRA 与秩 8 LoopLoRA 都为每项任务增加可训练的输入和输出因子，各更新 835,584 个参数。LoopLoRA 的最终分数高 5.16 个百分点，即时分差贡献 0.58，后续训练中的变化贡献 4.58。O-LoRA 在 Py150 和 MeetingBank 上从即时到最终分别下降 12.85 和 11.21 个百分点，LoopLoRA 分别上升 0.27 和 0.03 个百分点。 [O-LoRA 完整矩阵](experiments/trace-native-ce-seed11/report/inkling-trace/o-lora.md)
 
-相比同秩 InfLoRA，秩 8 LoopLoRA 在八个任务中有七个最终分数更高，Py150 低 0.10 个百分点。最终 OP 高 1.34 个百分点，其中即时分数贡献 +1.45 个百分点，旧任务的后续变化贡献 −0.11 个百分点。NumGLUE-cm、C-STANCE 和 NumGLUE-ds 的即时分差最大，分别为 +4.94、+2.95 和 +2.46 个百分点。两种方法的最终 OP 与 BWT 均不受去除首尾空白影响。 [InfLoRA 完整矩阵](experiments/trace-native-ce-seed11/report/inkling-trace/inflora.md) · [逐阶段变化](experiments/trace-native-ce-seed11/report/stage-transfer.md#trace)
+相比同秩 InfLoRA，秩 8 LoopLoRA 在八个任务中有七个最终分数更高，Py150 低 0.10 个百分点。最终 OP 高 1.34 个百分点，其中即时分数贡献 +1.45 个百分点，旧任务的后续变化贡献 −0.11 个百分点。NumGLUE-cm、C-STANCE 和 NumGLUE-ds 的即时分差分别为 +4.94、+2.95 和 +2.46 个百分点。两种方法的最终 OP 与 BWT 均不受去除首尾空白影响。 [InfLoRA 完整矩阵](experiments/trace-native-ce-seed11/report/inkling-trace/inflora.md) · [逐阶段变化](experiments/trace-native-ce-seed11/report/stage-transfer.md#trace)
 
-将 LoopLoRA 的秩从 8 提升到 32，最终 OP 从 65.58 升至 66.50，即时分数提高 0.89 个百分点。最终分数在四项任务上升、四项下降。NumGLUE-cm 只有 81 个样本，两个版本分别答对 60 和 65 题。由于 OP 对任务等权，这五题的差距对总体分数贡献了 0.77 个百分点。 [秩 32 完整矩阵](experiments/trace-native-ce-seed11/report/inkling-trace/ours-rank32.md)
+将 LoopLoRA 的秩从 8 提升到 32，最终 OP 从 65.58 升至 66.50，即时分数提高 0.89 个百分点。最终分数在四项任务上升、四项下降。NumGLUE-cm 有 81 个样本，两个版本分别答对 60 和 65 题。由于 OP 对任务等权，这五题的差距对总体分数贡献了 0.77 个百分点。 [秩 32 完整矩阵](experiments/trace-native-ce-seed11/report/inkling-trace/ours-rank32.md)
 
-前向迁移和净习得对学习前的输出格式敏感。学完 C-STANCE、尚未学习 FOMC 时，秩 8 LoopLoRA 和 InfLoRA 各自的 496 条 FOMC 输出均以空格开头，严格得分均为 0。去除首尾空白后分别答对 277 和 311 题。学完 FOMC 后，两者的输出均不再以空格开头，分别答对 340 和 337 题。因此，按严格计分计算的任务增益同时包含了格式变化。 [两种计分下的即时分数、净习得和 FWT](experiments/trace-native-ce-seed11/report/trace-whitespace.md#学习前的输出格式影响净习得和前向迁移)
+学完 C-STANCE、尚未学习 FOMC 时，秩 8 LoopLoRA 和 InfLoRA 各自的 496 条 FOMC 输出均以空格开头，严格得分均为 0。去除首尾空白后分别答对 277 和 311 题。学完 FOMC 后，两者的输出均不再以空格开头，分别答对 340 和 337 题。 [两种计分下的即时分数、净习得和 FWT](experiments/trace-native-ce-seed11/report/trace-whitespace.md#学习前的输出格式影响净习得和前向迁移)
 
 #### Inkling 在 CRG Algorithmic 上的结果
 
@@ -282,13 +274,13 @@ O-LoRA 与秩 8 LoopLoRA 都为每项任务增加可训练的输入和输出因�
 | Ours，秩 8 | 47.850 | 48.175 | +38.175 | -0.361 | +11.111 |
 | Ours，秩 32 | 48.575 | 48.325 | +38.500 | +0.278 | +10.917 |
 
-顺序 LoRA 的即时分数为 48.275，与秩 8 LoopLoRA 的 48.175 接近。两者最终分数分别为 30.625 和 47.850。在前九项任务中，顺序 LoRA 有 849 道题从对变错，143 道从错变对。在 `binary_matrix` 的 400 道题中，它刚学完时答对 375 道，最后只答对 30 道。 [顺序 LoRA 完整矩阵](experiments/trace-native-ce-seed11/report/inkling-crg/lora.md)
+顺序 LoRA 和秩 8 LoopLoRA 的即时分数分别为 48.275 和 48.175。两者最终分数分别为 30.625 和 47.850。在前九项任务中，顺序 LoRA 有 849 道题从对变错，143 道从错变对。在 `binary_matrix` 的 400 道题中，它刚学完时答对 375 道，最后答对 30 道。 [顺序 LoRA 完整矩阵](experiments/trace-native-ce-seed11/report/inkling-crg/lora.md)
 
 与同秩 InfLoRA 相比，秩 8 Ours 的即时分数高 0.125 个百分点，最终分数低 0.075 个百分点，对应 4,000 道题中少答对 3 道。Ours 在 `ab` 上高 12.25 个百分点，InfLoRA 在 `binary_alternation`、`binary_matrix` 和 `jugs` 上分别高 5.75、3.00 和 3.00 个百分点。 [Ours 完整矩阵](experiments/trace-native-ce-seed11/report/inkling-crg/ours-rank8.md) · [InfLoRA 完整矩阵](experiments/trace-native-ce-seed11/report/inkling-crg/inflora.md)
 
-秩 8 Ours 与 InfLoRA 在 341 道题上的对错不同，其中 169 道仅 Ours 答对，172 道仅 InfLoRA 答对。前九个任务从学完该任务到最终阶段，Ours 有 50 道题从对变错、37 道从错变对，InfLoRA 分别为 26 道和 21 道。两种方法的最终分数接近，题目层面的变化幅度却有差别。 [逐题计数与复算](experiments/trace-native-ce-seed11/report/crg-pairs.md)
+秩 8 Ours 与 InfLoRA 在 341 道题上的对错不同，其中 169 道仅 Ours 答对，172 道仅 InfLoRA 答对。前九个任务从学完该任务到最终阶段，Ours 有 50 道题从对变错、37 道从错变对，InfLoRA 分别为 26 道和 21 道。 [逐题计数与复算](experiments/trace-native-ce-seed11/report/crg-pairs.md)
 
-秩 32 Ours 的最终 pass@1 为 48.575%，比秩 8 Ours 高 0.725 个百分点，比秩 8 InfLoRA 高 0.650 个百分点。相对 InfLoRA 多答对的 26 道题来自明显的任务差异。最后一项任务 `ab` 多答对 58 道，前九项任务合计少答对 32 道。秩 32 Ours 在前九项任务上有 39 道题从对变错、49 道从错变对，因而 BWT 为 +0.278 个百分点。BWT 衡量各方法相对自身即时表现的变化，不能据此推断它在旧任务上的最终分数更高。 [秩 32 完整矩阵](experiments/trace-native-ce-seed11/report/inkling-crg/ours-rank32.md) · [逐任务配对](experiments/trace-native-ce-seed11/report/crg-pairs.json)
+秩 32 Ours 的最终 pass@1 为 48.575%，比秩 8 Ours 高 0.725 个百分点，比秩 8 InfLoRA 高 0.650 个百分点。相对 InfLoRA，最后一项任务 `ab` 多答对 58 道，前九项任务合计少答对 32 道。秩 32 Ours 在前九项任务上有 39 道题从对变错、49 道从错变对，因而 BWT 为 +0.278 个百分点。 [秩 32 完整矩阵](experiments/trace-native-ce-seed11/report/inkling-crg/ours-rank32.md) · [逐任务配对](experiments/trace-native-ce-seed11/report/crg-pairs.json)
 
 ### 4.7 同秩的 LoopLoRA 与 InfLoRA
 
@@ -301,16 +293,18 @@ O-LoRA 与秩 8 LoopLoRA 都为每项任务增加可训练的输入和输出因�
 | Inkling TRACE | +1.338 | +1.448 | −0.109 |
 | Inkling CRG | −0.075 | +0.125 | −0.200 |
 
-LoopLoRA 在这四条任务流上的平均即时分数均较高。后续训练对分差的贡献随底座而变，在 Ouro 上为正，在 Inkling 上为负。Inkling CRG 的后续变化抵消了原本很小的即时优势。 [逐任务矩阵](docs/README.md#主结果与阶段矩阵) · [各阶段的影响](experiments/trace-native-ce-seed11/report/stage-transfer.md)
+按任务分数计算时，各任务权重为 $1/K$。 [逐任务矩阵](docs/README.md#主结果与阶段矩阵) · [各阶段的影响](experiments/trace-native-ce-seed11/report/stage-transfer.md)
 
-InfLoRA 固定输入因子，LoopLoRA 同时学习输入、输出因子。因此相同名义秩对应不同的可训练参数量。Ouro 上两者每阶段分别训练 786,432 和 1,572,864 个参数，Inkling 上分别训练 393,216 和 835,584 个参数。这组比较衡量完整方法的差异，Fisher 读出选择的影响由第 4.5 节的同结构消融检验。
+InfLoRA 固定输入因子，LoopLoRA 同时学习输入、输出因子。单任务更新秩均为 8。Ouro 上两者每阶段分别训练 786,432 和 1,572,864 个参数，Inkling 上分别训练 393,216 和 835,584 个参数。
 
 若要在最后一项任务后继续学习，需保留适配器及其历史状态。按检查点中这些张量的字节数计算，在 TRACE 上，秩 8 LoopLoRA 和 InfLoRA 分别占用 120.0 和 108.4 MiB（Ouro）、66.0 和 55.1 MiB（Inkling）。在 CRG 上，分别为 150.0 和 233.1 MiB（Ouro）、82.5 和 106.4 MiB（Inkling）。该统计包含历史摘要，排除底座与文件元数据。推理时两种方法都可以将更新合并到冻结投影。
 
-## 5. 讨论与局限
+## 5. 实验范围与重复计量
 
 每套任务流使用一个顺序和一个训练种子。输入侧 Fisher 将权重敏感度压缩为逐投影的低秩近似。消融对齐标定样本、观测次数和摘要秩，前后向的总循环次数随标定深度而变。项目早期对 TRACE 的结构与超参探索接触过官方测试集。不同底座上的结果各自对应其原生轮数、tokenizer 和评测精度。
 
-CRG 上四个秩 8 配方的首阶段 LoRA 因子逐张量一致。独立 vLLM 评测的首阶段宏平均分数相对三读出参照的最大差值为 0.0750 个百分点。读出配置间较小的终点差值应按单次运行的结果解读。
+Ouro TRACE 上，末轮 Fisher 和三读出 Fisher 的第一阶段 LoRA 参数逐张量一致。两次独立的 vLLM 贪心评测中，7,794 条预测有 1,156 条文本不同，第一阶段八项均分分别为 16.680 和 16.728。
+
+CRG 上四个秩 8 配方的首阶段 LoRA 因子逐张量一致。独立 vLLM 评测的首阶段宏平均分数相对三读出参照的最大差值为 0.0750 个百分点。
 
 旧版 TRACE 辅助监督实验、早期硬谱分段、路由探索和多深度对照保存在独立实验归档。 [补充实验与历史记录](docs/archive.md)
