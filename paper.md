@@ -164,7 +164,7 @@ CRG 上，两档 Ours 的最终 pass@1 分别高于 InfLoRA 4.70 和 6.40 个百
 
 ### 4.5 Ouro 上秩 8 的机制消融
 
-三种对照使用相同的逐任务共享 LoRA。以下为末轮监督的完整 CRG 结果。TRACE 的同一套消融随末轮监督重跑。
+三种对照使用相同的逐任务共享 LoRA。两套任务流均只在第 4 轮计算任务损失，标定完成后才把当前任务的 Fisher 加入历史约束。
 
 | 对照 | 历史项 | Fisher 标定深度 | 检验 |
 | --- | --- | --- | --- |
@@ -179,9 +179,13 @@ CRG 上，两档 Ours 的最终 pass@1 分别高于 InfLoRA 4.70 和 6.40 个百
 | 秩 8 的标定读出 | TRACE 最终 OP | TRACE BWT | CRG 最终 pass@1 | CRG BWT |
 | --- | ---: | ---: | ---: | ---: |
 | Ours，Fisher(2,3,4) | 56.73 | +0.29 | 48.300 | +0.056 |
-| 无 Fisher | — | — | 29.175 | -19.306 |
+| 无 Fisher | 28.47 | -34.22 | 29.175 | -19.306 |
 | Fisher(4) | — | — | 44.725 | -1.278 |
 | Fisher(2,4) | — | — | 48.950 | +0.111 |
+
+在 TRACE 上，三读出 LoopLoRA 与无 Fisher 的首阶段 LoRA 参数和 7,794 条测试生成完全一致。加入 Fisher 后，平均即时分数低 1.94 个百分点，旧任务后续变化的贡献高 30.20 个百分点，最终 OP 高 28.26 个百分点。 [无 Fisher 阶段矩阵](experiments/trace-native-ce-seed11/report/ouro-trace/without-fisher.md)
+
+学完 20Minuten 后，无 Fisher 在四项整串匹配任务上以换行结尾的预测从 0 条增至 2,297 条，共 2,902 条。去掉预测与参考的首尾空白后，无 Fisher 的最终 OP 从 28.47 变为 49.35，BWT 从 −34.22 变为 −10.37 个百分点。三读出版本的两项分数均未变化，去除首尾空白后的最终分差为 7.38 个百分点。 [计分敏感性](experiments/trace-native-ce-seed11/report/trace-whitespace.md)
 
 秩 8 下，三读出 Ours 相对无 Fisher 在 CRG 上的最终分差为 19.13 个百分点。按第 4.3 节的分解，后续阶段的分数变化贡献 17.43 个百分点。以 CRG 的 binary_matrix 为例，无 Fisher 从学完该任务时的 96.75% 降至最后阶段的 16.75%，Ours 从 94.00% 变为 91.25%。
 
