@@ -54,14 +54,46 @@ def verify_runtime(root, job):
 
 
 def verify_published_storage(name, method, record, artifacts):
-    from . import packed_queue, relative_runtime
-    proof = relative_runtime.proof_digest(record)
     files = artifacts["files"]
     expected = {"training.json": files[f"{name}/{method}/training.json"]}
     expected.update({f"stage-{i}.pt": item["sha256"] for i, item in artifacts["checkpoints"].items()})
-    packed_queue.verify_metadata(record, proof, files[f"{name}/{method}/config.json"], set(expected))
-    if record["outputs"] != expected:
+    config = files[f"{name}/{method}/config.json"]
+    if "local_replay" in record:
+        # Fresh hardware replays use their own numerical controls and training environment.
+        from . import packed_queue, relative_runtime
+        packed_queue.verify_metadata(record, relative_runtime.proof_digest(record), config, set(expected))
+    else:
+        verify_archived_worker(record, config)
+    if record.get("outputs") != expected:
         raise ValueError("Training evidence does not match the scored checkpoints.")
+
+
+def verify_archived_worker(record, config):
+    """Match the archived receipts and source bytes without importing the GPU kernels."""
+    root = compare.BUNDLE
+    reference = root / "preflight/inkling-single-receipt.json"
+    proof = reference
+    if "relative_bias" in record:
+        proof = root / "preflight/inkling-relative-receipt.json"
+        bias = record["relative_bias"]
+        calls = bias.get("calls", {})
+        modules = {"bias_sha256": "inkling_relative_bias.py", "probe_sha256": "relative_probe.py",
+                   "runtime_sha256": "relative_runtime.py"}
+        if (calls.get("optimized", 0) < 48 or calls.get("fallback") != 0
+                or any(bias.get(k) != dataset_hash(root / path) for k, path in modules.items())
+                or _read_json(proof)["reference_sha256"] != dataset_hash(reference)):
+            raise ValueError("Changed relative-bias activation record.")
+    receipt = _read_json(proof)
+    files = receipt["provenance"]["files"]
+    if (record.get("status") != "complete" or record.get("gpu") not in INK.BASE.PHYSICAL_GPUS
+            or record.get("worker_sha256") != dataset_hash(root / "packed_training.py")
+            or record.get("preflight_sha256") != dataset_hash(proof) or record.get("config_sha256") != config
+            or receipt.get("status") != "passed"
+            or any(files.get(name) != dataset_hash(root / name)
+                   for name in ("inkling_storage.py", "packed_experts.py", "storage_preflight.py"))
+            or any(record.get("weights", {}).get(k) != receipt["weights"][k]
+                   for k in ("state_sha256", "checked", "expanded"))):
+        raise ValueError("Invalid archived single-card training receipt.")
 
 
 def two_card_inventory(name):

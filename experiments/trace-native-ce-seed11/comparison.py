@@ -189,6 +189,15 @@ def display_score(value, name, *, signed=False):
     return f"{rounded:+.3f}" if signed else f"{rounded:.3f}"
 
 
+def check_matched_runs(benchmark):
+    ARCHIVE_REPORT.assert_matched_budgets(all_runs(benchmark))
+    if controls := benchmark.get("ablations"):
+        # Compare the LoRA tensors, since separately decoded predictions can differ.
+        digests = {run["artifacts"].get("stage1_factors_sha256") for run in controls.values()}
+        if len(digests) != 1 or not ARCHIVE_REPORT.is_digest(next(iter(digests))):
+            raise ValueError("Rank-8 ablations must start with the same first-stage LoRA factors.")
+
+
 def audited_benchmark(path, name, depth):
     document = _read_json(path)
     benchmark = document["benchmarks"][name]
@@ -209,16 +218,18 @@ def audited_benchmark(path, name, depth):
             or benchmark.get("manifest_sha256", manifest) != manifest):
         raise ValueError(f"Unexpected frozen protocol in {path}.")
     if name == "crg" and depth == OURO.DEPTH:
-        if frozen != reference["frozen_reference"]:
+        if frozen != reference["frozen_reference"] or dataset_hash(path) != OURO.ARCHIVE_SHA256:
             raise ValueError(f"Unexpected archived frozen reference in {path}.")
     else:
+        inputs = evaluation_inputs(name, depth)
         meta = {key: frozen[key] for key in ("evaluation", "evaluator")}
         payload = {"meta": meta, "scores": {"0": {str(depth): frozen["scores"]}}}
-        if (json_digest(payload) != frozen["sha256"]
+        if (json_digest(payload) != frozen["sha256"] or frozen["sha256"] != inputs["frozen_sha256"]
+                or benchmark.get("query_cache", {}).get("sha256") != inputs["queries_sha256"]
                 or frozen["evaluator"]["source_sha256"] != document["source_sha256"]
                 or frozen["evaluator"]["backend"] != "vllm"):
             raise ValueError(f"Frozen reference or evaluator mismatch in {path}.")
-    ARCHIVE_REPORT.assert_matched_budgets(runs)
+    check_matched_runs(benchmark)
     return benchmark, identities
 
 
@@ -346,11 +357,11 @@ def check_published(output):
             item = _read_json(trajectory.REPORT / study / f"{arm}.json")
             trajectory.verify(study, arm, item)
             runs[arm] = item["run"]
-        ARCHIVE_REPORT.assert_matched_budgets(runs)
         benchmarks[key] = {"order": INKLING.BASE.archive()[name]["order"],
                            "methods": {arm: runs[arm] for arm in METHODS}}
         if depth == OURO.DEPTH:
             benchmarks[key]["ablations"] = {arm: runs[arm] for arm in OURO.FISHER_REPORT.ABLATIONS}
+        check_matched_runs(benchmarks[key])
 
     expected, table = comparison_tables(benchmarks)
     stored = _read_json(output / "comparison.json")
@@ -360,6 +371,7 @@ def check_published(output):
     for key, name, depth, _ in COLUMNS:
         source = sources.get(key, {})
         if (source.get("benchmark") != name or source.get("depth") != depth
+                or (key == "ouro_crg" and source.get("sha256") != OURO.ARCHIVE_SHA256)
                 or not ARCHIVE_REPORT.is_digest(source.get("sha256")) or not source.get("file")):
             raise ValueError(f"Invalid comparison source for {key}.")
     if (set(sources) != set(benchmarks) or stored != expected

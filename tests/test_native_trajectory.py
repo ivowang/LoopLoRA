@@ -1,5 +1,7 @@
 from copy import deepcopy
 from importlib import import_module
+import subprocess
+import sys
 
 import pytest
 
@@ -112,6 +114,38 @@ def test_single_card_trajectory_binds_every_checkpoint_and_training_record():
                    {"outputs": outputs | {"stage-6.pt": "bad"}}, {"outputs": outputs | {"training.json": "bad"}}]:
         with pytest.raises(ValueError):
             mod.verify_published_storage("trace", "lora", record | change, data["run"]["artifacts"])
+
+
+def test_cpu_only_reader_does_not_import_the_triton_training_kernels():
+    code = """
+import sys
+sys.modules['triton'] = None
+from importlib import import_module
+m = import_module('experiments.trace-native-ce-seed11.trajectory')
+for key, arm in [('inkling_trace', 'o-lora'), ('inkling_crg', 'lora')]:
+    assert m.published(key, arm)[0] is not None
+"""
+    subprocess.run([sys.executable, "-c", code], cwd=mod.REPORT.parents[2], check=True)
+
+
+@pytest.mark.parametrize("field", ["worker", "activation", "fallback", "runtime", "preflight", "weights"])
+def test_archived_single_gpu_metadata_rejects_changes(field):
+    data = _read_json(mod.REPORT / "inkling-trace/o-lora.json")
+    record = data["frozen_storage"]
+    if field == "worker":
+        record["worker_sha256"] = "0" * 64
+    elif field == "activation":
+        record["relative_bias"]["calls"]["optimized"] = 0
+    elif field == "fallback":
+        record["relative_bias"]["calls"]["fallback"] = 1
+    elif field == "runtime":
+        record["relative_bias"]["runtime_sha256"] = "0" * 64
+    elif field == "preflight":
+        record["preflight_sha256"] = "0" * 64
+    elif field == "weights":
+        record["weights"]["state_sha256"] = "0" * 64
+    with pytest.raises(ValueError):
+        mod.verify("inkling-trace", "o-lora", data)
 
 
 @pytest.mark.parametrize("name,arm", [("trace", "lora"), ("crg", "inflora")])

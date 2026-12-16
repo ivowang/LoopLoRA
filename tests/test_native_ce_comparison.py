@@ -59,7 +59,9 @@ def test_ouro_counts_reference_once_and_decomposes_matched_fisher_differences(tm
     assert "| Ouro CRG | Fisher 2/4 | -0.650 |" in (tmp_path / "comparison.md").read_text()
 
 
-@pytest.mark.parametrize("field", ["coverage", "metrics", "ablation_differences", "run_sha256", "markdown", "reports"])
+@pytest.mark.parametrize("field", [
+    "coverage", "metrics", "ablation_differences", "run_sha256", "markdown", "reports", "archive_hash",
+])
 def test_portable_comparison_recovers_every_number_without_the_original_report(tmp_path, monkeypatch, field):
     key = "ouro_crg"
     monkeypatch.setattr(comparison, "COLUMNS", ((key, "crg", 4, "Ouro CRG pass@1"),))
@@ -75,6 +77,8 @@ def test_portable_comparison_recovers_every_number_without_the_original_report(t
         data = json.loads(path.read_bytes())
         if field == "reports":
             data[field][key]["benchmark"] = "trace"
+        elif field == "archive_hash":
+            data["reports"][key]["sha256"] = "0" * 64
         else:
             data[field] = {}
         path.write_text(json.dumps(data))
@@ -98,6 +102,43 @@ def test_benchmark_audits_each_control_even_when_the_main_table_is_intact(tmp_pa
     path.write_text(json.dumps(report))
     with pytest.raises(ValueError):
         comparison.audited_benchmark(path, "crg", 4)
+
+
+@pytest.mark.parametrize("changed", ["frozen", "queries", "factors", "missing_factors"])
+def test_native_inputs_and_first_task_must_match_even_if_other_metadata_agrees(tmp_path, monkeypatch, changed):
+    # Construct a reduced formal report with a real pair of identical stage-one adapters.
+    labels = {"ours-rank8": "Ours", "without-fisher": "No Fisher"}
+    monkeypatch.setattr(comparison.OURO.FISHER_REPORT, "ABLATIONS", labels)
+    path = comparison.BUNDLE / "report/ouro-trace"
+    runs = {arm: json.loads((path / f"{arm}.json").read_bytes()) for arm in (*comparison.METHODS, "without-fisher")}
+    data = runs["lora"]
+    settings = comparison.Config(**data["run"]["config"])
+    inputs = comparison.evaluation_inputs("trace", 4)
+    manifest = comparison.INKLING.BASE.archive()["trace"]["frozen_reference"]["evaluation"]["manifest_sha256"]
+    frozen = {"scores": data["frozen_scores"], "sha256": inputs["frozen_sha256"],
+              "evaluation": comparison.signature_for_evaluation(settings, manifest), "evaluator": inputs["evaluator"]}
+    bench = {"methods": {arm: runs[arm]["run"] for arm in comparison.METHODS},
+             "ablations": {arm: runs[arm]["run"] for arm in labels},
+             "order": data["order"], "samples": data["samples"], "frozen_reference": frozen,
+             "query_cache": {"sha256": inputs["queries_sha256"]}}
+    report = {"source_sha256": data["source_sha256"], "benchmarks": {"trace": bench}}
+    output = tmp_path / "summary.json"
+    output.write_text(json.dumps(report))
+    comparison.audited_benchmark(output, "trace", 4)
+    if changed == "frozen":
+        frozen["evaluator"]["source_sha256"] = report["source_sha256"] = "a" * 64
+        meta = {k: frozen[k] for k in ("evaluator", "evaluation")}
+        frozen["sha256"] = comparison.json_digest({"meta": meta, "scores": {"0": {"4": frozen["scores"]}}})
+    elif changed == "queries":
+        bench["query_cache"]["sha256"] = "a" * 64
+    elif changed == "factors":
+        bench["ablations"]["without-fisher"]["artifacts"]["stage1_factors_sha256"] = "a" * 64
+    else:
+        for run in bench["ablations"].values():
+            del run["artifacts"]["stage1_factors_sha256"]
+    output.write_text(json.dumps(report))
+    with pytest.raises(ValueError):
+        comparison.audited_benchmark(output, "trace", 4)
 
 
 @pytest.mark.parametrize("field,invalid", [
