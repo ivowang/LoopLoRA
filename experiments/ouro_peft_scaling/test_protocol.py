@@ -77,3 +77,15 @@ class Protocol(TestCase):
         with patch.object(p, "plan", lambda a: altered if a == selected else original(a)):
             with self.assertRaisesRegex(ValueError, "Unequal data"):
                 p.validate()
+
+    def test_event_failures_must_be_accounted_for(self):
+        from pathlib import Path
+        from tempfile import TemporaryDirectory
+        from .events import log_rows
+
+        with TemporaryDirectory() as tmp:
+            path = Path(tmp)/"cl128.log"
+            for log in ("Traceback (most recent call last):", "reduced_evaluation_batch"):
+                path.write_text('{"event": "calibrate"}\n'+log)
+                with self.assertRaises(ValueError):
+                    log_rows(path)

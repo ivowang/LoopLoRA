@@ -15,7 +15,7 @@ def log_rows(path):
     for line in lines:
         require("reduced_evaluation_batch" not in line, "Unexpected decoding batch change")
         if line.startswith("Traceback ("):
-            require(path.stem in ARMS and events[-1]["event"] == "calibrate" and failed is None,
+            require(path.stem in ARMS and events and events[-1]["event"] == "calibrate" and failed is None,
                     f"Unexpected failure in {path}")
             failed = []
         elif line.startswith("{"):
