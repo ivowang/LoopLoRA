@@ -139,6 +139,8 @@ Inkling TRACE 的顺序 LoRA 在 GPU 3 上共用一个引擎重评第 3、4 阶�
 
 Inkling TRACE 的秩 8 Ours 在前三个阶段分别启动 vLLM，后五个阶段在 GPU 1 分两组完成。第 4–6 阶段耗时 31.75 分钟，第 7–8 阶段耗时 21.18 分钟。八阶段 62,352 条生成均已复核。 [阶段 4–6 回执](efficiency/inkling-trace-ours-rank8-grouped-4-6.json) · [阶段 7–8 回执](efficiency/inkling-trace-ours-rank8-grouped-7-8.json) · [完整矩阵](inkling-trace/ours-rank8.md)
 
+Inkling TRACE 的 InfLoRA 单独评测首阶段，随后在 GPU 1 上分两组完成。第 2–5 和 6–8 阶段各启动一次 vLLM，分别耗时 44.48 和 31.10 分钟。 [阶段 2–5 回执](efficiency/inkling-trace-inflora-grouped-2-5.json) · [阶段 6–8 回执](efficiency/inkling-trace-inflora-grouped-6-8.json) · [完整矩阵](inkling-trace/inflora.md)
+
 在 `string_manipulation` 的 400 条测试请求上，提交批量 64 的中位时间为 12.05 秒，两次复测均逐条匹配原始生成。批量 128 的中位时间为 10.55 秒，每次有 344 条匹配原始生成，另有 56 条的生成文本或结束原因不同。正式评测的提交批量为 64。 [批量与匹配计数](efficiency/inkling-reuse.json)
 
 Inkling CRG 的 InfLoRA 使用 vLLM 引擎复用完成全部十阶段，40,000 条生成均已归档并独立复算。GPU 2 上分第 1–2、3–6 和 7–10 三组，三组各启动一次，共用时 51.02 分钟。各阶段得分继续从原评测记录写入 SwanLab。 [阶段 1–2 回执](efficiency/inkling-crg-inflora-grouped-1-2.json) · [阶段 3–6 回执](efficiency/inkling-crg-inflora-grouped-3-6.json) · [阶段 7–10 回执](efficiency/inkling-crg-inflora-grouped-7-10.json) · [InfLoRA 阶段矩阵](inkling-crg/inflora.md)
