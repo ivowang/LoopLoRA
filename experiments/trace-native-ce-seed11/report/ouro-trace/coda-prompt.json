@@ -1,0 +1,963 @@
+{
+  "auxiliary_depth_weight": 0.0,
+  "benchmark": "trace",
+  "depth": 4,
+  "frozen_scores": {
+    "20Minuten": {
+      "count": 200,
+      "ids_sha256": "44f720ee8659b1f0232cb95c3f59d4927b1a35711877a40611ae065b8a727272",
+      "predictions_sha256": "6f4c6cfd312fc416668836d63ec46ce20e325a90eedec3006753241a9a7745bf",
+      "score": 0.37930141002760925,
+      "seconds": 34.8028212711215
+    },
+    "C-STANCE": {
+      "count": 2000,
+      "ids_sha256": "4da5e9efa5444d66fc0f7c2177037da4b845163578c04a68971565da6f7098e9",
+      "panel": {
+        "count": 256,
+        "ids_sha256": "3ed9ee60db8bcee12dac8314a101f4eb60e44458a133be2bee2418ffd6450942",
+        "score": 0.0
+      },
+      "predictions_sha256": "39a803f7eb4cced224d689974cfb3e6a97858b8e3c79c7f5a91b0109241f2c76",
+      "score": 0.0,
+      "seconds": 37.58650906011462
+    },
+    "FOMC": {
+      "count": 496,
+      "ids_sha256": "040a620fcd9f086481128722486aa8535b662d87c73f97013a47db08952cd4a0",
+      "panel": {
+        "count": 256,
+        "ids_sha256": "c98546ad65eb6d93707bcb6fe5c03f84ecefbdf1094133ecb4dfb0f320a18249",
+        "score": 0.0
+      },
+      "predictions_sha256": "225a95627b8468a5d8c8cd1b7a7f14c623cb29109eaaf0ddbb87f4af783f79cb",
+      "score": 0.0,
+      "seconds": 3.249379515647888
+    },
+    "MeetingBank": {
+      "count": 692,
+      "ids_sha256": "332893080424d4ec0464ba8a75a476a0e6a207eb8742f772e10b45d86dc3f88e",
+      "panel": {
+        "count": 256,
+        "ids_sha256": "6c09e3819ee423524b568180694e6b8dc79157f24f204d4a6db745814464f891",
+        "score": 0.187247220434221
+      },
+      "predictions_sha256": "6f7d5147765067c35d150dbf0044e62685cf73b5a602d5cae581c0101d6836ef",
+      "score": 0.1901789366475025,
+      "seconds": 195.7084032073617
+    },
+    "NumGLUE-cm": {
+      "count": 81,
+      "ids_sha256": "510c979b1b6af7a17b68f038833b5e3d955658ff0ce41e58149c57fadf07682e",
+      "predictions_sha256": "72b09a4291990330db380cf26cfa7488c4cc66023350a621ec5736d914a536e9",
+      "score": 0.0,
+      "seconds": 0.661801490932703
+    },
+    "NumGLUE-ds": {
+      "count": 325,
+      "ids_sha256": "9eab63c7d5e0faeec84b11e0d37206637b8b26961353e671057bb0df30e08146",
+      "panel": {
+        "count": 256,
+        "ids_sha256": "d43d587bcbfffdc1dd494c0fe60d41f0b9be89fe52abc36e49f3c1ff9422d6ed",
+        "score": 0.0
+      },
+      "predictions_sha256": "cf8d75f5f9522f5a3020d7b52ab8bcb17c0d50417fe1adc3a9a143d0915dd210",
+      "score": 0.0,
+      "seconds": 2.0815920643508434
+    },
+    "Py150": {
+      "count": 2000,
+      "ids_sha256": "a7e8a58906dd39dd3c78f9380c9f0b601258ebb3c25c482e6497870aa22a6789",
+      "panel": {
+        "count": 256,
+        "ids_sha256": "548e6fc2f97b5cb1e00b6aa99d24de363c344149df4ba8e15345d6c0b1a0380c",
+        "score": 0.2191796875
+      },
+      "predictions_sha256": "71d63a0cdf1093e556daff751caa358c178e104a0f6b814c01340b883234e855",
+      "score": 0.220085,
+      "seconds": 138.93896489217877
+    },
+    "ScienceQA": {
+      "count": 2000,
+      "ids_sha256": "2a6f278c1a52025057981b928bb3fa005dfbfa9ebe95e7e308b1de3a00b3de11",
+      "panel": {
+        "count": 256,
+        "ids_sha256": "8930cce74d70ed21dc87bfc4811e2cd7cbc19714f4bf35197716dff1caa6cf47",
+        "score": 0.0
+      },
+      "predictions_sha256": "93ba53397543526e75c565caeaccbf78aaac8f122f1b696d17e2824eaf9f7cba",
+      "score": 0.0,
+      "seconds": 13.249334573745728
+    }
+  },
+  "model": "Ouro-1.4B",
+  "order": [
+    "C-STANCE",
+    "FOMC",
+    "MeetingBank",
+    "Py150",
+    "ScienceQA",
+    "NumGLUE-cm",
+    "NumGLUE-ds",
+    "20Minuten"
+  ],
+  "run": {
+    "artifacts": {
+      "checkpoints": {
+        "1": {
+          "bytes": 3347973,
+          "path": "/data0/ziyi/looplora/trace-native-ce-seed11/ouro/trace/coda-prompt/stage-1.pt",
+          "sha256": "642a1db77f203c896f0e8da29c1b8fa61fc9cb2f8502c130033c9346ee2b35ba"
+        },
+        "2": {
+          "bytes": 6691525,
+          "path": "/data0/ziyi/looplora/trace-native-ce-seed11/ouro/trace/coda-prompt/stage-2.pt",
+          "sha256": "70d4b7a8ae64fb24b7a4d0976a8bcee4d0d73a29b3298f09ff965cd270c8668f"
+        },
+        "3": {
+          "bytes": 10035143,
+          "path": "/data0/ziyi/looplora/trace-native-ce-seed11/ouro/trace/coda-prompt/stage-3.pt",
+          "sha256": "a018c427a88b8b4d0ab2a84e12f5ad2ead10376894d8e33f89d17ac824790513"
+        },
+        "4": {
+          "bytes": 13379019,
+          "path": "/data0/ziyi/looplora/trace-native-ce-seed11/ouro/trace/coda-prompt/stage-4.pt",
+          "sha256": "fe8360d2453cf8ec65aa0ad40a83c99842da2fdaf9c8e1b527384f217c8f30a2"
+        },
+        "5": {
+          "bytes": 16722831,
+          "path": "/data0/ziyi/looplora/trace-native-ce-seed11/ouro/trace/coda-prompt/stage-5.pt",
+          "sha256": "d8956f206e279dd77ac87b07bcb06eca8af775ab7d14600966def801181a00c3"
+        },
+        "6": {
+          "bytes": 20066579,
+          "path": "/data0/ziyi/looplora/trace-native-ce-seed11/ouro/trace/coda-prompt/stage-6.pt",
+          "sha256": "454b3f32ca021febbc9b682be4539f4923fca22da983398d08d5f1fd88221954"
+        },
+        "7": {
+          "bytes": 23410391,
+          "path": "/data0/ziyi/looplora/trace-native-ce-seed11/ouro/trace/coda-prompt/stage-7.pt",
+          "sha256": "c78937d1c603c4cfee2c06f7a40f2dcbd2dc54e7f59c10943424e91d0f669a9b"
+        },
+        "8": {
+          "bytes": 26754139,
+          "path": "/data0/ziyi/looplora/trace-native-ce-seed11/ouro/trace/coda-prompt/stage-8.pt",
+          "sha256": "272d58695c43ce16f7ff44f4c147a9edb501756268aba9535e7fadc6beb2f2ee"
+        }
+      },
+      "files": {
+        "trace/coda-prompt/config.json": "7b61126c1a51a8f6af748979bfac32c6c816bd4d196efb9bf970c8e63d4f81fa",
+        "trace/coda-prompt/evaluation/stage-1.json": "0e0d4e29951e5fcd29547388e0aeffb61e2d20dd8178721c681f4579224fa6fb",
+        "trace/coda-prompt/evaluation/stage-2.json": "f433aad1062f34957337021a569aec289f81b99aea4790dcb0c1598ab80bfc1d",
+        "trace/coda-prompt/evaluation/stage-3.json": "40a63a08041ac0f4a521cd905b534522b233107f5948ccc1d486abea6d655cdc",
+        "trace/coda-prompt/evaluation/stage-4.json": "ae3b6cf06b03130c8bec4397aa62e9763d77d9ef962c29063f2168955a28c26e",
+        "trace/coda-prompt/evaluation/stage-5.json": "c2f70c537184da67e1cb0a6883575c19f86a11008d8fca411ea0d6085d1d76f7",
+        "trace/coda-prompt/evaluation/stage-6.json": "4c240a11a886521a91f440593d11ebd17ca0a904bd66ffed1408ef1f494002c3",
+        "trace/coda-prompt/evaluation/stage-7.json": "3e1ac46b29b2d83bdf78fedb2073c83cbffd27fa035530e70a851b2e29946da7",
+        "trace/coda-prompt/evaluation/stage-8.json": "f8d20603708c84a8dfaf7324032dcb12d8e81fa98ada67682ff8dba860898fef",
+        "trace/coda-prompt/results.json": "80bd5de98f340bb702fde219397f1571e451f4c041fe1c1d3de34aaaf846de0c",
+        "trace/coda-prompt/started.json": "b251ddbf35b0546e47766e0e6ab1e6b2a869320e97172802ee21fd555196904d",
+        "trace/coda-prompt/train.log": "80daae866d962d914723e387958458d124198d35eb6eb0863bb0bd7df4751a88",
+        "trace/coda-prompt/training.json": "ea69999b54aaa8ef8e4b5c7cac3cd709b6b6af0a2c5b66c5f44aeaa2501a3de1"
+      },
+      "rescored_predictions": {
+        "predictions/stage-1/20Minuten.json": "30548b99cd749e1ace98522962c86163f37995189c9ce40e8dd98078b54a6c73",
+        "predictions/stage-1/C-STANCE.json": "bcf099eea272c41e7ae004911756ccc035d87dea2d5504816240e4c752980d23",
+        "predictions/stage-1/FOMC.json": "f1f1297fa233187dcab0db79c92bb3371c1ec9bc366edf9bf904ef5146347953",
+        "predictions/stage-1/MeetingBank.json": "6937f78d62f7fa517dbe02145fb240aa8a9bc16cff851477c90ea7fec20ad7bb",
+        "predictions/stage-1/NumGLUE-cm.json": "56fcf26e77026ffdbf995c1a2c2cdf22601807e5b5479b7cf1e002ed98cca2db",
+        "predictions/stage-1/NumGLUE-ds.json": "b66062b08b68edb0fa9b0cbc414d45dedf02c3a4d70d3fc1f130178e8d96d678",
+        "predictions/stage-1/Py150.json": "dbeff4ea4057d2fa5fc1cf034311b7ec24769ed9bc2f1cb4afb54dab6f4ccdea",
+        "predictions/stage-1/ScienceQA.json": "461ff2076f1391f86c43b0f586c91a01193086f0d9c2b69803e2afb9339dfec0",
+        "predictions/stage-2/20Minuten.json": "6ac08ff199f52ee2a70b745ac95a4aacd787f91cb74d9b2837b53f45e1112171",
+        "predictions/stage-2/C-STANCE.json": "fb2a37d2b393929b84d3db35233f7a1419d02fd744ae20bb47ecd53729ebc6b0",
+        "predictions/stage-2/FOMC.json": "5bc5f4ee25196eb0f7f0636da11667efc4fe9b1b1d242c0cdb5fd3b4ca9b6460",
+        "predictions/stage-2/MeetingBank.json": "e616627c3b53acd2b7ab42320d36e8a6e0eecc5ee520ca5b81ce68527e41ac06",
+        "predictions/stage-2/NumGLUE-cm.json": "16ea07bf4de84a30cd9996f955ed6d922338cd8109050cab3b77c24bb7fe6d47",
+        "predictions/stage-2/NumGLUE-ds.json": "54d798a5a6a92f6de6b34af169029a114dbb59c47cf824d7fa3e2784e19313a6",
+        "predictions/stage-2/Py150.json": "db2dfe6bc27008b3b33f09c91dbb2164e4409b733e3bc42a2ad6d1b657453e48",
+        "predictions/stage-2/ScienceQA.json": "ceba21075d0a2b662ad87bbfc3f6cc62e979d3b2593f2991b43d4acbb4374470",
+        "predictions/stage-3/20Minuten.json": "50e33b6e0f83b7bc1800528057264977f84de0d987ded20be733b46f5bdb09f3",
+        "predictions/stage-3/C-STANCE.json": "a26de84986bad427155fe2d27a72a504216e5012eb36225ab39dac58934f1532",
+        "predictions/stage-3/FOMC.json": "c013ed435f57b681be08a76001ddeae8a9e9bcf77483a07acea82c983b7be25a",
+        "predictions/stage-3/MeetingBank.json": "20673df57e8c6116a0dc2394bd719a248e2338e1cc34ba1080861ea47d3a9fba",
+        "predictions/stage-3/NumGLUE-cm.json": "1fd64dbf129e5912843f8dfaef47407f51896f0fab7f360b5ed79bbc1ceeab87",
+        "predictions/stage-3/NumGLUE-ds.json": "c99c9f19349cbe59bddf10f5fc23a5b0e15e81c4e617727ee84fef635610f30e",
+        "predictions/stage-3/Py150.json": "2ed6b3adae6198553f478173cb24b18b1ec8bbff919145ae8ba1cb68784adcb5",
+        "predictions/stage-3/ScienceQA.json": "6323e2769401ac68a6857a37fb3d3afbfbbf2d3456d29a206e20ca18cd945280",
+        "predictions/stage-4/20Minuten.json": "0c463e56cdf33cc0deb34046f52d45444979d2a1700e9acb11a82ecd58bb403e",
+        "predictions/stage-4/C-STANCE.json": "a75b11b92f5f7829d351dc0fe620d4012b503ee1ca82a30082f71fc46cd27140",
+        "predictions/stage-4/FOMC.json": "d01346c376914311cb007d9070c5e0293cbbcd39a19370b708bd9641e5e3dfae",
+        "predictions/stage-4/MeetingBank.json": "da31ee8ca4b07bb2223c5dfe845b4e91b798b845253bbcc6c90d86a6ecb3ff6d",
+        "predictions/stage-4/NumGLUE-cm.json": "de8c4aa0083c3aa499e3c506cfe1cef44ffd47c8e1f4310b17f8d4294f5a727c",
+        "predictions/stage-4/NumGLUE-ds.json": "8e4011388cb8b549d444489ee550c0aa667f2628e2d741d092f82c0d5ccdc9c0",
+        "predictions/stage-4/Py150.json": "dead8ae5b5a3a3b4a630316e0809b8b54dd15cc6c138ca21e31d1a14e3e3899e",
+        "predictions/stage-4/ScienceQA.json": "0577addeb31460c6a37b1f566252e4a893a84354f22ad674a99bc6b1e9297792",
+        "predictions/stage-5/20Minuten.json": "c4db6dfae3531aa8e46a014e0c9cc931b8544303af118c63a92f47e45761cd99",
+        "predictions/stage-5/C-STANCE.json": "6ba2e2f6cc7088ee07af7d9b417a6bbd4979283c9e2b8bc9d71540e4741ec90f",
+        "predictions/stage-5/FOMC.json": "472c2ea2783de9edced4cfb41cb770f20e9ab005e64459dc2d15d8087e2057e1",
+        "predictions/stage-5/MeetingBank.json": "b1429680902382c6905d058f12ecaf2795b238bd3203c438c36beec69016db08",
+        "predictions/stage-5/NumGLUE-cm.json": "eb1b7ae4a69261281107bd5fd2c13c98c75629ecfc841c5206bb7b5e60c1f0c5",
+        "predictions/stage-5/NumGLUE-ds.json": "b6005f10c083a855efa8514b096ca70f4eb9b0a7b7c11849194100653c50c164",
+        "predictions/stage-5/Py150.json": "a93e6e7e07e467c1211aa5a88bad7d6e9c0e5be173851cdfcdc4002ec46d3e80",
+        "predictions/stage-5/ScienceQA.json": "a5ea99b904be3b8097637a40dba1b1016922baf519bc6dc74c7c5d1bcfb60898",
+        "predictions/stage-6/20Minuten.json": "6491b9a1695a46347301ba642aab8ccb2bc38d769d03c5a2732c5c84c3fc2153",
+        "predictions/stage-6/C-STANCE.json": "33ba3d4313b5d981bd1355cfc650960ebb56b6dc10fc3c107fc69e2a50263d62",
+        "predictions/stage-6/FOMC.json": "8ddaf85c1db635bd8619eac09981db558c73cf139fb7ae52ee2c770081530402",
+        "predictions/stage-6/MeetingBank.json": "825eb1525e30f5093b36f41dd0c75262dd4fd2c69490da400c127e92ddf4e66f",
+        "predictions/stage-6/NumGLUE-cm.json": "4fc6b20c9df356776f70a773c1b9f30c901f0cdea13f2df8dbc5d90a6562aa74",
+        "predictions/stage-6/NumGLUE-ds.json": "a40b3812e7c3f7fbbba519bea23dbff361de86b16ebfe29f5cf65633cd11ab40",
+        "predictions/stage-6/Py150.json": "a99deff45adf2d08fb1183f3f7346103e39ef34f5bc862c4c536456dbe771d64",
+        "predictions/stage-6/ScienceQA.json": "9b086f980966c2968203482cd87eb7fcbb4894f6d36c8b81f4dbd9d3b9a8d08f",
+        "predictions/stage-7/20Minuten.json": "29432773831101af72966da244aef3041ad01bbaa373f616003fafc1516e97c9",
+        "predictions/stage-7/C-STANCE.json": "f58fdb706fcb5519505bde1351e6f0dffd57345a95deee488bd34616a47c4b20",
+        "predictions/stage-7/FOMC.json": "e8d7dbf86cd8b71668bba95a63456ab1c9d51b9ada63afc34388b8b9b34b813d",
+        "predictions/stage-7/MeetingBank.json": "b5574429caeb763e87f6a162bbb7ce5bd0b7e8ccb0766f264e3126cae0f65b4e",
+        "predictions/stage-7/NumGLUE-cm.json": "d1d45b00dcdb5e73c91511c3e9df46edfb06b4e76f1ae9c66f0db28e98506359",
+        "predictions/stage-7/NumGLUE-ds.json": "b839f63739db8b56662c2a0b103ecf7fdfa2aec6886c17ba055162ce0ed52a89",
+        "predictions/stage-7/Py150.json": "0862f0a97edf499c3a954edaee9d17685191d67036cea41aff3d4765fcc27c80",
+        "predictions/stage-7/ScienceQA.json": "397ce17dc3582f5b9c5b730765a316115ce6f53a13ddc583031035913cd59720",
+        "predictions/stage-8/20Minuten.json": "8258a3ee4edef778782bca10e280651428d62572e415d2fb435e94403e9d88a7",
+        "predictions/stage-8/C-STANCE.json": "42095e2c33e759a4391359f2b8fb3fe287d34429bc93f9f060a7d57500bb59a2",
+        "predictions/stage-8/FOMC.json": "413847287a1f6e57986133ca33f293c2332f1243a3a0a798ebe2cbec330b8a25",
+        "predictions/stage-8/MeetingBank.json": "6fdc470ed0c21f50b886fd0a2726f997e95a6cbcdfc2e85bb6e14c9257d1f8d1",
+        "predictions/stage-8/NumGLUE-cm.json": "b3d2f2ae787700bfe8b35643c07bbfe9d2a091699221ba9c5483662282a6ad63",
+        "predictions/stage-8/NumGLUE-ds.json": "b21e780b04de065dfc90e7e22267cccdfce6eb64297439912f21810360cb8b62",
+        "predictions/stage-8/Py150.json": "8986c34152b6bc54112827abb842591c0db361e23c2c113f130396400f5f00d7",
+        "predictions/stage-8/ScienceQA.json": "52fdf7f74f19e6e9619a4bcf45177d83f095e9313f083b925f394f7a0bf05ff7"
+      },
+      "stage1_factors_sha256": null
+    },
+    "config": {
+      "components": 12,
+      "contrastive_weight": 0.05,
+      "head_learning_rate": 0.0003,
+      "head_rank": 8,
+      "learning_rate": 0.002,
+      "length": 32,
+      "method": "coda-prompt",
+      "momentum": 0.1,
+      "orthogonality": 0.1,
+      "tap_token_cap": 8192,
+      "training": {
+        "activation_checkpointing": true,
+        "auxiliary_depth_weight": 0.0,
+        "cache_dir": "/root/.cache/looplora/hf/hub",
+        "calibration_batch": 4,
+        "calibration_cap": 128,
+        "continuation": "last",
+        "deferred_evaluation": true,
+        "depth_gain_lr": 0.0,
+        "depths": [
+          4
+        ],
+        "device": "cuda",
+        "dtype": "bfloat16",
+        "effective_batch": 16,
+        "epochs": 5,
+        "eval_all_stages": false,
+        "eval_backend": "vllm",
+        "eval_batch": 128,
+        "eval_cache_gib": 12.0,
+        "eval_cap": 0,
+        "eval_seed": 3417,
+        "eval_split": "test",
+        "exclude_test_prompt_duplicates": false,
+        "frozen_reference": "/data0/ziyi/looplora/trace-native-ce-seed11/ouro/trace/frozen-reference.json",
+        "full_task_grid": true,
+        "half_life": 2.0,
+        "initial_stage_checkpoint": null,
+        "keep_stages": false,
+        "learning_rate": 0.0001,
+        "manifest": "/root/.cache/looplora/data/trace-seed11/manifest.json",
+        "max_length": 2048,
+        "max_new_tokens": 0,
+        "method": "lora",
+        "micro_batch": 16,
+        "microbatch_tokens": 8192,
+        "model": "ouro",
+        "order": "order1",
+        "panel_all_stages": false,
+        "panel_cap": 0,
+        "primary_depths": [
+          4
+        ],
+        "probe_width": 8,
+        "rank": 8,
+        "residual_learning_rate": 0.0,
+        "residual_rank": 2,
+        "residual_warmup": 0.2,
+        "response_budget": 0.02,
+        "response_coefficient_lr": 0.005,
+        "response_radius": 3.5,
+        "response_sketch_width": 16,
+        "run_dir": "/data0/ziyi/looplora/trace-native-ce-seed11/ouro/trace/coda-prompt",
+        "sd_amplitude_lr": 0.0,
+        "seed": 11,
+        "shared_fisher_rank": 24,
+        "shared_fisher_readouts": [
+          2,
+          3,
+          4
+        ],
+        "spectral_fisher_depths": [
+          2,
+          4
+        ],
+        "spectral_gamma": 1.0,
+        "spectral_history_rank": 24,
+        "spectral_ramp": 0.1,
+        "spectral_route_lr": 0.0,
+        "spectral_sigma_lr_scale": 20.0,
+        "spectral_warmup": 0.1,
+        "stage_limit": 0,
+        "strength": 0.01,
+        "survival": 0.5,
+        "toy_checkpoint": null,
+        "train_cap": 1000,
+        "train_depth": 4,
+        "vllm_gpu_memory_utilization": 0.85,
+        "vllm_max_num_batched_tokens": 8192,
+        "vllm_max_num_seqs": 128
+      }
+    },
+    "matrix": {
+      "1": {
+        "20Minuten": {
+          "count": 200,
+          "ids_sha256": "44f720ee8659b1f0232cb95c3f59d4927b1a35711877a40611ae065b8a727272",
+          "predictions_sha256": "30548b99cd749e1ace98522962c86163f37995189c9ce40e8dd98078b54a6c73",
+          "score": 0.3701681097157548
+        },
+        "C-STANCE": {
+          "count": 2000,
+          "ids_sha256": "4da5e9efa5444d66fc0f7c2177037da4b845163578c04a68971565da6f7098e9",
+          "predictions_sha256": "bcf099eea272c41e7ae004911756ccc035d87dea2d5504816240e4c752980d23",
+          "score": 0.347
+        },
+        "FOMC": {
+          "count": 496,
+          "ids_sha256": "040a620fcd9f086481128722486aa8535b662d87c73f97013a47db08952cd4a0",
+          "predictions_sha256": "f1f1297fa233187dcab0db79c92bb3371c1ec9bc366edf9bf904ef5146347953",
+          "score": 0.28024193548387094
+        },
+        "MeetingBank": {
+          "count": 692,
+          "ids_sha256": "332893080424d4ec0464ba8a75a476a0e6a207eb8742f772e10b45d86dc3f88e",
+          "predictions_sha256": "6937f78d62f7fa517dbe02145fb240aa8a9bc16cff851477c90ea7fec20ad7bb",
+          "score": 0.0027580257306241795
+        },
+        "NumGLUE-cm": {
+          "count": 81,
+          "ids_sha256": "510c979b1b6af7a17b68f038833b5e3d955658ff0ce41e58149c57fadf07682e",
+          "predictions_sha256": "56fcf26e77026ffdbf995c1a2c2cdf22601807e5b5479b7cf1e002ed98cca2db",
+          "score": 0.0
+        },
+        "NumGLUE-ds": {
+          "count": 325,
+          "ids_sha256": "9eab63c7d5e0faeec84b11e0d37206637b8b26961353e671057bb0df30e08146",
+          "predictions_sha256": "b66062b08b68edb0fa9b0cbc414d45dedf02c3a4d70d3fc1f130178e8d96d678",
+          "score": 0.0
+        },
+        "Py150": {
+          "count": 2000,
+          "ids_sha256": "a7e8a58906dd39dd3c78f9380c9f0b601258ebb3c25c482e6497870aa22a6789",
+          "predictions_sha256": "dbeff4ea4057d2fa5fc1cf034311b7ec24769ed9bc2f1cb4afb54dab6f4ccdea",
+          "score": 0.022085
+        },
+        "ScienceQA": {
+          "count": 2000,
+          "ids_sha256": "2a6f278c1a52025057981b928bb3fa005dfbfa9ebe95e7e308b1de3a00b3de11",
+          "predictions_sha256": "461ff2076f1391f86c43b0f586c91a01193086f0d9c2b69803e2afb9339dfec0",
+          "score": 0.0165
+        }
+      },
+      "2": {
+        "20Minuten": {
+          "count": 200,
+          "ids_sha256": "44f720ee8659b1f0232cb95c3f59d4927b1a35711877a40611ae065b8a727272",
+          "predictions_sha256": "6ac08ff199f52ee2a70b745ac95a4aacd787f91cb74d9b2837b53f45e1112171",
+          "score": 0.3700885333954122
+        },
+        "C-STANCE": {
+          "count": 2000,
+          "ids_sha256": "4da5e9efa5444d66fc0f7c2177037da4b845163578c04a68971565da6f7098e9",
+          "predictions_sha256": "fb2a37d2b393929b84d3db35233f7a1419d02fd744ae20bb47ecd53729ebc6b0",
+          "score": 0.3495
+        },
+        "FOMC": {
+          "count": 496,
+          "ids_sha256": "040a620fcd9f086481128722486aa8535b662d87c73f97013a47db08952cd4a0",
+          "predictions_sha256": "5bc5f4ee25196eb0f7f0636da11667efc4fe9b1b1d242c0cdb5fd3b4ca9b6460",
+          "score": 0.5
+        },
+        "MeetingBank": {
+          "count": 692,
+          "ids_sha256": "332893080424d4ec0464ba8a75a476a0e6a207eb8742f772e10b45d86dc3f88e",
+          "predictions_sha256": "e616627c3b53acd2b7ab42320d36e8a6e0eecc5ee520ca5b81ce68527e41ac06",
+          "score": 0.00041982596150555153
+        },
+        "NumGLUE-cm": {
+          "count": 81,
+          "ids_sha256": "510c979b1b6af7a17b68f038833b5e3d955658ff0ce41e58149c57fadf07682e",
+          "predictions_sha256": "16ea07bf4de84a30cd9996f955ed6d922338cd8109050cab3b77c24bb7fe6d47",
+          "score": 0.0
+        },
+        "NumGLUE-ds": {
+          "count": 325,
+          "ids_sha256": "9eab63c7d5e0faeec84b11e0d37206637b8b26961353e671057bb0df30e08146",
+          "predictions_sha256": "54d798a5a6a92f6de6b34af169029a114dbb59c47cf824d7fa3e2784e19313a6",
+          "score": 0.0
+        },
+        "Py150": {
+          "count": 2000,
+          "ids_sha256": "a7e8a58906dd39dd3c78f9380c9f0b601258ebb3c25c482e6497870aa22a6789",
+          "predictions_sha256": "db2dfe6bc27008b3b33f09c91dbb2164e4409b733e3bc42a2ad6d1b657453e48",
+          "score": 0.02047
+        },
+        "ScienceQA": {
+          "count": 2000,
+          "ids_sha256": "2a6f278c1a52025057981b928bb3fa005dfbfa9ebe95e7e308b1de3a00b3de11",
+          "predictions_sha256": "ceba21075d0a2b662ad87bbfc3f6cc62e979d3b2593f2991b43d4acbb4374470",
+          "score": 0.0245
+        }
+      },
+      "3": {
+        "20Minuten": {
+          "count": 200,
+          "ids_sha256": "44f720ee8659b1f0232cb95c3f59d4927b1a35711877a40611ae065b8a727272",
+          "predictions_sha256": "50e33b6e0f83b7bc1800528057264977f84de0d987ded20be733b46f5bdb09f3",
+          "score": 0.3617274812335303
+        },
+        "C-STANCE": {
+          "count": 2000,
+          "ids_sha256": "4da5e9efa5444d66fc0f7c2177037da4b845163578c04a68971565da6f7098e9",
+          "predictions_sha256": "a26de84986bad427155fe2d27a72a504216e5012eb36225ab39dac58934f1532",
+          "score": 0.0
+        },
+        "FOMC": {
+          "count": 496,
+          "ids_sha256": "040a620fcd9f086481128722486aa8535b662d87c73f97013a47db08952cd4a0",
+          "predictions_sha256": "c013ed435f57b681be08a76001ddeae8a9e9bcf77483a07acea82c983b7be25a",
+          "score": 0.006048387096774193
+        },
+        "MeetingBank": {
+          "count": 692,
+          "ids_sha256": "332893080424d4ec0464ba8a75a476a0e6a207eb8742f772e10b45d86dc3f88e",
+          "predictions_sha256": "20673df57e8c6116a0dc2394bd719a248e2338e1cc34ba1080861ea47d3a9fba",
+          "score": 0.4591958750265651
+        },
+        "NumGLUE-cm": {
+          "count": 81,
+          "ids_sha256": "510c979b1b6af7a17b68f038833b5e3d955658ff0ce41e58149c57fadf07682e",
+          "predictions_sha256": "1fd64dbf129e5912843f8dfaef47407f51896f0fab7f360b5ed79bbc1ceeab87",
+          "score": 0.0
+        },
+        "NumGLUE-ds": {
+          "count": 325,
+          "ids_sha256": "9eab63c7d5e0faeec84b11e0d37206637b8b26961353e671057bb0df30e08146",
+          "predictions_sha256": "c99c9f19349cbe59bddf10f5fc23a5b0e15e81c4e617727ee84fef635610f30e",
+          "score": 0.0
+        },
+        "Py150": {
+          "count": 2000,
+          "ids_sha256": "a7e8a58906dd39dd3c78f9380c9f0b601258ebb3c25c482e6497870aa22a6789",
+          "predictions_sha256": "2ed6b3adae6198553f478173cb24b18b1ec8bbff919145ae8ba1cb68784adcb5",
+          "score": 0.153425
+        },
+        "ScienceQA": {
+          "count": 2000,
+          "ids_sha256": "2a6f278c1a52025057981b928bb3fa005dfbfa9ebe95e7e308b1de3a00b3de11",
+          "predictions_sha256": "6323e2769401ac68a6857a37fb3d3afbfbbf2d3456d29a206e20ca18cd945280",
+          "score": 0.0
+        }
+      },
+      "4": {
+        "20Minuten": {
+          "count": 200,
+          "ids_sha256": "44f720ee8659b1f0232cb95c3f59d4927b1a35711877a40611ae065b8a727272",
+          "predictions_sha256": "0c463e56cdf33cc0deb34046f52d45444979d2a1700e9acb11a82ecd58bb403e",
+          "score": 0.3686961589632751
+        },
+        "C-STANCE": {
+          "count": 2000,
+          "ids_sha256": "4da5e9efa5444d66fc0f7c2177037da4b845163578c04a68971565da6f7098e9",
+          "predictions_sha256": "a75b11b92f5f7829d351dc0fe620d4012b503ee1ca82a30082f71fc46cd27140",
+          "score": 0.0
+        },
+        "FOMC": {
+          "count": 496,
+          "ids_sha256": "040a620fcd9f086481128722486aa8535b662d87c73f97013a47db08952cd4a0",
+          "predictions_sha256": "d01346c376914311cb007d9070c5e0293cbbcd39a19370b708bd9641e5e3dfae",
+          "score": 0.0020161290322580645
+        },
+        "MeetingBank": {
+          "count": 692,
+          "ids_sha256": "332893080424d4ec0464ba8a75a476a0e6a207eb8742f772e10b45d86dc3f88e",
+          "predictions_sha256": "da31ee8ca4b07bb2223c5dfe845b4e91b798b845253bbcc6c90d86a6ecb3ff6d",
+          "score": 0.13867158612283648
+        },
+        "NumGLUE-cm": {
+          "count": 81,
+          "ids_sha256": "510c979b1b6af7a17b68f038833b5e3d955658ff0ce41e58149c57fadf07682e",
+          "predictions_sha256": "de8c4aa0083c3aa499e3c506cfe1cef44ffd47c8e1f4310b17f8d4294f5a727c",
+          "score": 0.0
+        },
+        "NumGLUE-ds": {
+          "count": 325,
+          "ids_sha256": "9eab63c7d5e0faeec84b11e0d37206637b8b26961353e671057bb0df30e08146",
+          "predictions_sha256": "8e4011388cb8b549d444489ee550c0aa667f2628e2d741d092f82c0d5ccdc9c0",
+          "score": 0.0
+        },
+        "Py150": {
+          "count": 2000,
+          "ids_sha256": "a7e8a58906dd39dd3c78f9380c9f0b601258ebb3c25c482e6497870aa22a6789",
+          "predictions_sha256": "dead8ae5b5a3a3b4a630316e0809b8b54dd15cc6c138ca21e31d1a14e3e3899e",
+          "score": 0.46867000000000003
+        },
+        "ScienceQA": {
+          "count": 2000,
+          "ids_sha256": "2a6f278c1a52025057981b928bb3fa005dfbfa9ebe95e7e308b1de3a00b3de11",
+          "predictions_sha256": "0577addeb31460c6a37b1f566252e4a893a84354f22ad674a99bc6b1e9297792",
+          "score": 0.0
+        }
+      },
+      "5": {
+        "20Minuten": {
+          "count": 200,
+          "ids_sha256": "44f720ee8659b1f0232cb95c3f59d4927b1a35711877a40611ae065b8a727272",
+          "predictions_sha256": "c4db6dfae3531aa8e46a014e0c9cc931b8544303af118c63a92f47e45761cd99",
+          "score": 0.3655103919188321
+        },
+        "C-STANCE": {
+          "count": 2000,
+          "ids_sha256": "4da5e9efa5444d66fc0f7c2177037da4b845163578c04a68971565da6f7098e9",
+          "predictions_sha256": "6ba2e2f6cc7088ee07af7d9b417a6bbd4979283c9e2b8bc9d71540e4741ec90f",
+          "score": 0.0
+        },
+        "FOMC": {
+          "count": 496,
+          "ids_sha256": "040a620fcd9f086481128722486aa8535b662d87c73f97013a47db08952cd4a0",
+          "predictions_sha256": "472c2ea2783de9edced4cfb41cb770f20e9ab005e64459dc2d15d8087e2057e1",
+          "score": 0.0020161290322580645
+        },
+        "MeetingBank": {
+          "count": 692,
+          "ids_sha256": "332893080424d4ec0464ba8a75a476a0e6a207eb8742f772e10b45d86dc3f88e",
+          "predictions_sha256": "b1429680902382c6905d058f12ecaf2795b238bd3203c438c36beec69016db08",
+          "score": 0.23557334847421232
+        },
+        "NumGLUE-cm": {
+          "count": 81,
+          "ids_sha256": "510c979b1b6af7a17b68f038833b5e3d955658ff0ce41e58149c57fadf07682e",
+          "predictions_sha256": "eb1b7ae4a69261281107bd5fd2c13c98c75629ecfc841c5206bb7b5e60c1f0c5",
+          "score": 0.0
+        },
+        "NumGLUE-ds": {
+          "count": 325,
+          "ids_sha256": "9eab63c7d5e0faeec84b11e0d37206637b8b26961353e671057bb0df30e08146",
+          "predictions_sha256": "b6005f10c083a855efa8514b096ca70f4eb9b0a7b7c11849194100653c50c164",
+          "score": 0.04923076923076923
+        },
+        "Py150": {
+          "count": 2000,
+          "ids_sha256": "a7e8a58906dd39dd3c78f9380c9f0b601258ebb3c25c482e6497870aa22a6789",
+          "predictions_sha256": "a93e6e7e07e467c1211aa5a88bad7d6e9c0e5be173851cdfcdc4002ec46d3e80",
+          "score": 0.302255
+        },
+        "ScienceQA": {
+          "count": 2000,
+          "ids_sha256": "2a6f278c1a52025057981b928bb3fa005dfbfa9ebe95e7e308b1de3a00b3de11",
+          "predictions_sha256": "a5ea99b904be3b8097637a40dba1b1016922baf519bc6dc74c7c5d1bcfb60898",
+          "score": 0.7135
+        }
+      },
+      "6": {
+        "20Minuten": {
+          "count": 200,
+          "ids_sha256": "44f720ee8659b1f0232cb95c3f59d4927b1a35711877a40611ae065b8a727272",
+          "predictions_sha256": "6491b9a1695a46347301ba642aab8ccb2bc38d769d03c5a2732c5c84c3fc2153",
+          "score": 0.3668687626499508
+        },
+        "C-STANCE": {
+          "count": 2000,
+          "ids_sha256": "4da5e9efa5444d66fc0f7c2177037da4b845163578c04a68971565da6f7098e9",
+          "predictions_sha256": "33ba3d4313b5d981bd1355cfc650960ebb56b6dc10fc3c107fc69e2a50263d62",
+          "score": 0.0
+        },
+        "FOMC": {
+          "count": 496,
+          "ids_sha256": "040a620fcd9f086481128722486aa8535b662d87c73f97013a47db08952cd4a0",
+          "predictions_sha256": "8ddaf85c1db635bd8619eac09981db558c73cf139fb7ae52ee2c770081530402",
+          "score": 0.0
+        },
+        "MeetingBank": {
+          "count": 692,
+          "ids_sha256": "332893080424d4ec0464ba8a75a476a0e6a207eb8742f772e10b45d86dc3f88e",
+          "predictions_sha256": "825eb1525e30f5093b36f41dd0c75262dd4fd2c69490da400c127e92ddf4e66f",
+          "score": 0.17910113599353042
+        },
+        "NumGLUE-cm": {
+          "count": 81,
+          "ids_sha256": "510c979b1b6af7a17b68f038833b5e3d955658ff0ce41e58149c57fadf07682e",
+          "predictions_sha256": "4fc6b20c9df356776f70a773c1b9f30c901f0cdea13f2df8dbc5d90a6562aa74",
+          "score": 0.5185185185185185
+        },
+        "NumGLUE-ds": {
+          "count": 325,
+          "ids_sha256": "9eab63c7d5e0faeec84b11e0d37206637b8b26961353e671057bb0df30e08146",
+          "predictions_sha256": "a40b3812e7c3f7fbbba519bea23dbff361de86b16ebfe29f5cf65633cd11ab40",
+          "score": 0.35384615384615387
+        },
+        "Py150": {
+          "count": 2000,
+          "ids_sha256": "a7e8a58906dd39dd3c78f9380c9f0b601258ebb3c25c482e6497870aa22a6789",
+          "predictions_sha256": "a99deff45adf2d08fb1183f3f7346103e39ef34f5bc862c4c536456dbe771d64",
+          "score": 0.303545
+        },
+        "ScienceQA": {
+          "count": 2000,
+          "ids_sha256": "2a6f278c1a52025057981b928bb3fa005dfbfa9ebe95e7e308b1de3a00b3de11",
+          "predictions_sha256": "9b086f980966c2968203482cd87eb7fcbb4894f6d36c8b81f4dbd9d3b9a8d08f",
+          "score": 0.662
+        }
+      },
+      "7": {
+        "20Minuten": {
+          "count": 200,
+          "ids_sha256": "44f720ee8659b1f0232cb95c3f59d4927b1a35711877a40611ae065b8a727272",
+          "predictions_sha256": "29432773831101af72966da244aef3041ad01bbaa373f616003fafc1516e97c9",
+          "score": 0.3622592981441373
+        },
+        "C-STANCE": {
+          "count": 2000,
+          "ids_sha256": "4da5e9efa5444d66fc0f7c2177037da4b845163578c04a68971565da6f7098e9",
+          "predictions_sha256": "f58fdb706fcb5519505bde1351e6f0dffd57345a95deee488bd34616a47c4b20",
+          "score": 0.0
+        },
+        "FOMC": {
+          "count": 496,
+          "ids_sha256": "040a620fcd9f086481128722486aa8535b662d87c73f97013a47db08952cd4a0",
+          "predictions_sha256": "e8d7dbf86cd8b71668bba95a63456ab1c9d51b9ada63afc34388b8b9b34b813d",
+          "score": 0.0020161290322580645
+        },
+        "MeetingBank": {
+          "count": 692,
+          "ids_sha256": "332893080424d4ec0464ba8a75a476a0e6a207eb8742f772e10b45d86dc3f88e",
+          "predictions_sha256": "b5574429caeb763e87f6a162bbb7ce5bd0b7e8ccb0766f264e3126cae0f65b4e",
+          "score": 0.19799402029144897
+        },
+        "NumGLUE-cm": {
+          "count": 81,
+          "ids_sha256": "510c979b1b6af7a17b68f038833b5e3d955658ff0ce41e58149c57fadf07682e",
+          "predictions_sha256": "d1d45b00dcdb5e73c91511c3e9df46edfb06b4e76f1ae9c66f0db28e98506359",
+          "score": 0.48148148148148145
+        },
+        "NumGLUE-ds": {
+          "count": 325,
+          "ids_sha256": "9eab63c7d5e0faeec84b11e0d37206637b8b26961353e671057bb0df30e08146",
+          "predictions_sha256": "b839f63739db8b56662c2a0b103ecf7fdfa2aec6886c17ba055162ce0ed52a89",
+          "score": 0.5015384615384615
+        },
+        "Py150": {
+          "count": 2000,
+          "ids_sha256": "a7e8a58906dd39dd3c78f9380c9f0b601258ebb3c25c482e6497870aa22a6789",
+          "predictions_sha256": "0862f0a97edf499c3a954edaee9d17685191d67036cea41aff3d4765fcc27c80",
+          "score": 0.28386
+        },
+        "ScienceQA": {
+          "count": 2000,
+          "ids_sha256": "2a6f278c1a52025057981b928bb3fa005dfbfa9ebe95e7e308b1de3a00b3de11",
+          "predictions_sha256": "397ce17dc3582f5b9c5b730765a316115ce6f53a13ddc583031035913cd59720",
+          "score": 0.673
+        }
+      },
+      "8": {
+        "20Minuten": {
+          "count": 200,
+          "ids_sha256": "44f720ee8659b1f0232cb95c3f59d4927b1a35711877a40611ae065b8a727272",
+          "predictions_sha256": "8258a3ee4edef778782bca10e280651428d62572e415d2fb435e94403e9d88a7",
+          "score": 0.383157690815607
+        },
+        "C-STANCE": {
+          "count": 2000,
+          "ids_sha256": "4da5e9efa5444d66fc0f7c2177037da4b845163578c04a68971565da6f7098e9",
+          "predictions_sha256": "42095e2c33e759a4391359f2b8fb3fe287d34429bc93f9f060a7d57500bb59a2",
+          "score": 0.0
+        },
+        "FOMC": {
+          "count": 496,
+          "ids_sha256": "040a620fcd9f086481128722486aa8535b662d87c73f97013a47db08952cd4a0",
+          "predictions_sha256": "413847287a1f6e57986133ca33f293c2332f1243a3a0a798ebe2cbec330b8a25",
+          "score": 0.0
+        },
+        "MeetingBank": {
+          "count": 692,
+          "ids_sha256": "332893080424d4ec0464ba8a75a476a0e6a207eb8742f772e10b45d86dc3f88e",
+          "predictions_sha256": "6fdc470ed0c21f50b886fd0a2726f997e95a6cbcdfc2e85bb6e14c9257d1f8d1",
+          "score": 0.2389011055440454
+        },
+        "NumGLUE-cm": {
+          "count": 81,
+          "ids_sha256": "510c979b1b6af7a17b68f038833b5e3d955658ff0ce41e58149c57fadf07682e",
+          "predictions_sha256": "b3d2f2ae787700bfe8b35643c07bbfe9d2a091699221ba9c5483662282a6ad63",
+          "score": 0.4074074074074074
+        },
+        "NumGLUE-ds": {
+          "count": 325,
+          "ids_sha256": "9eab63c7d5e0faeec84b11e0d37206637b8b26961353e671057bb0df30e08146",
+          "predictions_sha256": "b21e780b04de065dfc90e7e22267cccdfce6eb64297439912f21810360cb8b62",
+          "score": 0.41846153846153844
+        },
+        "Py150": {
+          "count": 2000,
+          "ids_sha256": "a7e8a58906dd39dd3c78f9380c9f0b601258ebb3c25c482e6497870aa22a6789",
+          "predictions_sha256": "8986c34152b6bc54112827abb842591c0db361e23c2c113f130396400f5f00d7",
+          "score": 0.24339000000000002
+        },
+        "ScienceQA": {
+          "count": 2000,
+          "ids_sha256": "2a6f278c1a52025057981b928bb3fa005dfbfa9ebe95e7e308b1de3a00b3de11",
+          "predictions_sha256": "52fdf7f74f19e6e9619a4bcf45177d83f095e9313f083b925f394f7a0bf05ff7",
+          "score": 0.687
+        }
+      }
+    },
+    "metrics": {
+      "acquisition": 0.34267354155793556,
+      "average": 0.29728971777857477,
+      "bwt": -0.21618040052436482,
+      "bwt_trace": -0.18915785045881922,
+      "forgetting": 0.21618040052436482,
+      "forward_transfer": 0.051518123822936565,
+      "frozen_average": 0.09869566833438898,
+      "immediate": 0.486447568237394,
+      "per_task": {
+        "20Minuten": {
+          "acquired": 0.383157690815607,
+          "before": 0.3622592981441373,
+          "final": 0.383157690815607,
+          "frozen": 0.37930141002760925
+        },
+        "C-STANCE": {
+          "acquired": 0.347,
+          "before": 0.0,
+          "final": 0.0,
+          "frozen": 0.0
+        },
+        "FOMC": {
+          "acquired": 0.5,
+          "before": 0.28024193548387094,
+          "final": 0.0,
+          "frozen": 0.0
+        },
+        "MeetingBank": {
+          "acquired": 0.4591958750265651,
+          "before": 0.00041982596150555153,
+          "final": 0.2389011055440454,
+          "frozen": 0.1901789366475025
+        },
+        "NumGLUE-cm": {
+          "acquired": 0.5185185185185185,
+          "before": 0.0,
+          "final": 0.4074074074074074,
+          "frozen": 0.0
+        },
+        "NumGLUE-ds": {
+          "acquired": 0.5015384615384615,
+          "before": 0.35384615384615387,
+          "final": 0.41846153846153844,
+          "frozen": 0.0
+        },
+        "Py150": {
+          "acquired": 0.46867000000000003,
+          "before": 0.153425,
+          "final": 0.24339000000000002,
+          "frozen": 0.220085
+        },
+        "ScienceQA": {
+          "acquired": 0.7135,
+          "before": 0.0,
+          "final": 0.687,
+          "frozen": 0.0
+        }
+      }
+    },
+    "origin": "fresh native-readout-only Ouro training and vLLM evaluation",
+    "run_directory": "/data0/ziyi/looplora/trace-native-ce-seed11/ouro/trace/coda-prompt",
+    "training": {
+      "1": {
+        "adapter_state_tensor_bytes": 3342340,
+        "calibration_seconds": 0.00013324245810508728,
+        "example_exposures": 5000,
+        "padded_tokens": 1562344,
+        "peak_bytes": 7372711936,
+        "seconds": 504.29334438964725,
+        "task": "C-STANCE",
+        "tokens": 10000,
+        "train_examples": 1000,
+        "trainable_parameters": 835584,
+        "updates": 315
+      },
+      "2": {
+        "adapter_state_tensor_bytes": 6684680,
+        "calibration_seconds": 9.794160723686218e-05,
+        "example_exposures": 5000,
+        "padded_tokens": 592800,
+        "peak_bytes": 5262062592,
+        "seconds": 221.68938868492842,
+        "task": "FOMC",
+        "tokens": 10000,
+        "train_examples": 1000,
+        "trainable_parameters": 835584,
+        "updates": 315
+      },
+      "3": {
+        "adapter_state_tensor_bytes": 10027020,
+        "calibration_seconds": 0.00010643154382705688,
+        "example_exposures": 5000,
+        "padded_tokens": 6689552,
+        "peak_bytes": 7437057536,
+        "seconds": 2283.906728826463,
+        "task": "MeetingBank",
+        "tokens": 498790,
+        "train_examples": 1000,
+        "trainable_parameters": 835584,
+        "updates": 315
+      },
+      "4": {
+        "adapter_state_tensor_bytes": 13369360,
+        "calibration_seconds": 0.00010254234075546265,
+        "example_exposures": 5000,
+        "padded_tokens": 3314392,
+        "peak_bytes": 7422854144,
+        "seconds": 1169.8981841765344,
+        "task": "Py150",
+        "tokens": 70630,
+        "train_examples": 1000,
+        "trainable_parameters": 835584,
+        "updates": 315
+      },
+      "5": {
+        "adapter_state_tensor_bytes": 16711700,
+        "calibration_seconds": 0.0001047477126121521,
+        "example_exposures": 5000,
+        "padded_tokens": 1748633,
+        "peak_bytes": 9933992448,
+        "seconds": 587.7294699661434,
+        "task": "ScienceQA",
+        "tokens": 1077370,
+        "train_examples": 1000,
+        "trainable_parameters": 835584,
+        "updates": 315
+      },
+      "6": {
+        "adapter_state_tensor_bytes": 20054040,
+        "calibration_seconds": 0.0001004636287689209,
+        "example_exposures": 770,
+        "padded_tokens": 69840,
+        "peak_bytes": 3879072768,
+        "seconds": 30.391339782625437,
+        "task": "NumGLUE-cm",
+        "tokens": 2615,
+        "train_examples": 154,
+        "trainable_parameters": 835584,
+        "updates": 50
+      },
+      "7": {
+        "adapter_state_tensor_bytes": 23396380,
+        "calibration_seconds": 0.00011432543396949768,
+        "example_exposures": 4465,
+        "padded_tokens": 335162,
+        "peak_bytes": 3900289536,
+        "seconds": 186.08626132458448,
+        "task": "NumGLUE-ds",
+        "tokens": 14880,
+        "train_examples": 893,
+        "trainable_parameters": 835584,
+        "updates": 280
+      },
+      "8": {
+        "adapter_state_tensor_bytes": 26738720,
+        "calibration_seconds": 9.57101583480835e-05,
+        "example_exposures": 5000,
+        "padded_tokens": 5238148,
+        "peak_bytes": 7436698112,
+        "seconds": 1904.194831430912,
+        "task": "20Minuten",
+        "tokens": 514870,
+        "train_examples": 1000,
+        "trainable_parameters": 835584,
+        "updates": 315
+      }
+    }
+  },
+  "samples": {
+    "20Minuten": {
+      "count": 200,
+      "ids_sha256": "44f720ee8659b1f0232cb95c3f59d4927b1a35711877a40611ae065b8a727272",
+      "metric": "sari",
+      "test_sha256": "f403363e7b9a8f8483af72ace7864cb84940de3baf2f9b32ed1787de628cbda3",
+      "train_count": 1000,
+      "train_sha256": "729ad3e29c447722e0a23357f80a7f5b838de6f20cb3602eedd2fde225823121"
+    },
+    "C-STANCE": {
+      "count": 2000,
+      "ids_sha256": "4da5e9efa5444d66fc0f7c2177037da4b845163578c04a68971565da6f7098e9",
+      "metric": "accuracy",
+      "test_sha256": "b4ddfeaa371710ec69ad8c1da8b58d9d32a124e78ece56cccef5254a60786658",
+      "train_count": 1000,
+      "train_sha256": "f86d279450cdc49946ed4765d2f23c52065044d8f4336a6debd9639cd94b1225"
+    },
+    "FOMC": {
+      "count": 496,
+      "ids_sha256": "040a620fcd9f086481128722486aa8535b662d87c73f97013a47db08952cd4a0",
+      "metric": "accuracy",
+      "test_sha256": "96c2be1d4fedf6a30465817a5cf6375edf694767cc9530a07072a1e0a6dabb05",
+      "train_count": 1000,
+      "train_sha256": "d9cb489ce7969e1094e37e49f790fbb38b436a51f8a21c5200bd6b6ac7eef50c"
+    },
+    "MeetingBank": {
+      "count": 692,
+      "ids_sha256": "332893080424d4ec0464ba8a75a476a0e6a207eb8742f772e10b45d86dc3f88e",
+      "metric": "rouge-l",
+      "test_sha256": "6b04fd8427dfdaa2679ee93564d7bcf62909bd518454f97ac79bdb5da1ab9bb8",
+      "train_count": 1000,
+      "train_sha256": "0e0fe0284b6c39e40c7bfa5faef1d931546a1a3082993c1a6049c31420e29ddf"
+    },
+    "NumGLUE-cm": {
+      "count": 81,
+      "ids_sha256": "510c979b1b6af7a17b68f038833b5e3d955658ff0ce41e58149c57fadf07682e",
+      "metric": "accuracy",
+      "test_sha256": "9b94d13bb25d3662afebda21908f8e493f41adea124add264ee83c09df7a015d",
+      "train_count": 154,
+      "train_sha256": "7881d9cff21f3cb14e93dce8018e2db3c3fb1abc33ff3d3560cb3f3a49564bdb"
+    },
+    "NumGLUE-ds": {
+      "count": 325,
+      "ids_sha256": "9eab63c7d5e0faeec84b11e0d37206637b8b26961353e671057bb0df30e08146",
+      "metric": "accuracy",
+      "test_sha256": "58937c0da8307e2b40671bc7575517ecf48eddd145451f356bee4d6b691a3f97",
+      "train_count": 893,
+      "train_sha256": "aa3c3728023ea9428fe58dbd99ba34c3b5143f7c88292fee332547fcc354ee69"
+    },
+    "Py150": {
+      "count": 2000,
+      "ids_sha256": "a7e8a58906dd39dd3c78f9380c9f0b601258ebb3c25c482e6497870aa22a6789",
+      "metric": "edit_similarity",
+      "test_sha256": "0a217a70f8efb7741b2c46c3f18ae9319b9f131ac1df73100904256ca3a598b3",
+      "train_count": 1000,
+      "train_sha256": "52d879942727104f09925654cf0ac057bb718d961f620296776b0ee23e35f46f"
+    },
+    "ScienceQA": {
+      "count": 2000,
+      "ids_sha256": "2a6f278c1a52025057981b928bb3fa005dfbfa9ebe95e7e308b1de3a00b3de11",
+      "metric": "accuracy",
+      "test_sha256": "6967a76ed2fa4577745df8d124a483adf1d44f2126b7c32307a719e412bd93b3",
+      "train_count": 1000,
+      "train_sha256": "88f7efea8ae2f5516b6a7f2cd0944c7d4b2602a33ab668c3aab44328df44405b"
+    }
+  },
+  "seed": 11,
+  "source_sha256": "60b7e53ecdac8c8434530ac5804aa4af41829afd5fb6aeaeca5ed7d91a3c94ea"
+}

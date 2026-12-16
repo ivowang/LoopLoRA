@@ -9,6 +9,29 @@ from experiments import swanlab_tracking as tracker
 TASKS = ("C-STANCE", "FOMC", "MeetingBank", "Py150", "ScienceQA", "NumGLUE-cm", "NumGLUE-ds", "20Minuten")
 
 
+def test_current_swanlab_guide_links_the_32_main_and_six_ablation_runs_in_table_order():
+    from hashlib import sha256
+    from pathlib import Path
+    import re
+
+    root = Path(tracker.__file__).resolve().parents[1]
+    current = tracker.read_json(root / "experiments/trace-native-ce-seed11/swanlab-runs.json")
+    summary = tracker.read_json(root / "experiments/trace-crg-shared-fisher-seed11/report/summary.json")
+    crg = summary["benchmarks"]["crg"]
+    expected = {k: v["id"] for k, v in current.items()}
+    for arm, run in (crg["methods"] | crg["ablations"]).items():
+        config = run["config"]
+        directory = config.get("training", config)["run_dir"]
+        expected[f"ouro/crg/{arm}"] = "looplora_" + sha256(directory.encode()).hexdigest()[:20]
+    assert len(set(expected.values())) == 38
+    arms = ("lora", "o-lora", "sd-lora", "inflora", "hide-prompt", "coda-prompt", "ours-rank8", "ours-rank32",
+            "without-fisher", "final-fisher", "fisher24")
+    order = [f"{study}/{arm}" for arm in arms for study in ("ouro/trace", "ouro/crg", "inkling/trace", "inkling/crg")
+             if f"{study}/{arm}" in expected]
+    guide = (root / "docs/guides/swanlab.md").read_text()
+    assert re.findall(r"/loora/runs/(looplora_[0-9a-f]{20})\)", guide) == [expected[k] for k in order]
+
+
 def test_training_points_keep_optimizer_axis_and_retry_history():
     events = [
         {"event": "training", "stage": 1, "update": 10, "loss": 2.0, "task": "C-STANCE"},

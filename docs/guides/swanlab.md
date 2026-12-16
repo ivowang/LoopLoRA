@@ -1,16 +1,37 @@
 # 用 SwanLab 查看 TRACE 与 CRG 实验日志
 
-项目 `loora` 按实验输出目录归组，每条轨迹有独立链接。
+项目 `loora` 中与[论文结果](../../paper.md)对应的 38 条运行均已结束。链接按[主表与消融](../README.md#主结果与阶段矩阵)的顺序排列。每格打开一条独立记录。可从[四套实验汇总](../../experiments/trace-native-ce-seed11/report/comparison.md)查阅各方法的五项指标和训练资源。
 
-| 实验 | 追踪范围 |
-| --- | --- |
-| Ouro 共享 LoRA | 两套任务流各两档 Ours 和三条消融，共十条 [运行链接](../../experiments/trace-crg-shared-fisher-seed11/swanlab-runs.json) |
-| Ouro 基线比较 | 六个基线的 TRACE 与 CRG 运行 [运行链接](../../experiments/trace-crg-seven-methods-seed11/swanlab-runs.json) |
-| Inkling 2 Mini Base | TRACE 与 CRG 各含两档 Ours 和六个基线，共十六条 [运行链接](../../experiments/inkling-mini-trace-crg-seed11/swanlab-runs.json) |
+2026 年 12 月 16 日核对时，38 条在线运行的状态均为 `FINISHED`。本轮 27 条轨迹的 1,920 项指标最新值及步数与本地日志一致。另 11 条 Ouro CRG 记录的最终 pass@1 和 BWT 与归档矩阵一致。
 
-历史谱分段的训练与消融仍可由各实验归档打开。 [历史主实验](../../experiments/trace-crg-fisher234-seed11/README.md) · [历史谱分段消融](../../experiments/trace-crg-fisher234-rank8-ablation-seed11/swanlab-runs.json)
+## 主实验
+
+| 方法 | Ouro TRACE | Ouro CRG | Inkling TRACE | Inkling CRG |
+| --- | --- | --- | --- | --- |
+| LoRA | [TRACE 4 轮](https://swanlab.cn/@ziyiwang/loora/runs/looplora_a42749db63793751ef7d) | [CRG 4 轮](https://swanlab.cn/@ziyiwang/loora/runs/looplora_654b61e10f26afce6e6c) | [TRACE 3 轮](https://swanlab.cn/@ziyiwang/loora/runs/looplora_1afca6108951d1dcccbe) | [CRG 3 轮](https://swanlab.cn/@ziyiwang/loora/runs/looplora_ef551fbc36a5d3ebb43b) |
+| O-LoRA | [TRACE 4 轮](https://swanlab.cn/@ziyiwang/loora/runs/looplora_523dd114fdc31607ddc8) | [CRG 4 轮](https://swanlab.cn/@ziyiwang/loora/runs/looplora_29574400aa9b043603cd) | [TRACE 3 轮](https://swanlab.cn/@ziyiwang/loora/runs/looplora_617826ee74d2be749b64) | [CRG 3 轮](https://swanlab.cn/@ziyiwang/loora/runs/looplora_6f128fb9207fd7448463) |
+| SD-LoRA | [TRACE 4 轮](https://swanlab.cn/@ziyiwang/loora/runs/looplora_51a97e6a42cb17a87f39) | [CRG 4 轮](https://swanlab.cn/@ziyiwang/loora/runs/looplora_b9530ede6fcc8ae62abd) | [TRACE 3 轮](https://swanlab.cn/@ziyiwang/loora/runs/looplora_86c2043a446c3a1094d6) | [CRG 3 轮](https://swanlab.cn/@ziyiwang/loora/runs/looplora_b610e7e1754583f2b098) |
+| InfLoRA | [TRACE 4 轮](https://swanlab.cn/@ziyiwang/loora/runs/looplora_a81fb5f60d588093ad4a) | [CRG 4 轮](https://swanlab.cn/@ziyiwang/loora/runs/looplora_41bb533a8152bf2555e6) | [TRACE 3 轮](https://swanlab.cn/@ziyiwang/loora/runs/looplora_538ee10b258e02482b74) | [CRG 3 轮](https://swanlab.cn/@ziyiwang/loora/runs/looplora_72fe9f589eabc19023ef) |
+| HiDe-Prompt | [TRACE 4 轮](https://swanlab.cn/@ziyiwang/loora/runs/looplora_ddb58872b234caed77bc) | [CRG 4 轮](https://swanlab.cn/@ziyiwang/loora/runs/looplora_4da892181e895677716b) | [TRACE 3 轮](https://swanlab.cn/@ziyiwang/loora/runs/looplora_6757c2cf995ebdf77cd8) | [CRG 3 轮](https://swanlab.cn/@ziyiwang/loora/runs/looplora_90ecf30e3245abef907b) |
+| CODA-Prompt | [TRACE 4 轮](https://swanlab.cn/@ziyiwang/loora/runs/looplora_d12e8f438fdd60bd60f4) | [CRG 4 轮](https://swanlab.cn/@ziyiwang/loora/runs/looplora_1564ead3013d581d2713) | [TRACE 3 轮](https://swanlab.cn/@ziyiwang/loora/runs/looplora_601b5550121bfacdbfb8) | [CRG 3 轮](https://swanlab.cn/@ziyiwang/loora/runs/looplora_460b07d3f5b85b9e5d82) |
+| Ours，秩 8 | [TRACE 4 轮](https://swanlab.cn/@ziyiwang/loora/runs/looplora_2c721439843039735de9) | [CRG 4 轮](https://swanlab.cn/@ziyiwang/loora/runs/looplora_45ea5a7c2e5fbc5befab) | [TRACE 3 轮](https://swanlab.cn/@ziyiwang/loora/runs/looplora_6e6b472f4b35d88ff312) | [CRG 3 轮](https://swanlab.cn/@ziyiwang/loora/runs/looplora_12a312aeb90badc03a72) |
+| Ours，秩 32 | [TRACE 4 轮](https://swanlab.cn/@ziyiwang/loora/runs/looplora_863a39803ffb960c49e0) | [CRG 4 轮](https://swanlab.cn/@ziyiwang/loora/runs/looplora_d63b82a753b6c464ff9a) | [TRACE 3 轮](https://swanlab.cn/@ziyiwang/loora/runs/looplora_64d2781a1467a1cab567) | [CRG 3 轮](https://swanlab.cn/@ziyiwang/loora/runs/looplora_a30c08adfc00569f052e) |
+
+## Ouro 秩 8 消融
+
+三读出的 Fisher(2,3,4) 共用上表中秩 8 Ours 的两条运行。
+
+| 方法 | Ouro TRACE | Ouro CRG |
+| --- | --- | --- |
+| 无 Fisher | [TRACE 4 轮](https://swanlab.cn/@ziyiwang/loora/runs/looplora_baf4d08e10085574f412) | [CRG 4 轮](https://swanlab.cn/@ziyiwang/loora/runs/looplora_0912e2aa33eca27baea2) |
+| Fisher(4) | [TRACE 4 轮](https://swanlab.cn/@ziyiwang/loora/runs/looplora_45bf3555b1cb5a0a0309) | [CRG 4 轮](https://swanlab.cn/@ziyiwang/loora/runs/looplora_eaafd1f060636e8589b3) |
+| Fisher(2,4) | [TRACE 4 轮](https://swanlab.cn/@ziyiwang/loora/runs/looplora_217aaa8fc7704cfbb616) | [CRG 4 轮](https://swanlab.cn/@ziyiwang/loora/runs/looplora_dfad0934bfb0462f5541) |
+
+[统一末轮监督的 27 条记录](../../experiments/trace-native-ce-seed11/swanlab-runs.json)涵盖 Ouro TRACE、Inkling TRACE 和 Inkling CRG。其余 11 条来自使用相同末轮监督的 [Ouro CRG 归档](../../experiments/trace-crg-shared-fisher-seed11/report/summary.json)。旧版 TRACE 辅助监督和历史谱分段实验收录在[历史研究线](../archive.md)。
 
 ## 记录口径
+
+TRACE 主表的最终 OP 读取 `final/trace_macro`，CRG 的宏平均 pass@1 读取 `final/pass_at_1_macro`，两者均以百分制记录。TRACE 的 `final/pass_at_1_macro` 只汇总其中适用的准确率任务。
 
 | 图表区 | 记录内容 | 横轴 |
 | --- | --- | --- |
@@ -27,9 +48,9 @@
 从仓库根目录使用装有 SwanLab 0.10.7 的 Python，传入已经准备好的实验输出目录。追踪器启动时读取已有的配置。选参完成后可追踪整个主实验目录，也可使用 `--trajectory trace/hide-prompt` 跟踪指定轨迹。
 
 ~~~bash
-output=/data0/ziyi/looplora/trace-crg-shared-fisher-seed11
+output=/data0/ziyi/looplora/trace-native-ce-seed11/ouro
 swanlab_python=/root/.cache/looplora/swanlab-venv/bin/python
-"$swanlab_python" -m experiments.swanlab_tracking "$output"
+"$swanlab_python" -m experiments.swanlab_tracking "$output" --trajectory trace/ours-rank8
 ~~~
 
 追踪器读取当前终端的 SwanLab SDK 登录会话。使用 `--mode offline` 可将 SwanLab 原生日志写在 `$output/swanlab/offline`。登录后，用相同输出目录重新启动在线追踪即可读取之前的原始指标，运行 ID 保持一致。在线重启沿用同一运行并保留已有记录。 [SwanLab 初始化与恢复](https://docs.swanlab.cn/en/api/py-init.html) · [SwanLab 登录](https://docs.swanlab.cn/en/api/cli-swanlab-login.html)

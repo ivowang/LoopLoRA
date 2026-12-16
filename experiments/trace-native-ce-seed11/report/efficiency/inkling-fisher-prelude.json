@@ -1,0 +1,338 @@
+{
+  "calibration_examples": 4,
+  "checkpoint_sha256": "771bcaeafdd211de8bc3b6b868e8615aac3d6c37ef67b4110a9969dd4bd79570",
+  "config_sha256": "7d211f3b7fe61240d22d195b0d7ad836d1217f30c4df5b39c60c95fd06c81fd8",
+  "differences_from_last_original": {
+    "3": {
+      "adapter": {
+        "differing_elements": 0,
+        "max_abs": 0.0,
+        "relative_l2": 0.0
+      },
+      "candidate": "original",
+      "gradient": {
+        "differing_elements": 0,
+        "max_abs": 0.0,
+        "relative_l2": 0.0
+      }
+    },
+    "4": {
+      "adapter": {
+        "differing_elements": 0,
+        "max_abs": 0.0,
+        "relative_l2": 0.0
+      },
+      "candidate": "reuse-frozen-prelude",
+      "gradient": {
+        "differing_elements": 0,
+        "max_abs": 0.0,
+        "relative_l2": 0.0
+      }
+    },
+    "5": {
+      "adapter": {
+        "differing_elements": 0,
+        "max_abs": 0.0,
+        "relative_l2": 0.0
+      },
+      "candidate": "reuse-frozen-prelude",
+      "gradient": {
+        "differing_elements": 0,
+        "max_abs": 0.0,
+        "relative_l2": 0.0
+      }
+    }
+  },
+  "exact_parity": true,
+  "expected_prelude_layer_calls_reused": 120,
+  "fisher_seconds": {
+    "original": 35.99602545239031,
+    "reuse-frozen-prelude": 34.44353758729994
+  },
+  "measurements": [
+    {
+      "adapter_sha256": "c51add937c664f4b33077b2e76f62534502ecd0c660379d768658d347bb6be2c",
+      "candidate": "original",
+      "clip_fraction": 1.0,
+      "control_bytes_reused": 0,
+      "epochs": [
+        {
+          "epoch": 1,
+          "loss": 2.4016242027282715,
+          "target_tokens": 32
+        }
+      ],
+      "fisher": {
+        "captured_trace_sum": 1203.45751953125,
+        "rank": 24,
+        "readout_passes": {
+          "2": 3,
+          "3": 3
+        },
+        "tokens": 8,
+        "tokens_by_depth": {
+          "2": 24,
+          "3": 24
+        },
+        "trace_sum": 1251.67578125
+      },
+      "fisher_seconds": 41.13103462383151,
+      "fisher_sha256": "57fc0bd6f09098abdf0d23b93ec044c3abbf41a771a9d2332f985f52a2c0456c",
+      "gradients_sha256": "54d8adf5b9ed44cf311159d5e6e0359d9e4fff07c113b25e0a7ceef75444d433",
+      "loss": 2.4016242027282715,
+      "mean_weighted_regularizer": 0.0,
+      "padded_tokens": 3176,
+      "peak_allocated_bytes": [
+        33411804672,
+        27373758464
+      ],
+      "peak_reserved_bytes": [
+        34454110208,
+        28139585536
+      ],
+      "prelude_layer_calls_reused": 0,
+      "seconds": 7.296017553657293,
+      "tokens": 32,
+      "trainable_parameters": 835584,
+      "updates": 1
+    },
+    {
+      "adapter_sha256": "c51add937c664f4b33077b2e76f62534502ecd0c660379d768658d347bb6be2c",
+      "candidate": "reuse-frozen-prelude",
+      "clip_fraction": 1.0,
+      "control_bytes_reused": 0,
+      "epochs": [
+        {
+          "epoch": 1,
+          "loss": 2.4016242027282715,
+          "target_tokens": 32
+        }
+      ],
+      "fisher": {
+        "captured_trace_sum": 1203.45751953125,
+        "rank": 24,
+        "readout_passes": {
+          "2": 3,
+          "3": 3
+        },
+        "tokens": 8,
+        "tokens_by_depth": {
+          "2": 24,
+          "3": 24
+        },
+        "trace_sum": 1251.67578125
+      },
+      "fisher_seconds": 35.55612799152732,
+      "fisher_sha256": "57fc0bd6f09098abdf0d23b93ec044c3abbf41a771a9d2332f985f52a2c0456c",
+      "gradients_sha256": "54d8adf5b9ed44cf311159d5e6e0359d9e4fff07c113b25e0a7ceef75444d433",
+      "loss": 2.4016242027282715,
+      "mean_weighted_regularizer": 0.0,
+      "padded_tokens": 3176,
+      "peak_allocated_bytes": [
+        33412689408,
+        27373582336
+      ],
+      "peak_reserved_bytes": [
+        34445721600,
+        28127002624
+      ],
+      "prelude_layer_calls_reused": 120,
+      "seconds": 4.974875513464212,
+      "tokens": 32,
+      "trainable_parameters": 835584,
+      "updates": 1
+    },
+    {
+      "adapter_sha256": "c51add937c664f4b33077b2e76f62534502ecd0c660379d768658d347bb6be2c",
+      "candidate": "original",
+      "clip_fraction": 1.0,
+      "control_bytes_reused": 0,
+      "epochs": [
+        {
+          "epoch": 1,
+          "loss": 2.4016242027282715,
+          "target_tokens": 32
+        }
+      ],
+      "fisher": {
+        "captured_trace_sum": 1203.45751953125,
+        "rank": 24,
+        "readout_passes": {
+          "2": 3,
+          "3": 3
+        },
+        "tokens": 8,
+        "tokens_by_depth": {
+          "2": 24,
+          "3": 24
+        },
+        "trace_sum": 1251.67578125
+      },
+      "fisher_seconds": 36.18958279490471,
+      "fisher_sha256": "57fc0bd6f09098abdf0d23b93ec044c3abbf41a771a9d2332f985f52a2c0456c",
+      "gradients_sha256": "54d8adf5b9ed44cf311159d5e6e0359d9e4fff07c113b25e0a7ceef75444d433",
+      "loss": 2.4016242027282715,
+      "mean_weighted_regularizer": 0.0,
+      "padded_tokens": 3176,
+      "peak_allocated_bytes": [
+        33412689408,
+        27373582336
+      ],
+      "peak_reserved_bytes": [
+        34445721600,
+        28124905472
+      ],
+      "prelude_layer_calls_reused": 0,
+      "seconds": 4.836614541709423,
+      "tokens": 32,
+      "trainable_parameters": 835584,
+      "updates": 1
+    },
+    {
+      "adapter_sha256": "c51add937c664f4b33077b2e76f62534502ecd0c660379d768658d347bb6be2c",
+      "candidate": "reuse-frozen-prelude",
+      "clip_fraction": 1.0,
+      "control_bytes_reused": 0,
+      "epochs": [
+        {
+          "epoch": 1,
+          "loss": 2.4016242027282715,
+          "target_tokens": 32
+        }
+      ],
+      "fisher": {
+        "captured_trace_sum": 1203.45751953125,
+        "rank": 24,
+        "readout_passes": {
+          "2": 3,
+          "3": 3
+        },
+        "tokens": 8,
+        "tokens_by_depth": {
+          "2": 24,
+          "3": 24
+        },
+        "trace_sum": 1251.67578125
+      },
+      "fisher_seconds": 34.53330907598138,
+      "fisher_sha256": "57fc0bd6f09098abdf0d23b93ec044c3abbf41a771a9d2332f985f52a2c0456c",
+      "gradients_sha256": "54d8adf5b9ed44cf311159d5e6e0359d9e4fff07c113b25e0a7ceef75444d433",
+      "loss": 2.4016242027282715,
+      "mean_weighted_regularizer": 0.0,
+      "padded_tokens": 3176,
+      "peak_allocated_bytes": [
+        33412689408,
+        27373582336
+      ],
+      "peak_reserved_bytes": [
+        34447818752,
+        28127002624
+      ],
+      "prelude_layer_calls_reused": 120,
+      "seconds": 4.482740469276905,
+      "tokens": 32,
+      "trainable_parameters": 835584,
+      "updates": 1
+    },
+    {
+      "adapter_sha256": "c51add937c664f4b33077b2e76f62534502ecd0c660379d768658d347bb6be2c",
+      "candidate": "reuse-frozen-prelude",
+      "clip_fraction": 1.0,
+      "control_bytes_reused": 0,
+      "epochs": [
+        {
+          "epoch": 1,
+          "loss": 2.4016242027282715,
+          "target_tokens": 32
+        }
+      ],
+      "fisher": {
+        "captured_trace_sum": 1203.45751953125,
+        "rank": 24,
+        "readout_passes": {
+          "2": 3,
+          "3": 3
+        },
+        "tokens": 8,
+        "tokens_by_depth": {
+          "2": 24,
+          "3": 24
+        },
+        "trace_sum": 1251.67578125
+      },
+      "fisher_seconds": 34.35376609861851,
+      "fisher_sha256": "57fc0bd6f09098abdf0d23b93ec044c3abbf41a771a9d2332f985f52a2c0456c",
+      "gradients_sha256": "54d8adf5b9ed44cf311159d5e6e0359d9e4fff07c113b25e0a7ceef75444d433",
+      "loss": 2.4016242027282715,
+      "mean_weighted_regularizer": 0.0,
+      "padded_tokens": 3176,
+      "peak_allocated_bytes": [
+        33412689408,
+        27373582336
+      ],
+      "peak_reserved_bytes": [
+        34445721600,
+        28127002624
+      ],
+      "prelude_layer_calls_reused": 120,
+      "seconds": 4.802378989756107,
+      "tokens": 32,
+      "trainable_parameters": 835584,
+      "updates": 1
+    },
+    {
+      "adapter_sha256": "c51add937c664f4b33077b2e76f62534502ecd0c660379d768658d347bb6be2c",
+      "candidate": "original",
+      "clip_fraction": 1.0,
+      "control_bytes_reused": 0,
+      "epochs": [
+        {
+          "epoch": 1,
+          "loss": 2.4016242027282715,
+          "target_tokens": 32
+        }
+      ],
+      "fisher": {
+        "captured_trace_sum": 1203.45751953125,
+        "rank": 24,
+        "readout_passes": {
+          "2": 3,
+          "3": 3
+        },
+        "tokens": 8,
+        "tokens_by_depth": {
+          "2": 24,
+          "3": 24
+        },
+        "trace_sum": 1251.67578125
+      },
+      "fisher_seconds": 35.80246810987592,
+      "fisher_sha256": "57fc0bd6f09098abdf0d23b93ec044c3abbf41a771a9d2332f985f52a2c0456c",
+      "gradients_sha256": "54d8adf5b9ed44cf311159d5e6e0359d9e4fff07c113b25e0a7ceef75444d433",
+      "loss": 2.4016242027282715,
+      "mean_weighted_regularizer": 0.0,
+      "padded_tokens": 3176,
+      "peak_allocated_bytes": [
+        33412689408,
+        27373582336
+      ],
+      "peak_reserved_bytes": [
+        34445721600,
+        28124905472
+      ],
+      "prelude_layer_calls_reused": 0,
+      "seconds": 4.68060202524066,
+      "tokens": 32,
+      "trainable_parameters": 835584,
+      "updates": 1
+    }
+  ],
+  "model": "inkling",
+  "prelude_coverage_matched": true,
+  "seconds": {
+    "original": 4.758608283475041,
+    "reuse-frozen-prelude": 4.642559729516506
+  },
+  "task": "FOMC",
+  "training_examples": 16
+}
