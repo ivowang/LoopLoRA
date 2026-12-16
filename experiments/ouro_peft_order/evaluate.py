@@ -15,7 +15,7 @@ from experiments.ouro_e1_order.evaluate import decode_task
 from looplora.training import AdapterBank, METHODS
 from .protocol import (
     CONFIG, DEPTH, HERE, SEED, identity, inputs, jobs, locations, method, require,
-    run, source, stride,
+    plans, run, source, stride,
 )
 from .train import hashes
 
@@ -32,7 +32,11 @@ def checkpoint(arm, step):
         return WEIGHT_SHA, None
     rec, path, _ = locations(arm, step)
     row = read(rec)
-    require((row["arm"], row["step"], row["sha256"]) == (arm, step, sha(path)),
+    manifest = read(rec.parent/"manifest.json")
+    _, points = plans()[arm]
+    require(row["signature"] == manifest["signature"] and row["tasks"] == list(points[step])
+            and len(row["branches"]) == (1+(step-1)//stride(arm) if arm[0] == "o" else 1)
+            and (row["arm"], row["step"], row["sha256"]) == (arm, step, sha(path)),
             f"Changed PEFT checkpoint: {arm} {step}")
     state = torch.load(path, weights_only=True, map_location="cpu")
     require(hashes(state) == row["branches"], "Incorrect factors")
@@ -49,6 +53,7 @@ def adapted(backend, arm, step):
     targets = list(backend.targets())
     originals = [getattr(t.parent, t.attribute) for t in targets]
     versions = [layer.weight._version for layer in originals]
+    bank = None
     try:
         bank = AdapterBank(backend, METHODS[method(arm)], DEPTH, 2.)
         if bank.method.uses_shared_fisher:
@@ -63,7 +68,22 @@ def adapted(backend, arm, step):
     finally:
         for t, layer in zip(targets, originals, strict=True):
             setattr(t.parent, t.attribute, layer)
+        if bank is not None:
+            # The bound read_step callback on every wrapper points back to
+            # the bank. Break the cycle before allocating the next merged Q/V.
+            bank.layers.clear()
         require(versions == [layer.weight._version for layer in originals], "Changed backbone")
+
+
+def completed(point, output, rec, version, arm, g, task):
+    if not point.exists():
+        return False
+    saved = read(point)
+    expected = read(rec)["sha256"] if g else WEIGHT_SHA
+    require((saved["arm"], saved["step"], saved["task"], saved["decoder"], saved["source"])
+            == (arm, g, task, version, expected) and saved["metrics"]["sha256"] == sha(output),
+            f"Stale dev point: {point}")
+    return True
 
 
 def order():
@@ -92,7 +112,7 @@ def worker(shared=False, available=False, base_only=False):
                 arm, g, t = job
                 rec, _, dest = locations(arm, g)
                 point, output = dest/f"{t}.json", dest/f"{t}.jsonl.gz"
-                if point.exists():
+                if completed(point, output, rec, version, arm, g, t):
                     todo.remove(job)
                     continue
                 # Memory headroom while a trainer shares the GPU. This leaves
@@ -106,7 +126,7 @@ def worker(shared=False, available=False, base_only=False):
                         cell.enter_context(lock(run()/"locks"/f"{arm}-{g}-{t}"))
                     except BlockingIOError:
                         continue
-                    if point.exists():
+                    if completed(point, output, rec, version, arm, g, t):
                         todo.remove(job)
                         continue
                     if current != (arm, g):
