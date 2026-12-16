@@ -118,6 +118,7 @@ td svg {display:block; margin:auto; width:100%; min-width:70px; max-width:116px}
   #bar-caption {font-size:0}
   #bar-caption::after {font-size:12px; content:'差值按串行减混合计算，单位为百分点。点击任务名可查看原始回答。'}
   #bridge small {display:none}
+  #bridge>div:nth-child(2) b {font-size:clamp(15px,4.6vw,25px)}
   #bridge>div {justify-content:space-between}
   #bridge>div+div:before {font-size:15px; top:calc(50% - 10px); left:-4px}
   article,section {padding:20px 15px; margin:10px 5px}
@@ -211,6 +212,7 @@ td svg {display:block; margin:auto; width:100%; min-width:70px; max-width:116px}
     <div class="hscroll" id="gridtable"></div>
     <p class="note">第 300 步，两组各见了 4,800 次样本。串行组覆盖第一项任务的 1,600 条独立样本，混合组已覆盖十项任务的 4,800 条独立样本。中途的答案长度和监督量随所见任务而变化。</p>
     <p class="fine fmt">监督 token 包括答案和 EOS。训练结束时，两组实际使用的非填充 token 均为 7,250,139，含填充共 7,337,792。</p>
+    <p class="fine fmt" id="base-note"></p>
   </main><footer></footer>
 </article>
 <article id="epochs">
@@ -386,6 +388,9 @@ table("final","十项任务的终点分数",th(["任务","底座 %","串行 %","
   }));
 $("bar-caption").textContent="差值单位为百分点。横条范围为 −"+limit+" 至 +"+limit+"，中心为零，向右表示串行分数更高，向左表示混合分数更高。";
 $("gridplot").innerHTML=plot(T.grid);
+const baseValid=tasks.reduce((n,t)=>n+pick("seq",0,t).format_valid,0);
+const baseCap=tasks.reduce((n,t)=>n+pick("seq",0,t).length_stops,0);
+$("base-note").textContent="底座 2,560 条回答中，"+count(baseValid)+" 条格式有效，"+count(baseCap)+" 条因长度上限停止。判分器接受了全部 2,560 条开发集参考答案。";
 table("gridtable","同一步数下的样本与正确率",th(["全局步","样本暴露","串行监督 token","混合监督 token","串行 %","混合 %","差值"]),
   T.grid.map(r=>row([td(count(r.global_step)),td(count(r.total_examples)),td(count(r.seq_target_tokens)),
     td(count(r.mix_target_tokens)),td(fmt(r.seq_pct),"s"),td(fmt(r.mix_pct),"m"),td(diff(r.gap_pp))],r.global_step===3000)));
@@ -397,7 +402,7 @@ table("steps","任务进度对齐后的得分",epochHeader,[...tasks,"macro"].ma
   return row([taskName(t,"l3"),...cells],t==="macro");
 }));
 $("bridge").innerHTML=kpi("刚完成时的差值",diff(end.a_gap_pp),"A 的组间差 · 百分点")+
-  kpi("后续变化量的差值",diff(end.after_gap_pp),"F − A 的组间差 · 百分点")+
+  kpi("后续变化量的差值","("+diff(end.after_gap_pp)+")","F − A 的组间差 · 百分点")+
   kpi("终点差",diff(end.gap_pp),"F 的组间差 · 百分点");
 table("decomp","完成任务后的得分变化",th(["任务","S 步号","M 步号","A 差","S 后续","M 后续","后续差","终点差"]),
   T.final.map(r=>row([taskName(r.task,"l3"),td(r.seq_last_step,"stair"),td(r.mix_last_step,"stair"),

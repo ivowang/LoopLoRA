@@ -120,6 +120,10 @@ def rescore(name, records, output):
 
 def check_dev(root, points, models, reference, files, partial):
     dev = inputs("dev")
+    # Positive control for tasks with zero correct model predictions.
+    references = {name: sum(score_crg_example(name, row["target"], row) == (True, True)
+                            for row in rows) for name, rows in dev.items()}
+    require(all(n == 256 for n in references.values()), "CRG rejected a reference answer")
     version = identity(reference, ("protocol.py", "evaluate.py"))
     scored, done_count = {}, 0
     devices, shared = Counter(), {}
@@ -155,6 +159,7 @@ def check_dev(root, points, models, reference, files, partial):
     if not partial:
         require((done_count, len(scored), n) == (70, 259, 66304), "Missing observations")
     return scored, dict(snapshots=done_count, cells=len(scored), rescored=n,
+                        accepted_dev_references=references,
                         cells_by_gpu=dict(devices), multi_worker_snapshots=shared,
                         evaluator_version=version, decode_sha256=sha(common.HERE/"decode.py"))
 

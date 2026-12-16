@@ -110,3 +110,19 @@ python -B -m "$e1.figure" --folder "$folder" &&
 python -B -m "$e1.browser" /tmp/LoopLoRA-E1.html --pdf "$folder/results.pdf" &&
 python -B -m "$e1.bundle" /tmp/LoopLoRA-E1.zip
 ```
+
+## 检查 FP32 恢复状态
+
+终点只保存 BF16 模型。为了核对小幅更新，另在两组第 2,400 步的恢复点上比较 FP32 张量与底座，验证对应的 AdamW 状态数、步号、矩形状和精度，再重建实际送评的 BF16 模型并比对文件摘要。这一步在 CPU 上进行，读取每组约 17.22 GB 的状态文件，临时写入一份 BF16 模型。下方命令使用此前的环境变量，`--scratch` 指向已有的临时目录。
+
+```bash
+for arm in seq mix
+do
+    CUDA_VISIBLE_DEVICES='' python -B -m "$e1.masters" "$arm" \
+        --scratch "$E1_SNAPSHOTS" --out "$work/masters-$arm.json"
+done
+```
+
+[运行事件](report/events.zip)保留本次各进程的原始 JSON 行日志，便于追踪启动、模型发布、评测交接和结束。逐步训练与全部生成内容在 `records.zip` 中。
+
+对于得分为零的任务，另用 `dev.jsonl` 中的原始参考答案检查判分器。`audit.json` 内的 `dev.accepted_dev_references` 记录每项通过的题数。该项检查只做离线计分，不向模型输入答案。

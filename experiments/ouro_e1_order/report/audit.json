@@ -1,0 +1,143 @@
+{
+  "archive": {
+    "bytes": 1615890,
+    "files": 659,
+    "sha256": "dbbaf79b326dc91de3021e4a87b64abca0727f382d943019864a06cf2b72618e"
+  },
+  "complete": true,
+  "config": {
+    "batch": 16,
+    "betas": [
+      0.9,
+      0.999
+    ],
+    "caps": {
+      "ab": 128,
+      "base_conversion": 24,
+      "binary_alternation": 12,
+      "binary_matrix": 160,
+      "caesar_cipher": 96,
+      "cryptarithm": 160,
+      "isomorphic_strings": 12,
+      "jugs": 192,
+      "rotate_matrix": 192,
+      "string_manipulation": 96
+    },
+    "clip": 1.0,
+    "compute": "bfloat16",
+    "data_sha256": "9eaa74307f5e7cbb7e6092d2bbe7e38146e198b6b06fad571b306ba7ddc5d068",
+    "decay": 0.0,
+    "decode": "native_greedy",
+    "depth": 4,
+    "epochs": 3,
+    "eps": 1e-08,
+    "eval_batch": 50,
+    "eval_split": "dev",
+    "fp32_master": true,
+    "model_sha256": "58872a72616c736595b8b7662079c5b12c5a162ec16eae94f21c348dfa9885af",
+    "observations_sha256": "96ac32b617143c128d04dfcb06e641bf05c422152b91d4da53ff32b7f6ba0616",
+    "optimizer": "AdamW",
+    "plan_sha256": "64b0c132d208f8aa36847039c09b95657f5a9dffc4b2ff12b1983378006bd789",
+    "rate": 5e-06,
+    "reset_optimizer": false,
+    "seed": 101,
+    "stage_steps": 300
+  },
+  "dev": {
+    "accepted_dev_references": {
+      "ab": 256,
+      "base_conversion": 256,
+      "binary_alternation": 256,
+      "binary_matrix": 256,
+      "caesar_cipher": 256,
+      "cryptarithm": 256,
+      "isomorphic_strings": 256,
+      "jugs": 256,
+      "rotate_matrix": 256,
+      "string_manipulation": 256
+    },
+    "cells": 259,
+    "cells_by_gpu": {
+      "1bc2f77c-9a8d-bb6e-7cc3-f47642582d08": 113,
+      "91a90811-d195-743c-7a4e-263402ddf583": 1,
+      "c5314140-6ee5-637a-29c3-6637edd5bb08": 145
+    },
+    "decode_sha256": "5c36a23861bd82444b8533f49582ba7de981c8be3961789ce84d428a2c00ffdb",
+    "evaluator_version": "f460fba52c7c404975afaabb26266335238842fa5536b9964e379c47a89e215b",
+    "multi_worker_snapshots": {
+      "mix/2700": {
+        "ab": "c5314140-6ee5-637a-29c3-6637edd5bb08",
+        "base_conversion": "1bc2f77c-9a8d-bb6e-7cc3-f47642582d08",
+        "binary_alternation": "1bc2f77c-9a8d-bb6e-7cc3-f47642582d08",
+        "binary_matrix": "1bc2f77c-9a8d-bb6e-7cc3-f47642582d08",
+        "caesar_cipher": "c5314140-6ee5-637a-29c3-6637edd5bb08",
+        "cryptarithm": "c5314140-6ee5-637a-29c3-6637edd5bb08",
+        "isomorphic_strings": "c5314140-6ee5-637a-29c3-6637edd5bb08",
+        "jugs": "c5314140-6ee5-637a-29c3-6637edd5bb08",
+        "rotate_matrix": "c5314140-6ee5-637a-29c3-6637edd5bb08",
+        "string_manipulation": "c5314140-6ee5-637a-29c3-6637edd5bb08"
+      }
+    },
+    "rescored": 66304,
+    "snapshots": 70
+  },
+  "distinct_model_hashes": 70,
+  "final_sha256": {
+    "mix": "65b5aead11203ecf9f90065d46eb58dd4f46d6bbe279a19aa1c73acdf864048d",
+    "seq": "8c60ff163c8d1cb3110756cdfa37c8c634cdaaa57717515c246e1f1b62d0083f"
+  },
+  "native_replay": {
+    "mix": {
+      "answers": 2560,
+      "sha256": "17bb0fac25c035c3067772ba4bb7391d10c5364e1e683b1abe98114050cadeee"
+    },
+    "seq": {
+      "answers": 2560,
+      "sha256": "b90352a19d29c06b74c8fe5a055b643638668e398fcd5b1d52ac6f93dcfc6c1b"
+    }
+  },
+  "train": {
+    "mix": {
+      "checkpoints": 39,
+      "examples": 48000,
+      "gradient_checks": 10,
+      "padded_tokens": 7337792,
+      "steps": 3000,
+      "target_tokens": 865647,
+      "training_version": "cd6c27f462a5ed6cd9b3e7cb3ad9f7b0616aa7a654c27330e26e74e08de6bca2"
+    },
+    "seq": {
+      "checkpoints": 30,
+      "examples": 48000,
+      "gradient_checks": 10,
+      "padded_tokens": 7337792,
+      "steps": 3000,
+      "target_tokens": 865647,
+      "training_version": "cd6c27f462a5ed6cd9b3e7cb3ad9f7b0616aa7a654c27330e26e74e08de6bca2"
+    }
+  },
+  "train_rows": 16000,
+  "weights": {
+    "mix": {
+      "active": 1434650624,
+      "all_finite": true,
+      "bytes": 2869336466,
+      "changed_tensors": 256,
+      "dtype": "bfloat16",
+      "gate_bitwise_unchanged": true,
+      "parameters": 1434652673,
+      "sha256": "65b5aead11203ecf9f90065d46eb58dd4f46d6bbe279a19aa1c73acdf864048d"
+    },
+    "seq": {
+      "active": 1434650624,
+      "all_finite": true,
+      "bytes": 2869336466,
+      "changed_tensors": 255,
+      "dtype": "bfloat16",
+      "gate_bitwise_unchanged": true,
+      "parameters": 1434652673,
+      "sha256": "8c60ff163c8d1cb3110756cdfa37c8c634cdaaa57717515c246e1f1b62d0083f"
+    }
+  },
+  "weights_checked": true
+}
