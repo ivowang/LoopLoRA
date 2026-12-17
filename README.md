@@ -12,6 +12,7 @@ Ouro-1.4B 和 Inkling 2 Mini Base 各自在 TRACE 和 CRG Algorithmic 上比较�
 | 离线混合 LoRA | [4 张混合训练矩阵](docs/README.md#离线混合训练) · [同等步数对比图](experiments/mixed-lora-seed11/report/performance-by-step.svg) · [逐任务分差](experiments/mixed-lora-seed11/report/comparison.md) · [配方和日志](experiments/mixed-lora-seed11/README.md) |
 | 指标与资源 | [最终分数、即时分数、净习得、BWT、FWT、参数量与状态大小](experiments/trace-native-ce-seed11/report/comparison.md) · [精确数据](experiments/trace-native-ce-seed11/report/comparison.json) |
 | 核验 | [计分与检查点](docs/README.md#计分与核验) · [训练与评测日志](docs/guides/swanlab.md) |
+| 预测与细化漂移 | [联合分布与 Fisher 分解](paper.md#32-共享权重的多读出-fisher) · [38 条轨迹](experiments/refinement-drift-seed11/report/overview.md) · [六个基线的逐项比较](experiments/refinement-drift-seed11/report/baselines.md) |
 
 在安装项目依赖的 CPU 环境中运行 `python -m experiments.trace-native-ce-seed11.comparison --check-published` 复核顺序训练汇总表，运行 `python -m experiments.mixed-lora-seed11.report` 复核四张离线混合训练矩阵和预算。逐条生成文本和检查点保留在实验数据盘。
 

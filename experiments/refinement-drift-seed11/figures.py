@@ -57,7 +57,11 @@ def configure():
 def save(fig, directory, name, preview):
     import matplotlib.pyplot as plt
 
-    fig.savefig(directory / f"{name}.svg", metadata={"Date": None}, bbox_inches="tight", pad_inches=.16)
+    path = directory / f"{name}.svg"
+    fig.savefig(path, metadata={"Date": None, "Title": fig.get_suptitle()}, bbox_inches="tight", pad_inches=.16)
+    # Matplotlib pads SVG path coordinates with an extra space before the newline.
+    lines = path.read_text(encoding="utf8").splitlines()
+    path.write_text("".join(line.rstrip() + "\n" for line in lines), encoding="utf8")
     if preview:
         preview.mkdir(exist_ok=True, parents=True)
         fig.savefig(preview / f"{name}.png", dpi=112, bbox_inches="tight", pad_inches=.16)
@@ -71,8 +75,8 @@ def readouts(groups):
 
     fig, all_axes = plt.subplots(2, 2, figsize=(12.2, 8.3), gridspec_kw={"height_ratios": [11, 8]})
     fig.subplots_adjust(left=.135, right=.985, top=.86, bottom=.105, hspace=.37, wspace=.36)
-    styles = [(BLUE, "o", "Refinement R", -.17), (ORANGE, "s", "Prediction M", 0.),
-              (GRAY, "^", "Terminal KL", .17)]
+    styles = [(BLUE, "o", "Refinement R", -.26), (ORANGE, "s", "Prediction M", 0.),
+              (GRAY, "^", "Terminal KL", .26)]
     for ax, (key, (group, _)) in zip(all_axes.flat, groups.items(), strict=True):
         ms = [m for m in NAMES if m in group["arms"]]
         data = [group["arms"][m]["profile"]["all"]["terminal"] for m in ms]
@@ -101,7 +105,7 @@ def readouts(groups):
         xlim = min(ax.get_xlim()[0] for ax in row), max(ax.get_xlim()[1] for ax in row)
         for ax in row:
             ax.set_xlim(xlim)
-    fig.suptitle("How much each readout distribution changes after acquisition", x=.02,
+    fig.suptitle("Prediction, refinement and terminal drift on old tasks", x=.02,
                  ha="left", y=.993, size=16, weight="bold")
     fig.legend(handles=[Line2D([], [], marker=s, lw=0, color=c, label=t, markersize=7) for c, s, t, _ in styles],
                ncol=3, loc="upper left", bbox_to_anchor=(.011, .96), handletextpad=.35)
@@ -199,7 +203,7 @@ def first_task(groups):
             ax.tick_params(axis="y", which="minor", left=False)
             if j == 0:
                 ax.set_ylabel("10⁻³ nats  ·  log")
-    fig.suptitle("Ouro   ·   Drift from identical first-task checkpoints", x=.01, ha="left",
+    fig.suptitle("Ouro   ·   Drift from identical first-task model weights", x=.01, ha="left",
                  y=.993, size=16, weight="bold")
     fig.legend(handles=[Line2D([], [], lw=1.8, color=c, marker=s, ls=style,
                                label=NAMES[a] if a != FOCUS else "Fisher (2,3,4)")
@@ -212,6 +216,7 @@ def first_task(groups):
 
 def place_labels(ax, points, names, colors):
     """Move competing labels in display coordinates. Leader lines preserve the point location."""
+    from matplotlib.path import Path as Line
     from matplotlib.transforms import Bbox
 
     fig = ax.figure
@@ -219,6 +224,9 @@ def place_labels(ax, points, names, colors):
     renderer = fig.canvas.get_renderer()
     projected = ax.transData.transform(points)
     occupied = [Bbox.from_bounds(x - 4, y - 4, 8, 8) for x, y in projected]
+    zero = ax.transData.transform([1., 0.])[1]
+    occupied.append(Bbox.from_bounds(ax.bbox.x0, zero - 2, ax.bbox.width, 4))
+    labels = []
     for (x, y), label, color in zip(projected, names, colors, strict=True):
         text = ax.text(0, 0, label, color=color, size=9.3, va="center", weight=500, zorder=3)
         width = text.get_window_extent(renderer).width
@@ -231,11 +239,16 @@ def place_labels(ax, points, names, colors):
                     if (ax.bbox.contains(*rect.p0) and ax.bbox.contains(*rect.p1)
                             and not any(rect.overlaps(other) for other in occupied)):
                         cost = (shift ** 2 + reach ** 2) ** .5 + (0 if side == 1 else 1)
+                        end = left - 1 if side == 1 else left + width + 1
+                        leader = Line([[x, y], [end, y + shift]])
+                        if any(leader.intersects_bbox(box, filled=False) for box in labels):
+                            cost += 100
                         candidates.append((cost, left, shift, side, rect))
         if not candidates:
             raise ValueError(f"No label space for {label}.")
         cost, left, shift, side, rect = min(candidates, key=lambda x: x[0])
         occupied.append(rect)
+        labels.append(rect)
         text.set_position(ax.transData.inverted().transform([left, y + shift]))
         if cost > 10:
             end = left - 1 if side == 1 else left + width + 1

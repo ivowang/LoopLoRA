@@ -12,6 +12,7 @@
 | 方法定义 | [共享权重梯度与读出混合](../paper.md#32-共享权重的多读出-fisher) · [第三个任务的正则项](../paper.md#33-历史正则与合并) |
 | 预测与细化的保留 | [联合 KL、Fisher 与循环展开](studies/shared-fisher-lora/method.md#预测与细化的保留) · [全词表漂移测量协议](../experiments/refinement-drift-seed11/README.md) · [首任务更新方向的交叉检验](../experiments/refinement-drift-seed11/report/directions.md) |
 | 即时分数与后续变化 | [两个秩与六个基线的分差分解](../paper.md#47-looplora-与六个顺序基线的分差分解) · [逐阶段变化图](../experiments/trace-native-ce-seed11/report/stage-transfer.md) |
+| 历史检查点的分布变化 | [漂移结果、图和矩阵](#预测与细化漂移) · [两个秩与六基线的 48 组比较](../experiments/refinement-drift-seed11/report/baselines.md) |
 | 计分与核验 | [TRACE 空白敏感性](../experiments/trace-native-ce-seed11/report/trace-whitespace.md) · [CRG 逐题比较](../experiments/trace-native-ce-seed11/report/crg-pairs.md) · [实验范围与重复计量](../paper.md#5-实验范围与重复计量) |
 
 ## 主结果与阶段矩阵
@@ -53,6 +54,23 @@
 | Fisher(2,4) | [58.28](../experiments/trace-native-ce-seed11/report/ouro-trace/fisher24.md) | [48.950](../experiments/trace-crg-shared-fisher-seed11/report/crg-ablations.md#fisher-24) |
 
 [消融设计与指标](../paper.md#45-ouro-上秩-8-的机制消融) · [CRG 消融汇总](../experiments/trace-crg-shared-fisher-seed11/report/ablation-summary.md#crg-algorithmic) · [CRG 消融矩阵](../experiments/trace-crg-shared-fisher-seed11/report/crg-ablations.md)
+
+## 预测与细化漂移
+
+[论文 §4.9](../paper.md#49-旧任务上的预测漂移与细化漂移) · [全量结果](../experiments/refinement-drift-seed11/report/overview.md) · [同题配对差](../experiments/refinement-drift-seed11/report/baselines.md) · [逐项剔除与对错变化](../experiments/refinement-drift-seed11/report/sensitivity.md) · [复现命令](../experiments/refinement-drift-seed11/README.md#从归档复现)
+
+每个矩阵记录同一方法从学完旧任务到各后续检查点的细化漂移。表中单位为 $10^{-3}$ nat。下表链接到四套完整矩阵及对应的预测漂移、逐深度 KL、配对区间、分数变化和提示路由统计。
+
+| 底座 | TRACE 官方顺序 1 | CRG Algorithmic | 诊断读出 |
+| --- | --- | --- | --- |
+| Ouro | [11 张矩阵](../experiments/refinement-drift-seed11/report/ouro-trace.md) | [11 张矩阵](../experiments/refinement-drift-seed11/report/ouro-crg.md) | 2、3、4 |
+| Inkling | [8 张矩阵](../experiments/refinement-drift-seed11/report/inkling-trace.md) | [8 张矩阵](../experiments/refinement-drift-seed11/report/inkling-crg.md) | 2、3 |
+
+按分析问题可直接查看下列图。
+
+- [三种漂移的绝对量](../experiments/refinement-drift-seed11/report/readouts.svg)与[漂移、即时分数和遗忘的关系](../experiments/refinement-drift-seed11/report/forgetting.svg)。
+- LoopLoRA [秩 8](../experiments/refinement-drift-seed11/report/baselines-r8.svg) 和[秩 32](../experiments/refinement-drift-seed11/report/baselines-r32.svg) 相对六个基线的逐任务细化漂移差。
+- Ouro [标定深度的逐任务比较](../experiments/refinement-drift-seed11/report/tasks.svg)与[相同首任务锚点的阶段轨迹](../experiments/refinement-drift-seed11/report/first-task.svg)。
 
 ## 计分与核验
 

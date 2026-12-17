@@ -434,13 +434,53 @@ InfLoRA 固定输入因子，LoopLoRA 同时学习输入、输出因子。以下
 
 ### 4.9 旧任务上的预测漂移与细化漂移
 
-两种底座和两个基准均比较 LoRA、O-LoRA、SD-LoRA、InfLoRA、HiDe-Prompt、CODA-Prompt 和两个秩的 LoopLoRA。Ouro 另外比较相同结构和秩下的四种 Fisher 设置。各方法使用 §4.4 至 §4.6 的训练检查点。生成分数取自原有 vLLM 评测，漂移用原生 PyTorch 教师强制前向计算。
+两种底座和两个基准均比较 LoRA、O-LoRA、SD-LoRA、InfLoRA、HiDe-Prompt、CODA-Prompt 和两个秩的 LoopLoRA。在 Ouro 上，秩 8 的 Fisher(2,3,4) 另与同结构的无 Fisher、Fisher(4) 和 Fisher(2,4) 比较。各方法使用 §4.4 至 §4.6 的训练检查点。生成分数取自原有 vLLM 评测，漂移用原生 PyTorch 教师强制前向计算。
 
 对每项旧任务 $i$，固定测试集指令及参考答案前缀，使用任务刚学完的检查点与所有后续检查点，在全词表上计算命题 1 的 $J,M,R$ 以及末轮 $\mathrm{KL}_D$。同一底座的所有方法与消融使用相同的诊断读出，Ouro 取 $\{2,3,4\}$，Inkling 取 $\{2,3\}$，各深度等权。先对题内答案位置平均，再对题平均。主要统计量为 $i<K$ 的 $i\to K$ 漂移按任务等权平均，与 BWT 使用相同的任务和检查点对。各方法用各自的历史预测作为锚点。离线混合训练从起点接触全部任务，缺少逐任务获取时点，单列于 §4.8。 [测量协议与对照](experiments/refinement-drift-seed11/README.md)
 
+#### 六个顺序基线与两个秩的漂移
+
+共 38 条轨迹、342 个训练检查点和 1,387 个旧任务与后续阶段的配对。TRACE 的前 7 项任务含 7,594 条测试记录，CRG 的前 9 项含 3,600 条。参考答案按对应任务的生成预算截取。主统计不含另加的 EOS。下表每格为**预测漂移 $M$ / 细化漂移 $R$**，单位为 $10^{-3}$ nat。各底座的读出和词表不同。 [全量统计及图表](experiments/refinement-drift-seed11/report/overview.md) · [两秩与六基线的 48 组配对比较](experiments/refinement-drift-seed11/report/baselines.md)
+
+| 方法 | Ouro TRACE | Ouro CRG | Inkling TRACE | Inkling CRG |
+| --- | ---: | ---: | ---: | ---: |
+| LoRA | 541.55 / 195.22 | 268.33 / 111.58 | 630.96 / 177.62 | 522.04 / 157.69 |
+| O-LoRA | 304.76 / 144.44 | 417.32 / 134.62 | 222.76 / 61.52 | 128.64 / 51.24 |
+| SD-LoRA | 718.64 / 210.76 | 220.12 / 144.53 | 983.70 / 317.85 | 364.56 / 128.98 |
+| InfLoRA | 8.50 / 5.53 | 4.20 / 1.42 | 13.01 / 4.07 | 10.24 / 2.74 |
+| HiDe-Prompt | 122.48 / 37.56 | 252.39 / 337.40 | 434.21 / 158.83 | 541.80 / 181.09 |
+| CODA-Prompt | 1220.19 / 351.98 | 592.45 / 243.70 | 449.88 / 158.47 | 697.73 / 215.39 |
+| LoopLoRA 秩 8 | 25.59 / 23.94 | 6.97 / 3.56 | 18.33 / 7.07 | 12.64 / 3.05 |
+| LoopLoRA 秩 32 | 20.56 / 19.50 | 9.15 / 5.30 | 20.43 / 7.46 | 15.23 / 3.54 |
+
+在两个底座、两个基准、两个秩各自对六个基线的 48 组比较中，$\Delta M$ 和 $\Delta R$ 的符号在每组内相同。相对 LoRA、O-LoRA、SD-LoRA、HiDe-Prompt 和 CODA-Prompt 的 40 组比较中，LoopLoRA 的两项漂移均较低。相对 InfLoRA 的 8 组比较中，两项均较高。末轮 KL 的比较有一处方向不同。在 Inkling CRG 上，秩 8 LoopLoRA 的末轮 KL 为 17.00，InfLoRA 为 18.80。
+
+![所有配置的预测漂移、细化漂移及末轮 KL，横轴为对数刻度](experiments/refinement-drift-seed11/report/readouts.svg)
+
+分别在每一项旧任务上比较，每个基线对应 $2\times2\times(7+9)=64$ 个底座、秩和旧任务组合。对 LoRA、O-LoRA、SD-LoRA 和 CODA-Prompt，LoopLoRA 的 $R$ 各有 64 项较低。对 HiDe-Prompt 和 InfLoRA，分别有 57 项和 6 项较低。这些比较共用训练轨迹。按旧任务逐一剔除时，Ouro TRACE 秩 8 相对 HiDe-Prompt 的 $\Delta R$ 在剔除 FOMC 后从 $-13.62$ 变为 $+0.72$。 [秩 8 逐任务差值](experiments/refinement-drift-seed11/report/baselines-r8.svg) · [秩 32 逐任务差值](experiments/refinement-drift-seed11/report/baselines-r32.svg) · [逐项剔除](experiments/refinement-drift-seed11/report/sensitivity.md)
+
+#### 同结构下改变 Fisher 标定读出
+
+Ouro 以秩 8 的 Fisher(2,3,4) 减去各行对照，所有配置均在第 2、3、4 轮测量。各列的分布差以 $10^{-3}$ nat 计。对每项旧任务内的测试记录配对重采样 2,000 次，任务等权。方括号为 $\Delta R$ 的 95% 分位区间，只计题目抽样变化，未对多重比较校正。
+
+| 基准 | 减去的对照 | ΔR [95%] | ΔM | Δ末轮 KL | R 较低的旧任务 |
+| --- | --- | ---: | ---: | ---: | ---: |
+| TRACE | 无 Fisher | -93.94 [-100.89, -86.75] | -261.22 | -526.43 | 6/7 |
+| TRACE | Fisher(4) | +9.73 [+4.70, +15.63] | +6.96 | +44.45 | 2/7 |
+| TRACE | Fisher(2,4) | +15.34 [+10.25, +21.42] | +11.74 | +51.03 | 2/7 |
+| CRG | 无 Fisher | -160.74 [-164.02, -157.10] | -266.54 | -475.96 | 9/9 |
+| CRG | Fisher(4) | -1.67 [-1.88, -1.45] | -4.64 | -0.13 | 7/9 |
+| CRG | Fisher(2,4) | +0.82 [+0.56, +1.15] | +1.07 | +2.37 | 1/9 |
+
+相对 Fisher(4)，Fisher(2,3,4) 在 TRACE 和 CRG 上的 BWT 分别高 1.445 和 1.333 个百分点，$\Delta R$ 分别为正和负。在 CRG 上，$R$ 降低的 7 项任务中，有 4 项的末轮 KL 未降低，7 项的 $M$ 均降低。相对 Fisher(2,4)，两个基准上的 $\Delta R$ 均为正。三种标定使用相同的观测次数，增加一个读出也改变其他读出的权重。 [逐读出和逐任务分解](experiments/refinement-drift-seed11/report/overview.md#ouro-的秩-8-机制对照)
+
+在 Ouro TRACE 上，NumGLUE-cm 对 Fisher(2,3,4) 与 Fisher(4) 的 7 项 $R$ 差值之和贡献了 91.5%。去掉该任务后，其他 6 项的平均差值为 $+0.96$。Fisher(2,3,4) 在该任务的 81 条测试记录上有 25 条生成文本发生变化，3 条由对变错，3 条由错变对，习得时与末阶段各答对 37 条。 [逐题变化的任务汇总](experiments/refinement-drift-seed11/report/transitions.csv) · [漂移与遗忘](experiments/refinement-drift-seed11/report/forgetting.svg)
+
+![秩 8 的 Fisher(2,3,4) 与其他标定设置逐任务比较细化漂移](experiments/refinement-drift-seed11/report/tasks.svg)
+
 #### 同一首任务锚点的更新方向
 
-Ouro 四组秩 8 配置具有相同的首阶段权重。对每条轨迹，直接用保存的因子计算 $E_\ell=\sum_{1<j\le K}B_{j,\ell}A_{j,\ell}$，$U=\sum_\ell\|E_\ell\|_F^2$。对固定首阶段摘要 $C$ 计算 $H(C)=\sum_\ell\|E_\ell C_\ell\|_F^2$。在各投影输入维施加均匀随机正交旋转后，$H$ 的期望为 $\sum_\ell\|E_\ell\|_F^2\|C_\ell\|_F^2/n_\ell$。下表每列的 $a$ 为 $H$ 与该期望的比值。列下标表示用于测量的同一份首任务摘要，行表示训练配置。 [交叉测量与各阶段数值](experiments/refinement-drift-seed11/report/directions.md)
+在每个基准内，Ouro 四组秩 8 配置具有相同的首阶段权重。对每条轨迹，直接用保存的因子计算 $E_\ell=\sum_{1<j\le K}B_{j,\ell}A_{j,\ell}$，$U=\sum_\ell\|E_\ell\|_F^2$。对固定首阶段摘要 $C$ 计算 $H(C)=\sum_\ell\|E_\ell C_\ell\|_F^2$。在各投影输入维施加均匀随机正交旋转后，$H$ 的期望为 $\sum_\ell\|E_\ell\|_F^2\|C_\ell\|_F^2/n_\ell$。下表每列的 $a$ 为 $H$ 与该期望的比值。列下标表示用于测量的同一份首任务摘要，行表示训练配置。 [交叉测量与各阶段数值](experiments/refinement-drift-seed11/report/directions.md)
 
 | 基准 | 训练标定 | $U$ | $a_4$ | $a_{24}$ | $a_{234}$ |
 | --- | --- | ---: | ---: | ---: | ---: |

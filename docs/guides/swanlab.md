@@ -33,7 +33,9 @@
 
 ## 预测与细化漂移
 
-[Ouro TRACE](https://swanlab.cn/@ziyiwang/loora/runs/looplora_1eb4bb082549c756dce6) · [Ouro CRG](https://swanlab.cn/@ziyiwang/loora/runs/looplora_466d26affb8e612bce0a) · [Inkling TRACE](https://swanlab.cn/@ziyiwang/loora/runs/looplora_ba348b91d8a447015afb) · [Inkling CRG](https://swanlab.cn/@ziyiwang/loora/runs/looplora_adb623905aab00010168)
+[四项漂移实验的 SwanLab 入口](../../experiments/refinement-drift-seed11/README.md#swanlab)依次列出 Ouro TRACE、Ouro CRG、Inkling TRACE 和 Inkling CRG。
+
+2026 年 12 月 17 日，四条测量运行均为 `FINISHED`。[在线逐点核验](../../experiments/refinement-drift-seed11/swanlab-runs.json)覆盖 364 条指标序列、2,912 个标量点。各组依次有 882、1,134、392 和 504 个点。所有步数及指标值与[本地汇总](../../experiments/refinement-drift-seed11/report/overview.md)一致。
 
 每个链接对应同一底座和任务流的全部方法。横轴为训练阶段 $k$，首个可比较阶段为 2。对每项旧任务，将学完该任务时的读出与阶段 $k$ 的读出逐题比较，再对 $k-1$ 项旧任务等权平均。每种方法在该阶段全部旧任务测完后写入。
 

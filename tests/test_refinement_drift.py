@@ -494,6 +494,89 @@ def test_paper_direction_values_match_all_last_stage_rows():
             assert "| " + " | ".join(columns) + " |" in paper
 
 
+def test_published_endpoint_tables_follow_all_old_task_cells_and_paired_directions():
+    import csv
+    import json
+    from collections import defaultdict
+    from statistics import mean
+    report = import_module(STUDY + ".report")
+    protocol = import_module(STUDY + ".protocol")
+    path = report.HERE / "report"
+    paper = (report.HERE.parents[1] / "paper.md").read_text().split("### 4.9 ", 1)[1].split("## 5.", 1)[0]
+    data = json.loads((path / "summary.json").read_text())
+    assert set(data["groups"]) == set(report.TITLE)
+    with (path / "cells.csv").open() as f:
+        rows = list(csv.DictReader(f))
+    assert len(rows) == 1387 * 4
+    by_method = defaultdict(dict)
+    for row in rows:
+        if row["subset"] != "all":
+            continue
+        key = row["model"], row["bench"], row["arm"]
+        pair = int(row["i"]), int(row["k"])
+        assert pair not in by_method[key]
+        assert float(row["J"]) == pytest.approx(float(row["M"]) + float(row["R"]), rel=0, abs=1e-10)
+        by_method[key][pair] = row
+    assert set(by_method) == set(protocol.jobs())
+    assert sum(len(v) for v in by_method.values()) == 1387
+    endpoints = {}
+    for (model, bench, arm), pairs in by_method.items():
+        n = {"trace": 8, "crg": 10}[bench]
+        key = f"{model}-{bench}"
+        assert set(pairs) == {(i, k) for i in range(1, n) for k in range(i + 1, n + 1)}
+        group = data["groups"][key]
+        assert all(row["task"] == group["order"][i - 1] for (i, _), row in pairs.items())
+        raw = {metric: mean(float(pairs[i, n][metric]) for i in range(1, n))
+               for metric in ("M", "R", f"L{protocol.DEPTH[model]}")}
+        for metric, val in raw.items():
+            assert group["arms"][arm]["profile"]["all"]["terminal"][metric] == pytest.approx(val)
+        endpoints[key, arm] = raw
+    for arm in protocol.MAIN:
+        row = [report.NAMES[arm]]
+        for key in report.TITLE:
+            x = endpoints[key, arm]
+            row.append(f"{x['M'] * 1000:.2f} / {x['R'] * 1000:.2f}")
+        assert "| " + " | ".join(row) + " |" in paper
+    for key, group in data["groups"].items():
+        for primary, block in (("ours-rank8", "paired"), ("ours-rank32", "paired_rank32")):
+            for arm in report.BASELINES:
+                contrast = group[block]["all"][arm]
+                for metric, x in endpoints[key, primary].items():
+                    assert contrast[metric]["delta"] == pytest.approx(x - endpoints[key, arm][metric])
+        if group["model"] == "ouro":
+            for arm in protocol.ABLATIONS:
+                contrast = group["paired"]["all"][arm]
+                row = [group["bench"].upper(), report.NAMES[arm], report.interval(contrast["R"]),
+                       report.value(contrast["M"]["delta"], True), report.value(contrast["L4"]["delta"], True),
+                       f"{contrast['counts']['lower']}/{len(group['order']) - 1}"]
+                assert "| " + " | ".join(row) + " |" in paper
+
+
+def test_real_checkpoint_replays_and_online_logs_cover_every_trajectory():
+    import json
+    protocol = import_module(STUDY + ".protocol")
+    root = protocol.HERE
+    online = json.loads((root / "swanlab-runs.json").read_text())
+    assert len(online) == 4
+    assert sum(v["points"] for v in online.values()) == 2912
+    for model in protocol.DEPTH:
+        replay = json.loads((root / "logs" / f"endpoint-check-{model}.json").read_text())
+        assert replay["implementation"] == protocol.run.dataset_hash(root / "endpoint_check.py")
+        for benchmark in protocol.BENCHMARKS:
+            key = f"{model}-{benchmark}"
+            log = json.loads((root / "logs" / f"{key}.json").read_text())
+            arms = {a for m, b, a in protocol.jobs() if m == model and b == benchmark}
+            entry = replay["checks"][benchmark]
+            assert entry["task"] == log["inputs"]["order"][0]
+            assert len(set(entry["zero_based_rows"])) == 3
+            assert entry["depths"] == list(range(2, protocol.DEPTH[model] + 1))
+            assert set(entry["results"]) == set(log["runs"]) == arms
+            assert all(x["exact_native"] and 0 <= x["max_error"] < 1e-10 for x in entry["results"].values())
+            assert online[key]["project"] == "loora" and online[key]["state"] == "FINISHED"
+            assert online[key]["points"] == (len(log["inputs"]["order"]) - 1) * online[key]["metrics"]
+            assert online[key]["url"] in (root / "README.md").read_text()
+
+
 def test_tracking_uses_old_tasks_and_nat_units_only():
     tracking = import_module(STUDY + ".tracking")
     unit = {"order": ["A", "B", "C"], "arms": {
