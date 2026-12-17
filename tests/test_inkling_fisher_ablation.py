@@ -79,3 +79,75 @@ def test_schedule_is_single_gpu_with_no_main_or_stage_sharing(tmp_path):
             if dev:
                 check, = [j for j in jobs if j.config == job.config and j is not job]
                 assert set(job.outputs) <= set(check.inputs)
+
+
+@pytest.mark.parametrize("bench, n, rows", (("trace", 8, 7794), ("crg", 10, 4000)))
+def test_generation_grid_and_reuse_receipt(bench, n, rows):
+    from pathlib import Path
+    import json
+
+    m = import_module(STUDY + ".evaluation")
+    jobs = m.blocks(bench, "final-fisher")
+    stages = []
+    for (first, last), job in jobs.items():
+        assert 1 <= first < last <= n and last - first < 4
+        assert job.cards == 1 and "frozen-storage.json" in {p.name for p in job.inputs}
+        assert {f"stage-{s}.pt" for s in range(first, last + 1)} <= {p.name for p in job.inputs}
+        stages.extend(range(first, last + 1))
+    assert stages == list(range(1, n + 1))
+    folder = Path(m.runner.STORAGE.__file__).parent
+    orig = json.loads((folder / "report" / f"inkling-{bench}" / "ours-rank8.json").read_text())
+    proof = json.loads(m.proof_file(bench).read_text())
+    m.check_reuse(proof, proof["evaluator"], proof["evaluation"], orig["order"], orig["samples"])
+    assert sum(t["count"] for t in orig["samples"].values()) == rows
+    for bad in ({"exact_parity": False}, {"predictions_compared": rows},
+                {"evaluation": {}}, {"evaluator": {}}, {"depth": 4}):
+        with pytest.raises(ValueError):
+            m.check_reuse(proof | bad, proof["evaluator"], proof["evaluation"], orig["order"], orig["samples"])
+
+
+def test_formal_evaluation_has_no_duplicate_cells_and_only_owned_inputs():
+    m = import_module(STUDY + ".evaluation")
+    jobs = [job for bench, arm in m.runner.PRIORITY for job in m.blocks(bench, arm).values()]
+    assert len(jobs) == len({job.lease for job in jobs}) == len({job.outputs[0] for job in jobs})
+    for job in jobs:
+        assert all(p.parent == job.config.parent for p in (*job.inputs, *job.outputs))
+        assert job.config.parent.name in m.runner.ARMS and "preflight" not in job.config.parts
+
+
+@pytest.mark.parametrize("bench", ("trace", "crg"))
+def test_portable_generation_audit_roundtrips_matched_reference_and_detects_changes(bench):
+    from copy import deepcopy
+
+    m = import_module(STUDY + ".results")
+    data = m.evaluation.main_result(bench)
+    assert m.verify(bench, m.MAIN, data) == data["run"]["metrics"]
+    for field in ("matrix", "metrics", "training", "config", "checkpoints", "rescored_predictions"):
+        broken = deepcopy(data)
+        run = broken["run"]
+        if field == "matrix":
+            run[field]["1"][data["order"][-1]]["score"] += .001
+        elif field == "metrics":
+            run[field]["bwt"] += .001
+        elif field == "training":
+            run[field]["2"]["updates"] -= 1
+        elif field == "config":
+            run[field]["auxiliary_depth_weight"] = .2
+        elif field == "checkpoints":
+            run["artifacts"][field]["1"]["sha256"] = "a" * 64
+        else:
+            run["artifacts"][field].popitem()
+        with pytest.raises(ValueError):
+            m.verify(bench, m.MAIN, broken)
+    with pytest.raises(ValueError):
+        m.verify(bench, "fisher2", data)
+
+
+def test_first_factor_same_does_not_assume_text_or_scores_equal():
+    m = import_module(STUDY + ".results")
+    a = [{"id": "x", "prediction": "1", "finish_reason": "stop"},
+         {"id": "y", "prediction": "2 ", "finish_reason": "stop"}]
+    b = [a[0], dict(a[1], prediction="2")]
+    assert m.first_differences(a, b) == {"count": 2, "text": 1, "finish_reason": 0}
+    with pytest.raises(ValueError):
+        m.first_differences(a, b[::-1])

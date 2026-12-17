@@ -48,3 +48,21 @@ export LOOPLORA_INKLING_SNAPSHOT=/data0/ziyi/looplora/models/inkling-2-mini-base
 ~~~bash
 /root/.cache/looplora/swanlab-venv/bin/python -m experiments.swanlab_tracking "$out" --mode online
 ~~~
+
+### 正式生成与逐题复核
+
+以下命令在训练后执行。用 `--bench trace` 或 `--bench crg` 和 `--arm` 指定已完成的一条轨迹，可在其他训练期间评测。原生生成器在一个引擎上顺序切换相邻 3 或 4 个检查点。首先核验[TRACE](../trace-native-ce-seed11/report/efficiency/inkling-trace-reuse.json) 和 [CRG](../trace-native-ce-seed11/report/efficiency/inkling-reuse.json) 的逐题一致性记录，固定推理引擎、任务顺序、输入标识和批量设置。各阶段都保存逐条文本和终止原因。合并后从预测文件重新计分，校验每项指标与每个单元对应的检查点和计分文件。
+
+~~~bash
+"$inkling_python" -m "$study.evaluation" run --gpus 0 1 2 3
+"$inkling_python" -m "$study.results" audit
+"$inkling_python" -m "$study.results" verify
+~~~
+
+## SwanLab
+
+| 训练配置 | TRACE | CRG |
+| --- | --- | --- |
+| 无 Fisher | [TRACE 记录](https://swanlab.cn/@ziyiwang/loora/runs/looplora_bca70429b443cb7406b1) | [CRG 记录](https://swanlab.cn/@ziyiwang/loora/runs/looplora_f31fd750b7b71a281c5f) |
+| Fisher(3) | [TRACE 记录](https://swanlab.cn/@ziyiwang/loora/runs/looplora_a42b495f6f870ca30336) | [CRG 记录](https://swanlab.cn/@ziyiwang/loora/runs/looplora_59960795e608c1398aea) |
+| Fisher(2) | [TRACE 记录](https://swanlab.cn/@ziyiwang/loora/runs/looplora_ef1973b7e046b9428db5) | [CRG 记录](https://swanlab.cn/@ziyiwang/loora/runs/looplora_e6da4d50c94051662206) |

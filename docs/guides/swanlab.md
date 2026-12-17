@@ -31,6 +31,10 @@
 
 [统一末轮监督的 27 条记录](../../experiments/trace-native-ce-seed11/swanlab-runs.json)涵盖 Ouro TRACE、Inkling TRACE 和 Inkling CRG。其余 11 条来自使用相同末轮监督的 [Ouro CRG 归档](../../experiments/trace-crg-shared-fisher-seed11/report/summary.json)。旧版 TRACE 辅助监督和历史谱分段实验收录在[历史研究线](../archive.md)。
 
+## Inkling 秩 8 消融
+
+[六条训练与评测轨迹](../../experiments/inkling-fisher-ablation-seed11/README.md#swanlab) 分别记录 TRACE 和 CRG 上的无 Fisher、Fisher(3)、Fisher(2)。两条 Fisher(2,3) 轨迹沿用[主实验](#主实验)中的秩 8 记录。 [配置及训练入口](../../experiments/inkling-fisher-ablation-seed11/README.md)
+
 ## 预测与细化漂移
 
 [四项漂移实验的 SwanLab 入口](../../experiments/refinement-drift-seed11/README.md#swanlab)依次列出 Ouro TRACE、Ouro CRG、Inkling TRACE 和 Inkling CRG。
