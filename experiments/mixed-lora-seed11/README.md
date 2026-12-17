@@ -2,6 +2,17 @@
 
 该离线联合训练基线从第一步起同时访问一个基准内的全部任务。TRACE 和 CRG 分开训练。每套底座和基准各有一组从冻结底座初始化的普通 LoRA。顺序 LoRA 的对照配置来自 [Ouro TRACE、Inkling TRACE 和 Inkling CRG](../trace-native-ce-seed11/report/) 及 [Ouro CRG](../trace-crg-shared-fisher-seed11/report/summary.json)。[配置与分批](protocol.py) 读取对应的 LoRA 配方，仅更改输出目录。训练、优化器生命周期和检查点逻辑见 [worker.py](worker.py)。
 
+## 结果与复核入口
+
+| 底座 | TRACE 的 8 × 8 矩阵 | CRG 的 10 × 10 矩阵 |
+| --- | --- | --- |
+| Ouro-1.4B | [各步 OP](report/ouro-trace.md) | [各步 pass@1](report/ouro-crg.md) |
+| Inkling 2 Mini Base | [各步 OP](report/inkling-trace.md) | [各步 pass@1](report/inkling-crg.md) |
+
+[同等步数对比](#相同优化步数下的对比) · [最后一步的逐任务分差](report/comparison.md) · [样本数和损失权重](report/supervision.md) · [重复生成](#最后一步的重复生成) · [论文主表](../../paper.md#表-1-两个底座上的最终表现)
+
+四组训练均从提交 `7251743` 启动，分批和训练程序的源码摘要见每组结果中的 `meta.mixed_source`。合计 166,470 条次样本、5,973,772 个监督 token、10,440 次优化更新。主评测包含 36 个检查点、328 个逐任务分数，合计 204,704 条生成记录。重复生成另计。
+
 ## 训练预算
 
 | 数据 | 任务数 | 每轮样本 | 轮数 | 样本使用次数 | 优化步 | Ouro 监督 token | Inkling 监督 token |
@@ -50,6 +61,8 @@ done
 /root/.cache/looplora/swanlab-venv/bin/python -m experiments.mixed-lora-seed11.tracking inkling trace
 ~~~
 
+仓库中的 CSV 包含每一步的训练记录，在线曲线展示第 1 步、每 10 步及每个检查点。运行结束后，在有原始日志和 SwanLab 访问权限的机器上给上述命令追加 `--check`，即可只读核对每条曲线的步数与标量值。相对容差为 $2\times10^{-6}$，绝对容差为 $10^{-7}$。
+
 ## 计分和复核
 
 用各底座的原环境在 CPU 上运行以下命令，参数为底座和基准。加上 `--progress-only` 可在训练期间检查最近一次提交的更新和检查点，不发布分数。
@@ -71,6 +84,8 @@ python -m experiments.mixed-lora-seed11.supervision
 
 ## 相同优化步数下的对比
 
+![顺序 LoRA、混合 LoRA 和两档 LoopLoRA 的全测试集分数随优化步数的变化](report/performance-by-step.svg)
+
 [绘图程序](curves.py) 对各检查点的全体测试任务取等权平均。顺序 LoRA、秩 8 和秩 32 的 LoopLoRA 也纳入尚未训练的任务。起点使用各自的冻结参考。横坐标保留真实优化步数，包括 TRACE 上相距 50 步的两个检查点。对齐优化步数时，顺序方法和联合训练已经接触的任务集合和监督 token 组成可以不同。以下命令使用 Matplotlib 3.10.9 在 CPU 上从四组核验结果生成论文插图和最后一步的逐任务对比表。
 
 ~~~bash
@@ -79,13 +94,15 @@ python -m experiments.mixed-lora-seed11.curves
 
 ## 最后一步的重复生成
 
-主结果使用固定预算最后一步的首次全量生成。为核对实际加载的权重和生成波动，另起一个 vLLM 进程，直接加载最后一步，连续生成同一测试集两次。重复生成单独归档，不参与模型选择或主表计分。[核验代码](replay.py) 从 vLLM 的实际融合投影中读取每个 Q/V 切片，与从冻结权重和检查点独立计算的 $W_0+BA$ 逐张量比较。随后加载倒数第二个检查点再切回最后一步，检查切换前后的 Q/V 摘要。以下以 Ouro CRG 为例。
+主结果只取 `evaluate` 在固定末步的首次全量生成。Inkling 的末步主评测与复测在不同 GPU 上并行启动，两者分别写入主实验目录与独立复测目录。为核对实际加载的权重和生成波动，另起一个 vLLM 进程，直接加载最后一步，连续生成同一测试集两次。重复生成单独归档，不参与模型选择或主表计分。[核验代码](replay.py) 从 vLLM 的实际融合投影中读取每个 Q/V 切片，与从冻结权重和检查点独立计算的 $W_0+BA$ 逐张量比较。随后加载倒数第二个检查点再切回最后一步，检查切换前后的 Q/V 摘要。以下以 Ouro CRG 为例。
 
 ~~~bash
 experiments/mixed-lora-seed11/launch.sh 3 repeat ouro crg
 CUDA_VISIBLE_DEVICES="" python -m experiments.mixed-lora-seed11.replay ouro crg --compare
 CUDA_VISIBLE_DEVICES="" python -m experiments.mixed-lora-seed11.repeats --publish ouro crg
 ~~~
+
+四组独立生成均核验后，可在 CPU 上用 `python -m experiments.mixed-lora-seed11.repeats` 从仓库中保存的[逐任务摘要](report/repeats/)重建论文的重复生成表。各项复测沿用同一训练检查点，未增加训练种子。
 
 Ouro CRG 另做两项检查。第一项用主实验的 `vllm_stage_reuse --probe-output` 在一个新引擎上依次生成步骤 2,700 和 3,000 的完整测试集。[该次检查](report/repeats/ouro-crg-pair.json)的逐条一致性判定为失败。两步分别答对 1,907 和 1,870 题，首次评测为 1,907 和 1,869 题。该工具保留各任务摘要和预测哈希，临时生成文本随检查结束清理。第二项使用 `repeat ouro crg --switch`，先在新的引擎上生成两次最后一步的结果，再用倒数第二个检查点做一次完整生成，最后切回末步重新生成。比较脚本与发布脚本均加 `--switch`。所有诊断都保持原始训练与评测文件不变。
 
@@ -94,3 +111,5 @@ Ouro CRG 另做两项检查。第一项用主实验的 `vllm_stage_reuse --probe
 Ouro TRACE 首次在 GPU 2 上评测第 2,220 步，OP 为 57.12。[新进程 A](report/repeats/ouro-trace.json) 在 GPU 3 上两次得到 56.89。[新进程 B](report/repeats/ouro-trace-switch.json) 回到 GPU 2，使用 `--switch` 两次得到 56.78。B 在评测第 1,905 步后切回第 2,220 步，7,794 条文本与 B 首次生成完全一致。B 与主结果有 583 条文本不同，A 与 B 有 573 条不同。A 与 B 的 48 个 Q/V 权重摘要一致。独立进程之间的差异未定位到具体算子。
 
 [Inkling CRG](report/repeats/inkling-crg.json) 首次评测与独立新进程的两次生成均答对 1,880 题。三次的 4,000 条输出文本和停止原因逐条相同。新进程在两次生成前后以及切换到第 2,700 步再切回后，对第 3,000 步的 24 个 Q/V 投影进行核验，权重均与独立计算结果相同。
+
+[Inkling TRACE](report/repeats/inkling-trace.json) 的主评与独立新进程的两次生成均得到 64.07 OP。三次的 7,794 条输出文本和停止原因逐条相同。新进程在两次生成前后、切到第 1,905 步再切回后，第 2,220 步的 24 个 Q/V 投影均与从底座和检查点计算的权重一致。

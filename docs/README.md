@@ -11,7 +11,7 @@
 | 五项指标与训练资源 | [四套实验汇总](../experiments/trace-native-ce-seed11/report/comparison.md) · [参数量](../experiments/trace-native-ce-seed11/report/comparison.md#peak-trainable-parameters) · [末阶段状态大小](../experiments/trace-native-ce-seed11/report/comparison.md#final-adapter-state-in-mib) · [精确指标与校验摘要](../experiments/trace-native-ce-seed11/report/comparison.json) |
 | 方法定义 | [共享权重梯度与读出混合](../paper.md#32-共享权重的多读出-fisher) · [第三个任务的正则项](../paper.md#33-历史正则与合并) |
 | 即时分数与后续变化 | [同秩分差分解](../paper.md#47-同秩的-looplora-与-inflora) · [逐阶段变化图](../experiments/trace-native-ce-seed11/report/stage-transfer.md) |
-| CRG 训练量与任务表现 | [论文第 4.8 节](../paper.md#48-混合训练与串行训练的数据量曲线) · [开发集曲线与逐题分差](studies/crg-peft-scaling/README.md) · [两幅图的可编辑工作簿](../experiments/ouro_peft_scaling/report/curves.xlsx) |
+| CRG 开发集训练量曲线（1k 至 512k） | [论文第 4.9 节](../paper.md#49-混合训练与串行训练的数据量曲线) · [开发集曲线与逐题分差](studies/crg-peft-scaling/README.md) · [两幅图的可编辑工作簿](../experiments/ouro_peft_scaling/report/curves.xlsx) |
 | 计分与核验 | [TRACE 空白敏感性](../experiments/trace-native-ce-seed11/report/trace-whitespace.md) · [CRG 逐题比较](../experiments/trace-native-ce-seed11/report/crg-pairs.md) · [实验范围与重复计量](../paper.md#5-实验范围与重复计量) |
 
 ## 主结果与阶段矩阵
@@ -33,11 +33,13 @@
 
 ## 离线混合训练
 
-混合训练从一开始就能访问所有训练任务。点击分数查看累计优化步数 × 测试任务矩阵。TRACE 在 2,220 步、CRG 在 3,000 步取最后一步的首次全量评测。混合训练单独列出，不计入上方 32 张持续学习矩阵。 [分批和核验](../experiments/mixed-lora-seed11/README.md) · [逐步日志](../experiments/mixed-lora-seed11/logs/)
+混合训练从第一步起就能访问基准内全部任务，使用一组秩 8 的 LoRA 因子。点击分数查看累计优化步数 × 测试任务矩阵。最终分数取自主评测流程在固定末步的首次全量生成，TRACE 为 2,220 步，CRG 为 3,000 步。四张离线矩阵独立于上方 32 张持续学习矩阵。
+
+[按优化步数对齐的曲线](../experiments/mixed-lora-seed11/report/performance-by-step.svg) · [混合与顺序 LoRA、两档 Ours 的逐任务分差](../experiments/mixed-lora-seed11/report/comparison.md) · [各任务监督量和损失权重](../experiments/mixed-lora-seed11/report/supervision.md) · [分批和核验](../experiments/mixed-lora-seed11/README.md) · [逐步日志](../experiments/mixed-lora-seed11/logs/) · [重复生成](../experiments/mixed-lora-seed11/README.md#最后一步的重复生成)
 
 | 方法 | Ouro TRACE | Ouro CRG | Inkling TRACE | Inkling CRG |
 | --- | ---: | ---: | ---: | ---: |
-| LoRA + mixed training（离线） | [57.12](../experiments/mixed-lora-seed11/report/ouro-trace.md) | [46.725](../experiments/mixed-lora-seed11/report/ouro-crg.md) | — | [47.000](../experiments/mixed-lora-seed11/report/inkling-crg.md) |
+| LoRA + mixed training（离线） | [57.12](../experiments/mixed-lora-seed11/report/ouro-trace.md) | [46.725](../experiments/mixed-lora-seed11/report/ouro-crg.md) | [64.07](../experiments/mixed-lora-seed11/report/inkling-trace.md) | [47.000](../experiments/mixed-lora-seed11/report/inkling-crg.md) |
 
 ## Ouro 秩 8 消融
 

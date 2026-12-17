@@ -26,6 +26,27 @@ def test_mixed_swanlab_uses_budget_axis_and_omits_transfer(tmp_path):
     assert not any("bwt" in k or "immediate" in k for k in final.values)
 
 
+def test_swanlab_check_detects_missing_or_modified_intermediate_points():
+    from unittest.mock import Mock
+    tracking = import_module("experiments.mixed-lora-seed11.tracking")
+    points = [tracking.online.Point("train", i, {"train/loss": v}) for i, v in [(1, .8), (10, .3), (20, .1)]]
+    original = [{"index": point.step, "data": point.values["train/loss"]} for point in points]
+    run = Mock(state="FINISHED")
+
+    def check(series):
+        run.metrics.return_value = {"list": [{"key": "train/loss", "metrics": series}]}
+        return tracking.check_series(run, points)
+
+    assert check(original) == (1, 3)
+    for bad in (original[1:], original[::-1], original + original[-1:],
+                [original[0], {"index": 10, "data": .31}, original[-1]]):
+        with pytest.raises(ValueError):
+            check(bad)
+    run.state = "RUNNING"
+    with pytest.raises(ValueError):
+        check(original)
+
+
 def test_offline_final_is_unweighted_and_last_only():
     report = import_module("experiments.mixed-lora-seed11.report")
     identities = {"a": {"ids_sha256": "a", "count": 1}, "b": {"ids_sha256": "b", "count": 9}}
@@ -94,17 +115,21 @@ def test_task_weight_is_the_mean_of_per_step_fractions():
 
 def test_archived_lengths_recover_the_training_loss_denominators():
     mix = import_module("experiments.mixed-lora-seed11.supervision")
-    trace = mix.weights("ouro", "trace")
+    trace, trace_packing = mix.measure("ouro", "trace")
+    assert trace_packing == (18_438_000, 30_229_900, 710, 5161)
     assert sum(t[0] for t in trace.values()) == 35_235
     assert sum(t[2] for t in trace.values()) == 2_199_155
     assert trace["FOMC"][:3] == (5_000, 315 / 2220, 10_000)
     assert trace["ScienceQA"][0] == trace["FOMC"][0]
     assert trace["ScienceQA"][3] == pytest.approx(.47579, abs=.00001)
     assert trace["FOMC"][3] == pytest.approx(.00484, abs=.00001)
-    crg = mix.weights("ouro", "crg")
+    crg, crg_packing = mix.measure("ouro", "crg")
+    assert crg_packing == (7_338_480, 14_306_384, 0, 3000)
     assert {t[:2] for t in crg.values()} == {(4_800, .1)}
     assert sum(t[2] for t in crg.values()) == 865_647
     assert crg["binary_matrix"][3] == pytest.approx(.25077, abs=.00001)
+    assert mix.measure("inkling", "trace")[1] == (15_650_624, 18_112_801, 6003, 11848)
+    assert mix.measure("inkling", "crg")[1] == (7_053_569, 9_191_466, 3, 6003)
 
 
 def test_check_actual_microbatches_and_lora_weights():
@@ -185,25 +210,57 @@ def test_manuscript_includes_only_audited_joint_endpoints():
     index = trajectory.DOCS.read_text()
     label = "LoRA + mixed training（离线）"
     cells = []
-    checked = []
+    generations = 0
+    examples = updates = tokens = checkpoints = task_scores = 0
+    plans = {}
+    swan = report.read(report.HERE / "swanlab-runs.json")
+    recipe = (report.HERE / "README.md").read_text()
     for model in ("ouro", "inkling"):
         for bench in ("trace", "crg"):
             stem = f"{model}-{bench}"
-            if not (report.REPORT / f"{stem}.json").exists():
-                cells.append("—")
-                continue
             metrics = report.published(model, bench)
             value = report.percent(metrics["average"], bench)
             assert metrics["generations"] == (62352 if bench == "trace" else 40000)
             cells.append(value)
-            checked.append(stem)
+            data = report.read(report.REPORT / f"{stem}.json")
+            assert data["swanlab"] == swan[f"{model}/{bench}/lora-mixed"]
+            assert data["swanlab"]["url"] in recipe
+            assert plans.setdefault(bench, data["meta"]["plan_sha256"]) == data["meta"]["plan_sha256"]
+            generations += metrics["generations"]
+            examples += data["budget"]["examples"]
+            updates += data["budget"]["updates"]
+            tokens += data["budget"]["tokens"]
+            checkpoints += len(data["checkpoints"])
+            task_scores += sum(len(row) for row in data["matrix"].values())
             assert f"[{value}](../experiments/mixed-lora-seed11/report/{stem}.md)" in index
             section = paper.partition(f"<!-- results {stem} -->")[2].strip().split("\n\n")[0]
             assert f"| {label} | {value} | — | — | — | — |" in section
-    assert checked
+    assert len(cells) == 4
+    assert (checkpoints, task_scores, generations) == (36, 328, 204_704)
+    assert (examples, updates, tokens) == (166_470, 10_440, 5_973_772)
+    assert "尚未完成核验的组合" not in paper
     overview = f"| {label} | " + " | ".join(cells) + " |"
     assert overview in paper
     assert trajectory.paper_text(paper.replace(overview, overview.replace(cells[1], "99.123"))) == paper
+
+
+def test_mixed_comparison_and_repeat_tables_can_be_reconstructed_from_the_checkout():
+    from xml.etree import ElementTree
+    curves = import_module("experiments.mixed-lora-seed11.curves")
+    repeats = import_module("experiments.mixed-lora-seed11.repeats")
+    mix = import_module("experiments.mixed-lora-seed11.supervision")
+    paper = (curves.HERE.parents[1] / "paper.md").read_text()
+    panels = curves.collect()
+    assert curves.task_report(panels) == (curves.REPORT / "comparison.md").read_text()
+    assert curves.delta_table(panels) in paper
+    assert mix.report() == (curves.REPORT / "supervision.md").read_text()
+    assert repeats.table() in paper
+    figure = curves.REPORT / "performance-by-step.svg"
+    assert str(figure.relative_to(curves.HERE.parents[1])) in paper
+    texts = [node.text for node in ElementTree.parse(figure).iter("{http://www.w3.org/2000/svg}text")]
+    for (_, bench), (_, scores, _) in panels.items():
+        for values in scores.values():
+            assert curves.percent(values[-1]/100, bench) in texts
 
 
 def test_generation_replay_detects_text_and_accuracy_independently():

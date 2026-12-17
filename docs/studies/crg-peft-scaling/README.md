@@ -1,6 +1,6 @@
 # 在相同的 CRG 数据量下比较混合 LoRA 与串行 LoopLoRA
 
-[论文第 4.8 节](../../../paper.md#48-混合训练与串行训练的数据量曲线) · [逐任务分数表](../../../experiments/ouro_peft_scaling/report/summary.md) · [论文插图 PDF](../../../experiments/ouro_peft_scaling/report/paper.pdf) · [离线交互图](../../../experiments/ouro_peft_scaling/report/curves.html) · [可编辑 Excel](../../../experiments/ouro_peft_scaling/report/curves.xlsx)
+[论文第 4.9 节](../../../paper.md#49-混合训练与串行训练的数据量曲线) · [逐任务分数表](../../../experiments/ouro_peft_scaling/report/summary.md) · [论文插图 PDF](../../../experiments/ouro_peft_scaling/report/paper.pdf) · [离线交互图](../../../experiments/ouro_peft_scaling/report/curves.html) · [可编辑 Excel](../../../experiments/ouro_peft_scaling/report/curves.xlsx)
 
 假设十项任务从一开始就能共同训练，按任务分阶段学习是否仍有价值？我们在同一底座上对齐每项任务的训练样本与顺序，观察两种方案在各个监督数据预算下的表现。横轴统计输入监督训练的样本次数，重复出现的样本重复计数。纵轴使用相同的开发题，十项各 256 题，贪心生成一次。每项多答对 1 题对应 0.390625 个任务百分点，也对应 0.0390625 个宏平均百分点。
 
@@ -65,7 +65,7 @@
 
 ## 对照与解释范围
 
-- Ouro-1.4B Base，训练和推理均用第四轮读出。训练种子 101，CRG 发布顺序，开发集共 2,560 题。论文表 1 的 [Ouro CRG 离线混合基线](https://github.com/ivowang/LoopLoRA/blob/9fab7f2beedb33f009a090bed6bf27633f2024ed/experiments/mixed-lora-seed11/report/ouro-crg.md)使用种子 11，在 48k 次暴露、3,000 步后评测独立的 4,000 道测试题。这里的预算从 32k 直接翻倍到 64k，未插入主表的 48k 分数。
+- Ouro-1.4B Base，训练和推理均用第四轮读出。训练种子 101，CRG 发布顺序，开发集共 2,560 题。论文表 1 和第 4.8 节的 [Ouro CRG 离线混合基线](https://github.com/ivowang/LoopLoRA/blob/b4b579d8b5b6c783dc93c9b35290cce9582857eb/experiments/mixed-lora-seed11/report/ouro-crg.md)使用种子 11，在 48k 次暴露、3,000 步后评测独立的 4,000 道测试题。这里的预算从 32k 直接翻倍到 64k，未插入主表的 48k 分数。
 - 混合组每个 batch 有十项任务，每项一至两条，持续更新同一组秩 8 LoRA 及 AdamW 状态。串行组每项新增一组秩 8 分支与新优化器，冻结旧分支，用第 2、3、4 轮读出标定共享 Fisher。每项使用已见训练样本的前 128 条，1k 档为 100 条。只读标定另行记录。
 - 每个预算匹配任务内样本 ID 顺序、输入与监督 token 数、总更新步数和批大小分布。混合批按有效监督 token 总数归一交叉熵。128k 时 Binary Alternation 在两组各有 26,952 个监督 token，平均每步的交叉熵占比在混合组为 1.21%，在串行组为 10%。该占比描述损失系数，不能直接解释为梯度范数。 [各项损失占比](../../../experiments/ouro_peft_scaling/report/ce_weights.csv)
 - 对照没有匹配累计分支容量、优化器切换、补齐成本及标定开销，也未改变循环深度。该结果可描述给定样本量下两种方案的取舍，无法单独检验 Fisher 机制、时间效率或循环深度与遗忘的关系。

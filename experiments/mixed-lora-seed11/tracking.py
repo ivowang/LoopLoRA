@@ -1,10 +1,13 @@
 """Report joint LoRA to loora against cumulative optimizer steps."""
 
 import argparse
+from collections import defaultdict
 import fcntl
 import json
+from math import isclose
 from pathlib import Path
 import time
+from urllib.parse import urlparse
 
 from experiments import swanlab_tracking as online
 from .protocol import BENCHMARKS, MODELS, ROOT, read
@@ -73,9 +76,52 @@ def follow(model, bench):
             run.finish(state="success")
 
 
+def check_series(run, points):
+    """Compare all emitted scalars, including intermediate values and step coordinates."""
+    expected = defaultdict(list)
+    for point in points:
+        for key, value in point.values.items():
+            expected[key].append((point.step, value))
+    if run.state != "FINISHED" or not expected or max(map(len, expected.values())) > 1500:
+        raise ValueError("Expected a completed run with at most 1,500 points per series.")
+    keys = sorted(expected)
+    for start in range(0, len(keys), 12):
+        chunk = keys[start:start + 12]
+        series = run.metrics(chunk, sample=1500, ignore_timestamp=True)["list"]
+        if sorted(entry["key"] for entry in series) != chunk:
+            raise ValueError("Incomplete online metrics.")
+        for entry in series:
+            key = entry["key"]
+            for (step, value), received in zip(expected[key], entry["metrics"], strict=True):
+                if (step != received["index"]
+                        or not isclose(value, received["data"], rel_tol=2e-6, abs_tol=1e-7)):
+                    raise ValueError(f"Incorrect SwanLab point for {key} at step {step}.")
+    return len(expected), sum(map(len, expected.values()))
+
+
+def check(model, bench):
+    import swanlab
+
+    directory = ROOT / model / bench / "lora-mixed"
+    cfg = read(directory / "config.json")
+    frozen = read(Path(cfg["frozen_reference"]))["scores"]["0"]
+    points, done = collect(directory, cfg, frozen, bench)
+    receipt = read(directory / "swanlab.json")
+    owner, project, kind, identifier = urlparse(receipt["url"]).path.strip("/").split("/")
+    if not done or (project, kind, identifier) != (online.PROJECT, "runs", receipt["id"]):
+        raise ValueError("Missing final scores or inconsistent SwanLab receipt.")
+    run = swanlab.Api().run(f"{owner.lstrip('@')}/{project}/{identifier}")
+    keys, count = check_series(run, points)
+    print(json.dumps(dict(model=model, benchmark=bench, state=run.state, metrics=keys, points=count)))
+
+
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("model", choices=MODELS)
     parser.add_argument("bench", choices=BENCHMARKS)
+    parser.add_argument("--check", action="store_true", help="Verify a completed online run without logging.")
     args = parser.parse_args()
-    follow(args.model, args.bench)
+    if args.check:
+        check(args.model, args.bench)
+    else:
+        follow(args.model, args.bench)
