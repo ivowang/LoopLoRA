@@ -71,6 +71,13 @@ $$
 
 若在每个投影的 $n_\ell$ 维输入空间施加独立均匀正交旋转 $Q_\ell$，则 $\mathbb E[Q_\ell^\top E_\ell^\top E_\ell Q_\ell]=\|E_\ell\|_F^2 I/n_\ell$。所以随机旋转后的 $H$ 期望为 $H_{\mathrm{iso}}$。比值 $a$ 对全部位移的共同缩放不敏感，仍受位移在各投影间分配的影响。另对 48 个 Q/V 投影各自的比值等权平均。训练直接使用相应首任务摘要。这项检查衡量训练约束作用的方向，独立的词表测量给出 $R$。
 
+## 观察首条轨迹后的两项检查
+
+Ouro TRACE 秩 8 的首个完整结果中，NumGLUE-cm 贡献了 7 项旧任务细化漂移总和的约 67%。据此补做两个描述性检查，保留原先的宏平均和主要对照。
+
+1. 对每个方法对，分别去掉每一项旧任务，重算剩余任务的等权平均 $\Delta R$。列出全部剔除结果和极值。逐一剔除用来检查单个任务的影响，不能替代原任务流分数。
+2. 用归档的自由生成结果，将每条可按对错计分的测试记录分为保持正确、由对变错、由错变对和保持错误。对最初正确的记录，在同一个方法和任务内，比较后来变错和仍然正确的记录的 $R$、$M$、末轮 KL。对随机取出的一对记录，报告变错组漂移更大的比例，并列计半分，即排序统计量 AUROC。两组都非空的任务才参与等权平均。TRACE 允许逐题判定的旧任务包括 C-STANCE、FOMC、ScienceQA、NumGLUE-cm 和 NumGLUE-ds。CRG 包含所有 9 项旧任务。漂移与末阶段正确性在同一个检查点计算，这项统计用于回顾性关联分析。
+
 ## 从归档复现
 
 在仓库根目录运行。两套环境、底座缓存和原任务轨迹见[原生末轮监督实验](../trace-native-ce-seed11/README.md)与[Ouro CRG](../trace-crg-shared-fisher-seed11/README.md)。输入来自主表归档引用的 stage-*.pt、测试清单和冻结指令查询。默认数据目录为 `/data0/ziyi/looplora/refinement-drift-seed11`。准备步骤只用 CPU，在相应底座的 Python 环境中执行。
@@ -101,12 +108,14 @@ study=experiments/refinement-drift-seed11
 
 ```bash
 module=experiments.refinement-drift-seed11
-export PYTHONPATH="$PWD" CUDA_VISIBLE_DEVICES="" OMP_NUM_THREADS=2 OPENBLAS_NUM_THREADS=2
+export PYTHONPATH="$PWD:$HOME/.cache/looplora/vendor:/data0/ziyi/looplora/crg-deps"
+export CUDA_VISIBLE_DEVICES="" OMP_NUM_THREADS=2 OPENBLAS_NUM_THREADS=2
 py=/root/miniconda3/envs/sea/bin/python
 "$py" -m "$module.direction"
 "$py" -m "$module.analysis"
+"$py" -m "$module.sensitivity"
 "$py" -m "$module.report"
-/root/miniconda3/bin/python -m "$module.figures"
+PYTHONPATH="$PWD" /root/miniconda3/bin/python -m "$module.figures"
 "$py" -m pytest -q tests/test_refinement_drift.py
 ```
 

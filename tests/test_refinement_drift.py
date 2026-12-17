@@ -447,3 +447,27 @@ def test_live_logging_waits_for_an_entire_stage_and_skips_emitted_cells(tmp_path
     results = list(tracking.available(tmp_path, meta, {"lora": 2}))
     assert len(results) == 1 and results[0].step == 3
     assert results[0].values["R/lora"] == pytest.approx(.6)
+
+
+def test_leave_one_task_out_includes_the_most_influential_task():
+    s = import_module(STUDY + ".sensitivity")
+    observed, deleted = s.omit([.2, .4, 3.])
+    assert observed == pytest.approx(1.2)
+    np.testing.assert_allclose(deleted, [1.7, 1.6, .3])
+    with pytest.raises(ValueError):
+        s.omit([1.])
+
+
+def test_concordance_compares_only_old_correct_items_and_gives_ties_half_credit():
+    s = import_module(STUDY + ".sensitivity")
+    old = np.array([1, 1, 1, 1, 0, 0], dtype=bool)
+    new = np.array([0, 0, 1, 1, 1, 0], dtype=bool)
+    r = np.array([2, 3, 1, 2, 100, 100], dtype=float)
+    results = s.by_outcome(old, new, {"R": r})
+    assert [results[k] for k in ("retained", "lost", "gained", "both_wrong")] == [2, 2, 1, 1]
+    assert results["auc_R"] == pytest.approx(.875)
+    assert results["lost_R"] == pytest.approx(2.5)
+    assert results["retained_R"] == pytest.approx(1.5)
+    assert s.by_outcome(old, old, {"R": r})["auc_R"] is None
+    assert s.by_outcome(old, ~old, {"R": r})["retained_R"] is None
+    assert s.by_outcome(old, new, {"R": -r})["auc_R"] == pytest.approx(.125)

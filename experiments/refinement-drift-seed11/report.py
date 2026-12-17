@@ -155,7 +155,8 @@ def overview(data, rows):
     groups, audit = data["groups"], data["audit"]
     lines = ["# 旧任务的预测漂移和细化漂移", "",
              "[论文](../../../paper.md#49-旧任务上的预测漂移与细化漂移) · [测量协议](../README.md) · "
-             "[逐单元 CSV](cells.csv) · [配对区间 CSV](intervals.csv) · [未舍入汇总](summary.json) · [核验记录](../logs/)", "",
+             "[逐单元 CSV](cells.csv) · [配对区间 CSV](intervals.csv) · [未舍入汇总](summary.json) · [核验记录](../logs/) · "
+             "[逐项剔除与答题变化](sensitivity.md)", "",
              "每项旧任务使用该方法学完该任务的检查点作为锚点，比较末阶段的全词表预测。"
              "下列分布量均为千分之一 nat，CSV 与 JSON 使用 nat。$J=M+R$，其中 $M$ 是深度平均预测的 KL，"
              "$R$ 是给定候选 token 的深度后验 KL 在旧预测下的期望。末轮 KL 单独计量。"
