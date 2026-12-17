@@ -55,6 +55,10 @@
 
 [消融设计与指标](../paper.md#45-ouro-上秩-8-的机制消融) · [CRG 消融汇总](../experiments/trace-crg-shared-fisher-seed11/report/ablation-summary.md#crg-algorithmic) · [CRG 消融矩阵](../experiments/trace-crg-shared-fisher-seed11/report/crg-ablations.md)
 
+## Inkling 秩 8 消融
+
+Inkling 主方法在第 2、3 轮标定。新增的三组对照采用无 Fisher、仅第 3 轮和仅第 2 轮标定，任务监督和生成保持在第 3 轮。 [设计、训练预算与复现入口](../experiments/inkling-fisher-ablation-seed11/README.md) · [标定读出分配](../paper.md#inkling-秩-8-的机制消融)
+
 ## 预测与细化漂移
 
 [论文 §4.9](../paper.md#49-旧任务上的预测漂移与细化漂移) · [全量结果](../experiments/refinement-drift-seed11/report/overview.md) · [同题配对差](../experiments/refinement-drift-seed11/report/baselines.md) · [逐项剔除与对错变化](../experiments/refinement-drift-seed11/report/sensitivity.md) · [复现命令](../experiments/refinement-drift-seed11/README.md#从归档复现)

@@ -1,0 +1,50 @@
+# Inkling 2 Mini Base 的秩 8 Fisher 消融
+
+[论文](../../paper.md) · [结果索引](../../docs/README.md) · [方法](../../docs/studies/shared-fisher-lora/method.md) · [原始训练协议](../trace-native-ce-seed11/README.md#inkling-trace-与-crg) · [全词表漂移协议](../refinement-drift-seed11/README.md)
+
+## 问题与对照
+
+Inkling 的原生深度为 3，主方法以第 2、3 轮的预测分布标定 Fisher。Ouro 的双读出对照取第 2 轮与末轮，直接迁移到 Inkling 就得到主方法。这里列全候选集合 $\{2,3\}$ 的四个子集，每套任务流复用已核验的秩 8 主轨迹，并从冻结底座独立训练其余三组。Fisher(2) 是 Inkling 上增加的互补对照。
+
+| 组别 | 运行目录 | 历史强度 | 每批第 2 轮观测数 | 每批第 3 轮观测数 | 每批累计循环次数 |
+| --- | --- | ---: | ---: | ---: | ---: |
+| 主方法 Fisher(2,3) | `ours-rank8` | 0.1 | 3 | 3 | 15 |
+| 无 Fisher | `without-fisher` | 0 | 0 | 0 | 0 |
+| Fisher(3) | `final-fisher` | 0.1 | 0 | 6 | 18 |
+| Fisher(2) | `fisher2` | 0.1 | 6 | 0 | 12 |
+
+- 主方法与无 Fisher 的比较衡量在相同逐任务分支上加入历史正则的效果。无 Fisher 仍冻结旧分支，并为每个新任务增加独立因子。配置保留主方法的读出列表占位，训练器在强度为零时跳过标定，历史摘要个数和历史罚项必须均为零。
+- 对 Fisher(3) 和 Fisher(2) 分别比较主方法，考察把固定的六次观测等分到两个读出的影响。三个配置的标定样本量、观测次数、探针宽度和摘要秩相同，执行的循环次数不同。该比较包含观测分配的变化。
+- 预先报告最终 OP 或 pass@1、即时分数、BWT、FWT 和逐阶段矩阵。差值统一用主方法减对照。各组用同样的第 2、3 轮读出测量预测漂移 $M$ 和细化漂移 $R$，比较各自刚学完旧任务和学完全部任务时的行为。旧任务按任务等权，TRACE 有 7 个，CRG 有 9 个。固定参考答案前缀，全词表计算，不含额外 EOS。漂移与生成分数分开统计。
+
+## 对齐与审计
+
+训练只在第 3 轮计算交叉熵。循环核 24 个 Q/V 投影每任务各加一对秩 8 低秩因子，每阶段训练 835,584 个参数。名义学习率 $3\times10^{-4}$，有效批量 16，长度上限 2,048，微批填充预算 2,080。每个启用 Fisher 的任务在训练后用至多 128 条样本标定，批量 1，探针宽度 8，摘要秩上限 24。推理将已训练的分支合并到共享投影，使用 vLLM 0.35.0 在第 3 轮贪心生成。
+
+| 任务流，种子 11 | 每任务训练样本上限 | epoch | 微批上限 | 总更新 | 每阶段测试 | 每条轨迹的完整矩阵 |
+| --- | ---: | ---: | ---: | ---: | ---: | --- |
+| TRACE 官方顺序 1 | 1,000 | 5 | 8 | 2,220 | 7,794 | 8 × 8 |
+| CRG Algorithmic 发布顺序 | 1,600 | 3 | 16 | 3,000 | 4,000 | 10 × 10 |
+
+[训练入口](runner.py)从两个主配置派生新配置，只替换输出位置、正则强度或读出列表。沿用原始数据清单、冻结分数、评测样本及检查点格式。主轨迹见 [TRACE](../trace-native-ce-seed11/report/inkling-trace/ours-rank8.json) 和 [CRG](../trace-native-ce-seed11/report/inkling-crg/ours-rank8.json)。新训练使用[通过数值重放的单卡加载器](../trace-native-ce-seed11/inkling-storage.md)，每次核对所有 693 个张量。各阶段检查主监督量、历史分支及摘要不变性、实际观测次数和罚项。首阶段没有历史约束，24 个投影的低秩因子须与同一任务流主方法逐位匹配。
+
+开发集预检覆盖每个新增配置和任务流的前两个阶段。每阶段最多 32 条训练样本、1 个 epoch、2 条标定样本，每个测试单元取 2 个开发集样本，核验训练和 vLLM 逐阶段读出。开发集独立存放，正式实验不从预检检查点初始化。6 条正式轨迹对应 54 个训练阶段、492 个阶段与测试任务单元和 307,056 条预测。上述计数均不含冻结阶段和两条已报告的主轨迹。
+
+## 复现
+
+在项目根目录按[原始实验环境](../trace-native-ce-seed11/README.md#inkling-trace-与-crg)设置 `inkling_python` 和对应环境变量，准备两套已核验的主方法、[单卡重放与位置偏置回执](../trace-native-ce-seed11/inkling-storage.md#在正式训练中使用)。输出在 `/data0/ziyi/looplora/inkling-fisher-ablation-seed11`。所有 GPU 工作进程通过原调度器获取单卡独占锁，只允许物理卡 0 至 3。
+
+~~~bash
+study=experiments.inkling-fisher-ablation-seed11
+out=/data0/ziyi/looplora/inkling-fisher-ablation-seed11
+export LOOPLORA_INKLING_SNAPSHOT=/data0/ziyi/looplora/models/inkling-2-mini-base
+"$inkling_python" -m "$study.runner" prepare
+"$inkling_python" -m "$study.runner" preflight --gpus 0 1 2 3
+"$inkling_python" -m "$study.runner" train --gpus 0 1 2 3
+~~~
+
+另开终端在相同的输出目录监听正式训练和生成结果。追踪进程使用已登录的账号，项目名为 `loora`。
+
+~~~bash
+/root/.cache/looplora/swanlab-venv/bin/python -m experiments.swanlab_tracking "$out" --mode online
+~~~

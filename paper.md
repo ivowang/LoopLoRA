@@ -391,6 +391,10 @@ CODA-Prompt 在前九项任务中有 637 道题从对变错，145 道从错变�
 
 秩 32 Ours 的最终 pass@1 为 48.575%，比秩 8 Ours 高 0.725 个百分点，比秩 8 InfLoRA 高 0.650 个百分点。相对 InfLoRA，最后一项任务 `ab` 多答对 58 道，前九项任务合计少答对 32 道。秩 32 Ours 在前九项任务上有 39 道题从对变错、49 道从错变对，因而 BWT 为 +0.278 个百分点。 [秩 32 完整矩阵](experiments/trace-native-ce-seed11/report/inkling-crg/ours-rank32.md) · [逐任务配对](experiments/trace-native-ce-seed11/report/crg-pairs.json)
 
+#### Inkling 秩 8 的机制消融
+
+Inkling 的原生末轮为第 3 轮，取第 2 轮和末轮的读出集合与主方法相同。消融覆盖 $\{2,3\}$ 的四个子集。保留每任务新增秩 8 分支和第 3 轮交叉熵，改变历史正则的标定读出。启用 Fisher 时，每个标定批次共做六次观测。Fisher(2,3) 每轮各三次，Fisher(3) 或 Fisher(2) 将六次观测分配给单一读出。三组每批分别累计执行 15、18、12 轮循环。无 Fisher 组跳过标定，历史强度设为零。 [实验协议](experiments/inkling-fisher-ablation-seed11/README.md)
+
 ### 4.7 LoopLoRA 与六个顺序基线的分差分解
 
 每组以指定秩的 LoopLoRA 减去相应基线。按 §4.3，将最终分差 $\Delta A$ 分为即时分差 $\Delta I$ 和旧任务后续变化的贡献 $\Delta C=(K-1)\Delta\mathrm{BWT}/K$。三项均以百分点计，由未舍入的分数独立计算。
