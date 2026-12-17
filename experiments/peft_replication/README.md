@@ -107,6 +107,18 @@ CUDA_VISIBLE_DEVICES=4 python -m "$study.precision_layers"
 
 另取 16k、32k、64k、128k、256k、512k 六次独立串行训练的首个共同保存点。这些训练分布在 GPU 0、1、6、7，第 128 步均看过 2,032 条样本和 4,064 个监督 token。128 步逐步更新记录和 LoRA 参数的 SHA-256 分别完全一致。上述记录只核对共同前缀，未用一条训练的权重初始化其他串行训练。
 
+### Ouro 串行 512k 的 FOMC 标定
+
+第 9,159 步后，第二项 FOMC 的 Fisher 压缩遇到一次 GPU 批量特征分解不收敛。原训练使用已固定的[异常处理](../ouro_peft_scaling/stable.py)。只有批内索引 5 的 72 × 2,048 矩阵改用 CPU FP64 SVD，保留秩 24。其他矩阵按原批大小在 GPU 求解。该次保留能量为 5,273,781.699276058，与独立 FP64 特征值计算的最优值 5,273,781.699276064 相差约 6 × 10⁻⁹。混合训练没有这项标定。
+
+[只读重算](calibration_replay.py)从第 11,264 步的恢复件提取前两项冻结分支与历史，核对它们和第 9,159 步提交的分支摘要。在另一张卡上按原 128 条输入、256 个监督 token、相同读出、种子和探针顺序重算第二项。33 次求解中的第 31 次复现了相同异常。重算后 48 份 2,048 × 24 历史矩阵与恢复件逐位相同。[重算记录](diagnostics/ouro-trace/cl512-02-replay.json)保留阶段提交、恢复件、矩阵及脚本的校验值。
+
+原始训练只保存了回退摘要。原始输入矩阵没有单独落盘。本地 `REP_ROOT/diagnostics/ouro-trace/calibration/cl512/02/` 下的矩阵来自这次重算。对其再次运行 CPU SVD，输出逐位相同。每次重算写入独立目录。归档核算时将记录与串行终点的冻结历史再次比对，检查 `calibration.csv` 中的重算摘要。
+
+```bash
+CUDA_VISIBLE_DEVICES=4 python -m experiments.peft_replication.calibration_replay cl512 2
+```
+
 ## Inkling 的正式执行路径
 
 **正式实验采用 Transformers 原生前向和反传。** [使用门控查表的试跑](diagnostics/inkling/lookup/README.md)已隔离，两个基准都从冻结的官方底座重新开始。每一组需单独通过初始化、历史保护、恢复、合并、长序列和生成检查。预检权重全部丢弃。

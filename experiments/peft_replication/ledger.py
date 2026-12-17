@@ -1,6 +1,7 @@
 """Read-only checks of input provenance and actual work behind each reported pair."""
 from argparse import ArgumentParser
 import csv
+import hashlib
 import math
 import os
 from pathlib import Path
@@ -70,6 +71,49 @@ def source_for_run(tag, arm, identity, archived):
     return sha(old)
 
 
+def verify_replay(tag, arm, record):
+    """Link a published Ouro fallback replay to the original training receipt."""
+    from .calibration_replay import column_hash
+    from experiments.ouro_peft_scaling.stable import svd_rows
+    import torch
+
+    home = directory(tag,arm)
+    stage = record["stage"]
+    path = HERE/"diagnostics"/tag/f"{arm}-{stage:02d}-replay.json"
+    report = read(path)
+    records = home/"records"
+    c = record["calibration"]
+    check(report["exact"] and report["code"] == sha(HERE/"calibration_replay.py") and
+          all(report[k] == record[k] for k in ("tag","arm","stage","step","branches")) and
+          all(report[k] == c[k] for k in ("task","rows","tokens")) and
+          report["record"] == sha(records/f"{record['step']:06}.json"), "Detached fallback replay")
+    tip = report["snapshot"]
+    anchor = records/f"{tip['step']:06}.json"
+    check(sha(anchor) == tip["record"] and read(anchor)["restart"] == tip["sha256"] and
+          tip["signature"] == record["signature"], "Replay recovery source")
+    live = read(home/"latest.json")
+    check(tip["step"] <= live["step"] <= read(home/"manifest.json")["total"], "Check frozen history")
+    state = home/"resume"/f"{live['step']:06}.pt"
+    check(sha(state) == live["sha256"], "Final recovery image")
+    history = torch.load(state,weights_only=True,map_location="cpu")["history"]
+    check(len(history) == report["matrices"] == 48 and
+          column_hash([h[stage-1] for h in history]) == report["columns_sha256"],
+          "Replayed Fisher columns not preserved")
+    base = root()/"diagnostics"/tag/"calibration"/arm/f"{stage:02d}"
+    replay = next((f for f in sorted(base.glob("*/replay.json")) if sha(f) == sha(path)), None)
+    check(replay is not None, "Missing local replay capture")
+    for original, entry in zip(c["retries"],report["replayed_fallbacks"],strict=True):
+        check(all(entry[k] == v for k,v in original.items()), "Fallback metadata")
+        raw = replay.parent/entry["file"]
+        check(sha(raw) == entry["sha256"], "Fallback capture")
+        data = torch.load(raw,weights_only=True,map_location="cpu")
+        for key, field in (("matrix","input_sha256"),("kept","output_sha256")):
+            check(hashlib.sha256(data[key].numpy().tobytes()).hexdigest() == entry[field], "Fallback bytes")
+        value, _ = svd_rows(data["matrix"],entry["rank"])
+        check(torch.equal(data["kept"],value), "Non-identical repeated CPU SVD")
+    return sha(path)
+
+
 def accounting(tag, arm, budgets, costs, identity, *, final, archived):
     home = directory(tag,arm)
     verified = chain(tag,arm, recovery=final or arm != "mixed", tensors=True)
@@ -99,11 +143,13 @@ def accounting(tag, arm, budgets, costs, identity, *, final, archived):
             labels += c["tokens"]
             pairs += 6*c["micro"]
             cal_seconds += c["seconds"]
+            replay = (verify_replay(tag,arm,record) if archived and tag=="ouro-trace" and c["retries"]
+                      else None)
             calibrations.append(dict(arm=arm, stage=record["stage"], task=c["task"], update=record["step"],
                                      rows=c["rows"], target_tokens_once=c["tokens"], forward_backward_pairs=6*c["micro"],
                                      rank=c["rank"], retained_trace=c["captured_trace_sum"],
                                      total_trace=c["trace_sum"], svd_retries=len(c["retries"]),
-                                     seconds=c["seconds"], record_sha256=keys[-1]))
+                                     seconds=c["seconds"], record_sha256=keys[-1], replay_sha256=replay))
         n = record["examples"]
         if n not in budgets:
             continue
