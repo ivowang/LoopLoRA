@@ -6,6 +6,7 @@ import fcntl
 from hashlib import sha256
 from importlib import import_module
 import json
+from math import isclose
 import os
 from pathlib import Path
 from urllib.parse import urlparse
@@ -73,6 +74,21 @@ def train_points(key):
     return records[:-1], records[-1]
 
 
+def terminal_metrics(retest, summary):
+    if retest["bench"] != summary["bench"] or set(retest["arms"]) != set(summary["arms"]):
+        raise ValueError("Wrong benchmark or method in terminal replay.")
+    values = {}
+    for arm, data in retest["arms"].items():
+        averages = data["averages"]
+        if not isclose(100 * averages["official"], summary["arms"][arm]["scores"]["A"], abs_tol=1e-10):
+            raise ValueError("Replay must refer to the original score.")
+        for label in ("official", "a", "b"):
+            values[f"terminal_score_{label}/{arm}"] = 100 * averages[label]
+        for pair in ("official_a", "official_b", "a_b"):
+            values[f"terminal_text_{pair}/{arm}"] = data["totals"][pair]["text"]
+    return values
+
+
 def drift_points(bench):
     summary = load(BUNDLE / "report/summary.json")["groups"][bench]
     logs = load(BUNDLE / "logs" / f"drift-{bench}.json")
@@ -84,7 +100,9 @@ def drift_points(bench):
         directions = [x for x in csv.DictReader(f) if x["bench"] == bench]
     if len(directions) != (n - 1) * 12:
         raise ValueError("Incomplete first-task cross-evaluation.")
-    return DRIFT.points(summary, directions)
+    points = DRIFT.points(summary, directions)
+    points[-1].values.update(terminal_metrics(load(BUNDLE / "report/retest" / f"{bench}.json"), summary))
+    return points
 
 
 def send(bench, directory, records):

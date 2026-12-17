@@ -89,9 +89,22 @@ export LOOPLORA_INKLING_ABLATION_BUNDLE="$out/reproduction"
 
 每条对照新增 28 个 TRACE 或 45 个 CRG 旧任务与后续阶段的配对。配对差以 Fisher(2,3) 为参照，在任务内按相同题目同步重采样 2,000 次，计算 95% 百分位区间，另按完全相同的提示 token 聚类重采样。该区间以固定任务、训练种子和检查点为条件。首任务方向检查在 24 个投影上，分别用三种启用 Fisher 的首阶段摘要度量所有配置在后续阶段的累计位移。 [定义与旋转参照](../refinement-drift-seed11/README.md#位移大小与方向的补充检查)
 
+## 末阶段生成复测
+
+TRACE 的 Fisher(2) 首阶段与主方法具有相同的低秩因子及 CPU 重建投影，两次独立评测在 3 项任务上的分数有差异。为量化末阶段的解码变化，在首份新增完整矩阵计分前固定下列复测协议。正式分数一律采用各组首次完整评测的结果。
+
+1. 六份正式评测归档齐全后，每套任务流另开两个独立 vLLM 进程。复测 A 依次加载主方法、无 Fisher、Fisher(3)、Fisher(2) 的末阶段检查点，复测 B 以相反的配置顺序加载。两个进程内的**评测任务顺序和样本顺序不变**。不调整模型精度、生成预算、分组或解码方式。
+2. 每次切换都从原底座和该配置所有分支恢复权重。将分支的低秩因子拼接后，独立计算共享增量，逐个对比推理引擎内的 24 个 Q/V 投影。每组生成前后的权重摘要、同组两个进程的摘要须一致。每份得分文件绑定对应配置和检查点，并记录预测文件的哈希。
+3. 每个配置每次生成 TRACE 7,794 条或 CRG 4,000 条。合计 94,352 条额外生成，均独立重算分数。报告主评与两次复测、两次复测之间的文本、终止原因和逐题分数变化。复测只描述固定权重下的解码变化。进程、设备和加载顺序可能同时变化，两次复测沿用同一训练种子。
+
+~~~bash
+"$inkling_python" -m "$study.retest" run --gpus 0 1 2 3
+"$inkling_python" -m "$study.retest" audit
+~~~
+
 ## SwanLab
 
-训练与生成由实时追踪进程记录。漂移和方向测量在检查点、输入和逐题数组通过校验后上传汇总统计。执行 `"$swanlab_python" -m "$study.tracking" send-drift` 后用 `"$swanlab_python" -m "$study.tracking" verify` 回读训练、评测和漂移的标量值及其步数。这里的 `swanlab_python` 是上述 SwanLab 环境的 Python 路径。训练曲线以日志行号为横轴，`train/optimizer_update` 给出累计更新步，评测曲线按训练阶段对齐。进度计数器核对最后一次取值。
+训练与生成由实时追踪进程记录。完成漂移、方向和末阶段复测核验后，执行 `"$swanlab_python" -m "$study.tracking" send-drift` 上传汇总统计。用 `"$swanlab_python" -m "$study.tracking" verify` 回读训练、评测和漂移的标量值及其步数。这里的 `swanlab_python` 是上述 SwanLab 环境的 Python 路径。训练曲线以日志行号为横轴，`train/optimizer_update` 给出累计更新步，评测曲线按训练阶段对齐。末阶段额外记录正式分数、复测分数和文本差异计数。进度计数器核对最后一次取值。
 
 | 训练配置 | TRACE | CRG |
 | --- | --- | --- |

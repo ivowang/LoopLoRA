@@ -385,3 +385,74 @@ def test_local_logs_preserve_metric_steps_and_exclude_payloads(tmp_path):
     with pytest.raises(ValueError):
         m.archive_points(out, [m.online.Point("train", 10, {"train/prompt": "example text"})])
     assert [json.loads(line) for line in out.read_text().splitlines()] == expected
+
+
+def test_retest_collapses_all_task_factors_without_using_sketches():
+    import torch
+    m = import_module(STUDY + ".retest")
+    rng = torch.Generator().manual_seed(11)
+    branches = [{"a": torch.randn(8, 5, generator=rng), "b": torch.randn(7, 8, generator=rng)} for _ in range(8)]
+    flat = m.collapse({"all": {"branches": branches, "history": ["unused"]}}, 8)
+    pair, = flat["all"]["branches"]
+    assert pair["a"].shape == (64, 5) and pair["b"].shape == (7, 64)
+    torch.testing.assert_close(pair["b"] @ pair["a"], sum(b["b"] @ b["a"] for b in branches))
+    with pytest.raises(ValueError):
+        m.collapse({"all": {"branches": branches}}, 10)
+
+
+def test_retest_jobs_use_reverse_method_order_but_the_same_test_order():
+    m = import_module(STUDY + ".retest")
+    assert m.PASSES == {"a": ("ours-rank8", "without-fisher", "final-fisher", "fisher2"),
+                        "b": ("fisher2", "final-fisher", "without-fisher", "ours-rank8")}
+    jobs = [m.job(bench, p) for bench in ("trace", "crg") for p in m.PASSES]
+    assert len({j.lease for j in jobs}) == 4 and len({j.outputs for j in jobs}) == 4
+    assert all(j.cards == 1 and len(j.inputs) == 3 for j in jobs)
+
+
+def test_retest_seals_engine_weights_and_checkpoint_ids():
+    m = import_module(STUDY + ".retest")
+    checks = {key: {"before": str(i) * 64, "after": str(i) * 64, "checkpoint": str(i + 4) * 64}
+              for i, key in enumerate(m.PASSES["a"])}
+    inputs = {key: value["checkpoint"] for key, value in checks.items()}
+    second = {key: v.copy() for key, v in checks.items()}
+    m.check_deployment(inputs, {"a": checks, "b": second})
+    second["fisher2"]["before"] = "e" * 64
+    with pytest.raises(ValueError):
+        m.check_deployment(inputs, {"a": checks, "b": second})
+    second["fisher2"]["after"] = "e" * 64
+    with pytest.raises(ValueError):
+        m.check_deployment(inputs, {"a": checks, "b": second})
+    with pytest.raises(ValueError):
+        m.check_deployment(inputs, {"a": checks})
+
+
+def test_retest_swanlab_reports_each_fixed_checkpoint_separately():
+    track = import_module(STUDY + ".tracking")
+    arms = ("ours-rank8", "without-fisher", "final-fisher", "fisher2")
+    evidence = {"bench": "trace", "arms": {
+        arm: {"averages": {"official": .655, "a": .653, "b": .658},
+              "totals": {name: {"text": 10} for name in ["official_a", "official_b", "a_b"]}} for arm in arms}}
+    summary = {"bench": "trace", "arms": {arm: {"scores": {"A": 65.5}} for arm in arms}}
+    points = track.terminal_metrics(evidence, summary)
+    assert len(points) == 24
+    assert points["terminal_score_b/ours-rank8"] == pytest.approx(65.8)
+    assert points["terminal_text_a_b/fisher2"] == 10
+    evidence["arms"]["ours-rank8"]["averages"]["official"] = .66
+    with pytest.raises(ValueError):
+        track.terminal_metrics(evidence, summary)
+
+
+def test_retest_binds_arm_to_score_journal_and_compares_per_item_scores(tmp_path):
+    m = import_module(STUDY + ".retest")
+    path = tmp_path / "fisher2.json"
+    path.write_text('{"3":{"task":"v1"}}')
+    state = {"journal": m.run.dataset_hash(path)}
+    assert m.journal_scores(tmp_path, "fisher2", state) == {"task": "v1"}
+    path.write_text('{"3":{"task":"v2"}}')
+    with pytest.raises(ValueError):
+        m.journal_scores(tmp_path, "fisher2", state)
+    examples = [{"id": str(i), "target": "A"} for i in range(4)]
+    def rows(answers):
+        return [dict(id=str(i), prediction=x, finish_reason="stop") for i, x in enumerate(answers)]
+    delta = m.differences("FOMC", examples, rows("AABB"), rows("ABAC"))
+    assert delta == dict(count=4, text=3, finish=0, score_up=1, score_down=1, score_same=2)
