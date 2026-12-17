@@ -73,7 +73,7 @@ CUDA_VISIBLE_DEVICES=4 python -m "$study.precision_layers"
 
 ## Inkling 单卡检查与复现
 
-**实现与预检阶段。** 命令中的目录均由环境变量指定。Inkling 在独立 Python 环境中运行。先将通过 SHA-256 校验的原始快照放在 `INKLING_SNAPSHOT`，在空的 `REP_CACHE` 构建一次冻结权重索引。使用本仓库的[单卡存储核验](../trace-native-ce-seed11/inkling-storage.md)。每次启动重新核对 693 个文本张量。保留官方 BF16 和 FP32 张量、原生输出软截断、循环之间的消息传递和跨设备残差复制语义。视觉部分不参与。
+**两组单卡预检均已通过。** 命令中的目录均由环境变量指定。Inkling 在独立 Python 环境中运行。先将通过 SHA-256 校验的原始快照放在 `INKLING_SNAPSHOT`，在空的 `REP_CACHE` 构建一次冻结权重索引。使用本仓库的[单卡存储核验](../trace-native-ce-seed11/inkling-storage.md)。每次启动重新核对 693 个文本张量。保留官方 BF16 和 FP32 张量、原生输出软截断、循环之间的消息传递和跨设备残差复制语义。视觉部分不参与。
 
 ```bash
 study=experiments.peft_replication
@@ -81,6 +81,8 @@ CUDA_VISIBLE_DEVICES='' python -m experiments.trace-native-ce-seed11.inkling_sto
   --snapshot "$INKLING_SNAPSHOT" --cache "$REP_CACHE"
 python -m "$study.inkling_inputs" --cpu
 CUDA_VISIBLE_DEVICES=4 python -m "$study.inkling_precision"
+CUDA_VISIBLE_DEVICES=4 python -m "$study.inkling_precision" --no-reduced-precision
+CUDA_VISIBLE_DEVICES=4 python -m "$study.inkling_softcap_check"
 CUDA_VISIBLE_DEVICES=4 python -m "$study.inkling_inputs"
 for tag in inkling-crg inkling-trace
 do
@@ -90,16 +92,46 @@ do
 done
 ```
 
-### 对计算路径做哪些核验
+单卡加载器直接构造文本子模型。其默认生成配置会把 `<|content_model_end_sampling|>`（200006）作为结束符。预检和正式评测在本实验的局部上下文里加载发布快照的 `generation_config.json`，使用与分词器和监督标签一致的 `<|endoftext|>`（199999）作为 EOS，补齐 ID 为 199998，关闭采样。未改动上游加载器。
 
-1. [专家投影](inkling_gemm.py)保留原生路由、top-8、加权和输出顺序。前 20 层在乘法时直接查询已验证的 BF16 表，末 4 层读取原生 BF16 专家。分组乘法用 FP32 累加，反向直接乘冻结权重。以单位向量检查权重的两个方向。矩阵乘法的累加顺序可能和原生 `grouped_mm` 不同，另在实际训练批次上比较交叉熵、梯度和更新量。
-2. [专家门控](inkling_gate.py)对全部 65,536 种 BF16 位型预先计算官方 FP32 非线性函数及其导数。不对输入做额外量化。检查四组不同尺度的前向输出与输入梯度。保留[原相对位置偏置和嵌入处理](../trace-native-ce-seed11/inkling_relative_bias.py)。
-3. [Fisher 探针](inkling_probes.py)每次只取一条标定样本。同一读出上的三个独立探针可以在同一样本的副本上并行，每个探针有自己的扰动张量和抽样流。副本总长度不超过 2,080，长输入逐次计算。每次传给原始摘要的仍是同一行的六个独立梯度，按第 2、2、2、3、3、3 轮的顺序压缩。逐探针校验随机状态与监督位置数。CPU 回归测试比对逐探针梯度和最终低秩矩阵，GPU 检查记录和逐次反传的数值差异。
-4. [原生贪心生成](inkling_decode.py)对主评和重放固定同一排序、补齐和分块策略。用 Transformers 原生 `prefill_chunk_size` 控制长提示的显存。主评通过适配器合并，重放从裸投影按分支拼接因子、独立物化权重。逐批保存题号映射和截到首个 EOS 的 token ID，[CPU 审计](inkling_evidence.py)重建输入和文本、核验结束原因、评分及全量重放。
+### 训练与推理压力检查
+
+下表为一张 RTX 5090 上 PyTorch 实际分配显存的峰值，单位 MiB，四舍五入到整数。混合与串行共享初始化，分别验证恢复后下一步的梯度、指标和更新权重，以及两种合并路径的矩阵和生成结果。串行另核验两阶段的分支冻结、非零历史惩罚和标定。
+
+| 环境与依赖 | 混合预检 | 串行预检 | 生成压力检查 | 全开发集分批数 |
+| --- | ---: | ---: | ---: | ---: |
+| [B · CRG](preflight/inkling-crg/dependencies.json) | [29,512](preflight/inkling-crg/mixed.json) | [29,368](preflight/inkling-crg/cl.json) | [29,801](preflight/inkling-crg/prefill.json) | 28 |
+| [C · TRACE](preflight/inkling-trace/dependencies.json) | [30,008](preflight/inkling-trace/mixed.json) | [30,663](preflight/inkling-trace/cl.json) | [28,967](preflight/inkling-trace/prefill.json) | 41 |
+
+TRACE 串行第 21,428 批包含 4,647 个监督 token。首次两阶段预检在其中 1,682 个监督 token 的微批上反传时显存不足。保留五个微批，依次监督 850、940、511、1,682 和 664 个 token。超过 1,024 个监督 token 时，用 `save_on_cpu` 将软截断反传需要的 FP32 张量暂存到主机。前向、反传和交叉熵仍在 GPU 完成。其余三个预检的所有微批均未触发该分支。
+
+用[独立脚本](inkling_softcap_check.py)对形状为 1,682 × 200,058 的固定随机 BF16 输入比较两种存储方式。[软截断输出、交叉熵与输入梯度的 SHA-256](diagnostics/inkling/softcap.json)分别相同，峰值少 1,345,990,656 字节。原先失败的完整批次在两阶段预检中重新执行通过。
+
+每个基准从真实开发集挑出覆盖最大批行数、缓存长度、注意力规模等边界的五个批次，以初始适配器完整生成。每批最多 128 行，计入生成上限后最多 28,672 个缓存位置。预填充按 4,096 个位置分块。压力检查不计分。主评与重放使用同一套分块和门控，因此两次生成相同仅核验合并与重放一致性，不能推断与其他分块或未经调整的生成实现逐 token 一致。
+
+### 采用的计算路径
+
+1. 保留官方路由、top-8、分组矩阵乘法和专家输出顺序。前 20 层在调用 `grouped_mm` 前按原仓库逻辑还原 BF16 权重，末 4 层读取原生 BF16 专家。关闭 Transformers 在解码时自动切换到 `batched_mm` 的启发式优化，避免按 token 复制专家权重。保留[原相对位置偏置和嵌入处理](../trace-native-ce-seed11/inkling_relative_bias.py)。
+2. [专家门控](inkling_gate.py)对全部 65,536 种 BF16 输入位型预先计算官方 FP32 非线性函数及其导数。未增加量化步骤。四组不同尺度的门控测试，前向输出和输入梯度均与原生实现逐位一致。
+3. 采用[仓库原始共享 Fisher](../../looplora/shared_fisher.py)逐条标定。同一行按第 2、2、2、3、3、3 轮分别前向、抽样和反传，在该行六次观测齐备后更新秩 24 摘要。不会把相同输入的不同探针拼成一个批次。
+4. [原生贪心生成](inkling_decode.py)对主评和重放固定同一排序、补齐和分块策略。用 Transformers 原生 `prefill_chunk_size` 控制长提示的显存。主评通过适配器合并，重放从裸投影按分支拼接因子、独立物化权重。逐批保存题号映射和截到首个 EOS 的 token ID，[CPU 审计](inkling_evidence.py)重建输入和文本、核验结束原因、评分及重放。
+
+### 排除的两项加速方案
+
+[直接读取压缩码的专家乘法](inkling_gemm.py)与[在同一行的副本上并行做三个探针](inkling_probes.py)只用于数值诊断。四个训练批次均从首阶段同一初始化进行一次更新。批次名称仅标记日程来源。两个对照都采用仓库的相对位置偏置优化。以下是专家乘法原型相对原生 `grouped_mm` 的梯度余弦。
+
+| 批次 | [默认精度](diagnostics/inkling/default.json) | [关闭 BF16 降精度累加](diagnostics/inkling/strict.json) |
+| --- | ---: | ---: |
+| CRG 混合 1 | 0.8375 | 0.9217 |
+| CRG 串行 24,309 | 0.9112 | 0.9577 |
+| TRACE 混合 1 | 0.5488 | 0.2432 |
+| TRACE 串行 21,428 | 0.7890 | 0.7065 |
+
+在第 12、23 层用单位向量核对乘法和反向的权重列，包含空专家和跨块行数，抽检的值完全一致。整模训练中仍观察到上述梯度差异。对单条 CRG 样本的六个探针，随机状态和抽样 token 一致，并行与逐次计算的梯度余弦最低约 0.486。正式运行舍弃这两项加速。另一条关闭 split-K 的试验因当前 cuBLAS 后端不支持而退出，没有用于正式运行。预检未参考开发集分数选取配置。
 
 ### 正式训练和评测
 
-Inkling 使用专用入口。以下以 B 组首档为例。混合轨迹的 `--stop` 仅保存恢复点。省略时按连续日程运行到 512k。临时停止后用同一命令去掉 `--stop` 恢复。续训前用 [evidence.chain](evidence.py) 的 `recovery=True, tensors=True` 核对提交链、优化器状态和评测权重。C 组首档对应 64 步。
+Inkling 使用专用入口。以下以 B 组首档为例。混合轨迹的 `--stop` 在指定步保存恢复点并退出。如果这一步恰好是评测档位，还会同时导出适配器。省略时按连续日程运行到 512k。临时停止后用同一命令去掉 `--stop` 恢复。续训前用 [evidence.chain](evidence.py) 的 `recovery=True, tensors=True` 核对提交链、优化器状态和评测权重。C 组首档对应 64 步。
 
 ```bash
 CUDA_VISIBLE_DEVICES=4 python -m "$study.inkling" inkling-crg mixed --stop 60
@@ -111,3 +143,6 @@ python -m "$study.report" inkling-crg
 ### 成绩和证据
 
 [汇总脚本](report.py)仅纳入同一档两臂都通过[逐题复核](audit.py)的结果。未完成时只列已测点，十档全齐后加 `--final` 做完整性检查。原始回答与训练记录在 `REP_ROOT`。发布表格中的摘要分别指向评测适配器、主评输出、独立重放和逐题文本。分差在未舍入分数上计算。表格中的空白表示该指标不适用或在已测点尚未达到。
+
+
+生成两档以上的结果时，先运行 `python -m "$study.report" "$tag"`，再用安装了 Matplotlib 的环境运行 `python -m "$study.figure" "$tag"`。在同一目录生成两幅独立图和合并图，导出 PNG、PDF、SVG。横轴保留全部十档，缺测处留空。

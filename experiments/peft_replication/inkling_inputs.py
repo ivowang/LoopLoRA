@@ -21,13 +21,14 @@ def shapes(tag, tokenizer):
         batches = list(groups(prompts,cap))
         check(sorted(j for block, _, _ in batches for j in block) == list(range(len(dev))), "Groups")
         report[task] = dict(rows=len(dev), batches=len(batches), prefill_forwards=0,
-                            unrolls_upper=cap*len(batches))
+                            unrolls_upper=(cap-1)*len(batches))
         for j, (block, width, chunk) in enumerate(batches):
             local = min(width, chunk or width)
             n = len(block)
             cost = dict(batch=n, cached=n*(width+cap), part=local*n, attention=n*local*width,
                         square=n*local*local, width=width, prefix=n*width)
             report[task]["prefill_forwards"] += (width+local-1)//local
+            report[task]["unrolls_upper"] += (width+local-1)//local
             candidates.append((cost, task, j, prompts, block, width, chunk, cap))
     chosen = {}
     for metric in candidates[0][0]:

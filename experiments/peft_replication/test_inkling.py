@@ -101,3 +101,17 @@ def test_generation_resume(tmp_path, monkeypatch):
     (tmp_path/'blocks/FOMC/0000.json.gz').write_bytes(b'bad')
     with pytest.raises(ValueError, match="Partial evaluation batch changed"):
         decode.batch_rows(*args)
+
+
+@pytest.mark.parametrize("n", [1024, 1025])
+def test_long_answer_softcap(n):
+    from .inkling import bounded_softcap
+    from .inkling_softcap_check import compute
+    torch.manual_seed(101)
+    x = torch.randn(n, 111, dtype=torch.bfloat16).requires_grad_()
+    y = torch.randint(x.size(1), (n,))
+    def head(logits):
+        return torch.tanh(logits.float()/30.)*30.
+    a, b = compute(head, x, y), compute(bounded_softcap(head), x, y)
+    for u, v in zip(a, b, strict=True):
+        assert torch.equal(u, v)
