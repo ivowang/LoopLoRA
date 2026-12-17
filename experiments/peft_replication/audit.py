@@ -76,6 +76,22 @@ def verify(tag, n, arm, rec, task, rows, *, kind):
     return predictions, texts, info
 
 
+def whitespace_effect(task, texts, rows):
+    """Score the predeclared TRACE whitespace sensitivity on the same responses."""
+    check(task.casefold() in TRACE_EXACT_MATCH_TASKS or task == "ScienceQA", "No whitespace check")
+    adjusted = [x.lstrip() if task == "ScienceQA" else x.strip() for x in texts]
+
+    def hits(predictions):
+        return [int(score_task(task, [x], [r])) for x, r in zip(predictions, rows, strict=True)]
+
+    raw, after = hits(texts), hits(adjusted)
+    counts = Counter(zip(raw, after, strict=True))
+    pct = 100*score_task(task, adjusted, rows)
+    check(100*fmean(after) == pct, "Adjusted accuracy mismatch")
+    return raw, dict(trimmed_score_pct=pct, trimmed_correct=sum(after),
+                     gained_after_trim=counts[0,1], lost_after_trim=counts[1,0])
+
+
 def score(tag, n, arm, rec, task, rows):
     preds, xs, meta = verify(tag, n, arm, rec, task, rows, kind="primary")
     repeat, ys, replay = verify(tag, n, arm, rec, task, rows, kind="replay")
@@ -94,10 +110,13 @@ def score(tag, n, arm, rec, task, rows):
         ix = unique_prompts(rows)
         check(len(ix) == len(rows)-(2 if task == "NumGLUE-ds" else 0), "TRACE duplicates changed")
         extra["unique_score_pct"] = 100*score_task(task, [xs[i] for i in ix], [rows[i] for i in ix])
+        extra.update(leading_whitespace=sum(t[:1].isspace() for t in xs),
+                     first_space=sum(t.startswith(" ") for t in xs), first_lf=sum(t.startswith("\n") for t in xs),
+                     trailing_whitespace=sum(t[-1:].isspace() for t in xs),
+                     trimmed_correct=None, gained_after_trim=None, lost_after_trim=None)
         if task.casefold() in TRACE_EXACT_MATCH_TASKS or task == "ScienceQA":
-            trimmed = [t.lstrip() if task == "ScienceQA" else t.strip() for t in xs]
-            extra["trimmed_score_pct"] = 100*score_task(task, trimmed, rows)
-            correct = [int(score_task(task, [x], [r])) for x, r in zip(xs, rows, strict=True)]
+            correct, sensitivity = whitespace_effect(task, xs, rows)
+            extra.update(sensitivity)
     if correct:
         extra["correct"] = sum(correct)
         check(fmean(correct) == strict, "Hit count mismatch")

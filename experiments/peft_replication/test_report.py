@@ -115,3 +115,18 @@ def test_archived_first_token_diagnostic_matches_scored_endpoints():
         assert d["tasks"][r["task"]]["folded_first_eos"] == int(r["first_eos"])
         for k, v in d["total"].items():
             assert v == sum(t[k] for t in d["tasks"].values())
+
+
+def test_whitespace_effect_compares_per_id_only_on_preset_trace_metrics():
+    import pytest
+    from .audit import whitespace_effect
+    labels = [dict(target="A"), dict(target="B"), dict(target="C"), dict(target="D")]
+    texts = [" A ", "\nB has a reason", "C", "\t "]
+    exact, accuracy = whitespace_effect("FOMC", texts, labels)
+    letter, science = whitespace_effect("ScienceQA", texts, labels)
+    assert exact == letter == [0, 0, 1, 0]
+    assert accuracy["trimmed_correct"] == 2 and accuracy["gained_after_trim"] == 1
+    assert science["trimmed_correct"] == 3 and science["gained_after_trim"] == 2
+    assert science["lost_after_trim"] == accuracy["lost_after_trim"] == 0
+    with pytest.raises(ValueError, match="No whitespace check"):
+        whitespace_effect("Py150", texts, labels)

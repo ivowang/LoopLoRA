@@ -6,6 +6,13 @@
 
 [按基准、任务和训练量查看两个模型的对照](../../../experiments/peft_replication/report/comparison.html)　下载后在浏览器打开。该页可切换宏平均与单项分数，导出当前基准的全精度 CSV。只比较同一基准内的指标。
 
+| 数据集 | Ouro-1.4B Base | Inkling 2 Mini Base | 两模型同档比较 |
+| --- | --- | --- | --- |
+| CRG | [宏平均及十项曲线](../../../experiments/ouro_peft_scaling/report/summary.md) | [宏平均及十项得分](../../../experiments/peft_replication/report/inkling-crg/README.md) | [两模型 × CRG](../../../experiments/peft_replication/report/comparison-crg/README.md) |
+| TRACE | [OP 及八项曲线](../../../experiments/peft_replication/report/ouro-trace/README.md) | [OP 及八项得分](../../../experiments/peft_replication/report/inkling-trace/README.md) | [两模型 × TRACE](../../../experiments/peft_replication/report/comparison-trace/README.md) |
+
+### A　Ouro × TRACE 的复核结果
+
 [Ouro × TRACE 宏平均和逐任务表](../../../experiments/peft_replication/report/ouro-trace/README.md)只收录两个方法均已完成原生贪心生成、重新合并再生成、逐题比对和评分复算的档位。[双图](../../../experiments/peft_replication/report/ouro-trace/curves.png)和[平均成绩 CSV](../../../experiments/peft_replication/report/ouro-trace/averages.csv)随完整配对更新。未评测档位保持空白。文中十档预算表记录计划值，实测分数按完整配对单独归档。
 
 **Ouro × TRACE 的前五档。** 从 1k 至 16k，串行减混合的 OP 差依次为 −7.72、−7.45、−2.02、−1.11、+0.34 个百分点。8k 和 16k 两档中串行均有五项得分更高。8k 时在 NumGLUE-cm 的 41 道题上，混合和串行分别答对 21 和 13 题。16k 时分别为 20 和 16 题。两臂净差从 −8 题变为 −4 题，给 OP 分差的 1.45 点变化贡献了 1.22 点。去掉这一项，另外七项的平均分差为 +1.52 和 +1.78 点。完整 OP 始终保留八项，档位间不插值。[逐任务贡献与剔除复算](../../../experiments/peft_replication/report/ouro-trace/comparison.csv)
@@ -16,7 +23,9 @@
 
 **256k。** 混合 OP 为 55.48，串行为 52.50，差 −2.98 个百分点。两种方案各有四项得分较高。串行领先的四项是 FOMC、Py150、NumGLUE-ds 和 20Minuten。混合在 NumGLUE-cm 上答对 22/41，串行答对 15/41，这一项贡献了 −2.13 个百分点。剔除该项后七项平均差为 −0.97 个百分点。逐一移除任意一项，剩余七项的均值均为混合更高。
 
-**Inkling × CRG 的 1k。** 混合答对 522/2,560（20.39%），串行答对 46/2,560（1.80%）。每组从相同的 1,000 个样本取得 17,384 个监督 token，更新 60 次。每步按整批监督 token 数归一化，串行每项各占 6 步，混合各项在逐步平均交叉熵中的系数从 1.21% 到 23.43% 不等。[逐任务配比](by-task.csv)
+### B　Inkling × CRG 的复核结果
+
+**1k。** 混合答对 522/2,560（20.39%），串行答对 46/2,560（1.80%）。每组从相同的 1,000 个样本取得 17,384 个监督 token，更新 60 次。每步按整批监督 token 数归一化，串行每项各占 6 步，混合各项在逐步平均交叉熵中的系数从 1.21% 到 23.43% 不等。[逐任务配比](by-task.csv)
 
 | 1k 原始生成 | 首个 token 即 EOS | 仅含空白 | 未遇 EOS 达到上限 | 格式有效 | 答对 |
 | --- | ---: | ---: | ---: | ---: | ---: |
@@ -27,9 +36,24 @@
 
 **核查首步直接结束。** 沿用正式的 2,560 个提示，仅生成第一个 token。串行组低秩分支单独计算时有 1,105 题直接结束，合并权重但取消提示分块并减小批量时有 1,127 题。混合两次均为 0。未微调底座在正式分批下为 116 题。这两项检查均重现串行大量立即结束的现象，具体题目对数值路径有一定敏感性。[原始计数及一致性检查](../../../experiments/peft_replication/diagnostics/inkling-crg/first_token_1000.json)
 
-**Inkling × CRG 的 2k。** 混合答对 586 题（22.89%），串行答对 332 题（12.97%），相差 −9.92 个百分点。相比独立的 1k 串行实验，2k 串行端点的空字符串和纯空白合计由 1,456 条降到 129 条，格式有效从 285 增至 2,030 条。串行在 String Manipulation 上多答对 2 题，在 Rotate Matrix 上少答对 106 题，在 Binary Matrix 上少答对 70 题。[任务曲线](../../../experiments/peft_replication/report/inkling-crg/curves.png) · [平均成绩 CSV](../../../experiments/peft_replication/report/inkling-crg/averages.csv)
+**2k。** 混合答对 586 题（22.89%），串行答对 332 题（12.97%），相差 −9.92 个百分点。相比独立的 1k 串行实验，2k 串行端点的空字符串和纯空白合计由 1,456 条降到 129 条，格式有效从 285 增至 2,030 条。串行在 String Manipulation 上多答对 2 题，在 Rotate Matrix 上少答对 106 题，在 Binary Matrix 上少答对 70 题。[任务曲线](../../../experiments/peft_replication/report/inkling-crg/curves.png) · [平均成绩 CSV](../../../experiments/peft_replication/report/inkling-crg/averages.csv)
 
-**Inkling × CRG 的 4k。** 混合答对 826 题（32.27%），串行答对 579 题（22.62%）。串行立即结束仅 2 题，2,445 题格式有效，宏平均仍低 9.65 个百分点。Binary Matrix 和 Rotate Matrix 共 512 题，两组分别有 511 和 510 题格式有效，答对数分别为 380 与 204。这两项贡献了总净差 247 题中的 176 题。[逐项计数](../../../experiments/peft_replication/report/inkling-crg/scores.csv)
+**4k。** 混合答对 826 题（32.27%），串行答对 579 题（22.62%）。串行立即结束仅 2 题，2,445 题格式有效，宏平均仍低 9.65 个百分点。Binary Matrix 和 Rotate Matrix 共 512 题，两组分别有 511 和 510 题格式有效，答对数分别为 380 与 204。这两项贡献了总净差 247 题中的 176 题。[逐项计数](../../../experiments/peft_replication/report/inkling-crg/scores.csv)
+
+### C　Inkling × TRACE 的复核结果
+
+**1k。** 混合 OP 为 52.81，串行为 15.04，八项原始分数均为混合更高。两组使用相同的 1,000 个样本、57,655 个监督 token，各更新 64 步。每组生成全部 1,683 道开发题，再独立合并重放，3,366 对回答逐 token 一致。[生成批次与词表暂存核验](../../../experiments/peft_replication/report/inkling-trace/placement.csv)
+
+**串行有四项原始分数为零。** 直接检查生成 token，FOMC 全部以带前导空格的选项开头，ScienceQA 和两项 NumGLUE 全部以换行开头。四项的训练和开发目标均无前导空白。按[预先约定的敏感性检查](https://github.com/ivowang/LoopLoRA/tree/f0899a3/docs/studies/peft-scaling-replication)仅调整空白处理，混合 OP 不变，串行为 34.00，分差从 −37.77 缩到 −18.81 个百分点。正式结果仍用原始输出。
+
+| 任务 | 混合原始答对 | 串行原始答对 | 串行调整空白后答对 | 对 OP 分差变化的贡献 |
+| --- | ---: | ---: | ---: | ---: |
+| FOMC | 154 / 256 | 0 / 256 | 150 / 256 | +7.32 |
+| ScienceQA | 232 / 256 | 0 / 256 | 232 / 256 | +11.33 |
+| NumGLUE-cm | 28 / 41 | 0 / 41 | 1 / 41 | +0.30 |
+| NumGLUE-ds | 78 / 162 | 0 / 162 | 0 / 162 | 0.00 |
+
+ScienceQA 调整后两组共同答对 227 题，各有 5 题仅自己答对。两项 NumGLUE 的差异在同样的空白检查后仍然存在。串行最后学习的 20Minuten 有 122/200 条仅含空白。该项按原始 SARI 计分，不在空白复算的五项之内。[逐项空白计数](../../../experiments/peft_replication/report/inkling-trace/whitespace.csv) · [平均成绩 CSV](../../../experiments/peft_replication/report/inkling-trace/averages.csv)
 
 ## 研究问题
 

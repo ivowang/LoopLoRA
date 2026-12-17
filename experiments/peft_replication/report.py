@@ -36,6 +36,7 @@ def tables(tag, pairs):
     k = len(tasks)
     scores, summary, by_task, previous = [], [], [], {}
     last = None
+    whitespace = []
     for n, items in groupby(pairs, key=lambda pair: pair[0]["examples"]):
         group = list(items)
         check(tuple(a['task'] for a, b, _ in group) == tasks and
@@ -66,12 +67,31 @@ def tables(tag, pairs):
                 row[col+'_mixed_pct'] = fmean(x for x,y in values)
                 row[col+'_sequential_pct'] = fmean(y for x,y in values)
                 row[col+'_delta_pp'] = fmean(y-x for x,y in values)
+            affected = []
+            for a, b, _ in group:
+                if a["trimmed_score_pct"] is None:
+                    check(b["trimmed_score_pct"] is None, "Unpaired adjustment")
+                    continue
+                change = (b["trimmed_score_pct"]-a["trimmed_score_pct"]-b["score_pct"]+a["score_pct"])/k
+                x = dict(examples=n, task=a["task"], count=a["count"])
+                for name, entry in (("mixed", a), ("sequential", b)):
+                    for col in ("leading_whitespace","first_space","first_lf","trailing_whitespace","correct",
+                                "trimmed_correct","gained_after_trim","lost_after_trim"):
+                        x[f"{name}_{col}"] = entry[col]
+                affected.append(dict(**x, delta_change_pp=change))
+            check(len(affected) == 5 and
+                  abs(sum(x["delta_change_pp"] for x in affected) - (row["trimmed_delta_pp"] - gap)) < 1e-10,
+                  "TRACE whitespace contributions do not sum to the macro change")
+            whitespace.extend(affected)
         else:
             bi = tasks.index('binary_alternation')
             row['binary_alternation_delta_pp'] = gaps[bi]
             row['other_nine_delta_pp'] = fmean(gaps[:bi]+gaps[bi+1:])
         summary.append(row)
-    return dict(scores=scores, comparison=by_task, averages=summary, thresholds=list(thresholds(by_task)))
+    results = dict(scores=scores, comparison=by_task, averages=summary, thresholds=list(thresholds(by_task)))
+    if bench == "trace":
+        results["whitespace"] = whitespace
+    return results
 
 
 def summary(tag, data):
@@ -116,7 +136,8 @@ def summary(tag, data):
         lines += ["## 去重、格式与小样本检查", "",
                   "主结果使用全部 1,683 个 ID 和原始输出。去重列对两对重复提示各保留较早的一条。"
                   "格式列单独调整四项整串匹配和 ScienceQA 首字符匹配前的空白处理。"
-                  "两列均以八项等权计算，只用于观察评分敏感性。NumGLUE-cm 报告原始答对题数。", "",
+                  "两列均以八项等权计算，只用于观察评分敏感性。NumGLUE-cm 报告原始答对题数。"
+                  "[逐任务空白与分差变化](whitespace.csv)列出首字符、答对题数及各项对分差变化的贡献。", "",
                   "| 暴露量 | 主分差 | 去重后分差 | 调整空白后分差 | NumGLUE-cm 混合 | NumGLUE-cm 串行 |",
                   "| ---: | ---: | ---: | ---: | ---: | ---: |"]
         for r in rows:
