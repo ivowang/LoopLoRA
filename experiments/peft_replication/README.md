@@ -70,3 +70,44 @@ CUDA_VISIBLE_DEVICES=4 python -m experiments.peft_replication.decode
 ```bash
 CUDA_VISIBLE_DEVICES=4 python -m "$study.precision_layers"
 ```
+
+## Inkling 单卡检查与复现
+
+**实现与预检阶段。** 命令中的目录均由环境变量指定。Inkling 在独立 Python 环境中运行。先将通过 SHA-256 校验的原始快照放在 `INKLING_SNAPSHOT`，在空的 `REP_CACHE` 构建一次冻结权重索引。使用本仓库的[单卡存储核验](../trace-native-ce-seed11/inkling-storage.md)。每次启动重新核对 693 个文本张量。保留官方 BF16 和 FP32 张量、原生输出软截断、循环之间的消息传递和跨设备残差复制语义。视觉部分不参与。
+
+```bash
+study=experiments.peft_replication
+CUDA_VISIBLE_DEVICES='' python -m experiments.trace-native-ce-seed11.inkling_storage \
+  --snapshot "$INKLING_SNAPSHOT" --cache "$REP_CACHE"
+python -m "$study.inkling_inputs" --cpu
+CUDA_VISIBLE_DEVICES=4 python -m "$study.inkling_precision"
+CUDA_VISIBLE_DEVICES=4 python -m "$study.inkling_inputs"
+for tag in inkling-crg inkling-trace
+do
+  CUDA_VISIBLE_DEVICES=4 python -m "$study.inkling" "$tag" mixed --pilot
+  CUDA_VISIBLE_DEVICES=4 python -m "$study.inkling" "$tag" cl512 --pilot
+  python -m "$study.dependencies" "$tag"
+done
+```
+
+### 对计算路径做哪些核验
+
+1. [专家投影](inkling_gemm.py)保留原生路由、top-8、加权和输出顺序。前 20 层在乘法时直接查询已验证的 BF16 表，末 4 层读取原生 BF16 专家。分组乘法用 FP32 累加，反向直接乘冻结权重。以单位向量检查权重的两个方向。矩阵乘法的累加顺序可能和原生 `grouped_mm` 不同，另在实际训练批次上比较交叉熵、梯度和更新量。
+2. [专家门控](inkling_gate.py)对全部 65,536 种 BF16 位型预先计算官方 FP32 非线性函数及其导数。不对输入做额外量化。检查四组不同尺度的前向输出与输入梯度。保留[原相对位置偏置和嵌入处理](../trace-native-ce-seed11/inkling_relative_bias.py)。
+3. [Fisher 探针](inkling_probes.py)每次只取一条标定样本。同一读出上的三个独立探针可以在同一样本的副本上并行，每个探针有自己的扰动张量和抽样流。副本总长度不超过 2,080，长输入逐次计算。每次传给原始摘要的仍是同一行的六个独立梯度，按第 2、2、2、3、3、3 轮的顺序压缩。逐探针校验随机状态与监督位置数。CPU 回归测试比对逐探针梯度和最终低秩矩阵，GPU 检查记录和逐次反传的数值差异。
+4. [原生贪心生成](inkling_decode.py)对主评和重放固定同一排序、补齐和分块策略。用 Transformers 原生 `prefill_chunk_size` 控制长提示的显存。主评通过适配器合并，重放从裸投影按分支拼接因子、独立物化权重。逐批保存题号映射和截到首个 EOS 的 token ID，[CPU 审计](inkling_evidence.py)重建输入和文本、核验结束原因、评分及全量重放。
+
+### 正式训练和评测
+
+Inkling 使用专用入口。以下以 B 组首档为例。混合轨迹的 `--stop` 仅保存恢复点。省略时按连续日程运行到 512k。临时停止后用同一命令去掉 `--stop` 恢复。续训前用 [evidence.chain](evidence.py) 的 `recovery=True, tensors=True` 核对提交链、优化器状态和评测权重。C 组首档对应 64 步。
+
+```bash
+CUDA_VISIBLE_DEVICES=4 python -m "$study.inkling" inkling-crg mixed --stop 60
+CUDA_VISIBLE_DEVICES=4 python -m "$study.inkling" inkling-crg cl001
+CUDA_VISIBLE_DEVICES=4 python -m "$study.inkling_decode" inkling-crg --budget 1000
+python -m "$study.report" inkling-crg
+```
+
+### 成绩和证据
+
+[汇总脚本](report.py)仅纳入同一档两臂都通过[逐题复核](audit.py)的结果。未完成时只列已测点，十档全齐后加 `--final` 做完整性检查。原始回答与训练记录在 `REP_ROOT`。发布表格中的摘要分别指向评测适配器、主评输出、独立重放和逐题文本。分差在未舍入分数上计算。表格中的空白表示该指标不适用或在已测点尚未达到。

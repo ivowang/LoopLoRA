@@ -81,7 +81,7 @@ def summary(tag, data):
     metric = "十项 pass@1" if bench == "crg" else "八项 OP"
     title = "完整十档" if full else f"中间结果，已复核 {len(rows)}/10 档"
     lines = [f"# {name}", "", f"**{title}。** 训练和推理均为 d={depth}，seed 101。"
-             f"下表为开发集{metric}等权宏平均，按百分制展示。差值取串行减混合，单位为百分点。"
+             f"开发集得分按{metric}计算，任务等权，以百分制展示。差值取串行减混合，单位为百分点。"
              "统计仅包含主评测与独立重放逐条一致的完整配对。", "",
              "| 暴露量 | 更新步数 | 混合 LoRA | 串行 LoopLoRA | 差值 | 串行高 / 平 / 混合高 |",
              "| ---: | ---: | ---: | ---: | ---: | ---: |"]

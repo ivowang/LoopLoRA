@@ -2,6 +2,10 @@
 
 **执行中**　沿用 Ouro-1.4B Base × CRG 的十档实验，补齐另外三个组合。[已批准的设计](https://github.com/ivowang/LoopLoRA/tree/f0899a3/docs/studies/peft-scaling-replication)与三份样本清单保留。下文列出计划量与已有结果。[代码、工作记录和数值差异](../../../experiments/peft_replication/README.md)
 
+## 已复核的结果
+
+[Ouro × TRACE 宏平均和逐任务表](../../../experiments/peft_replication/report/ouro-trace/README.md)只收录两个方法均已完成原生贪心生成、重新合并再生成、逐题比对和评分复算的档位。其余数字为设计值或已标明来源的 Ouro × CRG 结果。目前的点不足以判断曲线形状。
+
 ## 研究问题
 
 训练 LoopLM 时，即使一开始就能拿到全部任务数据，串行学习还有什么价值？我们从两个角度考察样本效率。**给定相同的样本预算，两种方法各在哪些任务上表现更好？达到同一分数时，各需要多少样本？** 逐档、逐任务检查这些现象能否跨模型和基准复现。

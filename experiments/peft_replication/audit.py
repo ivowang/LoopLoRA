@@ -53,6 +53,9 @@ def verify(tag, n, arm, rec, task, rows, *, kind):
             length, reason = r["generated_tokens"], r["finish_reason"]
             check(reason in ("stop", "length") and 1 <= length <= cap and (reason == "stop" or length == cap),
                   "Incorrect EOS or truncation")
+    if tag.startswith("inkling"):
+        from .inkling_evidence import verify_blocks
+        verify_blocks(tag, home, info, predictions)
     return predictions, texts, info
 
 
