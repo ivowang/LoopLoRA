@@ -1,6 +1,6 @@
 # LoopLoRA 动机实验的跨模型与跨基准复现
 
-**执行中**　沿用 Ouro-1.4B Base × CRG 的十档实验，补齐另外三个组合。[已批准的设计](https://github.com/ivowang/LoopLoRA/tree/f0899a3/docs/studies/peft-scaling-replication)与三份样本清单保留。下文列出计划量与已有结果。[代码、工作记录和数值差异](../../../experiments/peft_replication/README.md)
+**Ouro × TRACE 十档完成，Inkling 两组执行中。** 沿用 Ouro-1.4B Base × CRG 的十档实验，补齐另外三个组合。[已批准的设计](https://github.com/ivowang/LoopLoRA/tree/f0899a3/docs/studies/peft-scaling-replication)与三份样本清单保留。下文列出计划量与已有结果。[代码、工作记录和数值差异](../../../experiments/peft_replication/README.md)
 
 ## 已复核的结果
 
@@ -15,13 +15,19 @@
 
 [Ouro × TRACE 宏平均和逐任务表](../../../experiments/peft_replication/report/ouro-trace/README.md)只收录两个方法均已完成原生贪心生成、重新合并再生成、逐题比对和评分复算的档位。[双图](../../../experiments/peft_replication/report/ouro-trace/curves.png)和[平均成绩 CSV](../../../experiments/peft_replication/report/ouro-trace/averages.csv)随完整配对更新。未评测档位保持空白。文中十档预算表记录计划值，实测分数按完整配对单独归档。
 
-**Ouro × TRACE 的前五档。** 从 1k 至 16k，串行减混合的 OP 差依次为 −7.72、−7.45、−2.02、−1.11、+0.34 个百分点。8k 和 16k 两档中串行均有五项得分更高。8k 时在 NumGLUE-cm 的 41 道题上，混合和串行分别答对 21 和 13 题。16k 时分别为 20 和 16 题。两臂净差从 −8 题变为 −4 题，给 OP 分差的 1.45 点变化贡献了 1.22 点。去掉这一项，另外七项的平均分差为 +1.52 和 +1.78 点。完整 OP 始终保留八项，档位间不插值。[逐任务贡献与剔除复算](../../../experiments/peft_replication/report/ouro-trace/comparison.csv)
+**十档概览。** 20 个模型各评 1,683 题。33,660 条主评回答与等量独立重放逐题文本一致。串行减混合只在 16k 为正。混合在 128k 达到实测最高 OP 58.23，串行在 32k 达到 56.17。16k 逐一移除单项时，只有去掉 FOMC 会使串行的 +0.34 变为负值（−0.73）。下列对照均使用完整十档，差值用未舍入分数计算。[去补齐训练与原生补齐实现的数值差异](../../../experiments/peft_replication/README.md#初始数值核对)
+
+**前五档。** 从 1k 至 16k，串行减混合的 OP 差依次为 −7.72、−7.45、−2.02、−1.11、+0.34 个百分点。8k 和 16k 两档中串行均有五项得分更高。8k 时在 NumGLUE-cm 的 41 道题上，混合和串行分别答对 21 和 13 题。16k 时分别为 20 和 16 题。两臂净差从 −8 题变为 −4 题，给 OP 分差的 1.45 点变化贡献了 1.22 点。去掉这一项，另外七项的平均分差为 +1.52 和 +1.78 点。完整 OP 始终保留八项，档位间不插值。[逐任务贡献与剔除复算](../../../experiments/peft_replication/report/ouro-trace/comparison.csv)
 
 **32k 的复核。** 混合 OP 为 57.70，串行为 56.17，串行减混合为 −1.53 个百分点。NumGLUE-cm 分别答对 25 和 19 题。只移除该项时，另外七项的平均分差为 +0.34 个百分点。在 32k 逐项移除八项的八种复算中，只有移除 NumGLUE-cm 会改变差值的正负。
 
 **64k 和 128k。** 串行减混合分别为 −2.31 和 −4.64 个百分点。在这两档中，任意移除一项复算，剩下七项的均值均为混合较高。128k 的 FOMC 平分，其余七项都是混合得分较高。该档两种方法各完成 8,092 次更新，监督 7,987,981 个 token，相当于 TRACE 训练池的 18.16 遍。
 
 **256k。** 混合 OP 为 55.48，串行为 52.50，差 −2.98 个百分点。两种方案各有四项得分较高。串行领先的四项是 FOMC、Py150、NumGLUE-ds 和 20Minuten。混合在 NumGLUE-cm 上答对 22/41，串行答对 15/41，这一项贡献了 −2.13 个百分点。剔除该项后七项平均差为 −0.97 个百分点。逐一移除任意一项，剩余七项的均值均为混合更高。
+
+**512k。** 混合 OP 为 57.00，串行为 54.25，按未舍入分数计算，分差为 −2.76 个百分点。两种方案各见过 512,000 条次样本，完成 32,292 次更新，监督 31,953,510 个 token。串行两项更高、两项持平、四项更低。MeetingBank 贡献 −1.85 点，NumGLUE-cm 贡献 −1.22 点。逐一移除单项后差值在 −3.76 到 −1.03 之间。用去重的开发提示重算，该档差值为 −2.83 点，十档的方向都未改变。
+
+**任务之间的差别。** FOMC 有七档串行更高、两档相同、一档混合更高。MeetingBank 和 NumGLUE-cm 十档都是混合更高。以 8k 较高分作事后示例，FOMC 的串行组在 8k 答对 173 题，混合在 32k 首次达到，256k 和 512k 又低于该分数。MeetingBank 的混合组在 8k 达到 51.84 分，串行在 16k 首次达到，128k、256k 和 512k 低于该分数。所有观察分数都列入[首次达到和后续回落](../../../experiments/peft_replication/report/ouro-trace/thresholds.csv)，不指定统一分数线。
 
 ### B　Inkling × CRG 的复核结果
 
