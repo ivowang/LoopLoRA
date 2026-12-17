@@ -67,6 +67,9 @@ def verify(tag, n, arm, rec, task, rows, *, kind):
             length, reason = r["generated_tokens"], r["finish_reason"]
             check(reason in ("stop", "length") and 1 <= length <= cap and (reason == "stop" or length == cap),
                   "Incorrect EOS or truncation")
+    if tag == "inkling-trace":
+        from .trace_decode import verify_placement
+        verify_placement(home, source)
     if tag.startswith("inkling"):
         from .inkling_evidence import verify_blocks
         verify_blocks(tag, home, info, predictions)
@@ -117,6 +120,11 @@ def audited_pairs(tag, *, final=False):
         serial = chain(tag, arm, recovery=True, tensors=True)
         check(set(serial) == {n} and n in mixed, "Uncommitted pair")
         a, b = mixed[n], serial[n]
+        if tag == "inkling-trace":
+            from .trace_provenance import receipt
+            for name, model in (("mixed", a["model"]), (arm, b["model"])):
+                for kind in ("primary", "replay"):
+                    check(receipt(name,n,kind)["model_sha256"] == model, "TRACE log from another model")
         cell = budget(tag, n)
         check(a["step"] == b["step"] == int(cell["updates_per_arm"]) and
               a["tokens"] == b["tokens"] == int(cell["target_tokens_per_arm"]) and

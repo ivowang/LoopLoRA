@@ -92,3 +92,71 @@ print("inherited")
         fcntl.flock(fp,fcntl.LOCK_EX | fcntl.LOCK_NB)
         serial.run_child(fp.fileno(),"check","test",str(fp.fileno()),str(mutex))
     assert (tmp_path/"logs"/"test.log").read_text().strip()=="inherited"
+
+
+def test_trace_uses_dedicated_vocabulary_placement(trials):
+    serial.run("inkling-trace", [1000], "both")
+    assert [e[0] for e in trials] == ["inkling", "trace_decode", "trace_decode"]
+    assert [e[-1] for e in trials[1:]] == ["primary", "replay"]
+
+
+def test_memory_receipts_are_run_specific(monkeypatch, tmp_path):
+    from . import trace_decode as m
+    from types import SimpleNamespace
+    import sys
+    monkeypatch.setitem(sys.modules, "accelerate", SimpleNamespace(__version__="1.13.0"))
+    from experiments.ouro_crg_full_sft.common import write
+    home = tmp_path / "primary"
+    source = dict(tag=m.TAG, arm="mixed", budget=1000, kind="primary", model="one")
+    monkeypatch.setattr(m.decoder, "bind", lambda tag: {"decoder": "fixed"})
+    signature = m.placement("mixed", 1000, "one", "primary")
+    write(home/"evidence"/"placement.json", signature)
+    m.verify_placement(home, source)
+    for name, v in dict(tag="inkling-crg", arm="cl001", budget=2000, kind="replay", model="two").items():
+        with pytest.raises(ValueError, match="memory configuration"):
+            m.verify_placement(home, dict(source, **{name: v}))
+    write(home/"evidence"/"placement.json", dict(signature, host=[]))
+    with pytest.raises(ValueError, match="memory configuration"):
+        m.verify_placement(home, source)
+
+
+def test_reject_unstaged_block(tmp_path, monkeypatch):
+    from . import trace_decode as m
+    from types import SimpleNamespace
+    import sys
+    monkeypatch.setitem(sys.modules, "accelerate", SimpleNamespace(__version__="1.13.0"))
+    monkeypatch.setattr(m, "output", lambda *args: tmp_path)
+    block = tmp_path/"blocks"/"C-STANCE"/"0000.json.gz"
+    block.parent.mkdir(parents=True)
+    block.write_bytes(b"prior")
+    with pytest.raises(ValueError, match="Cannot mix"):
+        m.staged_prepare(m.TAG, "mixed", 1000, {"model":"one"}, False)
+
+
+def test_trace_log_uses_only_blocks_from_this_staged_load():
+    import json
+    from .trace_provenance import TAG, logged_batches
+    a = dict(tag=TAG, arm="mixed", n=1000, kind="primary")
+    start = dict(event="load_evaluation", **a)
+    verify = dict(event="inkling_storage_verified", state_sha256="weights", checked=693, expanded=40)
+    marker = dict(event="staged_vocabulary", identity="placement", **a)
+    def part(i, s):
+        return dict(event="generated", task="FOMC", part=i, seconds=s)
+    def collect(*lines):
+        return logged_batches(map(json.dumps, lines), "mixed", 1000, "primary", "placement", "weights")
+    events = collect(start, verify, part(0, 1), start, verify, marker, part(0, 2),
+                     start, verify, part(1, 3), dict(start, arm="cl001"), verify, marker, part(2, 4))
+    assert events == {("FOMC", 0): part(0, 2)}
+    with pytest.raises(ValueError, match="context"):
+        collect(start, marker, part(0, 1))
+    with pytest.raises(ValueError, match="context"):
+        collect(start, verify, dict(marker, identity="another"), part(0, 1))
+    with pytest.raises(ValueError, match="Duplicate"):
+        collect(start, verify, marker, part(0, 1), start, verify, marker, part(0, 2))
+
+
+def test_paired_trace_report_requires_generation_log(monkeypatch, tmp_path):
+    from .trace_provenance import receipt
+    monkeypatch.setenv("REP_ROOT", str(tmp_path))
+    with pytest.raises(ValueError, match="Missing TRACE generation log"):
+        receipt("mixed", 1000, "primary")

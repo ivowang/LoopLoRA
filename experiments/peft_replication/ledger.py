@@ -250,7 +250,17 @@ def collect(tag, dest, *, final=False, archived=False):
     check(models == {(r["arm"],r["examples"],r["model_sha256"]) for r in work}, "Score from wrong model")
     dest.mkdir(parents=True, exist_ok=True)
     prefixes = serial_prefixes(tag, cals)
-    for name, data in (("training",work), ("calibration",cals), ("prefixes",prefixes)):
+    tables = [("training",work), ("calibration",cals), ("prefixes",prefixes)]
+    if archived and tag == "inkling-trace":
+        from .trace_provenance import receipts, memory_check
+        if 1000 in budgets:
+            check(memory_check() == read(HERE/"diagnostics"/tag/"placement.json"),
+                  "Unverified TRACE memory checks")
+        table = receipts(budgets)
+        check(models == {(r["arm"],r["examples"],r["model_sha256"]) for r in table},
+              "Different evaluation model in TRACE logs")
+        tables.append(("placement",table))
+    for name, data in tables:
         with atomic(dest/f"{name}.csv") as tmp, tmp.open("w", newline="", encoding="utf-8") as f:
             writer = csv.DictWriter(f, fieldnames=list(data[0]), lineterminator="\n")
             writer.writeheader()

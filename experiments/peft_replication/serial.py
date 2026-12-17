@@ -61,7 +61,8 @@ def trial(tag, n, evaluate, archived, fd):
             log("mixed_pending", tag=tag, examples=n)
     selection = "both" if "mixed" in records else "cl"
     for mode in ("primary","replay"):
-        run_child(fd, "inkling_decode", f"ink-decode-{tag}-{arm}", tag, "--budget", str(n),
+        entry = "trace_decode" if tag == "inkling-trace" else "inkling_decode"
+        run_child(fd, entry, f"ink-decode-{tag}-{arm}", tag, "--budget", str(n),
                   "--arm", selection, "--mode", mode)
     for name, rec in records.items():
         for task in settings(tag)[2]:

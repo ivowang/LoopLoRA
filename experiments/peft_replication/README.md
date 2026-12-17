@@ -170,7 +170,7 @@ python -m "$study.dependencies" "$tag"
 
 两组均在中途保存优化器和随机状态，下一步的梯度、训练统计和更新后因子逐位一致。串行另核对旧分支冻结、历史惩罚、长样本标定。训练预检的总时间可包含预加载主机张量后等待前一进程释放设备的时间，不能据此估计训练吞吐。
 
-TRACE 使用原生相对位置偏置后，直接常驻全部词表权重的试跑在长序列反传时显存不足。用 Accelerate 管理两块冻结权重后通过。训练预检末尾的小样生成会触发 Transformers 对首个参数暂存在 meta 设备的告警。实际执行层按钩子调回 CUDA，两种合并结果及生成 token 相同。正式评测和生成压力检查在未启用该词表卸载的独立模型上执行。两组的短卷积均使用当前 Transformers 自带的 PyTorch 回退实现。
+TRACE 使用原生相对位置偏置后，直接常驻全部词表权重的试跑在长序列反传时显存不足。用 Accelerate 管理两块冻结权重后通过。训练预检末尾的小样生成会触发 Transformers 对首个参数暂存在 meta 设备的告警。实际执行层按钩子调回 CUDA，两种合并结果及生成 token 相同。初次生成压力检查和 CRG 评测均让词表权重常驻显存。TRACE 正式评测沿用训练时的词表暂存。两组的短卷积均使用当前 Transformers 自带的 PyTorch 回退实现。
 
 ### 仅保留的数值诊断
 
@@ -210,7 +210,15 @@ python -m "$study.ledger" inkling-crg
 CUDA_VISIBLE_DEVICES=6 python -m experiments.peft_replication.serial inkling-crg --budget 1000 2000
 ```
 
-默认 `--evaluate both` 要求评测时已有相应混合检查点。只训练可用 `--evaluate none`，只评测串行终点可用 `--evaluate cl`。选用 `--evaluate available` 时，如果混合轨迹尚未达到该档，先对串行终点做主评与重放，并记录 `mixed_pending`。混合模型就绪后使用 `inkling_decode` 补评。任一方法未完成的档位都不进入配对报告。正式原机核验可加 `--archived`。
+默认 `--evaluate both` 要求评测时已有相应混合检查点。只训练可用 `--evaluate none`，只评测串行终点可用 `--evaluate cl`。选用 `--evaluate available` 时，如果混合轨迹尚未达到该档，先对串行终点做主评与重放，并记录 `mixed_pending`。混合模型就绪后用同一档的 `serial --evaluate both` 补评，程序会复用已经完成的串行训练和评测。CRG 也可以单独运行 `inkling_decode --arm mixed`。TRACE 由 `serial` 调用 `trace_decode`，在续跑和补评时保持相同入口，使分段日志完整。任一方法未完成的档位都不进入配对报告。正式原机核验可加 `--archived`。
+
+### TRACE 的词表暂存与评测复核
+
+1k 混合模型首次在 C-STANCE 第二批（118 行，补齐到 230 个 token，预填充分块 32）显存不足。换用 CUDA 异步分配器后在同一批仍然失败。两次都没有生成该任务的完整结果。将第一批唯一的完整记录移至独立检查目录，保留训练、分批、原生前向和生成参数。此后所有 Inkling × TRACE 主评和重放都从同一个[专用入口](trace_decode.py)启动。Accelerate 将冻结的输入词嵌入和输出头暂存于主机，使用时加载至 CUDA，程序仍调用原生模型计算。
+
+在相同 1k 混合权重上[测试五个批次](diagnostics/inkling-trace/placement.json)。C-STANCE 首批 128 题在常驻和暂存下的全部 token 逐题相同，分配峰值从 28,761 降至 26,998 MiB。原本失败的第二批通过，峰值 28,648 MiB。随后从首批重新评测，隔离记录和额外测试都不参与计分。首批只验证该输入上的等价性，其他批次的复核来自正式主评与独立重放。
+
+[逐批审计](trace_provenance.py)在生成成绩表和运行 `ledger --archived` 时均检查日志。程序按加载事件分段，将每批的任务、批号、大小、补齐宽度、预填充分块、耗时与显存峰值对齐至暂存凭证之后的生成日志。每次加载都必须重新确认 693 个权重张量和暂存配置。同一预算的主评和重放每个模型各有 41 批，共 1,683 题。原机补评也走 `serial`，以便保留同一份日志。原始训练与生成程序的固定校验和不变，新增入口另存 SHA-256。
 
 ### 成绩和证据
 
