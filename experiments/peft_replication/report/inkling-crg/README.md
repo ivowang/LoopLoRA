@@ -1,11 +1,12 @@
 # Inkling 2 Mini Base × CRG
 
-**中间结果，已复核 2/10 档。** 训练和推理均为 d=3，seed 101。表中报告开发集十项 pass@1 的等权平均，以百分制展示。差值取串行减混合，单位为百分点。下表含 4 个已复核模型，合计 10,240 条主评回答与同量独立重放回答，逐题一致。
+**中间结果，已复核 3/10 档。** 训练和推理均为 d=3，seed 101。表中报告开发集十项 pass@1 的等权平均，以百分制展示。差值取串行减混合，单位为百分点。下表含 6 个已复核模型，合计 15,360 条主评回答与同量独立重放回答，逐题一致。
 
 | 暴露量 | 更新步数 | 混合 LoRA | 串行 LoopLoRA | 差值 | 串行高 / 平 / 混合高 |
 | ---: | ---: | ---: | ---: | ---: | ---: |
 | 1k | 60 | 20.39 | 1.80 | −18.59 | 0 / 2 / 8 |
 | 2k | 120 | 22.89 | 12.97 | −9.92 | 1 / 2 / 7 |
+| 4k | 250 | 32.27 | 22.62 | −9.65 | 1 / 3 / 6 |
 
 ![两种方法各任务的开发集得分](curves.png)
 
@@ -19,48 +20,48 @@
 
 ## 混合 LoRA
 
-| 任务 | 1k | 2k |
-| --- | ---: | ---: |
-| base conversion | 5.47 | 5.08 |
-| binary alternation | 28.13 | 20.70 |
-| binary matrix | 20.31 | 33.98 |
-| caesar cipher | 0.00 | 0.00 |
-| cryptarithm | 0.00 | 0.00 |
-| isomorphic strings | 52.73 | 55.08 |
-| jugs | 8.20 | 12.89 |
-| rotate matrix | 45.31 | 59.77 |
-| string manipulation | 43.36 | 38.67 |
-| ab | 0.39 | 2.73 |
+| 任务 | 1k | 2k | 4k |
+| --- | ---: | ---: | ---: |
+| base conversion | 5.47 | 5.08 | 6.25 |
+| binary alternation | 28.13 | 20.70 | 30.47 |
+| binary matrix | 20.31 | 33.98 | 70.31 |
+| caesar cipher | 0.00 | 0.00 | 0.00 |
+| cryptarithm | 0.00 | 0.00 | 0.00 |
+| isomorphic strings | 52.73 | 55.08 | 63.67 |
+| jugs | 8.20 | 12.89 | 14.06 |
+| rotate matrix | 45.31 | 59.77 | 78.13 |
+| string manipulation | 43.36 | 38.67 | 39.84 |
+| ab | 0.39 | 2.73 | 19.92 |
 
 ## 串行 LoopLoRA
 
-| 任务 | 1k | 2k |
-| --- | ---: | ---: |
-| base conversion | 0.00 | 0.00 |
-| binary alternation | 0.00 | 4.69 |
-| binary matrix | 7.42 | 6.64 |
-| caesar cipher | 0.00 | 0.00 |
-| cryptarithm | 0.00 | 0.00 |
-| isomorphic strings | 0.39 | 53.52 |
-| jugs | 1.17 | 5.86 |
-| rotate matrix | 5.47 | 18.36 |
-| string manipulation | 3.52 | 39.45 |
-| ab | 0.00 | 1.17 |
+| 任务 | 1k | 2k | 4k |
+| --- | ---: | ---: | ---: |
+| base conversion | 0.00 | 0.00 | 1.95 |
+| binary alternation | 0.00 | 4.69 | 26.17 |
+| binary matrix | 7.42 | 6.64 | 29.30 |
+| caesar cipher | 0.00 | 0.00 | 0.00 |
+| cryptarithm | 0.00 | 0.00 | 0.00 |
+| isomorphic strings | 0.39 | 53.52 | 63.67 |
+| jugs | 1.17 | 5.86 | 9.77 |
+| rotate matrix | 5.47 | 18.36 | 50.39 |
+| string manipulation | 3.52 | 39.45 | 40.63 |
+| ab | 0.00 | 1.17 | 4.30 |
 
 ## 逐项差值（百分点）
 
-| 任务 | 1k | 2k |
-| --- | ---: | ---: |
-| base conversion | −5.47 | −5.08 |
-| binary alternation | −28.13 | −16.02 |
-| binary matrix | −12.89 | −27.34 |
-| caesar cipher | 0.00 | 0.00 |
-| cryptarithm | 0.00 | 0.00 |
-| isomorphic strings | −52.34 | −1.56 |
-| jugs | −7.03 | −7.03 |
-| rotate matrix | −39.84 | −41.41 |
-| string manipulation | −39.84 | +0.78 |
-| ab | −0.39 | −1.56 |
+| 任务 | 1k | 2k | 4k |
+| --- | ---: | ---: | ---: |
+| base conversion | −5.47 | −5.08 | −4.30 |
+| binary alternation | −28.13 | −16.02 | −4.30 |
+| binary matrix | −12.89 | −27.34 | −41.02 |
+| caesar cipher | 0.00 | 0.00 | 0.00 |
+| cryptarithm | 0.00 | 0.00 | 0.00 |
+| isomorphic strings | −52.34 | −1.56 | 0.00 |
+| jugs | −7.03 | −7.03 | −4.30 |
+| rotate matrix | −39.84 | −41.41 | −27.73 |
+| string manipulation | −39.84 | +0.78 | +0.78 |
+| ab | −0.39 | −1.56 | −15.63 |
 
 ## Binary Alternation 与其余九项
 
@@ -70,6 +71,7 @@
 | ---: | ---: | ---: | ---: |
 | 1k | −18.59 | −28.13 | −17.53 |
 | 2k | −9.92 | −16.02 | −9.24 |
+| 4k | −9.65 | −4.30 | −10.24 |
 
 ## 原始回答检查
 
@@ -79,5 +81,6 @@
 | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
 | 1k | 0 / 1,094 | 0 / 1,094 | 0 / 362 | 22 / 432 | 2,443 / 285 | 522 / 46 |
 | 2k | 0 / 129 | 0 / 129 | 0 / 0 | 1 / 24 | 2,446 / 2,030 | 586 / 332 |
+| 4k | 0 / 2 | 0 / 2 | 0 / 0 | 0 / 7 | 2,507 / 2,445 | 826 / 579 |
 
 [实验设置和预算](../../../../docs/studies/peft-scaling-replication/README.md) · [执行与核验](../../README.md)

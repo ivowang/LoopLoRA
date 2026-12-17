@@ -29,6 +29,8 @@
 
 **Inkling × CRG 的 2k。** 混合答对 586 题（22.89%），串行答对 332 题（12.97%），相差 −9.92 个百分点。相比独立的 1k 串行实验，2k 串行端点的空字符串和纯空白合计由 1,456 条降到 129 条，格式有效从 285 增至 2,030 条。串行在 String Manipulation 上多答对 2 题，在 Rotate Matrix 上少答对 106 题，在 Binary Matrix 上少答对 70 题。[任务曲线](../../../experiments/peft_replication/report/inkling-crg/curves.png) · [平均成绩 CSV](../../../experiments/peft_replication/report/inkling-crg/averages.csv)
 
+**Inkling × CRG 的 4k。** 混合答对 826 题（32.27%），串行答对 579 题（22.62%）。串行立即结束仅 2 题，2,445 题格式有效，宏平均仍低 9.65 个百分点。Binary Matrix 和 Rotate Matrix 共 512 题，两组分别有 511 和 510 题格式有效，答对数分别为 380 与 204。这两项贡献了总净差 247 题中的 176 题。[逐项计数](../../../experiments/peft_replication/report/inkling-crg/scores.csv)
+
 ## 研究问题
 
 训练 LoopLM 时，即使一开始就能拿到全部任务数据，串行学习还有什么价值？我们从两个角度考察样本效率。**给定相同的样本预算，两种方法各在哪些任务上表现更好？达到同一分数时，各需要多少样本？** 逐档、逐任务检查这些现象能否跨模型和基准复现。
