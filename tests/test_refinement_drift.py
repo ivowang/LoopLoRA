@@ -423,3 +423,27 @@ def test_projection_averaging_controls_layer_allocation():
     assert summaries["mean_alignment"] == pytest.approx(1.125)
     with pytest.raises(ValueError):
         d.aggregate([{"U": 1., "H": 2., "H_iso": 0.}])
+
+
+def test_live_logging_waits_for_an_entire_stage_and_skips_emitted_cells(tmp_path):
+    import json
+    tracking = import_module(STUDY + ".tracking")
+    meta = {"order": ["a", "b", "c"], "runs": {"lora": {}}, "tasks": {k: {"count": 3} for k in "abc"}}
+    parent = tmp_path / "lora"
+    parent.mkdir()
+
+    def write(i, k, number):
+        row = dict(identity=dict(i=i, k=k, task=meta["order"][i - 1]),
+                   stats={"all": {"count": 3, "M": number, "R": 2 * number}})
+        (parent / f"i{i:02}-k{k:02}.json").write_text(json.dumps(row))
+
+    write(1, 2, .1)
+    write(1, 3, .2)
+    seen = {}
+    ready = list(tracking.available(tmp_path, meta, seen))
+    assert [(p.stream, p.step) for p in ready] == [("lora", 2)]
+    assert ready[0].values == {"M/lora": .1, "R/lora": .2}
+    write(2, 3, .4)
+    results = list(tracking.available(tmp_path, meta, {"lora": 2}))
+    assert len(results) == 1 and results[0].step == 3
+    assert results[0].values["R/lora"] == pytest.approx(.6)

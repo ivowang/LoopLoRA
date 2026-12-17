@@ -2,9 +2,12 @@
 
 import argparse
 import csv
+import fcntl
 from importlib import import_module
 import json
 from pathlib import Path
+from statistics import mean
+import time
 from urllib.parse import urlparse
 
 from experiments import swanlab_tracking as online
@@ -29,6 +32,46 @@ def points(group, directions):
         values[k][f"direction_{ref}/{arm}"] = float(row["alignment"])
         values[k][f"weight_norm_squared/{arm}"] = float(row["U"])
     return [online.Point("drift", k, p) for k, p in values.items()]
+
+
+def available(directory, meta, seen):
+    """Publish a stage only when every earlier task has a validated full-position result."""
+    for arm in meta["runs"]:
+        for k in range(seen.get(arm, 1) + 1, len(meta["order"]) + 1):
+            cells = []
+            for i, task in enumerate(meta["order"][:k - 1], 1):
+                path = directory / arm / f"i{i:02}-k{k:02}.json"
+                if not path.exists():
+                    break
+                data = json.loads(path.read_bytes())
+                identity = data["identity"]
+                cell = data["stats"]["all"]
+                if ((i, k, task) != (identity["i"], identity["k"], identity["task"])
+                        or cell["count"] != meta["tasks"][task]["count"]):
+                    raise ValueError(f"Unexpected live cell at {path}")
+                cells.append(cell)
+            if len(cells) != k - 1:
+                break
+            values = {f"{f}/{arm}": mean(c[f] for c in cells) for f in cells[0] if f != "count"}
+            yield online.Point(arm, k, values)
+
+
+def stream(name):
+    directory = ROOT / name
+    meta = json.loads((directory / "inputs.json").read_bytes())
+    seen = {}
+    if name.startswith("ouro"):
+        with (HERE / "report/directions.csv").open() as f:
+            directions = [r for r in csv.DictReader(f) if r["bench"] == meta["bench"]]
+        yield from points({"arms": {}, "order": meta["order"]}, directions)
+    while True:
+        for point in available(directory, meta, seen):
+            yield point
+            seen[point.stream] = point.step
+        if all(seen.get(a) == len(meta["order"]) and (directory / a / "complete.json").is_file()
+               for a in meta["runs"]):
+            return
+        time.sleep(30)
 
 
 def completed(name):
@@ -60,8 +103,10 @@ def send(name, records):
     run = online.open_run(swanlab, ROOT, directory, cfg, sdk, "online")
     try:
         receipt = dict(project=online.PROJECT, mode=run.mode, id=run.id, url=run.url)
+        print(json.dumps(receipt), flush=True)
         for record in records:
             run.log(record.values, step=record.step)
+            print(name, record.stream, record.step, flush=True)
     except Exception as exc:
         run.finish(state="crashed", error=type(exc).__name__)
         raise
@@ -86,13 +131,17 @@ def verify(name, records):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("action", choices=["send", "verify"])
+    parser.add_argument("action", choices=["send", "verify", "follow"])
     parser.add_argument("--group", choices=TITLE)
     args = parser.parse_args()
+    if args.action == "follow" and not args.group:
+        parser.error("Choose one live study with --group.")
     results = {}
     for name in ([args.group] if args.group else TITLE):
-        series = completed(name)
-        results[name] = send(name, series) if args.action == "send" else verify(name, series)
+        series = stream(name) if args.action == "follow" else completed(name)
+        with (ROOT / name / "tracking.lock").open("a") as lock:
+            fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            results[name] = verify(name, series) if args.action == "verify" else send(name, series)
         print(json.dumps({name: results[name]}), flush=True)
     if args.action == "verify" and args.group is None:
         (HERE / "swanlab-runs.json").write_text(json.dumps(results, indent=2, sort_keys=True) + "\n")

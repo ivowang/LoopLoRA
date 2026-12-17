@@ -114,7 +114,11 @@ py=/root/miniconda3/envs/sea/bin/python
 
 ### SwanLab
 
+[Ouro TRACE](https://swanlab.cn/@ziyiwang/loora/runs/looplora_1eb4bb082549c756dce6) · [Inkling TRACE](https://swanlab.cn/@ziyiwang/loora/runs/looplora_ba348b91d8a447015afb)
+
 [记录程序](tracking.py)仅将汇总标量写入已有的私有项目 `loora`。每个底座和基准共用一条运行，步数为已经学完的任务数。图表中的漂移以 nat 计，按阶段对当前所有旧任务等权平均。Ouro 另记录同一首阶段的更新方向。以下核验命令逐点读取在线数值和步数。
+
+在测量期间可按底座与基准单独执行 `tracking follow --group ouro-trace`。跟踪器在当前阶段的所有旧任务均完成后写入各自方法的指标。离线完成后也可以批量发送已核验的汇总，跳过已结束的记录。
 
 ```bash
 sdk=/root/.cache/looplora/swanlab-venv/bin/python
