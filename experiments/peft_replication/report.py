@@ -132,6 +132,19 @@ def summary(tag, data):
         for r in rows:
             lines.append(f"| {r['examples']//1000}k | {fmt(r['delta_pp'], True)} | "
                          f"{fmt(r['binary_alternation_delta_pp'], True)} | {fmt(r['other_nine_delta_pp'], True)} |")
+    lines += ["", "## 原始回答检查", "",
+              "每格为混合 / 串行的题数。首个 token 即 EOS 的回答包含在空字符串中。仅含空白指至少有一个空白字符且无其他字符。"
+              "达到上限指未生成 EOS，可能与文本列重叠。保留全部题目和原始计分规则。"
+              "逐任务计数见 [scores.csv](scores.csv)。", ""]
+    fields = dict(first_eos="首个即 EOS", empty="空字符串", whitespace_only="仅含空白", length_stops="达到上限")
+    if bench == "crg":
+        fields.update(format_valid="格式有效", correct="正确")
+    lines += ["| 暴露量 | " + " | ".join(fields.values()) + " |", "| ---: |" + " ---: |"*len(fields)]
+    for row in rows:
+        n = row['examples']
+        counts = [[sum(x[k] for x in data["scores"] if x["examples"] == n and x['arm'] == arm)
+                   for arm in ("mixed", f"cl{n//1000:03d}")] for k in fields]
+        lines.append(f"| {n//1000}k | " + " | ".join(f"{a:,} / {b:,}" for a,b in counts) + " |")
     lines += ["", "[实验设置和预算](../../../../docs/studies/peft-scaling-replication/README.md) · "
               "[执行与核验](../../README.md)", ""]
     return "\n".join(lines)

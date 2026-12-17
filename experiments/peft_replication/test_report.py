@@ -64,3 +64,26 @@ def test_display_matches_original_half_up():
     assert fmt(-3.125, True) == "−3.13"
     assert fmt(3.125, True) == "+3.13"
     assert fmt(0., True) == "0.00"
+
+
+def test_eos_empty_whitespace_and_cap_counts_overlap_as_intended():
+    import pytest
+    from .audit import response_counts
+    def item(text, n, reason="stop"):
+        return dict(prediction=text, generated_tokens=n, finish_reason=reason)
+    xs = [item("", 1), item("", 2), item(" \n", 3), item("a", 1, "length"), item("\t", 1, "length")]
+    assert response_counts(xs) == dict(first_eos=1, empty=2, whitespace_only=2, length_stops=2)
+    with pytest.raises(ValueError, match="EOS"):
+        response_counts([item("nonempty", 1)])
+
+
+def test_fold_comparison_checks_all_tokens_and_both_eos_directions():
+    import pytest
+    from .first_token import compare
+    xs = [3, 3, 2, 1]
+    assert compare(xs, xs, [3, 2, 3, 1], 3) == dict(
+        questions=4, identical=2, folded_first_eos=2, separate_first_eos=2, both_first_eos=1)
+    with pytest.raises(ValueError, match="differs"):
+        compare(xs, [3, 3, 1, 1], xs, 3)
+    with pytest.raises(ValueError):
+        compare(xs, xs, xs[:2], 3)

@@ -135,7 +135,7 @@ def compare(bench, ouro, inkling, *, final=False):
 
 
 def overview(bench, macro):
-    metric = "十项 pass@1" if bench == "crg" else "八项原生指标（OP）"
+    metric = "十项 pass@1 " if bench == "crg" else "八项原生指标（OP）"
     ref = ("../../../ouro_peft_scaling/report/summary.md" if bench == "crg" else "../ouro-trace/README.md")
     lines = [
         f"# {bench.upper()} 的跨模型对照", "",

@@ -29,6 +29,20 @@ def is_complete(tag, n):
                for t in settings(tag)[2])
 
 
+def response_counts(predictions):
+    """Count degenerate answers without changing either the text or its score."""
+    first_eos = empty = whitespace = length = 0
+    for p in predictions:
+        text = p["prediction"]
+        immediate = p["finish_reason"] == "stop" and p["generated_tokens"] == 1
+        check(not immediate or not text, "EOS should decode to empty text")
+        first_eos += immediate
+        empty += not text
+        whitespace += text.isspace()
+        length += p["finish_reason"] == "length"
+    return dict(first_eos=first_eos, empty=empty, whitespace_only=whitespace, length_stops=length)
+
+
 def verify(tag, n, arm, rec, task, rows, *, kind):
     home = root()/"eval"/tag/arm/str(n)/kind
     info = read(home/f"{task}.json")
@@ -86,7 +100,7 @@ def score(tag, n, arm, rec, task, rows):
         check(fmean(correct) == strict, "Hit count mismatch")
     result = dict(tag=tag, arm=arm, examples=n, updates=rec["step"], target_tokens=rec["tokens"],
                   task=task, metric="pass@1" if bench == "crg" else task_metric(task), count=len(xs),
-                  score_pct=100*strict, **extra, length_stops=sum(x["finish_reason"] == "length" for x in preds),
+                  score_pct=100*strict, **extra, **response_counts(preds),
                   generated_tokens=sum(x["generated_tokens"] for x in preds), model=rec["model"],
                   predictions=meta["sha256"], replay=replay["sha256"], texts=meta["texts"])
     return result, correct
