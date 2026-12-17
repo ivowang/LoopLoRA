@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
-# Usage: launch.sh GPU preflight|run ouro|inkling [--bench trace|crg]
+# Usage: launch.sh GPU preflight|run|check ouro|inkling [--bench trace|crg]
 set -euo pipefail
 cd "$(dirname "$0")/../.."
 gpu=$1
 shift
 action=$1 model=$2
-[[ $gpu =~ ^[0-3]$ && $action =~ ^(preflight|run)$ &&
+[[ $gpu =~ ^[0-3]$ && $action =~ ^(preflight|run|check)$ &&
    $model =~ ^(ouro|inkling)$ ]] || exit 2
 base=/data0/ziyi/looplora
 study="$base/refinement-drift-seed11"
@@ -42,4 +42,8 @@ PY
 export CUDA_VISIBLE_DEVICES="$ordinal"
 log="$out/$action-$model-gpu$gpu.log"
 echo "$(date -Iseconds) GPU $gpu $* log $log" | tee -a "$log"
+if [[ $action == check ]]; then
+    shift
+    module=experiments.refinement-drift-seed11.endpoint_check
+fi
 exec "$python" -m "$module" "$@" >>"$log" 2>&1

@@ -64,6 +64,42 @@ def test_self_comparison_extreme_logits_and_failure():
         measure.validate({"J": np.array([1.]), "M": np.array([.2]), "R": np.array([.1])})
 
 
+@pytest.mark.parametrize("depths", [2, 3])
+def test_reference_audit_uses_explicit_probability_tables_and_checks_every_subset(depths):
+    audit = import_module(STUDY + ".endpoint_check")
+    logits = np.random.default_rng(3).normal(size=(2, 7, depths, 29))
+    values = measure.divergences(*torch.from_numpy(logits))
+    stored = {f"{s}_{k}": v for s, row in measure.by_question(values, [2, 1, 2], [True, False, True]).items()
+              for k, v in row.items()}
+    for i, (start, end, eos) in enumerate(((0, 3, True), (3, 4, False), (4, 7, True))):
+        direct = audit.reference(*logits[:, start:end])
+        assert set(direct) == set(values)
+        assert audit.error(stored, i, direct, eos) < 1e-12
+        with pytest.raises(ValueError):
+            audit.error(stored, i, audit.reference(*logits[::-1, start:end]), eos)
+    stored["rest_M"][1] = .1
+    with pytest.raises(ValueError):
+        audit.error(stored, 1, audit.reference(*logits[:, 3:4]), False)
+
+
+def test_endpoint_check_handles_split_head_chunks_and_post_softcap_residual():
+    from types import SimpleNamespace
+    audit = import_module(STUDY + ".endpoint_check")
+    calls = []
+
+    def project(x):
+        calls.append(len(x))
+        return x.tanh()
+
+    base = SimpleNamespace(project=project)
+    bank = SimpleNamespace(head_parameters=lambda: (torch.eye(4), 2. * torch.eye(4)))
+    values = torch.arange(56, dtype=torch.float32).view(7, 2, 4)
+    actual = audit.logits(base, bank, values, 3, 4, 10)
+    assert calls == [4, 4, 2]
+    np.testing.assert_allclose(actual, (values.tanh() + 2. * values).numpy())
+    np.testing.assert_allclose(audit.logits(base, None, values, 3, 4, 10), values.tanh().numpy())
+
+
 def test_position_subsets_are_averaged_per_item_before_task():
     vals = {"R": torch.tensor([1., 8., 3., 4., 5., 2.], dtype=torch.float64)}
     rows = measure.by_question(vals, [1, 3, 1], [True, False, False])
