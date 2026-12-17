@@ -57,6 +57,18 @@ $$
 与已有即时表现、净习得、BWT 和两端 $I_s$ 一起解读。预测变化小可来自更新小或各深度本来就给出相近预测。$R$ 描述深度间相对支持度的变化，不衡量准确性或单调改善。不同方法的锚点、路由、参数量和优化过程各有差异。单次任务流的关联无法识别因果效应。
 
 
+## 位移大小与方向的补充检查
+
+在全量前向前，另增加仅使用已存权重的描述性检查。限定在 Ouro 四组共享首阶段的秩 8 消融。给定后续阶段 $k$，计算 $E_{\ell}=\sum_{1<j\le k}B_{j,\ell}A_{j,\ell}$ 和 $U=\sum_\ell\|E_\ell\|_F^2$。把同一组位移分别代入首阶段三种 Fisher 标定得到的摘要 $C_\ell$。无 Fisher 轨迹也接受相同的离线测量。
+
+$$
+H(C)=\sum_\ell\|E_\ell C_\ell\|_F^2,\qquad
+H_{\mathrm{iso}}(C)=\sum_\ell\frac{\|E_\ell\|_F^2\|C_\ell\|_F^2}{n_\ell},\qquad
+a(C)=H(C)/H_{\mathrm{iso}}(C).
+$$
+
+若在每个投影的 $n_\ell$ 维输入空间施加独立均匀正交旋转 $Q_\ell$，则 $\mathbb E[Q_\ell^\top E_\ell^\top E_\ell Q_\ell]=\|E_\ell\|_F^2 I/n_\ell$。所以随机旋转后的 $H$ 期望为 $H_{\mathrm{iso}}$。比值 $a$ 对全部位移的共同缩放不敏感。该检查区分更新幅度和相对摘要方向的变化。它只比较首任务同一锚点，不把输入侧摘要的二次型当作细化漂移 $R$ 的估计。
+
 ## 从归档复现
 
 在仓库根目录运行。两套环境、底座缓存和原任务轨迹见[原生末轮监督实验](../trace-native-ce-seed11/README.md)与[Ouro CRG](../trace-crg-shared-fisher-seed11/README.md)。输入来自主表归档引用的 stage-*.pt、测试清单和冻结指令查询。默认数据目录为 `/data0/ziyi/looplora/refinement-drift-seed11`。准备步骤只用 CPU，在相应底座的 Python 环境中执行。

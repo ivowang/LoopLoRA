@@ -219,3 +219,160 @@ def test_relative_bias_splits_only_batch_for_native_grid():
     result = worker.split_shift(mocked)(x, 1234, backward=False)
     assert sizes == [2, 2, 2, 1]
     torch.testing.assert_close(result, x + 1)
+
+
+def test_bootstrap_preserves_items_between_methods_equal_task_means_and_empty_task():
+    stats = import_module(STUDY + ".analysis")
+    pairs = []
+    for j, size in enumerate((4, 1, 0)):
+        x = np.arange(size)[:, None, None] * np.ones((1, 3, 1))
+        x[:, 0, :] += 2 * j + 1
+        x[:, 2, :] -= 6
+        pairs.append(x)
+    obs, lo, hi = stats.bootstrap(pairs, seed=11, draws=99)
+    # Average task differences 1 and 3 equally. Unpaired bootstrapping would widen the CI.
+    for data in (obs, lo, hi):
+        np.testing.assert_allclose(data[:, 0], [0., 2., 8.], rtol=0, atol=1e-14)
+    with pytest.raises(ValueError):
+        stats.bootstrap([np.empty((0, 2, 1))], seed=11, draws=9)
+    # Non-constant differences, with one question and no valid positions.
+    x = np.array([[[1.], [4.]], [[4.], [0.]], [[np.nan], [np.nan]]])
+    y = stats.matched([x[:, 0], x[:, 1]])
+    assert y.shape == (2, 2, 1)
+    _, lo, hi = stats.bootstrap([y], seed=11, draws=2000)
+    assert lo[1, 0] == -3 and hi[1, 0] == 4
+    x[2, 0] = 2.
+    with pytest.raises(ValueError):
+        stats.matched([x[:, 0], x[:, 1]])
+
+
+def test_transfer_controls_count_dissociations_and_ties():
+    stats = import_module(STUDY + ".analysis")
+    sample = [
+        {"R": -1., "M": 0., "L4": 1.}, {"R": 1., "M": -1., "L4": 2.},
+        {"R": -1., "M": 1., "L4": -1.}, {"R": -2., "M": -3., "L4": -3.}]
+    counts = stats.signs(sample, "L4")
+    assert counts == {"total": 4, "lower": 3, "marginal_nonlower": 2, "terminal_nonlower": 1}
+    assert stats.rank_corr([1, 2, 2, 4], [8., 7., 7., 1.]) == pytest.approx(-1.)
+    assert stats.rank_corr([1, 1, 1], [1, 2, 3]) is None
+
+
+def test_stage_weights_and_missing_positions():
+    stats = import_module(STUDY + ".analysis")
+    paired = [{"i": 1, "k": 2, "R": 3., "count": 5}, {"i": 1, "k": 3, "R": 6., "count": 5},
+              {"i": 2, "k": 3, "R": 10., "count": 100}]
+    row = stats.stage_profile(paired, ["R"], 3)
+    assert row["trajectory"]["R"] == 5.5
+    assert row["terminal"]["R"] == 8.
+    paired[2] = {"i": 2, "k": 3, "count": 0}
+    assert stats.stage_profile(paired, ["R"], 3)["terminal"]["R"] == 6.
+
+
+def test_validated_measurements_detect_wrong_subsets_and_direction():
+    stats = import_module(STUDY + ".analysis")
+    manual = dict(L2=[.3, .2, .4], L3=[.5, .6, .8], R=[.1, .1, .1], J=[.4, .4, .6],
+                  M=[.3, .3, .5], I_old=[.2, .2, .2], I_new=[.3, .3, .3])
+    rows = measure.by_question(manual, [2, 1], [False, False])
+    arrays = {f"{s}_{key}": v for s, data in rows.items() for key, v in data.items()}
+    meta = dict(count=2, with_rest=1, eos=0)
+    result = stats.validate_arrays(arrays, "inkling", meta)
+    assert result["all"]["J"] == pytest.approx(.5)
+    assert result["rest"]["count"] == 1
+    arrays["all_M"] = arrays["all_R"]
+    with pytest.raises(ValueError):
+        stats.validate_arrays(arrays, "inkling", meta)
+
+
+def test_archived_scores_and_stage_controls():
+    stats = import_module(STUDY + ".analysis")
+    source = import_module(STUDY + ".protocol")
+    for model, bench, arm in source.jobs():
+        data, archived = source.archive(model, bench, arm)
+        points = stats.behavior(data["order"], archived)
+        assert points["A"] == pytest.approx(archived["metrics"]["average"] * 100)
+        assert points["BWT"] == pytest.approx(archived["metrics"]["bwt"] * 100)
+        assert points["I"] == pytest.approx(archived["metrics"]["immediate"] * 100)
+        assert points["G"] == pytest.approx(archived["metrics"]["acquisition"] * 100)
+
+
+def test_paired_differences_recover_signs_and_fixed_endpoints():
+    stats = import_module(STUDY + ".analysis")
+    field_names = stats.keys("inkling")
+    samples = {}
+    for arm, offset in (("ours-rank8", .1), ("inflora", .2)):
+        by_task = {}
+        for name, size in (("a", 2), ("b", 9)):
+            by_task[name] = {sub + "_" + key: np.arange(size) * .01 + offset
+                             for key in field_names for sub in stats.SUBSETS}
+        samples[arm] = by_task
+    paired = stats.paired("inkling", ["a", "b", "c"], samples)
+    assert paired["all"]["inflora"]["counts"]["lower"] == 2
+    assert paired["all"]["inflora"]["R"]["delta"] == pytest.approx(-.1)
+    assert paired["first"]["inflora"]["L3"]["lower"] == pytest.approx(-.1)
+    assert paired["all"]["inflora"]["R"]["upper"] == pytest.approx(-.1)
+    samples["inflora"]["b"]["all_R"][1] = np.nan
+    with pytest.raises(ValueError):
+        stats.paired("inkling", ["a", "b", "c"], samples)
+
+
+def test_fixed_summary_for_first_task_and_isotropic_scale():
+    direction = import_module(STUDY + ".direction")
+    rng = torch.Generator().manual_seed(9)
+    a = torch.randn(2, 3, generator=rng).double()
+    b = torch.randn(5, 2, generator=rng).double()
+    c = torch.randn(3, 2, generator=rng).double()
+    second = {"a": a, "b": b}
+    third = {"a": a, "b": -.4 * b}
+    values = direction.energy([second, third], c)
+    full = .6 * b @ a
+    np.testing.assert_allclose(values["U"], full.square().sum())
+    np.testing.assert_allclose(values["H"], (full @ c).square().sum())
+    # An average over signed permutations has the same second moment as Haar rotations.
+    from itertools import permutations, product
+    rotated = [(full[:, list(order)] @ (c * torch.tensor(sign)[:, None])).square().sum()
+               for order in permutations(range(3)) for sign in product((1, -1), repeat=3)]
+    np.testing.assert_allclose(values["H_iso"], torch.stack(rotated).mean())
+    assert direction.energy([second], torch.eye(3))["H"] == pytest.approx(direction.energy([second], c)["U"])
+
+
+def test_lower_triangle_and_sensitive_position_table():
+    report = import_module(STUDY + ".report")
+    order = ["A", "B", "C"]
+    rows = [dict(i=i, k=k, arm="lora", subset="all", R=.001 * (k * 10 + i))
+            for k in (2, 3) for i in range(1, k)]
+    table = report.matrix(rows, order, "lora")
+    assert "| 1 | 0 | — | — |" in table
+    assert "| 3 | 31.00 | 32.00 | 0 |" in table
+    with pytest.raises(ValueError):
+        report.matrix(rows[:-1], order, "lora")
+    assert report.value(.005042) == "5.04"
+    assert report.value(-.0000041, signed=True).startswith("-")
+
+
+def test_task_plot_values_use_paired_endpoint_not_an_intermediate_stage():
+    figures = import_module(STUDY + ".figures")
+    rows = [{"i": i, "k": k, "arm": arm, "subset": subset, "R": weight * (k + i) * 1e-3}
+            for arm, weight in (("ours-rank8", 1), ("inflora", 2)) for i, k in [(1, 2), (1, 3), (2, 3)]
+            for subset in ("all", "first")]
+    actual = figures.task_deltas(rows, 3, ["inflora"])
+    np.testing.assert_allclose(actual, [[-4], [-5]])
+    with pytest.raises(ValueError):
+        figures.task_deltas(rows[:-2], 3, ["inflora"])
+
+
+def test_paper_direction_values_match_all_last_stage_rows():
+    import csv
+    direction = import_module(STUDY + ".direction")
+    here = direction.HERE
+    with (here / "report/directions.csv").open() as stream:
+        rows = list(csv.DictReader(stream))
+    assert len(rows) == 192
+    paper = (here.parents[1] / "paper.md").read_text()
+    for bench, stage in (("trace", "8"), ("crg", "10")):
+        for arm, label in direction.NAMES.items():
+            values = [r for r in rows if r["bench"] == bench and r["stage"] == stage and r["arm"] == arm]
+            assert tuple(x["reference"] for x in values) == direction.MEASURES
+            columns = [bench.upper(), label, f"{float(values[0]['U']):.3f}"]
+            columns += [f"{float(x['alignment']):.3f}" if arm == "without-fisher"
+                        else f"{float(x['alignment']):.5f}" for x in values]
+            assert "| " + " | ".join(columns) + " |" in paper
