@@ -52,3 +52,18 @@ def test_scope_of_pilot_comparison(tag, mode, monkeypatch):
     updates[0]["tokens"] += 1
     with pytest.raises(ValueError,match="prefix differs"):
         pilot_prefix(tag,arm,updates)
+
+
+def test_nested_first_task_records_and_factors():
+    from .ledger import common_prefix
+    a = [dict(g=1, batch="a", norm=.3), dict(g=2, batch="b", norm=.4)]
+    b = [*a, dict(g=3, batch="c", norm=.2)]
+    x = common_prefix((a, {1:"p",2:"q"}), (b, {1:"p",3:"r"}))
+    assert x["matched_updates"] == 2 and x["matched_factor_steps"] == "1"
+    x = common_prefix((a, {2:"q"}), (b, {3:"r"}))
+    assert x["matched_factor_count"] == 0 and x["matched_factors_sha256"] is None
+    with pytest.raises(ValueError, match="Different factors"):
+        common_prefix((a, {1:"p"}), (b, {1:"other"}))
+    b[1] = dict(b[1], norm=.400000000000001)
+    with pytest.raises(ValueError, match="Different step"):
+        common_prefix((a, {2:"q"}), (b, {3:"r"}))

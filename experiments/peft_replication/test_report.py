@@ -87,3 +87,13 @@ def test_fold_comparison_checks_all_tokens_and_both_eos_directions():
         compare(xs, [3, 3, 1, 1], xs, 3)
     with pytest.raises(ValueError):
         compare(xs, xs, xs[:2], 3)
+
+
+def test_no_chunk_check_keeps_row_order_and_pad_width():
+    from .first_token import unchunked, PREFILL
+    ix = list(range(127, -1, -1))
+    old = [(ix, 257, 32), ([128], 330, None)]
+    new = unchunked(old)
+    assert all(c is None and len(j) * w <= PREFILL for j, w, c in new)
+    pairs = lambda groups: [(row, w) for js, w, _ in groups for row in js]
+    assert pairs(new) == pairs(old)

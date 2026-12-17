@@ -187,6 +187,50 @@ def accounting(tag, arm, budgets, costs, identity, *, final, archived):
     return summary,calibrations
 
 
+def common_prefix(previous, current):
+    """Compare only the first task, before the shorter run moves on."""
+    prev, w0 = previous
+    updates, w1 = current
+    check(prev and len(prev) < len(updates) and prev == updates[:len(prev)],
+          "Different step records on the shared first task")
+    shared = sorted(w0.keys() & w1.keys())
+    check(all(w0[g] == w1[g] for g in shared), "Different factors at shared first-task steps")
+    return dict(matched_updates=len(prev), matched_updates_sha256=digest(prev),
+                matched_factor_count=len(shared), matched_factor_steps=" ".join(map(str,shared)),
+                matched_factors_sha256=digest([[g,w0[g]] for g in shared]) if shared else None)
+
+
+def serial_prefixes(tag, calibrations):
+    """Adjacent independent budgets have nested first-task batch schedules."""
+    rows, previous, preceding = [], None, None
+    for c in calibrations:
+        if c["stage"] != 1:
+            continue
+        arm = c["arm"]
+        updates, factors, devices = [], {}, set()
+        folder = directory(tag,arm)/"records"
+        for file in sorted(folder.glob("*.json")):
+            record = read(file)
+            step = record["step"]
+            check(record["stage"] == 1 and len(record["branches"]) == 1, "Wrong first-task record")
+            updates.extend(record["updates"])
+            factors[step] = record["branches"][0]
+            devices.add(record["gpu"])
+            if step == c["update"]:
+                check(sha(file) == c["record_sha256"], "First stage detached from ledger")
+                break
+        check(len(updates) == c["update"] and c["update"] in factors, "Missing first stage")
+        current = updates, factors
+        fields = (common_prefix(previous, current) if previous else
+                  dict(matched_updates=None, matched_updates_sha256=None, matched_factor_count=None,
+                       matched_factor_steps=None, matched_factors_sha256=None))
+        rows.append(dict(arm=arm, task=c["task"], devices=" ".join(sorted(devices)), updates=len(updates),
+                         updates_sha256=digest(updates), previous_arm=preceding, **fields))
+        previous, preceding = current, arm
+    check(rows, "No first stages")
+    return rows
+
+
 def collect(tag, dest, *, final=False, archived=False):
     from .cross_model import points, read_table
     results = points(tag)
@@ -205,7 +249,8 @@ def collect(tag, dest, *, final=False, archived=False):
     work.sort(key=lambda r:(r["examples"],r["arm"]!="mixed"))
     check(models == {(r["arm"],r["examples"],r["model_sha256"]) for r in work}, "Score from wrong model")
     dest.mkdir(parents=True, exist_ok=True)
-    for name, data in (("training",work), ("calibration",cals)):
+    prefixes = serial_prefixes(tag, cals)
+    for name, data in (("training",work), ("calibration",cals), ("prefixes",prefixes)):
         with atomic(dest/f"{name}.csv") as tmp, tmp.open("w", newline="", encoding="utf-8") as f:
             writer = csv.DictWriter(f, fieldnames=list(data[0]), lineterminator="\n")
             writer.writeheader()

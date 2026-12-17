@@ -13,7 +13,7 @@ from .audit import is_complete, verify
 from .decode import output, prepare
 from .evidence import chain
 from .inkling import native
-from .inkling_decode import bind, generate, groups
+from .inkling_decode import PREFILL, bind, generate, groups
 from .protocol import GRID, TAGS, check, inputs, root, settings
 
 
@@ -48,10 +48,23 @@ def batches(tag, n, arm, record, backend):
         yield task, (prompts, layout, reference)
 
 
+def unchunked(layout):
+    """Preserve pad positions and order, splitting rows instead of the prompt axis."""
+    result = []
+    for indices, width, chunk in layout:
+        count = PREFILL // width
+        check(count > 0, "Prompt exceeds prefill limit")
+        for start in range(0, len(indices), count):
+            result.append((indices[start:start+count], width, None))
+    return result
+
+
 def collect(backend, tasks, mode):
     results = {}
     for task, (prompts, layout, _) in tasks.items():
         ids = [None] * len(prompts)
+        if mode == "unchunked":
+            layout = unchunked(layout)
         for indices, width, chunk in layout:
             seqs = generate(backend, prompts, indices, width, chunk, 1)
             for j, seq in zip(indices, seqs, strict=True):
@@ -75,6 +88,7 @@ def run_arm(tag, n, arm):
           len(l.parts["all"].branches) == len(record["branches"]) for l in layers), "Incomplete bank")
     with native(backend):
         folded = collect(backend, tasks, "folded")
+        full = collect(backend, tasks, "unchunked")
         for layer in layers:
             layer.set_folded(False)
         check(all(l._merged_base is None and l.parts["all"]._folded is None for l in layers),
@@ -86,18 +100,24 @@ def run_arm(tag, n, arm):
                 setattr(t.parent, t.attribute, layer.base)
             base = collect(backend, tasks, "base")
     rows = {t: compare(ref, folded[t], separate[t], eos) for t, (_, _, ref) in tasks.items()}
+    for t, row in rows.items():
+        row.update(unchunked_first_eos=full[t].count(eos),
+                   unchunked_identical=sum(x == y for x, y in zip(folded[t], full[t], strict=True)),
+                   unchunked_both_eos=sum(x == y == eos for x, y in zip(folded[t], full[t], strict=True)))
     totals = {k: sum(v[k] for v in rows.values()) for k in next(iter(rows.values()))}
     result = dict(model=record["model"], branches=record["branches"], tasks=rows, total=totals,
                   batches=sum(len(b) for _, b, _ in tasks.values()),
                   inputs=digest({t: [p, b] for t, (p, b, _) in tasks.items()}),
-                  folded=digest(folded), separate=digest(separate))
+                  folded=digest(folded), separate=digest(separate), unchunked=digest(full),
+                  unchunked_batches=sum(len(unchunked(b)) for _, b, _ in tasks.values()))
     if arm == "mixed":
         result["base"] = dict(ids=digest(base), first_eos=sum(x.count(eos) for x in base.values()),
                               by_task={t: x.count(eos) for t, x in base.items()})
     artifact = root()/"diagnostics"/tag/f"first_token_{n}_{arm}_ids.json"
     write(artifact, dict(ids={t: [r["id"] for r in rows]
                               for t, rows in zip(tasks, inputs(tag, "dev"), strict=True)},
-                         folded=folded, separate=separate, base=base if arm == "mixed" else None))
+                         folded=folded, separate=separate, unchunked=full,
+                         base=base if arm == "mixed" else None))
     result["raw"] = dict(file=artifact.name, sha256=sha(artifact))
     log("arm_checked", arm=arm, **totals)
     return result
