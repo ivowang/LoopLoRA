@@ -302,3 +302,86 @@ def test_new_machine_can_separate_receipts_without_replacing_the_sealed_archive(
     assert m.bundle() == m.runner.HERE
     monkeypatch.setenv("LOOPLORA_INKLING_ABLATION_BUNDLE", str(tmp_path))
     assert m.bundle() == tmp_path
+
+
+def test_tracking_identity_and_progress_are_checked_at_finish(tmp_path):
+    from types import SimpleNamespace
+    m = import_module(STUDY + ".tracking")
+    key = m.sha256(str(tmp_path).encode()).hexdigest()[:20]
+    rid = f"looplora_{key}"
+    receipt = dict(project="loora", mode="online", id=rid, url=f"https://swanlab.cn/@test/loora/runs/{rid}")
+    assert m.remote_id(receipt, tmp_path) == f"test/loora/{rid}"
+    with pytest.raises(ValueError):
+        m.remote_id(receipt, tmp_path / "another-trajectory")
+    point = m.online.Point("progress", 12, {"progress/finalized": 1})
+    values = [{"key": "progress/finalized", "metrics": [{"index": 4, "data": 0}, {"index": 12, "data": 1}]}]
+    run = SimpleNamespace(metrics=lambda *args, **kw: {"list": values})
+    assert m.check_progress(run, point) == 1
+    values[0]["metrics"][-1]["data"] = 0
+    with pytest.raises(ValueError):
+        m.check_progress(run, point)
+
+
+def test_tracking_matches_all_six_log_directories():
+    m = import_module(STUDY + ".tracking")
+    receipts = m.load(m.HERE / "swanlab-runs.json")
+    assert set(receipts) == {f"{b}/{a}" for b, a in import_module(STUDY + ".runner").PRIORITY}
+    for name, receipt in receipts.items():
+        assert receipt["url"] in (m.HERE / "README.md").read_text()
+        assert m.remote_id(receipt, m.ROOT / name).endswith("/" + receipt["id"])
+
+
+@pytest.mark.parametrize("bench, final", (("trace", "65.58"), ("crg", "47.850")))
+def test_generated_matrix_uses_full_grid_from_audited_records(bench, final):
+    m = import_module(STUDY + ".report")
+    data = m.results.read(bench, m.MAIN)
+    text = m.trajectory(bench, m.MAIN, data)
+    assert f"| Fisher(2,3) | {final} |" in text
+    matrix = text.split("## 逐阶段矩阵\n", 1)[1].split("## ", 1)[0].strip().splitlines()
+    order = data["order"]
+    assert len(matrix) == len(order) + 3
+    for i, row in enumerate(matrix[2:]):
+        source = data["run"]["matrix"][str(i)] if i else data["frozen_scores"]
+        assert row.split(" | ")[1:-1] + [row.split(" | ")[-1].removesuffix(" |")] == [
+            m.percent(source[t]["score"]) for t in order]
+
+
+def test_staged_reports_change_only_named_blocks():
+    m = import_module(STUDY + ".report")
+    source = "# title\n\n<!-- inkling start -->\nold\n<!-- inkling end -->\n\n## after\n"
+    assert m.replace(source, "inkling", "new\n") == source.replace("old", "\nnew\n")
+    for broken in ("", source * 2, source.replace(" start", " missing")):
+        with pytest.raises(ValueError):
+            m.replace(broken, "inkling", "new")
+
+
+def test_post_training_pipeline_respects_resource_locks_and_independent_dependencies():
+    m = import_module(STUDY + ".pipeline")
+    jobs = m.plan()
+    assert len(jobs) == 15 + 6 + 6 and len({j.lease for j in jobs}) == len(jobs)
+    for b, a in m.runner.PRIORITY:
+        cfg = m.runner.ROOT / b / a / "config.json"
+        related = [j for j in jobs if j.config == cfg]
+        assert all("--arm" in j.command and j.cards in (0, 1) for j in related)
+        audit, = [j for j in related if j.cards == 0]
+        drift, = [j for j in related if j.name.endswith("refinement drift")]
+        assert set(audit.outputs) <= set(drift.inputs)
+        blocks = set(m.evaluation.blocks(b, a).values())
+        assert {j for j in related if j != audit and j != drift} == blocks
+        assert set(audit.inputs) == {file for block in blocks for file in block.outputs}
+        assert all(j.cards == 1 for j in blocks)
+        assert drift.cards == 1
+        assert all("training" not in j.name for j in related)
+
+
+def test_local_logs_preserve_metric_steps_and_exclude_payloads(tmp_path):
+    import json
+    m = import_module(STUDY + ".tracking")
+    points = [m.online.Point("train", step, {"train/loss": 1 / step}) for step in (4, 9)]
+    out = tmp_path / "logs" / "trace" / "fisher2.jsonl"
+    m.archive_points(out, points)
+    expected = [dict(stream="train", step=x.step, values=x.values) for x in points]
+    assert [json.loads(line) for line in out.read_text().splitlines()] == expected
+    with pytest.raises(ValueError):
+        m.archive_points(out, [m.online.Point("train", 10, {"train/prompt": "example text"})])
+    assert [json.loads(line) for line in out.read_text().splitlines()] == expected

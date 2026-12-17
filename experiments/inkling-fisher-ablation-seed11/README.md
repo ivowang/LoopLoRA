@@ -56,6 +56,12 @@ export LOOPLORA_INKLING_ABLATION_BUNDLE="$out/reproduction"
 
 ### 正式生成与逐题复核
 
+[联合调度入口](pipeline.py) 可在完成训练后串联全量生成、逐题复核和漂移测量。按可用卡数分配生成和漂移任务，CPU 计分进程不分配显卡。另一种做法是逐项执行本节与下一节中的命令。两种方式共用相同的阶段锁、检查点和输出。
+
+~~~bash
+"$inkling_python" -m "$study.pipeline" --gpus 0 1 2 3
+~~~
+
 以下命令在训练后执行。用 `--bench trace` 或 `--bench crg` 和 `--arm` 指定已完成的一条轨迹，可在其他训练期间评测。原生生成器在一个引擎上顺序切换相邻 3 或 4 个检查点。首先核验[TRACE](../trace-native-ce-seed11/report/efficiency/inkling-trace-reuse.json) 和 [CRG](../trace-native-ce-seed11/report/efficiency/inkling-reuse.json) 的逐题一致性记录，固定推理引擎、任务顺序、输入标识和批量设置。各阶段都保存逐条文本和终止原因。合并后从预测文件重新计分，校验每项指标与每个单元对应的检查点和计分文件。
 
 ~~~bash
@@ -71,12 +77,21 @@ export LOOPLORA_INKLING_ABLATION_BUNDLE="$out/reproduction"
 ~~~bash
 "$inkling_python" -m "$study.drift" check-reference
 "$inkling_python" -m "$study.drift" run --gpus 0 1 2 3
+~~~
+
+无论是否联合调度，完整数据通过校验后，均可用以下命令重新汇总。最后两条使用仓库内的分数和汇总文件，不需要 GPU。主分支上的已归档结果可取消设置 `LOOPLORA_INKLING_ABLATION_BUNDLE` 后用 `report --manuscript --check` 检查论文及索引中的对应表格。
+
+~~~bash
 "$inkling_python" -m "$study.summary"
+"$inkling_python" -m "$study.report"
+"$inkling_python" -m "$study.report" --check
 ~~~
 
 每条对照新增 28 个 TRACE 或 45 个 CRG 旧任务与后续阶段的配对。配对差以 Fisher(2,3) 为参照，在任务内按相同题目同步重采样 2,000 次，计算 95% 百分位区间，另按完全相同的提示 token 聚类重采样。该区间以固定任务、训练种子和检查点为条件。首任务方向检查在 24 个投影上，分别用三种启用 Fisher 的首阶段摘要度量所有配置在后续阶段的累计位移。 [定义与旋转参照](../refinement-drift-seed11/README.md#位移大小与方向的补充检查)
 
 ## SwanLab
+
+训练与生成由实时追踪进程记录。漂移和方向测量在检查点、输入和逐题数组通过校验后上传汇总统计。执行 `"$swanlab_python" -m "$study.tracking" send-drift` 后用 `"$swanlab_python" -m "$study.tracking" verify` 回读训练、评测和漂移的标量值及其步数。这里的 `swanlab_python` 是上述 SwanLab 环境的 Python 路径。训练曲线以日志行号为横轴，`train/optimizer_update` 给出累计更新步，评测曲线按训练阶段对齐。进度计数器核对最后一次取值。
 
 | 训练配置 | TRACE | CRG |
 | --- | --- | --- |
