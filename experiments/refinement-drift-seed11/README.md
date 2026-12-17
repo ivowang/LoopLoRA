@@ -19,7 +19,7 @@
 
 共 38 条训练轨迹，342 个阶段检查点，1,387 个 $i<k$ 的任务与阶段配对。每套均含顺序 LoRA、O-LoRA、SD-LoRA、InfLoRA、HiDe-Prompt、CODA-Prompt、LoopLoRA 秩 8 和秩 32。离线混合训练中每项任务从起点即出现，缺少可比的逐任务习得锚点，保留其独立的[离线比较](../mixed-lora-seed11/README.md)。
 
-Ouro 另含同结构秩 8 的无 Fisher、Fisher(4) 和 Fisher(2,4)。主要机制对照是 Fisher(2,3,4) 与 Fisher(4)，另与 Fisher(2,4)、无 Fisher 比较。四者首阶段的 LoRA 因子相同，另列第一项任务 $1\to k$ 轨迹。标定均使用六次观测，加入第 3 轮也会改变其余轮次的权重。对外部方法报告同秩 InfLoRA 和其余全部顺序基线的配对差。各方法的锚点由各自的训练轨迹给出。
+Ouro 另含同结构秩 8 的无 Fisher、Fisher(4) 和 Fisher(2,4)。主要机制对照是 Fisher(2,3,4) 与 Fisher(4)，另与 Fisher(2,4)、无 Fisher 比较。四者首阶段的 LoRA 因子相同，另列第一项任务 $1\to k$ 轨迹。三组启用 Fisher 的配置在每个标定批次均使用六次观测，加入第 3 轮也会改变其余轮次的权重。对外部方法报告同秩 InfLoRA 和其余全部顺序基线的配对差。各方法的锚点由各自的训练轨迹给出。
 
 ## 固定前缀与读出
 
@@ -55,3 +55,28 @@ $$
 以秩 8 LoopLoRA 减相应对照，逐题配对。对固定任务流内每项任务独立按题有放回重采样 2,000 次，保留同题的方法与阶段对应关系，给出差值的 2.5% 和 97.5% 分位数。区间仅刻画题目抽样，不包含种子、顺序、训练或数值重跑的不确定性。另列 $R$ 减小且 $M$ 或 $L_D$ 未减小的任务数。
 
 与已有即时表现、净习得、BWT 和两端 $I_s$ 一起解读。预测变化小可来自更新小或各深度本来就给出相近预测。$R$ 描述深度间相对支持度的变化，不衡量准确性或单调改善。不同方法的锚点、路由、参数量和优化过程各有差异。单次任务流的关联无法识别因果效应。
+
+
+## 从归档复现
+
+在仓库根目录运行。两套环境、底座缓存和原任务轨迹见[原生末轮监督实验](../trace-native-ce-seed11/README.md)与[Ouro CRG](../trace-crg-shared-fisher-seed11/README.md)。输入来自主表归档引用的 stage-*.pt、测试清单和冻结指令查询。默认数据目录为 `/data0/ziyi/looplora/refinement-drift-seed11`。准备步骤只用 CPU，在相应底座的 Python 环境中执行。
+
+```bash
+export HF_HUB_OFFLINE=1 TOKENIZERS_PARALLELISM=false USE_HUB_KERNELS=NO
+export LOOPLORA_INKLING_SNAPSHOT=/data0/ziyi/looplora/models/inkling-2-mini-base
+CUDA_VISIBLE_DEVICES="" /root/miniconda3/envs/sea/bin/python -m experiments.refinement-drift-seed11.protocol ouro
+CUDA_VISIBLE_DEVICES="" /data0/ziyi/looplora/envs/inkling-mini-vllm035/bin/python -m experiments.refinement-drift-seed11.protocol inkling
+
+study=experiments/refinement-drift-seed11
+"$study/launch.sh" 0 preflight ouro
+"$study/launch.sh" 1 preflight inkling
+"$study/launch.sh" 0 run ouro
+"$study/launch.sh" 1 run inkling
+```
+
+每个进程只用一张空卡。可在其他空卡重复同一底座的 run 命令，各进程按文件锁领取未完成的轨迹。可用 `--bench trace` 或 `--bench crg` 限定基准。阶段按训练顺序读取，每一阶段先从冻结投影合并模型，一次生成当前阶段所需的各个历史任务读出。以任务学完时的词表头输入作为锚点，按位置分块应用两个阶段各自的输出头。检查点与主评测使用相同的静态投影合并函数。
+
+- [输入核验](protocol.py)检查历史配置、测试文件、样本 ID、查询缓存与阶段检查点的摘要，逐行复核评测指令的 token。参考答案及路由查询只保存在本机。
+- [前向](worker.py)使用 BF16 底座，沿用两底座各自的词表头和输出精度。Ouro 同时读取第 2、3、4 轮。Inkling 缓存第二次经过循环核后的状态和残差历史，单独执行原生末六层与最终归一化。相对位置算子的批维按 65,535 行上限分块。预检将多读出与逐深度原生前向逐元素比较，另测同一模型重复前向的漂移。
+- [分布计算](measure.py)将原生 logits 转为 FP64 后归一化和归约，记录每个位置的独立分解残差。每对检查点生成一份逐题数组和一份带输入标识、完整性摘要和统计量的 JSON。重启时按输入和实现摘要核对已完成配对。
+- [回归测试](../../tests/test_refinement_drift.py)覆盖 KL 方向、链式法则、共享权重拉回、各项 Hessian、因果索引、变化的词表残差、题内聚合、相对位置批维分块和已写结果的完整性。
