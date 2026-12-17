@@ -57,3 +57,10 @@ def test_preflight_files_are_not_the_earlier_prototypes():
             assert entry['code'] == {m:sha(HERE/f'{m}.py') for m in MODULES}
             assert entry['experts'] == 'grouped_mm' and entry['depth'] == 3
             assert pilot['restart_identical'] and pilot['merge_identical']
+
+
+def test_display_matches_original_half_up():
+    from .report import fmt
+    assert fmt(-3.125, True) == "−3.13"
+    assert fmt(3.125, True) == "+3.13"
+    assert fmt(0., True) == "0.00"

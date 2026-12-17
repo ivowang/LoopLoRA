@@ -4,8 +4,10 @@ from collections import Counter, defaultdict
 import csv
 from math import isclose, isfinite
 from statistics import fmean
+from experiments.ouro_peft_scaling.report import fmt
 
 from experiments.ouro_crg_full_sft.common import atomic, digest, sha
+from looplora.scoring import task_metric
 from .protocol import GRID, HERE, budget, check, rows, settings, stream
 
 ORIGINAL = HERE.parent / "ouro_peft_scaling" / "report"
@@ -60,8 +62,14 @@ def points(tag):
               "Budget mismatch")
         score = float(r["pass1_pct" if old else "score_pct"])
         check(isfinite(score) and 0 <= score <= 100, "Invalid score")
-        if r["correct"]:
-            check(isclose(int(r["correct"])*100/dev[t], score, abs_tol=1e-12), "Incorrect success count")
+        metric = "pass@1" if bench == "crg" else task_metric(t)
+        check(old or r["metric"] == metric, "Score metric mismatch")
+        if metric in ("pass@1", "accuracy"):
+            check(r["correct"] and 0 <= int(r["correct"]) <= dev[t] and
+                  isclose(int(r["correct"])*100/dev[t], score, rel_tol=0, abs_tol=1e-12),
+                  "Incorrect success count")
+        else:
+            check(r["correct"] == "", "Unexpected success count for continuous metric")
         data[n][arm,t] = score
     out = {}
     for n, raw in data.items():
@@ -141,9 +149,9 @@ def overview(bench, macro):
         "| ---: | ---: | ---: | ---: | ---: | ---: | ---: |",
     ]
     for r in macro:
-        lines.append(f"| {r['examples']//1000}k | {r['ouro_mixed_pct']:.2f} | {r['ouro_sequential_pct']:.2f} | "
-                     f"{r['ouro_delta_pp']:+.2f} | {r['inkling_mixed_pct']:.2f} | "
-                     f"{r['inkling_sequential_pct']:.2f} | {r['inkling_delta_pp']:+.2f} |")
+        lines.append(f"| {r['examples']//1000}k | {fmt(r['ouro_mixed_pct'])} | {fmt(r['ouro_sequential_pct'])} | "
+                     f"{fmt(r['ouro_delta_pp'], True)} | {fmt(r['inkling_mixed_pct'])} | "
+                     f"{fmt(r['inkling_sequential_pct'])} | {fmt(r['inkling_delta_pp'], True)} |")
     lines += [
         "", "## 同一任务上的方向", "",
         "按未舍入分数逐项比较两种方法。每项只计入一列。方向相反指在一个模型上串行得分较高，另一个模型上混合得分较高。",

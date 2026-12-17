@@ -4,6 +4,7 @@ import csv
 from itertools import groupby
 from pathlib import Path
 from statistics import fmean
+from experiments.ouro_peft_scaling.report import fmt
 from .protocol import GRID, HERE, TAGS, check, settings
 
 
@@ -86,8 +87,8 @@ def summary(tag, data):
              "| 暴露量 | 更新步数 | 混合 LoRA | 串行 LoopLoRA | 差值 | 串行高 / 平 / 混合高 |",
              "| ---: | ---: | ---: | ---: | ---: | ---: |"]
     for r in rows:
-        lines.append(f"| {r['examples']//1000}k | {r['steps']:,} | {r['mixed_pct']:.2f} | "
-                     f"{r['sequential_pct']:.2f} | {r['delta_pp']:+.2f} | "
+        lines.append(f"| {r['examples']//1000}k | {r['steps']:,} | {fmt(r['mixed_pct'])} | "
+                     f"{fmt(r['sequential_pct'])} | {fmt(r['delta_pp'], True)} | "
                      f"{r['sequential_higher']} / {r['tie']} / {r['mixed_higher']} |")
     if len(rows) >= 2:
         lines += ["", "![两种方法各任务的开发集得分](curves.png)", "",
@@ -105,8 +106,7 @@ def summary(tag, data):
         lines += [f"## {label}", "", header, "| --- |" + " ---: |"*len(rows)]
         for t in tasks:
             values = [by_key[r['examples'],t][field] for r in rows]
-            fmt = "+.2f" if field == 'delta_pp' else ".2f"
-            lines.append(f"| {t.replace('_', ' ')} | " + " | ".join(format(v,fmt) for v in values) + " |")
+            lines.append(f"| {t.replace('_', ' ')} | " + " | ".join(fmt(v, field == 'delta_pp') for v in values) + " |")
         lines += [""]
     if bench == "trace":
         lines += ["## 去重、格式与小样本检查", "",
@@ -118,16 +118,16 @@ def summary(tag, data):
         for r in rows:
             pair = by_key[r['examples'], 'NumGLUE-cm']
             a,b = (pair['both']+pair[mode+'_only'] for mode in ('mixed','sequential'))
-            lines.append(f"| {r['examples']//1000}k | {r['delta_pp']:+.2f} | {r['unique_delta_pp']:+.2f} | "
-                         f"{r['trimmed_delta_pp']:+.2f} | {a} / {pair['count']} | {b} / {pair['count']} |")
+            lines.append(f"| {r['examples']//1000}k | {fmt(r['delta_pp'], True)} | {fmt(r['unique_delta_pp'], True)} | "
+                         f"{fmt(r['trimmed_delta_pp'], True)} | {a} / {pair['count']} | {b} / {pair['count']} |")
     else:
         lines += ["## Binary Alternation 与其余九项", "",
                   "按原实验的任务拆分分别计算分差。十项等权宏平均始终使用全部任务。", "",
                   "| 暴露量 | 十项分差 | Binary Alternation 分差 | 其余九项平均分差 |",
                   "| ---: | ---: | ---: | ---: |"]
         for r in rows:
-            lines.append(f"| {r['examples']//1000}k | {r['delta_pp']:+.2f} | "
-                         f"{r['binary_alternation_delta_pp']:+.2f} | {r['other_nine_delta_pp']:+.2f} |")
+            lines.append(f"| {r['examples']//1000}k | {fmt(r['delta_pp'], True)} | "
+                         f"{fmt(r['binary_alternation_delta_pp'], True)} | {fmt(r['other_nine_delta_pp'], True)} |")
     lines += ["", "[实验设置和预算](../../../../docs/studies/peft-scaling-replication/README.md) · "
               "[执行与核验](../../README.md)", ""]
     return "\n".join(lines)

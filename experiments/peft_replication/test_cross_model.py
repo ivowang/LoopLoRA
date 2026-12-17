@@ -44,3 +44,16 @@ def test_matching_budget(tmp_path):
         compare("trace",x,{1000:(63,57655,other)})
     with pytest.raises(ValueError, match="Task"):
         compare("trace",x,{1000:(64,57655,{tasks[0]:(25.,25.)})})
+
+
+@pytest.mark.parametrize("task,bad", [("C-STANCE",""), ("FOMC","257"), ("MeetingBank","0")])
+def test_score_schema(monkeypatch, task, bad):
+    from . import cross_model
+    def damaged(folder, name):
+        table = read_table(folder, name)
+        if name == "scores":
+            next(r for r in table if r["task"] == task)["correct"] = bad
+        return table
+    monkeypatch.setattr(cross_model, "read_table", damaged)
+    with pytest.raises(ValueError, match="success count"):
+        points("ouro-trace")
