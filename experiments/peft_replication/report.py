@@ -81,9 +81,13 @@ def summary(tag, data):
     full = tuple(x['examples'] for x in rows) == GRID
     metric = ("十项 pass@1 的等权平均" if bench == "crg" else "八项原生指标的等权平均（OP）")
     title = "完整十档" if full else f"中间结果，已复核 {len(rows)}/10 档"
+    judgments = sum(r["count"] for r in data["scores"])
+    models = 2*len(rows)
+    check(len(data["scores"]) == models*len(tasks) and judgments == models*(2560 if bench=="crg" else 1683),
+          "Unexpected number of judgments")
     lines = [f"# {name}", "", f"**{title}。** 训练和推理均为 d={depth}，seed 101。"
              f"表中报告开发集{metric}，以百分制展示。差值取串行减混合，单位为百分点。"
-             "统计仅包含主评测与独立重放逐条一致的完整配对。", "",
+             f"下表含 {models} 个已复核模型，合计 {judgments:,} 条主评回答与同量独立重放回答，逐题一致。", "",
              "| 暴露量 | 更新步数 | 混合 LoRA | 串行 LoopLoRA | 差值 | 串行高 / 平 / 混合高 |",
              "| ---: | ---: | ---: | ---: | ---: | ---: |"]
     for r in rows:
