@@ -151,12 +151,12 @@ def validate_arrays(arrays, model, task_meta):
     return result
 
 
-def read_trajectory(path, inputs, arm):
+def read_trajectory(path, inputs, arm, *, record=None):
     """Validate row hashes, paired subsets, information bounds, historical anchors and all task pairs."""
     model, bench = inputs["model"], inputs["bench"]
     order = inputs["order"]
     k_max = len(order)
-    _, archived = archive(model, bench, arm)
+    archived = archive(model, bench, arm)[1] if record is None else record
     behavior_scores = behavior(order, archived)
     complete = read(path / "complete.json")
     meta = complete["metadata"]

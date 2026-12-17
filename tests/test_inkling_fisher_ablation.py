@@ -151,3 +151,154 @@ def test_first_factor_same_does_not_assume_text_or_scores_equal():
     assert m.first_differences(a, b) == {"count": 2, "text": 1, "finish_reason": 0}
     with pytest.raises(ValueError):
         m.first_differences(a, b[::-1])
+
+
+def test_drift_spec_keeps_depths_independent_of_the_penalty_and_preserves_old_archive():
+    import json
+    from types import SimpleNamespace
+
+    m = import_module(STUDY + ".drift")
+    base = m.results.evaluation.main_result("trace")
+    original = dict(model="inkling", bench="trace", order=base["order"],
+                    runs={"ours-rank8": {"archive_sha256": m.protocol.digest(base["run"])}})
+    before = json.dumps(original, sort_keys=True)
+    for arm in m.runner.ARMS:
+        meta = m.inputs_for(original, arm, base["run"])
+        assert list(meta["runs"]) == [arm]
+        assert meta["original_inputs_sha256"] == m.protocol.digest(original)
+        study = SimpleNamespace(model="inkling", bench="trace", meta=meta)
+        assert m.worker.identity(study, arm)["depths"] == [2, 3]
+        assert len(meta["runs"][arm]["checkpoints"]) == 8
+    assert json.dumps(original, sort_keys=True) == before
+    with pytest.raises(ValueError):
+        m.inputs_for(original, "ours-rank8", base["run"])
+
+
+def test_drift_jobs_are_disjoint_from_the_original_38_trajectories():
+    m = import_module(STUDY + ".drift")
+    jobs = [m.job(b, a) for b, a in m.runner.PRIORITY]
+    assert len({j.lease for j in jobs}) == 6
+    assert len(set(p for j in jobs for p in j.outputs)) == sum(len(j.outputs) for j in jobs)
+    for job in jobs:
+        assert job.cards == 1 and m.protocol.ROOT not in job.log.parents
+        assert all(m.runner.ROOT in p.parents for p in job.outputs)
+        assert any(p.name == "results.json" for p in job.inputs)
+        assert all(p.name != "complete.json" or p.parent.name in m.runner.ARMS for p in job.outputs)
+
+
+def test_drift_loader_accepts_explicit_verified_record_and_rejects_cross_arm(tmp_path):
+    import json
+
+    m = import_module("experiments.refinement-drift-seed11.analysis")
+    data = import_module(STUDY + ".evaluation").main_result("trace")
+    inputs = dict(model="inkling", bench="trace", order=data["order"], runs={"fisher2": {"archive_sha256": "bad"}})
+    meta = dict(inputs=m.digest(inputs), arm="fisher2", bench="trace", model="inkling", depths=[2, 3])
+    (tmp_path / "complete.json").write_text(json.dumps(dict(metadata=meta, cells={str(i): i for i in range(28)})))
+    with pytest.raises(ValueError, match="Incorrect trajectory completion"):
+        m.read_trajectory(tmp_path, inputs, "fisher2", record=data["run"])
+
+
+def test_group_gap_uses_old_task_correction_and_rejects_forged_score():
+    m = import_module(STUDY + ".summary")
+    a = {"A": 65., "I": 60., "BWT": 10.}
+    b = {"A": 40., "I": 50., "BWT": -20.}
+    assert m.gap(a, b, 2) == {"A": 25., "I": 10., "BWT": 30., "retention": 15.}
+    with pytest.raises(ValueError):
+        m.gap(a, b, 3)
+
+
+def test_directional_measures_cross_evaluate_identical_first_factors():
+    import torch
+
+    m = import_module(STUDY + ".summary")
+    runs = {}
+    for arm in m.LABELS:
+        first = {"a": torch.ones(1, 2), "b": torch.ones(2, 1)}
+        second = {"a": torch.tensor([[1., 2.]]), "b": torch.tensor([[1.], [0.]])}
+        basis = torch.tensor([[0.], [1.]]) if arm == "fisher2" else torch.tensor([[1.], [0.]])
+        runs[arm] = {"proj": {"history": [] if arm == "without-fisher" else [basis, basis],
+                              "branches": [first, second]}}
+    rows = m.cross_eval("trace", ["x", "y"], runs)
+    assert len(rows) == 12
+    for row in rows:
+        assert row["U"] == pytest.approx(5.)
+        assert row["alignment"] == pytest.approx(1.6 if row["reference"] == "fisher2" else .4)
+    runs["without-fisher"]["proj"]["branches"][0]["a"][0, 0] = -1
+    with pytest.raises(ValueError, match="anchor"):
+        m.cross_eval("trace", ["x", "y"], runs)
+
+
+def test_ablation_coverage_excludes_reused_main_and_eos():
+    m = import_module(STUDY + ".summary")
+    tasks = {"x": {"count": 4, "positions": 7, "eos": 4},
+             "y": {"count": 5, "positions": 12, "eos": 1},
+             "z": {"count": 2, "positions": 3, "eos": 0}}
+    counts = m.coverage(list(tasks), tasks, 3)
+    assert counts == dict(trajectories=3, stages=9, cells=27, predictions=99, pairs=9,
+                          responses=39, positions=78, eos=27)
+
+
+def test_generation_evidence_checks_stage_scope_proof_and_metadata():
+    from copy import deepcopy
+    from pathlib import Path
+
+    m = import_module(STUDY + ".evidence")
+    e = import_module(STUDY + ".evaluation")
+    receipt = {"gpu": 1}
+    prefix = "trace/fisher2/"
+    files = {prefix + f"evaluation-{i}-depth-3.json": str(i) * 64 for i in range(1, 9)}
+    files[prefix + "config.json"] = "a" * 64
+    blocks = [dict(gpu=1, depth=3, first=i, last=j, journals={str(k): str(k) * 64 for k in range(i, j + 1)},
+                   reuse_proof_sha256=m.dataset_hash(e.proof_file("trace")),
+                   training_receipt_sha256=m.compare.json_digest(receipt),
+                   config_sha256="a" * 64, evaluation_sha256=m.dataset_hash(Path(e.__file__)))
+              for i, j in e.RANGES["trace"]]
+    m.check_blocks("trace", "fisher2", files, receipt, blocks)
+    for field, bad in (("depth", 2), ("gpu", 4), ("last", 2), ("journals", {}), ("evaluation_sha256", "0" * 64),
+                       ("training_receipt_sha256", "1" * 64), ("config_sha256", "2" * 64)):
+        modified = deepcopy(blocks)
+        modified[0][field] = bad
+        with pytest.raises(ValueError):
+            m.check_blocks("trace", "fisher2", files, receipt, modified)
+    with pytest.raises(ValueError):
+        m.check_blocks("trace", "fisher2", files, receipt, [])
+
+
+def test_generation_evidence_checks_first_task_comparison_counts():
+    m = import_module(STUDY + ".evidence")
+    samples = {"test": {"count": 5}}
+    changes = {"count": 5, "text": 1, "finish_reason": 0}
+    m.check_differences(samples, {"test": changes})
+    for bad in ({"count": 3}, {"text": 6}, {"finish_reason": -1}, {"finish_reason": False}):
+        with pytest.raises(ValueError):
+            m.check_differences(samples, {"test": changes | bad})
+    with pytest.raises(ValueError):
+        m.check_differences(samples, {})
+
+
+def test_diagnostic_runtime_and_replay_cannot_switch_proof_or_records():
+    from types import SimpleNamespace
+
+    m = import_module(STUDY + ".drift")
+    fake = {"t": {"token_ids": [[1]] * 5}}
+    study = SimpleNamespace(model="inkling", meta={"order": ["t", "z"]}, candidates=fake,
+                            targets={"t": {"answers": [[2], [2, 2], [3], [4], [5]]}})
+    meta = {"code": m.worker.code_signature(), "padded_tokens": 6144, "chunk": 64}
+    runtime = {"weights": {"state_sha256": m.runner.PACK.storage.STATE_SHA256, "checked": 693, "expanded": 40},
+               "preflight_sha256": "0" * 64}
+    with pytest.raises(ValueError):
+        m.check_runtime(meta, runtime)
+    replay = {"task": "t", "depths": [2, 3], "zero_based_rows": [1, 2, 4], "reference_positions": 4,
+              "positions_per_checkpoint": 6, "batch": 5}
+    m.check_selection(study, replay)
+    for bad in ({"task": "z"}, {"depths": [2]}, {"zero_based_rows": [0, 1, 2]}, {"reference_positions": 3}):
+        with pytest.raises(ValueError):
+            m.check_selection(study, replay | bad)
+
+
+def test_new_machine_can_separate_receipts_without_replacing_the_sealed_archive(tmp_path, monkeypatch):
+    m = import_module(STUDY + ".evidence")
+    monkeypatch.delenv("LOOPLORA_INKLING_ABLATION_BUNDLE", raising=False)
+    assert m.bundle() == m.runner.HERE
+    monkeypatch.setenv("LOOPLORA_INKLING_ABLATION_BUNDLE", str(tmp_path))
+    assert m.bundle() == tmp_path

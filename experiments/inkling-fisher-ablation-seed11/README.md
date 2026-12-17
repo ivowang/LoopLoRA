@@ -30,6 +30,8 @@ Inkling 的原生深度为 3，主方法以第 2、3 轮的预测分布标定 Fi
 
 开发集预检覆盖每个新增配置和任务流的前两个阶段。每阶段最多 32 条训练样本、1 个 epoch、2 条标定样本，每个测试单元取 2 个开发集样本，核验训练和 vLLM 逐阶段读出。开发集独立存放，正式实验不从预检检查点初始化。6 条正式轨迹对应 54 个训练阶段、492 个阶段与测试任务单元和 307,056 条预测。上述计数均不含冻结阶段和两条已报告的主轨迹。
 
+两阶段预检的 12 个训练检查点和 24 个开发集评测单元均通过检查。相同任务流的三组对照与主方法的首阶段 24 对低秩因子逐位一致。无 Fisher 的两个阶段均没有标定和正则罚项，另两组的历史罚项只在第二阶段大于零。 [预检配置](preflight/dev-configs.json) · [开发集回执](preflight/dev-receipt.json) · [正式配置](preflight/test-configs.json) · [正式主方法的首阶段参数摘要](preflight/main-anchors.json)
+
 ## 复现
 
 在项目根目录按[原始实验环境](../trace-native-ce-seed11/README.md#inkling-trace-与-crg)设置 `inkling_python` 和对应环境变量，准备两套已核验的主方法、[单卡重放与位置偏置回执](../trace-native-ce-seed11/inkling-storage.md#在正式训练中使用)。输出在 `/data0/ziyi/looplora/inkling-fisher-ablation-seed11`。所有 GPU 工作进程通过原调度器获取单卡独占锁，只允许物理卡 0 至 3。
@@ -38,8 +40,11 @@ Inkling 的原生深度为 3，主方法以第 2、3 轮的预测分布标定 Fi
 study=experiments.inkling-fisher-ablation-seed11
 out=/data0/ziyi/looplora/inkling-fisher-ablation-seed11
 export LOOPLORA_INKLING_SNAPSHOT=/data0/ziyi/looplora/models/inkling-2-mini-base
+# 在另一台机器上完整复训时，使用独立的发布目录保存新计时、日志和文件摘要。
+export LOOPLORA_INKLING_ABLATION_BUNDLE="$out/reproduction"
 "$inkling_python" -m "$study.runner" prepare
 "$inkling_python" -m "$study.runner" preflight --gpus 0 1 2 3
+"$inkling_python" -m "$study.evidence"
 "$inkling_python" -m "$study.runner" train --gpus 0 1 2 3
 ~~~
 
@@ -58,6 +63,18 @@ export LOOPLORA_INKLING_SNAPSHOT=/data0/ziyi/looplora/models/inkling-2-mini-base
 "$inkling_python" -m "$study.results" audit
 "$inkling_python" -m "$study.results" verify
 ~~~
+
+### 预测和细化漂移
+
+沿用[主结果固定的测试输入](../refinement-drift-seed11/README.md#从归档复现)。每个对照单独保存输入摘要和各检查点摘要，保留既有主方法的原始测量。首次运行前检查相同模型、词表、参考答案、生成预算、分批和度量代码。每组正式测量包含同一检查点的自比较、独立的原生第 2 和第 3 轮读出检查，以及首任务从首阶段到末阶段的 3 条记录全词表 CPU 双精度重放。
+
+~~~bash
+"$inkling_python" -m "$study.drift" check-reference
+"$inkling_python" -m "$study.drift" run --gpus 0 1 2 3
+"$inkling_python" -m "$study.summary"
+~~~
+
+每条对照新增 28 个 TRACE 或 45 个 CRG 旧任务与后续阶段的配对。配对差以 Fisher(2,3) 为参照，在任务内按相同题目同步重采样 2,000 次，计算 95% 百分位区间，另按完全相同的提示 token 聚类重采样。该区间以固定任务、训练种子和检查点为条件。首任务方向检查在 24 个投影上，分别用三种启用 Fisher 的首阶段摘要度量所有配置在后续阶段的累计位移。 [定义与旋转参照](../refinement-drift-seed11/README.md#位移大小与方向的补充检查)
 
 ## SwanLab
 

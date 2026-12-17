@@ -10,12 +10,12 @@ from looplora.deferred import _read_json
 from looplora.metrics import summarize_run
 from looplora.reproduce import require_digest, write_if_unset
 from looplora.run import dataset_hash, load_rows
-from . import evaluation, runner
+from . import evaluation, evidence, runner
 
 BASE = runner.BASE
 MAIN = runner.MAIN
 ROOT = runner.ROOT
-REPORT = runner.HERE / "report"
+REPORT = evidence.bundle() / "report"
 COMPARE = import_module(runner.NATIVE + ".comparison")
 LABELS = {MAIN: "Fisher(2,3)", "without-fisher": "无 Fisher", "final-fisher": "Fisher(3)", "fisher2": "Fisher(2)"}
 IDENTITY = ("benchmark", "depth", "order", "samples", "frozen_scores", "model",
@@ -55,6 +55,7 @@ def verify(bench, arm, data):
         raise ValueError(f"Recomputed scores differ at {where}.")
     COMPARE.check_artifacts(bench, 3, arm, run, data["frozen_scores"], where)
     if arm != MAIN:
+        evidence.verify(bench, arm, data)
         storage = data["frozen_storage"]
         runtime = runner.PACK.relative_runtime
         proof = dataset_hash(runtime.CONTROL)
@@ -120,7 +121,7 @@ def audit(bench, arm):
                             "checkpoints": checkpoints, "rescored_predictions": predictions}}
     data = {k: prior[k] for k in IDENTITY} | {
         "run": record, "frozen_storage": _read_json(directory / "frozen-storage.json"),
-        "first_differences": differences,
+        "first_differences": differences, "anchor": evidence.anchor(record),
         "generation": [_read_json(j.outputs[0]) for j in evaluation.blocks(bench, arm).values()]}
     verify(bench, arm, data)
     out = REPORT / bench
