@@ -97,3 +97,21 @@ def test_no_chunk_check_keeps_row_order_and_pad_width():
     assert all(c is None and len(j) * w <= PREFILL for j, w, c in new)
     pairs = lambda groups: [(row, w) for js, w, _ in groups for row in js]
     assert pairs(new) == pairs(old)
+
+
+def test_archived_first_token_diagnostic_matches_scored_endpoints():
+    from experiments.ouro_crg_full_sft.common import read, sha
+    tag = "inkling-crg"
+    check = read(HERE/"diagnostics"/tag/"first_token_1000.json")
+    assert check["code"] == sha(HERE/"first_token.py")
+    assert check["eos"] == 199999 and check["depth"] == 3 and check["examples"] == 1000
+    with (HERE/"report"/tag/"scores.csv").open() as f:
+        records = [r for r in csv.DictReader(f) if int(r["examples"]) == check["examples"]]
+    assert len(records) == 20 and set(check["arms"]) == {"mixed","cl001"}
+    assert len({d["inputs"] for d in check["arms"].values()}) == 1
+    for r in records:
+        d = check["arms"][r["arm"]]
+        assert d["model"] == r["model"] and d["total"]["questions"] == 2560
+        assert d["tasks"][r["task"]]["folded_first_eos"] == int(r["first_eos"])
+        for k, v in d["total"].items():
+            assert v == sum(t[k] for t in d["tasks"].values())
