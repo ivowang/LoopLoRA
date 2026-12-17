@@ -184,3 +184,14 @@ python -m "$study.report" inkling-crg
 [汇总脚本](report.py)仅纳入同一档两臂都通过[逐题复核](audit.py)的结果。未完成时只列已测点，十档全齐后加 `--final` 做完整性检查。原始回答与训练记录在 `REP_ROOT`。发布表格中的摘要分别指向评测适配器、主评输出、独立重放和逐题文本。分差在未舍入分数上计算。表格中的空白表示该指标不适用或在已测点尚未达到。
 
 生成两档以上的结果时，先运行 `python -m "$study.report" "$tag"`，再用安装了 Matplotlib 的环境运行 `python -m "$study.figure" "$tag"`。在同一目录生成两幅独立图和合并图，导出 PNG、PDF、SVG。横轴保留全部十档，缺测处留空。
+
+### 同一基准的跨模型对照
+
+在两种模型各自生成报告后，用 [cross_model.py](cross_model.py) 对齐共同完成的档位。原 Ouro × CRG 读取已发布的分数和预算，检查两个文件的 SHA-256 以及十档各任务的样本顺序。新报告核对任务数、答对题数、更新步数、监督量和宏平均。TRACE 还要检查两种模型的混合和串行批次摘要分别一致。
+
+```bash
+python -m experiments.peft_replication.cross_model crg
+python -m experiments.peft_replication.cross_model trace
+```
+
+每个基准单独输出到 `report/comparison-<基准>`，加 `--final` 要求十档齐全。`averages.csv` 保留两种方法在两个底座上的宏平均和两种分词器的监督量。`tasks.csv` 在同一行列出四个绝对分数、两个模型内部的分差和方向。仅当两个模型都没有平分时才统计方向相同或相反。任一模型平分的情况另列。
