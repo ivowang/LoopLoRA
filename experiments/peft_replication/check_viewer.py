@@ -42,6 +42,12 @@ TEST = """key=>{
          found.add(b+"/"+arm); marks++;
        }
        verify(found.size===observed.length,"Duplicate marker");
+       for(const circle of svg.querySelectorAll("circle[data-budget]")){
+         const rect=svg.querySelector('rect[data-budget="'+circle.dataset.budget+'"]');
+         const a=circle.getBoundingClientRect(),b=rect.getBoundingClientRect();
+         const gap=Math.abs((a.top+a.bottom-b.top-b.bottom)/2);
+         verify(gap>3 || a.width>=b.width+2.5,"Mixed marker hidden behind diamond");
+       }
        const segments=svg.querySelectorAll("[data-to]");
        for(const el of segments){
          const b=+el.dataset.to;

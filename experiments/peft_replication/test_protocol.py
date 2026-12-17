@@ -87,3 +87,20 @@ def test_exposure_accounting(tag, counts):
                 for split in ('train','dev')]
     observed += [sum(int(r[k]) for r in unique_work) for k in ('microbatches','calibration_forward_backward_pairs')]
     assert tuple(observed) == counts
+
+
+@pytest.mark.parametrize("tag",TAGS)
+def test_separation_receipts(tag):
+    from experiments.ouro_crg_full_sft.common import read, sha
+    from .protocol import HERE
+    folder = HERE/"diagnostics"/tag
+    data = read(folder/"separation.json")
+    assert data["inputs"] == sha(folder/"inputs.csv")
+    assert data["overlap"] == {"visible":0,"normalized":0,"id":0}
+    assert data["tag"] == tag
+    for part in ("train","dev"):
+        r = data[part]
+        expected = r["count"] - (2 if part=="dev" and tag.endswith("trace") else 0)
+        assert r["count"] == r["unique"]["id"]
+        assert r["unique"]["visible"] == r["unique"]["normalized"] == expected
+        assert r["visible_with_conflicting_targets"] == 0

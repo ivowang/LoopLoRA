@@ -155,8 +155,12 @@ function graph(panel,m){
  for(const a of [0,1]){
    for(const budget of grid){
      if(!cells[budget])continue;
-     const sx=x(budget), sy=y(cells[budget].scores[t].values[a]), radius=n===budget?5.4:3.7;
-     const opts={"data-budget":budget,"data-arm":a,fill:a?"var(--seq)":"var(--mixed)",stroke:"var(--paper)","stroke-width":1.2};
+     const pair=cells[budget].scores[t].values;
+     const sx=x(budget), sy=y(pair[a]), active=n===budget;
+     const close=Math.abs(y(pair[0])-y(pair[1]))<(active?10:7);
+     // Make both glyphs visible at ties without shifting either score.
+     const radius=close?(a?(active?3.6:2.5):(active?7:5.3)):(active?5.4:3.7);
+     const opts={"data-budget":budget,"data-arm":a,fill:a?"var(--seq)":"var(--mixed)",stroke:"var(--paper)","stroke-width":close ? 0.8 : 1.2};
      if(a)mark("rect",{x:sx-radius*.88,y:sy-radius*.88,width:1.76*radius,height:1.76*radius,transform:"rotate(45 "+sx+" "+sy+")",...opts});
      else mark("circle",{cx:sx,cy:sy,r:radius,...opts});
    }
