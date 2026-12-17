@@ -1,0 +1,234 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>LoopLoRA · 样本暴露量与开发集表现</title>
+<style>
+:root{color-scheme:light dark;--paper:#fff;--ink:#142f43;--soft:#50677b;--rule:#d7e1e6;--weak:#f2f6f8;--mixed:#006b7c;--seq:#9348a0;--selected:#e4f1f1;--on:#fff}
+@media(prefers-color-scheme:dark){:root{--paper:#11222b;--ink:#edf5fa;--soft:#b5cad6;--rule:#354c57;--weak:#192f3b;--mixed:#65d1da;--seq:#e2abf5;--selected:#203e47;--on:#11222b}}
+*{box-sizing:border-box}body{margin:0;background:var(--paper);color:var(--ink);font:15px/1.5 system-ui,-apple-system,"Microsoft YaHei",sans-serif;font-variant-numeric:tabular-nums}
+main{max-width:1230px;padding:23px clamp(14px,3vw,36px) 36px;margin:auto}
+h1,h2,h3,p{margin:0}h1{font-size:clamp(22px,3vw,30px);font-weight:650;line-height:1.4}
+h2{font-size:18px}h3{font-size:16px}small,.sub,footer{font-size:13px;color:var(--soft)}
+header,.line,.row,.tools,.legend,.legend span,.method{display:flex;align-items:center;flex-wrap:wrap;gap:8px 18px}
+header,.line{justify-content:space-between}header{border-bottom:1px solid var(--rule);padding-bottom:16px}
+.overline{letter-spacing:.12em;font-size:12px;color:var(--mixed);font-weight:650;margin-bottom:4px}
+.tools{margin:18px 0}.tools label{display:inline-flex;align-items:center;gap:8px;color:var(--soft);font-size:14px}
+button,select{color:var(--ink);background:var(--paper);font:inherit;border-radius:6px;cursor:pointer;padding:7px 13px;border:1px solid var(--rule)}
+button:hover,select:hover{background:var(--weak)}.switch button[aria-pressed=true]{background:var(--ink);color:var(--on);border-color:var(--ink)}
+select{font-weight:550}.switch{display:flex;gap:4px}
+.legend{margin-right:2px;font-size:14px}.legend span{gap:6px}
+i{display:inline-block;width:10px;height:10px;border-radius:50%;background:var(--mixed)}
+.seq i{background:var(--seq);transform:rotate(45deg);border-radius:0;width:9px;height:9px}
+.mixed{color:var(--mixed)}.seq{color:var(--seq)}
+#selection{font-size:20px}.plots{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:26px;margin:14px 0 18px}
+article{padding:13px 0 10px;border-block:1px solid var(--rule);min-width:0}
+.chart{width:100%;height:280px;display:block;cursor:crosshair;touch-action:pan-y}
+.chart text{fill:var(--soft);font:12px system-ui,sans-serif}
+.chart .tick{fill:var(--ink);font-weight:700}
+.chart .note{font-size:13px}
+.readout{display:flex;gap:6px 16px;flex-wrap:wrap;font-size:14px;align-items:baseline;margin:5px 0}
+.readout b{font-size:19px;font-weight:600}.readout strong{font-weight:600;margin-left:auto}
+.meta{min-height:20px;color:var(--soft);font-size:13px}
+table{width:100%;text-align:right;border-collapse:collapse;font-size:14px;white-space:nowrap;margin:12px 0}
+th,td{padding:7px 11px;border-bottom:1px solid var(--rule)}th{font-weight:550}
+thead th{text-align:right;font-size:13px;color:var(--soft);padding-block:5px}
+thead tr:first-child th{color:var(--ink);background:var(--weak)}
+thead th:first-child,tbody th{text-align:left}
+thead tr:first-child th+th{text-align:center}
+thead tr:first-child th+th,thead tr:nth-child(2) th:nth-child(3n+1),tbody td:nth-child(4n+3){border-left:1px solid var(--rule)}
+tbody th button{font:inherit;color:inherit;padding:2px 0;border:none;background:none;text-align:left;border-radius:0}
+tbody tr{cursor:pointer}tbody tr:hover{background:var(--weak)}
+tbody tr.active{background:var(--selected)}tbody tr.active th button{font-weight:700}
+tbody tr:first-child td{font-weight:650}tbody th small{margin-left:9px;font-weight:400}
+tbody td.name,.compact{display:none}
+thead tr:nth-child(2) th:first-child{text-align:right}
+.na{color:var(--soft)}
+footer{margin-top:20px;display:grid;gap:6px;max-width:98%}
+@media(max-width:900px){
+.plots{grid-template-columns:minmax(0,1fr);gap:12px}
+article+article{border-top:none;padding-top:3px}
+th,td{padding:6px}
+tbody th small{display:block;margin:0}
+}
+@media(max-width:675px){
+header{align-items:start}main{padding-block:16px}
+.tools{gap:10px;align-items:stretch}.tools label:first-of-type{flex-grow:1}.tools select{flex:1;min-width:0}
+select,button{font-size:16px;min-height:42px}.tools label{max-width:100%}
+.legend,.readout{font-size:13px}.readout b{font-size:16px}.readout strong{margin-left:0}
+.chart{height:235px}#selection{font-size:18px}
+table,tbody{display:block}thead{display:none}
+tbody tr,.compact{display:grid;grid-template-columns:1.2fr repeat(3,1fr);align-items:center;gap:0;border-bottom:1px solid var(--rule)}
+.compact{padding:5px;color:var(--soft);font-size:12px;text-align:right}
+.compact span:first-child{text-align:left}
+tbody tr th{grid-column:1/-1;white-space:normal}tbody th small{display:inline;margin-left:8px}
+tbody th,tbody tr td{padding:3px 5px;border:0!important}tbody tr td{font-size:13px}
+tbody td.name{display:block;text-align:left;color:var(--soft)}tbody tr th button{min-height:44px}
+}
+@media(print){:root{color-scheme:light}.tools,#save{display:none}main{padding:0}.plots{grid-template-columns:repeat(2,minmax(0,1fr))}.chart{height:205px}th,td{padding:4px}article,tbody tr{break-inside:avoid}}
+</style>
+<main>
+<header>
+<div><div class="overline">LOOPLORA　/　DEVELOPMENT SET</div>
+<h1>样本暴露量与开发集表现</h1></div>
+<button id="save">下载本基准 CSV</button>
+</header>
+<nav class="tools" aria-label="数据选项">
+<div class="switch" role="group" aria-label="基准">
+<button id="trace">TRACE</button><button id="crg">CRG</button>
+</div>
+<label>任务<select id="task"></select></label>
+<label>样本暴露量<select id="budget"></select></label>
+<span id="unit" class="sub"></span>
+</nav>
+<div class="line"><h2 id="selection"></h2>
+<div class="legend"><span class="mixed"><i></i>混合 LoRA</span><span class="seq"><i></i>串行 LoopLoRA</span></div>
+</div>
+<section class="plots" aria-label="两个模型在相同训练量下的表现">
+<article><div class="line"><h3>Ouro-1.4B Base · d=4</h3><small></small></div>
+<svg class="chart" role="img"></svg><div class="readout"></div><div class="meta"></div></article>
+<article><div class="line"><h3>Inkling 2 Mini Base · d=3</h3><small></small></div>
+<svg class="chart" role="img"></svg><div class="readout"></div><div class="meta"></div></article>
+</section>
+<section>
+<div class="line"><h2 id="caption" aria-live="polite"></h2><p class="sub">分差为串行减混合，单位为百分点。点击任务名可查看对应曲线。</p></div>
+<div class="compact" aria-hidden="true"><span>模型</span><span>混合</span><span>串行</span><span>分差</span></div>
+<table aria-labelledby="caption"><thead>
+<tr><th rowspan="2" scope="col">任务与题数</th><th colspan="3" scope="colgroup">Ouro-1.4B</th><th colspan="3" scope="colgroup">Inkling 2 Mini Base</th></tr>
+<tr><th class="mixed">混合</th><th class="seq">串行</th><th>分差</th><th class="mixed">混合</th><th class="seq">串行</th><th>分差</th></tr>
+</thead><tbody></tbody></table>
+</section>
+<footer><p id="method"></p>
+<p>训练种子为 101。混合组各档来自同一条轨迹的检查点，串行组每档从底座独立完成全部任务。只展示两臂均通过逐题复核的档位。缺测位置保留空白，虚线表示训练一遍。分差按原始精度计算。</p>
+<p>两种方法同时改变了样本组织、累计分支容量、优化器切换和历史保护。这里的样本效率比较无法单独识别各因素的影响。</p></footer>
+</main>
+<script id="data" type="application/json">__PAIRED_RESULTS__</script>
+<script>
+"use strict";
+const $=s=>document.querySelector(s);
+const D=JSON.parse($("#data").textContent);
+const panels=[...document.querySelectorAll("article")];
+const grid=D.grid, number=n=>n.toLocaleString("en-US"), k=n=>n/1000+"k";
+let bench, table, n, t;
+const xLeft=34;
+function graph(panel,m){
+ const svg=panel.querySelector("svg"), w=svg.clientWidth, h=svg.clientHeight;
+ const cells=table.models[m], first=22, last=h-32, span=w-xLeft-20;
+ const x=v=>xLeft+Math.log2(v/1000)*span/(grid.length-1), y=v=>last-(last-first)*v/100;
+ svg.replaceChildren();
+ function mark(type,attributes,content){
+   const el=document.createElementNS("http://www.w3.org/2000/svg",type);
+   for(const [a,b] of Object.entries(attributes))el.setAttribute(a,b);
+   if(content!=null)el.textContent=content;
+   svg.appendChild(el);
+ }
+ const text=(a,b,s,anchor="middle",cls="")=>mark("text",{x:a,y:b,"text-anchor":anchor,class:cls},s);
+ const line=(a,b,c,d,color="var(--rule)",extra={})=>mark("line",{x1:a,y1:b,x2:c,y2:d,stroke:color,...extra});
+ panel.querySelector("small").textContent="已复核 "+Object.keys(cells).length+" / 10 档";
+ svg.setAttribute("aria-label",panel.querySelector("h3").textContent+"，"+table.tasks[t].label+"，开发集分数随样本暴露量变化");
+ for(let v=0;v<=100;v+=20){
+   line(xLeft,y(v),w-20,y(v)); text(xLeft-8,y(v)+4,v,"end");
+ }
+ const shown=[];
+ for(const v of new Set([n,grid[0],grid.at(-1),...grid])){
+   if(shown.some(z=>Math.abs(x(v)-x(z))<4*(k(v).length+k(z).length)+5))continue;
+   shown.push(v);text(x(v),last+21,k(v),"middle",v===n?"tick":"");
+ }
+ if(!Object.keys(cells).length){
+    text((xLeft+w-20)/2,y(50)+1,"尚无完成复核的配对","middle","note");
+    return;
+ }
+ line(x(table.epoch),first,x(table.epoch),last,"var(--soft)",{"stroke-dasharray":"3 4"});
+ text(x(table.epoch),first-8,"一遍");
+ line(x(n),first,x(n),last,"var(--ink)",{opacity:0.55});
+ for(const a of [0,1]){
+   const color=a?"var(--seq)":"var(--mixed)";
+   let prev;
+   for(const budget of grid){
+      const row=cells[budget];
+      if(!row){prev=null;continue}
+      const sx=x(budget), sy=y(row.scores[t].values[a]);
+      if(prev)line(prev[0],prev[1],sx,sy,color,{"stroke-width":2.3,"data-arm":a,"data-to":budget});
+      prev=[sx,sy];
+   }
+ }
+ for(const a of [0,1]){
+   for(const budget of grid){
+     if(!cells[budget])continue;
+     const sx=x(budget), sy=y(cells[budget].scores[t].values[a]), radius=n===budget?5.4:3.7;
+     const opts={"data-budget":budget,"data-arm":a,fill:a?"var(--seq)":"var(--mixed)",stroke:"var(--paper)","stroke-width":1.2};
+     if(a)mark("rect",{x:sx-radius*.88,y:sy-radius*.88,width:1.76*radius,height:1.76*radius,transform:"rotate(45 "+sx+" "+sy+")",...opts});
+     else mark("circle",{cx:sx,cy:sy,r:radius,...opts});
+   }
+ }
+}
+function rowText(m){
+ const b=table.models[m][n], panel=panels[m];
+ const readout=panel.querySelector(".readout"), meta=panel.querySelector(".meta");
+ if(!b){readout.textContent=k(n)+" 暂无完整配对";meta.textContent="";return}
+ const [mix,seq,delta]=b.scores[t].display;
+ readout.innerHTML='<span class="mixed">混合 <b>'+mix+'</b></span><span class="seq">串行 <b>'+seq+'</b></span><strong>分差 '+delta+'</strong>';
+ meta.textContent=k(n)+"　"+number(b.steps)+" 步　"+number(b.tokens)+" 个监督 token";
+}
+function selectTask(index){
+ t=index; $("#task").value=t;
+ const entry=table.tasks[t];
+ $("#selection").textContent=entry.label+" · "+entry.metric+"（%）";
+ panels.forEach((panel,i)=>{graph(panel,i);rowText(i)});
+ [...document.querySelectorAll("tbody tr")].forEach((row,i)=>{
+   row.classList.toggle("active",i===t);
+   row.querySelector("button").setAttribute("aria-pressed",String(i===t));
+ });
+}
+function selectBudget(v){
+ if(!table.budgets.includes(v))return;
+ n=v;$("#budget").value=n;
+ $("#caption").textContent=bench.toUpperCase()+" · "+k(n)+" 各任务得分";
+ const body=$("tbody"); body.replaceChildren();
+ table.tasks.forEach((task,i)=>{
+   const row=body.insertRow(), th=document.createElement("th"), btn=document.createElement("button");
+   th.scope="row";btn.textContent=task.label;th.appendChild(btn);
+   const count=document.createElement("small");count.textContent=number(task.count)+" 题";th.appendChild(count);row.appendChild(th);
+   row.addEventListener("click",()=>selectTask(i));
+   for(let m=0;m<2;m++){
+     const cap=row.insertCell();cap.className="name";cap.textContent=m?"Inkling":"Ouro";
+     const cell=table.models[m][n];
+     for(const score of (cell?cell.scores[i].display:["—","—","—"])){
+       const td=row.insertCell();td.textContent=score;
+       if(!cell)td.className="na";
+     }
+   }
+ });
+ selectTask(t);
+}
+function choose(key){
+ bench=key;table=D[key];t=0;
+ for(const name of ["trace","crg"])$("#"+name).setAttribute("aria-pressed",String(name===bench));
+ $("#unit").textContent="一遍 = "+number(table.epoch)+" 条";
+ $("#method").textContent=bench==="trace"?"TRACE 使用 1,683 道固定开发题。OP 等权平均八项原生指标，分项包括准确率、ROUGE-L、代码编辑相似度与 SARI。":"CRG 使用十项各 256 道固定开发题。严格 pass@1 按任务等权平均。";
+ $("#task").replaceChildren(...table.tasks.map((r,i)=>new Option(r.label,i)));
+ $("#budget").replaceChildren(...grid.map(v=>{const opt=new Option(k(v),v);opt.disabled=!table.budgets.includes(v);return opt}));
+ selectBudget(table.initial);
+}
+for(const name of ["trace","crg"]){
+ const button=$("#"+name);button.disabled=!D[name].budgets.length;button.onclick=()=>choose(name);
+}
+$("#task").onchange=e=>selectTask(+e.target.value);
+$("#budget").onchange=e=>selectBudget(+e.target.value);
+$("#save").onclick=()=>{
+ const file=new Blob(["\uFEFF",table.csv],{type:"text/csv;charset=utf-8"});
+ const a=document.createElement("a");a.download="looplora-"+bench+".csv";a.href=URL.createObjectURL(file);
+ a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000);
+};
+panels.forEach((panel,m)=>{
+ const svg=panel.querySelector("svg");
+ svg.addEventListener("click",e=>{
+   const loc=e.clientX-svg.getBoundingClientRect().left-xLeft;
+   const j=Math.round(loc/(svg.clientWidth-xLeft-20)*(grid.length-1));
+   if(grid[j])selectBudget(grid[j]);
+ });
+ new ResizeObserver(()=>{if(table)graph(panel,m)}).observe(svg);
+});
+choose(D.trace.budgets.length?"trace":"crg");
+</script>
+</html>

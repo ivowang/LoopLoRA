@@ -208,3 +208,14 @@ python -m experiments.peft_replication.cross_model trace
 ```
 
 每个基准单独输出到 `report/comparison-<基准>`，加 `--final` 要求十档齐全。`averages.csv` 保留两种方法在两个底座上的宏平均和两种分词器的监督量。`tasks.csv` 在同一行列出四个绝对分数、两个模型内部的分差和方向。仅当两个模型都没有平分时才统计方向相同或相反。任一模型平分的情况另列。
+
+### 离线查看同一任务在两个模型上的曲线
+
+下载[离线对照页](report/comparison.html)后用浏览器打开。选择基准、任务或样本暴露量，两张图和下表会同步更新。每个基准默认显示两种模型共同完成的最大档位。尚无共同档位时显示已有配对中的最大档位。图上只连接相邻且已复核的点。页面内的 CSV 按当前基准导出全部已复核的任务与宏平均。
+
+```bash
+python -m experiments.peft_replication.viewer
+python -m experiments.peft_replication.check_viewer --browser /path/to/chromium
+```
+
+[生成脚本](viewer.py)使用 [原始 CRG 数据](../ouro_peft_scaling/report/) 和各组的全精度表格。最终版生成加 `--final` 要求四组均为十档。可选的 [Playwright 检查](check_viewer.py)在断网的 Chromium 中遍历每项任务、预算和模型，核对图点、连线、表格与下载，并检查九种视口宽度。图中空白和表格横线都表示该档尚无完整的两臂结果。
