@@ -574,6 +574,23 @@ def test_leave_one_task_out_includes_the_most_influential_task():
         s.omit([1.])
 
 
+def test_omissions_cover_six_external_methods_at_both_ranks_and_primary_controls():
+    sensitivity = import_module(STUDY + ".sensitivity")
+    report = import_module(STUDY + ".report")
+    data = {arm: [1., 3., 3.] for arm in report.NAMES}
+    data[report.FOCUS] = [3., 1., 4.]
+    data["ours-rank32"] = [2., 2., 1.]
+    rows, display = sensitivity.omissions("ouro", "trace", ["a", "b", "c", "d"], data)
+    assert len(rows) == (10 + 6) * 3
+    assert len(display) == 16
+    for source in ("ours-rank8", "ours-rank32"):
+        selected = [r for r in rows if r["reference"] == source]
+        assert {r["subtract"] for r in selected} == (set(report.BASELINES) if source == "ours-rank32"
+                                                     else set(data) - {source})
+        expected = [-.5, 1.5, 0.] if source == "ours-rank8" else [-1.5, -.5, 0.]
+        assert [r["remaining_mean"] for r in selected if r["subtract"] == "hide-prompt"] == expected
+
+
 def test_concordance_compares_only_old_correct_items_and_gives_ties_half_credit():
     s = import_module(STUDY + ".sensitivity")
     old = np.array([1, 1, 1, 1, 0, 0], dtype=bool)

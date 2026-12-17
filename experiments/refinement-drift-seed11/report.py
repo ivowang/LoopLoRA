@@ -64,8 +64,9 @@ def endpoint(group):
         data = group["arms"][arm]
         end = data["profile"]["all"]["terminal"]
         scores = data["scores"]
-        rows.append([name, *(value(end[f]) for f in fields), f"{scores['I']:.2f}", f"{scores['G']:.2f}",
-                     f"{scores['BWT']:+.2f}", f"{scores['A']:.2f}"])
+        precision = 3 if group["bench"] == "crg" else 2
+        rows.append([name, *(value(end[f]) for f in fields), f"{scores['I']:.3f}", f"{scores['G']:.3f}",
+                     f"{scores['BWT']:+.3f}", f"{scores['A']:.{precision}f}"])
     return table(["方法", "联合 J", "预测 M", "细化 R", "末轮 KL", "旧互信息", "新互信息",
                   "即时", "净习得", "BWT", "最终"], rows)
 

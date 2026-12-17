@@ -11,7 +11,7 @@ from looplora import run
 from looplora.scoring import score_task, task_metric
 from .analysis import GROUPS, read_trajectory, write_csv
 from .protocol import DEPTH, HERE, ROOT, archive, checked, config, read
-from .report import FOCUS, NAMES, TITLE, table, value
+from .report import BASELINES, FOCUS, NAMES, TITLE, table, value
 
 
 def omit(values):
@@ -19,6 +19,22 @@ def omit(values):
     if len(values) < 2:
         raise ValueError("Need at least two old tasks.")
     return mean(values), [mean(values[:j] + values[j + 1:]) for j in range(len(values))]
+
+
+def omissions(model, bench, order, profile):
+    """Repeat the endpoint contrast set with each old task omitted in turn."""
+    rows, display = [], []
+    for ref, arms in ((FOCUS, [a for a in profile if a != FOCUS]), ("ours-rank32", BASELINES)):
+        for arm in arms:
+            diffs = [x - y for x, y in zip(profile[ref], profile[arm], strict=True)]
+            estimate, reduced = omit(diffs)
+            for t, x, y in zip(order[:-1], diffs, reduced, strict=True):
+                rows.append(dict(model=model, bench=bench, reference=ref, subtract=arm, omitted=t,
+                                 full=estimate, omitted_delta=x, remaining_mean=y))
+            display.append([8 if ref == FOCUS else 32, NAMES[arm], value(estimate, True),
+                            value(min(reduced), True), value(max(reduced), True),
+                            f"{sum(v < 0 for v in reduced)}/{len(reduced)}"])
+    return rows, display
 
 
 def by_outcome(old, new, measurements):
@@ -101,20 +117,11 @@ def sensitivity(root, output):
             avgs = [f"{mean(x['auc_' + key] for x in active):.3f}" if active else "—" for key in ("R", "M", "last")]
             totals = [sum(x[key] for x in records) for key in ("retained", "lost", "gained", "both_wrong")]
             concordance.append([NAMES[arm], *totals, f"{len(active)}/{len(records)}", *avgs])
-        influence = []
-        for arm, seq in profile.items():
-            if arm == FOCUS:
-                continue
-            diffs = [x - y for x, y in zip(profile[FOCUS], seq, strict=True)]
-            estimate, reduced = omit(diffs)
-            for t, x, y in zip(order[:-1], diffs, reduced, strict=True):
-                ranges.append(dict(model=model, bench=bench, reference=FOCUS, subtract=arm, omitted=t,
-                                   full=estimate, omitted_delta=x, remaining_mean=y))
-            influence.append([NAMES[arm], value(estimate, True), value(min(reduced), True), value(max(reduced), True),
-                              f"{sum(v < 0 for v in reduced)}/{len(reduced)}"])
+        rows, influence = omissions(model, bench, order, profile)
+        ranges.extend(rows)
         lines += [f"## {TITLE[name]}", "", "### 逐一剔除一项旧任务", "",
-                  "ΔR 为秩 8 LoopLoRA 减去相应对照。最后一列统计剔除后 ΔR 仍为负值或转为负值的次数。", "",
-                  table(["对照", "全旧任务 ΔR", "剔除后最小", "剔除后最大", "负值次数"], influence), "",
+                  "ΔR 为表中指定秩的 LoopLoRA 减去相应对照。最后一列统计剔除后 ΔR 为负值的次数。", "",
+                  table(["秩", "对照", "全旧任务 ΔR", "剔除后最小", "剔除后最大", "负值次数"], influence, 2), "",
                   "### 旧任务答题变化与漂移排序", "",
                   "使用原始贪心生成和各任务的二元计分规则。四种答题变化的计数覆盖全部可按对错计分的旧任务。"
                   "只在原先答对的记录中比较后来变错与仍然正确的记录。AUROC 是同一任务内变错者的漂移较大的概率，"
