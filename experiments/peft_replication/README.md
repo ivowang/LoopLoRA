@@ -177,13 +177,18 @@ CUDA_VISIBLE_DEVICES=4 python -m "$study.inkling" inkling-crg mixed --stop 60
 CUDA_VISIBLE_DEVICES=4 python -m "$study.inkling" inkling-crg cl001
 CUDA_VISIBLE_DEVICES=4 python -m "$study.inkling_decode" inkling-crg --budget 1000
 python -m "$study.report" inkling-crg
+python -m "$study.ledger" inkling-crg
 ```
 
 ### 成绩和证据
 
 [汇总脚本](report.py)仅纳入同一档两臂都通过[逐题复核](audit.py)的结果。未完成时只列已测点，十档全齐后加 `--final` 做完整性检查。原始回答与训练记录在 `REP_ROOT`。发布表格中的摘要分别指向评测适配器、主评输出、独立重放和逐题文本。分差在未舍入分数上计算。表格中的空白表示该指标不适用或在已测点尚未达到。
 
-生成两档以上的结果时，先运行 `python -m "$study.report" "$tag"`，再用安装了 Matplotlib 的环境运行 `python -m "$study.figure" "$tag"`。在同一目录生成两幅独立图和合并图，导出 PNG、PDF、SVG。横轴保留全部十档，缺测处留空。
+生成报告时，先运行 `python -m "$study.report" "$tag"`，再执行 `python -m "$study.ledger" "$tag"`。有两档以上的结果时，用安装了 Matplotlib 的环境运行 `python -m "$study.figure" "$tag"`。在同一目录生成两幅独立图和合并图，导出 PNG、PDF、SVG。横轴保留全部十档，缺测处留空。
+
+[训练核算](ledger.py)逐步按输入长度、行数和位置上限独立重建微批数，再对照训练记录和事先锁定的成本表。`training.csv` 每个模型一行，混合取累计值，各行不相加。时间只统计正式提交的训练区间，含标定和状态保存，不含中断后的额外重算、进程启动或评测。显存是这些区间记录的 PyTorch 分配峰值。`calibration.csv` 按阶段记录读入的样本量、六轮探针的前反传次数、保留能量与数值回退。标定行与探针次数都不计入暴露量。
+
+核算时逐份检查归档中的共享源码、预检、分词器及配置。`--final` 还要求十档齐全，重新核对软件版本和模型权重文件。原始运行加 `--archived` 将本地环境清单与已发布清单的 SHA-256 对齐。新机器上的预检会有不同的时间与显存记录，独立复现时省略该选项。两份 Inkling 预检共用一次软截断检查，在同一个 `REP_ROOT` 下只生成一次。
 
 ### 同一基准的跨模型对照
 
