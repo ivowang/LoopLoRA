@@ -30,3 +30,25 @@ def test_all_planned_micros(tag):
                 actual[arm,p.outputs[step]] = total
     assert len(actual) == len(GRID)*2
     assert actual == planned
+
+
+@pytest.mark.parametrize("tag", TAGS)
+@pytest.mark.parametrize("mode", ["cl","mixed"])
+def test_scope_of_pilot_comparison(tag, mode, monkeypatch):
+    from experiments.ouro_crg_full_sft.common import read
+    from .ledger import pilot_prefix
+    monkeypatch.setenv("REP_ROOT", str(HERE))
+    data = read(HERE/"preflight"/tag/(mode+".json"))
+    arm = "cl001" if mode=="cl" else "mixed"
+    updates = [dict(x,g=i+1,init=data["initial"] if i==0 else None)
+               for i,x in enumerate(data["batches"][:2])]
+    pilot_prefix(tag,arm,updates)
+    updates[1]["norm"] += 1
+    if mode == "cl":
+        pilot_prefix(tag,arm,updates)
+    else:
+        with pytest.raises(ValueError,match="prefix differs"):
+            pilot_prefix(tag,arm,updates)
+    updates[0]["tokens"] += 1
+    with pytest.raises(ValueError,match="prefix differs"):
+        pilot_prefix(tag,arm,updates)

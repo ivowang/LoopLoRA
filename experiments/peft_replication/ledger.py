@@ -114,6 +114,20 @@ def verify_replay(tag, arm, record):
     return sha(path)
 
 
+def pilot_prefix(tag, arm, updates):
+    """The serial pilot switches tasks after update 1, the mixed pilot replays update 2."""
+    mixed = arm == "mixed"
+    pilot = read(root()/"preflight"/tag/("mixed.json" if mixed else "cl.json"))
+    prefix = pilot["batches"][:2 if mixed else 1]
+    check(updates[0]["init"] == pilot["initial"], "Pilot and formal initialization differ")
+    if mixed:
+        check(pilot["batches"][2] == prefix[1], "Pilot restore failed")
+    for step, ref in enumerate(prefix,1):
+        check(set(ref) == {"ce","tokens","norm","reg","micro"} and
+              updates[step-1]["g"] == step and all(updates[step-1][k] == v for k,v in ref.items()),
+              f"Initial pilot prefix differs at {tag}/{arm}/{step}")
+
+
 def accounting(tag, arm, budgets, costs, identity, *, final, archived):
     home = directory(tag,arm)
     verified = chain(tag,arm, recovery=final or arm != "mixed", tensors=True)
@@ -122,6 +136,7 @@ def accounting(tag, arm, budgets, costs, identity, *, final, archived):
     identity = source_for_run(tag, arm, identity, archived)
     init = digest(read(home/"manifest.json"))
     keys, summary, calibrations = [], [], []
+    initial = []
     micros = rows = labels = pairs = peak = 0
     cal_seconds = total_seconds = 0.
     last = verified[max(budgets)]["step"]
@@ -134,6 +149,8 @@ def accounting(tag, arm, budgets, costs, identity, *, final, archived):
         total_seconds += record["seconds"]
         peak = max(peak,record["peak_bytes"])
         for u in record["updates"]:
+            if u["g"] <= 2:
+                initial.append(u)
             observed = micro_count(tag, (lens[t][i][0] for t,i in p.batches[u["g"]-1]))
             check(u["micro"] == observed, f"Microbatch mismatch at {tag}/{arm}/{u['g']}")
             micros += observed
@@ -166,6 +183,7 @@ def accounting(tag, arm, budgets, costs, identity, *, final, archived):
                             manifest_sha256=sha(home/"manifest.json"), record_sha256=keys[-1],
                             model_sha256=record["model"], branches_sha256=digest(record["branches"])))
     check([r["examples"] for r in summary] == list(budgets), "Missing ledger entry")
+    pilot_prefix(tag,arm,initial)
     return summary,calibrations
 
 
