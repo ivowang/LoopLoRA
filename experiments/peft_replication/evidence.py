@@ -44,6 +44,10 @@ def chain(tag, arm, *, recovery=False, tensors=False):
           and spec['seed']==101 and spec['lr']==.0003 and spec['rank']==8 and spec['depth']==depth
           and spec['total']==len(p.batches) and latest['signature']==identity, "Identity")
     check(all(same_source(name,key) for name,key in spec['code'].items()),"Source drift")
+    if model == 'inkling':
+        from .inkling_recipe import code_id, verify_run
+        check(spec['code'] == code_id(tag), "Not the dedicated native Inkling entry point")
+        verify_run(tag)
     allowed = tuple('4567') if spec['code']['engine'] == ORIGINAL_ENGINE else tuple('01234567')
     points = {}
     parent, closed = identity, []

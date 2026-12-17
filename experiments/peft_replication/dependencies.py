@@ -23,16 +23,21 @@ def dependency_record(tag):
     files += [HERE.parent/'mixed-lora-seed11'/part/(tag+'.json') for part in ('report','logs/lengths')]
     versions = {name:version(name) for name in ('torch','transformers','triton','huggingface-hub','tokenizers',
                                                 'safetensors','rouge','sacrebleu')}
+    extras = {}
     if model == 'ouro':
         files.extend(HERE/(m+'.py') for m in ('ouro','precision','decode'))
         snapshot = Path(os.environ['LOOPLORA_OURO_SNAPSHOT'])
     else:
+        from .inkling_recipe import GENERATION, MODULES, verify_pilots, checks, transformers_sources
+        verify_pilots(tag)
         versions['accelerate'] = version('accelerate')
+        files.extend(HERE/(m+'.py') for m in (*MODULES, *GENERATION))
+        extras = dict(checks=checks(tag), transformers_sources=transformers_sources())
         files.extend(HERE.parent/'trace-native-ce-seed11'/(m+'.py')
-                     for m in ('inkling_storage','packed_experts','inkling_relative_bias'))
+                     for m in ('inkling_storage','packed_experts'))
         snapshot = Path(os.environ['INKLING_SNAPSHOT'])
     proofs = root()/'preflight'/tag
-    return dict(tag=tag,depth=depth,python=platform.python_version(),versions=versions,
+    return dict(**extras,tag=tag,depth=depth,python=platform.python_version(),versions=versions,
                 sources={f.relative_to(REPO).as_posix():sha(f) for f in files},
                 preflight={f.name:sha(f) for f in sorted(proofs.glob("*.json"))},
                 snapshot={f.relative_to(snapshot).as_posix():sha(f) for f in sorted(snapshot.rglob('*'))

@@ -1,6 +1,6 @@
 # 跨模型与基准的 PEFT 数据量实验
 
-[三组对照与预算](../../docs/studies/peft-scaling-replication/README.md)给出固定数据、任务次序和三份机器可读清单。程序只读原有实验的模型配方和数据。输出一律写到独立的 `REP_ROOT`。运行状态与最终复核结果分开记录。
+[三组对照与预算](../../docs/studies/peft-scaling-replication/README.md)给出固定数据、任务次序和三份机器可读清单。程序只读原有实验的模型配方和数据。原始训练与评测产物写到独立的 `REP_ROOT`，汇总表、图和核验摘要另存到本实验目录。运行状态与最终复核结果分开记录。
 
 ## 输入与环境
 
@@ -24,7 +24,18 @@ CUDA_VISIBLE_DEVICES=6 python -m "$study.train" ouro-trace cl001
 
 ## 逐样本核算
 
-在对应的分词环境运行 `python -m "$study.exposure" "$tag"`。对每个样本核验截断只涉及提示，训练保留完整回答与 EOS，输入长度逐条复核。每行 `inputs_sha256` 是按文件顺序对各题的 ID、实际提示 token、监督 token 三元组先逐行计算摘要，再对摘要列表计算 SHA-256。开发集的监督列为空列表。
+在对应的分词环境中分别核算 `ouro-trace`、`inkling-crg`、`inkling-trace`。以第一组为例。
+
+```bash
+tag=ouro-trace
+python -m "$study.exposure" "$tag" --out "$REP_ROOT/diagnostics/$tag"
+for table in inputs.csv cost.csv
+do
+  cmp "$REP_ROOT/diagnostics/$tag/$table" "experiments/peft_replication/diagnostics/$tag/$table"
+done
+```
+
+对每个样本核验截断只涉及提示，训练保留完整回答与 EOS，输入长度逐条复核。每行 `inputs_sha256` 是按文件顺序对各题的 ID、实际提示 token、监督 token 三元组先逐行计算摘要，再对摘要列表计算 SHA-256。开发集的监督列为空列表。
 
 [Ouro × TRACE](diagnostics/ouro-trace/cost.csv)、[Inkling × CRG](diagnostics/inkling-crg/cost.csv)、[Inkling × TRACE](diagnostics/inkling-trace/cost.csv)各有 20 行计划量。混合组为同一轨迹的累计前缀，计算总量只取 512k 一行。串行组逐档相加。前向位置数在 Ouro 使用真实输入长度减一，在 Inkling 使用补齐长度。标定微批依次在六个读出上计算，另列次数。监督暴露、优化步和微批数含义不同。
 
@@ -79,7 +90,7 @@ CUDA_VISIBLE_DEVICES=4 python -m "$study.precision_layers"
 
 ## 调度和版本核验
 
-最先使用 GPU 4–7。在增加空闲 GPU 0–3 的许可后，按 Ouro × TRACE、Inkling × CRG、Inkling × TRACE 的顺序完成各组。每次只选择空闲卡，一个进程使用一张卡。同一组内按预算并行不同的串行训练和只读评测。单条混合轨迹上的后续更新始终依赖上一步。
+最先使用 GPU 4–7。在增加空闲 GPU 0–3 的许可后，三个组合可以并行。长轨迹与独立终点调度到不同卡上。每次只选择空闲卡，一个进程使用一张卡。同一组内按预算并行不同的串行训练和只读评测。单条混合轨迹上的后续更新始终依赖上一步。
 
 [初始环境](preflight/ouro-trace/dependencies-initial.json)和[扩充设备后的环境](preflight/ouro-trace/dependencies.json)相差一个文件。[训练引擎](engine.py)只扩大设备号检查和对应提示。对先前的运行，[审计器](evidence.py)还原这两处文本并核验原文件完整 SHA-256，同时保留物理设备 4–7 的约束。新任务按新摘要核对。继续旧运行使用[原始代码版本](https://github.com/ivowang/LoopLoRA/tree/65f935b/experiments/peft_replication)和原训练目录，避免改写运行清单。
 
@@ -99,7 +110,7 @@ CUDA_VISIBLE_DEVICES=4 python -m "$study.precision_layers"
 study=experiments.peft_replication
 CUDA_VISIBLE_DEVICES='' python -m experiments.trace-native-ce-seed11.inkling_storage \
   --snapshot "$INKLING_SNAPSHOT" --cache "$REP_CACHE"
-tag=inkling-crg  # 完成 B 组的训练和全部评测后，C 组改用 inkling-trace
+tag=inkling-crg  # C 组使用 inkling-trace
 python -m "$study.inkling_inputs" "$tag" --cpu
 CUDA_VISIBLE_DEVICES=4 python -m "$study.inkling_softcap_check"
 CUDA_VISIBLE_DEVICES=4 python -m "$study.inkling_inputs" "$tag"
@@ -119,7 +130,7 @@ python -m "$study.dependencies" "$tag"
 
 ### 仅保留的数值诊断
 
-[直接读取压缩码的专家乘法](inkling_gemm.py)与[在同一行的副本上并行做三个探针](inkling_probes.py)只用于数值诊断。四个训练批次均从首阶段同一初始化进行一次更新。批次名称仅标记日程来源。两个对照都采用仓库的相对位置偏置优化。以下是专家乘法原型相对原生 `grouped_mm` 的梯度余弦。
+[直接读取压缩码的专家乘法](inkling_gemm.py)与[在同一行的副本上并行做三个探针](inkling_probes.py)只用于数值诊断。四个训练批次均从首阶段同一初始化进行一次更新。批次名称仅标记日程来源。两个对照都采用仓库的相对位置偏置优化。以下比较同时更换专家乘法与门控的联合原型和原生 `grouped_mm` 与原生门控。梯度余弦差异无法单独归因于某一项替换。
 
 | 批次 | [默认精度](diagnostics/inkling/default.json) | [关闭 BF16 降精度累加](diagnostics/inkling/strict.json) |
 | --- | ---: | ---: |
@@ -139,7 +150,7 @@ CUDA_VISIBLE_DEVICES=4 python -m "$study.inkling_precision" --no-reduced-precisi
 
 ### 正式训练和评测
 
-Inkling 使用专用入口。以下以 B 组首档为例。混合轨迹的 `--stop` 在指定步保存恢复点并退出。如果这一步恰好是评测档位，还会同时导出适配器。省略时按连续日程运行到 512k。临时停止后用同一命令去掉 `--stop` 恢复。续训前用 [evidence.chain](evidence.py) 的 `recovery=True, tensors=True` 核对提交链、优化器状态和评测权重。C 组首档对应 64 步。
+Inkling 使用专用入口。`inkling_recipe.py` 将两种正式预检与模型实现、软件源码及运行入口绑定，主程序和后续审计都会校验。旧预检或通过通用训练入口得到的 Inkling 清单无法通过审计。每组单独核对生成压力检查和软截断检查的摘要。以下以 B 组首档为例。混合轨迹的 `--stop` 在指定步保存恢复点并退出。如果这一步恰好是评测档位，还会同时导出适配器。省略时按连续日程运行到 512k。临时停止后用同一命令去掉 `--stop` 恢复。续训前用 [evidence.chain](evidence.py) 的 `recovery=True, tensors=True` 核对提交链、优化器状态和评测权重。C 组首档对应 64 步。
 
 ```bash
 CUDA_VISIBLE_DEVICES=4 python -m "$study.inkling" inkling-crg mixed --stop 60

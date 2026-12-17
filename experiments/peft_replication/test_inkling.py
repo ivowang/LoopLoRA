@@ -115,3 +115,31 @@ def test_long_answer_softcap(n):
     a, b = compute(head, x, y), compute(bounded_softcap(head), x, y)
     for u, v in zip(a, b, strict=True):
         assert torch.equal(u, v)
+
+
+def test_inkling_pilot_provenance(tmp_path, monkeypatch):
+    import json
+    from experiments.ouro_crg_full_sft.common import read, write
+    from . import inkling_recipe as recipe
+    from .protocol import HERE
+    monkeypatch.setenv('REP_ROOT', str(tmp_path))
+    monkeypatch.setattr(recipe, 'transformers_sources', lambda: {'installed-model': 'native-fixture'})
+    tag = 'inkling-crg'
+    folder = tmp_path/'preflight'/tag
+    old = HERE/'diagnostics'/'inkling'/'lookup'/tag
+    for method in ('mixed','cl'):
+        write(folder/f'{method}.json', read(old/f'{method}.json'))
+    with pytest.raises(ValueError, match='dedicated entry'):
+        recipe.verify_pilots(tag)
+    for method in ('mixed','cl'):
+        # The numerical fixture is immaterial here. Test entry point and hash checks only.
+        path = folder/f'{method}.json'
+        sample = dict(tag=tag, method=method, stage=1 if method == 'mixed' else 2,
+                      restart_identical=True, merge_identical=True, initial='same')
+        recipe.record_pilot(tag, method, path, sample)
+    assert set(recipe.verify_pilots(tag)) == {'cl.json','mixed.json'}
+    proof = json.loads((folder/'cl.json').read_text())
+    proof['recipe']['code']['engine'] = 'changed'
+    write(folder/'cl.json', proof)
+    with pytest.raises(ValueError, match='dedicated entry'):
+        recipe.verify_pilots(tag)

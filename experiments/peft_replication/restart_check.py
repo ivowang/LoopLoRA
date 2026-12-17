@@ -7,17 +7,26 @@ from .protocol import HERE, check, root
 TAG = "ouro-trace"
 
 
-def overlap(arm, start, last):
+def overlap(arm, start, steps):
     chain(TAG, arm)
-    values = {}
+    runs = []
+    last = steps[-1]
     for line in (root()/'logs'/f'{TAG}-{arm}.log').read_text().splitlines():
         if not line.startswith('{"time":'):
             continue
         r = json.loads(line)
-        if r['event'] == 'progress' and start < r['step'] <= last:
-            values.setdefault(r['step'], []).append((r['examples'], r['stage'], r['ce']))
+        if r['event'] == 'loading':
+            if len(runs) == 2:
+                break
+            check(r['tag'] == TAG and r['arm'] == arm and r['start'] == (0 if not runs else start),
+                  "Unexpected loading point")
+            runs.append({})
+        if r['event'] == 'progress' and r['step'] in steps:
+            check(r['arm'] == arm and runs and r['step'] not in runs[-1], "Ambiguous progress line")
+            runs[-1][r['step']] = (r['examples'], r['stage'], r['ce'])
+    check(len(runs) == 2 and tuple(runs[0]) == tuple(runs[1]) == steps and runs[0] == runs[1],
+          "Repeated progress missing or changed across launches")
     records = directory(TAG, arm)/'records'
-    check(values and last in values, "No overlapping log points")
     done = read(directory(TAG, arm)/'latest.json')['step']
     check(done >= last, "Overlapping segment not yet committed")
     updates, files = {}, []
@@ -29,11 +38,8 @@ def overlap(arm, start, last):
             if rec['step'] >= last:
                 break
     points = []
-    for g, data in sorted(values.items()):
-        count, stage, ce = data[0]
-        if len(data) == 1:
-            continue
-        check(len(set(data)) == 1 and ce == round(updates[g]['ce'], 6), "Repeated log disagreement")
+    for g, (count, stage, ce) in runs[0].items():
+        check(ce == round(updates[g]['ce'], 6), "Repeated log disagreement")
         points.append(dict(step=g, examples=count, stage=stage, ce_6dp=ce))
     check(points and points[-1]['step'] == last, "Last common progress record missing")
     return dict(arm=arm, restart_step=start, restart_record=sha(records/f'{start:06}.json'),
@@ -56,7 +62,9 @@ def first_prefix(arms):
 
 
 def main():
-    restarts = [overlap('mixed', 6528, 6625), overlap('cl032', 1920, 2030), overlap('cl512', 10368, 10375)]
+    restarts = [overlap('mixed', 6528, (6550,6575,6600,6625)),
+                overlap('cl032', 1920, (1925,1950,1975,2000,2025,2030)),
+                overlap('cl512', 10368, (10375,))]
     prefix = first_prefix(['cl016', 'cl032', 'cl064', 'cl128', 'cl256', 'cl512'])
     write(HERE/'diagnostics'/TAG/'restart.json', dict(restarts=restarts, first_128_updates=prefix))
     print("Verified", sum(len(r['repeated_printed_values']) for r in restarts), "logged steps and",

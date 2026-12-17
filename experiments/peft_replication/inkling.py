@@ -4,14 +4,10 @@ from contextlib import ExitStack, contextmanager, nullcontext
 from unittest.mock import patch
 import os
 import torch
-from experiments.ouro_crg_full_sft.common import lock, sha
+from experiments.ouro_crg_full_sft.common import lock
 from . import engine, preflight, train
-from .protocol import ARMS, HERE, TAGS, check
-
-
-def code_id(tag):
-    modules = ("train", "engine", "protocol", "inkling")
-    return {m: sha(HERE/f"{m}.py") for m in modules}
+from .protocol import ARMS, TAGS, check
+from .inkling_recipe import code_id, record_pilot, verify_run
 
 
 def bounded_softcap(original):
@@ -87,8 +83,13 @@ def main():
     with session():
         if args.pilot:
             check(args.arm in ("mixed", "cl512") and not args.stop, "Choose mixed or cl512 for pilots")
-            preflight.pilot(args.tag, args.arm == 'mixed')
+            method = 'mixed' if args.arm == 'mixed' else 'cl'
+            def store(path, data):
+                record_pilot(args.tag, method, path, data)
+            with patch.object(preflight, 'write', store):
+                preflight.pilot(args.tag, args.arm == 'mixed')
         else:
+            verify_run(args.tag)
             with lock(train.train_dir(args.tag, args.arm)/'train.lock'):
                 train.train(args.tag, args.arm, stop=args.stop)
 

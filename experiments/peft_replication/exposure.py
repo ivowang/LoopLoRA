@@ -11,7 +11,7 @@ from experiments.ouro_crg_full_sft.common import digest
 from looplora.run import EVAL_TOKENS
 from looplora.training import encode_pair, microbatches, prompt_ids
 from .ouro import PackedOuro
-from .protocol import ARMS, GRID, HERE, TAGS, budget, check, inputs, lengths, plan, settings
+from .protocol import ARMS, GRID, TAGS, budget, check, inputs, lengths, plan, root, settings
 
 
 @dataclass(frozen=True)
@@ -130,7 +130,7 @@ if __name__ == '__main__':
     cli.add_argument("--out", type=Path)
     args = cli.parse_args()
     tag = args.tag
-    where = args.out or HERE/'diagnostics'/tag
+    where = args.out or root()/'diagnostics'/tag
     ouro = tag == 'ouro-trace'
     local = os.environ['LOOPLORA_OURO_SNAPSHOT' if ouro else 'INKLING_SNAPSHOT']
     tok = AutoTokenizer.from_pretrained(local, local_files_only=True, trust_remote_code=ouro)
