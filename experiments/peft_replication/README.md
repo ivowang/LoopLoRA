@@ -180,6 +180,14 @@ python -m "$study.report" inkling-crg
 python -m "$study.ledger" inkling-crg
 ```
 
+同卡连续运行几档独立串行训练时可用 [serial.py](serial.py)。每一档使用独立的训练进程和目录，检查空闲卡、依赖、预检与恢复件。训练结束后核对权重和 Fisher 历史，再把主评与重放放到两个独立进程中执行。设备锁由子进程继承，仅协调同一 `REP_ROOT` 下的 `serial` 命令。每次启动还检查物理显存与占卡进程。传入的列表只规定卡上执行次序。不同预算不传递学习状态。
+
+```bash
+CUDA_VISIBLE_DEVICES=6 python -m experiments.peft_replication.serial inkling-crg --budget 1000 2000
+```
+
+默认 `--evaluate both` 要求评测时已有相应混合检查点。只训练可用 `--evaluate none`，只评测串行终点可用 `--evaluate cl`。选用 `--evaluate available` 时，如果混合轨迹尚未达到该档，先对串行终点做主评与重放，并记录 `mixed_pending`。混合模型就绪后使用 `inkling_decode` 补评。任一方法未完成的档位都不进入配对报告。正式原机核验可加 `--archived`。
+
 ### 成绩和证据
 
 [汇总脚本](report.py)仅纳入同一档两臂都通过[逐题复核](audit.py)的结果。未完成时只列已测点，十档全齐后加 `--final` 做完整性检查。原始回答与训练记录在 `REP_ROOT`。发布表格中的摘要分别指向评测适配器、主评输出、独立重放和逐题文本。分差在未舍入分数上计算。表格中的空白表示该指标不适用或在已测点尚未达到。
