@@ -35,3 +35,25 @@ def test_archived_crg():
     for count, ratio in ((100, .5), (183, 2)):
         assert binary[100*count/256]["exposure_ratio_mixed_over_sequential"] == ratio
     assert all(r["change_in_contribution_pp"] is None for r in data["comparison"][:10])
+
+
+def test_preflight_files_are_not_the_earlier_prototypes():
+    import json
+    from experiments.ouro_crg_full_sft.common import sha
+    from .inkling_recipe import MODULES
+    for tag in ('inkling-crg', 'inkling-trace'):
+        folder = HERE/'preflight'/tag
+        identities = json.loads((folder/'dependencies.json').read_text())
+        assert identities['checks']['softcap.json'] == sha(HERE/'diagnostics'/'inkling'/'softcap.json')
+        assert identities['checks']['prefill.json'] == sha(folder/'prefill.json')
+        for method in ('mixed', 'cl'):
+            path = folder/f"{method}.json"
+            assert identities['preflight'][path.name] == sha(path)
+            pilot = json.loads(path.read_text())
+            entry = pilot['recipe']
+            assert entry['vocab_offload'] == tag.endswith('trace')
+            assert entry['gate'] == entry['relative_bias'] == 'transformers'
+            assert entry['transformers_sources'] == identities['transformers_sources']
+            assert entry['code'] == {m:sha(HERE/f'{m}.py') for m in MODULES}
+            assert entry['experts'] == 'grouped_mm' and entry['depth'] == 3
+            assert pilot['restart_identical'] and pilot['merge_identical']

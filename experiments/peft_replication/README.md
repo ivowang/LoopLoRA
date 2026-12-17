@@ -128,6 +128,19 @@ python -m "$study.dependencies" "$tag"
 3. TRACE 原生相对位置索引的反传在长序列上额外需要临时空间。训练入口用 Accelerate 将冻结的词嵌入和输出头保存在主机，调用前调回 GPU。超过 1,024 个监督 token 的微批在软截断时用 `save_on_cpu` 暂存反传所需的 FP32 张量。前向、反传和交叉熵仍在 GPU 完成。[固定随机 BF16 输入检查](inkling_softcap_check.py)中，1,682 × 200,058 个位置的[软截断输出、交叉熵与输入梯度](diagnostics/inkling/softcap.json)在暂存前后逐位一致，峰值减少 1,345,990,656 字节。
 4. [生成](inkling_decode.py)使用原生 `prefill_chunk_size`，逐批保存题号和截到首个 EOS 的 token ID。主评和重新加载后的独立合并使用相同分块。[CPU 审计](inkling_evidence.py)重建输入、核验结束原因并重算分数。这个检查能检验重放一致性，未比较其他分块方式。
 
+### 正式配置的单卡预检记录
+
+各组在一张 RTX 5090 上分别跑通了混合更新、两阶段串行训练、恢复和合并生成。两组各取五个覆盖不同形状边界的实际生成批次完整解码，不计开发分。下表均为 PyTorch 实际分配显存的峰值，单位 MiB，四舍五入到整数。
+
+| 依赖和实现摘要 | 混合预检 | 两阶段串行预检 | 生成压力检查 | 全开发集批数 |
+| --- | ---: | ---: | ---: | ---: |
+| [Inkling × CRG](preflight/inkling-crg/dependencies.json) | [29,974](preflight/inkling-crg/mixed.json) | [29,819](preflight/inkling-crg/cl.json) | [29,799](preflight/inkling-crg/prefill.json) | 28 |
+| [Inkling × TRACE](preflight/inkling-trace/dependencies.json) | [29,993](preflight/inkling-trace/mixed.json) | [30,040](preflight/inkling-trace/cl.json) | [28,969](preflight/inkling-trace/prefill.json) | 41 |
+
+两组均在中途保存优化器和随机状态，下一步的梯度、训练统计和更新后因子逐位一致。串行另核对旧分支冻结、历史惩罚、长样本标定。训练预检的总时间可包含预加载主机张量后等待前一进程释放设备的时间，不能据此估计训练吞吐。
+
+TRACE 使用原生相对位置偏置后，直接常驻全部词表权重的试跑在长序列反传时显存不足。用 Accelerate 管理两块冻结权重后通过。训练预检末尾的小样生成会触发 Transformers 对首个参数暂存在 meta 设备的告警。实际执行层按钩子调回 CUDA，两种合并结果及生成 token 相同。正式评测和生成压力检查在未启用该词表卸载的独立模型上执行。两组的短卷积均使用当前 Transformers 自带的 PyTorch 回退实现。
+
 ### 仅保留的数值诊断
 
 [直接读取压缩码的专家乘法](inkling_gemm.py)与[在同一行的副本上并行做三个探针](inkling_probes.py)只用于数值诊断。四个训练批次均从首阶段同一初始化进行一次更新。批次名称仅标记日程来源。两个对照都采用仓库的相对位置偏置优化。以下比较同时更换专家乘法与门控的联合原型和原生 `grouped_mm` 与原生门控。梯度余弦差异无法单独归因于某一项替换。

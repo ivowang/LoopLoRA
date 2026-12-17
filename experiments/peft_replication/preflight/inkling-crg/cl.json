@@ -1,0 +1,120 @@
+{
+  "batches": [
+    {
+      "ce": 9.5462060546875,
+      "micro": 2,
+      "norm": 1.579451560974121,
+      "reg": 0.0,
+      "tokens": 50
+    },
+    {
+      "ce": 7.966835640572213,
+      "micro": 2,
+      "norm": 1.4280683994293213,
+      "reg": 0.0,
+      "tokens": 37
+    },
+    {
+      "ce": 8.180498758951822,
+      "micro": 2,
+      "norm": 1.5586999654769897,
+      "reg": 5.637995127472095e-05,
+      "tokens": 36
+    },
+    {
+      "ce": 8.180498758951822,
+      "micro": 2,
+      "norm": 1.5586999654769897,
+      "reg": 5.637995127472095e-05,
+      "tokens": 36
+    },
+    {
+      "ce": 0.5560654109474946,
+      "micro": 2,
+      "norm": 0.16385619342327118,
+      "reg": 0.000330653740093112,
+      "tokens": 938
+    }
+  ],
+  "calibration": [
+    {
+      "captured_trace_sum": 1650.3896484375,
+      "micro": 5,
+      "rank": 24,
+      "readout_passes": {
+        "2": 3,
+        "3": 3
+      },
+      "retries": [],
+      "rows": 5,
+      "seconds": 43.228767929947935,
+      "tokens": 15,
+      "tokens_by_depth": {
+        "2": 45,
+        "3": 45
+      },
+      "trace_sum": 1739.90185546875
+    },
+    {
+      "captured_trace_sum": 1105.172607421875,
+      "micro": 1,
+      "rank": 24,
+      "readout_passes": {
+        "2": 3,
+        "3": 3
+      },
+      "retries": [],
+      "rows": 1,
+      "seconds": 8.885223135002889,
+      "tokens": 40,
+      "tokens_by_depth": {
+        "2": 120,
+        "3": 120
+      },
+      "trace_sum": 1131.5943603515625
+    }
+  ],
+  "generated": [
+    [
+      68014,
+      45101,
+      68014,
+      371
+    ]
+  ],
+  "initial": "963c8f4b26dabdb31fad31439adb5e855aa3e80ddd61bd09f54a7ea03c4ef32b",
+  "merge_identical": true,
+  "method": "cl",
+  "peak": 31267704832,
+  "recipe": {
+    "attention": "eager",
+    "calibration": "shared_fisher",
+    "code": {
+      "engine": "34dbeaa0b7ba6547d15601e3c93d69e7eaf30804a43e8baee686d877f805595d",
+      "inkling": "974df882608774317dc7577784d9e9a8f206baa972ed2f8bd2ca81957cc7f1c4",
+      "inkling_recipe": "c20bb82cb11dbf4add6bd505a4f1a8fadebe4fac2855a7291b7316acfb8dcbf2",
+      "protocol": "75a47d8e524df3ff6c2ef30aefa0de12428701c3962a8c466bebcdd5cfa805e6",
+      "train": "6f3470c5c1c047e82799cedd1a408df434a8dab8e37a7a6e2ad0989a21538fef"
+    },
+    "depth": 3,
+    "entry": "experiments.peft_replication.inkling",
+    "eos": 199999,
+    "experts": "grouped_mm",
+    "gate": "transformers",
+    "pad": 199998,
+    "preflight": "bd56bcff703c4843fa1f5f0f27d50cd3dea3257f5682921dbfa425b61ad62a74",
+    "relative_bias": "transformers",
+    "transformers_sources": {
+      "generation/configuration_utils.py": "95fb4e13bc40fc9a39bfc7dededa69fe5ae84b9b126c55cd9733e955ce29140d",
+      "generation/utils.py": "7b8ea20ffbc944178c57bc9cf40bad80973e0926a5f4d97d35aa5b994dc7cbfb",
+      "integrations/moe.py": "fc7d77350019528fb830afb9cd683bf4f768ee0d9839cc70fadade32b281ea3f",
+      "models/inkling2_loop/modeling_inkling2_loop.py": "6c2ea1859c77b8f255facaaa1ede45dc9d77ab4573a0fcc89c96f8b033eaddb5"
+    },
+    "vocab_offload": false
+  },
+  "restart_identical": true,
+  "seconds": 110.93688882095739,
+  "stage": 2,
+  "stress_step": 24309,
+  "tag": "inkling-crg"
+}
