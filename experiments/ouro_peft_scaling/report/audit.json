@@ -1,16 +1,28 @@
 {
+  "continuity": {
+    "factors": "7fcee8e2115d065b3f47bb23a8c80f4fd38552831c95bd7f50ab404a8709a0f6",
+    "logs": "e7a41c6d752b15ed064a1c5ef79de49fb91d3cddc96a198dec2cee6c9c76dc94",
+    "optimizer": "9703ea75711ea9c873ac71d4eedc9014b99073eb135db91c64199ca0f4f29e6c",
+    "records": "3559cbc899af63cb8eef66e952c1d4e739485f1c2e0f8faaaf2e987e96956973",
+    "resume": "e314907e2fa10c71817c576085b8854e0a0df74fc6e43817a0cd4f039dabf15b",
+    "through_step": 8000,
+    "verified_updates": 500
+  },
   "dev": {
-    "cells": 160,
-    "decoder": "fd1872982bc1934ae90f40bc3159ca1083de55f98d30020c5fe996dfa1d945b2",
-    "generated_tokens": 777139,
-    "judged": 40960,
+    "cells": 200,
+    "decoders": {
+      "current": "f566379b98e0a6f7e0f6f2c747811ea969f3795497f688894a5207cf8f325cde",
+      "initial": "fd1872982bc1934ae90f40bc3159ca1083de55f98d30020c5fe996dfa1d945b2"
+    },
+    "generated_tokens": 962288,
+    "judged": 51200,
     "length_stops": 477,
-    "matched_texts": 40960,
-    "replay_cells": 160
+    "matched_texts": 51200,
+    "replay_cells": 200
   },
   "events": {
-    "decoded_and_replayed_cells": 320,
-    "files": 28,
+    "decoded_and_replayed_cells": 400,
+    "files": 42,
     "interrupted_workers": [
       "eval5-next.log"
     ],
@@ -131,20 +143,43 @@
         ],
         "svd_recoveries": 1
       },
-      "mixed": {
-        "checked_updates": 321,
+      "cl256": {
+        "checked_updates": 641,
         "discarded_events": 0,
-        "events": 342,
+        "events": 672,
         "recomputed_stages": [],
         "repeated_update_checks": 0,
         "starts": [
           1
         ],
         "svd_recoveries": 0
+      },
+      "cl512": {
+        "checked_updates": 1281,
+        "discarded_events": 0,
+        "events": 1312,
+        "recomputed_stages": [],
+        "repeated_update_checks": 0,
+        "starts": [
+          1
+        ],
+        "svd_recoveries": 0
+      },
+      "mixed": {
+        "checked_updates": 1282,
+        "discarded_events": 0,
+        "events": 1351,
+        "recomputed_stages": [],
+        "repeated_update_checks": 0,
+        "starts": [
+          1,
+          8001
+        ],
+        "svd_recoveries": 0
       }
     }
   },
-  "files": 750,
+  "files": 982,
   "first_task_comparisons": {
     "cl001": {
       "identical_diagnostics": true,
@@ -173,14 +208,22 @@
     "cl064": {
       "identical_diagnostics": true,
       "steps": 400
+    },
+    "cl128": {
+      "identical_diagnostics": true,
+      "steps": 800
+    },
+    "cl256": {
+      "identical_diagnostics": true,
+      "steps": 1600
     }
   },
   "total": {
-    "calibration_rows": 9960,
-    "calibrations": 80,
-    "checkpoints": 99,
-    "examples": 383000,
-    "steps": 23930
+    "calibration_rows": 12520,
+    "calibrations": 100,
+    "checkpoints": 167,
+    "examples": 1535000,
+    "steps": 95930
   },
   "train": {
     "cl001": {
@@ -288,15 +331,42 @@
       "tokens": 2308392,
       "unpadded": 19333704
     },
+    "cl256": {
+      "calibration_rows": 1280,
+      "calibration_tokens": 22325,
+      "calibrations": 10,
+      "checkpoints": 10,
+      "examples": 256000,
+      "nonzero_penalties": 14399,
+      "padded": 44816866,
+      "signature": "aa8e76edf0024c0c8d08c9cc0f970b04c4a7b493e81e2fa907cf72d464a18c00",
+      "steps": 16000,
+      "tokens": 4616784,
+      "unpadded": 38667408
+    },
+    "cl512": {
+      "calibration_rows": 1280,
+      "calibration_tokens": 22325,
+      "calibrations": 10,
+      "checkpoints": 10,
+      "examples": 512000,
+      "nonzero_penalties": 28799,
+      "padded": 89627666,
+      "signature": "d1fad23cfcce2fe29371cd81ebbce51bb415e5ad5977ae0dbdb4a43c8465d47b",
+      "steps": 32000,
+      "tokens": 9233568,
+      "unpadded": 77334816
+    },
     "mixed": {
-      "checkpoints": 19,
-      "examples": 128000,
+      "checkpoints": 67,
+      "continuation_signature": "ca7f35e363eff4b293ca66206c502da4ce51dedf98efb644dc9eb197f9cf9c39",
+      "examples": 512000,
       "nonzero_penalties": 0,
-      "padded": 38141200,
+      "padded": 152643360,
       "signature": "e2ce412734a23e3ecb0d4936c9f06e483067ce7cf2b1d232fe661cbbf99171a7",
-      "steps": 8000,
-      "tokens": 2308392,
-      "unpadded": 19333704
+      "steps": 32000,
+      "tokens": 9233568,
+      "unpadded": 77334816
     }
   }
 }

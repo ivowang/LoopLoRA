@@ -71,6 +71,7 @@ python -B -m "$mod.replicate" "$work"
 复核这一区间需要前述续训目录内的原始记录、日志和第 7,500、8,000、8,500 步的完整状态。复核脚本只读这些文件。以下命令在仓库根目录执行，使用一张空闲卡。
 
 ```bash
+export E1_INPUT_ROOT="${E1_INPUT_ROOT:-$work/inputs}"
 export SCALE_RUN="$work/run" SCALE_STORE="$work/models"
 export CUBLAS_WORKSPACE_CONFIG=:4096:8
 export CUDA_VISIBLE_DEVICES=$(nvidia-smi --id=7 --query-gpu=uuid --format=csv,noheader)
