@@ -1,0 +1,122 @@
+"""Export the paired task and macro comparisons. No scores are used to choose the grid."""
+import argparse
+import csv
+from itertools import groupby
+from pathlib import Path
+from statistics import fmean
+from .protocol import GRID, HERE, TAGS, check, settings
+
+
+def first_reached(series, threshold):
+    hits = [n for n, x in series if x >= threshold]
+    if not hits:
+        return None, None
+    first = min(hits)
+    lower = [n for n, x in series if n > first and x < threshold]
+    return first, " ".join(str(n) for n in lower)
+
+
+def thresholds(rows):
+    for task, data in groupby(sorted(rows, key=lambda x: (x['task'], x['examples'])), key=lambda x: x['task']):
+        pairs = list(data)
+        mixed = [(r["examples"], r["mixed_pct"]) for r in pairs]
+        sequential = [(r["examples"], r["sequential_pct"]) for r in pairs]
+        for level in sorted({x for _, x in mixed + sequential}):
+            a, after_a = first_reached(mixed, level)
+            b, after_b = first_reached(sequential, level)
+            yield dict(task=task, threshold_pct=level, zero_reference=level == 0,
+                       first_observed_mixed=a, first_observed_sequential=b,
+                       exposure_ratio_mixed_over_sequential=a/b if a and b else None,
+                       later_below_mixed=after_a, later_below_sequential=after_b)
+
+
+def tables(tag, pairs):
+    _, bench, tasks, _ = settings(tag)
+    k = len(tasks)
+    scores, summary, by_task, previous = [], [], [], {}
+    last = None
+    for n, items in groupby(pairs, key=lambda pair: pair[0]["examples"]):
+        group = list(items)
+        check(tuple(a['task'] for a, b, _ in group) == tasks and
+              all(a["task"] == b["task"] and b["examples"] == n for a,b,_ in group), "Unpaired tasks")
+        gaps = [b["score_pct"]-a["score_pct"] for a,b,_ in group]
+        gap = fmean(gaps)
+        for i, (a,b,joint) in enumerate(group):
+            scores.extend([a,b])
+            task = a["task"]
+            minus = fmean(gaps[:i] + gaps[i+1:])
+            change = (gaps[i]-previous[task])/k if last is not None and last*2 == n else None
+            by_task.append(dict(examples=n, task=task, count=a["count"], mixed_pct=a["score_pct"],
+                                sequential_pct=b["score_pct"], delta_pp=gaps[i], contribution_pp=gaps[i]/k,
+                                change_in_contribution_pp=change, delta_without_task_pp=minus,
+                                changes_sign=(gap > 0)-(gap < 0) != (minus > 0)-(minus < 0), **joint))
+            previous[task] = gaps[i]
+        last = n
+        row = dict(examples=n, epochs=n/(7047 if bench == "trace" else 16000), steps=group[0][0]["updates"],
+                   target_tokens=group[0][0]["target_tokens"], mixed_pct=fmean(a["score_pct"] for a,b,_ in group),
+                   sequential_pct=fmean(b["score_pct"] for a,b,_ in group), delta_pp=gap,
+                   sequential_higher=sum(x > 0 for x in gaps), tie=gaps.count(0), mixed_higher=sum(x < 0 for x in gaps))
+        if bench == 'trace':
+            for col in ('unique', 'trimmed'):
+                values = []
+                for a, b, _ in group:
+                    values.append([x[col+'_score_pct'] if x[col+'_score_pct'] is not None else x["score_pct"]
+                                   for x in (a,b)])
+                row[col+'_mixed_pct'] = fmean(x for x,y in values)
+                row[col+'_sequential_pct'] = fmean(y for x,y in values)
+                row[col+'_delta_pp'] = fmean(y-x for x,y in values)
+        else:
+            bi = tasks.index('binary_alternation')
+            row['binary_alternation_delta_pp'] = gaps[bi]
+            row['other_nine_delta_pp'] = fmean(gaps[:bi]+gaps[bi+1:])
+        summary.append(row)
+    return dict(scores=scores, comparison=by_task, averages=summary, thresholds=list(thresholds(by_task)))
+
+
+def summary(tag, data):
+    rows = data["averages"]
+    model, bench, tasks, depth = settings(tag)
+    name = ("Ouro-1.4B" if model == "ouro" else "Inkling 2 Mini Base") + " × " + bench.upper()
+    full = tuple(x['examples'] for x in rows) == GRID
+    metric = "十项 pass@1" if bench == "crg" else "八项 OP"
+    title = "完整十档" if full else f"中间结果，已复核 {len(rows)}/10 档"
+    lines = [f"# {name}", "", f"**{title}。** 训练和推理均为 d={depth}，seed 101。"
+             f"下表为开发集{metric}等权宏平均，按百分制展示。差值取串行减混合，单位为百分点。"
+             "统计仅包含主评测与独立重放逐条一致的完整配对。", "",
+             "| 暴露量 | 更新步数 | 混合 LoRA | 串行 LoopLoRA | 差值 | 串行高 / 平 / 混合高 |",
+             "| ---: | ---: | ---: | ---: | ---: | ---: |"]
+    for r in rows:
+        lines.append(f"| {r['examples']//1000}k | {r['steps']:,} | {r['mixed_pct']:.2f} | "
+                     f"{r['sequential_pct']:.2f} | {r['delta_pp']:+.2f} | "
+                     f"{r['sequential_higher']} / {r['tie']} / {r['mixed_higher']} |")
+    if len(rows) >= 2:
+        lines += ["", "![两种方法各任务的开发集得分](curves.png)", ""]
+    lines += ["", "混合组每个点来自同一条训练轨迹。串行组每档从底座重新开始，完成全部任务后评测。"
+              "单种子对照无法分离训练顺序、容量、优化器切换、损失权重和历史保护的各自影响。", "",
+              "[宏平均](averages.csv) · [逐任务与重放摘要](scores.csv) · [贡献与逐项剔除](comparison.csv) · "
+              "[首次达到与后续回落](thresholds.csv)", "",
+              "首次达到只在表中已有的档位查找，空白表示尚未观测到。比值为混合预算除以串行预算。"
+              "保留零分参照用于校核，不能据此判定学会。", ""]
+    return "\n".join(lines)
+
+
+def export(tag, data, dest):
+    dest.mkdir(parents=True, exist_ok=True)
+    for name, rows in data.items():
+        with (dest/f"{name}.csv").open("w", newline="", encoding="utf-8") as f:
+            csv_out = csv.DictWriter(f, fieldnames=list(rows[0]), lineterminator="\n")
+            csv_out.writeheader()
+            csv_out.writerows(rows)
+    (dest/"README.md").write_text(summary(tag, data), encoding="utf-8")
+
+
+if __name__ == "__main__":
+    from .audit import audited_pairs
+    parser = argparse.ArgumentParser()
+    parser.add_argument("tag", choices=TAGS)
+    parser.add_argument("--final", action="store_true")
+    parser.add_argument("--out", type=Path)
+    args = parser.parse_args()
+    result = tables(args.tag, audited_pairs(args.tag, final=args.final))
+    export(args.tag, result, args.out or HERE/"report"/args.tag)
+    print(summary(args.tag, result))
