@@ -2,7 +2,7 @@
 
 ## 摘要
 
-LoopLoRA 在冻结循环语言模型的 Q/V 投影上为每个任务增加一组 LoRA 因子。每轮复用同一组投影权重。任务交叉熵只在原生最后一轮计算。每个任务训练结束后，从多个循环深度的预测分布抽样，估计共享投影的输入侧 Fisher 摘要。后续任务的损失包含相对各历史检查点的累计权重位移正则。推理时将各任务增量合并到共享投影。
+LoopLoRA 在冻结循环语言模型的 Q/V 投影上为每个任务增加一组 LoRA 因子，各轮复用同一组权重。我们用读出深度与下一 token 的联合分布描述历史模型的行为。其相对熵可分解为深度平均预测的变化和候选 token 在各深度间相对支持度的变化。任务交叉熵只在原生最后一轮计算。每个任务结束后，从多个深度的预测分布抽样，估计共享投影的输入侧 Fisher 摘要。后续任务的损失包含相对各历史检查点的累计权重位移正则。推理时将各任务增量合并到共享投影。
 
 实验使用 Ouro-1.4B 和 Inkling 2 Mini Base，在 TRACE 官方顺序 1 与 CRG Algorithmic 发布顺序上分别训练和评测。种子为 11。主实验包括秩 8 和秩 32 的 LoopLoRA 以及六个顺序训练基线。另设普通 LoRA 的离线混合训练对照。Ouro 另有三组秩 8 消融。
 
@@ -65,6 +65,54 @@ $W_{0,\ell}$ 是冻结投影。每项任务使用一组秩 $r$ 的普通因子�
 
 ### 3.2 共享权重的多读出 Fisher
 
+#### 保留预测与深度间的相对变化
+
+固定指令和答案前缀 $x$，省略下文的条件 $x$。以 $p_{\theta,d}(y)$ 表示第 $d$ 轮对下一 token 的分布。给定读出集合 $\mathcal D$ 与固定权重 $\pi_d=1/|\mathcal D|$，定义
+
+$$
+q_\theta(d,y)=\pi_d p_{\theta,d}(y),\qquad
+m_\theta(y)=\sum_d q_\theta(d,y),\qquad
+\rho_\theta(d\mid y)=\frac{q_\theta(d,y)}{m_\theta(y)}.
+$$
+
+该联合分布记录一次读出的深度和一个候选 token。$m$ 是对深度取边缘的预测，$\rho$ 则在给定候选词后描述各深度对它的相对支持。对任意 $d,e$，有
+
+$$
+\log\frac{\rho_\theta(e\mid y)}{\rho_\theta(d\mid y)}
+=\log\frac{\pi_e}{\pi_d}+\log p_{\theta,e}(y)-\log p_{\theta,d}(y).
+$$
+
+**命题 1（Prediction and Refinement Preservation）。** 以刚学完任务 $i$ 的模型为锚点，与阶段 $k>i$ 的模型比较。分别按深度和 token 展开 KL 链式法则，得到
+
+$$
+\begin{aligned}
+J_{i,k}
+&=\mathrm{KL}(q_i\Vert q_k)
+=\sum_d\pi_d\,\mathrm{KL}(p_{i,d}\Vert p_{k,d})\\
+&=\underbrace{\mathrm{KL}(m_i\Vert m_k)}_{M_{i,k}\ \text{(prediction drift)}}
++\underbrace{\mathbb E_{y\sim m_i}\mathrm{KL}\!\left(\rho_i(\cdot\mid y)\Vert\rho_k(\cdot\mid y)\right)}_{R_{i,k}\ \text{(refinement drift)}} .
+\end{aligned}
+$$
+
+$M$ 衡量平均预测的变化。$R$ 衡量旧预测分布加权的跨深度相对支持度变化。例如两个阶段在第 2、3、4 轮对某个二元事件的概率分别为 $(0.2,0.8,0.9)$ 与 $(0.8,0.2,0.9)$。末轮预测和平均预测均相同，但 $R=0.5545$ nat。这里的 refinement 指不同读出之间的预测变化，无需假设每次循环都提高正确率。
+
+#### 联合分布的局部度量
+
+**命题 2（Fisher 分解）。** 在锚点 $\theta_i$ 处记 $g_d(y)=\nabla_\theta\log p_{i,d}(y)$，$\bar g(y)=\sum_d\rho_i(d\mid y)g_d(y)=\nabla_\theta\log m_i(y)$，并令 $Z_{de}(y)=g_e(y)-g_d(y)$。联合 KL 的二阶展开为 $\frac12\delta^\top F_i^q\delta+o(\|\delta\|^2)$。对固定前缀，按 $y$ 对分数向量的二阶矩作条件分解，有
+
+$$
+F_i^q=\sum_d\pi_d F_i^{(d)}
+=\underbrace{\mathbb E_{m_i}[\bar g\bar g^\top]}_{F_i^{\mathrm{pred}}}
++\underbrace{\mathbb E_{m_i}\!\left[\sum_{d<e}
+\rho_i(d\mid y)\rho_i(e\mid y) Z_{de} Z_{de}^\top\right]}_{F_i^{\mathrm{ref}}}.
+$$
+
+其中 $F_i^{(d)}=\mathbb E_{p_{i,d}}[g_d g_d^\top]$。第二项是条件协方差的期望，$Z_{de}$ 是跨深度对数概率比的梯度。仅对边缘预测 $m_i$ 计算 Fisher 得到第一项。对各深度的 Fisher 等权求和并归一化则包含两项。只选一个读出时，相对支持度项为零。
+
+#### 循环核的权重共享
+
+将循环核临时展开为参数独立的 $D$ 份副本，以 $\phi(W)=(W,\ldots,W)$ 表示参数绑定。由链式法则，共享参数上的 Fisher 为 $F_{\mathrm{shared}}=J_\phi^\top F_{\mathrm{unrolled}}J_\phi$，其中 $J_\phi$ 为绑定映射的雅可比。对第 $d$ 轮预测，只有前 $d$ 次调用贡献梯度。
+
 任务 $i$ 训练完毕后，在标定样本的有效答案位置使用真实 token 前缀。对每个标定读出 $d$，从该读出的预测分布抽样 $\tilde y$。记模型分数关于投影的共享权重梯度为 $G_{i,\ell}^{(d)}=\nabla_{W_{i,\ell}}\log p_i^{(d)}(\tilde y\mid x)$。若临时以 $W_{i,\ell,t}$ 记第 $t$ 轮的权重副本，则
 
 $$
@@ -84,12 +132,12 @@ $$
 这里 $x$ 取自标定集的有效答案位置。每个批次在各读出上使用相同的位置与相等的观测次数。一次观测 $o$ 选定读出 $d_o$，在该批次的 $N_o$ 个位置独立抽样。设投影有 $m$ 个输出维和 $n$ 个输入维。在所有循环轮次的同一投影上加入探针 $H_o M_o$，其中 $H_o\in\{-1,+1\}^{m\times p}$ 的元素独立等概率取值，$M_o\in\mathbb R^{p\times n}$ 初始化为零。对抽样 token 的对数概率之和关于 $M_o$ 求导，得到
 
 $$
-R_o=H_o^\top\sum_{z=1}^{N_o}G^{(d_o)}(z),\qquad
+S_o=H_o^\top\sum_{z=1}^{N_o}G^{(d_o)}(z),\qquad
 C_{i,\ell}C_{i,\ell}^\top\ \approx\
-\frac{\sum_o R_o^\top R_o}{p\sum_o N_o}.
+\frac{\sum_o S_o^\top S_o}{p\sum_o N_o}.
 $$
 
-式中 $G^{(d_o)}(z)$ 是位置 $z$ 的共享权重梯度。实现按批次拼接 $R_o$ 的行，累积到至少 $2q$ 行时压缩为前 $q$ 个主方向，保留对应的奇异值尺度。最后一次压缩与归一化得到至多 $q$ 列的摘要 $C_{i,\ell}$。 [推导](docs/studies/shared-fisher-lora/method.md) · [探针与标定](looplora/shared_fisher.py) · [行压缩](looplora/fisher.py)
+式中 $G^{(d_o)}(z)$ 是位置 $z$ 的共享权重梯度。实现按批次拼接 $S_o$ 的行，累积到至少 $2q$ 行时压缩为前 $q$ 个主方向，保留对应的奇异值尺度。最后一次压缩与归一化得到至多 $q$ 列的摘要 $C_{i,\ell}$。命题 2 的两项分解也适用于压缩前的输入侧二阶矩。逐投影近似、输出维求和及截秩会损失完整 Fisher 的信息。该正则没有对有限次更新后的 $M$ 或 $R$ 给出上界。 [推导与证明](docs/studies/shared-fisher-lora/method.md) · [探针与标定](looplora/shared_fisher.py) · [行压缩](looplora/fisher.py)
 
 ### 3.3 历史正则与合并
 
@@ -363,6 +411,10 @@ InfLoRA 固定输入因子，LoopLoRA 同时学习输入、输出因子。单任
 两种训练均按有效批中的答案 token 数归一化交叉熵。在 Ouro TRACE 中，ScienceQA 和 FOMC 各使用 5,000 条次样本。顺序 LoRA 中两项各占 14.19% 的优化步。混合训练中，两项在每步监督 token 中的占比对所有步取平均后分别为 47.58% 和 0.48%。该占比描述交叉熵的归一化权重。 [两套底座上的逐任务监督量](experiments/mixed-lora-seed11/report/supervision.md)
 
 在相同主监督预算下，批内样本长度分布随分组改变。计入提示、答案和填充后，混合训练处理的 token 数在 Ouro TRACE、Ouro CRG、Inkling TRACE、Inkling CRG 上分别为顺序 LoRA 的 1.640、1.950、1.157、1.303 倍。 [有效批和微批统计](experiments/mixed-lora-seed11/report/supervision.md#有效批和微批)
+
+### 4.9 旧任务上的预测漂移与细化漂移
+
+对每项旧任务 $i$，固定测试集指令及参考答案前缀，使用任务刚学完的检查点与所有后续检查点，在全词表上计算命题 1 的 $J,M,R$ 以及末轮 $\mathrm{KL}_D$。同一底座的所有方法与消融使用相同的诊断读出，Ouro 取 $\{2,3,4\}$，Inkling 取 $\{2,3\}$，各深度等权。先对题内答案位置平均，再对题平均。主要统计量为 $i<K$ 的 $i\to K$ 漂移按任务等权平均，与 BWT 使用相同的任务和检查点对。各方法用各自的历史预测作为锚点。离线混合训练从起点接触全部任务，缺少逐任务获取时点，单列于 §4.8。 [测量协议与对照](experiments/refinement-drift-seed11/README.md)
 
 ## 5. 实验范围与重复计量
 

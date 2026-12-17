@@ -9,6 +9,91 @@ TRACE 与 CRG 均以原生最后一轮的交叉熵作为任务监督。中间读
 | Ouro-1.4B | 4 | 48 | 2、2、3、3、4、4 |
 | Inkling 2 Mini Base | 3 | 24 | 2、2、2、3、3、3 |
 
+## 预测与细化的保留
+
+设 $x$ 为固定前缀，$p_{\theta,d}(y\mid x)$ 为第 $d$ 轮的词表分布。下文省略 $x$。从固定的、与参数无关的正权重 $\pi$ 抽取一个深度，再从该深度抽一个 token，定义
+
+$$
+q_\theta(d,y)=\pi_d p_{\theta,d}(y)
+=m_\theta(y)\rho_\theta(d\mid y),\qquad
+m_\theta(y)=\sum_d\pi_dp_{\theta,d}(y).
+$$
+
+模型在推理时始终执行原生轮数。这里的深度分布仅规定如何比较多个读出。每次抽样只有一对 $(d,y)$，没有引入动态退出或跨轮 token 转移模型。
+
+### 命题 1 的证明
+
+对两个阶段 $i,k$，先用左侧因式分解展开对数比。$\pi_d$ 抵消，所以联合 KL 等于按 $\pi$ 平均的单读出 KL。再用右侧因式分解，把联合对数比分成边缘和条件两项。
+
+$$
+\begin{aligned}
+J_{i,k}&=\sum_{d,y}q_i(d,y)\log\frac{q_i(d,y)}{q_k(d,y)}
+=\sum_d\pi_d\,\mathrm{KL}(p_{i,d}\Vert p_{k,d})\\
+&=\sum_y m_i(y)\log\frac{m_i(y)}{m_k(y)}
++\sum_y m_i(y)\sum_d\rho_i(d\mid y)\log\frac{\rho_i(d\mid y)}{\rho_k(d\mid y)}
+=M_{i,k}+R_{i,k}.
+\end{aligned}
+$$
+
+平均预测的漂移 $M$ 可以在深度间互相抵消。细化漂移 $R$ 为零，当且仅当对 $m_i$ 支持集内的每个候选 token，两阶段的深度后验一致。正概率下，这等价于对所有 $d,e$ 保留 $\log p_e(y)-\log p_d(y)$。两阶段同时重命名深度不会改变 $R$，因此它无法区分递增和递减的深度顺序，也不判断深层是否更准确。
+
+两个边界情形有助于解读测量。若所有新读出的预测都相同，$\rho_k=\pi$，于是 $R_{i,k}=I_i(d;y\mid x)=\sum_d\pi_d\mathrm{KL}(p_{i,d}\Vert m_i)$。若旧读出也完全相同，则 $R=0$ 即使平均预测已改变。实验同时报告锚点和后续模型各自的深度互信息。
+
+### 命题 2 的证明
+
+假设词表有限、概率为正且参数邻域中模型二阶可微。以 $\theta_i$ 为锚点，对 $J(\delta)=\mathrm{KL}(q_i\Vert q_{\theta_i+\delta})$ 求导。归一化条件 $\sum_{d,y} q_\theta(d,y)=1$ 给出零阶和一阶项均为零，二阶项由下式给定。
+
+$$
+\nabla^2J(0)=-\mathbb E_{q_i}\nabla^2\log q_i
+=\mathbb E_{q_i}\!\left[\nabla\log q_i\,\nabla\log q_i^\top\right]=F_i^q.
+$$
+
+$\pi$ 固定，故联合分数为 $g_d(y)=\nabla\log p_{i,d}(y)$。条件均值 $\bar g(y)=\sum_d\rho_i(d\mid y)g_d(y)=\nabla\log m_i(y)$，条件残差 $g_d-\bar g=\nabla\log\rho_i(d\mid y)$。交叉项的条件均值为零。由条件二阶矩分解和加权方差恒等式，
+
+$$
+\begin{aligned}
+F_i^q&=\sum_d\pi_d F_i^{(d)}
+=F_i^{\rm pred}+F_i^{\rm ref},\\
+F_i^{\rm pred}&=\mathbb E_{m_i}\bar g\bar g^\top,\\
+F_i^{\rm ref}
+&=\mathbb E_{m_i}\sum_d\rho_i(d\mid y)(g_d-\bar g)(g_d-\bar g)^\top\\
+&=\mathbb E_{m_i}\sum_{d<e}\rho_i(d\mid y)\rho_i(e\mid y)(g_e-g_d)(g_e-g_d)^\top.
+\end{aligned}
+$$
+
+两项均半正定，分别是 $M$ 与 $R$ 在锚点的局部曲率。$g_e-g_d$ 使用同一个候选 token。实际标定直接估计等号左侧的深度平均，因此可对每个读出独立抽样，无需显式配对 token 或计算后验。只对 $m$ 抽样并求其 Fisher 会丢失第二项。只用末轮求 Fisher 可通过共享参数影响中间行为，但对单元素读出集有 $F^{\rm ref}=0$。
+
+### 从展开的循环核到共享投影
+
+令 $h_t=f_t(h_{t-1};W_t,x)$，允许每次调用有额外的固定输入，读出包含底座的后处理层。设 $A_t=\partial h_t/\partial h_{t-1}$，$B_t=\partial h_t/\partial\,\mathrm{vec}(W_t)$，$u_d=\nabla_{h_d}\log p_{i,d}(y)$。这里 $A_t,B_t$ 为局部雅可比，与 LoRA 因子无关。展开后将每个 $W_t$ 绑定到同一 $W$，则
+
+$$
+g_d^W=\sum_{t\le d}B_t^\top A_{t+1}^\top\cdots A_d^\top u_d,\qquad
+F^W=J_\phi^\top F^{\rm unrolled} J_\phi,\qquad \phi(W)=(W,\ldots,W).
+$$
+
+当 $t=d$ 时雅可比连乘为空积。记第 $t$ 次使用对第 $d$ 个读出分数的矩阵梯度为 $G_t^{(d)}$。$G^{(d)}=\sum_{t\le d}G_t^{(d)}$，从而
+
+$$
+(G^{(d)})^\top G^{(d)}=\sum_{t,s\le d}(G_t^{(d)})^\top G_s^{(d)}.
+$$
+
+其中 $t\ne s$ 的项来自权重绑定。跨读出的对数概率比项来自条件协方差，这两种效应在推导中有各自的来源。雅可比乘积可放大或削弱扰动，公式本身没有给出遗忘随深度单调变化的结论。
+
+### 从完整 Fisher 到实现中的摘要
+
+固定一个共享投影，令 $\bar G=\sum_d\rho_i(d\mid y)G^{(d)}(y)$。把该投影的完整 Fisher 块按输出维求部分迹，即逐行提取输入坐标块并相加。部分迹是线性算子，故
+
+$$
+F_{\rm in}=\mathbb E_{x,y\sim m_i}\!\left[
+\bar G^\top\bar G+\sum_{d<e}\rho_i(d\mid y)\rho_i(e\mid y)
+(G^{(e)}-G^{(d)})^\top(G^{(e)}-G^{(d)})\right].
+$$
+
+上式先取标定前缀 $x$，再取 $y\sim m_i(\cdot\mid x)$。对共享权重位移 $E$，实现使用 $\|EC\|_F^2=\mathrm{tr}(E^\top E CC^\top)$。它共享输入方向度量，忽略不同输出坐标和不同投影之间的协方差，再用 $CC^\top$ 压缩 $F_{\rm in}$。完整联合 KL 具有上述局部二阶展开，有限探针和截秩后的训练目标只提供近似。对新任务仍只优化末轮交叉熵与这一个历史正则，无额外的中间监督或显式后验损失。
+
+[论文 §3](../../../paper.md#3-方法) · [全词表漂移实验的计算与统计口径](../../../experiments/refinement-drift-seed11/README.md)
+
 ## 标定多个读出
 
 任务 $i$ 结束后，用至多 128 条当前任务样本标定其阶段模型。在每个选定读出深度 $d$，对有效答案位置使用真实前缀，并从该深度的模型分布独立抽样 token。对每个 Q/V 有效共享权重，模型分数的梯度由该权重在前 $d$ 轮的使用共同产生。共用权重的链式法则给出 $G^{(d)}=\sum_{t\le d}G_t^{(d)}$。混合各选定读出的目标是约束历史模型在这些深度上的局部分布变化。
