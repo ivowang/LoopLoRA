@@ -52,7 +52,9 @@ $$
 
 先平均题内位置，再平均任务内的题。主结果取各旧任务 $i\to K$ 的等权平均，每条 TRACE 轨迹有 7 项，CRG 有 9 项，与 BWT 的配对相同。另列每个 $i<k$ 的矩阵和各阶段旧任务均值，跨阶段汇总时对 $k=2,\ldots,K$ 等权。次要位置集合只汇总有观测的题和任务。
 
-以秩 8 LoopLoRA 减相应对照，逐题配对。对固定任务流内每项任务独立按题有放回重采样 2,000 次，保留同题的方法与阶段对应关系，给出差值的 2.5% 和 97.5% 分位数。区间仅刻画题目抽样，不包含种子、顺序、训练或数值重跑的不确定性。另列 $R$ 减小且 $M$ 或 $L_D$ 未减小的任务数。
+以秩 8 LoopLoRA 减相应对照，逐题配对。对固定任务流内每项任务独立按测试记录有放回重采样 2,000 次，保留同题的方法与阶段对应关系，给出末阶段差值的 2.5% 和 97.5% 分位数。区间仅刻画题目抽样，不包含种子、顺序、训练或数值重跑的不确定性。另列 $R$ 减小且 $M$ 或 $L_D$ 未减小的任务数。
+
+重复指令按测试集原频数计入。TRACE 的 Py150 有 2,000 条记录、1,849 种指令，NumGLUE-ds 有 325 条记录、321 种指令。为检查同指令内的依赖，另按完整评测指令 token 序列分组，在任务内有放回抽取原组数的组，保留命中组的全部记录，并按实际抽中的记录数平均，再对任务等权平均。该敏感性分析与主分析共用相同点估计。两组区间只针对 $i\to K$ 的记录，阶段曲线不附区间。
 
 与已有即时表现、净习得、BWT 和两端 $I_s$ 一起解读。预测变化小可来自更新小或各深度本来就给出相近预测。$R$ 描述深度间相对支持度的变化，不衡量准确性或单调改善。不同方法的锚点、路由、参数量和优化过程各有差异。单次任务流的关联无法识别因果效应。
 
@@ -67,7 +69,7 @@ H_{\mathrm{iso}}(C)=\sum_\ell\frac{\|E_\ell\|_F^2\|C_\ell\|_F^2}{n_\ell},\qquad
 a(C)=H(C)/H_{\mathrm{iso}}(C).
 $$
 
-若在每个投影的 $n_\ell$ 维输入空间施加独立均匀正交旋转 $Q_\ell$，则 $\mathbb E[Q_\ell^\top E_\ell^\top E_\ell Q_\ell]=\|E_\ell\|_F^2 I/n_\ell$。所以随机旋转后的 $H$ 期望为 $H_{\mathrm{iso}}$。比值 $a$ 对全部位移的共同缩放不敏感。该检查区分更新幅度和相对摘要方向的变化。它只比较首任务同一锚点，不把输入侧摘要的二次型当作细化漂移 $R$ 的估计。
+若在每个投影的 $n_\ell$ 维输入空间施加独立均匀正交旋转 $Q_\ell$，则 $\mathbb E[Q_\ell^\top E_\ell^\top E_\ell Q_\ell]=\|E_\ell\|_F^2 I/n_\ell$。所以随机旋转后的 $H$ 期望为 $H_{\mathrm{iso}}$。比值 $a$ 对全部位移的共同缩放不敏感，仍受位移在各投影间分配的影响。另对 48 个 Q/V 投影各自的比值等权平均。训练直接使用相应首任务摘要。这项检查衡量训练约束作用的方向，独立的词表测量给出 $R$。
 
 ## 从归档复现
 
@@ -92,3 +94,30 @@ study=experiments/refinement-drift-seed11
 - [前向](worker.py)使用 BF16 底座，沿用两底座各自的词表头和输出精度。Ouro 同时读取第 2、3、4 轮。Inkling 缓存第二次经过循环核后的状态和残差历史，单独执行原生末六层与最终归一化。相对位置算子的批维按 65,535 行上限分块。预检将多读出与逐深度原生前向逐元素比较，另测同一模型重复前向的漂移。
 - [分布计算](measure.py)将原生 logits 转为 FP64 后归一化和归约，记录每个位置的独立分解残差。每对检查点生成一份逐题数组和一份带输入标识、完整性摘要和统计量的 JSON。重启时按输入和实现摘要核对已完成配对。
 - [回归测试](../../tests/test_refinement_drift.py)覆盖 KL 方向、链式法则、共享权重拉回、各项 Hessian、因果索引、变化的词表残差、题内聚合、相对位置批维分块和已写结果的完整性。
+
+### 汇总与作图
+
+[首任务方向结果](report/directions.md)仅需已有训练检查点。其余汇总在所有轨迹测量完成后运行。分析程序核对每个单元的输入、锚点隐状态摘要和逐题数组，逐项重算原始行为分数。按 2,000 次任务内按题配对重采样计算末阶段差值区间，并另报按指令成组的区间。
+
+```bash
+module=experiments.refinement-drift-seed11
+export PYTHONPATH="$PWD" CUDA_VISIBLE_DEVICES="" OMP_NUM_THREADS=2 OPENBLAS_NUM_THREADS=2
+py=/root/miniconda3/envs/sea/bin/python
+"$py" -m "$module.direction"
+"$py" -m "$module.analysis"
+"$py" -m "$module.report"
+/root/miniconda3/bin/python -m "$module.figures"
+"$py" -m pytest -q tests/test_refinement_drift.py
+```
+
+默认将报告和图写入本目录的 `report/`，将核验记录和运行耗时写入 `logs/`。逐题数组、原始输入和未压缩日志保留在数据盘。若需核查单个已完成的底座和基准，可给 `analysis` 指定 `--only ouro-trace --output /data0/ziyi/looplora/refinement-drift-seed11/partial/report`，使用独立输出路径。
+
+### SwanLab
+
+[记录程序](tracking.py)仅将汇总标量写入已有的私有项目 `loora`。每个底座和基准共用一条运行，步数为已经学完的任务数。图表中的漂移以 nat 计，按阶段对当前所有旧任务等权平均。Ouro 另记录同一首阶段的更新方向。以下核验命令逐点读取在线数值和步数。
+
+```bash
+sdk=/root/.cache/looplora/swanlab-venv/bin/python
+"$sdk" -m experiments.refinement-drift-seed11.tracking send
+"$sdk" -m experiments.refinement-drift-seed11.tracking verify
+```

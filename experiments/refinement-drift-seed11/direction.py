@@ -50,6 +50,14 @@ def validate(record, first, last, *, enabled, length):
                 raise ValueError("Changed first-task Fisher summary.")
 
 
+def aggregate(pieces):
+    sums = {key: sum(value[key] for value in pieces) for key in ("U", "H", "H_iso")}
+    if min(sums.values()) <= 0 or min(x["H_iso"] for x in pieces) <= 0:
+        raise ValueError("Degenerate direction diagnostic.")
+    return dict(**sums, alignment=sums["H"] / sums["H_iso"],
+                mean_alignment=mean(x["H"] / x["H_iso"] for x in pieces))
+
+
 @torch.inference_mode()
 def evaluate(bench):
     runs = {}
@@ -65,11 +73,8 @@ def evaluate(bench):
             for ref in MEASURES:
                 pieces = [energy(last[name]["branches"][1:stage], runs[ref][name]["history"][0])
                           for name in sorted(last)]
-                sums = {key: sum(value[key] for value in pieces) for key in ("U", "H", "H_iso")}
-                if min(sums.values()) <= 0:
-                    raise ValueError("Degenerate direction diagnostic.")
                 rows.append({"bench": bench, "task": order[0], "stage": stage, "arm": arm, "reference": ref,
-                             **sums, "alignment": sums["H"] / sums["H_iso"]})
+                             **aggregate(pieces)})
     return rows
 
 
@@ -90,8 +95,19 @@ def render(rows):
             lines.append(f"| {bench.upper()} {end[FOCUS]['task']} | {NAMES[arm]} | " + " | ".join(vals) + " |")
     lines.extend(["", "$H$ 基于相同首任务的不同标定结果。$H$ 的尺度随标定方式而变。"
                   "$a=1$ 对应随机旋转后的期望值，$a<1$ 表示位移在摘要方向上的投影小于该参照。"
-                  "这项权重空间测量与全词表后验 KL 分开报告。", ""])
-    return "\n".join(lines)
+                  "这项权重空间测量与全词表后验 KL 分开报告。", "",
+                  "## 对各投影的比值等权平均", "",
+                  "上表按各投影的旋转参照加权。下表先在每个投影内求比值，再对 48 个比值等权平均，"
+                  "各轨迹使用相同的投影权重。", "",
+                  "| 基准 | 训练时的标定 | Fisher(4) | Fisher(2,4) | Fisher(2,3,4) |",
+                  "| --- | --- | ---: | ---: | ---: |"])
+    for bench in BENCHMARKS:
+        final = max(r["stage"] for r in rows if r["bench"] == bench)
+        for arm in ("without-fisher", *MEASURES):
+            end = {r["reference"]: r for r in rows if (r["bench"], r["stage"], r["arm"]) == (bench, final, arm)}
+            vals = [f"{end[ref]['mean_alignment']:.5f}" for ref in MEASURES]
+            lines.append(f"| {bench.upper()} | {NAMES[arm]} | " + " | ".join(vals) + " |")
+    return "\n".join(lines) + "\n"
 
 
 if __name__ == "__main__":

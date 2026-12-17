@@ -376,3 +376,50 @@ def test_paper_direction_values_match_all_last_stage_rows():
             columns += [f"{float(x['alignment']):.3f}" if arm == "without-fisher"
                         else f"{float(x['alignment']):.5f}" for x in values]
             assert "| " + " | ".join(columns) + " |" in paper
+
+
+def test_tracking_uses_old_tasks_and_nat_units_only():
+    tracking = import_module(STUDY + ".tracking")
+    unit = {"order": ["A", "B", "C"], "arms": {
+        "inflora": {"profile": {"all": {"stages": {"2": {"R": .013, "M": .2}, "3": {"R": .012, "M": .1}}}}}
+    }}
+    points = tracking.points(unit, [])
+    assert points[0].step == 2 and points[-1].step == 3
+    assert points[0].values["R/inflora"] == .013
+    assert points[1].values["M/inflora"] == .1
+    with pytest.raises(ValueError):
+        tracking.points(unit, [{"stage": "1"}])
+
+
+def test_associations_respect_tied_task_score_differences():
+    s = import_module(STUDY + ".analysis")
+    # Two pairs of binary scores lose three correct responses each.
+    losses = [100 * (0.652 - 0.6505), 100 * (0.552 - 0.5505), 100 * (0.3 - 0.25)]
+    losses[1] = np.nextafter(losses[0], -np.inf)
+    rows = [dict(k=2, task="X", arm=arm, subset="all", forgetting=value, M=j, J=j, R=j, L4=j)
+            for j, (arm, value) in enumerate(zip(s.MAIN[:3], losses, strict=True))]
+    assert s.associations(rows, "ouro", ["X", "Y"])["tasks"]["X"]["R"] == pytest.approx(3 ** .5 / 2)
+
+
+def test_prompt_cluster_bootstrap_preserves_record_level_weighting():
+    stats = import_module(STUDY + ".analysis")
+    groups = stats.clusters([[1, 2], [1, 2], [3]])
+    assert groups.tolist() == [0, 0, 1]
+    # Observed mean is 4, although the unweighted cluster mean is 6.
+    sample = np.array([[[0.], [0.]], [[0.], [0.]], [[12.], [0.]]])
+    obs, lo, hi = stats.bootstrap([sample], group_ids=[groups])
+    assert (obs[1, 0], lo[1, 0], hi[1, 0]) == pytest.approx((4., 0., 12.))
+    for a, b in zip(stats.bootstrap([sample]), stats.bootstrap([sample], group_ids=[np.arange(3)]), strict=True):
+        np.testing.assert_array_equal(a, b)
+    with pytest.raises(ValueError):
+        stats.bootstrap([sample], group_ids=[np.array([0, 1])])
+
+
+def test_projection_averaging_controls_layer_allocation():
+    d = import_module(STUDY + ".direction")
+    summaries = d.aggregate([{"U": 5., "H": 4., "H_iso": 2.}, {"U": 6., "H": 2., "H_iso": 8.}])
+    assert summaries["U"] == 11.
+    assert summaries["alignment"] == pytest.approx(.6)
+    assert summaries["mean_alignment"] == pytest.approx(1.125)
+    with pytest.raises(ValueError):
+        d.aggregate([{"U": 1., "H": 2., "H_iso": 0.}])

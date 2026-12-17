@@ -253,7 +253,7 @@ def forgetting(groups):
             data = panel["arms"][arm]
             x = data["profile"]["all"]["terminal"]["R"] * 1000
             y = -data["scores"]["BWT"]
-            immediate = data["scores"]["I"]
+            immediate = data["scores"]["I_old_tasks"]
             color = {FOCUS: BLUE, "inflora": ORANGE, "ours-rank32": BLUE}.get(arm, "#485966")
             marker = {FOCUS: "o", "inflora": "D", "ours-rank32": "s"}.get(arm, "o")
             points.append((x, y))
@@ -266,7 +266,7 @@ def forgetting(groups):
         place_labels(ax, points, names, colors)
     fig.suptitle("Refinement drift and forgetting on previously learned tasks",
                  x=.012, ha="left", y=.992, size=16, weight="bold")
-    fig.text(.012, .935, "Each point is one training trajectory. Parentheses give the immediate score over all tasks.",
+    fig.text(.012, .935, "Each point is one training trajectory. Parentheses give the immediate score on the same old tasks.",
              color=GRAY)
     fig.supylabel("Forgetting   ·   −BWT (percentage points)", x=.008, fontsize=11)
     fig.supxlabel("Refinement drift R   ·   10⁻³ nats, logarithmic axis", y=.02, fontsize=11)

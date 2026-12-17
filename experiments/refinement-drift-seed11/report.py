@@ -98,7 +98,9 @@ def panel_detail(name, group, rows):
              "末两列为 R 降低的任务中，M 或末轮 KL 各自没有降低的任务数，两列可重叠。", "", contrasts(group), "",
              "## 按读出和答案位置拆分", "",
              "下表前三类量为逐深度 KL、细化漂移的条件分解（仅 Ouro）和按参考位置划分的细化漂移。"
-             "阶段均值先在每个阶段平均旧任务，再对有旧任务的阶段取等权平均。"]
+             "阶段均值先在每个阶段平均旧任务，再对有旧任务的阶段取等权平均。"
+             "各位置子集独立汇总有效记录，覆盖范围可能不同。TRACE 的其余位置没有 C-STANCE、FOMC，"
+             "ScienceQA 只有 29 题可测额外 EOS。CRG 的其余位置没有 isomorphic_strings。"]
     if group["model"] == "ouro":
         lines.append("Ouro 满足 $R=2R_{24}/3+R_{3\\mid24}$。R3 为归并深度后的后验 KL。")
     by_arm = []
@@ -112,10 +114,17 @@ def panel_detail(name, group, rows):
               "## 各任务参考位置", "",
               "表中题数与位置只计一次，每项任务在后续多个阶段使用相同前缀。末任务无后续检查点。"
               "预算截断指参考答案超过该任务主评测的生成上限。", ""]
-    coverage = [[f"T{i}", t, *(info[t][f] for f in
+    coverage = [[f"T{i}", t, group["unique_prompts"][t], *(info[t][f] for f in
                  ("count", "positions", "budget", "truncated", "with_rest", "eos"))]
                 for i, t in enumerate(order[:-1], 1)]
-    lines += [table(["编号", "任务", "题数", "答案位置", "预算", "截断题数", "有后续位置", "有 EOS"], coverage, 2),
+    lines += [table(["编号", "任务", "指令种数", "题数", "答案位置", "预算", "截断题数", "有后续位置", "有 EOS"], coverage, 2),
+              "", "## 重复指令的敏感性", "",
+              "同一指令可对应多条记录。下表比较逐条测试记录抽样与同指令成组抽样的末阶段 ΔR 区间。"
+              "两者均以秩 8 LoopLoRA 减去表中方法，保留原始测试记录权重，单位 $10^{-3}$ nat。", "",
+              table(["对照", "按记录 ΔR [95%]", "按指令成组 ΔR [95%]"],
+                    [[NAMES[arm], interval(d), interval(dict(delta=d["delta"], lower=d["prompt_lower"],
+                                                          upper=d["prompt_upper"]))]
+                     for arm in arms if arm != FOCUS for d in (group["paired"]["all"][arm]["R"],)]),
               "", "## 原始路由与稳定路由", "",
               "对 HiDe-Prompt 逐阶段核对原始生成路由计数。按任务刚学完与末阶段对同一指令是否选中不同提示分组。"
               "两组均使用各自阶段的共享词表残差。空组用破折号表示。", "",
@@ -124,7 +133,8 @@ def panel_detail(name, group, rows):
                      for r in group["arms"]["hide-prompt"]["routes"]]), "",
               "## 细化漂移与任务分数变化", "",
               "对每项旧任务，跨八种主配置计算分布量与遗忘（即时分数减末阶段分数）的 Spearman 相关。"
-              "再对每种方法跨旧任务计算同一相关。并列值使用平均秩，任一变量恒定时不定义相关。"
+              "再对每种方法跨旧任务计算同一相关。仅在排序时将分差保留至小数点后十位以避免浮点减法拆开并列值。"
+              "并列值使用平均秩，任一变量恒定时不定义相关。"
               "同一任务流中的观察共享检查点，以下为描述性统计。", ""]
     for key, label in (("tasks", "任务"), ("methods", "方法")):
         data = group["association"][key]
@@ -194,7 +204,7 @@ def overview(data, rows):
               "[首任务位移在三份 Fisher 摘要上的交叉测量](directions.md)使用同一批检查点，按输入方向随机旋转的解析期望归一化。", "",
               "## 分布变化与生成分数", "",
               "图中每个点代表一个方法在一套任务流上的旧任务宏平均。横轴为细化漂移，纵轴为即时分数减末阶段分数，"
-              "即负 BWT。漂移量不区分有利更新和不利更新。图旁列出即时表现，以区分起点不同的模型。", "",
+              "即负 BWT。漂移量不区分有利更新和不利更新。图旁列出同一批旧任务的即时分数。", "",
               "![各方法的细化漂移与遗忘](forgetting.svg)", "",
               "## 数据核验", ""]
     check_rows = [[TITLE[g], a["trajectories"], a["checkpoints"], a["cells"], f"{a['question_pairs']:,}",

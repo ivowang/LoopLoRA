@@ -33,26 +33,39 @@ def matched(methods):
     return table[valid]
 
 
-def bootstrap(pairs, *, seed=11, draws=DRAWS):
+def clusters(prompts):
+    lookup = {}
+    return np.asarray([lookup.setdefault(tuple(ids), len(lookup)) for ids in prompts], dtype=np.int64)
+
+
+def bootstrap(pairs, *, seed=11, draws=DRAWS, group_ids=None):
     """Tasks of [questions, methods, metrics]. First method minus each, tied draws for every column."""
     rng = np.random.default_rng(seed)
     actual, replicates = [], None
-    for array in pairs:
+    for i, array in enumerate(pairs):
         if not len(array):
             continue
         if not np.isfinite(array).all():
             raise ValueError("Unexpected null in a matched sample.")
-        size = len(array)
         diff = array[:, :1] - array
         actual.append(diff.mean(0))
+        labels = np.arange(len(array)) if group_ids is None else group_ids[i]
+        if labels.shape != (len(array),):
+            raise ValueError("Unaligned prompt clusters.")
+        sizes = np.bincount(labels)
+        size = len(sizes)
+        if not sizes.all():
+            raise ValueError("Empty cluster.")
+        totals = np.zeros((size, diff.shape[1] * diff.shape[2]))
+        np.add.at(totals, labels, diff.reshape(len(array), -1))
         if replicates is None:
             replicates = np.zeros((draws, *diff.shape[1:]))
         for start in range(0, draws, 250):
             length = min(draws - start, 250)
             indices = rng.integers(size, size=(length, size)) + size * np.arange(length)[:, None]
             counts = np.bincount(indices.ravel(), minlength=length * size).reshape(length, size)
-            values = counts @ diff.reshape(size, -1)
-            replicates[start:start + length] += values.reshape(length, *diff.shape[1:]) / size
+            values = counts @ totals
+            replicates[start:start + length] += values.reshape(length, *diff.shape[1:]) / (counts @ sizes)[:, None, None]
     if not actual:
         raise ValueError("No jointly valid tasks.")
     lower, upper = np.quantile(replicates / len(actual), [.025, .975], axis=0)
@@ -190,9 +203,9 @@ def read_trajectory(path, inputs, arm):
             for sub in SUBSETS:
                 old = scores[str(i)][task]["score"]
                 later = scores[str(k)][task]["score"]
+                scores_full = dict(acquired=100 * old, score=100 * later, forgetting=100 * (old - later))
                 result.append(dict(model=model, bench=bench, arm=arm, task=task, i=i, k=k,
-                                   subset=sub, acquired=100 * old, score=100 * later,
-                                   forgetting=100 * (old - later), **stats[sub]))
+                                   subset=sub, **(scores_full if sub == "all" else {}), **stats[sub]))
             if k == k_max:
                 endpoints[task] = arrays
             details.append({k: v for k, v in cell.items() if k not in {"stats", "identity"}} | {"i": i, "k": k})
@@ -203,7 +216,7 @@ def read_trajectory(path, inputs, arm):
     return result, endpoints, summary, {"metadata": meta, "pairs": details, "runtime": read(path / "runtime.json")}
 
 
-def paired(model, order, endpoints):
+def paired(model, order, endpoints, group_ids=None):
     """Endpoint confidence intervals on the fixed task list, with tasks weighted equally."""
     arms = [FOCUS] + [arm for arm in endpoints if arm != FOCUS]
     fields = keys(model)
@@ -214,12 +227,17 @@ def paired(model, order, endpoints):
             values = [np.column_stack([endpoints[arm][task][f"{sub}_{key}"] for key in fields]) for arm in arms]
             samples.append(matched(values))
         actual, low, high = bootstrap(samples)
+        if sub == "all" and group_ids is not None:
+            _, cluster_low, cluster_high = bootstrap(samples, group_ids=group_ids)
         contrasts = {}
         for j, arm in enumerate(arms[1:], 1):
             task_diffs = [dict(zip(fields, (t[:, 0] - t[:, j]).mean(0).tolist(), strict=True))
                           for t in samples if len(t)]
             summary = {field: {"delta": float(actual[j, t]), "lower": float(low[j, t]), "upper": float(high[j, t])}
                        for t, field in enumerate(fields)}
+            if sub == "all" and group_ids is not None:
+                for t, field in enumerate(fields):
+                    summary[field].update(prompt_lower=float(cluster_low[j, t]), prompt_upper=float(cluster_high[j, t]))
             summary["counts"] = signs(task_diffs, f"L{DEPTH[model]}")
             contrasts[arm] = summary
         comparisons[sub] = contrasts
@@ -232,7 +250,9 @@ def associations(rows, model, order):
     fields = ["M", "R", "J", f"L{DEPTH[model]}"]
 
     def correlate(cells):
-        return {key: rank_corr([x[key] for x in cells], [x["forgetting"] for x in cells]) for key in fields}
+        # Subtraction of two stored proportions can turn an exact count tie into a 1e-14 point gap.
+        losses = [round(x["forgetting"], 10) for x in cells]
+        return {key: rank_corr([x[key] for x in cells], losses) for key in fields}
 
     tasks = {task: correlate([r for r in data if r["task"] == task and r["arm"] in MAIN]) for task in order[:-1]}
     methods = {arm: correlate([r for r in data if r["arm"] == arm]) for arm in sorted({r["arm"] for r in data})}
@@ -264,7 +284,9 @@ def group(root, model, bench):
         first = [records[a]["pairs"][0]["anchor_sha256"] for a in (FOCUS, *ABLATIONS)]
         if len(set(first)) != 1:
             raise ValueError("Matched first-stage hidden states differ for the rank-8 ablations.")
-    contrasts = paired(model, order, endpoints)
+    study = worker.Study.load(model, bench, root)
+    group_ids = [clusters(study.candidates[task]["token_ids"]) for task in order[:-1]]
+    contrasts = paired(model, order, endpoints, group_ids)
     for sub, comparisons in contrasts.items():
         for arm, result in comparisons.items():
             for field in keys(model):
@@ -273,7 +295,8 @@ def group(root, model, bench):
                 if not math.isclose(delta, result[field]["delta"], abs_tol=1e-12):
                     raise ValueError("Matched question delta does not agree with stage-level means.")
     summary = {"model": model, "bench": bench, "order": order, "arms": summaries, "paired": contrasts,
-               "association": associations(rows, model, order), "coverage": inputs["tasks"]}
+               "association": associations(rows, model, order), "coverage": inputs["tasks"],
+               "unique_prompts": {task: len(np.unique(ids)) for task, ids in zip(order[:-1], group_ids, strict=True)}}
     return rows, summary, {"preflight": proof, "inputs": inputs, "runs": records}
 
 
