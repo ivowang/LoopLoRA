@@ -7,7 +7,7 @@ from experiments.ouro_crg_full_sft.common import log, write
 from looplora.run import EVAL_TOKENS
 from looplora.training import prompt_ids
 from .engine import Engine, initialize
-from .inkling import optimized
+from .inkling import native
 from .inkling_decode import generate, groups
 from .protocol import TAGS, inputs, root, settings, check
 
@@ -37,42 +37,42 @@ def shapes(tag, tokenizer):
     return report, chosen.values()
 
 
-def inspect(cpu=False):
+def inspect(tag, cpu=False):
     if cpu:
         from transformers import AutoTokenizer
         tokenizer = AutoTokenizer.from_pretrained(os.environ["INKLING_SNAPSHOT"], local_files_only=True)
     else:
-        backend = initialize('inkling-crg')
+        backend = initialize(tag)
         tokenizer = backend.tokenizer
-        e = Engine('inkling-crg', True, backend)
+        e = Engine(tag, True, backend)
         e.activate()
         e.bank.finish_task()
         e.bank.set_folded(True)
         backend.model.eval()
-    for tag in TAGS[1:]:
-        report, chosen = shapes(tag, tokenizer)
-        log("generation_plan", tag=tag, **report)
-        verified = []
-        for cost, task, j, prompts, block, width, chunk, cap in chosen:
-            meta = dict(tag=tag, task=task, batch_index=j, chunk=chunk, cap=cap, cost=cost)
-            log("stress_batch", **meta)
-            if cpu:
-                continue
-            torch.cuda.reset_peak_memory_stats()
-            tic = monotonic()
-            with optimized(backend):
-                outputs = generate(backend, prompts, block, width, chunk, cap)
-            proof = dict(**meta, seconds=monotonic()-tic, peak=torch.cuda.max_memory_allocated(),
-                         lengths=[len(x) for x in outputs])
-            verified.append(proof)
-            log("stress_success", task=task, n=len(block), peak_mib=round(proof["peak"]/2**20),
-                seconds=round(proof["seconds"], 3))
-        if not cpu:
-            write(root()/'diagnostics'/tag/'prefill.json', dict(batches=report, stress=verified))
+    report, chosen = shapes(tag, tokenizer)
+    log("generation_plan", tag=tag, **report)
+    verified = []
+    for cost, task, j, prompts, block, width, chunk, cap in chosen:
+        meta = dict(tag=tag, task=task, batch_index=j, chunk=chunk, cap=cap, cost=cost)
+        log("stress_batch", **meta)
+        if cpu:
+            continue
+        torch.cuda.reset_peak_memory_stats()
+        tic = monotonic()
+        with native(backend):
+            outputs = generate(backend, prompts, block, width, chunk, cap)
+        proof = dict(**meta, seconds=monotonic()-tic, peak=torch.cuda.max_memory_allocated(),
+                     lengths=[len(x) for x in outputs])
+        verified.append(proof)
+        log("stress_success", task=task, n=len(block), peak_mib=round(proof["peak"]/2**20),
+            seconds=round(proof["seconds"], 3))
+    if not cpu:
+        write(root()/'diagnostics'/tag/'prefill.json', dict(batches=report, stress=verified))
 
 
 if __name__ == "__main__":
     cli = ArgumentParser()
+    cli.add_argument('tag', choices=TAGS[1:])
     cli.add_argument('--cpu',action='store_true')
     args = cli.parse_args()
-    inspect(args.cpu)
+    inspect(args.tag, args.cpu)

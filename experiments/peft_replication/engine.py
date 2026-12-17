@@ -21,8 +21,8 @@ from .protocol import SEED, check, inputs, lengths, settings
 
 def initialize(tag):
     import transformers
-    check(os.environ['CUDA_VISIBLE_DEVICES'] in ('4','5','6','7') and torch.cuda.device_count() == 1,
-          "Expected one allocated physical device 4–7")
+    check(os.environ['CUDA_VISIBLE_DEVICES'] in tuple('01234567') and torch.cuda.device_count() == 1,
+          "Expected one allocated physical device 0–7")
     check(os.environ.get('CUDA_DEVICE_ORDER') == 'PCI_BUS_ID', "PCI device order")
     check(os.environ.get('CUBLAS_WORKSPACE_CONFIG') == ':4096:8', "cuBLAS workspace")
     check(str(torch.__version__) == '2.14.0+cu130', "Unexpected PyTorch")

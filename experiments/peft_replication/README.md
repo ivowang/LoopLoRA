@@ -22,6 +22,12 @@ CUDA_VISIBLE_DEVICES=6 python -m "$study.train" ouro-trace cl001
 
 预检独立验证初始化、历史冻结、优化器恢复和合并推理，使用的权重全部丢弃。正式训练的混合轨迹取十个点，串行运行编号依次为 `cl001 cl002 cl004 cl008 cl016 cl032 cl064 cl128 cl256 cl512`，各自从底座开始。只读开发集选择规则与原实验一致。每个运行在任务末尾、目标档位和每 128 步保存恢复状态及记录，原子更新最新位置。中断后使用同一命令恢复。
 
+## 逐样本核算
+
+在对应的分词环境运行 `python -m "$study.exposure" "$tag"`。对每个样本核验截断只涉及提示，训练保留完整回答与 EOS，输入长度逐条复核。每行 `inputs_sha256` 是按文件顺序对各题的 ID、实际提示 token、监督 token 三元组先逐行计算摘要，再对摘要列表计算 SHA-256。开发集的监督列为空列表。
+
+[Ouro × TRACE](diagnostics/ouro-trace/cost.csv)、[Inkling × CRG](diagnostics/inkling-crg/cost.csv)、[Inkling × TRACE](diagnostics/inkling-trace/cost.csv)各有 20 行计划量。混合组为同一轨迹的累计前缀，计算总量只取 512k 一行。串行组逐档相加。前向位置数在 Ouro 使用真实输入长度减一，在 Inkling 使用补齐长度。标定微批依次在六个读出上计算，另列次数。监督暴露、优化步和微批数含义不同。
+
 ## Ouro 的执行路径
 
 固定四轮、24 层循环核、秩 8。对长短差异大的 TRACE 样本，训练使用 Torch 的变长因果 FlashAttention。每条序列独立设置位置和注意力边界，去掉末端没有下一个预测目标的输入位置，完整保留 EOS 损失。共享 Fisher 仍使用原评分梯度、采样、读出和压缩逻辑，按完整序列和原标定微批计算。序列较长时启用激活重算。
@@ -32,7 +38,7 @@ CUDA_VISIBLE_DEVICES=6 python -m "$study.train" ouro-trace cl001
 
 ```bash
 python -m experiments.peft_replication.dependencies ouro-trace
-python -m pytest -q experiments/peft_replication/test_protocol.py
+python -m pytest -q experiments/peft_replication
 CUDA_VISIBLE_DEVICES=4 python -m experiments.peft_replication.decode
 ```
 
@@ -71,52 +77,47 @@ CUDA_VISIBLE_DEVICES=4 python -m experiments.peft_replication.decode
 CUDA_VISIBLE_DEVICES=4 python -m "$study.precision_layers"
 ```
 
-## Inkling 单卡检查与复现
+## 调度和版本核验
 
-**两组单卡预检均已通过。** 命令中的目录均由环境变量指定。Inkling 在独立 Python 环境中运行。先将通过 SHA-256 校验的原始快照放在 `INKLING_SNAPSHOT`，在空的 `REP_CACHE` 构建一次冻结权重索引。使用本仓库的[单卡存储核验](../trace-native-ce-seed11/inkling-storage.md)。每次启动重新核对 693 个文本张量。保留官方 BF16 和 FP32 张量、原生输出软截断、循环之间的消息传递和跨设备残差复制语义。视觉部分不参与。
+最先使用 GPU 4–7。在增加空闲 GPU 0–3 的许可后，按 Ouro × TRACE、Inkling × CRG、Inkling × TRACE 的顺序完成各组。每次只选择空闲卡，一个进程使用一张卡。同一组内按预算并行不同的串行训练和只读评测。单条混合轨迹上的后续更新始终依赖上一步。
+
+[初始环境](preflight/ouro-trace/dependencies-initial.json)和[扩充设备后的环境](preflight/ouro-trace/dependencies.json)相差一个文件。[训练引擎](engine.py)只扩大设备号检查和对应提示。对先前的运行，[审计器](evidence.py)还原这两处文本并核验原文件完整 SHA-256，同时保留物理设备 4–7 的约束。新任务按新摘要核对。继续旧运行使用[原始代码版本](https://github.com/ivowang/LoopLoRA/tree/65f935b/experiments/peft_replication)和原训练目录，避免改写运行清单。
+
+### Ouro 的中断恢复
+
+同一轮终止信号后，混合、32k 串行、512k 串行分别从第 6,528、1,920、10,368 步恢复。恢复前核对提交链、当前快照、优化器和各分支。GPU 4 的评测也有一次中断，逐任务重新检查已落盘回答后续跑。只计算正式提交的更新。未提交部分可以重复计算，不计入额外样本。
+
+[重跑检查](restart_check.py)核对了[11 个重叠日志点](diagnostics/ouro-trace/restart.json)的暴露量、阶段号及保留六位小数的交叉熵。另取 16k、32k、64k、128k、256k、512k 六次独立串行训练的首个共同保存点。这些训练分布在 GPU 0、1、6、7，第 128 步均看过 2,032 条样本和 4,064 个监督 token。128 步逐步更新记录和 LoRA 参数的 SHA-256 分别完全一致。上述记录只核对共同前缀，未用一条训练的权重初始化其他串行训练。
+
+## Inkling 的正式执行路径
+
+**正式实验采用 Transformers 原生前向和反传。** [使用门控查表的试跑](diagnostics/inkling/lookup/README.md)已隔离，两个基准都从冻结的官方底座重新开始。每一组需单独通过初始化、历史保护、恢复、合并、长序列和生成检查。预检权重全部丢弃。
+
+命令中的目录均由环境变量指定。Inkling 在独立 Python 环境中运行。先将通过 SHA-256 校验的原始快照放在 `INKLING_SNAPSHOT`，在空的 `REP_CACHE` 构建一次冻结权重索引。使用本仓库的[单卡存储核验](../trace-native-ce-seed11/inkling-storage.md)。每次启动重新核对 693 个文本张量。保留官方 BF16 和 FP32 张量、原生输出软截断、循环之间的消息传递和跨设备残差复制语义。视觉部分不参与。
 
 ```bash
 study=experiments.peft_replication
 CUDA_VISIBLE_DEVICES='' python -m experiments.trace-native-ce-seed11.inkling_storage \
   --snapshot "$INKLING_SNAPSHOT" --cache "$REP_CACHE"
-python -m "$study.inkling_inputs" --cpu
-CUDA_VISIBLE_DEVICES=4 python -m "$study.inkling_precision"
-CUDA_VISIBLE_DEVICES=4 python -m "$study.inkling_precision" --no-reduced-precision
+tag=inkling-crg  # 完成 B 组的训练和全部评测后，C 组改用 inkling-trace
+python -m "$study.inkling_inputs" "$tag" --cpu
 CUDA_VISIBLE_DEVICES=4 python -m "$study.inkling_softcap_check"
-CUDA_VISIBLE_DEVICES=4 python -m "$study.inkling_inputs"
-for tag in inkling-crg inkling-trace
-do
-  CUDA_VISIBLE_DEVICES=4 python -m "$study.inkling" "$tag" mixed --pilot
-  CUDA_VISIBLE_DEVICES=4 python -m "$study.inkling" "$tag" cl512 --pilot
-  python -m "$study.dependencies" "$tag"
-done
+CUDA_VISIBLE_DEVICES=4 python -m "$study.inkling_inputs" "$tag"
+CUDA_VISIBLE_DEVICES=4 python -m "$study.inkling" "$tag" mixed --pilot
+CUDA_VISIBLE_DEVICES=4 python -m "$study.inkling" "$tag" cl512 --pilot
+python -m "$study.dependencies" "$tag"
 ```
 
 单卡加载器直接构造文本子模型。其默认生成配置会把 `<|content_model_end_sampling|>`（200006）作为结束符。预检和正式评测在本实验的局部上下文里加载发布快照的 `generation_config.json`，使用与分词器和监督标签一致的 `<|endoftext|>`（199999）作为 EOS，补齐 ID 为 199998，关闭采样。未改动上游加载器。
 
-### 训练与推理压力检查
+### 计算与显存
 
-下表为一张 RTX 5090 上 PyTorch 实际分配显存的峰值，单位 MiB，四舍五入到整数。混合与串行共享初始化，分别验证恢复后下一步的梯度、指标和更新权重，以及两种合并路径的矩阵和生成结果。串行另核验两阶段的分支冻结、非零历史惩罚和标定。
+1. 使用 Transformers 的 Inkling 模型、原生相对位置偏置、注意力、路由、门控、专家矩阵乘法、输出软截断和三轮贪心生成。正式程序不导入实验性专家、门控或并行探针。适配器由仓库 AdapterBank 管理。按原版共享 Fisher 的 2、2、2、3、3、3 顺序逐条采样和标定。
+2. 为在单卡容纳冻结模型，复用原仓库的压缩存储。前 20 层在调用分组乘法前按官方权重逐项还原 BF16，末 4 层直接保存 BF16。原生分组乘法贯穿训练与生成，关闭自动切换到逐 token 复制专家权重的 `batched_mm` 启发式选择。冻结的词嵌入不需要输入梯度。
+3. TRACE 原生相对位置索引的反传在长序列上额外需要临时空间。训练入口用 Accelerate 将冻结的词嵌入和输出头保存在主机，调用前调回 GPU。超过 1,024 个监督 token 的微批在软截断时用 `save_on_cpu` 暂存反传所需的 FP32 张量。前向、反传和交叉熵仍在 GPU 完成。[固定随机 BF16 输入检查](inkling_softcap_check.py)中，1,682 × 200,058 个位置的[软截断输出、交叉熵与输入梯度](diagnostics/inkling/softcap.json)在暂存前后逐位一致，峰值减少 1,345,990,656 字节。
+4. [生成](inkling_decode.py)使用原生 `prefill_chunk_size`，逐批保存题号和截到首个 EOS 的 token ID。主评和重新加载后的独立合并使用相同分块。[CPU 审计](inkling_evidence.py)重建输入、核验结束原因并重算分数。这个检查能检验重放一致性，未比较其他分块方式。
 
-| 环境与依赖 | 混合预检 | 串行预检 | 生成压力检查 | 全开发集分批数 |
-| --- | ---: | ---: | ---: | ---: |
-| [B · CRG](preflight/inkling-crg/dependencies.json) | [29,512](preflight/inkling-crg/mixed.json) | [29,368](preflight/inkling-crg/cl.json) | [29,801](preflight/inkling-crg/prefill.json) | 28 |
-| [C · TRACE](preflight/inkling-trace/dependencies.json) | [30,008](preflight/inkling-trace/mixed.json) | [30,663](preflight/inkling-trace/cl.json) | [28,967](preflight/inkling-trace/prefill.json) | 41 |
-
-TRACE 串行第 21,428 批包含 4,647 个监督 token。首次两阶段预检在其中 1,682 个监督 token 的微批上反传时显存不足。保留五个微批，依次监督 850、940、511、1,682 和 664 个 token。超过 1,024 个监督 token 时，用 `save_on_cpu` 将软截断反传需要的 FP32 张量暂存到主机。前向、反传和交叉熵仍在 GPU 完成。其余三个预检的所有微批均未触发该分支。
-
-用[独立脚本](inkling_softcap_check.py)对形状为 1,682 × 200,058 的固定随机 BF16 输入比较两种存储方式。[软截断输出、交叉熵与输入梯度的 SHA-256](diagnostics/inkling/softcap.json)分别相同，峰值少 1,345,990,656 字节。原先失败的完整批次在两阶段预检中重新执行通过。
-
-每个基准从真实开发集挑出覆盖最大批行数、缓存长度、注意力规模等边界的五个批次，以初始适配器完整生成。每批最多 128 行，计入生成上限后最多 28,672 个缓存位置。预填充按 4,096 个位置分块。压力检查不计分。主评与重放使用同一套分块和门控，因此两次生成相同仅核验合并与重放一致性，不能推断与其他分块或未经调整的生成实现逐 token 一致。
-
-### 采用的计算路径
-
-1. 保留官方路由、top-8、分组矩阵乘法和专家输出顺序。前 20 层在调用 `grouped_mm` 前按原仓库逻辑还原 BF16 权重，末 4 层读取原生 BF16 专家。关闭 Transformers 在解码时自动切换到 `batched_mm` 的启发式优化，避免按 token 复制专家权重。保留[原相对位置偏置和嵌入处理](../trace-native-ce-seed11/inkling_relative_bias.py)。
-2. [专家门控](inkling_gate.py)对全部 65,536 种 BF16 输入位型预先计算官方 FP32 非线性函数及其导数。未增加量化步骤。四组不同尺度的门控测试，前向输出和输入梯度均与原生实现逐位一致。
-3. 采用[仓库原始共享 Fisher](../../looplora/shared_fisher.py)逐条标定。同一行按第 2、2、2、3、3、3 轮分别前向、抽样和反传，在该行六次观测齐备后更新秩 24 摘要。不会把相同输入的不同探针拼成一个批次。
-4. [原生贪心生成](inkling_decode.py)对主评和重放固定同一排序、补齐和分块策略。用 Transformers 原生 `prefill_chunk_size` 控制长提示的显存。主评通过适配器合并，重放从裸投影按分支拼接因子、独立物化权重。逐批保存题号映射和截到首个 EOS 的 token ID，[CPU 审计](inkling_evidence.py)重建输入和文本、核验结束原因、评分及重放。
-
-### 排除的两项加速方案
+### 仅保留的数值诊断
 
 [直接读取压缩码的专家乘法](inkling_gemm.py)与[在同一行的副本上并行做三个探针](inkling_probes.py)只用于数值诊断。四个训练批次均从首阶段同一初始化进行一次更新。批次名称仅标记日程来源。两个对照都采用仓库的相对位置偏置优化。以下是专家乘法原型相对原生 `grouped_mm` 的梯度余弦。
 
@@ -128,6 +129,13 @@ TRACE 串行第 21,428 批包含 4,647 个监督 token。首次两阶段预检�
 | TRACE 串行 21,428 | 0.7890 | 0.7065 |
 
 在第 12、23 层用单位向量核对乘法和反向的权重列，包含空专家和跨块行数，抽检的值完全一致。整模训练中仍观察到上述梯度差异。对单条 CRG 样本的六个探针，随机状态和抽样 token 一致，并行与逐次计算的梯度余弦最低约 0.486。正式运行舍弃这两项加速。另一条关闭 split-K 的试验因当前 cuBLAS 后端不支持而退出，没有用于正式运行。预检未参考开发集分数选取配置。
+
+复现这批旧诊断可运行下面的命令。诊断会显式调用实验性模块，产物只进 `diagnostics`。
+
+```bash
+CUDA_VISIBLE_DEVICES=4 python -m "$study.inkling_precision"
+CUDA_VISIBLE_DEVICES=4 python -m "$study.inkling_precision" --no-reduced-precision
+```
 
 ### 正式训练和评测
 
@@ -143,6 +151,5 @@ python -m "$study.report" inkling-crg
 ### 成绩和证据
 
 [汇总脚本](report.py)仅纳入同一档两臂都通过[逐题复核](audit.py)的结果。未完成时只列已测点，十档全齐后加 `--final` 做完整性检查。原始回答与训练记录在 `REP_ROOT`。发布表格中的摘要分别指向评测适配器、主评输出、独立重放和逐题文本。分差在未舍入分数上计算。表格中的空白表示该指标不适用或在已测点尚未达到。
-
 
 生成两档以上的结果时，先运行 `python -m "$study.report" "$tag"`，再用安装了 Matplotlib 的环境运行 `python -m "$study.figure" "$tag"`。在同一目录生成两幅独立图和合并图，导出 PNG、PDF、SVG。横轴保留全部十档，缺测处留空。

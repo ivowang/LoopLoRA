@@ -180,7 +180,7 @@ CRG 一遍为 16,000 条，十档覆盖 1/16 到 32 遍。TRACE 一遍为 7,047 
 
 ## 模型与显存
 
-仅使用物理 GPU 4–7。建议并行检查 A 组和 Inkling 的兼容性，再优先启动各组的混合长轨迹，空卡分配给独立串行训练和已就绪的评测。先验证 B，再将同一底座用于 C。
+先完成 A 组的全部训练、主评和独立重放，再做 B 组，最后做 C 组。初始使用物理 GPU 4–7，后续在空闲时可使用 GPU 0–7。各组内并行不同预算的独立训练和已就绪的评测。混合训练始终是一条轨迹。设备编号与代码摘要写入每条训练记录。
 
 | 配置 | A　Ouro × TRACE | B　Inkling × CRG | C　Inkling × TRACE |
 | --- | ---: | ---: | ---: |
@@ -193,7 +193,7 @@ CRG 一遍为 16,000 条，十档覆盖 1/16 到 32 遍。TRACE 一遍为 7,047 
 | 512k 串行压力样例所在步 | 20,981 | 24,309 | 21,428 |
 | 该步最大微批监督 token | 4,559 | 636 | 1,682 |
 
-锁定[底座与分词器版本](../../../looplora/backends.py)，Ouro 取 `574fa66`，Inkling 取 `b733a3f`。Ouro 使用 BF16 计算，Inkling 保留原生混合精度、输出处理和残差跨层复制。[Inkling 专用单卡加载器](../../../experiments/trace-native-ce-seed11/inkling-storage.md)以压缩格式存放冻结专家，已在 40 GiB A800 上验证。本机 RTX 5090 约 32 GiB，单卡和双卡能否容纳均需实测。
+锁定[底座与分词器版本](../../../looplora/backends.py)，Ouro 取 `574fa66`，Inkling 取 `b733a3f`。Ouro 使用 BF16 计算，Inkling 保留原生混合精度、输出处理和残差跨层复制。[Inkling 专用单卡加载器](../../../experiments/trace-native-ce-seed11/inkling-storage.md)以压缩格式存放冻结专家，已在 40 GiB A800 上验证。本机 RTX 5090 约 32 GiB。正式 Inkling 运行保留 Transformers 的原生相对位置偏置、门控和专家乘法，采用原版逐条共享 Fisher。早期自定义门控和并行探针等实验产物已[单独隔离](../../../experiments/peft_replication/diagnostics/inkling/lookup/README.md)。不复用其权重或预检状态。
 
 表中压力样例按原始微批规则筛出。实际 A 组额外限制每微批 3,840 个有效输入位置，因此第 20,981 步的 4,559 个监督 token 实际拆为 2,863 和 1,696。原有有效批、任务配额和更新总数均不变。串行 512k 实际最大的单微批含 3,153 个监督 token，首见于第 19,184 步。
 
@@ -202,6 +202,16 @@ CRG 一遍为 16,000 条，十档覆盖 1/16 到 32 遍。TRACE 一遍为 7,047 
 ## 从原始样本到模型输入
 
 上下文 2,048。训练保留完整答案和 EOS，生成预留任务输出上限。仅截提示，按[原编码规则](../../../looplora/training.py)保留开头 min(128, 剩余容量整除 2) 个 token，其余取尾部。[Ouro × TRACE 记录](../../../experiments/ouro_crg_full_sft/extension/trace-preflight/trace-inputs.json)中一遍有 491 条训练提示、152 条开发生成提示需截短。同一 ID 经不同分词器处理后可见内容可能不同，分模型报告。
+
+用各自固定分词器再次生成全部模型输入，核得下表。截短数的分母为一遍训练池和一份固定开发集。最后两列是完成十档实验所需的计划计算量，混合轨迹只计一次，未计预检和恢复重算。
+
+| 逐项输入 | 训练提示截短 | 开发提示截短 | 监督微批数 | 标定前反传对数 |
+| --- | ---: | ---: | ---: | ---: |
+| [A · Ouro × TRACE](../../../experiments/peft_replication/diagnostics/ouro-trace/inputs.csv) | 491 / 7,047 | 152 / 1,683 | 345,256 | 15,018 |
+| [B · Inkling × CRG](../../../experiments/peft_replication/diagnostics/inkling-crg/inputs.csv) | 0 / 16,000 | 0 / 2,560 | 198,969 | 75,120 |
+| [C · Inkling × TRACE](../../../experiments/peft_replication/diagnostics/inkling-trace/inputs.csv) | 476 / 7,047 | 142 / 1,683 | 607,716 | 60,036 |
+
+例如 1k 时，C 组两臂的 64 次更新均使用 391,921 个提示 token 和 57,655 个监督 token。保持样本顺序且微批补齐上限相同时，混合需 452 个微批，串行需 381 个。标定成本另列，不计入横轴。[逐档核算方法](../../../experiments/peft_replication/README.md#逐样本核算)
 
 逐档比对各任务行号顺序、有效批大小分布、步数、提示与监督 token。训练日程摘要以有效批为外层，批内按顺序存放 [任务下标, 训练文件行号]，两者从 0 起。切分摘要取有序 ID 列表。均按 Python 默认 ASCII 转义的紧凑 JSON、UTF-8 无末尾换行计算 SHA-256。
 

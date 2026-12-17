@@ -1,17 +1,16 @@
 """Inkling-specific entry points. Keep training and evaluation in isolated processes."""
 from argparse import ArgumentParser
 from contextlib import ExitStack, contextmanager, nullcontext
-from importlib import import_module
 from unittest.mock import patch
 import os
 import torch
 from experiments.ouro_crg_full_sft.common import lock, sha
-from . import engine, preflight, train, inkling_gemm, inkling_gate, inkling_probes
+from . import engine, preflight, train
 from .protocol import ARMS, HERE, TAGS, check
 
 
 def code_id(tag):
-    modules = ("train", "engine", "protocol", "inkling", "inkling_gemm", "inkling_gate", "inkling_probes")
+    modules = ("train", "engine", "protocol", "inkling")
     return {m: sha(HERE/f"{m}.py") for m in modules}
 
 
@@ -29,7 +28,7 @@ def bounded_softcap(original):
 
 
 @contextmanager
-def optimized(backend, *, experimental=False):
+def native(backend):
     """Preserve native routing, readouts, residual copies and loss."""
     from transformers import GenerationConfig
     # The text-only constructor falls back to EOS 200006. The release and
@@ -39,23 +38,19 @@ def optimized(backend, *, experimental=False):
           generation.pad_token_id == backend.tokenizer.pad_token_id == 199998,
           "Pinned generation/tokenizer mismatch")
     generation.do_sample = False
-    relative = import_module("experiments.trace-native-ce-seed11.inkling_relative_bias")
     with ExitStack() as stack:
         stack.enter_context(patch.object(backend.model, 'generation_config', generation))
         # The stock decode heuristic switches to batched_mm and duplicates expert weights.
         # Retain the verified grouped dispatch for both prefill and subsequent tokens.
         stack.enter_context(patch.object(backend.model, '_optimize_model_for_decode', nullcontext))
-        counts = stack.enter_context(relative.optimized(backend))
-        if experimental:
-            stack.enter_context(inkling_gemm.direct(backend))
-        for layer in backend.model.model.layers:
-            experts = layer.mlp.experts
-            check(experts.act_fn.gate_softcap.softcap == 4. and experts.act_fn.up_softcap.softcap == 25.,
-                  "Different Inkling expert activation")
-            stack.enter_context(patch.object(experts, "_apply_gate", inkling_gate.Gated.apply))
-        if experimental:
-            stack.enter_context(patch.object(engine, "calibrate_shared", inkling_probes.parallel))
-        yield counts
+        # Non-reentrant checkpointing can propagate LoRA gradients without
+        # requesting gradients of the frozen input embeddings.
+        check(not backend.model.get_input_embeddings().weight.requires_grad and
+              backend.model.config._experts_implementation == "grouped_mm" and
+              backend.model.config._attn_implementation == "eager", "Unexpected native configuration")
+        backend.model.disable_input_require_grads()
+        stack.callback(backend.model.enable_input_require_grads)
+        yield
 
 
 @contextmanager
@@ -65,7 +60,14 @@ def session():
         def load(tag):
             check(tag in TAGS[1:], "Expected Inkling")
             backend = engine.initialize(tag)
-            stack.enter_context(optimized(backend))
+            # Keep the native gather backward on 2,048-token sequences. Move
+            # frozen vocabulary matrices off device between uses only in TRACE
+            # training. Accelerate brings them back to CUDA for each operation.
+            if tag == 'inkling-trace':
+                from accelerate import cpu_offload
+                for module in (backend.model.get_input_embeddings(), backend.model.lm_head):
+                    cpu_offload(module, execution_device=backend.readout_device)
+            stack.enter_context(native(backend))
             stack.enter_context(patch.object(backend, 'postprocess_logits',
                                              bounded_softcap(backend.postprocess_logits)))
             return backend

@@ -48,3 +48,42 @@ def test_sequential():
     assert a.outputs=={64:1000}
     assert a.key==plan("inkling-trace","cl001").key
     assert [i for batch in a.batches for t,i in batch if t==5]==a.cal[5]
+
+
+def test_gpu_change_is_limited_to_allocation(monkeypatch, tmp_path):
+    from . import evidence
+    src = evidence.HERE/'engine.py'
+    original = evidence.ORIGINAL_ENGINE
+    assert evidence.same_source('engine', original)
+    assert not evidence.same_source('train', original)
+    monkeypatch.setattr(evidence, 'HERE', tmp_path)
+    (tmp_path/'engine.py').write_text(src.read_text().replace('lr=3.e-4', 'lr=4.e-4'))
+    assert not evidence.same_source('engine', original)
+
+
+@pytest.mark.parametrize("tag,counts", zip(TAGS, [
+    (491, 152, 345256, 15018), (0, 0, 198969, 75120), (476, 142, 607716, 60036)
+]))
+def test_exposure_accounting(tag, counts):
+    import csv
+    from .protocol import HERE, budget
+    archive = HERE/'diagnostics'/tag
+    with (archive/'inputs.csv').open() as f:
+        inputs = list(csv.DictReader(f))
+    with (archive/'cost.csv').open() as f:
+        costs = list(csv.DictReader(f))
+    assert len(costs) == 20
+    for n, a,b in zip(GRID, costs[::2], costs[1::2], strict=True):
+        r = budget(tag,n)
+        assert int(a['examples']) == int(b['examples']) == n
+        assert a['target_tokens'] == b['target_tokens'] == r['target_tokens_per_arm']
+        assert a['prompt_tokens'] == b['prompt_tokens']
+        assert a['updates'] == b['updates'] == r['updates_per_arm']
+        assert int(a['calibration_rows']) == 0
+        assert b['calibration_rows'] == r['cl_calibration_rows']
+    unique_work = [r for r in costs if r['arm'] != 'mixed' or int(r['examples']) == GRID[-1]]
+    assert sum(int(r['examples']) for r in unique_work) == 1535000
+    observed = [sum(int(r['prompts_truncated']) for r in inputs if r['split'] == split)
+                for split in ('train','dev')]
+    observed += [sum(int(r[k]) for r in unique_work) for k in ('microbatches','calibration_forward_backward_pairs')]
+    assert tuple(observed) == counts

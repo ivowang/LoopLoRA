@@ -15,7 +15,7 @@ from looplora.scoring import score_task
 from looplora.training import prompt_ids
 from .decode import output, prepare
 from .evidence import chain
-from .inkling import code_id, optimized
+from .inkling import code_id, native
 from .protocol import GRID, HERE, TAGS, check, inputs, settings
 
 # Total cached prompt and completion positions. Chunk only within the native prefill.
@@ -132,7 +132,7 @@ def evaluate(tag, arm, n, rec, replay):
             if backend is None:
                 log("load_evaluation", tag=tag, arm=arm, n=n, kind=kind)
                 backend = prepare(tag, arm, n, rec, replay)
-                stack.enter_context(optimized(backend))
+                stack.enter_context(native(backend))
             log("decoding", tag=tag, arm=arm, n=n, task=task, kind=kind)
             items, evidence = batch_rows(backend, rows, source, home, binding)
             texts = [x['prediction'] for x in items]

@@ -1,5 +1,6 @@
 """Compare experimental packed projections with native grouped_mm on fixed batches."""
 from argparse import ArgumentParser
+from contextlib import ExitStack, contextmanager
 from importlib import import_module
 from time import monotonic
 from unittest.mock import patch
@@ -9,12 +10,24 @@ from experiments.ouro_crg_full_sft.common import log, write
 from looplora import fisher
 from looplora.training import pack_examples
 from .engine import Engine, initialize, train_data
-from .inkling import optimized
+from . import inkling_gemm
 from .inkling_gate import Gated
 from .inkling_gemm import product
 from .inkling_probes import observations
 from .precision import compare
 from .protocol import check, plan, root
+
+
+@contextmanager
+def experimental(backend):
+    """Diagnostic only. No production entry point imports these kernels."""
+    relative = import_module("experiments.trace-native-ce-seed11.inkling_relative_bias")
+    with ExitStack() as stack:
+        counts = stack.enter_context(relative.optimized(backend))
+        stack.enter_context(inkling_gemm.direct(backend))
+        for layer in backend.model.model.layers:
+            stack.enter_context(patch.object(layer.mlp.experts, "_apply_gate", Gated.apply))
+        yield counts
 
 
 def kernels(backend):
@@ -92,7 +105,7 @@ def probe(e, example, depth):
 def update(e, base, batch, variant):
     relative = import_module("experiments.trace-native-ce-seed11.inkling_relative_bias")
     e.restore(base)
-    ctx = optimized(e.backend, experimental=True) if variant == 'direct' else relative.optimized(e.backend)
+    ctx = experimental(e.backend) if variant == 'direct' else relative.optimized(e.backend)
     torch.cuda.reset_peak_memory_stats()
     with ctx as info:
         torch.cuda.synchronize()
@@ -138,7 +151,7 @@ def inspect():
             e.restore(initial)
             e.bank.finish_task()
             e.backend.model.eval()
-            with optimized(backend, experimental=True):
+            with experimental(backend):
                 for depth in (2,3):
                     result = probe(e, data[0][0], depth)
                     log('probe_check', depth=depth, results=result)

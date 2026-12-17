@@ -1,8 +1,24 @@
 """Verify only committed prefixes. A standalone file without a valid successor is ignored."""
+import hashlib
 import math
 from functools import lru_cache
 from experiments.ouro_crg_full_sft.common import digest, read, sha
 from .protocol import HERE, budget, check, lengths, plan, root, settings
+
+
+ORIGINAL_ENGINE = "9ba2bfb478de0b86dd0dc465a248969f7cbf46f4dbc2055aea48dd1e63f01306"
+
+
+def same_source(name, key):
+    """The only change to the initial Ouro engine was the physical GPU allowlist."""
+    path = HERE / (name+'.py')
+    if sha(path) == key:
+        return True
+    if name != 'engine' or key != ORIGINAL_ENGINE:
+        return False
+    previous = path.read_text().replace("in tuple('01234567')", "in ('4','5','6','7')").replace(
+        'one allocated physical device 0–7', 'one allocated physical device 4–7')
+    return hashlib.sha256(previous.encode()).hexdigest() == key
 
 
 def directory(tag, arm):
@@ -27,7 +43,8 @@ def chain(tag, arm, *, recovery=False, tensors=False):
     check(spec['tag']==tag and spec['arm']==arm and spec['schedule']==p.key
           and spec['seed']==101 and spec['lr']==.0003 and spec['rank']==8 and spec['depth']==depth
           and spec['total']==len(p.batches) and latest['signature']==identity, "Identity")
-    check(all(sha(HERE/(name+'.py'))==key for name,key in spec['code'].items()),"Source drift")
+    check(all(same_source(name,key) for name,key in spec['code'].items()),"Source drift")
+    allowed = tuple('4567') if spec['code']['engine'] == ORIGINAL_ENGINE else tuple('01234567')
     points = {}
     parent, closed = identity, []
     g = on = nt = prev = 0
@@ -37,7 +54,7 @@ def chain(tag, arm, *, recovery=False, tensors=False):
             continue
         r = read(f)
         check(r['parent']==parent and r['signature']==identity and r['updates'] and
-              r['tag']==tag and r['arm']==arm and r['gpu'] in ('4','5','6','7'), f"Broken link at {f}")
+              r['tag']==tag and r['arm']==arm and r['gpu'] in allowed, f"Broken link at {f}")
         for u in r['updates']:
             g+=1
             group = p.batches[g-1]
