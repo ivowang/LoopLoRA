@@ -6,7 +6,9 @@
 
 [按基准、任务和训练量查看两个模型的对照](../../../experiments/peft_replication/report/comparison.html)　下载后在浏览器打开。该页可切换宏平均与单项分数，导出当前基准的全精度 CSV。只比较同一基准内的指标。
 
-[Ouro × TRACE 宏平均和逐任务表](../../../experiments/peft_replication/report/ouro-trace/README.md)只收录两个方法均已完成原生贪心生成、重新合并再生成、逐题比对和评分复算的档位。[双图](../../../experiments/peft_replication/report/ouro-trace/curves.png)和[平均成绩 CSV](../../../experiments/peft_replication/report/ouro-trace/averages.csv)随完整配对更新。未评测档位保持空白。其他训练量为设计值或已标明来源的 Ouro × CRG 结果。目前的点不足以判断曲线形状。
+[Ouro × TRACE 宏平均和逐任务表](../../../experiments/peft_replication/report/ouro-trace/README.md)只收录两个方法均已完成原生贪心生成、重新合并再生成、逐题比对和评分复算的档位。[双图](../../../experiments/peft_replication/report/ouro-trace/curves.png)和[平均成绩 CSV](../../../experiments/peft_replication/report/ouro-trace/averages.csv)随完整配对更新。未评测档位保持空白。文中十档预算表记录计划值，实测分数按完整配对单独归档。
+
+**Ouro × TRACE 的前五档。** 从 1k 至 16k，串行减混合的 OP 差依次为 −7.72、−7.45、−2.02、−1.11、+0.34 个百分点。8k 和 16k 两档中串行均有五项得分更高。8k 时在 NumGLUE-cm 的 41 道题上，混合和串行分别答对 21 和 13 题。16k 时分别为 20 和 16 题。两臂净差从 −8 题变为 −4 题，给 OP 分差的 1.45 点变化贡献了 1.22 点。去掉这一项，另外七项的平均分差为 +1.52 和 +1.78 点。完整 OP 始终保留八项。以上只描述两个实测点，未在两档间插值。[逐任务贡献与剔除复算](../../../experiments/peft_replication/report/ouro-trace/comparison.csv)
 
 ## 研究问题
 
