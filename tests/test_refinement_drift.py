@@ -336,19 +336,19 @@ def test_paper_compares_both_ranks_with_all_six_baselines_from_the_source_matric
     report = import_module(STUDY + ".report")
     paper = (report.HERE.parents[1] / "paper.md").read_text()
     section = paper.split("### 4.7 ", 1)[1].split("### 4.8 ", 1)[0]
-    for rank in (8, 32):
-        for arm in report.BASELINES:
-            row = [str(rank), report.NAMES[arm]]
-            for name in report.TITLE:
-                model, bench = name.split("-")
-                data, base = source.archive(model, bench, arm)
+    for arm in report.BASELINES:
+        for name, label in report.TITLE.items():
+            model, bench = name.split("-")
+            data, base = source.archive(model, bench, arm)
+            row = [report.NAMES[arm], label]
+            for rank in (8, 32):
                 _, ours = source.archive(model, bench, f"ours-rank{rank}")
                 k = len(data["order"])
                 a, b = ours["matrix"], base["matrix"]
                 delta_i = 100 / k * sum(a[str(i)][t]["score"] - b[str(i)][t]["score"]
                                         for i, t in enumerate(data["order"], 1))
                 delta_a = 100 / k * sum(a[str(k)][t]["score"] - b[str(k)][t]["score"] for t in data["order"])
-                row.append(f"{delta_i:+.3f} / {delta_a - delta_i:+.3f}".replace("-", "−"))
+                row.extend(f"{v:+.3f}".replace("-", "−") for v in (delta_a, delta_i, delta_a - delta_i))
             assert "| " + " | ".join(row) + " |" in section
 
 
