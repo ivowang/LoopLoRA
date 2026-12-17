@@ -295,6 +295,27 @@ def test_archived_scores_and_stage_controls():
         assert points["G"] == pytest.approx(archived["metrics"]["acquisition"] * 100)
 
 
+def test_paper_compares_both_ranks_with_all_six_baselines_from_the_source_matrices():
+    source = import_module(STUDY + ".protocol")
+    report = import_module(STUDY + ".report")
+    paper = (report.HERE.parents[1] / "paper.md").read_text()
+    section = paper.split("### 4.7 ", 1)[1].split("### 4.8 ", 1)[0]
+    for rank in (8, 32):
+        for arm in report.BASELINES:
+            row = [str(rank), report.NAMES[arm]]
+            for name in report.TITLE:
+                model, bench = name.split("-")
+                data, base = source.archive(model, bench, arm)
+                _, ours = source.archive(model, bench, f"ours-rank{rank}")
+                k = len(data["order"])
+                a, b = ours["matrix"], base["matrix"]
+                delta_i = 100 / k * sum(a[str(i)][t]["score"] - b[str(i)][t]["score"]
+                                        for i, t in enumerate(data["order"], 1))
+                delta_a = 100 / k * sum(a[str(k)][t]["score"] - b[str(k)][t]["score"] for t in data["order"])
+                row.append(f"{delta_i:+.3f} / {delta_a - delta_i:+.3f}".replace("-", "−"))
+            assert "| " + " | ".join(row) + " |" in section
+
+
 def test_paired_differences_recover_signs_and_fixed_endpoints():
     stats = import_module(STUDY + ".analysis")
     field_names = stats.keys("inkling")
@@ -313,6 +334,53 @@ def test_paired_differences_recover_signs_and_fixed_endpoints():
     samples["inflora"]["b"]["all_R"][1] = np.nan
     with pytest.raises(ValueError):
         stats.paired("inkling", ["a", "b", "c"], samples)
+
+
+def test_both_ranks_use_the_same_six_baselines_and_paired_task_weights():
+    stats = import_module(STUDY + ".analysis")
+    report = import_module(STUDY + ".report")
+    expected = ("lora", "o-lora", "sd-lora", "inflora", "hide-prompt", "coda-prompt")
+    assert report.BASELINES == expected
+    samples = {}
+    for j, arm in enumerate((*reversed(expected), "ours-rank8", "ours-rank32", "final-fisher")):
+        samples[arm] = {
+            t: {sub + "_" + key: np.arange(n) * .01 + j * step
+                for key in stats.keys("ouro") for sub in stats.SUBSETS}
+            for t, n, step in (("a", 2, .001), ("b", 5, .005))}
+    cluster = [np.array([0, 1]), np.array([0, 1, 1, 2, 2])]
+    primary, secondary = stats.comparisons("ouro", ["a", "b", "c"], samples, cluster)
+    for sub in stats.SUBSETS:
+        assert set(primary[sub]) == {*expected, "final-fisher", "ours-rank32"}
+        assert set(secondary[sub]) == set(expected)
+        for j, arm in enumerate(reversed(expected)):
+            for key in ("delta", "lower", "upper"):
+                assert secondary[sub][arm]["R"][key] == pytest.approx((7 - j) * .003)
+                assert primary[sub][arm]["R"][key] == pytest.approx((6 - j) * .003)
+            assert secondary[sub][arm]["counts"]["lower"] == 0
+            assert secondary["all"][arm]["M"]["prompt_lower"] == pytest.approx((7 - j) * .003)
+    with pytest.raises(ValueError):
+        stats.comparisons("ouro", ["a", "b", "c"], {k: v for k, v in samples.items() if k != "sd-lora"}, cluster)
+
+
+def test_baseline_comparison_joins_drift_and_generation_for_both_ranks():
+    report = import_module(STUDY + ".report")
+    intervals = {key: dict(delta=-.004, lower=-.006, upper=-.003) for key in ("R", "M", "L3")}
+    intervals["counts"] = dict(total=7, lower=5)
+    paired = {"all": {a: intervals for a in report.BASELINES}}
+    group = {"model": "inkling", "order": list("ABCDEFGH"), "paired": paired, "paired_rank32": paired,
+             "arms": {arm: {"scores": {"I": 30., "A": 30., "BWT": 0.}} for arm in report.BASELINES}}
+    group["arms"]["ours-rank8"] = {"scores": {"I": 34., "A": 33.125, "BWT": -1.}}
+    group["arms"]["ours-rank32"] = {"scores": {"I": 37., "A": 38.75, "BWT": 2.}}
+    body = report.baseline_table(group)
+    assert body.count("5/7") == 12
+    for arm in report.BASELINES:
+        label = report.NAMES[arm]
+        assert f"| 8 | {label} | +4.000 | -1.000 | +3.125 |" in body
+        assert f"| 32 | {label} | +7.000 | +2.000 | +8.750 |" in body
+    assert body.count("-4.00 [-6.00, -3.00]") == 36
+    group["arms"]["ours-rank32"]["scores"]["A"] = 44.
+    with pytest.raises(ValueError):
+        report.baseline_table(group)
 
 
 def test_fixed_summary_for_first_task_and_isotropic_scale():
@@ -358,6 +426,18 @@ def test_task_plot_values_use_paired_endpoint_not_an_intermediate_stage():
     np.testing.assert_allclose(actual, [[-4], [-5]])
     with pytest.raises(ValueError):
         figures.task_deltas(rows[:-2], 3, ["inflora"])
+
+
+def test_task_grid_includes_six_aligned_deltas_for_each_rank():
+    figures = import_module(STUDY + ".figures")
+    rows = [dict(arm=a, i=i, k=3, subset="all", R=.001 * (j + 1) * i)
+            for j, a in enumerate((*figures.BASELINES, "ours-rank8", "ours-rank32")) for i in (1, 2)]
+    for j, rank in enumerate((8, 32)):
+        delta = figures.task_deltas(rows, 3, figures.BASELINES, reference=f"ours-rank{rank}")
+        assert delta.shape == (2, 6)
+        np.testing.assert_allclose(delta, np.outer([1, 2], np.arange(6, 0, -1) + j))
+        with pytest.raises(ValueError):
+            figures.task_deltas(rows + [rows[0]], 3, figures.BASELINES, reference=f"ours-rank{rank}")
 
 
 def test_paper_direction_values_match_all_last_stage_rows():

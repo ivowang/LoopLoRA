@@ -14,6 +14,7 @@ from . import measure, worker
 from .protocol import (ABLATIONS, BENCHMARKS, DEPTH, HERE, MAIN, ROOT, archive, digest, jobs, read)
 
 FOCUS = "ours-rank8"
+HIGHER = "ours-rank32"
 SUBSETS = ("all", "first", "rest", "eos")
 DRAWS = 2000
 GROUPS = tuple((m, b) for m in DEPTH for b in BENCHMARKS)
@@ -216,9 +217,9 @@ def read_trajectory(path, inputs, arm):
     return result, endpoints, summary, {"metadata": meta, "pairs": details, "runtime": read(path / "runtime.json")}
 
 
-def paired(model, order, endpoints, group_ids=None):
+def paired(model, order, endpoints, group_ids=None, *, reference=FOCUS):
     """Endpoint confidence intervals on the fixed task list, with tasks weighted equally."""
-    arms = [FOCUS] + [arm for arm in endpoints if arm != FOCUS]
+    arms = [reference] + [arm for arm in endpoints if arm != reference]
     fields = keys(model)
     comparisons = {}
     for sub in SUBSETS:
@@ -242,6 +243,15 @@ def paired(model, order, endpoints, group_ids=None):
             contrasts[arm] = summary
         comparisons[sub] = contrasts
     return comparisons
+
+
+def comparisons(model, order, endpoints, group_ids):
+    """Retain the original r8 contrasts. Use the same paired draws for r32 vs the six baselines."""
+    if not set(MAIN).issubset(endpoints):
+        raise ValueError("Need both ranks and all six sequential baselines.")
+    secondary = {a: endpoints[a] for a in MAIN if a != FOCUS}
+    return (paired(model, order, endpoints, group_ids),
+            paired(model, order, secondary, group_ids, reference=HIGHER))
 
 
 def associations(rows, model, order):
@@ -286,15 +296,17 @@ def group(root, model, bench):
             raise ValueError("Matched first-stage hidden states differ for the rank-8 ablations.")
     study = worker.Study.load(model, bench, root)
     group_ids = [clusters(study.candidates[task]["token_ids"]) for task in order[:-1]]
-    contrasts = paired(model, order, endpoints, group_ids)
-    for sub, comparisons in contrasts.items():
-        for arm, result in comparisons.items():
-            for field in keys(model):
-                delta = (summaries[FOCUS]["profile"][sub]["terminal"][field]
-                         - summaries[arm]["profile"][sub]["terminal"][field])
-                if not math.isclose(delta, result[field]["delta"], abs_tol=1e-12):
-                    raise ValueError("Matched question delta does not agree with stage-level means.")
+    contrasts, higher = comparisons(model, order, endpoints, group_ids)
+    for ref, blocks in ((FOCUS, contrasts), (HIGHER, higher)):
+        for sub, estimates in blocks.items():
+            for arm, result in estimates.items():
+                for field in keys(model):
+                    delta = (summaries[ref]["profile"][sub]["terminal"][field]
+                             - summaries[arm]["profile"][sub]["terminal"][field])
+                    if not math.isclose(delta, result[field]["delta"], abs_tol=1e-12):
+                        raise ValueError("Matched question delta does not agree with stage-level means.")
     summary = {"model": model, "bench": bench, "order": order, "arms": summaries, "paired": contrasts,
+               "paired_rank32": higher,
                "association": associations(rows, model, order), "coverage": inputs["tasks"],
                "unique_prompts": {task: len(np.unique(ids)) for task, ids in zip(order[:-1], group_ids, strict=True)}}
     return rows, summary, {"preflight": proof, "inputs": inputs, "runs": records}
@@ -318,11 +330,12 @@ def publish(root, output, groups=GROUPS):
         rows, report, records = group(root, model, bench)
         all_cells.extend(rows)
         summary[key] = report
-        for sub, comparisons in report["paired"].items():
-            for arm, entry in comparisons.items():
-                for field in keys(model):
-                    intervals.append({"model": model, "bench": bench, "subset": sub,
-                                      "reference": FOCUS, "subtract": arm, "metric": field, **entry[field]})
+        for ref, block in ((FOCUS, "paired"), (HIGHER, "paired_rank32")):
+            for sub, estimates in report[block].items():
+                for arm, entry in estimates.items():
+                    for field in keys(model):
+                        intervals.append({"model": model, "bench": bench, "subset": sub,
+                                          "reference": ref, "subtract": arm, "metric": field, **entry[field]})
         runs = records["runs"]
         checks = [r for arm in runs.values() for r in arm["pairs"]]
         audit[key] = dict(trajectories=len(runs), checkpoints=len(runs) * len(report["order"]),

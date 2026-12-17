@@ -3,6 +3,7 @@
 import argparse
 import csv
 import json
+import math
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
@@ -14,6 +15,7 @@ NAMES = {"lora": "LoRA", "o-lora": "O-LoRA", "sd-lora": "SD-LoRA", "inflora": "I
 TITLE = {"ouro-trace": "Ouro TRACE", "ouro-crg": "Ouro CRG", "inkling-trace": "Inkling TRACE",
          "inkling-crg": "Inkling CRG"}
 FOUR = ("without-fisher", "final-fisher", "fisher24", FOCUS)
+BASELINES = tuple(arm for arm in NAMES if arm not in FOUR and arm != "ours-rank32")
 POSITION = {"all": "全答案", "first": "首位置", "rest": "其余位置", "eos": "额外 EOS"}
 
 
@@ -82,13 +84,59 @@ def contrasts(group):
     return table(["减去的对照", "ΔR [95%]", "ΔM [95%]", "Δ末轮 KL [95%]", "R 降低", "且 M 未降", "且末轮未降"], rows)
 
 
+def baseline_table(group):
+    """Keep contrasts on the same rows as their acquisition and retention differences."""
+    n = len(group["order"])
+    last = "L4" if group["model"] == "ouro" else "L3"
+    rows = []
+    for rank, block in [(8, "paired"), (32, "paired_rank32")]:
+        source = group["arms"][f"ours-rank{rank}"]["scores"]
+        for arm in BASELINES:
+            ref = group["arms"][arm]["scores"]
+            scores = [source[k] - ref[k] for k in ("I", "BWT", "A")]
+            if not math.isclose(scores[2], scores[0] + (n - 1) / n * scores[1], abs_tol=1e-10):
+                raise ValueError("Final score gap differs from immediate plus weighted BWT gap.")
+            x = group[block]["all"][arm]
+            count = x["counts"]
+            if count["total"] != n - 1:
+                raise ValueError("Expected all old tasks.")
+            rows.append([rank, NAMES[arm], *(f"{v:+.3f}" for v in scores),
+                         *(interval(x[f]) for f in ("R", "M", last)), f"{count['lower']}/{count['total']}"])
+    return table(["秩", "基线", "Δ即时", "ΔBWT", "Δ最终", "ΔR [95%]", "ΔM [95%]", "Δ末轮 KL [95%]", "R 降低"],
+                 rows, 2)
+
+
+def baselines(groups):
+    lines = ["# 两个秩各自与六个顺序基线的比较", "",
+             "[各方法的绝对量与机制对照](overview.md) · [测量协议](../README.md) · [配对区间](intervals.csv) · "
+             "[全部任务与阶段](cells.csv)", "",
+             "以下 48 组比较都用相应秩的 LoopLoRA 减本行基线。秩 8 配对在测量前设定，秩 32 配对在首批 TRACE 结果后追加。"
+             "各方法的锚点来自自身轨迹，参数量、提示路由和初始习得程度可能不同。", "",
+             "即时、BWT 和最终分差以百分点计，正值表示 LoopLoRA 对应分数较高。"
+             "即时和最终分数覆盖全部任务。BWT、细化漂移 R、平均预测漂移 M 和末轮 KL 仅覆盖有后续阶段的旧任务。"
+             "最终分差等于即时分差加 $(K-1)/K$ 倍的 BWT 分差。", "",
+             "后三项分布差均为 $10^{-3}$ nat，负值表示 LoopLoRA 漂移较小。"
+             "方括号为任务内按题配对抽样 2,000 次的 95% 分位区间，仅反映固定任务流的题目变动，未做多重比较校正。"
+             "最后一列给出 R 较小的旧任务数及旧任务总数。", ""]
+    for key, title in TITLE.items():
+        lines += [f"## {title}", "", baseline_table(groups[key]), "",
+                  f"[{title} 的各方法原始值和完整矩阵]({key}.md)", ""]
+    lines += ["## 按旧任务拆分细化漂移差", "",
+              "每列减去列标题所示基线，末行为各旧任务等权平均。负数表示 LoopLoRA 的 R 更低。"
+              "每张图采用对称对数色阶，范围由图内绝对差最大值决定。各底座读出集合不同。", ""]
+    for rank in (8, 32):
+        lines += [f"![秩 {rank} 的 LoopLoRA 分别减去六个基线的细化漂移](baselines-r{rank}.svg)", ""]
+    return "\n".join(lines)
+
+
 def panel_detail(name, group, rows):
     order = group["order"]
     info = group["coverage"]
     arms = [a for a in NAMES if a in group["arms"]]
     fields = ["L2", "L3", "L4", "R24", "R3"] if group["model"] == "ouro" else ["L2", "L3"]
     lines = [f"# {TITLE[name]} 的旧任务漂移", "",
-             "[跨方法汇总](overview.md) · [测量定义](../README.md) · [四个位置集合的全部单元](cells.csv) · "
+             "[跨方法汇总](overview.md) · [两个秩与六个基线](baselines.md) · "
+             "[测量定义](../README.md) · [四个位置集合的全部单元](cells.csv) · "
              "[配对区间](intervals.csv)", "",
              "## 末阶段与习得阶段对比", "",
              "分布量均为 $10^{-3}$ nat。即时、净习得、BWT 和最终分数均用原评测的百分制，BWT 与净习得以百分点表示。"
@@ -157,6 +205,7 @@ def overview(data, rows):
              "[论文](../../../paper.md#49-旧任务上的预测漂移与细化漂移) · [测量协议](../README.md) · "
              "[逐单元 CSV](cells.csv) · [配对区间 CSV](intervals.csv) · [未舍入汇总](summary.json) · [核验记录](../logs/) · "
              "[逐项剔除与答题变化](sensitivity.md)", "",
+             "[两个秩各自与六个基线的 48 组配对差值、即时分差、BWT 分差和最终分差](baselines.md)", "",
              "每项旧任务使用该方法学完该任务的检查点作为锚点，比较末阶段的全词表预测。"
              "下列分布量均为千分之一 nat，CSV 与 JSON 使用 nat。$J=M+R$，其中 $M$ 是深度平均预测的 KL，"
              "$R$ 是给定候选 token 的深度后验 KL 在旧预测下的期望。末轮 KL 单独计量。"
@@ -228,6 +277,7 @@ def render(directory):
         selected = [r for r in rows if f"{r['model']}-{r['bench']}" == key]
         (directory / f"{key}.md").write_text(panel_detail(key, group, selected), encoding="utf8")
     if set(data["groups"]) == set(TITLE):
+        (directory / "baselines.md").write_text(baselines(data["groups"]), encoding="utf8")
         (directory / "overview.md").write_text(overview(data, rows), encoding="utf8")
 
 

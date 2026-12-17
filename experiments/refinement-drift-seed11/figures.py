@@ -7,7 +7,7 @@ from pathlib import Path
 
 import numpy as np
 
-from .report import FOCUS, FOUR, HERE, TITLE
+from .report import BASELINES, FOCUS, FOUR, HERE, TITLE
 
 BLUE, INK, ORANGE, GRAY = "#04689c", "#172c40", "#b15811", "#637487"
 NAMES = {"lora": "LoRA", "o-lora": "O-LoRA", "sd-lora": "SD-LoRA", "inflora": "InfLoRA",
@@ -18,7 +18,7 @@ STYLES = dict(zip(FOUR, [(GRAY, "s", "--"), (ORANGE, "^", "-."), ("#865592", "D"
                   strict=True))
 
 
-def task_deltas(rows, length, arms):
+def task_deltas(rows, length, arms, reference=FOCUS):
     result = {}
     for r in rows:
         if int(r["k"]) == length and r["subset"] == "all":
@@ -27,7 +27,7 @@ def task_deltas(rows, length, arms):
                 raise ValueError("Duplicate endpoint measurement.")
             result[key] = float(r["R"]) * 1000
     try:
-        return np.array([[result[i, FOCUS] - result[i, arm] for arm in arms] for i in range(1, length)])
+        return np.array([[result[i, reference] - result[i, arm] for arm in arms] for i in range(1, length)])
     except KeyError as exc:
         raise ValueError("Incomplete paired task data.") from exc
 
@@ -88,7 +88,7 @@ def readouts(groups):
         ax.set_yticks(y, [NAMES[m] for m in ms])
         ax.set_ylim(len(ms) - .5, -.5)
         for n, m in enumerate(ms):
-            if m == FOCUS:
+            if m in {FOCUS, "ours-rank32"}:
                 ax.get_yticklabels()[n].set_weight("bold")
                 ax.axhspan(n - .46, n + .46, color=BLUE, alpha=.075, lw=0)
         if len(ms) == 11:
@@ -110,44 +110,56 @@ def readouts(groups):
     return fig
 
 
-def tasks(groups):
+def tasks(groups, *, baseline_rank=None):
     import matplotlib.pyplot as plt
     from matplotlib.colors import LinearSegmentedColormap, SymLogNorm
 
-    arms = ["final-fisher", "fisher24", "without-fisher", "inflora"]
-    data = {key: task_deltas(rows, len(group["order"]), arms) for key, (group, rows) in groups.items()
-            if key.startswith("ouro")}
-    fig = plt.figure(figsize=(13.4, 6.1))
-    fig.suptitle("Ouro   ·   Change in refinement drift by old task", size=16, weight="bold",
+    controls = baseline_rank is None
+    rank = 8 if controls else baseline_rank
+    arms = ["final-fisher", "fisher24", "without-fisher"] if controls else BASELINES
+    headers = ["F(4)", "F(2,4)", "No Fisher"] if controls else ["LoRA", "O-LoRA", "SD-LoRA", "InfLoRA", "HiDe", "CODA"]
+    data = {key: task_deltas(rows, len(group["order"]), arms, f"ours-rank{rank}")
+            for key, (group, rows) in groups.items() if not controls or key.startswith("ouro")}
+    fig = plt.figure(figsize=(11.9, 6.1) if controls else (14.6, 10.0))
+    title = "Ouro   ·   Fisher calibration" if controls else f"LoopLoRA r{rank} and six sequential baselines"
+    fig.suptitle(f"{title}   ·   Refinement drift by old task", size=16, weight="bold",
                  x=.015, y=.995, ha="left")
-    fig.text(.015, .913, "LoopLoRA r8 minus each comparator   ·   Negative values indicate less drift for LoopLoRA",
+    fig.text(.015, .913 if controls else .944,
+             f"LoopLoRA r{rank} minus each comparator   ·   Negative values indicate less drift for LoopLoRA",
              color=GRAY)
     cap = max(float(np.abs(x).max()) for x in data.values())
-    threshold = max(.01, float(np.median(np.abs(np.concatenate(list(data.values()))))) / 3)
-    scale = SymLogNorm(threshold, vmin=-cap, vmax=cap)
+    scale = SymLogNorm(.5, vmin=-cap, vmax=cap)
     colors = LinearSegmentedColormap.from_list("signed", ["#065686", "#8fc6df", "#f5f7f8", "#efbc8e", "#ab490b"])
-    for column, (key, mat) in enumerate(data.items()):
+    for index, (key, mat) in enumerate(data.items()):
         group = groups[key][0]
-        height = .056 * (len(mat) + 1)
-        ax = fig.add_axes((.119 + .523 * column, .76 - height, .344, height))
+        row, column = divmod(index, 2)
+        height = (.056 if controls else .031) * (len(mat) + 1)
+        if controls:
+            ax = fig.add_axes((.119 + .523 * column, .76 - height, .344, height))
+        else:
+            ax = fig.add_axes((.094 + .528 * column, .851 - .446 * row - height, .368, height))
         values = np.vstack([mat, mat.mean(0)])
-        ax.set_title(TITLE[key].split()[1], pad=31)
+        ax.set_title(TITLE[key].split()[1] if controls else TITLE[key].replace(" ", "  ·  "), pad=31)
         ax.imshow(values, cmap=colors, norm=scale, aspect="auto")
-        ax.set_xticks(range(len(arms)), ["F(4)", "F(2,4)", "No Fisher", "InfLoRA"])
+        ax.set_xticks(range(len(arms)), headers)
         ax.xaxis.tick_top()
         ax.set_yticks(range(len(values)), [t.replace("_", " ") for t in group["order"][:-1]] + ["Mean"])
         ax.tick_params(length=0, labelsize=10)
         ax.get_yticklabels()[-1].set_weight("bold")
         for i, row in enumerate(values):
             for j, val in enumerate(row):
-                r, g, b, _ = colors(scale(val))
+                rgb = np.array(colors(scale(val))[:3])
+                linear = np.where(rgb <= .04045, rgb / 12.92, ((rgb + .055) / 1.055) ** 2.4)
+                luminance = float(linear @ [.2126, .7152, .0722])
                 label = value_for_plot(val)
                 ax.text(j, i, label, ha="center", va="center", size=10.4, weight="bold" if i == len(mat) else 400,
-                        color=INK if .21 * r + .71 * g + .08 * b > .57 else "white")
+                        color="#071322" if luminance > .195 else "white")
         ax.axhline(len(mat) - .5, color=INK, lw=1)
         ax.spines[:].set_visible(False)
-    fig.text(.015, .05, "10⁻³ nats   ·   Common symmetric log color scale   ·   F denotes the Fisher calibration depths",
-             color=GRAY, fontsize=10)
+    note = ("F denotes the Fisher calibration depths" if controls
+            else "HiDe and CODA denote HiDe-Prompt and CODA-Prompt")
+    fig.text(.015, .05 if controls else .031,
+             f"10⁻³ nats   ·   Symmetric log color scale, linear within ±0.5   ·   {note}", color=GRAY, fontsize=10)
     return fig
 
 
@@ -247,15 +259,15 @@ def forgetting(groups):
         ax.grid(axis="x")
         ax.xaxis.set_major_formatter(FuncFormatter(lambda v, _: f"{v:g}"))
         points, names, colors = [], [], []
-        for arm in (FOCUS, "inflora", *(a for a in NAMES if a not in {FOCUS, "inflora"})):
+        for arm in (FOCUS, "ours-rank32", *(a for a in NAMES if a not in {FOCUS, "ours-rank32"})):
             if arm not in panel["arms"]:
                 continue
             data = panel["arms"][arm]
             x = data["profile"]["all"]["terminal"]["R"] * 1000
             y = -data["scores"]["BWT"]
             immediate = data["scores"]["I_old_tasks"]
-            color = {FOCUS: BLUE, "inflora": ORANGE, "ours-rank32": BLUE}.get(arm, "#485966")
-            marker = {FOCUS: "o", "inflora": "D", "ours-rank32": "s"}.get(arm, "o")
+            color = {FOCUS: BLUE, "ours-rank32": ORANGE}.get(arm, "#485966")
+            marker = {FOCUS: "o", "ours-rank32": "s"}.get(arm, "o" if arm in BASELINES else "^")
             points.append((x, y))
             names.append(f"{short[arm]} ({immediate:.1f})")
             colors.append(color)
@@ -279,6 +291,8 @@ def draw(directory, preview):
     for name, func in [("readouts", readouts), ("tasks", tasks), ("first-task", first_task),
                        ("forgetting", forgetting)]:
         save(func(data), directory, name, preview)
+    for rank in (8, 32):
+        save(tasks(data, baseline_rank=rank), directory, f"baselines-r{rank}", preview)
 
 
 if __name__ == "__main__":
