@@ -4,9 +4,10 @@ import argparse
 import csv
 from importlib import import_module
 from math import isclose
+from statistics import mean
 
 from looplora.deferred import _read_json
-from . import results, runner
+from . import results, retest, runner
 from .results import LABELS, MAIN, REPORT
 
 style = import_module("experiments.refinement-drift-seed11.report")
@@ -46,7 +47,7 @@ def trajectory(bench, arm, data):
     steps = [[k, x["task"], f"{x['updates']:,}", f"{x['tokens']:,}", f"{x.get('calibration', {}).get('tokens', 0):,}",
               f"{x['mean_weighted_regularizer']:.6g}"] for k, x in sorted(training.items(), key=lambda v: int(v[0]))]
     return "\n".join([
-        f"# Inkling {bench.upper()} 秩 8 的{LABELS[arm]}结果", "",
+        f"# Inkling {bench.upper()} 秩 8 结果 · {LABELS[arm]}", "",
         f"{TITLES[bench]}，种子 11。任务监督仅在第 3 轮，共 {updates:,} 次更新、{tokens:,} 个监督 token。"
         f"vLLM 0.35.0 在每个阶段生成 {samples:,} 条，复核 {len(order) * samples:,} 条预测。"
         f" [实验协议](../../README.md) · [逐项数据与摘要]({arm}.json) · [四组对照](../overview.md)", "",
@@ -140,7 +141,50 @@ def details(bench, group, cells):
     return "\n".join(body)
 
 
-def overview(records, groups, directions):
+PAIRS = ("official_a", "official_b", "a_b")
+
+
+def check_retest_row(record, info):
+    order = record["order"]
+    original = record["run"]["matrix"][str(len(order))]
+    if info["scores"]["official"] != original:
+        raise ValueError("Wrong terminal reference.")
+    for key in ("official", "a", "b"):
+        row = info["scores"][key]
+        if (set(row) != set(order)
+                or any(row[t].get(f) != original[t][f] for t in order for f in ("count", "ids_sha256"))
+                or mean(x["score"] for x in row.values()) != info["averages"][key]):
+            raise ValueError("Changed samples or average in repeated generation.")
+    for pair in PAIRS:
+        changes, totals = info["changes"][pair], info["totals"][pair]
+        if (set(changes) != set(order) or any(
+                r["count"] != original[t]["count"] or r["score_up"] + r["score_down"] + r["score_same"] != r["count"]
+                or r["score_up"] + r["score_down"] > r["text"]
+                or any(v < 0 or v > r["count"] for v in r.values()) for t, r in changes.items())
+                or totals != {k: sum(r[k] for r in changes.values()) for k in changes[order[0]]}):
+            raise ValueError("Invalid changes in repeated test answers.")
+
+
+def replay_table(records):
+    rows = []
+    for b in TITLES:
+        data = _read_json(REPORT / "retest" / f"{b}.json")
+        proofs = data["passes"]
+        if data["bench"] != b or any(proofs[k]["order"] != list(v) for k, v in retest.PASSES.items()):
+            raise ValueError("Incorrect replay order.")
+        checks = {a: r["run"]["artifacts"]["checkpoints"][str(len(r["order"]))]["sha256"]
+                  for a, r in records[b].items()}
+        retest.check_deployment(checks, {k: p["arms"] for k, p in proofs.items()})
+        for a in ARMS:
+            info = data["arms"][a]
+            check_retest_row(records[b][a], info)
+            rows.append([b.upper(), LABELS[a], *[score(info["averages"][k], b) for k in ("official", "a", "b")],
+                         *[f"{info['totals'][p]['text']:,}" for p in PAIRS]])
+    return table(["基准", "标定", "主评", "复测 A", "复测 B", "主评与 A 文本不同", "主评与 B 文本不同",
+                  "A 与 B 文本不同"], rows, left=2)
+
+
+def overview(records, groups, directions, repeats):
     lines = ["# Inkling 秩 8 的 Fisher 标定消融", "",
              "[实验协议](../README.md) · [论文](../../../paper.md#inkling-秩-8-的机制消融) · [原始精度](summary.json)"
              " · [逐阶段数据](cells.csv) · [训练和测量核验](../logs/)", "",
@@ -181,9 +225,15 @@ def overview(records, groups, directions):
         for a in ARMS[1:]:
             data = records[b][a]
             counts = data["first_differences"]
-            checks.append([b.upper(), LABELS[a], "一致", "一致",
+            average = mean(item["score"] for item in data["run"]["matrix"]["1"].values())
+            checks.append([b.upper(), LABELS[a], "一致", "一致", f"{100 * average:.3f}",
                            *[f"{sum(x[k] for x in counts.values()):,}" for k in ("count", "text", "finish_reason")]])
-    lines += [table(["基准", "对照", "因子", "投影", "预测总数", "文本不同", "终止原因不同"], checks, left=2), ""]
+    lines += [table(["基准", "对照", "因子", "投影", "首阶段均分", "预测总数", "文本不同", "终止原因不同"],
+                    checks, left=2), "", "## 末阶段固定权重复测", "",
+              "两个独立 vLLM 进程各评测一次，加载配置的顺序相反。每项任务的测试顺序与主评一致。"
+              "分数为百分制，文本差异为条数。每次在 TRACE 生成 7,794 条，在 CRG 生成 4,000 条。"
+              "各组结果采用首次正式评测分数。 [复测协议](../README.md#末阶段生成复测) · "
+              "[TRACE 各任务变化](retest/trace.json) · [CRG 各任务变化](retest/crg.json)", "", repeats, ""]
     return "\n".join(lines)
 
 
@@ -202,23 +252,25 @@ def build():
         directions = list(csv.DictReader(f))
     with (REPORT / "cells.csv").open() as f:
         cells = list(csv.DictReader(f))
-    files = {REPORT / "overview.md": overview(records, groups, directions)}
+    repeats = replay_table(records)
+    files = {REPORT / "overview.md": overview(records, groups, directions, repeats)}
     for b in TITLES:
         files[REPORT / f"drift-{b}.md"] = details(b, groups[b], cells)
         for a in ARMS[1:]:
             files[REPORT / b / f"{a}.md"] = trajectory(b, a, records[b][a])
-    return files, records, groups, directions
+    return files, records, groups, directions, repeats
 
 
 def render(manuscript, check):
-    files, records, groups, directions = build()
+    files, records, groups, directions, repeats = build()
     if manuscript:
         if REPORT != runner.HERE / "report":
             raise ValueError("Use the published bundle to update paper tables.")
         paper, docs = runner.HERE.parents[1] / "paper.md", runner.HERE.parents[1] / "docs/README.md"
         text = replace(paper.read_text(), "inkling-scores", score_table(records))
         text = replace(text, "inkling-drift", drift_table(groups))
-        files[paper] = replace(text, "inkling-directions", directions_table(directions))
+        text = replace(text, "inkling-directions", directions_table(directions))
+        files[paper] = replace(text, "inkling-retest", repeats)
         files[docs] = replace(docs.read_text(), "inkling-links", score_table(records, docs=True))
     for path, text in files.items():
         if check:

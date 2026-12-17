@@ -456,3 +456,21 @@ def test_retest_binds_arm_to_score_journal_and_compares_per_item_scores(tmp_path
         return [dict(id=str(i), prediction=x, finish_reason="stop") for i, x in enumerate(answers)]
     delta = m.differences("FOMC", examples, rows("AABB"), rows("ABAC"))
     assert delta == dict(count=4, text=3, finish=0, score_up=1, score_down=1, score_same=2)
+
+
+def test_terminal_report_checks_each_task_and_its_direction():
+    import copy
+    m = import_module(STUDY + ".report")
+    run = {"order": ["x"], "run": {"matrix": {"1": {"x": {"count": 2, "score": .5, "ids_sha256": "ab"}}}}}
+    original = run["run"]["matrix"]["1"]
+    data = dict(averages={"official": .5, "a": .5, "b": .5}, scores={k: original for k in ("official", "a", "b")})
+    row = dict(count=2, text=1, finish=0, score_up=0, score_down=0, score_same=2)
+    data["totals"] = {k: row for k in ("official_a", "official_b", "a_b")}
+    data["changes"] = {k: {"x": row} for k in data["totals"]}
+    m.check_retest_row(run, data)
+    for group, name, key, value in (("totals", "a_b", "score_up", 1), ("scores", "b", "x", {}),
+                                    ("changes", "official_a", "x", row | {"text": 2})):
+        altered = copy.deepcopy(data)
+        altered[group][name] = {**altered[group][name], key: value}
+        with pytest.raises(ValueError):
+            m.check_retest_row(run, altered)

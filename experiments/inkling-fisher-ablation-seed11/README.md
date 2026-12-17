@@ -79,12 +79,10 @@ export LOOPLORA_INKLING_ABLATION_BUNDLE="$out/reproduction"
 "$inkling_python" -m "$study.drift" run --gpus 0 1 2 3
 ~~~
 
-无论是否联合调度，完整数据通过校验后，均可用以下命令重新汇总。最后两条使用仓库内的分数和汇总文件，不需要 GPU。主分支上的已归档结果可取消设置 `LOOPLORA_INKLING_ABLATION_BUNDLE` 后用 `report --manuscript --check` 检查论文及索引中的对应表格。
+完整生成和漂移数据通过校验后，用以下命令重新汇总。
 
 ~~~bash
 "$inkling_python" -m "$study.summary"
-"$inkling_python" -m "$study.report"
-"$inkling_python" -m "$study.report" --check
 ~~~
 
 每条对照新增 28 个 TRACE 或 45 个 CRG 旧任务与后续阶段的配对。配对差以 Fisher(2,3) 为参照，在任务内按相同题目同步重采样 2,000 次，计算 95% 百分位区间，另按完全相同的提示 token 聚类重采样。该区间以固定任务、训练种子和检查点为条件。首任务方向检查在 24 个投影上，分别用三种启用 Fisher 的首阶段摘要度量所有配置在后续阶段的累计位移。 [定义与旋转参照](../refinement-drift-seed11/README.md#位移大小与方向的补充检查)
@@ -100,6 +98,15 @@ TRACE 的 Fisher(2) 首阶段与主方法具有相同的低秩因子及 CPU 重�
 ~~~bash
 "$inkling_python" -m "$study.retest" run --gpus 0 1 2 3
 "$inkling_python" -m "$study.retest" audit
+~~~
+
+## 生成表格与核验归档
+
+汇总和复测都完成后执行下列命令。生成表格只使用归档文件，不需要 GPU。核对主分支上的表格时，取消设置 `LOOPLORA_INKLING_ABLATION_BUNDLE`，直接运行 `"$inkling_python" -m "$study.report" --manuscript --check`。
+
+~~~bash
+"$inkling_python" -m "$study.report"
+"$inkling_python" -m "$study.report" --check
 ~~~
 
 ## SwanLab
