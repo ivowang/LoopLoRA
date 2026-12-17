@@ -1,6 +1,6 @@
 # 用 SwanLab 查看 TRACE 与 CRG 实验日志
 
-项目 `loora` 中与[论文结果](../../paper.md)对应的 42 条运行均已结束，包括 32 条持续学习主实验、6 条独立消融和 [4 条普通 LoRA 离线混合训练](../../experiments/mixed-lora-seed11/README.md#swanlab)。下方链接按[顺序训练主表与消融](../README.md#主结果与阶段矩阵)的顺序排列。每格打开一条独立记录。可从[四套持续学习实验汇总](../../experiments/trace-native-ce-seed11/report/comparison.md)查阅各方法的五项指标和训练资源。
+项目 `loora` 中与[论文结果](../../paper.md)对应的 42 条训练运行均已结束，包括 32 条持续学习主实验、6 条独立消融和 [4 条普通 LoRA 离线混合训练](../../experiments/mixed-lora-seed11/README.md#swanlab)。另有[四条旧任务漂移测量记录](#预测与细化漂移)。下方链接按[顺序训练主表与消融](../README.md#主结果与阶段矩阵)的顺序排列。每格打开一条独立记录。可从[四套持续学习实验汇总](../../experiments/trace-native-ce-seed11/report/comparison.md)查阅各方法的五项指标和训练资源。
 
 2026 年 12 月 16 日核对时，38 条在线运行的状态均为 `FINISHED`。本轮 27 条轨迹的 1,920 项指标最新值及步数与本地日志一致。另 11 条 Ouro CRG 记录的最终 pass@1 和 BWT 与归档矩阵一致。
 
@@ -30,6 +30,14 @@
 | Fisher(2,4) | [TRACE 4 轮](https://swanlab.cn/@ziyiwang/loora/runs/looplora_217aaa8fc7704cfbb616) | [CRG 4 轮](https://swanlab.cn/@ziyiwang/loora/runs/looplora_dfad0934bfb0462f5541) |
 
 [统一末轮监督的 27 条记录](../../experiments/trace-native-ce-seed11/swanlab-runs.json)涵盖 Ouro TRACE、Inkling TRACE 和 Inkling CRG。其余 11 条来自使用相同末轮监督的 [Ouro CRG 归档](../../experiments/trace-crg-shared-fisher-seed11/report/summary.json)。旧版 TRACE 辅助监督和历史谱分段实验收录在[历史研究线](../archive.md)。
+
+## 预测与细化漂移
+
+[Ouro TRACE](https://swanlab.cn/@ziyiwang/loora/runs/looplora_1eb4bb082549c756dce6) · [Ouro CRG](https://swanlab.cn/@ziyiwang/loora/runs/looplora_466d26affb8e612bce0a) · [Inkling TRACE](https://swanlab.cn/@ziyiwang/loora/runs/looplora_ba348b91d8a447015afb) · [Inkling CRG](https://swanlab.cn/@ziyiwang/loora/runs/looplora_adb623905aab00010168)
+
+每个链接对应同一底座和任务流的全部方法。横轴为训练阶段 $k$，首个可比较阶段为 2。对每项旧任务，将学完该任务时的读出与阶段 $k$ 的读出逐题比较，再对 $k-1$ 项旧任务等权平均。每种方法在该阶段全部旧任务测完后写入。
+
+查看 `R/<方法>` 可比较细化漂移，`M/<方法>` 是深度平均预测的漂移，两者之和为 `J/<方法>`。末轮 KL 在 Ouro 为 `L4/<方法>`，在 Inkling 为 `L3/<方法>`。这里的漂移单位是 nat，论文表格使用 $10^{-3}$ nat。Ouro 的 `direction_*` 和 `weight_norm_squared` 由首阶段权重与历史摘要独立计算。[测量定义与复算程序](../../experiments/refinement-drift-seed11/README.md)
 
 ## 记录口径
 

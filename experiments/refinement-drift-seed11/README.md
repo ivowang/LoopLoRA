@@ -136,7 +136,7 @@ PYTHONPATH="$PWD" /root/miniconda3/bin/python -m "$module.figures"
 
 ### SwanLab
 
-[Ouro TRACE](https://swanlab.cn/@ziyiwang/loora/runs/looplora_1eb4bb082549c756dce6) · [Inkling TRACE](https://swanlab.cn/@ziyiwang/loora/runs/looplora_ba348b91d8a447015afb)
+[Ouro TRACE](https://swanlab.cn/@ziyiwang/loora/runs/looplora_1eb4bb082549c756dce6) · [Ouro CRG](https://swanlab.cn/@ziyiwang/loora/runs/looplora_466d26affb8e612bce0a) · [Inkling TRACE](https://swanlab.cn/@ziyiwang/loora/runs/looplora_ba348b91d8a447015afb) · [Inkling CRG](https://swanlab.cn/@ziyiwang/loora/runs/looplora_adb623905aab00010168)
 
 [记录程序](tracking.py)仅将汇总标量写入已有的私有项目 `loora`。每个底座和基准共用一条运行，步数为已经学完的任务数。图表中的漂移以 nat 计，按阶段对当前所有旧任务等权平均。Ouro 另记录同一首阶段的更新方向。以下核验命令逐点读取在线数值和步数。
 
