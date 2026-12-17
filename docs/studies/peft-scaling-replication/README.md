@@ -8,7 +8,9 @@
 
 [Ouro × TRACE 宏平均和逐任务表](../../../experiments/peft_replication/report/ouro-trace/README.md)只收录两个方法均已完成原生贪心生成、重新合并再生成、逐题比对和评分复算的档位。[双图](../../../experiments/peft_replication/report/ouro-trace/curves.png)和[平均成绩 CSV](../../../experiments/peft_replication/report/ouro-trace/averages.csv)随完整配对更新。未评测档位保持空白。文中十档预算表记录计划值，实测分数按完整配对单独归档。
 
-**Ouro × TRACE 的前五档。** 从 1k 至 16k，串行减混合的 OP 差依次为 −7.72、−7.45、−2.02、−1.11、+0.34 个百分点。8k 和 16k 两档中串行均有五项得分更高。8k 时在 NumGLUE-cm 的 41 道题上，混合和串行分别答对 21 和 13 题。16k 时分别为 20 和 16 题。两臂净差从 −8 题变为 −4 题，给 OP 分差的 1.45 点变化贡献了 1.22 点。去掉这一项，另外七项的平均分差为 +1.52 和 +1.78 点。完整 OP 始终保留八项。以上只描述两个实测点，未在两档间插值。[逐任务贡献与剔除复算](../../../experiments/peft_replication/report/ouro-trace/comparison.csv)
+**Ouro × TRACE 的前五档。** 从 1k 至 16k，串行减混合的 OP 差依次为 −7.72、−7.45、−2.02、−1.11、+0.34 个百分点。8k 和 16k 两档中串行均有五项得分更高。8k 时在 NumGLUE-cm 的 41 道题上，混合和串行分别答对 21 和 13 题。16k 时分别为 20 和 16 题。两臂净差从 −8 题变为 −4 题，给 OP 分差的 1.45 点变化贡献了 1.22 点。去掉这一项，另外七项的平均分差为 +1.52 和 +1.78 点。完整 OP 始终保留八项，档位间不插值。[逐任务贡献与剔除复算](../../../experiments/peft_replication/report/ouro-trace/comparison.csv)
+
+**32k 的复核。** 混合 OP 为 57.70，串行为 56.17，串行减混合为 −1.53 个百分点。NumGLUE-cm 分别答对 25 和 19 题。只移除该项时，另外七项的平均分差为 +0.34 个百分点。在 32k 逐项移除八项的八种复算中，只有移除 NumGLUE-cm 会改变差值的正负。
 
 ## 研究问题
 
