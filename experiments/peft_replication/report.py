@@ -78,10 +78,10 @@ def summary(tag, data):
     model, bench, tasks, depth = settings(tag)
     name = ("Ouro-1.4B" if model == "ouro" else "Inkling 2 Mini Base") + " × " + bench.upper()
     full = tuple(x['examples'] for x in rows) == GRID
-    metric = "十项 pass@1" if bench == "crg" else "八项 OP"
+    metric = ("十项 pass@1 的等权平均" if bench == "crg" else "八项原生指标的等权平均（OP）")
     title = "完整十档" if full else f"中间结果，已复核 {len(rows)}/10 档"
     lines = [f"# {name}", "", f"**{title}。** 训练和推理均为 d={depth}，seed 101。"
-             f"开发集得分按{metric}计算，任务等权，以百分制展示。差值取串行减混合，单位为百分点。"
+             f"表中报告开发集{metric}，以百分制展示。差值取串行减混合，单位为百分点。"
              "统计仅包含主评测与独立重放逐条一致的完整配对。", "",
              "| 暴露量 | 更新步数 | 混合 LoRA | 串行 LoopLoRA | 差值 | 串行高 / 平 / 混合高 |",
              "| ---: | ---: | ---: | ---: | ---: | ---: |"]
@@ -90,13 +90,46 @@ def summary(tag, data):
                      f"{r['sequential_pct']:.2f} | {r['delta_pp']:+.2f} | "
                      f"{r['sequential_higher']} / {r['tie']} / {r['mixed_higher']} |")
     if len(rows) >= 2:
-        lines += ["", "![两种方法各任务的开发集得分](curves.png)", ""]
+        lines += ["", "![两种方法各任务的开发集得分](curves.png)", "",
+                  "[混合单图](mixed.png) · [串行单图](sequential.png) · [双图 PDF](curves.pdf) · [双图 SVG](curves.svg)"]
     lines += ["", "混合组每个点来自同一条训练轨迹。串行组每档从底座重新开始，完成全部任务后评测。"
               "单种子对照无法分离训练顺序、容量、优化器切换、损失权重和历史保护的各自影响。", "",
               "[宏平均](averages.csv) · [逐任务与重放摘要](scores.csv) · [贡献与逐项剔除](comparison.csv) · "
               "[首次达到与后续回落](thresholds.csv)", "",
               "首次达到只在表中已有的档位查找，空白表示尚未观测到。比值为混合预算除以串行预算。"
               "保留零分参照用于校核，不能据此判定学会。", ""]
+    by_key = {(r["examples"],r["task"]):r for r in data["comparison"]}
+    header = "| 任务 | " + " | ".join(f"{r['examples']//1000}k" for r in rows) + " |"
+    for label, field in (("混合 LoRA", "mixed_pct"), ("串行 LoopLoRA", "sequential_pct"),
+                         ("逐项差值（百分点）", "delta_pp")):
+        lines += [f"## {label}", "", header, "| --- |" + " ---: |"*len(rows)]
+        for t in tasks:
+            values = [by_key[r['examples'],t][field] for r in rows]
+            fmt = "+.2f" if field == 'delta_pp' else ".2f"
+            lines.append(f"| {t.replace('_', ' ')} | " + " | ".join(format(v,fmt) for v in values) + " |")
+        lines += [""]
+    if bench == "trace":
+        lines += ["## 去重、格式与小样本检查", "",
+                  "主结果使用全部 1,683 个 ID 和原始输出。去重列对两对重复提示各保留较早的一条。"
+                  "格式列单独调整四项整串匹配和 ScienceQA 首字符匹配前的空白处理。"
+                  "两列均以八项等权计算，只用于观察评分敏感性。NumGLUE-cm 报告原始答对题数。", "",
+                  "| 暴露量 | 主分差 | 去重后分差 | 调整空白后分差 | NumGLUE-cm 混合 | NumGLUE-cm 串行 |",
+                  "| ---: | ---: | ---: | ---: | ---: | ---: |"]
+        for r in rows:
+            pair = by_key[r['examples'], 'NumGLUE-cm']
+            a,b = (pair['both']+pair[mode+'_only'] for mode in ('mixed','sequential'))
+            lines.append(f"| {r['examples']//1000}k | {r['delta_pp']:+.2f} | {r['unique_delta_pp']:+.2f} | "
+                         f"{r['trimmed_delta_pp']:+.2f} | {a} / {pair['count']} | {b} / {pair['count']} |")
+    else:
+        lines += ["## Binary Alternation 与其余九项", "",
+                  "按原实验的任务拆分分别计算分差。十项等权宏平均始终使用全部任务。", "",
+                  "| 暴露量 | 十项分差 | Binary Alternation 分差 | 其余九项平均分差 |",
+                  "| ---: | ---: | ---: | ---: |"]
+        for r in rows:
+            lines.append(f"| {r['examples']//1000}k | {r['delta_pp']:+.2f} | "
+                         f"{r['binary_alternation_delta_pp']:+.2f} | {r['other_nine_delta_pp']:+.2f} |")
+    lines += ["", "[实验设置和预算](../../../../docs/studies/peft-scaling-replication/README.md) · "
+              "[执行与核验](../../README.md)", ""]
     return "\n".join(lines)
 
 

@@ -4,7 +4,7 @@
 
 ## 已复核的结果
 
-[Ouro × TRACE 宏平均和逐任务表](../../../experiments/peft_replication/report/ouro-trace/README.md)只收录两个方法均已完成原生贪心生成、重新合并再生成、逐题比对和评分复算的档位。其余数字为设计值或已标明来源的 Ouro × CRG 结果。目前的点不足以判断曲线形状。
+[Ouro × TRACE 宏平均和逐任务表](../../../experiments/peft_replication/report/ouro-trace/README.md)只收录两个方法均已完成原生贪心生成、重新合并再生成、逐题比对和评分复算的档位。[双图](../../../experiments/peft_replication/report/ouro-trace/curves.png)和[平均成绩 CSV](../../../experiments/peft_replication/report/ouro-trace/averages.csv)随完整配对更新。未评测档位保持空白。其他训练量为设计值或已标明来源的 Ouro × CRG 结果。目前的点不足以判断曲线形状。
 
 ## 研究问题
 

@@ -72,7 +72,10 @@ def draw(tag, points, data, modes):
     note += f"   ·   Dotted line at one epoch ({epoch:,})"
     if len(points) < len(GRID):
         note += f"   ·   {len(points)} / {len(GRID)} budgets verified"
-    fig.text(.5, .021, note, fontsize=9.3, color=MUTED, ha="center")
+    foot = fig.text(.5, .023, note, fontsize=8.5 if single else 9.3, color=MUTED, ha="center")
+    fig.canvas.draw()
+    area = foot.get_window_extent().transformed(fig.transFigure.inverted())
+    check(area.x0 > .01 and area.x1 < .99 and area.y0 > 0, "Figure footnote outside margins")
     return fig
 
 
