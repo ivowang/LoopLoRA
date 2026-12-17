@@ -27,6 +27,8 @@
 
 **核查首步直接结束。** 沿用正式的 2,560 个提示，仅生成第一个 token。串行组低秩分支单独计算时有 1,105 题直接结束，合并权重但取消提示分块并减小批量时有 1,127 题。混合两次均为 0。未微调底座在正式分批下为 116 题。这两项检查均重现串行大量立即结束的现象，具体题目对数值路径有一定敏感性。[原始计数及一致性检查](../../../experiments/peft_replication/diagnostics/inkling-crg/first_token_1000.json)
 
+**Inkling × CRG 的 2k。** 混合答对 586 题（22.89%），串行答对 332 题（12.97%），相差 −9.92 个百分点。相比独立的 1k 串行实验，2k 串行端点的空字符串和纯空白合计由 1,456 条降到 129 条，格式有效从 285 增至 2,030 条。串行在 String Manipulation 上多答对 2 题，在 Rotate Matrix 上少答对 106 题，在 Binary Matrix 上少答对 70 题。[任务曲线](../../../experiments/peft_replication/report/inkling-crg/curves.png) · [平均成绩 CSV](../../../experiments/peft_replication/report/inkling-crg/averages.csv)
+
 ## 研究问题
 
 训练 LoopLM 时，即使一开始就能拿到全部任务数据，串行学习还有什么价值？我们从两个角度考察样本效率。**给定相同的样本预算，两种方法各在哪些任务上表现更好？达到同一分数时，各需要多少样本？** 逐档、逐任务检查这些现象能否跨模型和基准复现。
