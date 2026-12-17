@@ -59,6 +59,23 @@
 
 [论文 §4.9](../paper.md#49-旧任务上的预测漂移与细化漂移) · [全量结果](../experiments/refinement-drift-seed11/report/overview.md) · [同题配对差](../experiments/refinement-drift-seed11/report/baselines.md) · [逐项剔除与对错变化](../experiments/refinement-drift-seed11/report/sensitivity.md) · [复现命令](../experiments/refinement-drift-seed11/README.md#从归档复现)
 
+### 细化漂移主结果
+
+[论文表 3](../paper.md#表-3-旧任务的细化漂移) 报告 $R$（refinement drift，单位 $10^{-3}$ nat）。从每种方法刚学完各旧任务的检查点到最终检查点，固定相同的参考答案前缀，测量同一候选 token 在各深度间相对支持度的变化。先平均答案内的位置，再平均每项任务的样本，最后平均 TRACE 的 7 个或 CRG 的 9 个旧任务。越小表示变化越小。 [逐单元数据（nat）](../experiments/refinement-drift-seed11/report/cells.csv) · [原始精度汇总](../experiments/refinement-drift-seed11/report/summary.json)
+
+| 方法 | Ouro TRACE | Ouro CRG | Inkling TRACE | Inkling CRG |
+| --- | ---: | ---: | ---: | ---: |
+| LoRA | 195.22 | 111.58 | 177.62 | 157.69 |
+| O-LoRA | 144.44 | 134.62 | 61.52 | 51.24 |
+| SD-LoRA | 210.76 | 144.53 | 317.85 | 128.98 |
+| InfLoRA | 5.53 | 1.42 | 4.07 | 2.74 |
+| HiDe-Prompt | 37.56 | 337.40 | 158.83 | 181.09 |
+| CODA-Prompt | 351.98 | 243.70 | 158.47 | 215.39 |
+| LoopLoRA 秩 8 | 23.94 | 3.56 | 7.07 | 3.05 |
+| LoopLoRA 秩 32 | 19.50 | 5.30 | 7.46 | 3.54 |
+
+### 各阶段的漂移
+
 每个矩阵记录同一方法从学完旧任务到各后续检查点的细化漂移。表中单位为 $10^{-3}$ nat。下表链接到四套完整矩阵及对应的预测漂移、逐深度 KL、配对区间、分数变化和提示路由统计。
 
 | 底座 | TRACE 官方顺序 1 | CRG Algorithmic | 诊断读出 |

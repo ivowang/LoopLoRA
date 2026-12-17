@@ -531,12 +531,19 @@ def test_published_endpoint_tables_follow_all_old_task_cells_and_paired_directio
         for metric, val in raw.items():
             assert group["arms"][arm]["profile"]["all"]["terminal"][metric] == pytest.approx(val)
         endpoints[key, arm] = raw
+    main_r = []
     for arm in protocol.MAIN:
         row = [report.NAMES[arm]]
         for key in report.TITLE:
             x = endpoints[key, arm]
             row.append(f"{x['M'] * 1000:.2f} / {x['R'] * 1000:.2f}")
         assert "| " + " | ".join(row) + " |" in paper
+        main_r.append("| " + report.NAMES[arm] + " | " + " | ".join(
+            f"{endpoints[key, arm]['R'] * 1000:.2f}" for key in report.TITLE) + " |")
+    for article in ("paper.md", "docs/README.md"):
+        page = (report.HERE.parents[1] / article).read_text()
+        assert "| 方法 | " + " | ".join(report.TITLE.values()) + " |\n" + (
+            "| --- | ---: | ---: | ---: | ---: |\n" + "\n".join(main_r)) in page
     for key, group in data["groups"].items():
         for primary, block in (("ours-rank8", "paired"), ("ours-rank32", "paired_rank32")):
             for arm in report.BASELINES:
