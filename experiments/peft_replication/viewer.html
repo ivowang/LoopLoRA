@@ -99,6 +99,7 @@ tbody td.name{display:block;text-align:left;color:var(--soft)}tbody tr th button
 </thead><tbody></tbody></table>
 </section>
 <footer><p id="method"></p>
+<p>Ouro 的两组训练均使用原生补齐 SDPA。早期使用自定义去补齐算子的 TRACE 实现对照单独归档。</p>
 <p>训练种子为 101。混合组各档来自同一条轨迹的检查点，串行组每档从底座独立完成全部任务。只展示两臂均通过逐题复核的档位。缺测位置保留空白，虚线表示训练一遍。分差按原始精度计算。</p>
 <p>两种方法同时改变了样本组织、累计分支容量、优化器切换和历史保护。这里的样本效率比较无法单独识别各因素的影响。</p></footer>
 </main>

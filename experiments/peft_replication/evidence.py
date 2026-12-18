@@ -4,6 +4,7 @@ import math
 from functools import lru_cache
 from experiments.ouro_crg_full_sft.common import digest, read, sha
 from .protocol import HERE, budget, check, lengths, plan, root, settings
+from .variant import native_ouro
 
 
 ORIGINAL_ENGINE = "9ba2bfb478de0b86dd0dc465a248969f7cbf46f4dbc2055aea48dd1e63f01306"
@@ -48,6 +49,13 @@ def chain(tag, arm, *, recovery=False, tensors=False):
         from .inkling_recipe import code_id, verify_run
         check(spec['code'] == code_id(tag), "Not the dedicated native Inkling entry point")
         verify_run(tag)
+    elif native_ouro(tag):
+        from .ouro_native import code_id, verify
+        check(spec["code"] == code_id(tag), "Wrong training path in native Ouro run")
+        verify()
+    else:
+        check(set(spec["code"]) == {"engine","protocol","train","ouro"},
+              "Expected the archived PackedOuro training path")
     allowed = tuple('4567') if spec['code']['engine'] == ORIGINAL_ENGINE else tuple('01234567')
     points = {}
     parent, closed = identity, []

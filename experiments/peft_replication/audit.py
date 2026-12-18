@@ -11,6 +11,7 @@ from looplora.crg_scoring import score_crg_example
 from looplora.scoring import TRACE_EXACT_MATCH_TASKS, score_task, task_metric
 from .evidence import chain
 from .protocol import GRID, HERE, budget, check, inputs, root, settings
+from .variant import native_ouro
 
 
 def unique_prompts(rows):
@@ -125,6 +126,8 @@ def score(tag, n, arm, rec, task, rows):
                   score_pct=100*strict, **extra, **response_counts(preds),
                   generated_tokens=sum(x["generated_tokens"] for x in preds), model=rec["model"],
                   predictions=meta["sha256"], replay=replay["sha256"], texts=meta["texts"])
+    if tag == "ouro-trace":
+        result["training_path"] = "native-sdpa" if native_ouro(tag) else "packed"
     return result, correct
 
 

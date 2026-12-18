@@ -6,6 +6,7 @@ from pathlib import Path
 from statistics import fmean
 from experiments.ouro_peft_scaling.report import fmt
 from .protocol import GRID, HERE, TAGS, check, settings
+from .variant import native_ouro, report_dir
 
 
 def first_reached(series, threshold):
@@ -98,6 +99,8 @@ def summary(tag, data):
     rows = data["averages"]
     model, bench, tasks, depth = settings(tag)
     name = ("Ouro-1.4B" if model == "ouro" else "Inkling 2 Mini Base") + " × " + bench.upper()
+    if tag == "ouro-trace":
+        name += " · 原生 SDPA 训练" if native_ouro(tag) else " · PackedOuro 实现对照"
     full = tuple(x['examples'] for x in rows) == GRID
     metric = ("十项 pass@1 的等权平均" if bench == "crg" else "八项原生指标的等权平均（OP）")
     title = "完整十档" if full else f"中间结果，已复核 {len(rows)}/10 档"
@@ -189,5 +192,10 @@ if __name__ == "__main__":
     parser.add_argument("--out", type=Path)
     args = parser.parse_args()
     result = tables(args.tag, audited_pairs(args.tag, final=args.final))
-    export(args.tag, result, args.out or HERE/"report"/args.tag)
+    dest = args.out or report_dir(args.tag)
+    if args.tag == "ouro-trace" and dest.resolve() in {
+        (HERE/"report"/k).resolve() for k in ("ouro-trace", "ouro-trace-packed")
+    }:
+        check(dest.resolve() == report_dir(args.tag).resolve(), "Wrong Ouro output directory")
+    export(args.tag, result, dest)
     print(summary(args.tag, result))

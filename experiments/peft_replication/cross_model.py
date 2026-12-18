@@ -41,12 +41,12 @@ def original_budgets(tasks):
     return {n: p["mixed"] for n, p in out.items()}
 
 
-def points(tag):
+def points(tag, *, folder=None):
     bench = tag.split("-")[1]
     tasks = settings("inkling-"+bench)[2]
     dev = {r["task"]: int(r["dev_rows"]) for r in rows("splits") if r["benchmark"] == bench}
     old = tag == "ouro-crg"
-    folder = ORIGINAL if old else HERE/"report"/tag
+    folder = ORIGINAL if old else (folder or HERE/"report"/tag)
     if old:
         expected = original_budgets(tasks)
     else:
@@ -54,6 +54,9 @@ def points(tag):
                     for r in rows("budgets") if r["model_benchmark"] == tag}
     data = defaultdict(dict)
     for r in read_table(folder, "scores"):
+        if tag == "ouro-trace":
+            expected_path = "packed" if folder.name == "ouro-trace-packed" else "native-sdpa"
+            check(r.get("training_path") == expected_path, "Mixed Ouro training implementations")
         n, t, arm = int(r["examples"]), r["task"], r["arm"]
         check(n in GRID and t in tasks and int(r["count"]) == dev[t] and
               arm in ("mixed", f"cl{n//1000:03d}") and (arm,t) not in data[n], "Invalid score row")

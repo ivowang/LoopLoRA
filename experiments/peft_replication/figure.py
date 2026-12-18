@@ -2,10 +2,12 @@
 from argparse import ArgumentParser
 import csv
 from math import isnan, nan
+from os import environ
 from pathlib import Path
 from experiments.ouro_peft_scaling.figure import INK, MUTED, GRID_LINE, style
 from experiments.ouro_peft_scaling.report import LABELS
 from .protocol import GRID, HERE, TAGS, settings, check
+from .variant import report_dir
 
 
 def read_series(tag, folder):
@@ -17,20 +19,37 @@ def read_series(tag, folder):
     check([(int(r['examples']), r['task']) for r in raw] == expected and
           set(points) <= set(GRID) and len(points) >= 2, "Need two or more complete pairs")
     by_key = {(int(r['examples']), r['task']): r for r in raw}
+    with (folder/"scores.csv").open() as f:
+        scores = list(csv.DictReader(f))
+    actual = {(int(r["examples"]), r["task"], r["arm"]):float(r["score_pct"]) for r in scores}
+    check(all(r["tag"] == tag for r in scores) and len(scores) == len(actual) == 2*len(expected),
+          "Unpaired figure data")
+    for n,t in expected:
+        for arm,col in (("mixed","mixed_pct"),(f"cl{n//1000:03d}","sequential_pct")):
+            check(actual.get((n,t,arm)) == float(by_key[n,t][col]), "Figure differs from scored rows")
+    packed = False
+    if tag == "ouro-trace":
+        paths = {r.get("training_path") for r in scores}
+        check(paths in ({"packed"},{"native-sdpa"}), "Mixed or unidentified training paths")
+        packed = paths == {"packed"}
+        other = "ouro-trace" if packed else "ouro-trace-packed"
+        check(folder.resolve() != (HERE/"report"/other).resolve(), "Incorrect Ouro plot directory")
     data = {}
     for arm in ('mixed', 'sequential'):
         series = [[float(by_key[n,t][arm+'_pct']) if (n,t) in by_key else nan for n in GRID] for t in tasks]
         check(all(0 <= x <= 100 for y in series for x in y if not isnan(x)), "Task score outside range")
         data[arm] = series
-    return points, data
+    return points, data, packed
 
 
-def draw(tag, points, data, modes):
+def draw(tag, points, data, modes, *, packed=False):
     from matplotlib import pyplot as plt
     model, bench, tasks, depth = settings(tag)
     trace = bench == 'trace'
     epoch = 7047 if trace else 16000
     model_label = "Ouro-1.4B Base" if model == "ouro" else "Inkling 2 Mini Base"
+    if model == "ouro":
+        model_label += " · Packed comparison" if packed else " · Native SDPA"
     labels = tasks if trace else LABELS
     count = 1683 if trace else 2560
     single = len(modes) == 1
@@ -85,9 +104,9 @@ def render(tag, folder):
     from matplotlib import pyplot as plt
     mpl.rcParams.update({'font.family':'DejaVu Sans', 'font.size':11, 'pdf.fonttype':42, 'text.color':INK,
                          'svg.fonttype':'none', 'svg.hashsalt':tag})
-    points, data = read_series(tag, folder)
+    points, data, packed = read_series(tag, folder)
     for name, modes in (('curves', ('mixed','sequential')), ('mixed', ('mixed',)), ('sequential', ('sequential',))):
-        fig = draw(tag, points, data, modes)
+        fig = draw(tag, points, data, modes, packed=packed)
         for ext, meta in (("pdf", {"CreationDate":None}), ("svg", {"Date":None}), ("png", {})):
             path = folder/f'{name}.{ext}'
             fig.savefig(path, dpi=220, metadata=meta)
@@ -101,4 +120,4 @@ if __name__ == "__main__":
     cli.add_argument('tag', choices=TAGS)
     cli.add_argument('--out', type=Path)
     args = cli.parse_args()
-    render(args.tag, args.out or HERE/'report'/args.tag)
+    render(args.tag, args.out or (report_dir(args.tag) if "REP_ROOT" in environ else HERE/'report'/args.tag))

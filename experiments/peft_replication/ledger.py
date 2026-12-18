@@ -8,11 +8,15 @@ from pathlib import Path
 
 from experiments.ouro_crg_full_sft.common import atomic, digest, read, sha
 from .evidence import ORIGINAL_ENGINE, chain, directory, prepared
-from .protocol import GRID, HERE, REPO, TAGS, check, root
+from .protocol import GRID, HERE, REPO, SEED, TAGS, check, root
+from .variant import archive_name, native_ouro, report_dir
 
 
 def dependencies(tag, *, full=False, archived=False):
     """Recheck shared code as well as the specific native entry points."""
+    if native_ouro(tag):
+        from .ouro_native import verify
+        return verify(archived=archived, full=full)
     path = root()/"identity"/f"{tag}.json"
     identity = read(path)
     if archived:
@@ -36,7 +40,7 @@ def dependencies(tag, *, full=False, archived=False):
     return sha(path)
 
 
-def micro_count(tag, lengths):
+def micro_count(tag, lengths, *, native=False):
     """Replay the row and token caps without importing the GPU microbatcher."""
     ouro = tag.startswith("ouro")
     row_limit = 8 if tag == "inkling-trace" else 16
@@ -46,7 +50,7 @@ def micro_count(tag, lengths):
         check(1 < n <= 2048, "Context length")
         if rows == row_limit or (rows+1)*max(width, n) > padded:
             rows = width = active = 0
-        if not rows or (ouro and active+n-1 > 3840):
+        if not rows or (ouro and not native and active+n-1 > 3840):
             active = 0
             total += 1
         active += n-1
@@ -72,18 +76,29 @@ def source_for_run(tag, arm, identity, archived):
 
 
 def verify_replay(tag, arm, record):
-    """Link a published Ouro fallback replay to the original training receipt."""
-    from .calibration_replay import column_hash
+    """Link a published fallback replay to its training receipt and frozen history."""
     from experiments.ouro_peft_scaling.stable import svd_rows
     import torch
 
     home = directory(tag,arm)
     stage = record["stage"]
-    path = HERE/"diagnostics"/tag/f"{arm}-{stage:02d}-replay.json"
+    path = HERE/"diagnostics"/archive_name(tag)/f"{arm}-{stage:02d}-replay.json"
     report = read(path)
     records = home/"records"
     c = record["calibration"]
-    check(report["exact"] and report["code"] == sha(HERE/"calibration_replay.py") and
+    if tag == "ouro-trace":
+        from .calibration_replay import column_hash
+        script, matrices = "calibration_replay.py", 48
+    else:
+        from .inkling_calibration import column_hash
+        script, matrices = "inkling_calibration.py", 24
+        check(tag in TAGS[1:] and report["loader"] == sha(HERE/"calibration_replay.py") and
+              report["identity"] == sha(HERE/"preflight"/tag/"dependencies.json"),
+              "Detached Inkling replay loader or training identity")
+    check(report["exact"] is True and report["code"] == sha(HERE/script) and
+          report["principal_calls"] == c["micro"]+1 and
+          record["tag"] == tag and record["arm"] == arm and c["retries"] and
+          report["seed"] == SEED*1009+stage+7 and
           all(report[k] == record[k] for k in ("tag","arm","stage","step","branches")) and
           all(report[k] == c[k] for k in ("task","rows","tokens")) and
           report["record"] == sha(records/f"{record['step']:06}.json"), "Detached fallback replay")
@@ -92,25 +107,36 @@ def verify_replay(tag, arm, record):
     check(sha(anchor) == tip["record"] and read(anchor)["restart"] == tip["sha256"] and
           tip["signature"] == record["signature"], "Replay recovery source")
     live = read(home/"latest.json")
-    check(tip["step"] <= live["step"] <= read(home/"manifest.json")["total"], "Check frozen history")
+    check(record["step"] <= tip["step"] <= live["step"] <= read(home/"manifest.json")["total"],
+          "Check frozen history")
     state = home/"resume"/f"{live['step']:06}.pt"
     check(sha(state) == live["sha256"], "Final recovery image")
     history = torch.load(state,weights_only=True,map_location="cpu")["history"]
-    check(len(history) == report["matrices"] == 48 and
+    check(len(history) == report["matrices"] == matrices and all(len(h) >= stage for h in history) and
           column_hash([h[stage-1] for h in history]) == report["columns_sha256"],
           "Replayed Fisher columns not preserved")
     base = root()/"diagnostics"/tag/"calibration"/arm/f"{stage:02d}"
     replay = next((f for f in sorted(base.glob("*/replay.json")) if sha(f) == sha(path)), None)
     check(replay is not None, "Missing local replay capture")
     for original, entry in zip(c["retries"],report["replayed_fallbacks"],strict=True):
-        check(all(entry[k] == v for k,v in original.items()), "Fallback metadata")
+        call = entry["call"]
+        width = 2048 if tag=="ouro-trace" else 2304
+        rows = 48 if call == 1 else (24 if call == report["principal_calls"] else 72)
+        check(1 <= call <= report["principal_calls"] and 0 <= entry["index"] < matrices and
+              entry["shape"] == [rows,width] and entry["rank"] == 24 and
+              all(entry[k] == v for k,v in original.items()), "Fallback metadata")
         raw = replay.parent/entry["file"]
         check(sha(raw) == entry["sha256"], "Fallback capture")
         data = torch.load(raw,weights_only=True,map_location="cpu")
         for key, field in (("matrix","input_sha256"),("kept","output_sha256")):
             check(hashlib.sha256(data[key].numpy().tobytes()).hexdigest() == entry[field], "Fallback bytes")
-        value, _ = svd_rows(data["matrix"],entry["rank"])
-        check(torch.equal(data["kept"],value), "Non-identical repeated CPU SVD")
+        value, meta = svd_rows(data["matrix"],entry["rank"])
+        # Reducing squared norms with different CPU thread counts changes the last
+        # FP64 bits. The saved input and the retained FP32 matrix must still match.
+        check(list(data["matrix"].shape) == entry["shape"] and entry["scale"] == meta["scale"] and
+              all(math.isclose(entry[k], v, rel_tol=1e-12, abs_tol=1e-12) for k,v in meta.items())
+              and torch.equal(data["kept"],value),
+              "Non-identical repeated CPU SVD")
     return sha(path)
 
 
@@ -137,6 +163,7 @@ def accounting(tag, arm, budgets, costs, identity, *, final, archived):
     init = digest(read(home/"manifest.json"))
     keys, summary, calibrations = [], [], []
     initial = []
+    native = native_ouro(tag)
     micros = rows = labels = pairs = peak = 0
     cal_seconds = total_seconds = 0.
     last = verified[max(budgets)]["step"]
@@ -151,7 +178,7 @@ def accounting(tag, arm, budgets, costs, identity, *, final, archived):
         for u in record["updates"]:
             if u["g"] <= 2:
                 initial.append(u)
-            observed = micro_count(tag, (lens[t][i][0] for t,i in p.batches[u["g"]-1]))
+            observed = micro_count(tag, (lens[t][i][0] for t,i in p.batches[u["g"]-1]), native=native)
             check(u["micro"] == observed, f"Microbatch mismatch at {tag}/{arm}/{u['g']}")
             micros += observed
         c = record["calibration"]
@@ -160,7 +187,7 @@ def accounting(tag, arm, budgets, costs, identity, *, final, archived):
             labels += c["tokens"]
             pairs += 6*c["micro"]
             cal_seconds += c["seconds"]
-            replay = (verify_replay(tag,arm,record) if archived and tag=="ouro-trace" and c["retries"]
+            replay = (verify_replay(tag,arm,record) if archived and c["retries"]
                       else None)
             calibrations.append(dict(arm=arm, stage=record["stage"], task=c["task"], update=record["step"],
                                      rows=c["rows"], target_tokens_once=c["tokens"], forward_backward_pairs=6*c["micro"],
@@ -233,12 +260,12 @@ def serial_prefixes(tag, calibrations):
 
 def collect(tag, dest, *, final=False, archived=False):
     from .cross_model import points, read_table
-    results = points(tag)
+    results = points(tag, folder=report_dir(tag))
     budgets = sorted(results)
     check(budgets and (not final or tuple(budgets)==GRID), "Missing measurements")
-    estimates = read_table(HERE/"diagnostics"/tag,"cost")
+    estimates = read_table(HERE/"diagnostics"/archive_name(tag),"cost")
     costs = {(r["arm"],int(r["examples"])):r for r in estimates}
-    scores = read_table(HERE/"report"/tag, "scores")
+    scores = read_table(report_dir(tag), "scores")
     models = {(x["arm"], int(x["examples"]), x["model"]) for x in scores}
     identity = dependencies(tag, full=final, archived=archived)
     work, cals = accounting(tag, "mixed", budgets, costs, identity, final=final, archived=archived)
@@ -276,4 +303,4 @@ if __name__ == "__main__":
     cli.add_argument("--archived", action="store_true", help="Also require the original runtime identity checksums")
     cli.add_argument("--out", type=Path)
     args = cli.parse_args()
-    collect(args.tag, args.out or HERE/"report"/args.tag, final=args.final, archived=args.archived)
+    collect(args.tag, args.out or report_dir(args.tag), final=args.final, archived=args.archived)

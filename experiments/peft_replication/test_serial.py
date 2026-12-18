@@ -13,12 +13,12 @@ def trials(monkeypatch, tmp_path):
     available = {"mixed":{1000:dict(examples=1000,model="mixed")}}
     def child(fd, name, label, tag, *args):
         commands.append((name,tag,*args))
-        if name == "inkling":
-            arm, = args
+        if name in ("inkling", "ouro_native"):
+            arm = args[0] if name=="inkling" else tag
             n = int(arm[2:])*1000
             available[arm] = {n:dict(examples=n,model=arm)}
     def receipt(path):
-        return dict(source={"model":path.parents[2].name},rows_sha256=path.name)
+        return dict(source={"model":path.parents[2].name},rows_sha256=path.name, texts=path.name)
     monkeypatch.setattr(serial, "run_child", child)
     monkeypatch.setattr(serial, "chain", lambda tag,arm,**kw:available.get(arm,{}))
     monkeypatch.setattr(serial, "read", receipt)
@@ -37,6 +37,21 @@ def test_separate_arms(trials):
         ("inkling_decode",tag,"--budget","2000","--arm","cl","--mode","replay")]
     serial.run(tag,[1000],"both")
     assert len(trials) == 8 and trials[-2:] == trials[1:3]
+
+
+def test_only_native_ouro_trials(trials):
+    from .ouro_native import prepare
+    with pytest.raises(ValueError, match="native Ouro"):
+        serial.run("ouro-trace", [1000], "both")
+    prepare()
+    with pytest.raises(ValueError, match="native Ouro"):
+        serial.run("ouro-trace", [1000], "cl")
+    serial.run("ouro-trace", [1000, 2000], "available", archived=True)
+    for i,n in enumerate([1000, 2000]):
+        assert trials[3*i:3*i+3] == [
+            ("ouro_native", f"cl{n//1000:03}", "--archived"),
+            ("decode", "--budget", str(n), "--mode", "primary"),
+            ("decode", "--budget", str(n), "--mode", "replay")]
 
 
 def test_guards(trials, monkeypatch):

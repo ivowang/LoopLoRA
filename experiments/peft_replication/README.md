@@ -2,6 +2,12 @@
 
 [三组对照与预算](../../docs/studies/peft-scaling-replication/README.md)给出固定数据、任务次序和三份机器可读清单。程序只读原有实验的模型配方和数据。原始训练与评测产物写到独立的 `REP_ROOT`，汇总表、图和核验摘要另存到本实验目录。运行状态与最终复核结果分开记录。
 
+## 正式训练与实现对照
+
+Ouro × TRACE 正式曲线使用 [ouro_native.py](ouro_native.py)。从头完成 1 条混合轨迹和 10 次独立串行训练，统一使用原生补齐 SDPA。两组共 96,903 次更新。此前采用自定义融合算子的[完整十档](report/ouro-trace-packed/README.md)只作实现对照。其[跨模型表](report/comparison-trace-packed/README.md)保留切换时的四档记录。
+
+两种路径各自使用一个 `REP_ROOT`。原生入口在新目录创建 `native-ouro.json`，拒绝复用已有训练、评测或预检。核算会检查训练清单中的源码摘要、预检和每步微批数。正式报告写入 `report/ouro-trace`，实现对照写入 `report/ouro-trace-packed`。两套评分表的 `training_path` 分别为 `native-sdpa` 和 `packed`。跨模型报告和离线页只读前一套。
+
 ## 输入与环境
 
 使用 Python 3.11，PyTorch 2.14.0+cu130，Triton 3.8.0。Ouro 使用 Transformers 4.57.6，Inkling 使用 5.25.1 与 Accelerate 1.13.0。评分使用 rouge 1.0.1 和 sacrebleu 2.6.0。各自加载仓库固定版本的本地快照。每个工作进程只向 CUDA 暴露一张分配到的物理卡。
@@ -9,18 +15,30 @@
 ```bash
 export CUDA_DEVICE_ORDER=PCI_BUS_ID CUBLAS_WORKSPACE_CONFIG=:4096:8
 export PYTORCH_ALLOC_CONF=expandable_segments:True HF_HUB_OFFLINE=1
+export OMP_NUM_THREADS=3 MKL_NUM_THREADS=3
 # REP_DATA 下含 crg/ 和 extension/trace/。REP_ROOT 单独存放本次的训练和评测。
 # LOOPLORA_OURO_SNAPSHOT、INKLING_SNAPSHOT 与 REP_CACHE 由本地环境提供。
 study=experiments.peft_replication
 python -m "$study.protocol"
-CUDA_VISIBLE_DEVICES=5 python -m "$study.preflight" ouro-trace mixed
-CUDA_VISIBLE_DEVICES=6 python -m "$study.preflight" ouro-trace cl
-CUDA_VISIBLE_DEVICES=4 python -m "$study.precision"
-CUDA_VISIBLE_DEVICES=5 python -m "$study.train" ouro-trace mixed
-CUDA_VISIBLE_DEVICES=6 python -m "$study.train" ouro-trace cl001
+# 在原生 Ouro 专用的 REP_ROOT 中执行。机器之间重跑时使用空目录。
+python -m "$study.ouro_native" prepare
+CUDA_VISIBLE_DEVICES=5 python -m "$study.ouro_native" pilot-mixed
+CUDA_VISIBLE_DEVICES=6 python -m "$study.ouro_native" pilot-cl
+python -m "$study.ouro_native" freeze
+CUDA_VISIBLE_DEVICES=5 python -m "$study.ouro_native" mixed
+for arm in cl001 cl002 cl004 cl008 cl016 cl032 cl064 cl128 cl256 cl512
+do
+  CUDA_VISIBLE_DEVICES=6 python -m "$study.ouro_native" "$arm"
+done
 ```
 
 预检独立验证初始化、历史冻结、优化器恢复和合并推理，使用的权重全部丢弃。正式训练的混合轨迹取十个点，串行运行编号依次为 `cl001 cl002 cl004 cl008 cl016 cl032 cl064 cl128 cl256 cl512`，各自从底座开始。只读开发集选择规则与原实验一致。每个运行在任务末尾、目标档位和每 128 步保存恢复状态及记录，原子更新最新位置。中断后使用同一命令恢复。
+
+也可按空闲卡把串行档位拆成有限列表。下例在原生目录内完成 1k 和 2k，逐档启动独立进程训练、主评、重放。混合模型尚未就绪时只生成已完成的串行端点，之后再执行 `decode` 补齐。最后用 `report --final` 和 `ledger --final` 检查两种方法的十档是否全部齐全。
+
+```bash
+CUDA_VISIBLE_DEVICES=6 python -m "$study.serial" ouro-trace --budget 1000 2000 --evaluate available
+```
 
 ## 逐样本核算
 
@@ -29,23 +47,32 @@ CUDA_VISIBLE_DEVICES=6 python -m "$study.train" ouro-trace cl001
 ```bash
 tag=ouro-trace
 python -m "$study.exposure" "$tag" --out "$REP_ROOT/diagnostics/$tag"
-for table in inputs.csv cost.csv
-do
-  cmp "$REP_ROOT/diagnostics/$tag/$table" "experiments/peft_replication/diagnostics/$tag/$table"
-done
+base=experiments/peft_replication/diagnostics
+cmp "$REP_ROOT/diagnostics/$tag/inputs.csv" "$base/$tag/inputs.csv"
+variant=$tag
+if [[ $tag == ouro-trace && -f "$REP_ROOT/native-ouro.json" ]]; then variant=ouro-trace-native; fi
+cmp "$REP_ROOT/diagnostics/$tag/cost.csv" "$base/$variant/cost.csv"
 ```
 
 对每个样本核验截断只涉及提示，训练保留完整回答与 EOS，输入长度逐条复核。每行 `inputs_sha256` 是按文件顺序对各题的 ID、实际提示 token、监督 token 三元组先逐行计算摘要，再对摘要列表计算 SHA-256。开发集的监督列为空列表。
 
-[Ouro × TRACE](diagnostics/ouro-trace/cost.csv)、[Inkling × CRG](diagnostics/inkling-crg/cost.csv)、[Inkling × TRACE](diagnostics/inkling-trace/cost.csv)各有 20 行计划量。混合组为同一轨迹的累计前缀，计算总量只取 512k 一行。串行组逐档相加。前向位置数在 Ouro 使用真实输入长度减一，在 Inkling 使用补齐长度。标定微批依次在六个读出上计算，另列次数。监督暴露、优化步和微批数含义不同。
+[原生 Ouro × TRACE](diagnostics/ouro-trace-native/cost.csv)、[Inkling × CRG](diagnostics/inkling-crg/cost.csv)、[Inkling × TRACE](diagnostics/inkling-trace/cost.csv)各有 20 行计划量。混合组为同一轨迹的累计前缀，计算总量只取 512k 一行。串行组逐档相加。三个正式实验的前向位置均计补齐长度。[去补齐实现对照](diagnostics/ouro-trace/cost.csv)按每条真实输入长度减一计。两套 Ouro 的输入摘要相同，原生版的 `cost.csv` 请与 `diagnostics/ouro-trace-native/cost.csv` 比较。标定微批依次在六个读出上计算，另列次数。
 
-## Ouro 的执行路径
+## Ouro 的原生训练
+
+官方快照的 `modeling_ouro.py` 提供 24 个解码块。每次加载后检查实际执行的模型、注意力层和解码层源码，确认使用 SDPA 和非重入激活重算。保持训练库的右侧补齐、因果掩码、原生投影、归一化、旋转位置编码和激活函数。监督更新每微批不超过 16 行、8,192 个补齐位置。直接调用仓库 `readout_losses` 对第四轮计算完整目标和 EOS 的交叉熵。沿用共享 Fisher 和原生隐藏状态，每四条标定一次，读出顺序为 2、2、3、3、4、4。推理和重放均使用原生模型。
+
+按原日程重建，正式版共 251,039 个监督微批，标定另计 15,018 对前向与反向。原生 512k 串行训练第 20,981 步的同一微批包含 4,559 个监督 token。所有预算逐项对照有效批、样本、监督 token 与标定索引，微批数与补齐位置随训练路径变化。
+
+## PackedOuro 实现对照
+
+下列路径与数值诊断仅适用于已归档的去补齐版本。复核旧记录时使用相应的独立目录。其训练入口是 `train`，预检入口是 `preflight` 和 `precision`。
 
 固定四轮、24 层循环核、秩 8。对长短差异大的 TRACE 样本，训练使用 Torch 的变长因果 FlashAttention。每条序列独立设置位置和注意力边界，去掉末端没有下一个预测目标的输入位置，完整保留 EOS 损失。共享 Fisher 仍使用原评分梯度、采样、读出和压缩逻辑，按完整序列和原标定微批计算。序列较长时启用激活重算。
 
 监督更新遵守 16 行和 8,192 补齐位置的微批上限，并在同一微批内进一步限制真实激活长度至 3,840。维持样本顺序，整批只做一次归一化后的梯度累积、一次历史惩罚和一次裁剪更新。两种方法共用同一条确定性计算路径。与原始补齐实现存在浮点归约、注意力内核和微批拆分差异，单独保留数值对照，不能声称两条路径逐位一致。
 
-### 分词和截短后的训练集与开发集
+## 分词和截短后的训练集与开发集
 
 [独立输入检查](separation.py)直接读取每个底座的 `tokenizer.json`，按任务分别核对有序 ID、实际保留的提示 token 和完整监督目标。然后把同一个基准的任务合在一起检查跨切分重叠。每组的三个交集分别按行号 ID、NFKC 规范化并折叠空白的提示、去除补齐和答案后可见的提示 token 序列计算。以下数量均为不同内容的个数，未按样本重复暴露加权。
 
@@ -60,39 +87,43 @@ done
 ## 评测与证据
 
 ```bash
-python -m experiments.peft_replication.dependencies ouro-trace
+python -m experiments.peft_replication.ouro_native freeze
 python -m pytest -q experiments/peft_replication
 CUDA_VISIBLE_DEVICES=4 python -m experiments.peft_replication.decode
+python -m experiments.peft_replication.report ouro-trace
+python -m experiments.peft_replication.ledger ouro-trace
+# 有两个以上已完成档位后生成原生曲线
+python -m experiments.peft_replication.figure ouro-trace
 ```
 
 评测只读取 `latest.json` 已确认的记录。每次查看一档时核对当前提交链、批次、监督 token、历史分支和评测模型哈希。仍在写入的档位在下次执行时补齐。主评经 AdapterBank 合并，用同一批 1,683 道开发题，按长度稳定排序，在 64 行和 24,576 个位置的约束内分批。重放重新载入冻结底座，在每个目标上独立计算 FP32 的 B@A 并加回原权重，经 `generate_batched` 重做原生四轮贪心解码。每个任务保存原文、题号、分数和哈希。报告只采用通过重放核对的模型。
 
 ### 初始数值核对
 
-[两阶段预检](preflight/ouro-trace/cl.json)与[混合预检](preflight/ouro-trace/mixed.json)均验证了同一初始化、恢复后的下一步梯度与参数、独立合并及生成。[环境与依赖](preflight/ouro-trace/dependencies.json)记录了固定快照和源代码摘要。
+去补齐实现对照的[两阶段预检](preflight/ouro-trace/cl.json)与[混合预检](preflight/ouro-trace/mixed.json)均验证了同一初始化、恢复后的下一步梯度与参数、独立合并及生成。[环境与依赖](preflight/ouro-trace/dependencies.json)记录了固定快照和源代码摘要。
 
 比较[同一初始化的四个真实批次](preflight/ouro-trace/precision.json)。序号均指相应的完整 512k 训练日程。两种实现都监督完整答案和 EOS。下表中的分数为更新前的 token 平均交叉熵，仅用于数值核验。
 
-| 批次 | 原生补齐 | 原生同微批 | 正式去补齐 | 两实现梯度余弦 | 去补齐重复梯度余弦 |
+| 批次 | 原生补齐 | 原生同微批 | PackedOuro | 两实现梯度余弦 | 去补齐重复梯度余弦 |
 | --- | ---: | ---: | ---: | ---: | ---: |
 | 串行 1 | 5.227171 | 5.227171 | 5.238684 | 0.9985 | 1 |
 | 串行 20,981 | 1.447028 | 1.447028 | 1.447320 | 0.8704 | 1 |
 | 混合 1 | 2.022464 | 2.022464 | 2.023396 | 0.6019 | 1 |
 | 混合 16,144 | 1.173810 | 1.174421 | 1.173850 | 0.9070 | 1 |
 
-混合第 1 步的原生和去补齐实现均拆为 5、4、4、3 行。即便交叉熵相近，梯度也可能明显不同，单靠拆批无法解释差异。两次正式路径的损失和梯度逐位相同。互换两个样本的前后次序以及仅改写前一条输入，后一条隐藏状态逐位不变。两个独立样例的第 4 轮随机评分探针相对原生路径的梯度余弦为 0.9974 和 0.9819。以上数值限于检查点所列的输入，不能用来保证整条训练轨迹不受实现影响。
+混合第 1 步的原生和去补齐实现均拆为 5、4、4、3 行。即便交叉熵相近，梯度也可能明显不同，单靠拆批无法解释差异。两次 PackedOuro 路径的损失和梯度逐位相同。互换两个样本的前后次序以及仅改写前一条输入，后一条隐藏状态逐位不变。两个独立样例的第 4 轮随机评分探针相对原生路径的梯度余弦为 0.9974 和 0.9819。以上数值限于检查点所列的输入，不能用来保证整条训练轨迹不受实现影响。
 
 ### 首个混合批次的逐项复核
 
-在同一初始化下，把 16 行按正式的 5、4、4、3 分组。只反传，不更新。下表每一行沿用上一行的改动，全部用原批的监督 token 数作分母。[程序](precision_layers.py)与[逐微批结果](diagnostics/ouro-trace/mixed-1.json)列出所有两两对照。
+在同一初始化下，把 16 行按去补齐版本的 5、4、4、3 分组。只反传，不更新。下表每一行沿用上一行的改动，全部用原批的监督 token 数作分母。[程序](precision_layers.py)与[逐微批结果](diagnostics/ouro-trace/mixed-1.json)列出所有两两对照。
 
-| 实现 | 平均交叉熵 | 对原生梯度余弦 | 对正式梯度余弦 |
+| 实现 | 平均交叉熵 | 对原生梯度余弦 | 对 PackedOuro 梯度余弦 |
 | --- | ---: | ---: | ---: |
 | 原生补齐 SDPA | 2.022464 | 1 | 0.6019 |
 | 仅注意力改用独立变长序列，忽略无后继的末尾位置 | 2.022223 | 0.6118 | 0.9829 |
 | 所有层均去补齐，保留原生 HF 块 | 2.021934 | 0.5939 | 0.9841 |
 | 合并投影并用自定义旋转和门控，保留原生 RMSNorm 公式 | 2.021934 | 0.5945 | 0.9843 |
-| 正式路径，含融合 RMSNorm | 2.023396 | 0.6019 | 1 |
+| PackedOuro 路径，含融合 RMSNorm | 2.023396 | 0.6019 | 1 |
 
 保留原生块、仅改变注意力时，四个微批相对原生梯度余弦依次为 0.8845、0.2875、0.9972、0.9548。第二个微批的梯度范数从 0.277 变为 0.089。差异在换注意力这一步已经出现。此处同时涉及不同的掩码表示、有效长度、计算内核和 BF16 舍入，未单独分解这几项原因。两臂均固定使用相同的训练实现，推理仍使用原生后端。结果只支持当前实现下的对照。
 
@@ -106,7 +137,7 @@ CUDA_VISIBLE_DEVICES=4 python -m "$study.precision_layers"
 
 [初始环境](preflight/ouro-trace/dependencies-initial.json)和[扩充设备后的环境](preflight/ouro-trace/dependencies.json)相差一个文件。[训练引擎](engine.py)只扩大设备号检查和对应提示。对先前的运行，[审计器](evidence.py)还原这两处文本并核验原文件完整 SHA-256，同时保留物理设备 4–7 的约束。新任务按新摘要核对。继续旧运行使用[原始代码版本](https://github.com/ivowang/LoopLoRA/tree/65f935b/experiments/peft_replication)和原训练目录，避免改写运行清单。
 
-### Ouro 的中断恢复
+### PackedOuro 的中断恢复
 
 训练进程收到两轮终止信号。每次在原设备上核对提交链、当前快照、优化器和各分支后，从最近一次完整提交继续。GPU 4 的评测也有一次中断，逐任务重新检查已落盘回答后续跑。只计算正式提交的更新。未提交部分的重复计算不计入样本预算。
 
@@ -119,7 +150,7 @@ CUDA_VISIBLE_DEVICES=4 python -m "$study.precision_layers"
 
 另取 16k、32k、64k、128k、256k、512k 六次独立串行训练的首个共同保存点。这些训练分布在 GPU 0、1、6、7，第 128 步均看过 2,032 条样本和 4,064 个监督 token。128 步逐步更新记录和 LoRA 参数的 SHA-256 分别完全一致。上述记录只核对共同前缀，未用一条训练的权重初始化其他串行训练。
 
-### Ouro 串行 512k 的 FOMC 标定
+### PackedOuro 串行 512k 的 FOMC 标定
 
 第 9,159 步后，第二项 FOMC 的 Fisher 压缩遇到一次 GPU 批量特征分解不收敛。原训练使用已固定的[异常处理](../ouro_peft_scaling/stable.py)。只有批内索引 5 的 72 × 2,048 矩阵改用 CPU FP64 SVD，保留秩 24。其他矩阵按原批大小在 GPU 求解。该次保留能量为 5,273,781.699276058，与独立 FP64 特征值计算的最优值 5,273,781.699276064 相差约 6 × 10⁻⁹。混合训练没有这项标定。
 

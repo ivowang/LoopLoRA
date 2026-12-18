@@ -67,3 +67,27 @@ def test_nested_first_task_records_and_factors():
     b[1] = dict(b[1], norm=.400000000000001)
     with pytest.raises(ValueError, match="Different step"):
         common_prefix((a, {2:"q"}), (b, {3:"r"}))
+
+
+def test_inkling_fisher_history_is_ordered_and_exact():
+    import torch
+    from .inkling_calibration import column_hash
+    columns = [torch.full((2304, 24), float(i)) for i in range(24)]
+    digest = column_hash(columns)
+    assert digest == column_hash([m.T.contiguous().T for m in columns])
+    assert digest != column_hash(columns[::-1])
+    columns[0][0, 0] = -0.
+    assert digest != column_hash(columns)
+    with pytest.raises(ValueError, match="24 Inkling"):
+        column_hash(columns[:-1])
+    for invalid in (columns[0].double(), columns[0][:2048], torch.full_like(columns[0], torch.nan)):
+        with pytest.raises(ValueError, match="Inkling Fisher"):
+            column_hash([invalid, *columns[1:]])
+
+
+def test_inkling_replay_requires_a_valid_serial_stage():
+    from .inkling_calibration import replay
+    for args in (("ouro-trace", "cl512", 1), ("inkling-crg", "mixed", 1),
+                 ("inkling-trace", "cl001", 9), ("inkling-crg", "cl064", 0)):
+        with pytest.raises(ValueError, match="Invalid Inkling boundary"):
+            replay(*args)

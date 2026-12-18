@@ -1,8 +1,6 @@
 # LoopLoRA 动机实验的跨模型与跨基准复现
 
-**已复核 21/30 档。** Ouro × TRACE 完成十档，Inkling × CRG 完成七档，Inkling × TRACE 完成四档。沿用 Ouro-1.4B Base × CRG 的十档实验，补齐另外三个组合。[已批准的设计](https://github.com/ivowang/LoopLoRA/tree/f0899a3/docs/studies/peft-scaling-replication)与三份样本清单保留。下文列出计划量与已有结果。[代码、工作记录和数值差异](../../../experiments/peft_replication/README.md)
-
-**实现范围。** Ouro × TRACE 的两组训练和串行 Fisher 标定使用自定义 [PackedOuro](../../../experiments/peft_replication/ouro.py)，评测使用原生后端。Ouro × CRG 原实验沿用补齐训练。Inkling 两组保留 Transformers 原生模型计算，TRACE 另将冻结的词表权重暂存于主机。因此 Ouro 的跨基准对照同时涉及训练实现变化。
+**原生实验已复核 11/30 档。** Inkling × CRG 完成七档，Inkling × TRACE 完成四档。Ouro × TRACE 的原生版重新运行全部十档。先前使用自定义算子训练的十档只作实现对照。[已批准的设计](https://github.com/ivowang/LoopLoRA/tree/f0899a3/docs/studies/peft-scaling-replication)与三份样本清单保留。[代码、工作记录和数值差异](../../../experiments/peft_replication/README.md)
 
 ## 已复核的结果
 
@@ -11,25 +9,13 @@
 | 数据集 | Ouro-1.4B Base | Inkling 2 Mini Base | 两模型同档比较 |
 | --- | --- | --- | --- |
 | CRG | [宏平均及十项曲线](../../../experiments/ouro_peft_scaling/report/summary.md) | [宏平均及十项得分](../../../experiments/peft_replication/report/inkling-crg/README.md) | [两模型 × CRG](../../../experiments/peft_replication/report/comparison-crg/README.md) |
-| TRACE | [OP 及八项曲线](../../../experiments/peft_replication/report/ouro-trace/README.md) | [OP 及八项得分](../../../experiments/peft_replication/report/inkling-trace/README.md) | [两模型 × TRACE](../../../experiments/peft_replication/report/comparison-trace/README.md) |
+| TRACE | 等待原生配对 | [OP 及八项得分](../../../experiments/peft_replication/report/inkling-trace/README.md) | 等待共同档位 |
 
-### A　Ouro × TRACE 的复核结果
+### A　Ouro × TRACE 原生训练
 
-[Ouro × TRACE 宏平均和逐任务表](../../../experiments/peft_replication/report/ouro-trace/README.md)只收录两个方法均已完成原生贪心生成、重新合并再生成、逐题比对和评分复算的档位。[双图](../../../experiments/peft_replication/report/ouro-trace/curves.png)和[平均成绩 CSV](../../../experiments/peft_replication/report/ouro-trace/averages.csv)随完整配对更新。未评测档位保持空白。文中十档预算表记录计划值，实测分数按完整配对单独归档。
+使用固定的官方 Ouro 权重和模型代码，原生补齐 SDPA 完成监督更新和 Fisher 标定。混合从底座开始连续训练一次，串行逐档重启，原生贪心评测并在独立合并后重放。[专用训练入口](../../../experiments/peft_replication/ouro_native.py)与[计划微批量](../../../experiments/peft_replication/diagnostics/ouro-trace-native/cost.csv)单独归档。首个完整配对通过后公布分数。
 
-**十档概览。** 20 个模型各评 1,683 题。33,660 条主评回答与等量独立重放逐题文本一致。串行减混合只在 16k 为正。混合在 128k 达到实测最高 OP 58.23，串行在 32k 达到 56.17。16k 逐一移除单项时，只有去掉 FOMC 会使串行的 +0.34 变为负值（−0.73）。下列对照均使用完整十档，差值用未舍入分数计算。[去补齐训练与原生补齐实现的数值差异](../../../experiments/peft_replication/README.md#初始数值核对)
-
-**前五档。** 从 1k 至 16k，串行减混合的 OP 差依次为 −7.72、−7.45、−2.02、−1.11、+0.34 个百分点。8k 和 16k 两档中串行均有五项得分更高。8k 时在 NumGLUE-cm 的 41 道题上，混合和串行分别答对 21 和 13 题。16k 时分别为 20 和 16 题。两臂净差从 −8 题变为 −4 题，给 OP 分差的 1.45 点变化贡献了 1.22 点。去掉这一项，另外七项的平均分差为 +1.52 和 +1.78 点。完整 OP 始终保留八项，档位间不插值。[逐任务贡献与剔除复算](../../../experiments/peft_replication/report/ouro-trace/comparison.csv)
-
-**32k 的复核。** 混合 OP 为 57.70，串行为 56.17，串行减混合为 −1.53 个百分点。NumGLUE-cm 分别答对 25 和 19 题。只移除该项时，另外七项的平均分差为 +0.34 个百分点。在 32k 逐项移除八项的八种复算中，只有移除 NumGLUE-cm 会改变差值的正负。
-
-**64k 和 128k。** 串行减混合分别为 −2.31 和 −4.64 个百分点。在这两档中，任意移除一项复算，剩下七项的均值均为混合较高。128k 的 FOMC 平分，其余七项都是混合得分较高。该档两种方法各完成 8,092 次更新，监督 7,987,981 个 token，相当于 TRACE 训练池的 18.16 遍。
-
-**256k。** 混合 OP 为 55.48，串行为 52.50，差 −2.98 个百分点。两种方案各有四项得分较高。串行领先的四项是 FOMC、Py150、NumGLUE-ds 和 20Minuten。混合在 NumGLUE-cm 上答对 22/41，串行答对 15/41，这一项贡献了 −2.13 个百分点。剔除该项后七项平均差为 −0.97 个百分点。逐一移除任意一项，剩余七项的均值均为混合更高。
-
-**512k。** 混合 OP 为 57.00，串行为 54.25，按未舍入分数计算，分差为 −2.76 个百分点。两种方案各见过 512,000 条次样本，完成 32,292 次更新，监督 31,953,510 个 token。串行两项更高、两项持平、四项更低。MeetingBank 贡献 −1.85 点，NumGLUE-cm 贡献 −1.22 点。逐一移除单项后差值在 −3.76 到 −1.03 之间。用去重的开发提示重算，该档差值为 −2.83 点，十档的方向都未改变。
-
-**任务之间的差别。** FOMC 有七档串行更高、两档相同、一档混合更高。MeetingBank 和 NumGLUE-cm 十档都是混合更高。以 8k 较高分作事后示例，FOMC 的串行组在 8k 答对 173 题，混合在 32k 首次达到，256k 和 512k 又低于该分数。MeetingBank 的混合组在 8k 达到 51.84 分，串行在 16k 首次达到，128k、256k 和 512k 低于该分数。所有观察分数都列入[首次达到和后续回落](../../../experiments/peft_replication/report/ouro-trace/thresholds.csv)，不指定统一分数线。
+[先前的 PackedOuro 十档](packed-ouro.md)单独作为实现对照。两套实验在有效批、任务前缀、监督 token、标定索引和打分上对齐。去补齐和融合算子会影响训练梯度，因此原生曲线从头重跑，不沿用旧分支、优化器或模型输出。
 
 ### B　Inkling × CRG 的复核结果
 
@@ -71,7 +57,7 @@ ScienceQA 调整后两组共同答对 227 题，各有 5 题仅自己答对。�
 
 **2k。** 混合 OP 为 60.52，串行为 39.52，差 −21.00 点。串行 ScienceQA 的 256 条回答均以空白开头，原始答对 0 题，忽略开头空白后答对 229 题。NumGLUE-cm 去除首尾空白后从 25/41 变为 31/41。按这项预先约定的检查复算，串行 OP 为 52.53，混合不变，差 −7.99 点。
 
-**4k 和 8k。** 两档都没有因空白处理而改变任何任务的得分。4k 混合与串行 OP 分别为 61.07 和 59.39。8k 分别为 63.29 和 63.84，按未舍入分数计算，串行高 0.55 点。8k 串行在 C-STANCE 和 FOMC 分别多答对 14 题和 12 题，NumGLUE-ds 多答对 1 题，ScienceQA 平分，另外四项得分更低。单独去掉 C-STANCE 或 FOMC 后，剩余七项的平均差分别为 −0.15 和 −0.04 点。[任务曲线](../../../experiments/peft_replication/report/inkling-trace/curves.png) · [逐项贡献](../../../experiments/peft_replication/report/inkling-trace/comparison.csv) · [两模型同档对照](../../../experiments/peft_replication/report/comparison-trace/README.md)
+**4k 和 8k。** 两档都没有因空白处理而改变任何任务的得分。4k 混合与串行 OP 分别为 61.07 和 59.39。8k 分别为 63.29 和 63.84，按未舍入分数计算，串行高 0.55 点。8k 串行在 C-STANCE 和 FOMC 分别多答对 14 题和 12 题，NumGLUE-ds 多答对 1 题，ScienceQA 平分，另外四项得分更低。单独去掉 C-STANCE 或 FOMC 后，剩余七项的平均差分别为 −0.15 和 −0.04 点。[任务曲线](../../../experiments/peft_replication/report/inkling-trace/curves.png) · [逐项贡献](../../../experiments/peft_replication/report/inkling-trace/comparison.csv)
 
 ## 研究问题
 
@@ -262,7 +248,7 @@ CRG 一遍为 16,000 条，十档覆盖 1/16 到 32 遍。TRACE 一遍为 7,047 
 
 锁定[底座与分词器版本](../../../looplora/backends.py)，Ouro 取 `574fa66`，Inkling 取 `b733a3f`。Ouro 使用 BF16 计算，Inkling 保留原生混合精度、输出处理和残差跨层复制。[Inkling 专用单卡加载器](../../../experiments/trace-native-ce-seed11/inkling-storage.md)以压缩格式存放冻结专家，已在 40 GiB A800 上验证。本机 RTX 5090 约 32 GiB。正式 Inkling 运行保留 Transformers 的原生相对位置偏置、门控和专家乘法，采用原版逐条共享 Fisher。早期自定义门控和并行探针等实验产物已[单独隔离](../../../experiments/peft_replication/diagnostics/inkling/lookup/README.md)。不复用其权重或预检状态。
 
-表中压力样例按原始微批规则筛出。实际 A 组额外限制每微批 3,840 个有效输入位置，因此第 20,981 步的 4,559 个监督 token 实际拆为 2,863 和 1,696。原有有效批、任务配额和更新总数均不变。串行 512k 实际最大的单微批含 3,153 个监督 token，首见于第 19,184 步。
+原生 Ouro 按 16 条、8,192 个补齐位置的上限拆分监督微批。串行 512k 第 20,981 步的 4,559 个监督 token 位于同一微批。早先的实现对照额外限制了 3,840 个有效输入位置，将这一步拆为 2,863 和 1,696 个监督 token。两套有效批和全局更新数相同。
 
 检查长序列、反传、历史惩罚、标定及生成的峰值。显存不足时尝试减小监督微批或双卡切分，保持有效批和学习率，复核完整一步的损失、梯度和参数。Fisher 标定批会改变探针采样和摘要压缩，须固定。A 组 1k 的 NumGLUE-cm 只有 22 行，按 4 条标定时保留最后 2 行，按 6 批核验。
 
@@ -274,7 +260,7 @@ CRG 一遍为 16,000 条，十档覆盖 1/16 到 32 遍。TRACE 一遍为 7,047 
 
 | 逐项输入 | 训练提示截短 | 开发提示截短 | 监督微批数 | 标定前反传对数 |
 | --- | ---: | ---: | ---: | ---: |
-| [A · Ouro × TRACE](../../../experiments/peft_replication/diagnostics/ouro-trace/inputs.csv) | 491 / 7,047 | 152 / 1,683 | 345,256 | 15,018 |
+| [A · Ouro × TRACE](../../../experiments/peft_replication/diagnostics/ouro-trace/inputs.csv) | 491 / 7,047 | 152 / 1,683 | 251,039 | 15,018 |
 | [B · Inkling × CRG](../../../experiments/peft_replication/diagnostics/inkling-crg/inputs.csv) | 0 / 16,000 | 0 / 2,560 | 198,969 | 75,120 |
 | [C · Inkling × TRACE](../../../experiments/peft_replication/diagnostics/inkling-trace/inputs.csv) | 476 / 7,047 | 142 / 1,683 | 607,716 | 60,036 |
 

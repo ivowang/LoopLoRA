@@ -6,12 +6,11 @@ from dataclasses import dataclass
 import os
 from pathlib import Path
 
-from transformers import AutoTokenizer
 from experiments.ouro_crg_full_sft.common import digest
 from looplora.run import EVAL_TOKENS
 from looplora.training import encode_pair, microbatches, prompt_ids
-from .ouro import PackedOuro
 from .protocol import ARMS, GRID, TAGS, budget, check, inputs, lengths, plan, root, settings
+from .variant import native_ouro
 
 
 @dataclass(frozen=True)
@@ -63,15 +62,19 @@ def describe(tag, tokenizer):
     return sizes, rows
 
 
-def pieces(tag, batch):
-    if tag == "ouro-trace":
+def pieces(tag, batch, *, native=False):
+    if native:
+        check(tag == "ouro-trace", "Native Ouro microbatches only")
+        yield from microbatches(batch, 16, 8192)
+    elif tag == "ouro-trace":
         # The real implementation only uses the length of ids here.
+        from .ouro import PackedOuro
         yield from PackedOuro.pieces(None, batch)
     else:
         yield from microbatches(batch, 16 if tag.endswith('crg') else 8, 2080)
 
 
-def cost(tag, arm, sizes):
+def cost(tag, arm, sizes, *, native=False):
     schedule = plan(tag, arm)
     batch = 4 if tag == 'ouro-trace' else 1
     cal_rows = sum(map(len, schedule.cal))
@@ -86,14 +89,14 @@ def cost(tag, arm, sizes):
         totals['prompts_truncated'] += sum(x.dropped>0 for x in group)
         totals['target_tokens'] += sum(x.labels for x in group)
         totals['prompt_tokens'] += sum(len(x.ids)-x.labels for x in group)
-        subsections = list(pieces(tag, group))
+        subsections = list(pieces(tag, group, native=native))
         check([x for block in subsections for x in block] == group, "Reordered minibatch")
         for block in subsections:
             totals['microbatches'] += 1
             labels = sum(x.labels for x in block)
             peak = max(peak, labels)
             totals['staged_softcap'] += int(tag.startswith('inkling') and labels > 1024)
-            totals['forward_positions'] += (sum(len(x.ids)-1 for x in block) if tag.startswith('ouro')
+            totals['forward_positions'] += (sum(len(x.ids)-1 for x in block) if tag.startswith('ouro') and not native
                                              else max(len(x.ids) for x in block)*len(block))
         if g in schedule.outputs:
             n = schedule.outputs[g]
@@ -106,8 +109,8 @@ def cost(tag, arm, sizes):
                        calibration_forward_backward_pairs=cal_passes)
 
 
-def paired_costs(tag, sizes):
-    full = [r for arm in ARMS for r in cost(tag, arm, sizes)]
+def paired_costs(tag, sizes, *, native=False):
+    full = [r for arm in ARMS for r in cost(tag, arm, sizes, native=native)]
     a, b = full[:len(GRID)], full[len(GRID):]
     for x, y, n in zip(a,b,GRID, strict=True):
         check(x["examples"] == y["examples"] == n and
@@ -125,6 +128,7 @@ def save(path, rows):
 
 
 if __name__ == '__main__':
+    from transformers import AutoTokenizer
     cli = ArgumentParser()
     cli.add_argument("tag", choices=TAGS)
     cli.add_argument("--out", type=Path)
@@ -135,7 +139,7 @@ if __name__ == '__main__':
     local = os.environ['LOOPLORA_OURO_SNAPSHOT' if ouro else 'INKLING_SNAPSHOT']
     tok = AutoTokenizer.from_pretrained(local, local_files_only=True, trust_remote_code=ouro)
     sizes, rows = describe(tag, tok)
-    values = paired_costs(tag, sizes)
+    values = paired_costs(tag, sizes, native=native_ouro(tag))
     save(where/'inputs.csv', rows)
     save(where/'cost.csv', values)
     print(tag, 'train/dev truncated', [sum(r['prompts_truncated'] for r in rows if r['split']==s)

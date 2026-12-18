@@ -1,8 +1,10 @@
-# TRACE 的跨模型对照
+# 归档对照 · PackedOuro 与原生 Inkling 的 TRACE 分数
+
+仅记录切换到原生 Ouro 之前已取得的四档结果。Ouro 训练采用自定义去补齐算子。正式跨模型比较另用原生重训结果。
 
 两种模型均已复核 **4/10 档**。每档报告开发集八项原生指标（OP）的等权平均。差值取串行 LoopLoRA 减混合 LoRA，单位为百分点。两种模型共用原始样本和有效批，分词与原生深度不同。
 
-[Ouro-1.4B，d=4](../ouro-trace/README.md) · [Inkling 2 Mini Base，d=3](../inkling-trace/README.md) · [宏平均与监督量](averages.csv) · [逐任务绝对分与方向](tasks.csv)
+[Ouro-1.4B，d=4](../ouro-trace-packed/README.md) · [Inkling 2 Mini Base，d=3](../inkling-trace/README.md) · [宏平均与监督量](averages.csv) · [逐任务绝对分与方向](tasks.csv)
 
 | 暴露量 | Ouro 混合 | Ouro 串行 | 分差 | Inkling 混合 | Inkling 串行 | 分差 |
 | ---: | ---: | ---: | ---: | ---: | ---: | ---: |

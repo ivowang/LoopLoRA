@@ -56,4 +56,4 @@ def test_score_schema(monkeypatch, task, bad):
         return table
     monkeypatch.setattr(cross_model, "read_table", damaged)
     with pytest.raises(ValueError, match="success count"):
-        points("ouro-trace")
+        points("ouro-trace", folder=cross_model.HERE/"report"/"ouro-trace-packed")

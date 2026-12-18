@@ -1,4 +1,4 @@
-"""Run a finite list of fresh Inkling serial endpoints on one allocated GPU."""
+"""Run a finite list of fresh native serial endpoints on one allocated GPU."""
 from argparse import ArgumentParser
 import fcntl
 import os
@@ -9,6 +9,7 @@ from experiments.ouro_crg_full_sft.common import lock, log, read
 from .evidence import chain, directory
 from .ledger import dependencies
 from .protocol import GRID, TAGS, check, root, settings
+from .variant import native_ouro
 
 
 def device():
@@ -39,13 +40,17 @@ def run_child(fd, module, label, *args):
 
 
 def trial(tag, n, evaluate, archived, fd):
-    check(n in GRID and tag in TAGS[1:] and evaluate in ("none","cl","available","both"), "Invalid trial")
+    check(n in GRID and tag in TAGS and evaluate in ("none","cl","available","both"), "Invalid trial")
+    ouro = tag == "ouro-trace"
     identity = dependencies(tag, archived=archived)
     arm = f"cl{n//1000:03d}"
     log("trial", tag=tag, arm=arm, identity=identity, evaluate=evaluate)
     prior = chain(tag,arm,recovery=True,tensors=True)
     if not prior:
-        run_child(fd, "inkling", f"{tag}-{arm}", tag, arm)
+        if ouro:
+            run_child(fd, "ouro_native", f"{tag}-{arm}", arm, *(["--archived"] if archived else []))
+        else:
+            run_child(fd, "inkling", f"{tag}-{arm}", tag, arm)
     result = chain(tag,arm,recovery=True,tensors=True)
     check(set(result) == {n} and result[n]["examples"] == n, "Missing completed serial endpoint")
     log("trained", tag=tag, arm=arm, examples=n, model=result[n]["model"])
@@ -61,20 +66,26 @@ def trial(tag, n, evaluate, archived, fd):
             log("mixed_pending", tag=tag, examples=n)
     selection = "both" if "mixed" in records else "cl"
     for mode in ("primary","replay"):
+        if ouro:
+            run_child(fd, "decode", f"decode-{tag}-{arm}", "--budget", str(n), "--mode", mode)
+            continue
         entry = "trace_decode" if tag == "inkling-trace" else "inkling_decode"
         run_child(fd, entry, f"ink-decode-{tag}-{arm}", tag, "--budget", str(n),
                   "--arm", selection, "--mode", mode)
+    field = "texts" if ouro else "rows_sha256"
     for name, rec in records.items():
         for task in settings(tag)[2]:
             base = root()/"eval"/tag/name/str(n)
             receipts = [read(base/kind/f"{task}.json") for kind in ("primary", "replay")]
             check(all(r["source"]["model"] == rec["model"] for r in receipts) and
-                  receipts[0]["rows_sha256"] == receipts[1]["rows_sha256"], "Unpaired generation receipts")
+                  receipts[0][field] == receipts[1][field], "Unpaired generation receipts")
     log("evaluated", tag=tag, examples=n, arms=list(records))
 
 
 def run(tag, budgets, evaluate, archived=False):
     check(budgets and len(set(budgets)) == len(budgets) and set(budgets) <= set(GRID), "Invalid budget list")
+    if tag == "ouro-trace":
+        check(native_ouro(tag) and evaluate != "cl", "Use native Ouro with none, available or both")
     mutex = root()/"devices"/f"{device()}.lock"
     mutex.parent.mkdir(parents=True,exist_ok=True)
     with mutex.open("a") as handle:
@@ -88,7 +99,7 @@ def run(tag, budgets, evaluate, archived=False):
 
 if __name__ == "__main__":
     cli = ArgumentParser()
-    cli.add_argument("tag", choices=TAGS[1:])
+    cli.add_argument("tag", choices=TAGS)
     cli.add_argument("--budget", type=int, nargs="+", choices=GRID, required=True)
     cli.add_argument("--evaluate", choices=("none","cl","available","both"), default="both")
     cli.add_argument("--archived", action="store_true")
