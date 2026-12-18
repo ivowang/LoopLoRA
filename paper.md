@@ -390,7 +390,9 @@ InfLoRA 固定输入因子，LoopLoRA 同时学习输入、输出因子。单任
 
 **在 TRACE 上复核同一问题。** 保持 Ouro-1.4B Base、四轮训练与推理、种子 101 及十个预算不变。TRACE 的八项任务共 7,047 条训练样本，每档按各项训练集大小分配样本。两种方案逐项使用相同的样本前缀，更新数、有效批大小分布和监督 token 总数相同。混合组在每个有效批内混合任务。串行组在每档从底座重新开始，完成八项任务后评测。开发集固定为 1,683 题，OP 为八项原生指标的等权平均，按百分制报告。
 
-这一对照的正式训练和 Fisher 标定都使用官方 Ouro 模型及原生补齐 SDPA。早期的实现对照使用去补齐的变长注意力、融合投影和自定义算子。两条路径在相同初始化下抽查的四个实际批次中，LoRA 梯度余弦相似度为 0.6019 至 0.9985。实现对照的十档分数单独归档，不进入原生训练表。各次串行训练只评最终状态，曲线无法直接测量先前任务的遗忘量。[跨模型实验记录](docs/studies/peft-scaling-replication/README.md) · [实现对照及十档成绩](docs/studies/peft-scaling-replication/packed-ouro.md) · [计算路径核对](experiments/peft_replication/README.md#初始数值核对)
+这一对照的正式训练和 Fisher 标定都使用官方 Ouro 模型及原生补齐 SDPA。推理直接调用官方贪心生成，使用 Transformers 内置的 `dynamic_full` 缓存，逐题比对独立重放生成的 token。此前的 Ouro × CRG 和早期 TRACE 实现对照使用相同的官方生成循环及仓库预分配缓存。[缓存与掩码核验](experiments/peft_replication/README.md#原生生成与缓存核验)
+
+早期的实现对照使用去补齐的变长注意力、融合投影和自定义算子。两条路径在相同初始化下抽查的四个实际批次中，LoRA 梯度余弦相似度为 0.6019 至 0.9985。实现对照的十档分数单独归档，不进入原生训练表。各次串行训练只评最终状态，曲线无法直接测量先前任务的遗忘量。[跨模型实验记录](docs/studies/peft-scaling-replication/README.md) · [实现对照及十档成绩](docs/studies/peft-scaling-replication/packed-ouro.md) · [计算路径核对](experiments/peft_replication/README.md#初始数值核对)
 
 ## 5. 实验范围与重复计量
 

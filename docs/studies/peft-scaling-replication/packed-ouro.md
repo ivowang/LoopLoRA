@@ -2,9 +2,9 @@
 
 这些十档曲线使用自定义的变长注意力和融合算子训练。它们保留在独立目录，供检查计算实现对结果的影响。[正式实验](README.md)另从官方底座重跑两种方案的十档预算。两套结果分别从各自的训练记录和模型生成，禁止拼成同一条曲线。
 
-[训练代码](../../../experiments/peft_replication/ouro.py)对两种方案使用相同的去补齐实现。串行 Fisher 标定走同一模型路径，评测都使用原生贪心生成。四个同一初始化下的实际批次中，相对原生补齐实现的 LoRA 梯度余弦为 0.6019 至 0.9985。混合首批保持四个微批的样本分组不变，只改注意力路径时余弦为 0.6118。不能假定原生训练有相同的分数或排序。
+[训练代码](../../../experiments/peft_replication/ouro.py)对两种方案使用相同的去补齐实现。串行 Fisher 标定走同一模型路径，评测都调用官方 `model.generate` 及仓库的 `AppendOnlyCache`。正式复跑改用 [Transformers 内置缓存](../../../experiments/peft_replication/README.md#原生生成与缓存核验)，两套曲线的差异不能单独归因于训练算子。四个同一初始化下的实际批次中，相对原生补齐实现的 LoRA 梯度余弦为 0.6019 至 0.9985。混合首批保持四个微批的样本分组不变，只改注意力路径时余弦为 0.6118。不能假定原生训练有相同的分数或排序。
 
-[Ouro × TRACE 宏平均和逐任务表](../../../experiments/peft_replication/report/ouro-trace-packed/README.md)只收录两个方法均已完成原生贪心生成、重新合并再生成、逐题比对和评分复算的档位。[双图](../../../experiments/peft_replication/report/ouro-trace-packed/curves.png)和[平均成绩 CSV](../../../experiments/peft_replication/report/ouro-trace-packed/averages.csv)随完整配对更新。未评测档位保持空白。文中十档预算表记录计划值，实测分数按完整配对单独归档。
+[Ouro × TRACE 宏平均和逐任务表](../../../experiments/peft_replication/report/ouro-trace-packed/README.md)只收录两个方法均已完成贪心生成、重新合并再生成、逐题比对和评分复算的档位。[双图](../../../experiments/peft_replication/report/ouro-trace-packed/curves.png)和[平均成绩 CSV](../../../experiments/peft_replication/report/ouro-trace-packed/averages.csv)随完整配对更新。未评测档位保持空白。文中十档预算表记录计划值，实测分数按完整配对单独归档。
 
 **十档概览。** 20 个模型各评 1,683 题。33,660 条主评回答与等量独立重放逐题文本一致。串行减混合只在 16k 为正。混合在 128k 达到实测最高 OP 58.23，串行在 32k 达到 56.17。16k 逐一移除单项时，只有去掉 FOMC 会使串行的 +0.34 变为负值（−0.73）。下列对照均使用完整十档，差值用未舍入分数计算。[去补齐训练与原生补齐实现的数值差异](../../../experiments/peft_replication/README.md#初始数值核对)
 

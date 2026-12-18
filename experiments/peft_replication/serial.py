@@ -67,18 +67,18 @@ def trial(tag, n, evaluate, archived, fd):
     selection = "both" if "mixed" in records else "cl"
     for mode in ("primary","replay"):
         if ouro:
-            run_child(fd, "decode", f"decode-{tag}-{arm}", "--budget", str(n), "--mode", mode)
+            run_child(fd, "native_decode", f"decode-{tag}-{arm}", "--budget", str(n),
+                      "--arm", selection, "--mode", mode, *(["--archived"] if archived else []))
             continue
         entry = "trace_decode" if tag == "inkling-trace" else "inkling_decode"
         run_child(fd, entry, f"ink-decode-{tag}-{arm}", tag, "--budget", str(n),
                   "--arm", selection, "--mode", mode)
-    field = "texts" if ouro else "rows_sha256"
     for name, rec in records.items():
         for task in settings(tag)[2]:
             base = root()/"eval"/tag/name/str(n)
             receipts = [read(base/kind/f"{task}.json") for kind in ("primary", "replay")]
             check(all(r["source"]["model"] == rec["model"] for r in receipts) and
-                  receipts[0][field] == receipts[1][field], "Unpaired generation receipts")
+                  receipts[0]["rows_sha256"] == receipts[1]["rows_sha256"], "Unpaired generation receipts")
     log("evaluated", tag=tag, examples=n, arms=list(records))
 
 

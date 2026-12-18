@@ -34,7 +34,7 @@ done
 
 预检独立验证初始化、历史冻结、优化器恢复和合并推理，使用的权重全部丢弃。正式训练的混合轨迹取十个点，串行运行编号依次为 `cl001 cl002 cl004 cl008 cl016 cl032 cl064 cl128 cl256 cl512`，各自从底座开始。只读开发集选择规则与原实验一致。每个运行在任务末尾、目标档位和每 128 步保存恢复状态及记录，原子更新最新位置。中断后使用同一命令恢复。
 
-也可按空闲卡把串行档位拆成有限列表。下例在原生目录内完成 1k 和 2k，逐档启动独立进程训练、主评、重放。混合模型尚未就绪时只生成已完成的串行端点，之后再执行 `decode` 补齐。最后用 `report --final` 和 `ledger --final` 检查两种方法的十档是否全部齐全。
+也可按空闲卡把串行档位拆成有限列表。下例在原生目录内完成 1k 和 2k，逐档启动独立进程训练、主评、重放。混合模型尚未就绪时只生成已完成的串行端点，之后再执行 `native_decode --budget 1000 2000 --arm mixed --mode both` 补齐。最后用 `report --final` 和 `ledger --final` 检查两种方法的十档是否全部齐全。
 
 ```bash
 CUDA_VISIBLE_DEVICES=6 python -m "$study.serial" ouro-trace --budget 1000 2000 --evaluate available
@@ -102,14 +102,27 @@ cmp "$REP_ROOT/diagnostics/$tag/cost.csv" "$base/$variant/cost.csv"
 ```bash
 python -m experiments.peft_replication.ouro_native freeze
 python -m pytest -q experiments/peft_replication
-CUDA_VISIBLE_DEVICES=4 python -m experiments.peft_replication.decode
+# 在一张空卡上验证官方生成及长批次。下面以已提交的 1k 和 2k 为例。
+python -m experiments.peft_replication.native_check cpu
+CUDA_VISIBLE_DEVICES=4 python -m experiments.peft_replication.native_check cuda
+CUDA_VISIBLE_DEVICES=4 python -m experiments.peft_replication.native_decode --budget 1000 2000 --arm both --mode both
 python -m experiments.peft_replication.report ouro-trace
 python -m experiments.peft_replication.ledger ouro-trace
 # 有两个以上已完成档位后生成原生曲线
 python -m experiments.peft_replication.figure ouro-trace
 ```
 
-评测只读取 `latest.json` 已确认的记录。每次查看一档时核对当前提交链、批次、监督 token、历史分支和评测模型哈希。仍在写入的档位在下次执行时补齐。主评经 AdapterBank 合并，用同一批 1,683 道开发题，按长度稳定排序，在 64 行和 24,576 个位置的约束内分批。重放重新载入冻结底座，在每个目标上独立计算 FP32 的 B@A 并加回原权重，经 `generate_batched` 重做原生四轮贪心解码。每个任务保存原文、题号、分数和哈希。报告只采用通过重放核对的模型。
+评测只读取 `latest.json` 已确认的记录。每次查看一档时核对当前提交链、批次、监督 token、历史分支和评测模型哈希。仍在写入的档位在下次执行时补齐。主评经 AdapterBank 合并，用同一批 1,683 道开发题，按长度稳定排序，在 64 行和 24,576 个位置的约束内分批。重放重新载入冻结底座，在每个目标上独立计算 FP32 的 B@A 并加回原权重，经 `generate_batched` 重做原生四轮贪心解码。两条路径均逐题保存题号、截至首个 EOS 的 token ID 和原文，逐批保存输入与掩码的哈希、生成步数及 KV 长度。恢复时重核已有凭证、文本、分数和主评一致性。报告只收录重放逐题 token、终止原因及文本全部一致的模型。
+
+### 原生生成与缓存核验
+
+[主评和独立重放](native_decode.py)均通过[同一官方接口](native_generation.py)运行 `model.generate(do_sample=False, exit_at_step=3, use_cache=True, cache_implementation="dynamic_full", ...)`。Transformers 4.57.6 负责创建和更新标准 `DynamicCache`，没有外部传入的 KV 实现。每批检查每个生成 token 对应恰好四轮前向，动态缓存包含 4 × 24 个层槽，每槽长度均为提示宽度加上已生成步数减一。末次选出的 token 还未输入下一步。固定[生成源码及版本摘要](preflight/ouro-trace-native/generation.json)独立于训练检查点。
+
+选择这一官方配置的原因是左补齐。固定快照的 `UniversalTransformerCache` 用单独列表存储键和值，继承的 `Cache.get_mask_sizes` 读取空的 `layers`。增量解码时默认路径只报告一个键位置。短行开头是补齐符时，该位置的屏蔽值会广播至整个前缀。原评测分成 59 批，其中 47 批包含不等长提示，1,461 行有左补齐。这一行数只描述输入形状，不能推算答错题数。
+
+[无评分的缓存对照](native_check.py)在同一未微调底座上检查每一步的注意力掩码和全词表分数。[CPU 实测](preflight/ouro-trace-native/cache-cpu.json)的两条合成提示长 3 和 5，增量首步的短行掩码应为 `[0,0,1,1,1,1]`。关闭缓存及 `dynamic_full` 均得到这一结果，默认缓存得到 `[0]`。FP32 下，`dynamic_full` 与关闭缓存前两步的最大分数偏差为 7.63 × 10⁻⁶。默认缓存与 `dynamic_full` 偏差最大为 13.272。三个真实 NumGLUE-ds 提示长 21、22、24，BF16 下两条短行的第二个 token 也随默认缓存改变。仓库 `AppendOnlyCache` 与 `dynamic_full` 在上述 CPU 批次的前两步分数逐位一致。这些局部检查无法证明整套评测逐题相同。
+
+原生训练和标定全程关闭缓存。训练预检另有单条提示的四步合并检查，复用已有的仓库缓存，不计入评测。此前的 PackedOuro 实现对照和独立的 Ouro × CRG 曲线使用官方生成循环及仓库缓存。仅运行本次正式 Ouro × TRACE 评测时使用 `native_decode`，保留原来的 `decode` 命令供实现对照复核。
 
 ### 初始数值核对
 

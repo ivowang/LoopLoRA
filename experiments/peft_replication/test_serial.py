@@ -48,10 +48,11 @@ def test_only_native_ouro_trials(trials):
         serial.run("ouro-trace", [1000], "cl")
     serial.run("ouro-trace", [1000, 2000], "available", archived=True)
     for i,n in enumerate([1000, 2000]):
+        select = "both" if n == 1000 else "cl"
         assert trials[3*i:3*i+3] == [
             ("ouro_native", f"cl{n//1000:03}", "--archived"),
-            ("decode", "--budget", str(n), "--mode", "primary"),
-            ("decode", "--budget", str(n), "--mode", "replay")]
+            ("native_decode", "--budget", str(n), "--arm", select, "--mode", "primary", "--archived"),
+            ("native_decode", "--budget", str(n), "--arm", select, "--mode", "replay", "--archived")]
 
 
 def test_guards(trials, monkeypatch):

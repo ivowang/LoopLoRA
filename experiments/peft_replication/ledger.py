@@ -271,6 +271,9 @@ def collect(tag, dest, *, final=False, archived=False):
     scores = read_table(report_dir(tag), "scores")
     models = {(x["arm"], int(x["examples"]), x["model"]) for x in scores}
     identity = dependencies(tag, full=final, archived=archived)
+    if native_ouro(tag) and archived:
+        from .native_generation import binding
+        binding(identity, True)
     work, cals = accounting(tag, "mixed", budgets, costs, identity, final=final, archived=archived)
     for n in budgets:
         w,c = accounting(tag, f"cl{n//1000:03d}", [n], costs, identity, final=final, archived=archived)

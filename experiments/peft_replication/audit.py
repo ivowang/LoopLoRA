@@ -50,6 +50,8 @@ def verify(tag, n, arm, rec, task, rows, *, kind):
     output = home/f"{task}.jsonl.gz"
     cap = EVAL_TOKENS[task]
     decoder = HERE/("decode.py" if tag.startswith("ouro") else "inkling_decode.py")
+    if native_ouro(tag):
+        decoder = HERE/"native_decode.py"
     ids = [r["id"] for r in rows]
     source = dict(tag=tag, arm=arm, budget=n, task=task, step=rec["step"], kind=kind,
                   model=rec["model"], ids=digest(ids), cap=cap, decoder=sha(decoder))
@@ -61,13 +63,16 @@ def verify(tag, n, arm, rec, task, rows, *, kind):
     texts = [r["prediction"] for r in predictions]
     check(all(isinstance(x, str) for x in texts) and digest(texts) == info["texts"], "Text mismatch")
     check(info["score"] == score_task(task, texts, rows), "Score mismatch")
-    if kind == "primary":
+    if kind == "primary" or native_ouro(tag):
         check(sum(size for width, size in info["batches"]) == len(rows)
               and all(0 < width <= 2048-cap and size > 0 for width, size in info["batches"]), "Eval batches")
         for r in predictions:
             length, reason = r["generated_tokens"], r["finish_reason"]
             check(reason in ("stop", "length") and 1 <= length <= cap and (reason == "stop" or length == cap),
                   "Incorrect EOS or truncation")
+    if native_ouro(tag):
+        from .native_generation import identity, verify_blocks
+        verify_blocks(info, predictions, identity(sha(root()/"identity"/f"{tag}.json")))
     if tag == "inkling-trace":
         from .trace_decode import verify_placement
         verify_placement(home, source)
@@ -97,8 +102,8 @@ def score(tag, n, arm, rec, task, rows):
     preds, xs, meta = verify(tag, n, arm, rec, task, rows, kind="primary")
     repeat, ys, replay = verify(tag, n, arm, rec, task, rows, kind="replay")
     check(xs == ys and meta["score"] == replay["score"], "Independent replay differs")
-    if not tag.startswith("ouro"):
-        check(preds == repeat and meta["batches"] == replay["batches"], "Inkling length or batch drift")
+    if not tag.startswith("ouro") or native_ouro(tag):
+        check(preds == repeat and meta["batches"] == replay["batches"], "Native token or batch drift")
     bench = settings(tag)[1]
     strict = meta["score"]
     extra = dict(format_valid=None, correct=None, unique_score_pct=None, trimmed_score_pct=None)
