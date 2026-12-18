@@ -125,3 +125,11 @@ def test_crg_pairwise_switches_must_fit_the_same_three_sets_of_answers():
             terminal.verify_switches(2, scores, all_changed)
     with pytest.raises(ValueError):
         terminal.verify_switches(3, (1, 1, 1), all_changed | {"forward": {"score_up": 1, "score_down": 1}})
+
+
+def test_three_repeated_binary_finish_reasons():
+    terminal.verify_distances("finish", [2, 1, 1], 2)
+    terminal.verify_distances("text", [1, 1, 1], 1)
+    for values in ([1, 1, 1], [2, 2, 2], [0, 1, 0]):
+        with pytest.raises(ValueError):
+            terminal.verify_distances("finish", values, 2)

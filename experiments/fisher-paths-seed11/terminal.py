@@ -257,6 +257,13 @@ def verify_switches(count, correct, changes):
         raise ValueError("The three correctness pairs cannot come from the same test set.")
 
 
+def verify_distances(field, distances, count):
+    total = sum(distances)
+    # A binary finish reason is either shared by all three or differs in two pairs.
+    if 2 * max(distances) > total or (field == "finish" and (total % 2 or total > 2 * count)):
+        raise ValueError("Inconsistent three-way differences.")
+
+
 def verify(model, bench, records, data):
     receipts, arms = data["receipts"], data["arms"]
     prior = records["prediction-only"]
@@ -280,8 +287,7 @@ def verify(model, bench, records, data):
                 distances = [r["changes"][task][field] for r in row.values()]
                 if field == "score_same":
                     distances = [count - s for s in distances]
-                if 2 * max(distances) > sum(distances):
-                    raise ValueError("Inconsistent three-way differences.")
+                verify_distances(field, distances, count)
             if bench == "crg":
                 scores = [original["matrix"][str(len(counts))], row["forward"]["scores"], row["reverse"]["scores"]]
                 verify_switches(

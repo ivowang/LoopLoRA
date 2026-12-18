@@ -11,7 +11,7 @@ import torch
 
 from looplora.reproduce import require_digest
 from looplora.run import write_json
-from . import drift, manifest, results, runner
+from . import drift, manifest, results, runner, uncertainty
 from .drift import analysis
 from .runner import ARMS, DEPTH, MAIN, protocol, read
 
@@ -231,8 +231,10 @@ def group(model, bench):
     order, tasks = original.meta["order"], original.meta["tasks"]
     main = results.existing(model, bench, MAIN)["run"]
     rows, tips, arms, costs, logs, states, first = [], {}, {}, {}, {}, {}, {}
+    questions = {}
     for arm in results.LABELS:
         record = results.validated(model, bench, arm)["run"]
+        questions[arm] = uncertainty.per_task(record, order, original.candidates)
         if arm in ARMS:
             study = drift.control(model, bench, arm)
             data = drift.verified(study, arm)
@@ -249,9 +251,11 @@ def group(model, bench):
             or log["pairs"][0]["anchor_sha256"] != logs[MAIN]["pairs"][0]["anchor_sha256"]
         ):
             raise ValueError("Different first-task anchors or PyTorch builds.")
-    groups = [analysis.clusters(original.candidates[t]["token_ids"]) for t in order[:-1]]
-    stats = paired(model, order, tips, groups, arms)
+    groups = [analysis.clusters(original.candidates[t]["token_ids"]) for t in order]
+    stats = paired(model, order, tips, groups[:-1], arms)
     gaps, details = differences(model, bench, order, arms, stats, rows)
+    score_intervals = uncertainty.intervals(order, questions, groups, CONTRASTS)
+    uncertainty.check(score_intervals, gaps)
     counts = ink.coverage(order, tasks, len(ARMS))
     counts["terminal_pairs"] = len(ARMS) * (len(order) - 1)
     checks = [pair for arm in ARMS for pair in logs[arm]["pairs"]]
@@ -270,12 +274,13 @@ def group(model, bench):
         arms=arms,
         costs=costs,
         effects=gaps,
+        score_intervals=score_intervals,
         paired=stats,
         new_runs=counts,
         first=first,
         anchor=anchor(states),
         max_chain_error=max(p["checks"]["joint"] for p in checks),
-        unique_prompts={t: len(np.unique(v)) for t, v in zip(order[:-1], groups, strict=True)},
+        unique_prompts={t: len(np.unique(v)) for t, v in zip(order, groups, strict=True)},
     )
     return summary, rows, details, angles, {a: logs[a] for a in ARMS}
 

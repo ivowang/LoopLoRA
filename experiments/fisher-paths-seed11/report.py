@@ -6,7 +6,7 @@ from importlib import import_module
 from math import isclose
 from statistics import mean
 
-from . import manifest, results, summary, terminal as retest
+from . import manifest, results, summary, terminal as retest, uncertainty
 from .runner import ARMS, DEPTH, HERE, MAIN, read
 
 style = import_module("experiments.refinement-drift-seed11.report")
@@ -188,6 +188,23 @@ def anchor_table(group):
     return table(["左侧与右侧配置", "左侧保留迹", "右侧保留迹", "左 / 右", "整体余弦", "逐投影平均余弦"], rows)
 
 
+def score_intervals(group):
+    def cell(metric, prefix=""):
+        return f"[{signed(metric[prefix + 'lower'])}, {signed(metric[prefix + 'upper'])}]"
+
+    rows = []
+    for k in (*summary.CONTRASTS, "interaction"):
+        term = group["score_intervals"][k]
+        rows.append(
+            [
+                compare(k),
+                *[cell(term[f]) for f in uncertainty.FIELDS],
+                *[cell(term[f], "prompt_") for f in uncertainty.FIELDS],
+            ]
+        )
+    return table(["对照", "最终", "即时", "BWT", "最终 · 簇", "即时 · 簇", "BWT · 簇"], rows)
+
+
 def detail(group, records, cells, angles):
     name = f"{group['model']}-{group['bench']}"
     bench, order = group["bench"], group["order"]
@@ -276,6 +293,12 @@ def detail(group, records, cells, angles):
             "交互差为多读出下的完整减局部，再减去末轮读出下的完整减局部。",
             "",
             table(["对照", "最终", "即时", "净习得", "BWT", "后续变化贡献", "预测 M", "细化 R", "末轮 KL"], gaps),
+            "",
+            "以下为最终、即时和 BWT 分差的 95% 配对重采样区间，单位为百分点。每项任务内各配置和两个阶段使用"
+            "相同的抽样下标。前三列按题重采样，后三列将提示 token 完全相同的题合成一簇。"
+            "每种重采样均重复 2,000 次，区间仅描述给定训练轨迹和生成记录下的评测集抽样变化。",
+            "",
+            score_intervals(group),
             "",
             "固定任务和训练种子。每项旧任务内对两组的相同评测题配对重采样 2,000 次，报告 95% 分位区间。"
             "聚类区间将提示 token 完全相同的题成组重采样。末列数值为左侧配置的细化漂移更小的旧任务数。",
@@ -506,6 +529,7 @@ def verify(group, records, cells, angles):
     )
     if diff != group["effects"]:
         raise ValueError("Inconsistent task weighting or direction of contrast.")
+    uncertainty.check(group["score_intervals"], diff)
 
 
 def repeat_scores(row):
