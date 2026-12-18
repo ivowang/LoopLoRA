@@ -100,3 +100,24 @@ study=experiments.fisher-paths-seed11
 /root/.cache/looplora/swanlab-venv/bin/python -m experiments.swanlab_tracking /data0/ziyi/looplora/fisher-paths-seed11/inkling --mode online --poll-seconds 30
 /root/.cache/looplora/swanlab-venv/bin/python -m experiments.swanlab_tracking /data0/ziyi/looplora/fisher-paths-seed11/ouro --mode online --poll-seconds 30
 ~~~
+
+## 统计口径和复核入口
+
+[计分与训练预算](results.py) · [逐任务漂移、配对重采样及方向](summary.py) · [图表](figures.py) · [在线训练记录](swanlab-runs.json) · [归档与回读](tracking.py)
+
+- 每个模型与任务流内有四个读出和梯度路径的组合。先取完整梯度减局部梯度，再取多读出差值减末轮差值，得到读出集合与梯度路径的交互差。另对比 Ours 减 Prediction-only，以及 Ours 减无 Fisher。
+- 最终分差按 $\Delta A=\Delta I+\frac{K-1}{K}\Delta\mathrm{BWT}$ 分解。旧任务的逐项结果同时记录习得时分数、最终分数、遗忘和漂移。对每项旧任务都另外计算去掉该任务后的平均漂移差，保留全部结果。
+- 在主要的逐题配对重采样之外，另以同一任务内完全相同的提示 token 序列为簇重采样。每个簇内保留全部问题及重复次数。两个区间都在固定的任务顺序和训练轨迹下计算。
+- 用同一个首阶段参数锚点交叉测量之后的累计位移。每个配置的更新分别投影到五种标定生成的首任务摘要上。沿用[方向诊断的定义](../refinement-drift-seed11/README.md#位移大小与方向的补充检查)。另核验各配置的首阶段生成文本、终止原因和得分与同基准主方法之间的差异。
+
+在训练和漂移文件齐全后运行以下命令。汇总需要训练用的 Python 环境，制图使用装有 NumPy 和 Matplotlib 的环境。SwanLab 回读对照每个训练、标定和评测指标的步号与数值。漂移仅上传聚合量。
+
+~~~bash
+study=experiments.fisher-paths-seed11
+"$ink/bin/python" -m "$study.summary"
+PYTHONPATH="$PWD" /root/miniconda3/bin/python -m "$study.figures"
+swan=/root/.cache/looplora/swanlab-venv/bin/python
+"$swan" -m "$study.tracking" receipts
+"$swan" -m "$study.tracking" send-drift
+"$swan" -m "$study.tracking" verify
+~~~
