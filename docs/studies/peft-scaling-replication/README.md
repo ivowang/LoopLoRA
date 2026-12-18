@@ -1,6 +1,6 @@
 # LoopLoRA 动机实验的跨模型与跨基准复现
 
-**原生实验已复核 16/30 档。** Ouro × TRACE 完成三档，Inkling × CRG 完成八档，Inkling × TRACE 完成五档。先前使用自定义算子训练的十档只作实现对照。[已批准的设计](https://github.com/ivowang/LoopLoRA/tree/f0899a3/docs/studies/peft-scaling-replication)与三份样本清单保留。[代码、工作记录和数值差异](../../../experiments/peft_replication/README.md)
+**原生实验已复核 17/30 档。** Ouro × TRACE 完成四档，Inkling × CRG 完成八档，Inkling × TRACE 完成五档。先前使用自定义算子训练的十档只作实现对照。[已批准的设计](https://github.com/ivowang/LoopLoRA/tree/f0899a3/docs/studies/peft-scaling-replication)与三份样本清单保留。[代码、工作记录和数值差异](../../../experiments/peft_replication/README.md)
 
 ## 已复核的结果
 
@@ -20,6 +20,8 @@
 **2k。** 两组各 128 步、123,885 个监督 token。混合 OP 为 47.23，串行为 41.63，串行低 5.61 个百分点。串行在 ScienceQA 上多答对 1 题，另外七项分数较低。Py150、NumGLUE-cm 和 MeetingBank 分别贡献 −1.80、−1.52 和 −1.02 个百分点。两组共 3,366 条回答均与重放逐题 token 一致。[八项任务曲线](../../../experiments/peft_replication/report/ouro-trace/curves.png) · [OP 与敏感性检查](../../../experiments/peft_replication/report/ouro-trace/averages.csv)
 
 **4k。** 两组各 255 步、252,270 个监督 token。混合 OP 为 49.31，串行为 48.16，串行低 1.15 个百分点。串行在 C-STANCE 和 FOMC 上分别多答对 3 和 5 题，NumGLUE-ds 同为 62/162，另外五项分数较低。MeetingBank 对 OP 分差贡献 −0.74 个百分点。同档的 Inkling 串行也在 C-STANCE 和 FOMC 上更高，最大负贡献来自 Py150，两种模型在这一项上的串行分数分别低 1.61 和 12.58 分。[同档逐项对照](../../../experiments/peft_replication/report/comparison-trace/tasks.csv)
+
+**8k。** 这是超过一遍训练集的第一档。两组各 513 步、501,224 个监督 token。混合 OP 为 54.31，串行为 53.37，串行低 0.94 个百分点。串行在 FOMC 多答对 12 题，在 ScienceQA 少答对 12 题，这两项对 OP 的贡献相抵。NumGLUE-cm 共 41 题，混合答对 21 题，串行答对 17 题，对 OP 分差贡献 −1.22 个百分点。单独去掉这一项，剩余七项平均分差为 +0.32。逐一去掉其他任一项，分差均为负。正式结果保留全部八项。[逐项剔除与贡献](../../../experiments/peft_replication/report/ouro-trace/comparison.csv)
 
 正式评测直接调用官方 `model.generate`，选用 Transformers 内置的 `dynamic_full`，按原方案对同一批题做四轮贪心生成。默认缓存与当前 Transformers 的掩码长度处理在左补齐批次上存在兼容问题。主评和独立重放逐题比对 token，并逐批核验 96 个循环层槽的长度。[掩码与缓存对照](../../../experiments/peft_replication/README.md#原生生成与缓存核验)同时给出关闭缓存的参考值。[CUDA 压力测试](../../../experiments/peft_replication/preflight/ouro-trace-native/cache-cuda.json)覆盖 Py150、MeetingBank 和 C-STANCE 的三个不等长批次，均生成至预定上限。
 
