@@ -84,3 +84,36 @@ def test_reuse_cannot_omit_reference_rows():
     ev.validate_proof(reference, "ouro", session, 7794)
     with pytest.raises(ValueError):
         ev.validate_proof(reference, "ouro", session, 7793)
+
+
+def test_recheck_binds_every_record_to_disk_and_journal(tmp_path):
+    ev = import_module(PACKAGE + ".evaluation")
+    base = tmp_path / "predictions/stage-1-depth-4"
+    base.mkdir(parents=True)
+    cfg = SimpleNamespace(train_depth=4, run_dir=str(tmp_path))
+    record = {"files":{}, "journals":{}, "checkpoints":{}, "rescored_predictions":{}}
+    for key in ev.FILES:
+        run.write_json(tmp_path / key, {"key":key})
+        record["files"][key] = run.dataset_hash(tmp_path / key)
+    stage = tmp_path / "stage-1.pt"
+    stage.write_bytes(b"checkpoint")
+    record["checkpoints"]["1"] = {"file":stage.name, "sha256":run.dataset_hash(stage), "bytes":10}
+    sample = base / "A.json"
+    run.write_json(sample, ["tested"])
+    record["rescored_predictions"][str(sample.relative_to(tmp_path))] = run.dataset_hash(sample)
+    journal = tmp_path / "evaluation-1-depth-4.json"
+    run.write_json(journal, ["complete"])
+    record["journals"][journal.name] = run.dataset_hash(journal)
+    matrix = {"1":{"A":{"predictions_sha256":run.dataset_hash(sample)}}}
+    ev.check_files(cfg, ["A"], record, matrix)
+    for key in record:
+        with pytest.raises(ValueError):
+            ev.check_files(cfg, ["A"], record | {key:{}}, matrix)
+    with pytest.raises(ValueError):
+        ev.check_files(cfg, ["A"], record, {"1":{"A":{"predictions_sha256":"wrong"}}})
+    for path in (sample, stage, journal, tmp_path / "train.log"):
+        old = path.read_bytes()
+        path.write_bytes(old + b"!")
+        with pytest.raises(ValueError):
+            ev.check_files(cfg, ["A"], record, matrix)
+        path.write_bytes(old)

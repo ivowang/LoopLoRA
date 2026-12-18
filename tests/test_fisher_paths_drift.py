@@ -66,3 +66,16 @@ def test_replay_includes_all_reference_positions():
     assert drift.replay_lengths(replay, rows, [0,1,2,3], [0,2,3])
     for key in replay:
         assert not drift.replay_lengths(replay | {key: 4}, rows, [0,1,2,3], [0,2,3])
+
+
+def test_runtime_bound_to_generation_worker_not_reporting_machine():
+    evaluator = {"hf_snapshot_weights_sha256":"weights", "hf_snapshot_implementation_sha256":"hf",
+                 "torch_version":"matched", "source_sha256":"code"}
+    runtime = {"native_identity":runner.protocol.digest(evaluator)}
+    meta = {"torch":"matched"}
+    drift.check_identity(meta, runtime, evaluator)
+    for key in evaluator:
+        with pytest.raises(ValueError):
+            drift.check_identity(meta, runtime, evaluator | {key:"other"})
+    with pytest.raises(ValueError):
+        drift.check_identity({"torch":"other"}, runtime, evaluator)

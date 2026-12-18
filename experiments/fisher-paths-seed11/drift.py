@@ -6,6 +6,8 @@ from pathlib import Path
 
 import torch
 
+from looplora import deferred
+from looplora.backends import model_snapshot
 from looplora.reproduce import require_digest, write_if_unset
 from looplora.run import dataset_hash, write_json
 from . import runner, evaluation
@@ -61,14 +63,13 @@ def original(model, bench):
 
 def control(model, bench, arm):
     study = original(model, bench)
-    data = read(evaluation.report(model, bench, arm))
+    data = evaluation.recheck(model, bench, arm)
     study.control = data["run"]
+    study.evaluator = data["evaluator"]
     study.meta = inputs_for(study.meta, arm, data)
     study.path = MEASURES / f"{model}-{bench}"
     cfg = protocol.config(study.control)
     require_digest(Path(cfg.manifest), study.meta["manifest_sha256"])
-    for i in range(1, len(study.meta["order"])+1):
-        require_digest(*protocol.checkpoint(study.control, i))
     return study
 
 
@@ -106,17 +107,35 @@ def preflight(state, study, arm):
             "task": task, "positions": plan.size, "exact_native": True, "exact_repeat": True}
 
 
+def native_identity(study, arm):
+    """Resolve the snapshot actually used by worker.runtime in the model's own interpreter."""
+    cfg = protocol.config(study.record(arm))
+    model = study.model
+    trace_cfg = protocol.config(protocol.archive(model, "trace", "lora")[1])
+    actual = BASE.MODEL_SNAPSHOT if model == "inkling" else model_snapshot(model, trace_cfg.cache_dir)
+    identity = deferred._evaluator_identity(cfg)
+    if actual.resolve() != model_snapshot(model, cfg.cache_dir).resolve() or identity != study.evaluator:
+        raise ValueError("The drift worker and generation used different weights, model code or dependencies.")
+    return protocol.digest(identity)
+
+
+def check_identity(meta, runtime, evaluator):
+    if runtime["native_identity"] != protocol.digest(evaluator) or meta["torch"] != evaluator["torch_version"]:
+        raise ValueError("Drift runtime differs from the generation worker.")
+
+
 def measure(model, bench, arm):
     gpu = runner.leased_gpu(job(model, bench, arm))
     study = control(model, bench, arm)
     directory = study.path / arm
     write_if_unset(directory / "inputs.json", study.meta)
+    identity = native_identity(study, arm)
     with worker.runtime(model) as (backend, evidence):
         state = worker.Checkpoints(backend)
         write_if_unset(directory / "preflight.json", preflight(state, study, arm))
         worker.trajectory(state, study, arm, directory)
         replay = endpoint.replay(study, state)
-    write_json(directory / "runtime.json", evidence | {"gpu": gpu})
+    write_json(directory / "runtime.json", evidence | {"gpu": gpu, "native_identity": identity})
     write_json(directory / "endpoint-replay.json", replay)
     verified(study, arm)
 
@@ -133,6 +152,7 @@ def verified(study, arm):
         raise ValueError("Inconsistent evaluation panel.")
     rows, endpoints, summary, logs = analysis.read_trajectory(directory, study.meta, arm, record=study.record(arm))
     meta, runtime = logs["metadata"], logs["runtime"]
+    check_identity(meta, runtime, study.evaluator)
     if model == "inkling":
         ink = import_module("experiments.inkling-fisher-ablation-seed11.drift")
         ink.check_runtime(meta, runtime)

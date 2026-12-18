@@ -2,6 +2,7 @@
 
 from argparse import ArgumentParser
 from pathlib import Path
+from types import SimpleNamespace
 
 from looplora import deferred
 from looplora.deferred import _read_json as read
@@ -12,6 +13,7 @@ from .runner import ROOT, BASE, REUSE
 
 MODULE = f"{__package__}.evaluation"
 REPORT = runner.HERE / "report"
+FILES = ("config.json", "estimator.json", "training.json", "verified.json", "results.json", "train.log")
 RANGES = {"trace": ((1, 4), (5, 8)), "crg": ((1, 4), (5, 7), (8, 10))}
 PROOFS = {("ouro", "trace"): "ouro-reuse", ("inkling", "trace"): "inkling-trace-reuse",
           ("inkling", "crg"): "inkling-reuse"}
@@ -132,6 +134,65 @@ def score(model, bench, arm):
     path = report(model, bench, arm)
     path.parent.mkdir(parents=True, exist_ok=True)
     write_if_unset(path, data | {"generation": generated, "rescore_sha256": dataset_hash(Path(audit.__file__))})
+
+
+def check_files(cfg, order, artifacts, matrix):
+    """Revalidate the complete on-disk file set even if the scheduler skipped a completed job."""
+    folder, depth = Path(cfg.run_dir), cfg.train_depth
+    stages = range(1, len(order)+1)
+    predictions = {f"predictions/stage-{i}-depth-{depth}/{t}.json": matrix[str(i)][t]["predictions_sha256"]
+                   for i in stages for t in order}
+    if (set(artifacts["files"]) != set(FILES) or artifacts["rescored_predictions"] != predictions
+            or set(artifacts["checkpoints"]) != {str(i) for i in stages}
+            or set(artifacts["journals"]) != {f"evaluation-{i}-depth-{depth}.json" for i in stages}):
+        raise ValueError("Missing evidence or changed prediction hashes.")
+    for name, sha in (predictions | artifacts["files"] | artifacts["journals"]).items():
+        require_digest(folder / name, sha)
+    for i in stages:
+        rec = artifacts["checkpoints"][str(i)]
+        path = require_digest(folder / f"stage-{i}.pt", rec["sha256"])
+        if rec["file"] != path.name or path.stat().st_size != rec["bytes"]:
+            raise ValueError(f"Incorrect checkpoint metadata for {path}.")
+
+
+def recheck(model, bench, arm):
+    """Check an existing score record without running vLLM or relying on the reporting host's CUDA build."""
+    data = read(report(model, bench, arm))
+    cfg = runner.binding(ROOT, model, bench, arm, False)
+    folder = Path(cfg.run_dir)
+    record = data["run"]
+    artifacts = record["artifacts"]
+    original = reference(model, bench, cfg)
+    check_files(cfg, original["order"], artifacts, record["matrix"])
+    proof = read(folder / "verified.json")
+    train = read(folder / "training.json")
+    scores = read(folder / "results.json")
+    depth = str(cfg.train_depth)
+    require_digest(Path(cfg.frozen_reference), proof["frozen_sha256"])
+    require_digest(runner.DEV / "receipt.json", proof["development_sha256"])
+    require_digest(ROOT / "preparation.json", proof["preparation_sha256"])
+    outputs = {x["file"]: x["sha256"] for x in artifacts["checkpoints"].values()}
+    outputs["training.json"] = artifacts["files"]["training.json"]
+    if (data["rescore_sha256"] != dataset_hash(Path(audit.__file__))
+            or data["training_proof"] != proof or proof["status"] != "complete" or proof["outputs"] != outputs
+            or proof["config_sha256"] != artifacts["files"]["config.json"]
+            or proof["spec_sha256"] != artifacts["files"]["estimator.json"]
+            or record["config"] != read(folder / "config.json") or record["estimator"] != read(folder / "estimator.json")
+            or data["evaluator"] != scores["meta"]["evaluator"] or data["evaluation"] != scores["meta"]["evaluation"]
+            or data["frozen_scores"] != scores["scores"]["0"][depth] or scores["steps"] != train["steps"]
+            or record["metrics"] != scores["summary"][depth] or data["order"] != original["order"]
+            or record["matrix"] != {k: row[depth] for k, row in scores["scores"].items() if k != "0"}):
+        raise ValueError("Scored evidence no longer matches training or generation.")
+    recorded = SimpleNamespace(protocol=data["evaluation"], config=cfg, evaluator=data["evaluator"])
+    proof_sha = reuse_proof(model, bench, recorded)
+    for ((first, last), job), saved in zip(blocks(model, bench, arm).items(), data["generation"], strict=True):
+        hashes = {str(i): artifacts["journals"][f"evaluation-{i}-depth-{depth}.json"] for i in range(first, last+1)}
+        expected = {"first": first, "last": last, "depth": cfg.train_depth, "journals": hashes, "reuse": proof_sha,
+                    "verification": artifacts["files"]["verified.json"], "code": dataset_hash(Path(__file__))}
+        if (saved["gpu"] not in BASE.PHYSICAL_GPUS or saved != expected | {"gpu": saved["gpu"]}
+                or read(job.outputs[0]) != saved):
+            raise ValueError(f"Generation record no longer matches {job.name}.")
+    return data
 
 
 if __name__ == "__main__":
