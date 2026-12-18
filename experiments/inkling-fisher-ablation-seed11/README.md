@@ -2,6 +2,20 @@
 
 [论文表 2](../../paper.md#表-2-两个底座上秩-8-的-fisher-标定读出) · [四组完整矩阵](../../docs/README.md#inkling-秩-8-消融) · [方法](../../docs/studies/shared-fisher-lora/method.md) · [原始训练协议](../trace-native-ce-seed11/README.md#inkling-trace-与-crg) · [全词表漂移协议](../refinement-drift-seed11/README.md)
 
+[消融结果总表](report/overview.md) · [TRACE 漂移](report/drift-trace.md) · [CRG 漂移](report/drift-crg.md) · [逐任务细化漂移差](report/tasks.svg) · [首任务漂移曲线](report/first-task.svg) · [SwanLab 记录](#swanlab)
+
+## 数据覆盖与核验
+
+主方法使用原有的两条秩 8 轨迹。新增六条轨迹的 54 个阶段共 15,660 次主监督更新、8,726,910 个目标 token。逐项生成记录均以固定测试样本 ID 和检查点摘要为依据重新计分。下表排除主方法、冻结参照和生成复测。逐题配对按训练轨迹和阶段重复计数，答案位置不含额外 EOS。
+
+| 任务流 | 新训练阶段 | 测试单元 | 生成记录 | 旧任务与阶段配对 | 逐题配对 | 答案位置 | 额外 EOS |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| TRACE | 24 | 192 | 187,056 | 84 | 104,769 | 1,471,302 | 86,253 |
+| CRG | 30 | 300 | 120,000 | 135 | 54,000 | 854,634 | 54,000 |
+| 合计 | 54 | 492 | 307,056 | 219 | 158,769 | 2,325,936 | 140,253 |
+
+六条新增轨迹中，逐位置 $J=M+R$ 的最大绝对误差小于 $8.89\times10^{-15}$ nat。每组抽检的原生读出均一致，CPU 双精度独立重算的最大绝对误差小于 $6.67\times10^{-15}$ nat。 [覆盖统计](report/summary.json) · [TRACE 测量回执](logs/drift-trace.json) · [CRG 测量回执](logs/drift-crg.json)
+
 ## 问题与对照
 
 Inkling 的原生深度为 3，主方法以第 2、3 轮的预测分布标定 Fisher。Ouro 的双读出对照取第 2 轮与末轮，直接迁移到 Inkling 就得到主方法。这里列全候选集合 $\{2,3\}$ 的四个子集，每套任务流复用已核验的秩 8 主轨迹，并从冻结底座独立训练其余三组。Fisher(2) 是 Inkling 上增加的互补对照。
@@ -87,6 +101,15 @@ export LOOPLORA_INKLING_ABLATION_BUNDLE="$out/reproduction"
 
 每条对照新增 28 个 TRACE 或 45 个 CRG 旧任务与后续阶段的配对。配对差以 Fisher(2,3) 为参照，在任务内按相同题目同步重采样 2,000 次，计算 95% 百分位区间，另按完全相同的提示 token 聚类重采样。该区间以固定任务、训练种子和检查点为条件。首任务方向检查在 24 个投影上，分别用三种启用 Fisher 的首阶段摘要度量所有配置在后续阶段的累计位移。 [定义与旋转参照](../refinement-drift-seed11/README.md#位移大小与方向的补充检查)
 
+## 首阶段生成复测
+
+各基准的三组对照在首阶段具有相同的预测文件摘要。TRACE 上与主方法的原始输出比较，MeetingBank、Py150 和 20Minuten 分别有 443、178、114 条文本不同。额外启动一个 vLLM 进程，直接加载原始主方法的首阶段检查点，校验 24 个投影并重测 7,794 条输入。复测输出与三组对照的预测文件逐一匹配。将复测结果代入主方法矩阵，最终 OP、即时分数、净习得、BWT、FWT 均不变。CRG 的首阶段 4,000 条记录在正式评测中已逐条一致。 [TRACE 复测与计分核验](report/retest/trace-first-stage.json)
+
+~~~bash
+"$inkling_python" -m "$study.first_stage" run --gpus 0 1 2 3
+"$inkling_python" -m "$study.first_stage" audit
+~~~
+
 ## 末阶段生成复测
 
 TRACE 的 Fisher(2) 首阶段与主方法具有相同的低秩因子及 CPU 重建投影，两次独立评测在 3 项任务上的分数有差异。为量化末阶段的解码变化，在首份新增完整矩阵计分前固定下列复测协议。正式分数一律采用各组首次完整评测的结果。
@@ -94,6 +117,8 @@ TRACE 的 Fisher(2) 首阶段与主方法具有相同的低秩因子及 CPU 重�
 1. 六份正式评测归档齐全后，每套任务流另开两个独立 vLLM 进程。复测 A 依次加载主方法、无 Fisher、Fisher(3)、Fisher(2) 的末阶段检查点，复测 B 以相反的配置顺序加载。两个进程内的**评测任务顺序和样本顺序不变**。不调整模型精度、生成预算、分组或解码方式。
 2. 每次切换都从原底座和该配置所有分支恢复权重。将分支的低秩因子拼接后，独立计算共享增量，逐个对比推理引擎内的 24 个 Q/V 投影。每组生成前后的权重摘要、同组两个进程的摘要须一致。每份得分文件绑定对应配置和检查点，并记录预测文件的哈希。
 3. 每个配置每次生成 TRACE 7,794 条或 CRG 4,000 条。合计 94,352 条额外生成，均独立重算分数。报告主评与两次复测、两次复测之间的文本、终止原因和逐题分数变化。复测只描述固定权重下的解码变化。进程、设备和加载顺序可能同时变化，两次复测沿用同一训练种子。
+
+两个基准上，每次复测的全部预测文件与对应主评文件的 SHA-256 一致。TRACE 两次复测使用 GPU 1 和 3，CRG 两次使用 GPU 2。 [逐配置表](report/overview.md#末阶段固定权重复测) · [TRACE 完整记录](report/retest/trace.json) · [CRG 完整记录](report/retest/crg.json)
 
 ~~~bash
 "$inkling_python" -m "$study.retest" run --gpus 0 1 2 3
@@ -109,7 +134,13 @@ TRACE 的 Fisher(2) 首阶段与主方法具有相同的低秩因子及 CPU 重�
 "$inkling_python" -m "$study.report" --check
 ~~~
 
+图表只读取 `report/summary.json` 和 `report/cells.csv`。在有 NumPy 和 Matplotlib 的 Python 环境中运行 `python -m experiments.inkling-fisher-ablation-seed11.figures`。在单独的复现目录中用 `--directory "$LOOPLORA_INKLING_ABLATION_BUNDLE/report"` 指定结果目录。
+
 ## SwanLab
+
+2026 年 12 月 18 日，六条训练与评测记录、两条测量记录均为 `FINISHED`。训练与评测回读 18,354 个标量点，另核对 42 个进度计数器的最终值。漂移、方向与重复生成的记录回读 756 个标量点。全部步数与取值通过核验。
+
+[上传与回读记录](logs/swanlab-verified.json) · [训练日志 TRACE](logs/trace/) · [训练日志 CRG](logs/crg/) · [TRACE 漂移与复测](https://swanlab.cn/@ziyiwang/loora/runs/looplora_2501e9e0c150b3ba67d8) · [CRG 漂移与复测](https://swanlab.cn/@ziyiwang/loora/runs/looplora_9efaa5661b9fe7b1da18)
 
 训练与生成由实时追踪进程记录。完成漂移、方向和末阶段复测核验后，执行 `"$swanlab_python" -m "$study.tracking" send-drift` 上传汇总统计。用 `"$swanlab_python" -m "$study.tracking" verify` 回读训练、评测和漂移的标量值及其步数。这里的 `swanlab_python` 是上述 SwanLab 环境的 Python 路径。训练曲线以日志行号为横轴，`train/optimizer_update` 给出累计更新步，评测曲线按训练阶段对齐。末阶段额外记录正式分数、复测分数和文本差异计数。进度计数器核对最后一次取值。
 

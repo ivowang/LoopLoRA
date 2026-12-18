@@ -35,11 +35,15 @@
 
 [六条训练与评测轨迹](../../experiments/inkling-fisher-ablation-seed11/README.md#swanlab) 分别记录 TRACE 和 CRG 上的无 Fisher、Fisher(3)、Fisher(2)。两条 Fisher(2,3) 轨迹沿用[主实验](#主实验)中的秩 8 记录。 [配置及训练入口](../../experiments/inkling-fisher-ablation-seed11/README.md)
 
+2026 年 12 月 18 日，六条记录均为 `FINISHED`。TRACE 三条记录的 7,580 个标量点和 CRG 三条记录的 10,774 个标量点通过逐点核验，另核对了 42 个进度计数器的最终值及步数。 [回读记录](../../experiments/inkling-fisher-ablation-seed11/logs/swanlab-verified.json)
+
 ## 预测与细化漂移
 
 [四项漂移实验的 SwanLab 入口](../../experiments/refinement-drift-seed11/README.md#swanlab)依次列出 Ouro TRACE、Ouro CRG、Inkling TRACE 和 Inkling CRG。
 
 2026 年 12 月 17 日，四条测量运行均为 `FINISHED`。[在线逐点核验](../../experiments/refinement-drift-seed11/swanlab-runs.json)覆盖 364 条指标序列、2,912 个标量点。各组依次有 882、1,134、392 和 504 个点。所有步数及指标值与[本地汇总](../../experiments/refinement-drift-seed11/report/overview.md)一致。
+
+2026 年 12 月 18 日，[Inkling 消融的两条测量记录](../../experiments/inkling-fisher-ablation-seed11/README.md#swanlab)均为 `FINISHED`。TRACE 记录 336 个标量点，CRG 记录 420 个，合计 140 条序列。记录包含同组秩 8 主方法、三组消融、首任务位移方向和生成复测。各序列的取值和步数均已[回读核验](../../experiments/inkling-fisher-ablation-seed11/logs/swanlab-verified.json)。
 
 每个链接对应同一底座和任务流的全部方法。横轴为训练阶段 $k$，首个可比较阶段为 2。对每项旧任务，将学完该任务时的读出与阶段 $k$ 的读出逐题比较，再对 $k-1$ 项旧任务等权平均。每种方法在该阶段全部旧任务测完后写入。
 

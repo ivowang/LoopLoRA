@@ -11,6 +11,8 @@
 
 表格使用 $10^{-3}$ nat。[逐单元数据](report/cells.csv)、[配对差和区间](report/intervals.csv)、[未舍入汇总](report/summary.json) 及 SwanLab 曲线使用 nat。
 
+本目录保留原有 32 条主实验和 6 条 Ouro 消融的 38 条轨迹。新增的 [Inkling Fisher 消融](../inkling-fisher-ablation-seed11/report/overview.md)独立归档，复用上述两条 Inkling 秩 8 主轨迹。两批结果的统一索引见 [44 张矩阵](../../docs/README.md#各阶段的漂移)。
+
 ## 结果与计量范围
 
 全量测量覆盖 1,005,537 个逐题配对、14,927,520 个参考答案位置和 887,752 个单列的 EOS 位置。同一道题在多个方法和训练阶段被重复测量。联合 KL 分解的逐位置最大绝对误差为 $1.29\times10^{-14}$ nat。Ouro 上按深度分组的分解最大绝对误差为 $7.11\times10^{-15}$ nat。

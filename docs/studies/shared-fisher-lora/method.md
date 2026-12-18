@@ -92,7 +92,7 @@ $$
 
 上式先取标定前缀 $x$，再取 $y\sim m_i(\cdot\mid x)$。对共享权重位移 $E$，实现使用 $\|EC\|_F^2=\mathrm{tr}(E^\top E CC^\top)$。它共享输入方向度量，忽略不同输出坐标和不同投影之间的协方差，再用 $CC^\top$ 压缩 $F_{\rm in}$。完整联合 KL 具有上述局部二阶展开，有限探针和截秩后的训练目标只提供近似。对新任务仍只优化末轮交叉熵与这一个历史正则，无额外的中间监督或显式后验损失。
 
-[论文 §3](../../../paper.md#3-方法) · [全词表漂移实验的计算与统计口径](../../../experiments/refinement-drift-seed11/README.md) · [38 条训练轨迹的测量结果](../../../experiments/refinement-drift-seed11/report/overview.md) · [六个顺序基线的逐项比较](../../../experiments/refinement-drift-seed11/report/baselines.md)
+[论文 §3](../../../paper.md#3-方法) · [全词表漂移实验的计算与统计口径](../../../experiments/refinement-drift-seed11/README.md) · [44 条训练轨迹的测量结果](../../README.md#各阶段的漂移) · [Inkling 同结构对照](../../../experiments/inkling-fisher-ablation-seed11/report/overview.md#旧任务的漂移) · [六个顺序基线的逐项比较](../../../experiments/refinement-drift-seed11/report/baselines.md)
 
 ## 标定多个读出
 

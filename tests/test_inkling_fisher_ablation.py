@@ -483,3 +483,118 @@ def test_whitespace_control_reports_both_metrics_and_keeps_first_score():
     table = m.whitespace_table(data)
     assert table.count(" | 52.00 | 72.00 | -10.00 | +1.00 |") == 4
     assert data["without-fisher"]["strict"]["average"] == .52
+
+
+def test_inkling_plots_bind_each_task_pair_to_the_matching_summary():
+    m = import_module(STUDY + ".figures")
+    rows = [dict(model="inkling", bench="trace", subset="all", task="X", i="1", k="2", arm=a, R=r)
+            for a, r in zip(m.ARMS, (.005, .001, .18, .002), strict=True)]
+    group = {"order": ["X", "Y"], "model": "inkling", "bench": "trace",
+             "arms": {r["arm"]: {"profile": {"all": {"terminal": {"R": r["R"]}}}} for r in rows}}
+    deltas = m.check_pairs(group, rows)
+    assert deltas.shape == (1, 3)
+    assert deltas[0].tolist() == pytest.approx([-3., 1., -178.])
+    for broken in (rows[1:], rows + rows[:1], rows[:-1] + [rows[-1] | {"R": .04}],
+                   rows[:-1] + [rows[-1] | {"task": "Y"}]):
+        with pytest.raises(ValueError):
+            m.check_pairs(group, broken)
+
+
+def test_first_stage_replay_preserves_official_metrics_and_matches_all_controls():
+    m = import_module(STUDY + ".first_stage")
+    data = {a: m.results.read("trace", a)["run"] for a in m.results.LABELS}
+    rows = {a: r["matrix"]["1"] for a, r in data.items()}
+    report = m.comparisons(data, rows["fisher2"])
+    assert set(report["different"][m.results.MAIN]) == {"MeetingBank", "20Minuten", "Py150"}
+    assert all(not report["different"][a] for a in m.runner.ARMS)
+    assert report["metrics_changed"] == []
+    altered = dict(rows["fisher2"])
+    altered["C-STANCE"] = dict(altered["C-STANCE"], score=0., predictions_sha256="d" * 64)
+    assert "immediate" in m.comparisons(data, altered)["metrics_changed"]
+    with pytest.raises(ValueError):
+        m.comparisons(data, {"C-STANCE": altered["C-STANCE"]})
+
+
+def test_trace_first_replay_logs_counts_only():
+    track = import_module(STUDY + ".tracking")
+    data = {"comparison": {"metrics_changed": []}, "changes": {
+        "X": dict(count=7, text=4, finish=2), "Y": dict(count=3, text=0, finish=0)}}
+    expected = {"first_stage/count": 10, "first_stage/text": 4, "first_stage/finish": 2, "first_stage/metrics_changed": 0}
+    assert track.first_metrics(data) == expected
+
+
+def test_published_inkling_scores_and_drift_are_reproducible_from_committed_rows():
+    import csv
+    import json
+    from statistics import mean
+    m = import_module(STUDY + ".report")
+    source = m.runner.HERE / "report"
+    main = json.loads((source.parents[1] / "refinement-drift-seed11/report/summary.json").read_bytes())
+    archived = json.loads((source / "summary.json").read_bytes())
+    assert archived["bootstrap_draws"] == 2000
+    assert archived["new_runs"] == dict(trajectories=6, stages=54, cells=492, predictions=307056, pairs=219,
+                                        responses=158769, positions=2325936, eos=140253)
+    with (source / "cells.csv").open() as f:
+        cells = list(csv.DictReader(f))
+    assert len(cells) == 4 * 4 * (28 + 45)
+    for bench, g in archived["groups"].items():
+        n = len(g["order"])
+        assert g["arms"][m.MAIN] == main["groups"][f"inkling-{bench}"]["arms"][m.MAIN]
+        for arm in m.ARMS:
+            data = m.results.read(bench, arm)
+            scores = data["run"]["metrics"]
+            measured = g["arms"][arm]
+            for field, metric in (("A", "average"), ("I", "immediate"), ("BWT", "bwt"), ("G", "acquisition")):
+                assert measured["scores"][field] == pytest.approx(100 * scores[metric])
+            q = [r for r in cells if r["bench"] == bench and r["arm"] == arm and r["subset"] == "all"]
+            assert {(int(r["i"]), int(r["k"])) for r in q} == {(i, k) for k in range(2, n + 1) for i in range(1, k)}
+            for r in q:
+                assert r["task"] == g["order"][int(r["i"]) - 1]
+                assert float(r["J"]) == pytest.approx(float(r["R"]) + float(r["M"]), abs=1e-12)
+                assert float(r["J"]) == pytest.approx((float(r["L2"]) + float(r["L3"])) / 2, abs=1e-12)
+            for metric in ("J", "M", "R", "L3"):
+                terminal = mean(float(r[metric]) for r in q if int(r["k"]) == n)
+                assert terminal == pytest.approx(m.terminal(g, arm)[metric], abs=1e-12)
+                if arm != m.MAIN:
+                    estimate = g["paired"]["all"][arm][metric]
+                    assert estimate["delta"] == pytest.approx(m.terminal(g, m.MAIN)[metric] - terminal, abs=1e-12)
+            if arm != m.MAIN:
+                assert sum(x["text"] for x in data["first_differences"].values()) == (735 if bench == "trace" else 0)
+        for a, delta in g["differences"].items():
+            assert delta["A"] == pytest.approx(delta["I"] + delta["BWT"] * (n-1)/n)
+    m.render(True, True)
+
+
+def test_inkling_repeats_and_tracking_are_bound_to_original_results():
+    import json
+    m = import_module(STUDY + ".tracking")
+    report = import_module(STUDY + ".report")
+    root = m.HERE
+    track = m.load(root / "logs/swanlab-verified.json")
+    assert set(track) == set(m.load(root / "swanlab-runs.json")) | {"drift/trace", "drift/crg"}
+    assert sum(x["points"] for x in track.values()) == 19110
+    assert sum(x.get("final_progress", 0) for x in track.values()) == 42
+    for key, state in track.items():
+        assert state["state"] == "FINISHED" and state["project"] == "loora" and state["mode"] == "online"
+        assert state["url"] in (root / "README.md").read_text()
+        if key.startswith("drift/"):
+            points = m.drift_points(key.split("/")[1])
+            assert sum(len(p.values) for p in points) == state["points"]
+        else:
+            points = [json.loads(x) for x in (root / f"logs/{key}.jsonl").read_text().splitlines()]
+            assert points[-1]["values"]["progress/finalized"] == 1
+            assert sum(len(p["values"]) for p in points[:-1]) == state["points"]
+    replies = 0
+    for bench in report.TITLES:
+        repeated = m.load(root / f"report/retest/{bench}.json")
+        for arm, item in repeated["arms"].items():
+            for label in ("a", "b"):
+                for task, row in item["scores"][label].items():
+                    assert row["predictions_sha256"] == item["scores"]["official"][task]["predictions_sha256"]
+                    replies += row["count"]
+    assert replies == 94352
+    first = m.load(root / "report/retest/trace-first-stage.json")
+    assert first["comparison"] == {"metrics_changed": [], "different": {
+        "ours-rank8": ["MeetingBank", "Py150", "20Minuten"], "fisher2": [], "final-fisher": [], "without-fisher": []}}
+    assert m.first_metrics(first) == {"first_stage/count": 7794, "first_stage/text": 735,
+                                      "first_stage/finish": 50, "first_stage/metrics_changed": 0}

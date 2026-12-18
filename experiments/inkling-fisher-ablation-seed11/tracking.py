@@ -89,6 +89,11 @@ def terminal_metrics(retest, summary):
     return values
 
 
+def first_metrics(data):
+    stats = {f"first_stage/{f}": sum(r[f] for r in data["changes"].values()) for f in ("count", "text", "finish")}
+    return stats | {"first_stage/metrics_changed": len(data["comparison"]["metrics_changed"])}
+
+
 def drift_points(bench):
     summary = load(BUNDLE / "report/summary.json")["groups"][bench]
     logs = load(BUNDLE / "logs" / f"drift-{bench}.json")
@@ -102,6 +107,9 @@ def drift_points(bench):
         raise ValueError("Incomplete first-task cross-evaluation.")
     points = DRIFT.points(summary, directions)
     points[-1].values.update(terminal_metrics(load(BUNDLE / "report/retest" / f"{bench}.json"), summary))
+    if bench == "trace":
+        check = load(BUNDLE / "report/retest/trace-first-stage.json")
+        points.insert(0, online.Point("first_stage", 1, first_metrics(check)))
     return points
 
 

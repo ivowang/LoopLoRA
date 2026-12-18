@@ -30,7 +30,7 @@
 | Ours，秩 8 | [56.73](../experiments/trace-native-ce-seed11/report/ouro-trace/ours-rank8.md) | [48.300](../experiments/trace-crg-shared-fisher-seed11/report/crg-matrices.md#ours-rank-8) | [65.58](../experiments/trace-native-ce-seed11/report/inkling-trace/ours-rank8.md) | [47.850](../experiments/trace-native-ce-seed11/report/inkling-crg/ours-rank8.md) |
 | Ours，秩 32 | [57.91](../experiments/trace-native-ce-seed11/report/ouro-trace/ours-rank32.md) | [50.000](../experiments/trace-crg-shared-fisher-seed11/report/crg-matrices.md#ours-rank-32) | [66.50](../experiments/trace-native-ce-seed11/report/inkling-trace/ours-rank32.md) | [48.575](../experiments/trace-native-ce-seed11/report/inkling-crg/ours-rank32.md) |
 
-每张 TRACE 矩阵包含 8 个阶段和 8 项测试，每个阶段使用 7,794 个输入。CRG 矩阵包含 10 个阶段和 10 项测试，每阶段共 4,000 道题。顺序和样本在底座间固定，种子为 11。 [实验设置](../paper.md#41-实验设置) · [统一监督的复现入口](../experiments/trace-native-ce-seed11/README.md) · [按方法打开 SwanLab](guides/swanlab.md#主实验)
+每张 TRACE 矩阵包含 8 个阶段和 8 项测试，每个阶段使用 7,794 个输入。CRG 矩阵包含 10 个阶段和 10 项测试，每阶段共 4,000 道题。顺序和样本在底座间固定，训练种子为 11。 [实验设置](../paper.md#41-实验设置) · [统一监督的复现入口](../experiments/trace-native-ce-seed11/README.md) · [按方法打开 SwanLab](guides/swanlab.md#主实验)
 
 ## 离线混合训练
 
@@ -70,11 +70,11 @@ Inkling 主方法在第 2、3 轮标定。新增的三组对照采用无 Fisher�
 
 <!-- inkling-links end -->
 
-点击最终分数查看逐阶段矩阵。第一行沿用秩 8 主实验，其余六张矩阵独立训练，覆盖 54 个训练阶段、492 个评测单元和 307,056 条预测。BWT 单位为百分点。 [TRACE 空白敏感性](../experiments/inkling-fisher-ablation-seed11/report/trace-whitespace.json) · [六条训练与评测日志](../experiments/inkling-fisher-ablation-seed11/README.md#swanlab)
+点击最终分数查看逐阶段矩阵。第一行沿用秩 8 主实验，其余六张矩阵独立训练，覆盖 54 个训练阶段、492 个评测单元和 307,056 条预测。BWT 单位为百分点。 [五项指标与分差分解](../experiments/inkling-fisher-ablation-seed11/report/overview.md) · [TRACE 空白敏感性](../experiments/inkling-fisher-ablation-seed11/report/overview.md#trace-对答案格式的敏感性) · [六条训练与评测日志](../experiments/inkling-fisher-ablation-seed11/README.md#swanlab)
 
 ## 预测与细化漂移
 
-[论文 §4.9](../paper.md#49-旧任务上的预测漂移与细化漂移) · [全量结果](../experiments/refinement-drift-seed11/report/overview.md) · [同题配对差](../experiments/refinement-drift-seed11/report/baselines.md) · [逐项剔除与对错变化](../experiments/refinement-drift-seed11/report/sensitivity.md) · [复现命令](../experiments/refinement-drift-seed11/README.md#从归档复现)
+[论文 §4.9](../paper.md#49-旧任务上的预测漂移与细化漂移) · [主实验与 Ouro 消融](../experiments/refinement-drift-seed11/report/overview.md) · [Inkling 消融](../experiments/inkling-fisher-ablation-seed11/report/overview.md#旧任务的漂移) · [同题配对差](../experiments/refinement-drift-seed11/report/baselines.md) · [逐项剔除与对错变化](../experiments/refinement-drift-seed11/report/sensitivity.md) · [复现命令](../experiments/refinement-drift-seed11/README.md#从归档复现)
 
 ### 细化漂移主结果
 
@@ -98,18 +98,22 @@ Inkling 主方法在第 2、3 轮标定。新增的三组对照采用无 Fisher�
 | 底座 | TRACE 官方顺序 1 | CRG Algorithmic | 诊断读出 |
 | --- | --- | --- | --- |
 | Ouro | [11 张矩阵](../experiments/refinement-drift-seed11/report/ouro-trace.md) | [11 张矩阵](../experiments/refinement-drift-seed11/report/ouro-crg.md) | 2、3、4 |
-| Inkling | [8 张矩阵](../experiments/refinement-drift-seed11/report/inkling-trace.md) | [8 张矩阵](../experiments/refinement-drift-seed11/report/inkling-crg.md) | 2、3 |
+| Inkling | [8 项主实验](../experiments/refinement-drift-seed11/report/inkling-trace.md) · [3 项消融及主方法](../experiments/inkling-fisher-ablation-seed11/report/drift-trace.md) | [8 项主实验](../experiments/refinement-drift-seed11/report/inkling-crg.md) · [3 项消融及主方法](../experiments/inkling-fisher-ablation-seed11/report/drift-crg.md) | 2、3 |
+
+按训练轨迹去重后，四组底座与基准组合各有 11 张漂移矩阵。共 1,606 个旧任务与后续阶段配对，包含 1,164,306 条逐题配对和 17,253,456 个参考答案位置，另有 1,028,005 个 EOS 位置单独计量。同一题跨方法和阶段重复计数。 [原有 38 条轨迹](../experiments/refinement-drift-seed11/report/summary.json) · [新增 6 条 Inkling 消融](../experiments/inkling-fisher-ablation-seed11/report/summary.json)
 
 按分析问题可直接查看下列图。
 
 - [三种漂移的绝对量](../experiments/refinement-drift-seed11/report/readouts.svg)与[漂移、即时分数和遗忘的关系](../experiments/refinement-drift-seed11/report/forgetting.svg)。
 - LoopLoRA [秩 8](../experiments/refinement-drift-seed11/report/baselines-r8.svg) 和[秩 32](../experiments/refinement-drift-seed11/report/baselines-r32.svg) 相对六个基线的逐任务细化漂移差。
+- Inkling [标定深度的逐任务比较](../experiments/inkling-fisher-ablation-seed11/report/tasks.svg)与[相同首任务锚点的阶段轨迹](../experiments/inkling-fisher-ablation-seed11/report/first-task.svg)。
 - Ouro [标定深度的逐任务比较](../experiments/refinement-drift-seed11/report/tasks.svg)与[相同首任务锚点的阶段轨迹](../experiments/refinement-drift-seed11/report/first-task.svg)。
 
 ## 计分与核验
 
 32 张主结果矩阵和 12 张消融矩阵共覆盖 396 个训练阶段、3,608 个阶段与任务组合、2,251,744 条生成记录。以上计数不含冻结底座的阶段 0、离线混合训练和独立生成复测。在仓库根目录用 CPU 执行 `python -m experiments.trace-native-ce-seed11.comparison --check-published`，可从逐阶段分数复算[主实验与 Ouro 消融](../experiments/trace-native-ce-seed11/report/comparison.md)。执行 `python -m experiments.inkling-fisher-ablation-seed11.results verify` 核验 Inkling 的六组对照归档。
 
+- [Inkling 首阶段参数与生成](../experiments/inkling-fisher-ablation-seed11/report/overview.md#首阶段生成复核)及[末阶段固定权重复测](../experiments/inkling-fisher-ablation-seed11/report/overview.md#末阶段固定权重复测)，包含正式分数、两次复测值和逐题差异。
 - [Ouro 首阶段参数与生成记录](../paper.md#5-实验范围与重复计量) 汇总两套任务流四组秩 8 配置的首阶段分数、因子和投影摘要、独立解码的文本差异数。 [逐任务数据](../experiments/trace-native-ce-seed11/report/first-stage.json)
 - [逐阶段 BWT 分解](../experiments/trace-native-ce-seed11/report/stage-transfer.md) 将旧任务分数变化定位到每次训练。 [TRACE 图](../experiments/trace-native-ce-seed11/report/trace-stage-transfer.svg) · [CRG 图](../experiments/trace-native-ce-seed11/report/crg-stage-transfer.svg)
 - [TRACE 输出空白敏感性](../experiments/trace-native-ce-seed11/report/trace-whitespace.md) 比较严格计分与去除首尾空白后的最终分数、即时分数、净习得、BWT 和 FWT，并列出 C-STANCE 和 FOMC 各阶段的合法选项输出率。

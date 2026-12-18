@@ -114,18 +114,20 @@ def readouts(groups):
     return fig
 
 
-def tasks(groups, *, baseline_rank=None):
+def tasks(groups, *, baseline_rank=None, model="ouro", comparisons=None):
     import matplotlib.pyplot as plt
     from matplotlib.colors import LinearSegmentedColormap, SymLogNorm
 
     controls = baseline_rank is None
     rank = 8 if controls else baseline_rank
-    arms = ["final-fisher", "fisher24", "without-fisher"] if controls else BASELINES
-    headers = ["F(4)", "F(2,4)", "No Fisher"] if controls else ["LoRA", "O-LoRA", "SD-LoRA", "InfLoRA", "HiDe", "CODA"]
+    if comparisons is None:
+        comparisons = {"final-fisher": "F(4)", "fisher24": "F(2,4)", "without-fisher": "No Fisher"}
+    arms = list(comparisons) if controls else BASELINES
+    headers = list(comparisons.values()) if controls else ["LoRA", "O-LoRA", "SD-LoRA", "InfLoRA", "HiDe", "CODA"]
     data = {key: task_deltas(rows, len(group["order"]), arms, f"ours-rank{rank}")
-            for key, (group, rows) in groups.items() if not controls or key.startswith("ouro")}
+            for key, (group, rows) in groups.items() if not controls or key.startswith(model + "-")}
     fig = plt.figure(figsize=(11.9, 6.1) if controls else (14.6, 10.0))
-    title = "Ouro   ·   Fisher calibration" if controls else f"LoopLoRA r{rank} and six sequential baselines"
+    title = f"{model.title()}   ·   Fisher calibration" if controls else f"LoopLoRA r{rank} and six sequential baselines"
     fig.suptitle(f"{title}   ·   Refinement drift by old task", size=16, weight="bold",
                  x=.015, y=.995, ha="left")
     fig.text(.015, .913 if controls else .944,
@@ -175,20 +177,22 @@ def value_for_plot(x):
     return f"{x:+.2f}"
 
 
-def first_task(groups):
+def first_task(groups, *, model="ouro", styles=STYLES, labels=None):
     import matplotlib.pyplot as plt
     from matplotlib.ticker import FuncFormatter
     from matplotlib.lines import Line2D
 
     fig, axes = plt.subplots(2, 2, figsize=(11.3, 7.25))
     fig.subplots_adjust(top=.825, left=.08, right=.98, bottom=.105, hspace=.42, wspace=.18)
-    for j, name in enumerate(("ouro-trace", "ouro-crg")):
+    if labels is None:
+        labels = NAMES | {FOCUS: "Fisher (2,3,4)"}
+    for j, name in enumerate((f"{model}-trace", f"{model}-crg")):
         data, cells = groups[name]
         count = len(data["order"])
         for i, (metric, label) in enumerate((("R", "Refinement"), ("M", "Prediction"))):
             ax = axes[i, j]
             ax.set_title(f"{TITLE[name].split()[1]}  ·  {label} {metric}")
-            for arm, (color, marker, ls) in STYLES.items():
+            for arm, (color, marker, ls) in styles.items():
                 matches = [r for r in cells if r["subset"] == "all" and int(r["i"]) == 1 and r["arm"] == arm]
                 matches.sort(key=lambda r: int(r["k"]))
                 xs = [int(r["k"]) for r in matches]
@@ -203,11 +207,10 @@ def first_task(groups):
             ax.tick_params(axis="y", which="minor", left=False)
             if j == 0:
                 ax.set_ylabel("10⁻³ nats  ·  log")
-    fig.suptitle("Ouro   ·   Drift from identical first-task model weights", x=.01, ha="left",
+    fig.suptitle(f"{model.title()}   ·   Drift from identical first-task model weights", x=.01, ha="left",
                  y=.993, size=16, weight="bold")
-    fig.legend(handles=[Line2D([], [], lw=1.8, color=c, marker=s, ls=style,
-                               label=NAMES[a] if a != FOCUS else "Fisher (2,3,4)")
-                        for a, (c, s, style) in STYLES.items()],
+    fig.legend(handles=[Line2D([], [], lw=1.8, color=c, marker=s, ls=style, label=labels[a])
+                        for a, (c, s, style) in styles.items()],
                ncol=4, loc="upper left", bbox_to_anchor=(.003, .955))
     fig.text(.51, .022, "Training stage   ·   C-STANCE on TRACE and base conversion on CRG", color=GRAY,
              ha="center")

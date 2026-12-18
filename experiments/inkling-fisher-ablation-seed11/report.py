@@ -225,6 +225,8 @@ def overview(records, groups, directions, repeats):
               "表内信息量及差值的单位为 $10^{-3}$ nat。区间按题目在任务内成对重采样，最后一列按旧任务计数。"
               " [TRACE 各任务与阶段](drift-trace.md) · [CRG 各任务与阶段](drift-crg.md) · [配对区间](intervals.csv)"
               " · [逐任务剔除](task-differences.csv)", "", drift_table(groups), "",
+              "![四组标定在各旧任务上的细化漂移差值](tasks.svg)", "",
+              "![相同首任务权重在后续训练阶段的预测和细化漂移](first-task.svg)", "",
               "## 共享首任务锚点的位移方向", "",
               "四组使用同一首阶段权重。$U$ 是此后所有增量之和的平方范数。每列使用同一份首任务摘要，"
               "$a$ 是相对等方旋转参照的投影能量。下标为生成摘要的标定读出。"
@@ -240,7 +242,9 @@ def overview(records, groups, directions, repeats):
             checks.append([b.upper(), LABELS[a], "一致", "一致", f"{100 * average:.3f}",
                            *[f"{sum(x[k] for x in counts.values()):,}" for k in ("count", "text", "finish_reason")]])
     lines += [table(["基准", "对照", "因子", "投影", "首阶段均分", "预测总数", "文本不同", "终止原因不同"],
-                    checks, left=2), "", "## 末阶段固定权重复测", "",
+                    checks, left=2), "", "[主方法首阶段的独立复测](retest/trace-first-stage.json)"
+              "核对了 TRACE 全部 7,794 道题。原始首阶段检查点与三组对照的输出比较见复测记录。", "",
+              "## 末阶段固定权重复测", "",
               "两个独立 vLLM 进程各评测一次，加载配置的顺序相反。每项任务的测试顺序与主评一致。"
               "分数为百分制，文本差异为条数。每次在 TRACE 生成 7,794 条，在 CRG 生成 4,000 条。"
               "各组结果采用首次正式评测分数。 [复测协议](../README.md#末阶段生成复测) · "
@@ -269,19 +273,18 @@ def build():
         files[REPORT / f"drift-{b}.md"] = details(b, groups[b], cells)
         for a in ARMS[1:]:
             files[REPORT / b / f"{a}.md"] = trajectory(b, a, records[b][a])
-    return files, records, groups, directions, repeats
+    return files, records, groups, directions
 
 
 def render(manuscript, check):
-    files, records, groups, directions, repeats = build()
+    files, records, groups, directions = build()
     if manuscript:
         if REPORT != runner.HERE / "report":
             raise ValueError("Use the published bundle to update paper tables.")
         paper, docs = runner.HERE.parents[1] / "paper.md", runner.HERE.parents[1] / "docs/README.md"
         text = replace(paper.read_text(), "inkling-scores", score_table(records))
         text = replace(text, "inkling-drift", drift_table(groups))
-        text = replace(text, "inkling-directions", directions_table(directions))
-        files[paper] = replace(text, "inkling-retest", repeats)
+        files[paper] = replace(text, "inkling-directions", directions_table(directions))
         files[docs] = replace(docs.read_text(), "inkling-links", score_table(records, docs=True))
     for path, text in files.items():
         if check:
