@@ -235,10 +235,10 @@ def group(model, bench):
     for arm in results.LABELS:
         record = results.validated(model, bench, arm)["run"]
         questions[arm] = uncertainty.per_task(record, order, original.candidates)
+        first[arm] = first_predictions(order, main, record)
         if arm in ARMS:
             study = drift.control(model, bench, arm)
             data = drift.verified(study, arm)
-            first[arm] = first_predictions(order, main, record)
         else:
             data = archived_measurements(model, bench, arm, original, record)
         cells, tips[arm], arms[arm], logs[arm] = data

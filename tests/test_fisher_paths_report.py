@@ -54,3 +54,32 @@ def test_first_task_summary_links_traces_and_block_products():
     anchor["pairs"]["refinement"]["products"]["0"] = 0
     with pytest.raises(ValueError):
         report.check_anchor(group, records)
+
+
+def test_match_first_stage_to_the_official_matrix_for_every_row():
+    score = {"count": 3, "score": 0.5}
+    records = {a: {"run": {"matrix": {"1": {"x": score}}}} for a in report.LABELS}
+    first = {
+        a: {"x": dict(count=3, main=0.5, trial=0.5, delta=0.0, text=0, finish_reason=0)} for a in report.LABELS
+    }
+    report.check_first(first, records)
+    first["final-fisher"]["x"]["trial"] = 0.4
+    with pytest.raises(ValueError):
+        report.check_first(first, records)
+
+
+def test_matched_path_table_keeps_kl_and_percentage_units_separate():
+    shape = dict(trace_ratio=2.5, cosine=0.75)
+    interval = dict(delta=-0.002, lower=-0.004, upper=0.003)
+    score = dict(delta=0.3, lower=-0.1, upper=0.4)
+    pairs = ("final-path", "multi-path")
+    group = dict(
+        anchor={"pairs": dict.fromkeys(pairs, shape)},
+        score_intervals=dict.fromkeys(pairs, {"A": score}),
+        effects=dict.fromkeys(pairs, {"A": 0.3, "BWT": 0.06, "I": 0.25}),
+        paired=dict.fromkeys(pairs, {"all": {"R": interval, "counts": {"lower": 4, "total": 7}}}),
+    )
+    text = report.paths(dict.fromkeys(report.style.TITLE, group))
+    assert text.count("+0.300 [-0.100, +0.400]") == 8
+    assert text.count("-2.00 [-4.00, +3.00]") == 8
+    assert text.count("4 / 7") == 8 and text.count("2.50 / 0.750") == 8

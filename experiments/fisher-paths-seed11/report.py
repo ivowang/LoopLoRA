@@ -148,6 +148,27 @@ def direction_table(group, directions):
     return table(["训练时的标定", "$U$", *[LABELS[a] for a in refs]], data)
 
 
+def check_first(first, records):
+    origin = records[MAIN]["run"]["matrix"]["1"]
+    if first.keys() != records.keys() or any(row.keys() != origin.keys() for row in first.values()):
+        raise ValueError("Incomplete first-stage comparison.")
+    for a, row in first.items():
+        actual = records[a]["run"]["matrix"]["1"]
+        for t, cell in row.items():
+            n = cell["count"]
+            if (
+                n != origin[t]["count"]
+                or n != actual[t]["count"]
+                or cell["trial"] != actual[t]["score"]
+                or cell["main"] != origin[t]["score"]
+                or cell["trial"] - cell["main"] != cell["delta"]
+                or any(type(cell[k]) is not int or not 0 <= cell[k] <= n for k in ("text", "finish_reason"))
+                or (cell["delta"] != 0 and not cell["text"])
+                or (a == MAIN and (cell["text"] or cell["finish_reason"]))
+            ):
+                raise ValueError("First-stage sensitivity differs from the original score row.")
+
+
 def check_anchor(group, records):
     anchor = group["anchor"]
     moments, pairs = anchor["moments"], anchor["pairs"]
@@ -254,7 +275,7 @@ def detail(group, records, cells, angles):
                     f"{counts['lower']} / {counts['total']}",
                 ]
             )
-    for a in DISPLAY:
+    for a in LABELS:
         out = group["first"][a]
         first.append(
             [
@@ -362,6 +383,42 @@ def absolute(groups, *, drift=False):
     return table(["配置", *style.TITLE.values()], body)
 
 
+def paired_score(item):
+    return f"{signed(item['delta'])} [{signed(item['lower'])}, {signed(item['upper'])}]"
+
+
+def scales(group, contrast):
+    pair = group["anchor"]["pairs"][contrast]
+    return f"{pair['trace_ratio']:.2f} / {pair['cosine']:.3f}"
+
+
+def paths(groups):
+    rows = []
+    for k, label in (("final-path", "末轮"), ("multi-path", "多读出")):
+        for key, title in style.TITLE.items():
+            group = groups[key]
+            gap = group["effects"][k]
+            paired = group["paired"][k]["all"]
+            counts = paired["counts"]
+            rows.append(
+                [
+                    label,
+                    title,
+                    paired_score(group["score_intervals"][k]["A"]),
+                    signed(gap["I"]),
+                    signed(gap["BWT"]),
+                    style.interval(paired["R"]),
+                    f"{counts['lower']} / {counts['total']}",
+                    scales(group, k),
+                ]
+            )
+    return table(
+        ["读出", "设置", "最终分差与区间", "即时分差", "BWT 差", "细化漂移差与区间", "R 更小", "迹比 / 余弦"],
+        rows,
+        left=2,
+    )
+
+
 def refinement(groups):
     rows = []
     for key in style.TITLE:
@@ -372,13 +429,27 @@ def refinement(groups):
         rows.append(
             [
                 style.TITLE[key],
-                *[signed(contrast[f]) for f in ("A", "I", "BWT")],
+                paired_score(group["score_intervals"]["refinement"]["A"]),
+                *[signed(contrast[f]) for f in ("I", "BWT")],
                 style.interval(paired["M"]),
                 style.interval(paired["R"]),
                 f"{cnt['lower']} / {cnt['total']}",
+                scales(group, "refinement"),
             ]
         )
-    return table(["设置", "最终分差", "即时分差", "BWT 差", "预测漂移差与区间", "细化漂移差与区间", "R 更小"], rows)
+    return table(
+        [
+            "设置",
+            "最终分差与区间",
+            "即时分差",
+            "BWT 差",
+            "预测漂移差与区间",
+            "细化漂移差与区间",
+            "R 更小",
+            "迹比 / 余弦",
+        ],
+        rows,
+    )
 
 
 def links(groups, prefix):
@@ -413,10 +484,22 @@ def paper(groups, path):
             "",
             absolute(groups, drift=True),
             "",
+            "#### 固定读出集合，改变循环求导路径",
+            "",
+            "末轮行取 Final Fisher 减 Final Local，多读出行取 Ours 减 Multi-depth Local。"
+            "以下两表的分差均以百分点计，漂移差以 $10^{-3}$ nat 计。方括号内是固定训练轨迹与生成结果后，"
+            "在各任务内逐题配对重采样 2,000 次的 95% 分位区间，未做多重比较校正。"
+            "“R 更小”统计每对比较中前一配置的 R 低于后一配置的旧任务数。",
+            "",
+            "首任务的 LoRA 因子逐张量相同。末列使用该锚点保存的输入侧度量，给出两个配置的压缩后迹之比"
+            "和二次型的 Frobenius 余弦。各组使用相同正则系数，保留各自的度量尺度。"
+            f" [迹与相似度定义]({path}../README.md#首任务摘要的尺度与方向)",
+            "",
+            paths(groups),
+            "",
             "#### 联合分布与边缘预测分布",
             "",
-            "差值为 Ours 减 Prediction-only，生成分差以百分点计。M、R 在同一旧任务内逐题配对重采样 2,000 次，"
-            "方括号内为 95% 分位区间。区间条件于给定的任务序列和训练检查点。末列统计 Ours 的 R 较小的任务数。"
+            "差值为 Ours 减 Prediction-only。两组均使用完整循环梯度。"
             f" [相同提示聚类的区间]({path}intervals.csv) · [逐任务结果]({path}tasks.svg)",
             "",
             refinement(groups),
@@ -489,6 +572,7 @@ def verify(group, records, cells, angles):
     ):
         raise ValueError("Missing arms or paired records.")
     check_anchor(group, records)
+    check_first(group["first"], records)
     targets = {(a, i, k) for a in LABELS for i in range(1, n) for k in range(i + 1, n + 1)}
     last = {a: [] for a in LABELS}
     for row in cells:
