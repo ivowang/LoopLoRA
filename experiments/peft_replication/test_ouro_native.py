@@ -138,3 +138,46 @@ def test_archived_native_pilots_and_source():
         if method == "cl":
             assert p["batches"][-1]["tokens"] == 4559 and p["batches"][-1]["micro"] == 1
             assert len(p["calibration"]) == 2 and p["batches"][-1]["reg"] > 0
+
+
+def test_native_calibration_never_builds_the_packed_engine(tmp_path, monkeypatch):
+    from pathlib import Path
+    from . import calibration_replay, native_calibration
+    model = object()
+    previous = engine.Engine, engine.initialize, calibration_replay.write
+    loader = sha(Path(calibration_replay.__file__))
+    monkeypatch.setattr(native, "verify", lambda **kwargs:"identity")
+    monkeypatch.setattr(native, "native_backend", lambda tag:model)
+
+    def fake(arm, stage):
+        assert engine.Engine is native.NativeOuro and engine.initialize(native.TAG) is model
+        with pytest.raises(ValueError, match="Unexpected replay model"):
+            engine.initialize("inkling-trace")
+        calibration_replay.write(tmp_path/"proof.json",
+                                 dict(tag=native.TAG, arm=arm, stage=stage, code=loader,
+                                      matrices=48, exact=True))
+
+    monkeypatch.setattr(calibration_replay, "replay", fake)
+    native_calibration.replay("cl512", 3)
+    assert previous == (engine.Engine, engine.initialize, calibration_replay.write)
+    proof = read(tmp_path/"proof.json")
+    assert proof["loader"] == loader and proof["identity"] == "identity"
+    assert proof["code"] == sha(Path(native_calibration.__file__))
+
+
+
+def test_native_and_packed_destination_guards(tmp_path, monkeypatch):
+    from . import ledger, report
+    from .variant import check_destination
+    monkeypatch.setenv("REP_ROOT", str(tmp_path))
+    opposite = HERE/"report"/native.TAG
+    for variant in ("packed", "native"):
+        if variant == "native":
+            native.prepare()
+            opposite = HERE/"report"/"ouro-trace-packed"
+        check_destination(native.TAG, report_dir(native.TAG))
+        check_destination(native.TAG, tmp_path/"scratch")
+        with pytest.raises(ValueError, match="Wrong experiment output"):
+            ledger.collect(native.TAG, opposite)
+        with pytest.raises(ValueError, match="Wrong experiment output"):
+            report.export(native.TAG, {}, opposite)

@@ -9,7 +9,7 @@ from pathlib import Path
 from experiments.ouro_crg_full_sft.common import atomic, digest, read, sha
 from .evidence import ORIGINAL_ENGINE, chain, directory, prepared
 from .protocol import GRID, HERE, REPO, SEED, TAGS, check, root
-from .variant import archive_name, native_ouro, report_dir
+from .variant import archive_name, check_destination, native_ouro, report_dir
 
 
 def dependencies(tag, *, full=False, archived=False):
@@ -88,13 +88,15 @@ def verify_replay(tag, arm, record):
     c = record["calibration"]
     if tag == "ouro-trace":
         from .calibration_replay import column_hash
-        script, matrices = "calibration_replay.py", 48
+        script = "native_calibration.py" if native_ouro(tag) else "calibration_replay.py"
+        matrices = 48
     else:
         from .inkling_calibration import column_hash
         script, matrices = "inkling_calibration.py", 24
-        check(tag in TAGS[1:] and report["loader"] == sha(HERE/"calibration_replay.py") and
-              report["identity"] == sha(HERE/"preflight"/tag/"dependencies.json"),
-              "Detached Inkling replay loader or training identity")
+    if script != "calibration_replay.py":
+        check(tag in TAGS and report["loader"] == sha(HERE/"calibration_replay.py") and
+              report["identity"] == sha(HERE/"preflight"/archive_name(tag)/"dependencies.json"),
+              "Detached native replay loader or training identity")
     check(report["exact"] is True and report["code"] == sha(HERE/script) and
           report["principal_calls"] == c["micro"]+1 and
           record["tag"] == tag and record["arm"] == arm and c["retries"] and
@@ -260,6 +262,7 @@ def serial_prefixes(tag, calibrations):
 
 def collect(tag, dest, *, final=False, archived=False):
     from .cross_model import points, read_table
+    check_destination(tag, dest)
     results = points(tag, folder=report_dir(tag))
     budgets = sorted(results)
     check(budgets and (not final or tuple(budgets)==GRID), "Missing measurements")

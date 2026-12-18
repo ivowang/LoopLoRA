@@ -4,7 +4,7 @@
 
 ## 正式训练与实现对照
 
-Ouro × TRACE 正式曲线使用 [ouro_native.py](ouro_native.py)。从头完成 1 条混合轨迹和 10 次独立串行训练，统一使用原生补齐 SDPA。两组共 96,903 次更新。此前采用自定义融合算子的[完整十档](report/ouro-trace-packed/README.md)只作实现对照。其[跨模型表](report/comparison-trace-packed/README.md)保留切换时的四档记录。
+Ouro × TRACE 正式曲线使用 [ouro_native.py](ouro_native.py)。计划从头运行 1 条混合轨迹和 10 次独立串行训练，统一使用原生补齐 SDPA。两组共 96,903 次更新。此前采用自定义融合算子的[完整十档](report/ouro-trace-packed/README.md)只作实现对照。其[跨模型表](report/comparison-trace-packed/README.md)保留切换时的四档记录。
 
 两种路径各自使用一个 `REP_ROOT`。原生入口在新目录创建 `native-ouro.json`，拒绝复用已有训练、评测或预检。核算会检查训练清单中的源码摘要、预检和每步微批数。正式报告写入 `report/ouro-trace`，实现对照写入 `report/ouro-trace-packed`。两套评分表的 `training_path` 分别为 `native-sdpa` 和 `packed`。跨模型报告和离线页只读前一套。
 
@@ -74,6 +74,8 @@ cmp "$REP_ROOT/diagnostics/$tag/cost.csv" "$base/$variant/cost.csv"
 两条原生路径的初始因子均与此前[单独测量的补齐基准](preflight/ouro-trace/precision.json)所用初始化对齐。混合首批交叉熵的未舍入值为 2.0224643456，独立测量值为 2.0224642754。前者先汇总微批的损失之和再除以整批监督量，后者逐微批除以同一分母再累加日志值。两种情况下均按整批监督量归一后反传。串行首批两次均为 5.2271709442。
 
 预检恢复优化器和随机状态后，下一步的损失、惩罚、梯度与因子逐位一致。串行试跑在第二项更新后核验首项冻结及惩罚。两种合并方式给出的权重和试生成 token 均一致。正式训练独立加载底座。[版本与摘要](preflight/ouro-trace-native/dependencies.json)包括官方模型源码、SDPA、掩码、激活重算和生成依赖。独立复现执行 `freeze` 固定本地预检，原机核查已归档结果时加 `--archived`。
+
+如原生某一阶段记录了 Fisher 特征分解回退，使用 `python -m experiments.peft_replication.native_calibration <运行编号> <阶段号>` 在空闲卡上只读复算。该入口调用与正式训练相同的原生模型和适配器，按原标定索引核对全部 48 份历史矩阵。原生与去补齐复算分别绑定自己的入口及训练记录。
 
 ## PackedOuro 实现对照
 

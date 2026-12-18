@@ -5,8 +5,8 @@ from itertools import groupby
 from pathlib import Path
 from statistics import fmean
 from experiments.ouro_peft_scaling.report import fmt
-from .protocol import GRID, HERE, TAGS, check, settings
-from .variant import native_ouro, report_dir
+from .protocol import GRID, TAGS, check, settings
+from .variant import check_destination, native_ouro, report_dir
 
 
 def first_reached(series, threshold):
@@ -175,6 +175,7 @@ def summary(tag, data):
 
 
 def export(tag, data, dest):
+    check_destination(tag, dest)
     dest.mkdir(parents=True, exist_ok=True)
     for name, rows in data.items():
         with (dest/f"{name}.csv").open("w", newline="", encoding="utf-8") as f:
@@ -193,9 +194,5 @@ if __name__ == "__main__":
     args = parser.parse_args()
     result = tables(args.tag, audited_pairs(args.tag, final=args.final))
     dest = args.out or report_dir(args.tag)
-    if args.tag == "ouro-trace" and dest.resolve() in {
-        (HERE/"report"/k).resolve() for k in ("ouro-trace", "ouro-trace-packed")
-    }:
-        check(dest.resolve() == report_dir(args.tag).resolve(), "Wrong Ouro output directory")
     export(args.tag, result, dest)
     print(summary(args.tag, result))
