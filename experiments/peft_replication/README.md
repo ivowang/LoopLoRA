@@ -122,7 +122,7 @@ python -m experiments.peft_replication.figure ouro-trace
 
 选择这一官方配置的原因是左补齐。固定快照的 `UniversalTransformerCache` 用单独列表存储键和值，继承的 `Cache.get_mask_sizes` 读取空的 `layers`。增量解码时默认路径只报告一个键位置。短行开头是补齐符时，该位置的屏蔽值会广播至整个前缀。原评测分成 59 批，其中 47 批包含不等长提示，1,461 行有左补齐。这一行数只描述输入形状，不能推算答错题数。
 
-[无评分的缓存对照](native_check.py)在同一未微调底座上检查每一步的注意力掩码和全词表分数。[CPU 实测](preflight/ouro-trace-native/cache-cpu.json)的两条合成提示长 3 和 5，增量首步的短行掩码应为 `[0,0,1,1,1,1]`。关闭缓存及 `dynamic_full` 均得到这一结果，默认缓存得到 `[0]`。FP32 下，`dynamic_full` 与关闭缓存前两步的最大分数偏差为 7.63 × 10⁻⁶。默认缓存与 `dynamic_full` 偏差最大为 13.272。三个真实 NumGLUE-ds 提示长 21、22、24，BF16 下两条短行的第二个 token 也随默认缓存改变。仓库 `AppendOnlyCache` 与 `dynamic_full` 在上述 CPU 批次的前两步分数逐位一致。这些局部检查无法证明整套评测逐题相同。
+[无评分的缓存对照](native_check.py)在同一未微调底座上核对首层首轮在第一次增量解码时的最后一行注意力掩码，以及前两步的全词表分数。[CPU 实测](preflight/ouro-trace-native/cache-cpu.json)的两条合成提示长 3 和 5，增量首步的短行掩码应为 `[0,0,1,1,1,1]`。关闭缓存及 `dynamic_full` 均得到这一结果，默认缓存得到 `[0]`。FP32 下，`dynamic_full` 与关闭缓存前两步的最大分数偏差为 7.63 × 10⁻⁶。默认缓存与 `dynamic_full` 偏差最大为 13.272。三个真实 NumGLUE-ds 提示长 21、22、24，BF16 下两条短行的第二个 token 也随默认缓存改变。仓库 `AppendOnlyCache` 与 `dynamic_full` 在上述 CPU 批次的前两步分数逐位一致。这些局部检查无法证明整套评测逐题相同。
 
 [同一底座的 CUDA 检查](preflight/ouro-trace-native/cache-cuda.json)中，默认缓存的三个负对照均在增量步产生一位掩码，SDPA 报 `(*bias): last dimension must be contiguous`。首次诊断在此中止。诊断程序随后只在默认缓存、第二步、上述掩码形状及错误消息均精确匹配时记录失败。正式解码、关闭缓存和仓库缓存均不容许跳过错误。重跑 CPU 记录，除诊断程序摘要外其他字段保持一致。CUDA 上 `dynamic_full` 与关闭缓存的前两步 token 相同，合成 FP32 的最大分数偏差为 9.54 × 10⁻⁶。三个对照中，仓库缓存与 `dynamic_full` 的分数逐位相同。
 
@@ -321,6 +321,14 @@ CUDA_VISIBLE_DEVICES=1 python -m experiments.peft_replication.inkling_calibratio
 
 ```bash
 CUDA_VISIBLE_DEVICES=5 python -m experiments.peft_replication.inkling_calibration inkling-crg cl128 6
+```
+
+### Inkling × TRACE 串行 32k 的 NumGLUE-ds 标定
+
+第七项在第 1,742 步后压缩 Fisher 摘要。批内索引 14 的 72 × 2,304 矩阵触发一次 SVD 回退。另存本步恢复件。训练完成后，另一张卡从第 2,030 步的冻结历史重放前七项分支，按相同的 128 条输入、305 个监督 token 和种子 101923 重算第七项标定。第 74/129 次求解复现回退，24 份历史矩阵与训练时留存的矩阵逐位一致。1、2、3 个 CPU 线程对捕获矩阵的独立复算均通过。[复算摘要](diagnostics/inkling-trace/cl032-07-replay.json)
+
+```bash
+CUDA_VISIBLE_DEVICES=6 python -m experiments.peft_replication.inkling_calibration inkling-trace cl032 7
 ```
 
 ### 成绩和证据
