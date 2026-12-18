@@ -1,6 +1,6 @@
 # LoopLoRA 动机实验的跨模型与跨基准复现
 
-**原生实验已复核 12/30 档。** Inkling × CRG 完成八档，Inkling × TRACE 完成四档。Ouro × TRACE 的原生版重新运行全部十档。先前使用自定义算子训练的十档只作实现对照。[已批准的设计](https://github.com/ivowang/LoopLoRA/tree/f0899a3/docs/studies/peft-scaling-replication)与三份样本清单保留。[代码、工作记录和数值差异](../../../experiments/peft_replication/README.md)
+**原生实验已复核 13/30 档。** Ouro × TRACE 完成一档，Inkling × CRG 完成八档，Inkling × TRACE 完成四档。先前使用自定义算子训练的十档只作实现对照。[已批准的设计](https://github.com/ivowang/LoopLoRA/tree/f0899a3/docs/studies/peft-scaling-replication)与三份样本清单保留。[代码、工作记录和数值差异](../../../experiments/peft_replication/README.md)
 
 ## 已复核的结果
 
@@ -9,11 +9,13 @@
 | 数据集 | Ouro-1.4B Base | Inkling 2 Mini Base | 两模型同档比较 |
 | --- | --- | --- | --- |
 | CRG | [宏平均及十项曲线](../../../experiments/ouro_peft_scaling/report/summary.md) | [宏平均及十项得分](../../../experiments/peft_replication/report/inkling-crg/README.md) | [两模型 × CRG](../../../experiments/peft_replication/report/comparison-crg/README.md) |
-| TRACE | 等待原生配对 | [OP 及八项得分](../../../experiments/peft_replication/report/inkling-trace/README.md) | 等待共同档位 |
+| TRACE | [原生 OP 及八项得分](../../../experiments/peft_replication/report/ouro-trace/README.md) | [OP 及八项得分](../../../experiments/peft_replication/report/inkling-trace/README.md) | [两模型 × TRACE](../../../experiments/peft_replication/report/comparison-trace/README.md) |
 
 ### A　Ouro × TRACE 原生训练
 
-使用固定的官方 Ouro 权重和模型代码，原生补齐 SDPA 完成监督更新和 Fisher 标定。混合从底座开始连续训练一次，串行逐档重启，原生贪心评测并在独立合并后重放。[专用训练入口](../../../experiments/peft_replication/ouro_native.py)与[计划微批量](../../../experiments/peft_replication/diagnostics/ouro-trace-native/cost.csv)单独归档。两组[原生预检](../../../experiments/peft_replication/README.md#原生预检)均通过恢复、独立合并及压力批检查。首个完整配对通过后公布分数。
+使用固定的官方 Ouro 权重和模型代码，原生补齐 SDPA 完成监督更新和 Fisher 标定。混合从底座开始连续训练一次，串行逐档重启，原生贪心评测并在独立合并后重放。[专用训练入口](../../../experiments/peft_replication/ouro_native.py)与[计划微批量](../../../experiments/peft_replication/diagnostics/ouro-trace-native/cost.csv)单独归档。两组[原生预检](../../../experiments/peft_replication/README.md#原生预检)均通过恢复、独立合并及压力批检查。正式表只收录完成全部任务和两轮独立生成核验的配对。
+
+**1k。** 混合 OP 为 47.02，串行为 38.70，串行低 8.32 个百分点。两组各 64 步、62,317 个监督 token。每个模型 59 批、1,683 题，两组共 3,366 条回答与独立合并后的重放逐题 token 一致。串行只在 FOMC 上多答对 1 题。NumGLUE-cm 有 41 题，混合答对 20 题，串行答对 10 题。它与 MeetingBank、Py150 分别贡献 −3.05、−2.07、−2.03 个百分点。只调整空白处理时 OP 分差不变，去除重复提示后为 −8.33 个百分点。[逐项分差与贡献](../../../experiments/peft_replication/report/ouro-trace/comparison.csv)
 
 正式评测直接调用官方 `model.generate`，选用 Transformers 内置的 `dynamic_full`，按原方案对同一批题做四轮贪心生成。默认缓存与当前 Transformers 的掩码长度处理在左补齐批次上存在兼容问题。主评和独立重放逐题比对 token，并逐批核验 96 个循环层槽的长度。[掩码与缓存对照](../../../experiments/peft_replication/README.md#原生生成与缓存核验)同时给出关闭缓存的参考值。[CUDA 压力测试](../../../experiments/peft_replication/preflight/ouro-trace-native/cache-cuda.json)覆盖 Py150、MeetingBank 和 C-STANCE 的三个不等长批次，均生成至预定上限。
 
