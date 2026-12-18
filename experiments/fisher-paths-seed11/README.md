@@ -1,0 +1,80 @@
+# 循环梯度与预测、细化保留的消融
+
+[方法与命题 2](../../docs/studies/shared-fisher-lora/method.md) · [两套底座的标定读出消融](../../paper.md#表-2-两个底座上秩-8-的-fisher-标定读出) · [生成任务与漂移统计](../refinement-drift-seed11/README.md)
+
+## 实验问题与对照
+
+固定秩 8 的逐任务分支，区分读出深度、求导路径和约束目标。每个基准、每套底座复用已发布的无 Fisher、末轮完整 Fisher 和主方法，另从冻结底座独立训练三条轨迹。$D$ 为原生轮数，$S=\{2,\dots,D\}$。
+
+| 配置 | 标定读出 | 梯度涉及的参数调用 | 观测分布 | 来源 |
+| --- | --- | --- | --- | --- |
+| 无 Fisher | 无 | 无 | 无 | 归档 |
+| Final Local | $D$ | 第 $D$ 轮 | $p_D$ | `final-local` |
+| Final Fisher | $D$ | 第 1 至 $D$ 轮 | $p_D$ | 归档 |
+| Multi-depth Local | $d\in S$ | 每个读出只取第 $d$ 轮 | $p_d$ | `multi-local` |
+| Prediction-only | $S$ | 每个读出取第 1 至 $d$ 轮 | 平均词表分布 $m$ | `prediction-only` |
+| Ours | $d\in S$ | 每个读出取第 1 至 $d$ 轮 | $p_d$ | 归档 |
+
+Ouro 对应的无 Fisher、Fisher(4) 和 Fisher(2,3,4) 分别见 [TRACE](../trace-native-ce-seed11/report/ouro-trace/) 和 [CRG](../trace-crg-shared-fisher-seed11/report/summary.json)。Inkling 对应的无 Fisher 和 Fisher(3) 见[两组对照](../inkling-fisher-ablation-seed11/report/overview.md)，Fisher(2,3) 见 [TRACE](../trace-native-ce-seed11/report/inkling-trace/ours-rank8.json) 和 [CRG](../trace-native-ce-seed11/report/inkling-crg/ours-rank8.json)。
+
+1. 比较 Final Fisher 与 Final Local、Ours 与 Multi-depth Local，分别考察末轮和多读出标定中的循环梯度传播。
+2. 比较 Multi-depth Local 与 Final Local、Ours 与 Final Fisher，分别在局部与完整梯度下改变读出集合。固定每批观测总数使单个读出的抽样次数也发生变化。
+3. 比较 Ours 与 Prediction-only，考察在平均预测的局部曲率上加入细化项的效果。两者保持完整循环求导。等式 $F_{\rm joint}=F_{\rm pred}+F_{\rm ref}$ 适用于总体 Fisher 及其输入侧部分迹，分别估计、压缩后的数值摘要不满足精确加法。
+
+## 标定实现
+
+[估计器](estimators.py)只在已训练完当前任务且所有分支均冻结时生效。令 $G_{d,t}=\partial_{W_t}\log p_d(y)$，各次调用的权重数值相同。完整标定对 $\sum_{t\le d}G_{d,t}$ 求二阶矩。局部对照仅在调用 $t=d$ 注入零值探针，取 $G_{d,d}$。所有轮次的正常 LoRA 和底座计算保留。Inkling 从前一轮传入的消息及块状态数值不变。局部对照移除更早调用的自身二阶项及其参与的交叉项。局部敏感度把先前计算固定在锚点，不等于把 $F_{\rm ref}$ 设为零。
+
+Prediction-only 在每个教师强制前缀上计算 $m(y)=|S|^{-1}\sum_{d\in S}p_d(y)$，每次观测逐位置独立从 $m$ 抽一个 token，所有读出对同一位置共用该 token 和同一组探针符号。分数梯度按下式计算。
+
+$$
+\nabla_W\log m(y)=\sum_{d\in S}\frac{p_d(y)}{\sum_{e\in S}p_e(y)}\nabla_W\log p_d(y).
+$$
+
+先流式累加 FP32 全词表概率用于抽样，再依次建立各深度的求导图，用上式中的系数做向量雅可比积。系数在此步固定。对一次观测，先将跨深度的投影梯度加起来，再以该和的行估计二阶矩。每个读出复用一次求导图做六次反传，六组符号按列拼接，每次取出对应的八行。归一化分母为单次有效位置数乘 6 再乘 8。按每批位置计数，`score_tokens` 只计六组观测，`readout_passes` 记录各读出的反传次数。
+
+| 底座 | 配置 | 第 2 / 3 / 4 轮的反传次数 | 每批独立观测数 | 每批前向图调用次数 |
+| --- | --- | --- | ---: | ---: |
+| Ouro | Final Local | 0 / 0 / 6 | 6 | 6 |
+| Ouro | Multi-depth Local | 2 / 2 / 2 | 6 | 6 |
+| Ouro | Prediction-only | 6 / 6 / 6 | 6 | 3 次无梯度 + 3 次带梯度 |
+| Inkling | Final Local | 0 / 6 / — | 6 | 6 |
+| Inkling | Multi-depth Local | 3 / 3 / — | 6 | 6 |
+| Inkling | Prediction-only | 6 / 6 / — | 6 | 2 次无梯度 + 2 次带梯度 |
+
+表中前向次数按一次从第一轮到读出的调用计，不含激活检查点在反传中触发的重算。标定计算量随配置变化。所有历史正则沿用 $\lambda=0.1$，不按迹重缩放。逐阶段统计压缩前的迹、保留的迹、加权历史罚项和标定耗时。固定强度下改变估计器会同时影响摘要尺度和方向。
+
+## 训练与评测协议
+
+使用[主结果](../../paper.md)的训练种子 11、贪心解码种子 3417、相同样本顺序、校准样本和任务内微批。每阶段在循环核的每个 Q/V 投影上新增一对秩 8 的因子，旧分支冻结。监督只有末轮交叉熵，完整反向传播。有效批量 16，长度上限 2,048，学习率 $3\times10^{-4}$。TRACE 标定样本从训练源单独留出，CRG 标定样本来自当前任务训练集。每项任务标定至多 128 条记录，探针宽度为 8，压缩秩为 24。标定随机流沿用主方法的阶段和观测编号。每个模型的三个新配置均覆盖 TRACE 官方顺序 1 和 CRG Algorithmic 发布顺序。
+
+| 底座 | 终轮 | Q/V 投影 | 训练微批上限 TRACE / CRG | 标定批量 | vLLM |
+| --- | ---: | ---: | --- | ---: | --- |
+| Ouro-1.4B | 4 | 48 | 16 / 16 | 4 | 0.18.0 |
+| Inkling 2 Mini Base | 3 | 24 | 8 / 16 | 1 | 0.35.0 |
+
+| 任务流 | 任务数 | 训练样本上限每任务 | epoch | 单轨迹更新 | 每阶段测试 | 单轨迹生成 |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| TRACE | 8 | 1,000 | 5 | 2,220 | 7,794 | 62,352 |
+| CRG | 10 | 1,600 | 3 | 3,000 | 4,000 | 40,000 |
+
+12 条正式训练轨迹共需 108 个阶段、31,320 次主监督更新、984 个阶段与任务组合及 614,112 条生成。完整漂移覆盖 438 个旧任务和后续阶段的配对，末阶段统计取其中 96 个配对。所有阶段在全部评测任务上做原生末轮生成，保留逐题结果。沿用主表的严格计分，报告最终 OP 或 pass@1、即时分数和 BWT。固定参考答案前缀上的旧任务漂移使用原有测量面板，在所有配置上一律测量 $S$ 内全部读出。比较各轨迹自身从习得旧任务到全部任务完成时的 $M,R,\mathrm{KL}_D$。题内逐位置平均，任务内逐题平均，最后对 7 或 9 个旧任务等权。测量使用原生 PyTorch 前向，按各任务生成上限截取参考答案。全词表 KL 方向从旧检查点到新检查点，逐位置核对 $J=M+R$。主统计不计另加的 EOS。固定任务顺序与训练种子，每项旧任务内逐题配对重采样 2,000 次，等权平均后报告 95% 分位区间，单位为 $10^{-3}$ nat。区间只反映评测题目抽样变化。
+
+## 运行入口
+
+[训练入口](runner.py)从各自的主方法归档生成配置。每个目录的 `config.json` 记录训练器和推理后端的公共配置，`estimator.json` 指定本实验的标定方式和源码摘要。训练使用本目录的入口，直接运行通用训练器会使用原有的完整梯度估计器。Ouro CRG 原有冻结参照的代码摘要较早，使用相同引擎重新生成冻结预测并核对分数、样本和文件差异。
+
+使用[已核验的 Inkling 单卡环境](../trace-native-ce-seed11/inkling-storage.md)启动队列。Ouro 子进程切换回[原生环境](../../docs/guides/ouro-vllm.md)。GPU 池仅含物理卡 0–3。正式输出位于 `/data0/ziyi/looplora/fisher-paths-seed11/<model>/<benchmark>/<arm>`。两阶段开发集预检单独存放。各组核验首阶段参数、历史不变性、逐阶段任务样本及 token 数和标定预算。
+
+~~~bash
+ink=/data0/ziyi/looplora/envs/inkling-mini-vllm035
+export PATH="$ink/bin:$PATH" PYTHONPATH="$PWD" HF_HUB_OFFLINE=1 USE_HUB_KERNELS=NO
+export CUDA_HOME="$ink/lib/python3.11/site-packages/nvidia/cu13"
+export FLASHINFER_WORKSPACE_BASE=/data0/ziyi/looplora/envs/inkling-flashinfer-cache
+export LOOPLORA_INKLING_SNAPSHOT=/data0/ziyi/looplora/models/inkling-2-mini-base
+export OMP_NUM_THREADS=8 MKL_NUM_THREADS=8 MAX_JOBS=8 TOKENIZERS_PARALLELISM=false
+study=experiments.fisher-paths-seed11
+"$ink/bin/python" -m "$study.runner" prepare
+"$ink/bin/python" -m "$study.runner" preflight --gpus 0 1 2 3
+"$ink/bin/python" -m "$study.runner" run --gpus 0 1 2 3
+~~~
