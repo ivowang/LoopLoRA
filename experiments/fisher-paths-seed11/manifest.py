@@ -38,3 +38,20 @@ def seal(directory):
 def verify(directory):
     if json.loads((directory / "checksums.json").read_bytes()) != digests(directory):
         raise ValueError("Rebuild the report from the measured files. One or more aggregate inputs changed.")
+
+
+def retest_digests(directory):
+    return {
+        name: sha256((directory / name / "terminal.json").read_bytes()).hexdigest()
+        for name in ("ouro-trace", "ouro-crg", "inkling-trace", "inkling-crg")
+    }
+
+
+def seal_retests(directory):
+    payload = json.dumps(retest_digests(directory), sort_keys=True, indent=2)
+    (directory / "terminal-checksums.json").write_text(payload + "\n")
+
+
+def verify_retests(directory):
+    if json.loads((directory / "terminal-checksums.json").read_bytes()) != retest_digests(directory):
+        raise ValueError("Recheck both terminal generations for all four groups.")

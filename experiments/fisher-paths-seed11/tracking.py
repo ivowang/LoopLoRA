@@ -62,8 +62,26 @@ def train_points(name):
     return points
 
 
+def repeat_metrics(group, arms):
+    if set(arms) != set(group["arms"]):
+        raise ValueError("Missing terminal rechecks.")
+    fields = {}
+    for arm, row in arms.items():
+        expected = group["arms"][arm]["scores"]["A"]
+        for key in ("forward", "reverse"):
+            if abs(row[key]["official"] * 100 - expected) > 1e-9:
+                raise ValueError("Different primary score in retest.")
+            fields[f"terminal_score_{key}/{arm}"] = row[key]["repeat"] * 100
+        fields[f"terminal_score_official/{arm}"] = row["forward"]["official"] * 100
+        for key in ("forward", "reverse", "between"):
+            for field in ("text", "finish"):
+                fields[f"terminal_{key}_{field}/{arm}"] = row[key]["totals"][field]
+    return fields
+
+
 def measured(model, bench):
     manifest.verify(HERE / "report")
+    manifest.verify_retests(HERE / "report")
     name = f"{model}-{bench}"
     group = load(HERE / "report/summary.json")["groups"][name]
     records = load(HERE / "logs" / f"{name}.json")
@@ -78,21 +96,7 @@ def measured(model, bench):
         directions = [r for r in csv.DictReader(f) if (r["model"], r["bench"]) == (model, bench)]
     points = common.DRIFT.points(group, directions)
     terminal = HERE / "report" / name / "terminal.json"
-    if terminal.is_file():
-        repeat = load(terminal)["arms"]
-        if set(repeat) != set(group["arms"]):
-            raise ValueError("Missing terminal rechecks.")
-        for arm, data in repeat.items():
-            expected = group["arms"][arm]["scores"]["A"]
-            if abs(data["official"] * 100 - expected) > 1e-9:
-                raise ValueError("Different primary score in retest.")
-            for metric, value in (
-                ("official", data["official"]),
-                ("repeat", data["repeat"]),
-                ("text_changes", data["totals"]["text"]),
-                ("finish_changes", data["totals"]["finish"]),
-            ):
-                points[-1].values[f"terminal_{metric}/{arm}"] = value
+    points[-1].values.update(repeat_metrics(group, load(terminal)["arms"]))
     return points
 
 

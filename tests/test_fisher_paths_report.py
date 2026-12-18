@@ -3,6 +3,7 @@
 from importlib import import_module
 
 import pytest
+import torch
 
 report = import_module("experiments.fisher-paths-seed11.report")
 
@@ -27,3 +28,29 @@ def test_manuscript_section_can_only_replace_own_marker():
     for src in ("no markers", section + section, section.replace("start", "stop")):
         with pytest.raises(ValueError):
             report.insert(src, "new")
+
+
+def test_terminal_report_uses_paired_passes_for_contrasts():
+    a, b = report.summary.CONTRASTS["refinement"]
+    group = {
+        a: {"forward": {"official": 0.50, "repeat": 0.499}, "reverse": {"official": 0.50, "repeat": 0.51}},
+        b: {"forward": {"official": 0.51, "repeat": 0.49}, "reverse": {"official": 0.51, "repeat": 0.51}},
+    }
+    assert report.repeat_gaps(group, a, b) == pytest.approx([-1.0, 0.9, 0.0])
+
+
+def test_first_task_summary_links_traces_and_block_products():
+    runs = {a: {str(i): {"history": [torch.eye(2)]} for i in range(24)} for a in report.LABELS}
+    anchor = report.summary.anchor(runs)
+    group = {"model": "inkling", "anchor": anchor}
+    cal = {"captured_trace_sum": 48.0}
+    records = {a: {"run": {"training": {"1": {"calibration": cal}}}} for a in report.LABELS}
+    report.check_anchor(group, records)
+    assert "1.0000" in report.anchor_table(group)
+    cal["captured_trace_sum"] = 47.0
+    with pytest.raises(ValueError):
+        report.check_anchor(group, records)
+    cal["captured_trace_sum"] = 48.0
+    anchor["pairs"]["refinement"]["products"]["0"] = 0
+    with pytest.raises(ValueError):
+        report.check_anchor(group, records)

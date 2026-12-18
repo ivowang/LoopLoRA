@@ -2,7 +2,7 @@
 
 from argparse import ArgumentParser
 from importlib import import_module
-from math import isclose
+from math import isclose, isfinite, sqrt
 from pathlib import Path
 from statistics import mean
 
@@ -123,6 +123,52 @@ def history(model, record, n):
     return {k: v["all"] for k, v in bank.items()}
 
 
+def curvature(columns):
+    """Trace and squared Frobenius norm of the retained block diagonal input metric."""
+    blocks = {k: float((c.T @ c).square().sum()) for k, c in columns.items()}
+    trace = sum(float(c.square().sum()) for c in columns.values())
+    if not blocks or not all(isfinite(v) and v > 0 for v in [trace, *blocks.values()]):
+        raise ValueError("Missing or degenerate Fisher block at the shared anchor.")
+    return {"trace": trace, "norm2": sum(blocks.values()), "blocks": blocks}
+
+
+def from_products(products, left, right):
+    keys = products.keys()
+    if not keys or keys != left["blocks"].keys() or keys != right["blocks"].keys():
+        raise ValueError("Mismatched input projections.")
+    cosines = [products[k] / sqrt(left["blocks"][k] * right["blocks"][k]) for k in keys]
+    cosine = sum(products.values()) / sqrt(left["norm2"] * right["norm2"])
+    if not all(0 <= v <= 1 + 1e-10 for v in [cosine, *cosines]):
+        raise ValueError("Invalid similarity between positive semidefinite metrics.")
+    return dict(
+        products=products, cosine=cosine, mean_cosine=mean(cosines), trace_ratio=left["trace"] / right["trace"]
+    )
+
+
+def shape_comparison(x, y, left, right):
+    if x.keys() != y.keys():
+        raise ValueError("Missing projection.")
+    # <CC',DD'>_F = ||C'D||_F^2. The result is invariant to a rotation of either sketch.
+    products = {k: float((x[k].T @ y[k]).square().sum()) for k in sorted(x)}
+    return from_products(products, left, right)
+
+
+@torch.inference_mode()
+def anchor(runs):
+    sketches = {
+        a: {name: bank[name]["history"][0].double() for name in sorted(bank)}
+        for a, bank in runs.items()
+        if a != "without-fisher"
+    }
+    moments = {a: curvature(c) for a, c in sketches.items()}
+    pairs = {
+        k: shape_comparison(sketches[a], sketches[b], moments[a], moments[b])
+        for k, (a, b) in CONTRASTS.items()
+        if b != "without-fisher"
+    }
+    return {"moments": moments, "pairs": pairs}
+
+
 @torch.inference_mode()
 def directions(model, bench, order, runs):
     """Compare all later updates to five different sketches from exactly the same first task."""
@@ -215,6 +261,7 @@ def group(model, bench):
         or sum(r["count"] for r in rows if r["arm"] in ARMS and r["subset"] == "all") != counts["responses"]
     ):
         raise ValueError("Incomplete new stage-pair outputs.")
+    angles = directions(model, bench, order, states)
     summary = dict(
         model=model,
         bench=bench,
@@ -226,10 +273,11 @@ def group(model, bench):
         paired=stats,
         new_runs=counts,
         first=first,
+        anchor=anchor(states),
         max_chain_error=max(p["checks"]["joint"] for p in checks),
         unique_prompts={t: len(np.unique(v)) for t, v in zip(order[:-1], groups, strict=True)},
     )
-    return summary, rows, details, directions(model, bench, order, states), {a: logs[a] for a in ARMS}
+    return summary, rows, details, angles, {a: logs[a] for a in ARMS}
 
 
 def publish(output):

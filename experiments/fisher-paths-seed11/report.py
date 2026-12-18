@@ -148,6 +148,46 @@ def direction_table(group, directions):
     return table(["训练时的标定", "$U$", *[LABELS[a] for a in refs]], data)
 
 
+def check_anchor(group, records):
+    anchor = group["anchor"]
+    moments, pairs = anchor["moments"], anchor["pairs"]
+    if set(moments) != set(LABELS) - {"without-fisher"} or set(pairs) != set(summary.CONTRASTS) - {"history"}:
+        raise ValueError("Incomplete shared-anchor comparisons.")
+    for a, m in moments.items():
+        target = records[a]["run"]["training"]["1"]["calibration"]["captured_trace_sum"]
+        if (
+            not isclose(m["trace"], target, rel_tol=1e-5)
+            or len(m["blocks"]) != {"ouro": 48, "inkling": 24}[group["model"]]
+            or not isclose(sum(m["blocks"].values()), m["norm2"], rel_tol=1e-12)
+        ):
+            raise ValueError("Invalid first-task sketch trace or norm.")
+    for k, row in pairs.items():
+        a, b = summary.CONTRASTS[k]
+        reference = summary.from_products(row["products"], moments[a], moments[b])
+        if any(not isclose(row[v], reference[v], abs_tol=1e-12) for v in ("trace_ratio", "mean_cosine", "cosine")):
+            raise ValueError("Incorrect ratio or cosine of first-task metrics.")
+
+
+def anchor_table(group):
+    source = group["anchor"]
+    moments = source["moments"]
+    rows = []
+    for k, (a, b) in summary.CONTRASTS.items():
+        if b == "without-fisher":
+            continue
+        x = source["pairs"][k]
+        rows.append(
+            [
+                compare(k),
+                *[f"{moments[t]['trace']:.2f}" for t in (a, b)],
+                f"{x['trace_ratio']:.3f}",
+                f"{x['cosine']:.4f}",
+                f"{x['mean_cosine']:.4f}",
+            ]
+        )
+    return table(["左侧与右侧配置", "左侧保留迹", "右侧保留迹", "左 / 右", "整体余弦", "逐投影平均余弦"], rows)
+
+
 def detail(group, records, cells, angles):
     name = f"{group['model']}-{group['bench']}"
     bench, order = group["bench"], group["order"]
@@ -252,6 +292,14 @@ def detail(group, records, cells, angles):
             "耗时为各次运行日志报告的阶段用时之和，训练与标定分列，各次运行的 GPU 负载可能不同。",
             "",
             table(["配置", "原始迹", "保留迹", "保留率", "加权罚项", "训练小时", "标定小时"], costs),
+            "",
+            "## 相同首任务锚点的标定尺度与方向",
+            "",
+            f"首任务 {order[0]} 的各组 LoRA 因子相同。下表仅使用该任务标定后实际保存的秩 24 摘要。"
+            "保留迹衡量惩罚项的尺度，整体余弦衡量输入侧各块合并后的二次型相似度。"
+            "逐投影平均余弦对 Q/V 各矩阵等权。[计算公式](../../README.md#首任务摘要的尺度与方向)",
+            "",
+            anchor_table(group),
             "",
             "## 相同首任务锚点的更新方向",
             "",
@@ -417,6 +465,7 @@ def verify(group, records, cells, angles):
         or len(angles) != len(LABELS) * (len(LABELS) - 1) * (n - 1)
     ):
         raise ValueError("Missing arms or paired records.")
+    check_anchor(group, records)
     targets = {(a, i, k) for a in LABELS for i in range(1, n) for k in range(i + 1, n + 1)}
     last = {a: [] for a in LABELS}
     for row in cells:
@@ -459,23 +508,49 @@ def verify(group, records, cells, angles):
         raise ValueError("Inconsistent task weighting or direction of contrast.")
 
 
+def repeat_scores(row):
+    return (row["forward"]["official"], row["forward"]["repeat"], row["reverse"]["repeat"])
+
+
+def repeat_gaps(group, a, b):
+    return [100 * (x - y) for x, y in zip(repeat_scores(group[a]), repeat_scores(group[b]), strict=True)]
+
+
 def repeats(groups):
-    rows = []
-    for k in style.TITLE:
-        bench = k.split("-")[1]
+    rows, gaps, counts = [], [], []
+    name = {"forward": "主评 → 正序", "reverse": "主评 → 逆序", "between": "正序 → 逆序"}
+    extra = 0
+    for k, title in style.TITLE.items():
         for a in LABELS:
             item = groups[k][a]
-            total = item["totals"]
+            raw, fwd, rev = repeat_scores(item)
             rows.append(
                 [
-                    style.TITLE[k],
+                    title,
                     LABELS[a],
-                    display(item["official"], bench),
-                    display(item["repeat"], bench),
-                    signed((item["repeat"] - item["official"]) * 100),
-                    *[f"{total[k]:,}" for k in ("count", "text", "finish", "score_up", "score_down")],
+                    *[f"{s * 100:.3f}" for s in (raw, fwd, rev)],
+                    signed((fwd - raw) * 100),
+                    signed((rev - raw) * 100),
                 ]
             )
+            for key, pair in name.items():
+                totals = item[key]["totals"]
+                counts.append(
+                    [
+                        title,
+                        LABELS[a],
+                        pair,
+                        *[f"{totals[field]:,}" for field in ("count", "text", "finish", "score_up", "score_down")],
+                    ]
+                )
+                if key in retest.PASSES:
+                    extra += totals["count"]
+    if extra != 283056:
+        raise ValueError("Missing terminal predictions.")
+    for contrast, (a, b) in summary.CONTRASTS.items():
+        for k, title in style.TITLE.items():
+            values = repeat_gaps(groups[k], a, b)
+            gaps.append([compare(contrast), title, *[signed(v) for v in values]])
     return "\n".join(
         [
             "# 末阶段固定权重复测",
@@ -483,16 +558,29 @@ def repeats(groups):
             "[主评与配对结果](overview.md) · [复测定义](../README.md#末阶段检查点复测) · "
             + " · ".join(f"[{v}]({k}/terminal.json)" for k, v in style.TITLE.items()),
             "",
-            "在每个底座和基准内，六个末阶段检查点在同一个新建 vLLM 引擎内各测试一次，合计 141,528 条额外生成。"
-            "每次生成前后独立核对实际的 Q/V 权重。批量、顺序和生成上限沿用主评，差值为复测减主评，单位为百分点。"
-            "文本和终止原因的变化按题计。单题得分上升和下降的计数不等于宏平均分差，尤其是按语料聚合的指标。"
-            "复测不替代主评，不涉及重新训练。",
+            f"每个底座与基准各启动两个独立 vLLM 进程，使用相同的六个末阶段检查点，合计 {extra:,} 条额外生成。"
+            "正序进程的加载顺序为 " + " → ".join(LABELS[a] for a in retest.ORDER) + "，逆序进程相反。"
+            "两次复测的任务顺序、题目顺序、批量和生成上限相同。每次加载和生成结束后都核对实际 Q/V 权重。"
+            "主评取每条轨迹原始的全量生成，两次复测单列。训练、标定和漂移测量均沿用原记录。",
             "",
-            table(
-                ["设置", "标定", "主评", "复测", "分差", "样本", "文本不同", "终止不同", "单题上升", "单题下降"],
-                rows,
-                left=2,
-            ),
+            "## 最终分数",
+            "",
+            "TRACE 用 OP，CRG 用 pass@1。分差以百分点计，使用未舍入值计算。",
+            "",
+            table(["设置", "配置", "主评", "正序", "逆序", "正序 − 主评", "逆序 − 主评"], rows, left=2),
+            "",
+            "## 同轮评测中的方法分差",
+            "",
+            "每列使用该次评测的两组结果相减。两次复测固定训练检查点，进程独立、配置加载顺序相反。物理卡由队列调度，卡号见各组 JSON。多项因素同时变化，分差无法单独归因于加载顺序。",
+            "",
+            table(["对照", "设置", "主评分差", "正序分差", "逆序分差"], gaps, left=2),
+            "",
+            "## 逐题一致性",
+            "",
+            "三种比较各自配对相同的评测题。文本和终止原因按题计。单题升降按箭头方向比较，CRG 记录正误切换。"
+            "TRACE 包含连续得分，升降题数不体现变化幅度。OP 对各任务等权平均。",
+            "",
+            table(["设置", "配置", "配对", "题数", "文本不同", "终止不同", "单题上升", "单题下降"], counts, left=3),
             "",
         ]
     )
@@ -522,7 +610,10 @@ def render(manuscript=False, check=False):
         for a in DISPLAY:
             files[REPORT / name / f"{a}.md"] = trajectory(records[a], cells)
     files[REPORT / "overview.md"] = overview(groups)
+    if (replays or manuscript) and set(replays) != set(groups):
+        raise ValueError("Complete the terminal rechecks on all four settings before publishing.")
     if set(replays) == set(groups):
+        manifest.verify_retests(REPORT)
         files[REPORT / "terminal.md"] = repeats(replays)
         files[REPORT / "overview.md"] += "\n[末阶段固定权重复测](terminal.md)\n"
     if manuscript:

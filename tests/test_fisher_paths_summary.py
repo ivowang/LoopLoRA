@@ -67,6 +67,25 @@ def test_same_anchor_diagnostic_cannot_ignore_changed_first_branch():
         summary.directions("inkling", "trace", ["a", "b"], runs)
 
 
+def test_trace_and_shape_of_the_actual_penalty_are_separate():
+    # Factor signs or orthogonal column rotations do not change a quadratic form.
+    x = {"q": torch.tensor([[1.0, 0.0], [0.0, 2.0]]), "v": torch.tensor([[3.0], [0.0], [0.0]])}
+    y = {"q": torch.tensor([[0.0, -2.0], [4.0, 0.0]]), "v": torch.tensor([[-6.0], [0.0], [0.0]])}
+    left, right = summary.curvature(x), summary.curvature(y)
+    assert left["trace"] == 14 and left["norm2"] == 98
+    result = summary.shape_comparison(x, y, left, right)
+    assert result["trace_ratio"] == pytest.approx(0.25)
+    assert result["cosine"] == pytest.approx(1.0)
+    y["v"] = torch.tensor([[0.0], [6.0], [0.0]])
+    result = summary.shape_comparison(x, y, left, right)
+    assert result["cosine"] == pytest.approx(17 / 98)
+    assert result["mean_cosine"] == pytest.approx(0.5)
+    with pytest.raises(ValueError):
+        summary.shape_comparison(x, {"q": y["q"]}, left, right)
+    with pytest.raises(ValueError):
+        summary.curvature({"q": torch.zeros((3, 2))})
+
+
 def test_first_output_parity_checks_arrays_and_digests(tmp_path):
     from looplora.run import dataset_hash, write_json
 
