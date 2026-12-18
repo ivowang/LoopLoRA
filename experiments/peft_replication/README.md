@@ -104,7 +104,7 @@ cmp "$REP_ROOT/diagnostics/$tag/cost.csv" "$base/$variant/cost.csv"
 ```bash
 python -m experiments.peft_replication.ouro_native freeze
 python -m pytest -q experiments/peft_replication
-# 在一张空卡上验证官方生成及长批次。下面以已提交的 1k 和 2k 为例。
+# 在一张空卡上验证官方生成及长批次。下面假设两组均已提交 1k 和 2k。
 python -m experiments.peft_replication.native_check cpu
 CUDA_VISIBLE_DEVICES=4 python -m experiments.peft_replication.native_check cuda
 CUDA_VISIBLE_DEVICES=4 python -m experiments.peft_replication.native_decode --budget 1000 2000 --arm both --mode both
