@@ -6,7 +6,7 @@ from importlib import import_module
 from math import isclose
 from statistics import mean
 
-from . import results, summary
+from . import manifest, results, summary, terminal as retest
 from .runner import ARMS, DEPTH, HERE, MAIN, read
 
 style = import_module("experiments.refinement-drift-seed11.report")
@@ -14,7 +14,7 @@ table, value = style.table, style.value
 LABELS = results.LABELS
 BENCH = {"trace": "TRACE 官方顺序 1", "crg": "CRG Algorithmic"}
 FIELDS = ("average", "immediate", "acquisition", "bwt", "forward_transfer")
-DISPLAY = ("final-local","multi-local","prediction-only")
+DISPLAY = ("final-local", "multi-local", "prediction-only")
 REPORT = results.REPORT
 display = results.INKLING.COMPARE.display_score
 
@@ -23,16 +23,20 @@ def insert(source, block):
     start, end = "<!-- fisher-paths start -->", "<!-- fisher-paths end -->"
     if source.count(start) != 1 or source.count(end) != 1 or source.index(start) >= source.index(end):
         raise ValueError("Missing or duplicate Fisher paths markers.")
-    return source[:source.index(start)+len(start)] + "\n" + block.strip() + "\n" + source[source.index(end):]
+    return source[: source.index(start) + len(start)] + "\n" + block.strip() + "\n" + source[source.index(end) :]
 
 
 def scores(data):
     order = data["order"]
     bench = "trace" if len(order) == 8 else "crg"
     matrix = {"0": data["frozen_scores"]} | data["run"]["matrix"]
-    return table(["训练阶段 · 当前任务", *order], [
-        [f"{i} · {task}", *[display(matrix[str(i)][t]["score"],bench) for t in order]]
-        for i, task in enumerate(["冻结底座",*order])])
+    return table(
+        ["训练阶段 · 当前任务", *order],
+        [
+            [f"{i} · {task}", *[display(matrix[str(i)][t]["score"], bench) for t in order]]
+            for i, task in enumerate(["冻结底座", *order])
+        ],
+    )
 
 
 def signed(x):
@@ -43,43 +47,75 @@ def trajectory(data, cells):
     name = f"{data['model']}-{data['benchmark']}"
     bench, arm, run = data["benchmark"], data["arm"], data["run"]
     order, depth = data["order"], DEPTH[data["model"]]
-    pred = sum(s["count"] for s in data["samples"].values())*len(order)
-    steps = [run["training"][str(i+1)] for i in range(len(order))]
+    pred = sum(s["count"] for s in data["samples"].values()) * len(order)
+    steps = [run["training"][str(i + 1)] for i in range(len(order))]
     updates = sum(s["updates"] for s in steps)
     tokens = sum(s["tokens"] for s in steps)
     per_task, budgets = [], []
     for task, step in zip(order, steps, strict=True):
         task_scores = run["metrics"]["per_task"][task]
-        points = [100*task_scores[k] for k in ("frozen","before","acquired","final")]
-        per_task.append([task, *[f"{x:.3f}" for x in points], signed(points[2]-points[1]), signed(points[3]-points[2])])
+        points = [100 * task_scores[k] for k in ("frozen", "before", "acquired", "final")]
+        per_task.append(
+            [task, *[f"{x:.3f}" for x in points], signed(points[2] - points[1]), signed(points[3] - points[2])]
+        )
         c = step["calibration"]
-        budgets.append([task, step["updates"], f"{step['tokens']:,}",f"{c['tokens']:,}",f"{c['trace_sum']:.3f}",
-                        f"{c['captured_trace_sum']:.3f}", f"{step['mean_weighted_regularizer']:.6g}",
-                        f"{step['seconds']:.1f}", f"{c['seconds']:.1f}"])
+        budgets.append(
+            [
+                task,
+                step["updates"],
+                f"{step['tokens']:,}",
+                f"{c['tokens']:,}",
+                f"{c['trace_sum']:.3f}",
+                f"{c['captured_trace_sum']:.3f}",
+                f"{step['mean_weighted_regularizer']:.6g}",
+                f"{step['seconds']:.1f}",
+                f"{c['seconds']:.1f}",
+            ]
+        )
     title = "最终 OP" if bench == "trace" else "最终 pass@1"
     block = [
-        f"# {style.TITLE[name]} · {LABELS[arm]}", "",
+        f"# {style.TITLE[name]} · {LABELS[arm]}",
+        "",
         f"[同设置的六组结果](overview.md) · [四组实验](../overview.md) · [定义与运行入口](../../README.md)"
-        f" · [未舍入的结果和校验记录]({arm}.json)", "",
+        f" · [未舍入的结果和校验记录]({arm}.json)",
+        "",
         f"{BENCH[bench]}，种子 11，秩 8。任务交叉熵只读第 {depth} 轮，保留完整循环求导。"
-        f"共 {updates:,} 次更新、{tokens:,} 个训练目标 token，vLLM 在第 {depth} 轮生成并逐题复算 {pred:,} 条结果。", "",
-        table([title,"即时分数","净习得","BWT","FWT"],
-              [[display(run["metrics"][k],bench,signed=i>=2) for i,k in enumerate(FIELDS)]]), "",
-        "## 训练阶段与评测任务", "",
-        "行表示训练刚结束的任务，列表示固定测试集。第 0 行是冻结参照。分数按百分制显示。", "", scores(data), "",
-        "## 逐任务表现", "",
-        "净习得为即时减学习前，后续变化为最终减即时。BWT 取除末任务外的后续变化均值。", "",
-        table(["任务","冻结","学习前","即时","最终","净习得","后续变化"],per_task), "",
-        "## 各阶段历史标定", "",
+        f"共 {updates:,} 次更新、{tokens:,} 个训练目标 token，vLLM 在第 {depth} 轮生成并逐题复算 {pred:,} 条结果。",
+        "",
+        table(
+            [title, "即时分数", "净习得", "BWT", "FWT"],
+            [[display(run["metrics"][k], bench, signed=i >= 2) for i, k in enumerate(FIELDS)]],
+        ),
+        "",
+        "## 训练阶段与评测任务",
+        "",
+        "行表示训练刚结束的任务，列表示固定测试集。第 0 行是冻结参照。分数按百分制显示。",
+        "",
+        scores(data),
+        "",
+        "## 逐任务表现",
+        "",
+        "净习得为即时减学习前，后续变化为最终减即时。BWT 取除末任务外的后续变化均值。",
+        "",
+        table(["任务", "冻结", "学习前", "即时", "最终", "净习得", "后续变化"], per_task),
+        "",
+        "## 各阶段历史标定",
+        "",
         "标定位置只计一次，六次观测共享位置集合。原始迹与压缩后的保留迹在全部 Q/V 投影上求和。"
-        "罚项为当前阶段每步加权历史正则的均值，单位与训练损失相同。两类用时以秒计。", "",
-        table(["任务","更新","监督 token","标定位置","原始迹","保留迹","罚项","训练","标定"],budgets), "",
-        "## 旧任务漂移", "",
+        "罚项为当前阶段每步加权历史正则的均值，单位与训练损失相同。两类用时以秒计。",
+        "",
+        table(["任务", "更新", "监督 token", "标定位置", "原始迹", "保留迹", "罚项", "训练", "标定"], budgets),
+        "",
+        "## 旧任务漂移",
+        "",
         "第 $k$ 行是训练后的检查点，列为习得时的锚点任务。按答题位置、样本逐级平均。"
-        "对角线为定义上的零，未习得任务用横线表示。单位为 $10^{-3}$ nat。", "",
-        " · ".join(f"T{i} {t}" for i,t in enumerate(order,1)), ""]
-    for field,label in (("M","预测漂移 M"),("R","细化漂移 R"),(f"L{depth}","末轮 KL")):
-        matrix = style.matrix([r | {"R":r[field]} for r in cells],order,arm)
+        "对角线为定义上的零，未习得任务用横线表示。单位为 $10^{-3}$ nat。",
+        "",
+        " · ".join(f"T{i} {t}" for i, t in enumerate(order, 1)),
+        "",
+    ]
+    for field, label in (("M", "预测漂移 M"), ("R", "细化漂移 R"), (f"L{depth}", "末轮 KL")):
+        matrix = style.matrix([r | {"R": r[field]} for r in cells], order, arm)
         block.extend([f"### {label}", "", matrix, ""])
     return "\n".join(block)
 
@@ -87,7 +123,7 @@ def trajectory(data, cells):
 def compare(name):
     if name == "interaction":
         return "交互差"
-    a,b = summary.CONTRASTS[name]
+    a, b = summary.CONTRASTS[name]
     return f"{LABELS[a]} − {LABELS[b]}"
 
 
@@ -101,14 +137,14 @@ def label_link(arm):
 
 def direction_table(group, directions):
     n = len(group["order"])
-    rows = {(r["arm"], r["reference"]):r for r in directions if int(r["stage"]) == n}
+    rows = {(r["arm"], r["reference"]): r for r in directions if int(r["stage"]) == n}
     refs = [a for a in LABELS if a != "without-fisher"]
     data = []
     for a in LABELS:
-        u = {float(rows[a,r]["U"]) for r in refs}
+        u = {float(rows[a, r]["U"]) for r in refs}
         if len(u) != 1:
             raise ValueError("The same LoRA update has more than one size.")
-        data.append([LABELS[a],f"{u.pop():.3f}",*[f"{float(rows[a,r]['alignment']):.4f}" for r in refs]])
+        data.append([LABELS[a], f"{u.pop():.3f}", *[f"{float(rows[a, r]['alignment']):.4f}" for r in refs]])
     return table(["训练时的标定", "$U$", *[LABELS[a] for a in refs]], data)
 
 
@@ -120,63 +156,121 @@ def detail(group, records, cells, angles):
     drifts, costs, gaps, pairs, first = [], [], [], [], []
     for a in LABELS:
         metrics = records[a]["run"]["metrics"]
-        scores_by_arm.append([label_link(a),*[display(metrics[k],bench,signed=i>=2) for i,k in enumerate(FIELDS)]])
-        vals = terminal(group,a)
-        drifts.append([LABELS[a],*[value(vals[f]) for f in ("J","M","R",*(f"L{i}" for i in range(2,depth+1)))]])
+        scores_by_arm.append(
+            [label_link(a), *[display(metrics[k], bench, signed=i >= 2) for i, k in enumerate(FIELDS)]]
+        )
+        vals = terminal(group, a)
+        drifts.append(
+            [LABELS[a], *[value(vals[f]) for f in ("J", "M", "R", *(f"L{i}" for i in range(2, depth + 1)))]]
+        )
         h = group["costs"][a]
-        costs.append([LABELS[a], *[f"{h[k]:.3f}" if h[k] is not None else "—" for k in ("trace","captured")],
-                      f"{h['retained']:.1%}" if h["retained"] is not None else "—", f"{h['regularizer']:.6g}",
-                      f"{h['training_seconds']/3600:.3f}", f"{h['calibration_seconds']/3600:.3f}"])
-    for c in (*summary.CONTRASTS,"interaction"):
+        costs.append(
+            [
+                LABELS[a],
+                *[f"{h[k]:.3f}" if h[k] is not None else "—" for k in ("trace", "captured")],
+                f"{h['retained']:.1%}" if h["retained"] is not None else "—",
+                f"{h['regularizer']:.6g}",
+                f"{h['training_seconds'] / 3600:.3f}",
+                f"{h['calibration_seconds'] / 3600:.3f}",
+            ]
+        )
+    for c in (*summary.CONTRASTS, "interaction"):
         gap = group["effects"][c]
-        gaps.append([compare(c),*[signed(gap[k]) for k in ("A","I","G","BWT","retention")],
-                     *[value(gap[k],True) for k in ("M","R",f"L{depth}")]])
+        gaps.append(
+            [
+                compare(c),
+                *[signed(gap[k]) for k in ("A", "I", "G", "BWT", "retention")],
+                *[value(gap[k], True) for k in ("M", "R", f"L{depth}")],
+            ]
+        )
         if c != "interaction":
             comp = group["paired"][c]["all"]
-            x, counts = comp["R"],comp["counts"]
-            ci = f"[{value(x['prompt_lower'],True)}, {value(x['prompt_upper'],True)}]"
-            pairs.append([compare(c),style.interval(comp["M"]),style.interval(x),ci,style.interval(comp[f"L{depth}"]),
-                          f"{counts['lower']} / {counts['total']}"])
+            x, counts = comp["R"], comp["counts"]
+            ci = f"[{value(x['prompt_lower'], True)}, {value(x['prompt_upper'], True)}]"
+            pairs.append(
+                [
+                    compare(c),
+                    style.interval(comp["M"]),
+                    style.interval(x),
+                    ci,
+                    style.interval(comp[f"L{depth}"]),
+                    f"{counts['lower']} / {counts['total']}",
+                ]
+            )
     for a in DISPLAY:
         out = group["first"][a]
-        first.append([LABELS[a],f"{mean(r['trial'] for r in out.values())*100:.3f}",
-                      sum(r["text"] for r in out.values()), sum(r["finish_reason"] for r in out.values()),
-                      *[signed(100*out[t]["delta"]) for t in order[:2]]])
-    final = {(r["task"],r["arm"]):float(r["R"]) for r in cells if r["subset"]=="all" and int(r["k"])==len(order)}
+        first.append(
+            [
+                LABELS[a],
+                f"{mean(r['trial'] for r in out.values()) * 100:.3f}",
+                sum(r["text"] for r in out.values()),
+                sum(r["finish_reason"] for r in out.values()),
+                *[signed(100 * out[t]["delta"]) for t in order[:2]],
+            ]
+        )
+    final = {
+        (r["task"], r["arm"]): float(r["R"]) for r in cells if r["subset"] == "all" and int(r["k"]) == len(order)
+    }
     k = "OP" if bench == "trace" else "pass@1"
-    return "\n".join([
-        f"# {style.TITLE[name]} · 循环梯度与预测保留", "",
-        "[四组实验](../overview.md) · [方法和设置](../../README.md) · [分数与漂移](../summary.json)"
-        " · [逐任务差值](../task-differences.csv) · [区间](../intervals.csv) · [各阶段配对](../cells.csv)", "",
-        "## 任务表现及漂移", "",
-        "各组任务监督均为末轮交叉熵。三个新增配置的名称链接至逐阶段分数、标定统计和三种漂移矩阵。", "",
-        table(["配置",k,"即时","净习得","BWT","FWT"],scores_by_arm), "",
-        f"漂移在相同参考答案前缀上计算，从各自习得时的检查点到最终检查点，按 {len(order)-1} 项旧任务等权平均。"
-        "列中单位为 $10^{-3}$ nat。$J=M+R$，显示值分别舍入。", "",
-        table(["配置","联合 J","预测 M","细化 R",*[f"第 {i} 轮 KL" for i in range(2,depth+1)]],drifts), "",
-        "## 按对照计算差值", "",
-        "左边配置减右边配置。前五列为百分点。后续变化贡献等于 BWT 差乘 $(K-1)/K$，与即时分差之和为最终分差。"
-        "交互差为多读出下的完整减局部，再减去末轮读出下的完整减局部。", "",
-        table(["对照","最终","即时","净习得","BWT","后续变化贡献","预测 M","细化 R","末轮 KL"],gaps), "",
-        "固定任务和训练种子。每项旧任务内对两组的相同评测题配对重采样 2,000 次，报告 95% 分位区间。"
-        "聚类区间将提示 token 完全相同的题成组重采样。末列数值为左侧配置的细化漂移更小的旧任务数。", "",
-        table(["对照","预测差与区间","细化差与区间","细化差聚类区间","末轮 KL 差与区间","R 更小"],pairs), "",
-        "## 逐任务细化漂移", "",
-        table(["旧任务", *LABELS.values()], [[t, *[value(final[t,a]) for a in LABELS]] for t in order[:-1]]), "",
-        "## 标定与训练统计", "",
-        "原始迹、保留迹分别按阶段平均。保留率为总保留迹除以总原始迹。加权罚项按第二阶段起的优化步数平均。"
-        "耗时为各次运行日志报告的阶段用时之和，训练与标定分列，各次运行的 GPU 负载可能不同。", "",
-        table(["配置","原始迹","保留迹","保留率","加权罚项","训练小时","标定小时"],costs), "",
-        "## 相同首任务锚点的更新方向", "",
-        f"首任务为 {order[0]}。每行将之后全部阶段的累计权重更新分别投影至各列的首任务 Fisher 摘要。"
-        "$U$ 为累计更新的平方范数。其余列为实际投影能量与同尺度各向同性参照之比。"
-        " [定义](../../../refinement-drift-seed11/README.md#位移大小与方向的补充检查) · [逐阶段能量](../directions.csv)", "",
-        direction_table(group, angles), "",
-        "## 首阶段生成核验", "",
-        "各组首阶段 LoRA 因子与主方法一致。全任务均分取该行所有任务等权平均。"
-        "文本、终止原因和两个任务的分差以同一底座和基准的秩 8 主方法为参照。"
-        "前两项任务分别涉及首任务即时分数和第二项任务学习前分数。", "",
-        table(["配置","全任务均分","文本差异题数","终止差异题数",*(t+" 分差" for t in order[:2])],first), ""])
+    return "\n".join(
+        [
+            f"# {style.TITLE[name]} · 循环梯度与预测保留",
+            "",
+            "[四组实验](../overview.md) · [方法和设置](../../README.md) · [分数与漂移](../summary.json)"
+            " · [逐任务差值](../task-differences.csv) · [区间](../intervals.csv) · [各阶段配对](../cells.csv)",
+            "",
+            "## 任务表现及漂移",
+            "",
+            "各组任务监督均为末轮交叉熵。三个新增配置的名称链接至逐阶段分数、标定统计和三种漂移矩阵。",
+            "",
+            table(["配置", k, "即时", "净习得", "BWT", "FWT"], scores_by_arm),
+            "",
+            f"漂移在相同参考答案前缀上计算，从各自习得时的检查点到最终检查点，按 {len(order) - 1} 项旧任务等权平均。"
+            "列中单位为 $10^{-3}$ nat。$J=M+R$，显示值分别舍入。",
+            "",
+            table(["配置", "联合 J", "预测 M", "细化 R", *[f"第 {i} 轮 KL" for i in range(2, depth + 1)]], drifts),
+            "",
+            "## 按对照计算差值",
+            "",
+            "左边配置减右边配置。前五列为百分点。后续变化贡献等于 BWT 差乘 $(K-1)/K$，与即时分差之和为最终分差。"
+            "交互差为多读出下的完整减局部，再减去末轮读出下的完整减局部。",
+            "",
+            table(["对照", "最终", "即时", "净习得", "BWT", "后续变化贡献", "预测 M", "细化 R", "末轮 KL"], gaps),
+            "",
+            "固定任务和训练种子。每项旧任务内对两组的相同评测题配对重采样 2,000 次，报告 95% 分位区间。"
+            "聚类区间将提示 token 完全相同的题成组重采样。末列数值为左侧配置的细化漂移更小的旧任务数。",
+            "",
+            table(["对照", "预测差与区间", "细化差与区间", "细化差聚类区间", "末轮 KL 差与区间", "R 更小"], pairs),
+            "",
+            "## 逐任务细化漂移",
+            "",
+            table(["旧任务", *LABELS.values()], [[t, *[value(final[t, a]) for a in LABELS]] for t in order[:-1]]),
+            "",
+            "## 标定与训练统计",
+            "",
+            "原始迹、保留迹分别按阶段平均。保留率为总保留迹除以总原始迹。加权罚项按第二阶段起的优化步数平均。"
+            "耗时为各次运行日志报告的阶段用时之和，训练与标定分列，各次运行的 GPU 负载可能不同。",
+            "",
+            table(["配置", "原始迹", "保留迹", "保留率", "加权罚项", "训练小时", "标定小时"], costs),
+            "",
+            "## 相同首任务锚点的更新方向",
+            "",
+            f"首任务为 {order[0]}。每行将之后全部阶段的累计权重更新分别投影至各列的首任务 Fisher 摘要。"
+            "$U$ 为累计更新的平方范数。其余列为实际投影能量与同尺度各向同性参照之比。"
+            " [定义](../../../refinement-drift-seed11/README.md#位移大小与方向的补充检查) · [逐阶段能量](../directions.csv)",
+            "",
+            direction_table(group, angles),
+            "",
+            "## 首阶段生成核验",
+            "",
+            "各组首阶段 LoRA 因子与主方法一致。全任务均分取该行所有任务等权平均。"
+            "文本、终止原因和两个任务的分差以同一底座和基准的秩 8 主方法为参照。"
+            "前两项任务分别涉及首任务即时分数和第二项任务学习前分数。",
+            "",
+            table(["配置", "全任务均分", "文本差异题数", "终止差异题数", *(t + " 分差" for t in order[:2])], first),
+            "",
+        ]
+    )
 
 
 def absolute(groups, *, drift=False):
@@ -186,15 +280,15 @@ def absolute(groups, *, drift=False):
         for key in style.TITLE:
             group = groups[key]
             if drift:
-                entry = terminal(group,arm)
+                entry = terminal(group, arm)
                 row.append(f"{value(entry['M'])} / {value(entry['R'])}")
             else:
                 score = group["arms"][arm]["scores"]
-                a = display(score["A"]/100,group["bench"])
-                bwt = display(score["BWT"]/100,group["bench"],signed=True)
+                a = display(score["A"] / 100, group["bench"])
+                bwt = display(score["BWT"] / 100, group["bench"], signed=True)
                 row.append(f"{a} / {bwt}")
         body.append(row)
-    return table(["配置",*style.TITLE.values()],body)
+    return table(["配置", *style.TITLE.values()], body)
 
 
 def refinement(groups):
@@ -204,133 +298,242 @@ def refinement(groups):
         contrast = group["effects"]["refinement"]
         paired = group["paired"]["refinement"]["all"]
         cnt = paired["counts"]
-        rows.append([style.TITLE[key],*[signed(contrast[f]) for f in ("A","I","BWT")],
-                     style.interval(paired["M"]), style.interval(paired["R"]), f"{cnt['lower']} / {cnt['total']}"])
-    return table(["设置","最终分差","即时分差","BWT 差","预测漂移差与区间","细化漂移差与区间","R 更小"],rows)
+        rows.append(
+            [
+                style.TITLE[key],
+                *[signed(contrast[f]) for f in ("A", "I", "BWT")],
+                style.interval(paired["M"]),
+                style.interval(paired["R"]),
+                f"{cnt['lower']} / {cnt['total']}",
+            ]
+        )
+    return table(["设置", "最终分差", "即时分差", "BWT 差", "预测漂移差与区间", "细化漂移差与区间", "R 更小"], rows)
 
 
 def links(groups, prefix):
-    headers = ["配置", *[f"[{v}]({prefix}{k}/overview.md)" for k,v in style.TITLE.items()]]
+    headers = ["配置", *[f"[{v}]({prefix}{k}/overview.md)" for k, v in style.TITLE.items()]]
     rows = []
     for a in DISPLAY:
         line = [LABELS[a]]
         for k in style.TITLE:
             g = groups[k]
-            x = display(g["arms"][a]["scores"]["A"]/100,g["bench"])
+            x = display(g["arms"][a]["scores"]["A"] / 100, g["bench"])
             line.append(f"[{x}]({prefix}{k}/{a}.md)")
         rows.append(line)
-    return table(headers,rows)
+    return table(headers, rows)
 
 
 def paper(groups, path):
-    return "\n".join([
-        "#### 任务分数与历史分布变化", "",
-        "每个模型和基准新增三条秩 8 训练轨迹，共 108 个阶段、31,320 次优化更新、984 个阶段与任务组合、"
-        "614,112 条测试生成和 438 个旧任务与后续阶段的漂移配对。无 Fisher、Final Fisher 和 Ours 沿用原检查点。"
-        f" [完整矩阵与逐任务差值]({path}overview.md) · [汇总数据]({path}summary.json)", "",
-        "每格为**最终分数 / BWT**。TRACE 使用 OP，CRG 使用 pass@1，均按百分制显示。"
-        "Final Fisher 对应 Ouro 的 Fisher(4) 和 Inkling 的 Fisher(3)。Ours 的读出集合分别为第 2 至 4 轮和第 2 至 3 轮。", "",
-        absolute(groups), "",
-        "下表每格为**预测漂移 M / 细化漂移 R**，单位为 $10^{-3}$ nat。六组均在相同的全套诊断读出上测量。"
-        "每项旧任务用自己的习得检查点作锚点，取末阶段差异后对任务等权平均。TRACE 有 7 个旧任务，CRG 有 9 个。", "",
-        absolute(groups,drift=True), "",
-        "#### 联合分布与边缘预测分布", "",
-        "差值为 Ours 减 Prediction-only，生成分差以百分点计。M、R 在同一旧任务内逐题配对重采样 2,000 次，"
-        "方括号内为 95% 分位区间。区间条件于给定的任务序列和训练检查点。末列统计 Ours 的 R 较小的任务数。"
-        f" [相同提示聚类的区间]({path}intervals.csv) · [逐任务结果]({path}tasks.svg)", "",
-        refinement(groups), "",
-        f"![三种固定读出或梯度路径的比较]({path}paths.svg)", "",
-        "前两组分别在末轮和多读出标定下取完整梯度减局部梯度。第三组在完整梯度下取联合分布减边缘预测分布。"
-        "所有数值使用未舍入的单元格计算。"])
+    return "\n".join(
+        [
+            "#### 任务分数与历史分布变化",
+            "",
+            "每个模型和基准新增三条秩 8 训练轨迹，共 108 个阶段、31,320 次优化更新、984 个阶段与任务组合、"
+            "614,112 条测试生成和 438 个旧任务与后续阶段的漂移配对。无 Fisher、Final Fisher 和 Ours 沿用原检查点。"
+            f" [完整矩阵与逐任务差值]({path}overview.md) · [汇总数据]({path}summary.json)",
+            "",
+            "每格为**最终分数 / BWT**。TRACE 使用 OP，CRG 使用 pass@1，均按百分制显示。"
+            "Final Fisher 对应 Ouro 的 Fisher(4) 和 Inkling 的 Fisher(3)。Ours 的读出集合分别为第 2 至 4 轮和第 2 至 3 轮。",
+            "",
+            absolute(groups),
+            "",
+            "下表每格为**预测漂移 M / 细化漂移 R**，单位为 $10^{-3}$ nat。六组均在相同的全套诊断读出上测量。"
+            "每项旧任务用自己的习得检查点作锚点，取末阶段差异后对任务等权平均。TRACE 有 7 个旧任务，CRG 有 9 个。",
+            "",
+            absolute(groups, drift=True),
+            "",
+            "#### 联合分布与边缘预测分布",
+            "",
+            "差值为 Ours 减 Prediction-only，生成分差以百分点计。M、R 在同一旧任务内逐题配对重采样 2,000 次，"
+            "方括号内为 95% 分位区间。区间条件于给定的任务序列和训练检查点。末列统计 Ours 的 R 较小的任务数。"
+            f" [相同提示聚类的区间]({path}intervals.csv) · [逐任务结果]({path}tasks.svg)",
+            "",
+            refinement(groups),
+            "",
+            f"![三种固定读出或梯度路径的比较]({path}paths.svg)",
+            "",
+            "前两组分别在末轮和多读出标定下取完整梯度减局部梯度。第三组在完整梯度下取联合分布减边缘预测分布。"
+            "所有数值使用未舍入的单元格计算。",
+        ]
+    )
 
 
 def overview(groups):
     differences = []
-    for c in (*summary.CONTRASTS,"interaction"):
+    for c in (*summary.CONTRASTS, "interaction"):
         for key in style.TITLE:
             gap = groups[key]["effects"][c]
-            differences.append([compare(c),style.TITLE[key],*[signed(gap[f]) for f in ("A","I","BWT")],
-                                *[value(gap[f],True) for f in ("M","R")]])
-    return "\n".join([
-        "# 循环梯度与细化保留 · 秩 8", "",
-        "[实验协议](../README.md) · [稿件](../../../paper.md#410-循环梯度与预测保留的消融)"
-        " · [未舍入的结果](summary.json) · [阶段与任务配对](cells.csv) · [逐任务差值](task-differences.csv)"
-        " · [方向诊断](directions.csv) · [训练记录](../swanlab-runs.json)", "",
-        "## 阶段矩阵", "",
-        "点击分数查看每条新轨迹的逐任务生成成绩、训练预算、预测漂移、细化漂移和末轮 KL。"
-        "点击列标题查看同一设置下六组结果、标定尺度、更新方向和首阶段生成复核。", "",
-        links(groups,""), "", paper(groups,""), "",
-        "## 固定其他条件的差值", "",
-        "取左侧配置减右侧配置。交互差等于多读出的完整与局部梯度分差减末轮的相应分差，"
-        "也等于完整梯度下的多读出与末轮分差减局部梯度下的相应分差。所有漂移仍以 $10^{-3}$ nat 表示。", "",
-        table(["对照","设置","最终","即时","BWT","预测 M","细化 R"],differences,left=2), "",
-        "## 逐项旧任务差值", "",
-        "只列旧任务。BWT 列为该任务上最终减即时的变化量之差。最后一列为剔除该任务后其余旧任务等权的细化漂移差。", "",
-        "![逐项旧任务与剔除单项后的均值](tasks.svg)", ""])
+            differences.append(
+                [
+                    compare(c),
+                    style.TITLE[key],
+                    *[signed(gap[f]) for f in ("A", "I", "BWT")],
+                    *[value(gap[f], True) for f in ("M", "R")],
+                ]
+            )
+    return "\n".join(
+        [
+            "# 循环梯度与细化保留 · 秩 8",
+            "",
+            "[实验协议](../README.md) · [稿件](../../../paper.md#410-循环梯度与预测保留的消融)"
+            " · [未舍入的结果](summary.json) · [阶段与任务配对](cells.csv) · [逐任务差值](task-differences.csv)"
+            " · [方向诊断](directions.csv) · [训练记录](../swanlab-runs.json)",
+            "",
+            "## 阶段矩阵",
+            "",
+            "点击分数查看每条新轨迹的逐任务生成成绩、训练预算、预测漂移、细化漂移和末轮 KL。"
+            "点击列标题查看同一设置下六组结果、标定尺度、更新方向和首阶段生成复核。",
+            "",
+            links(groups, ""),
+            "",
+            paper(groups, ""),
+            "",
+            "## 固定其他条件的差值",
+            "",
+            "取左侧配置减右侧配置。交互差等于多读出的完整与局部梯度分差减末轮的相应分差，"
+            "也等于完整梯度下的多读出与末轮分差减局部梯度下的相应分差。所有漂移仍以 $10^{-3}$ nat 表示。",
+            "",
+            table(["对照", "设置", "最终", "即时", "BWT", "预测 M", "细化 R"], differences, left=2),
+            "",
+            "## 逐项旧任务差值",
+            "",
+            "只列旧任务。BWT 列为该任务上最终减即时的变化量之差。最后一列为剔除该任务后其余旧任务等权的细化漂移差。",
+            "",
+            "![逐项旧任务与剔除单项后的均值](tasks.svg)",
+            "",
+        ]
+    )
 
 
 def verify(group, records, cells, angles):
-    m,b = group["model"],group["bench"]
+    m, b = group["model"], group["bench"]
     order, arms = group["order"], group["arms"]
     n = len(order)
-    if (set(arms) != set(LABELS) or set(records) != set(LABELS)
-            or order != records[MAIN]["order"] or len(cells) != len(LABELS)*n*(n-1)//2
-            or len(angles) != len(LABELS)*(len(LABELS)-1)*(n-1)):
+    if (
+        set(arms) != set(LABELS)
+        or set(records) != set(LABELS)
+        or order != records[MAIN]["order"]
+        or len(cells) != len(LABELS) * n * (n - 1) // 2
+        or len(angles) != len(LABELS) * (len(LABELS) - 1) * (n - 1)
+    ):
         raise ValueError("Missing arms or paired records.")
-    targets = {(a,i,k) for a in LABELS for i in range(1,n) for k in range(i+1,n+1)}
-    last = {a:[] for a in LABELS}
+    targets = {(a, i, k) for a in LABELS for i in range(1, n) for k in range(i + 1, n + 1)}
+    last = {a: [] for a in LABELS}
     for row in cells:
         a, i, k = row["arm"], int(row["i"]), int(row["k"])
-        if ((a,i,k) not in targets or row["task"] != order[i-1]
-                or int(row["count"]) != group["tasks"][row["task"]]["count"]
-                or not isclose(float(row["J"]),float(row["M"])+float(row["R"]),abs_tol=1e-10)):
+        if (
+            (a, i, k) not in targets
+            or row["task"] != order[i - 1]
+            or int(row["count"]) != group["tasks"][row["task"]]["count"]
+            or not isclose(float(row["J"]), float(row["M"]) + float(row["R"]), abs_tol=1e-10)
+        ):
             raise ValueError("Invalid stage pair.")
-        targets.remove((a,i,k))
+        targets.remove((a, i, k))
         if k == n:
             last[a].append(row)
     for a in LABELS:
         rec = records[a]["run"]
-        if (arms[a]["scores"] != summary.analysis.behavior(order,rec)
-                or group["costs"][a] != results.history(rec["training"])):
+        if arms[a]["scores"] != summary.analysis.behavior(order, rec) or group["costs"][a] != results.history(
+            rec["training"]
+        ):
             raise ValueError("Wrong behavior or calibration records.")
-        for k,v in terminal(group,a).items():
-            if not isclose(mean(float(x[k]) for x in last[a]),v,abs_tol=1e-12):
+        for k, v in terminal(group, a).items():
+            if not isclose(mean(float(x[k]) for x in last[a]), v, abs_tol=1e-12):
                 raise ValueError("Drift endpoint does not match the full panel.")
-    diff, _ = summary.differences(m,b,order,arms,group["paired"],[
-        r | {"k":int(r["k"]), **{k:float(r[k]) for k in
-             (*summary.analysis.keys(m),"score","acquired","forgetting")}} for r in cells])
+    diff, _ = summary.differences(
+        m,
+        b,
+        order,
+        arms,
+        group["paired"],
+        [
+            r
+            | {
+                "k": int(r["k"]),
+                **{k: float(r[k]) for k in (*summary.analysis.keys(m), "score", "acquired", "forgetting")},
+            }
+            for r in cells
+        ],
+    )
     if diff != group["effects"]:
         raise ValueError("Inconsistent task weighting or direction of contrast.")
 
 
-def render(manuscript=False,check=False):
+def repeats(groups):
+    rows = []
+    for k in style.TITLE:
+        bench = k.split("-")[1]
+        for a in LABELS:
+            item = groups[k][a]
+            total = item["totals"]
+            rows.append(
+                [
+                    style.TITLE[k],
+                    LABELS[a],
+                    display(item["official"], bench),
+                    display(item["repeat"], bench),
+                    signed((item["repeat"] - item["official"]) * 100),
+                    *[f"{total[k]:,}" for k in ("count", "text", "finish", "score_up", "score_down")],
+                ]
+            )
+    return "\n".join(
+        [
+            "# 末阶段固定权重复测",
+            "",
+            "[主评与配对结果](overview.md) · [复测定义](../README.md#末阶段检查点复测) · "
+            + " · ".join(f"[{v}]({k}/terminal.json)" for k, v in style.TITLE.items()),
+            "",
+            "在每个底座和基准内，六个末阶段检查点在同一个新建 vLLM 引擎内各测试一次，合计 141,528 条额外生成。"
+            "每次生成前后独立核对实际的 Q/V 权重。批量、顺序和生成上限沿用主评，差值为复测减主评，单位为百分点。"
+            "文本和终止原因的变化按题计。单题得分上升和下降的计数不等于宏平均分差，尤其是按语料聚合的指标。"
+            "复测不替代主评，不涉及重新训练。",
+            "",
+            table(
+                ["设置", "标定", "主评", "复测", "分差", "样本", "文本不同", "终止不同", "单题上升", "单题下降"],
+                rows,
+                left=2,
+            ),
+            "",
+        ]
+    )
+
+
+def render(manuscript=False, check=False):
     results.development()
+    manifest.verify(REPORT)
     source = read(REPORT / "summary.json")
     groups = source["groups"]
-    if set(groups) != set(style.TITLE) or (source["draws"],source["seed"]) != (2000,11):
+    if set(groups) != set(style.TITLE) or (source["draws"], source["seed"]) != (2000, 11):
         raise ValueError("Invalid benchmark or bootstrap coverage.")
     with (REPORT / "cells.csv").open() as f:
         rows = [r for r in csv.DictReader(f) if r["subset"] == "all"]
     with (REPORT / "directions.csv").open() as f:
         directions = list(csv.DictReader(f))
-    files = {}
-    for m,b in results.GROUPS:
+    files, replays = {}, {}
+    for m, b in results.GROUPS:
         name = f"{m}-{b}"
-        records = {a:results.validated(m,b,a) for a in LABELS}
+        records = {a: results.validated(m, b, a) for a in LABELS}
         cells = [r for r in rows if r["model"] == m and r["bench"] == b]
         angles = [r for r in directions if r["model"] == m and r["bench"] == b]
-        verify(groups[name],records,cells,angles)
-        files[REPORT/name/"overview.md"] = detail(groups[name],records,cells,angles)
+        verify(groups[name], records, cells, angles)
+        if (REPORT / name / "terminal.json").exists():
+            replays[name] = retest.verified(m, b, records)
+        files[REPORT / name / "overview.md"] = detail(groups[name], records, cells, angles)
         for a in DISPLAY:
-            files[REPORT/name/f"{a}.md"] = trajectory(records[a],cells)
-    files[REPORT/"overview.md"] = overview(groups)
+            files[REPORT / name / f"{a}.md"] = trajectory(records[a], cells)
+    files[REPORT / "overview.md"] = overview(groups)
+    if set(replays) == set(groups):
+        files[REPORT / "terminal.md"] = repeats(replays)
+        files[REPORT / "overview.md"] += "\n[末阶段固定权重复测](terminal.md)\n"
     if manuscript:
+        if manifest.BUNDLE != HERE:
+            raise ValueError("The main manuscript refers to the published bundle. Omit --manuscript on a replay.")
         repo = HERE.parents[1]
         paper_path = repo / "paper.md"
         docs_path = repo / "docs/README.md"
         prefix = f"experiments/{HERE.name}/report/"
-        files[paper_path] = insert(paper_path.read_text(),paper(groups,prefix))
-        files[docs_path] = insert(docs_path.read_text(),links(groups,"../"+prefix))
+        files[paper_path] = insert(paper_path.read_text(), paper(groups, prefix))
+        files[docs_path] = insert(docs_path.read_text(), links(groups, "../" + prefix))
     for path, text in files.items():
         if check:
             if path.read_text() != text:
@@ -342,7 +545,7 @@ def render(manuscript=False,check=False):
 
 if __name__ == "__main__":
     parser = ArgumentParser(description=__doc__)
-    parser.add_argument("--manuscript",action="store_true")
-    parser.add_argument("--check",action="store_true")
+    parser.add_argument("--manuscript", action="store_true")
+    parser.add_argument("--check", action="store_true")
     flags = parser.parse_args()
-    render(flags.manuscript,flags.check)
+    render(flags.manuscript, flags.check)

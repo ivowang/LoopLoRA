@@ -11,7 +11,7 @@ import torch
 
 from looplora.reproduce import require_digest
 from looplora.run import write_json
-from . import drift, results, runner
+from . import drift, manifest, results, runner
 from .drift import analysis
 from .runner import ARMS, DEPTH, MAIN, protocol, read
 
@@ -56,7 +56,7 @@ def differences(model, bench, order, arms, stats, rows):
     """Signed task and overall differences. Provide all omissions for the primary old-task mean."""
     last = len(order)
     by_task = {(r["arm"], r["task"]): r for r in rows if r["k"] == last and r["subset"] == "all"}
-    metrics = ("M", "R", "J", *(f"L{d}" for d in range(2, DEPTH[model]+1)))
+    metrics = ("M", "R", "J", *(f"L{d}" for d in range(2, DEPTH[model] + 1)))
     gaps, details = {}, []
     for name, (a, b) in CONTRASTS.items():
         gap = ink.gap(arms[a]["scores"], arms[b]["scores"], last)
@@ -64,9 +64,19 @@ def differences(model, bench, order, arms, stats, rows):
         block = []
         for t in order[:-1]:
             lhs, rhs = by_task[a, t], by_task[b, t]
-            item = {k:lhs[k] - rhs[k] for k in (*metrics, "acquired", "score", "forgetting")}
-            block.append(dict(model=model, bench=bench, contrast=name, reference=a, subtract=b, task=t,
-                              count=lhs["count"], **item))
+            item = {k: lhs[k] - rhs[k] for k in (*metrics, "acquired", "score", "forgetting")}
+            block.append(
+                dict(
+                    model=model,
+                    bench=bench,
+                    contrast=name,
+                    reference=a,
+                    subtract=b,
+                    task=t,
+                    count=lhs["count"],
+                    **item,
+                )
+            )
         if not isclose(-mean(r["forgetting"] for r in block), gap["BWT"], abs_tol=1e-10):
             raise ValueError("BWT sign or old-task coverage mismatch.")
         for k in metrics:
@@ -80,7 +90,7 @@ def differences(model, bench, order, arms, stats, rows):
                 r[f"{k}_without_task"] = mean(s[k] for s in block if s["task"] != r["task"])
         details.extend(block)
         gaps[name] = gap
-    gaps["interaction"] = {k: interaction({c:g[k] for c,g in gaps.items()}) for k in gaps["refinement"]}
+    gaps["interaction"] = {k: interaction({c: g[k] for c, g in gaps.items()}) for k in gaps["refinement"]}
     return gaps, details
 
 
@@ -105,10 +115,10 @@ def archived_measurements(model, bench, arm, original, record):
 def history(model, record, n):
     cfg = protocol.config(record)
     bank = None
-    for i in range(1, n+1):
+    for i in range(1, n + 1):
         stage = require_digest(*protocol.checkpoint(record, i))
         bank = runner.SHARED.check_stage(stage, i, cfg, bank, record["training"][str(i)])
-    if len(bank) != {"inkling":24, "ouro":48}[model]:
+    if len(bank) != {"inkling": 24, "ouro": 48}[model]:
         raise ValueError("Missing Q/V projectors.")
     return {k: v["all"] for k, v in bank.items()}
 
@@ -126,17 +136,31 @@ def directions(model, bench, order, runs):
             raise ValueError("Different projection names.")
         for name, state in bank.items():
             first = runs[MAIN][name]["branches"][0]
-            if (len(state["branches"]) != n or len(state["history"]) != (n if arm in refs else 0)
-                    or any(not torch.equal(first[f], state["branches"][0][f]) for f in ("a", "b"))):
+            if (
+                len(state["branches"]) != n
+                or len(state["history"]) != (n if arm in refs else 0)
+                or any(not torch.equal(first[f], state["branches"][0][f]) for f in ("a", "b"))
+            ):
                 raise ValueError(f"Unequal first-stage factors or missing frozen history at {name}.")
     rows = []
-    for stage in range(2, n+1):
+    for stage in range(2, n + 1):
         for arm, bank in runs.items():
             for ref in refs:
-                pieces = [direction.energy(bank[name]["branches"][1:stage], runs[ref][name]["history"][0])
-                          for name in names]
-                rows.append(dict(model=model, bench=bench, task=order[0], stage=stage, arm=arm, reference=ref,
-                                 **direction.aggregate(pieces)))
+                pieces = [
+                    direction.energy(bank[name]["branches"][1:stage], runs[ref][name]["history"][0])
+                    for name in names
+                ]
+                rows.append(
+                    dict(
+                        model=model,
+                        bench=bench,
+                        task=order[0],
+                        stage=stage,
+                        arm=arm,
+                        reference=ref,
+                        **direction.aggregate(pieces),
+                    )
+                )
     return rows
 
 
@@ -174,21 +198,37 @@ def group(model, bench):
         states[arm] = history(model, record, len(order))
         costs[arm] = results.history(record["training"])
     for log in logs.values():
-        if (log["metadata"]["torch"] != logs[MAIN]["metadata"]["torch"]
-                or log["pairs"][0]["anchor_sha256"] != logs[MAIN]["pairs"][0]["anchor_sha256"]):
+        if (
+            log["metadata"]["torch"] != logs[MAIN]["metadata"]["torch"]
+            or log["pairs"][0]["anchor_sha256"] != logs[MAIN]["pairs"][0]["anchor_sha256"]
+        ):
             raise ValueError("Different first-task anchors or PyTorch builds.")
     groups = [analysis.clusters(original.candidates[t]["token_ids"]) for t in order[:-1]]
     stats = paired(model, order, tips, groups, arms)
     gaps, details = differences(model, bench, order, arms, stats, rows)
     counts = ink.coverage(order, tasks, len(ARMS))
-    counts["terminal_pairs"] = len(ARMS)*(len(order)-1)
+    counts["terminal_pairs"] = len(ARMS) * (len(order) - 1)
     checks = [pair for arm in ARMS for pair in logs[arm]["pairs"]]
-    if (len(checks) != counts["pairs"] or sum(p["positions"] for p in checks) != counts["positions"] + counts["eos"]
-            or sum(r["count"] for r in rows if r["arm"] in ARMS and r["subset"] == "all") != counts["responses"]):
+    if (
+        len(checks) != counts["pairs"]
+        or sum(p["positions"] for p in checks) != counts["positions"] + counts["eos"]
+        or sum(r["count"] for r in rows if r["arm"] in ARMS and r["subset"] == "all") != counts["responses"]
+    ):
         raise ValueError("Incomplete new stage-pair outputs.")
-    summary = dict(model=model, bench=bench, order=order, tasks=tasks, arms=arms, costs=costs, effects=gaps,
-                   paired=stats, new_runs=counts, first=first, max_chain_error=max(p["checks"]["joint"] for p in checks),
-                   unique_prompts={t: len(np.unique(v)) for t, v in zip(order[:-1], groups, strict=True)})
+    summary = dict(
+        model=model,
+        bench=bench,
+        order=order,
+        tasks=tasks,
+        arms=arms,
+        costs=costs,
+        effects=gaps,
+        paired=stats,
+        new_runs=counts,
+        first=first,
+        max_chain_error=max(p["checks"]["joint"] for p in checks),
+        unique_prompts={t: len(np.unique(v)) for t, v in zip(order[:-1], groups, strict=True)},
+    )
     return summary, rows, details, directions(model, bench, order, states), {a: logs[a] for a in ARMS}
 
 
@@ -201,6 +241,11 @@ def publish(output):
     for m, b in results.GROUPS:
         key = f"{m}-{b}"
         summary, rows, tasks, angles, audit = group(m, b)
+        if output.resolve() != results.REPORT.resolve():
+            (output / key).mkdir(exist_ok=True)
+            for arm in ARMS:
+                name = f"{arm}.json"
+                (output / key / name).write_bytes((results.REPORT / key / name).read_bytes())
         print(key, summary["new_runs"], flush=True)
         groups[key] = summary
         write_json(logs / f"{key}.json", audit)
@@ -211,16 +256,40 @@ def publish(output):
             left, right = CONTRASTS[contrast]
             for sub, study in estimates.items():
                 for metric in analysis.keys(m):
-                    intervals.append(dict(model=m, bench=b, contrast=contrast, reference=left, subtract=right,
-                                          subset=sub, metric=metric, **study[metric]))
-    counts = {k:sum(g["new_runs"][k] for g in groups.values()) for k in summary["new_runs"]}
-    expected = {"trajectories":12, "stages":108, "cells":984, "predictions":614112, "pairs":438, "terminal_pairs":96}
-    if any(counts[k] != v for k, v in expected.items()) or len(cells) != 2*counts["pairs"]*len(analysis.SUBSETS):
+                    intervals.append(
+                        dict(
+                            model=m,
+                            bench=b,
+                            contrast=contrast,
+                            reference=left,
+                            subtract=right,
+                            subset=sub,
+                            metric=metric,
+                            **study[metric],
+                        )
+                    )
+    counts = {k: sum(g["new_runs"][k] for g in groups.values()) for k in summary["new_runs"]}
+    expected = {
+        "trajectories": 12,
+        "stages": 108,
+        "cells": 984,
+        "predictions": 614112,
+        "pairs": 438,
+        "terminal_pairs": 96,
+    }
+    if any(counts[k] != v for k, v in expected.items()) or len(cells) != 2 * counts["pairs"] * len(
+        analysis.SUBSETS
+    ):
         raise ValueError("Incorrect aggregate coverage.")
-    for name, values in (("cells", cells), ("task-differences", details),
-                         ("directions", alignments), ("intervals", intervals)):
+    for name, values in (
+        ("cells", cells),
+        ("task-differences", details),
+        ("directions", alignments),
+        ("intervals", intervals),
+    ):
         analysis.write_csv(output / f"{name}.csv", values)
-    write_json(output / "summary.json", {"seed":11, "draws":analysis.DRAWS, "groups":groups, "new_runs":counts})
+    write_json(output / "summary.json", {"seed": 11, "draws": analysis.DRAWS, "groups": groups, "new_runs": counts})
+    manifest.seal(output)
 
 
 if __name__ == "__main__":

@@ -486,7 +486,7 @@ InfLoRA 固定输入因子，LoopLoRA 同时学习输入、输出因子。以下
 
 #### 六个顺序基线与两个秩的漂移
 
-主实验及消融合计 44 条轨迹、396 个训练检查点和 1,606 个旧任务与后续阶段的配对。每个底座、每个基准均有 8 条主实验轨迹和 3 条独立消融轨迹。TRACE 的前 7 项任务含 7,594 条测试记录，CRG 的前 9 项含 3,600 条。参考答案按对应任务的生成预算截取。主统计不含另加的 EOS。下表每格为**预测漂移 $M$ / 细化漂移 $R$**，单位为 $10^{-3}$ nat。各底座的读出和词表不同。 [主实验与 Ouro 消融](experiments/refinement-drift-seed11/report/overview.md) · [Inkling 消融](experiments/inkling-fisher-ablation-seed11/report/overview.md) · [两秩与六基线的 48 组配对比较](experiments/refinement-drift-seed11/report/baselines.md)
+本节的主实验与标定读出消融合计 44 条轨迹、396 个训练检查点和 1,606 个旧任务与后续阶段的配对。每个底座、每个基准均有 8 条主实验轨迹和 3 条独立消融轨迹。TRACE 的前 7 项任务含 7,594 条测试记录，CRG 的前 9 项含 3,600 条。参考答案按对应任务的生成预算截取。主统计不含另加的 EOS。下表每格为**预测漂移 $M$ / 细化漂移 $R$**，单位为 $10^{-3}$ nat。各底座的读出和词表不同。 [主实验与 Ouro 消融](experiments/refinement-drift-seed11/report/overview.md) · [Inkling 消融](experiments/inkling-fisher-ablation-seed11/report/overview.md) · [两秩与六基线的 48 组配对比较](experiments/refinement-drift-seed11/report/baselines.md)
 
 | 方法 | Ouro TRACE | Ouro CRG | Inkling TRACE | Inkling CRG |
 | --- | ---: | ---: | ---: | ---: |
@@ -604,9 +604,9 @@ Prediction-only 在每个前缀独立抽样 $y\sim m_i$，对同一个候选 tok
 
 ## 5. 实验范围与重复计量
 
-每套任务流使用一个顺序和一个训练种子。输入侧 Fisher 将权重敏感度压缩为逐投影的低秩近似。两个底座上各有三组启用 Fisher 的秩 8 配置，在同一底座内对齐标定样本、观测次数和摘要秩，前后向的总循环次数随标定深度而变。无 Fisher 配置跳过标定。项目早期对 TRACE 的结构与超参探索接触过官方测试集。不同底座上的结果各自对应其原生轮数、tokenizer 和评测精度。
+每套任务流使用一个顺序和一个训练种子。输入侧 Fisher 将权重敏感度压缩为逐投影的低秩近似。表 2 在每个底座上列出三组启用 Fisher 的秩 8 配置。§4.10 新增三组，另复用表 2 的末轮和多读出标定。各组在同一底座和基准内对齐标定样本、观测次数和摘要秩，前后向的总循环次数随读出集合与梯度路径而变。无 Fisher 配置跳过标定。项目早期对 TRACE 的结构与超参探索接触过官方测试集。不同底座上的结果各自对应其原生轮数、tokenizer 和评测精度。
 
-在 Ouro 的每个基准内，四组秩 8 配置的首阶段 LoRA 因子逐张量一致。在同一 CPU 环境下按评测代码重建的 48 个 Q/V 投影也具有相同摘要。以下列出首阶段检查点在全部任务上的平均分，以及独立 vLLM 贪心评测中与 Fisher(2,3,4) 的输出文本不同的样本数。 [逐任务计数和权重摘要](experiments/trace-native-ce-seed11/report/first-stage.json) · [核验程序](experiments/trace-native-ce-seed11/first_stage.py)
+在 Ouro 的每个基准内，表 2 中四组秩 8 配置的首阶段 LoRA 因子逐张量一致。在同一 CPU 环境下按评测代码重建的 48 个 Q/V 投影也具有相同摘要。以下列出首阶段检查点在全部任务上的平均分，以及独立 vLLM 贪心评测中与 Fisher(2,3,4) 的输出文本不同的样本数。 [逐任务计数和权重摘要](experiments/trace-native-ce-seed11/report/first-stage.json) · [核验程序](experiments/trace-native-ce-seed11/first_stage.py)
 
 | 配置 | TRACE 首阶段 OP | 文本不同数 / 7,794 | CRG 首阶段 pass@1 | 文本不同数 / 4,000 |
 | --- | ---: | ---: | ---: | ---: |
@@ -615,9 +615,9 @@ Prediction-only 在每个前缀独立抽样 $y\sim m_i$，对同一个候选 tok
 | Fisher(4) | 16.680 | 1,156 | 7.750 | 408 |
 | Fisher(2,4) | 16.648 | 1,151 | 7.875 | 415 |
 
-Inkling 的四组秩 8 配置在同一基准上的首阶段因子和 CPU 重建的 24 个投影摘要一致。主方法在 TRACE 和 CRG 上的首阶段宏平均分分别为 18.656 和 9.775，三组对照分别为 18.687 和 9.775。TRACE 各对照相对主方法有 735 条文本和 50 条终止原因不同。文本差异分布于 MeetingBank（443 条）、Py150（178 条）和 20Minuten（114 条）。首阶段进入五项汇总指标的两格为 C-STANCE 的即时分数和 FOMC 的学习前分数，两者均一致。用原始主方法的第一阶段检查点再生成一次，7,794 条输出均与三组对照一致，代入原矩阵复算五项汇总指标均不变。CRG 4,000 条首阶段输出均一致。 [独立复测](experiments/inkling-fisher-ablation-seed11/report/retest/trace-first-stage.json) · [首阶段因子和投影摘要](experiments/inkling-fisher-ablation-seed11/preflight/main-anchors.json) · [逐组核验](experiments/inkling-fisher-ablation-seed11/report/overview.md#首阶段生成复核)
+表 2 中 Inkling 的四组秩 8 配置在同一基准上的首阶段因子和 CPU 重建的 24 个投影摘要一致。主方法在 TRACE 和 CRG 上的首阶段宏平均分分别为 18.656 和 9.775，三组对照分别为 18.687 和 9.775。TRACE 各对照相对主方法有 735 条文本和 50 条终止原因不同。文本差异分布于 MeetingBank（443 条）、Py150（178 条）和 20Minuten（114 条）。首阶段进入五项汇总指标的两格为 C-STANCE 的即时分数和 FOMC 的学习前分数，两者均一致。用原始主方法的第一阶段检查点再生成一次，7,794 条输出均与三组对照一致，代入原矩阵复算五项汇总指标均不变。CRG 4,000 条首阶段输出均一致。 [独立复测](experiments/inkling-fisher-ablation-seed11/report/retest/trace-first-stage.json) · [首阶段因子和投影摘要](experiments/inkling-fisher-ablation-seed11/preflight/main-anchors.json) · [逐组核验](experiments/inkling-fisher-ablation-seed11/report/overview.md#首阶段生成复核)
 
-对每个基准的四个 Inkling 末阶段检查点，另用两个独立 vLLM 进程按相反的配置顺序各复测一次。评测任务与样本顺序不变。共 94,352 条额外预测，逐题文本、终止原因和分数均与正式评测一致。两次复测使用相同的训练检查点。 [复测设置和逐组结果](experiments/inkling-fisher-ablation-seed11/report/overview.md#末阶段固定权重复测)
+对表 2 在每个基准的四个 Inkling 末阶段检查点，另用两个独立 vLLM 进程按相反的配置顺序各复测一次。评测任务与样本顺序不变。共 94,352 条额外预测，逐题文本、终止原因和分数均与正式评测一致。两次复测使用相同的训练检查点。 [复测设置和逐组结果](experiments/inkling-fisher-ablation-seed11/report/overview.md#末阶段固定权重复测)
 
 离线混合训练的主结果采用主评测流程在固定末步的首次全量生成。另起一个 vLLM 进程直接加载末步检查点，保持权重不变，按原顺序用相同的贪心解码配置连续生成两次。两次复测共用该进程。Inkling 的主评与复测在不同 GPU 上并行启动。表中两列文本不同数的分母为单次评测的样本数。复测沿用同一训练种子和检查点，不参与主表计分。 [逐任务核验记录](experiments/mixed-lora-seed11/report/repeats/)
 

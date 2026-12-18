@@ -72,6 +72,8 @@ $$
 
 使用[已核验的 Inkling 单卡环境](../trace-native-ce-seed11/inkling-storage.md)启动队列。Ouro 子进程切换回[原生环境](../../docs/guides/ouro-vllm.md)。GPU 池仅含物理卡 0–3。正式输出位于 `/data0/ziyi/looplora/fisher-paths-seed11/<model>/<benchmark>/<arm>`。两阶段开发集预检单独存放。各组核验首阶段参数、历史不变性、逐阶段任务样本及 token 数和标定预算。
 
+在有同版本底座、数据清单和三组历史对照的机器上，复现时用独立的数据目录挂载上述路径，避免读到已有的训练进度。另设 `export LOOPLORA_FISHER_PATHS_BUNDLE=/path/to/new/bundle` 将新凭据、分数、表格和图片保存到空目录。以下复核命令也在同一环境变量下运行，省略 `--manuscript`，从而保留主分支的已发布结果。在线记录 ID 取决于运行目录，新机器复现时可改用本地日志。
+
 ~~~bash
 ink=/data0/ziyi/looplora/envs/inkling-mini-vllm035
 export PATH="$ink/bin:$PATH" PYTHONPATH="$PWD" HF_HUB_OFFLINE=1 USE_HUB_KERNELS=NO
@@ -114,6 +116,7 @@ study=experiments.fisher-paths-seed11
 
 ~~~bash
 study=experiments.fisher-paths-seed11
+"$ink/bin/python" -m "$study.results"
 "$ink/bin/python" -m "$study.summary"
 PYTHONPATH="$PWD" /root/miniconda3/bin/python -m "$study.figures"
 "$ink/bin/python" -m "$study.report" --manuscript
@@ -125,3 +128,12 @@ swan=/root/.cache/looplora/swanlab-venv/bin/python
 ~~~
 
 [文档生成程序](report.py)从 `report/` 下的 JSON 和 CSV 重建每条新增轨迹的完整表格、四个设置的详细对比和总表。`--manuscript` 同步更新 `paper.md` 与 `docs/README.md` 的指定表格区域。`--check` 只读校验生成内容。
+
+### 末阶段检查点复测
+
+[固定权重复测](terminal.py)在每个模型和基准内另起一个 vLLM 引擎，依次载入六个末阶段检查点，原生轮数、解码种子、批量和任务顺序维持一致。每次生成前后，在 GPU 上核对全部 Q/V 权重切片与底座加上累积 LoRA 的显式构造逐元素一致。逐题复算主评与复测的任务分数、文本差异和终止原因。复测结果单列，原有阶段矩阵保持首次生成分数。
+
+~~~bash
+"$ink/bin/python" -m "$study.terminal" run --gpus 0 1 2 3
+"$ink/bin/python" -m "$study.terminal" audit
+~~~

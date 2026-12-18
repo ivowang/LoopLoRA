@@ -1,4 +1,5 @@
 """Reconstruct published results independently of checkpoints, including old reference scores."""
+
 from copy import deepcopy
 from importlib import import_module
 
@@ -42,13 +43,51 @@ def test_development_file_chain():
 
 
 def test_history_uses_training_updates_not_average_of_stages():
-    stage = {"task":"a", "updates":2, "seconds":3.2, "mean_weighted_regularizer":0.}
-    cal = {"trace_sum":3., "captured_trace_sum":2., "tokens":8, "seconds":1.}
-    steps = {"1":stage | {"calibration":cal}, "2":stage | {"updates":6, "mean_weighted_regularizer":1.,
-                                                      "calibration":cal | {"captured_trace_sum":1.}},
-             "3":stage | {"mean_weighted_regularizer":2., "calibration":cal}}
+    stage = {"task": "a", "updates": 2, "seconds": 3.2, "mean_weighted_regularizer": 0.0}
+    cal = {"trace_sum": 3.0, "captured_trace_sum": 2.0, "tokens": 8, "seconds": 1.0}
+    steps = {
+        "1": stage | {"calibration": cal},
+        "2": stage
+        | {"updates": 6, "mean_weighted_regularizer": 1.0, "calibration": cal | {"captured_trace_sum": 1.0}},
+        "3": stage | {"mean_weighted_regularizer": 2.0, "calibration": cal},
+    }
     h = results.history(steps)
     assert h["regularizer"] == 1.25
-    assert h["trace"] == 3. and h["retained"] == pytest.approx(5/9)
-    assert h["calibration_seconds"] == 3.
-    assert results.history({"1":stage,"2":stage})["trace"] is None
+    assert h["trace"] == 3.0 and h["retained"] == pytest.approx(5 / 9)
+    assert h["calibration_seconds"] == 3.0
+    assert results.history({"1": stage, "2": stage})["trace"] is None
+
+
+def test_stage_journal_hash_is_rebuilt_including_an_unseen_task():
+    data = results.existing("ouro", "trace", results.MAIN)
+    r = data["run"]
+    cfg = results.protocol.config(r)
+    row = r["matrix"]["1"]
+    j = {"evaluation": {"manifest_sha256": "hash"}, "evaluator": {"torch_version": "check"}}
+    meta = j | dict(
+        config=results.runner.configuration_settings(cfg), checkpoint_sha256="checkpoint", stage=1, depth=4
+    )
+    h = results.file_hash({"_meta": meta, "4": row})
+    results.journal(cfg, j, 1, row, "checkpoint", h)
+    changed = deepcopy(row)
+    changed[data["order"][-1]]["score"] += 0.01
+    with pytest.raises(ValueError):
+        results.journal(cfg, j, 1, changed, "checkpoint", h)
+
+
+def test_reporting_manifest_binds_logs_raw_results_and_summary(tmp_path):
+    manifest = import_module(pkg + ".manifest")
+    path = tmp_path / "report"
+    path.mkdir()
+    files = manifest.files(path)
+    assert len(files) == 21
+    for p in files:
+        p.parent.mkdir(parents=True, exist_ok=True)
+        p.write_text("{}")
+    manifest.seal(path)
+    manifest.verify(path)
+    for p in files:
+        p.write_text("changed")
+        with pytest.raises(ValueError):
+            manifest.verify(path)
+        p.write_text("{}")
