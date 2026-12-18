@@ -116,8 +116,12 @@ study=experiments.fisher-paths-seed11
 study=experiments.fisher-paths-seed11
 "$ink/bin/python" -m "$study.summary"
 PYTHONPATH="$PWD" /root/miniconda3/bin/python -m "$study.figures"
+"$ink/bin/python" -m "$study.report" --manuscript
+"$ink/bin/python" -m "$study.report" --manuscript --check
 swan=/root/.cache/looplora/swanlab-venv/bin/python
 "$swan" -m "$study.tracking" receipts
 "$swan" -m "$study.tracking" send-drift
 "$swan" -m "$study.tracking" verify
 ~~~
+
+[文档生成程序](report.py)从 `report/` 下的 JSON 和 CSV 重建每条新增轨迹的完整表格、四个设置的详细对比和总表。`--manuscript` 同步更新 `paper.md` 与 `docs/README.md` 的指定表格区域。`--check` 只读校验生成内容。

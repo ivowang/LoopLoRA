@@ -73,6 +73,13 @@ Inkling 主方法在第 2、3 轮标定。新增的三组对照采用无 Fisher�
 
 点击最终分数查看逐阶段矩阵。第一行沿用秩 8 主实验，其余六张矩阵独立训练，覆盖 54 个训练阶段、492 个评测单元和 307,056 条预测。BWT 单位为百分点。 [五项指标与分差分解](../experiments/inkling-fisher-ablation-seed11/report/overview.md) · [TRACE 空白敏感性](../experiments/inkling-fisher-ablation-seed11/report/overview.md#trace-对答案格式的敏感性) · [六条训练与评测日志](../experiments/inkling-fisher-ablation-seed11/README.md#swanlab)
 
+## 循环梯度与细化保留消融
+
+[三种标定统计量](../paper.md#410-循环梯度与预测保留的消融) · [标定预算和核验协议](../experiments/fisher-paths-seed11/README.md) · [SwanLab 实验索引](../experiments/fisher-paths-seed11/swanlab-runs.json)
+
+<!-- fisher-paths start -->
+<!-- fisher-paths end -->
+
 ## 预测与细化漂移
 
 [论文 §4.9](../paper.md#49-旧任务上的预测漂移与细化漂移) · [主实验与 Ouro 消融](../experiments/refinement-drift-seed11/report/overview.md) · [Inkling 消融](../experiments/inkling-fisher-ablation-seed11/report/overview.md#旧任务的漂移) · [同题配对差](../experiments/refinement-drift-seed11/report/baselines.md) · [逐项剔除与对错变化](../experiments/refinement-drift-seed11/report/sensitivity.md) · [复现命令](../experiments/refinement-drift-seed11/README.md#从归档复现)
