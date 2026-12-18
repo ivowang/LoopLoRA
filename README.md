@@ -8,7 +8,7 @@ Ouro-1.4B 和 Inkling 2 Mini Base 各自在 TRACE 和 CRG Algorithmic 上比较�
 
 | 内容 | 入口 |
 | --- | --- |
-| 主结果与消融 | [论文表 1 和表 2](paper.md#实验结果汇总) · [32 张主结果矩阵](docs/README.md#主结果与阶段矩阵) · [Ouro 的 6 张消融矩阵](docs/README.md#ouro-秩-8-消融) |
+| 主结果与消融 | [论文表 1 和表 2](paper.md#实验结果汇总) · [32 张主结果矩阵](docs/README.md#主结果与阶段矩阵) · [Ouro 的 6 张消融矩阵](docs/README.md#ouro-秩-8-消融) · [Inkling 的 6 张消融矩阵](docs/README.md#inkling-秩-8-消融) |
 | 离线混合 LoRA | [4 张混合训练矩阵](docs/README.md#离线混合训练) · [同等步数对比图](experiments/mixed-lora-seed11/report/performance-by-step.svg) · [逐任务分差](experiments/mixed-lora-seed11/report/comparison.md) · [配方和日志](experiments/mixed-lora-seed11/README.md) |
 | 指标与资源 | [最终分数、即时分数、净习得、BWT、FWT、参数量与状态大小](experiments/trace-native-ce-seed11/report/comparison.md) · [精确数据](experiments/trace-native-ce-seed11/report/comparison.json) |
 | 核验 | [计分与检查点](docs/README.md#计分与核验) · [训练与评测日志](docs/guides/swanlab.md) |
@@ -20,6 +20,7 @@ Ouro-1.4B 和 Inkling 2 Mini Base 各自在 TRACE 和 CRG Algorithmic 上比较�
 
 - [共享 LoRA 配方、GPU 预检与运行入口](experiments/trace-crg-shared-fisher-seed11/README.md)
 - [Inkling 2 Mini Base 的三轮配方、预检与运行记录](experiments/trace-native-ce-seed11/README.md#inkling-trace-与-crg)
+- [Inkling 秩 8 的 Fisher 对照、漂移测量与生成复测](experiments/inkling-fisher-ablation-seed11/README.md)
 - [六个顺序训练基线的配方与核验](experiments/trace-crg-seven-methods-seed11/README.md)
 - [Ouro 的 vLLM 后端](docs/guides/ouro-vllm.md) · [SwanLab 日志指南](docs/guides/swanlab.md)
 - [早期谱分段及补充实验](docs/README.md#补充实验与历史记录)

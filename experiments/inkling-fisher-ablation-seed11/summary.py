@@ -17,6 +17,7 @@ from .drift import analysis, protocol
 from .results import LABELS, MAIN
 
 direction = import_module(drift.DRIFT + ".direction")
+trim = import_module(runner.NATIVE + ".trace_whitespace")
 REFERENCES = ("fisher2", "final-fisher", MAIN)
 
 
@@ -141,6 +142,40 @@ def group(bench):
     return rows, summary, logs, cross_eval(bench, order, runs), contrasts(bench, rows, order, paired)
 
 
+def trace_whitespace():
+    """Re-score the original four exact-match tasks using the existing TRACE diagnostic."""
+    original = _read_json(trim.BUNDLE / "report/trace-whitespace.json")
+    old = original["models"]["inkling"]
+    if (original["order"] != trim.ORDER or original["trace_revision"] != trim.TRACE_EVALUATION_REVISION
+            or old["depth"] != 3 or set(original["exact_match_tasks"]) != trim.TRACE_EXACT_MATCH_TASKS):
+        raise ValueError("TRACE whitespace protocol has changed.")
+    root = runner.main_directory("trace", False).parent
+    reference = require_digest(root / "frozen-reference.json", old["frozen_reference_sha256"])
+    manifest = require_digest(Path(runner.main_recipe("trace").manifest), old["manifest_sha256"])
+    meta = _read_json(manifest)
+    examples = {}
+    for task in trim.ORDER:
+        trim.verify_split_hash(manifest, meta, task, "test")
+        examples[task] = trim.load_rows(manifest, task, "test")
+    scores = _read_json(reference)["scores"]["0"]["3"]
+    frozen, counts = trim.rescore_row(root, 0, 3, scores, examples)
+    if counts != old["frozen_counts"]:
+        raise ValueError("Changed frozen outputs.")
+    arms = {}
+    for arm in LABELS:
+        run = results.read("trace", arm)["run"]
+        strict = {key: run["metrics"][key] for key in old["runs"][MAIN]["strict"]}
+        rows, changes = {"0": {"3": frozen}}, {}
+        directory = Path(run["config"]["run_dir"])
+        for stage, row in run["matrix"].items():
+            adjusted, changes[stage] = trim.rescore_row(directory, stage, 3, row, examples)
+            rows[stage] = {"3": adjusted}
+        arms[arm] = dict(strict=strict, trimmed=trim.summarize_depth(rows, trim.ORDER, 3), counts=changes)
+    if arms[MAIN] != old["runs"][MAIN]:
+        raise ValueError("Could not reproduce the original TRACE formatting diagnostic.")
+    return arms
+
+
 def publish(output):
     summaries, cells, directions, comparisons, intervals = {}, [], [], [], []
     logs = output.parent / "logs"
@@ -160,6 +195,7 @@ def publish(output):
         write_json(logs / f"drift-{bench}.json", records)
     totals = {k: sum(s["new_runs"][k] for s in summaries.values()) for k in summaries["trace"]["new_runs"]}
     write_json(output / "summary.json", {"groups": summaries, "new_runs": totals, "bootstrap_draws": analysis.DRAWS})
+    write_json(output / "trace-whitespace.json", trace_whitespace())
     for name, rows in (("cells", cells), ("directions", directions), ("task-differences", comparisons),
                        ("intervals", intervals)):
         analysis.write_csv(output / f"{name}.csv", rows)

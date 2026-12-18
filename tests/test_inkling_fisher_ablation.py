@@ -474,3 +474,12 @@ def test_terminal_report_checks_each_task_and_its_direction():
         altered[group][name] = {**altered[group][name], key: value}
         with pytest.raises(ValueError):
             m.check_retest_row(run, altered)
+
+
+def test_whitespace_control_reports_both_metrics_and_keeps_first_score():
+    m = import_module(STUDY + ".report")
+    data = {key: {"strict": {"average": .52, "bwt": -.1}, "trimmed": {"average": .72, "bwt": .01}}
+            for key in m.LABELS}
+    table = m.whitespace_table(data)
+    assert table.count(" | 52.00 | 72.00 | -10.00 | +1.00 |") == 4
+    assert data["without-fisher"]["strict"]["average"] == .52

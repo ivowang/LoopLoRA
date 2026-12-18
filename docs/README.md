@@ -6,7 +6,7 @@
 
 | 内容 | 直接查看 |
 | --- | --- |
-| 主结果与消融 | [跨底座主表](../paper.md#表-1-两个底座上的最终表现) · [同结构消融表](../paper.md#表-2-ouro-秩-8-的-fisher-标定读出) |
+| 主结果与消融 | [跨底座主表](../paper.md#表-1-两个底座上的最终表现) · [同结构消融表](../paper.md#表-2-两个底座上秩-8-的-fisher-标定读出) · [Ouro](#ouro-秩-8-消融) · [Inkling](#inkling-秩-8-消融) |
 | 离线对照 | [LoRA 混合训练结果](#离线混合训练) · [训练预算和运行入口](../experiments/mixed-lora-seed11/README.md) · [四组在线记录](../experiments/mixed-lora-seed11/README.md#swanlab) |
 | 五项指标与训练资源 | [四套实验汇总](../experiments/trace-native-ce-seed11/report/comparison.md) · [参数量](../experiments/trace-native-ce-seed11/report/comparison.md#peak-trainable-parameters) · [末阶段状态大小](../experiments/trace-native-ce-seed11/report/comparison.md#final-adapter-state-in-mib) · [精确指标与校验摘要](../experiments/trace-native-ce-seed11/report/comparison.json) |
 | 方法定义 | [共享权重梯度与读出混合](../paper.md#32-共享权重的多读出-fisher) · [第三个任务的正则项](../paper.md#33-历史正则与合并) |
@@ -59,6 +59,19 @@
 
 Inkling 主方法在第 2、3 轮标定。新增的三组对照采用无 Fisher、仅第 3 轮和仅第 2 轮标定，任务监督和生成保持在第 3 轮。 [设计、训练预算与复现入口](../experiments/inkling-fisher-ablation-seed11/README.md) · [标定读出分配](../paper.md#inkling-秩-8-的机制消融)
 
+<!-- inkling-links start -->
+
+| 秩 8 的标定读出 | TRACE 最终 OP | TRACE BWT | CRG 最终 pass@1 | CRG BWT |
+| --- | ---: | ---: | ---: | ---: |
+| Ours，Fisher(2,3) | [65.58](../experiments/trace-native-ce-seed11/report/inkling-trace/ours-rank8.md) | +0.16 | [47.850](../experiments/trace-native-ce-seed11/report/inkling-crg/ours-rank8.md) | -0.361 |
+| 无 Fisher | [37.50](../experiments/inkling-fisher-ablation-seed11/report/trace/without-fisher.md) | -32.73 | [32.475](../experiments/inkling-fisher-ablation-seed11/report/crg/without-fisher.md) | -13.639 |
+| Fisher(3) | [65.88](../experiments/inkling-fisher-ablation-seed11/report/trace/final-fisher.md) | -0.30 | [47.800](../experiments/inkling-fisher-ablation-seed11/report/crg/final-fisher.md) | -0.056 |
+| Fisher(2) | [65.15](../experiments/inkling-fisher-ablation-seed11/report/trace/fisher2.md) | -1.21 | [46.925](../experiments/inkling-fisher-ablation-seed11/report/crg/fisher2.md) | -0.444 |
+
+<!-- inkling-links end -->
+
+点击最终分数查看逐阶段矩阵。第一行沿用秩 8 主实验，其余六张矩阵独立训练，覆盖 54 个训练阶段、492 个评测单元和 307,056 条预测。BWT 单位为百分点。 [TRACE 空白敏感性](../experiments/inkling-fisher-ablation-seed11/report/trace-whitespace.json) · [六条训练与评测日志](../experiments/inkling-fisher-ablation-seed11/README.md#swanlab)
+
 ## 预测与细化漂移
 
 [论文 §4.9](../paper.md#49-旧任务上的预测漂移与细化漂移) · [全量结果](../experiments/refinement-drift-seed11/report/overview.md) · [同题配对差](../experiments/refinement-drift-seed11/report/baselines.md) · [逐项剔除与对错变化](../experiments/refinement-drift-seed11/report/sensitivity.md) · [复现命令](../experiments/refinement-drift-seed11/README.md#从归档复现)
@@ -95,7 +108,7 @@ Inkling 主方法在第 2、3 轮标定。新增的三组对照采用无 Fisher�
 
 ## 计分与核验
 
-32 张主结果矩阵和 6 张消融矩阵共覆盖 342 个训练阶段、3,116 个阶段与任务组合、1,944,688 条生成记录。以上计数排除冻结底座的阶段 0。可在仓库根目录用 CPU 运行 `python -m experiments.trace-native-ce-seed11.comparison --check-published`，从归档的逐阶段分数复算[汇总表](../experiments/trace-native-ce-seed11/report/comparison.md)。
+32 张主结果矩阵和 12 张消融矩阵共覆盖 396 个训练阶段、3,608 个阶段与任务组合、2,251,744 条生成记录。以上计数不含冻结底座的阶段 0、离线混合训练和独立生成复测。在仓库根目录用 CPU 执行 `python -m experiments.trace-native-ce-seed11.comparison --check-published`，可从逐阶段分数复算[主实验与 Ouro 消融](../experiments/trace-native-ce-seed11/report/comparison.md)。执行 `python -m experiments.inkling-fisher-ablation-seed11.results verify` 核验 Inkling 的六组对照归档。
 
 - [Ouro 首阶段参数与生成记录](../paper.md#5-实验范围与重复计量) 汇总两套任务流四组秩 8 配置的首阶段分数、因子和投影摘要、独立解码的文本差异数。 [逐任务数据](../experiments/trace-native-ce-seed11/report/first-stage.json)
 - [逐阶段 BWT 分解](../experiments/trace-native-ce-seed11/report/stage-transfer.md) 将旧任务分数变化定位到每次训练。 [TRACE 图](../experiments/trace-native-ce-seed11/report/trace-stage-transfer.svg) · [CRG 图](../experiments/trace-native-ce-seed11/report/crg-stage-transfer.svg)

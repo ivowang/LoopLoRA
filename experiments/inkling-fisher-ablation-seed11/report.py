@@ -50,7 +50,7 @@ def trajectory(bench, arm, data):
         f"# Inkling {bench.upper()} 秩 8 结果 · {LABELS[arm]}", "",
         f"{TITLES[bench]}，种子 11。任务监督仅在第 3 轮，共 {updates:,} 次更新、{tokens:,} 个监督 token。"
         f"vLLM 0.35.0 在每个阶段生成 {samples:,} 条，复核 {len(order) * samples:,} 条预测。"
-        f" [实验协议](../../README.md) · [逐项数据与摘要]({arm}.json) · [四组对照](../overview.md)", "",
+        f" [实验协议](../../README.md) · [逐项数据与摘要]({arm}.json) · [四组对照](../../../../docs/README.md#inkling-秩-8-消融)", "",
         table(labels, [values]), "",
         "## 逐阶段矩阵", "", table(["训练阶段 · 当前任务", *order], rows), "",
         "## 从学习前到训练结束", "",
@@ -184,6 +184,12 @@ def replay_table(records):
                   "A 与 B 文本不同"], rows, left=2)
 
 
+def whitespace_table(data):
+    rows = [[LABELS[a], *[percent(data[a][name][key], signed=key == "bwt")
+                          for key in ("average", "bwt") for name in ("strict", "trimmed")]] for a in ARMS]
+    return table(["标定", "严格 OP", "去空白 OP", "严格 BWT", "去空白 BWT"], rows)
+
+
 def overview(records, groups, directions, repeats):
     lines = ["# Inkling 秩 8 的 Fisher 标定消融", "",
              "[实验协议](../README.md) · [论文](../../../paper.md#inkling-秩-8-的机制消融) · [原始精度](summary.json)"
@@ -210,6 +216,11 @@ def overview(records, groups, directions, repeats):
     diffs = [[b.upper(), LABELS[a], *[f"{g['differences'][a][k]:+.3f}" for k in ("A", "I", "retention", "BWT")]]
              for b, g in groups.items() for a in ARMS[1:]]
     lines += [table(["基准", "对照", "最终分差", "即时分差", "后续变化贡献", "BWT 差"], diffs, left=2), "",
+              "## TRACE 对答案格式的敏感性", "",
+              "沿用[既有诊断](../../trace-native-ce-seed11/report/trace-whitespace.md)，只在 C-STANCE、FOMC、"
+              "NumGLUE-cm、NumGLUE-ds 上去掉预测和参考答案的首尾空白后复算。"
+              "各组使用同一批生成，表 2 采用严格计分。 [各阶段计数](trace-whitespace.json)", "",
+              whitespace_table(_read_json(REPORT / "trace-whitespace.json")), "",
               "## 旧任务的漂移", "",
               "表内信息量及差值的单位为 $10^{-3}$ nat。区间按题目在任务内成对重采样，最后一列按旧任务计数。"
               " [TRACE 各任务与阶段](drift-trace.md) · [CRG 各任务与阶段](drift-crg.md) · [配对区间](intervals.csv)"

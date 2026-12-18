@@ -1,6 +1,6 @@
 # Inkling 2 Mini Base 的秩 8 Fisher 消融
 
-[论文](../../paper.md) · [结果索引](../../docs/README.md) · [方法](../../docs/studies/shared-fisher-lora/method.md) · [原始训练协议](../trace-native-ce-seed11/README.md#inkling-trace-与-crg) · [全词表漂移协议](../refinement-drift-seed11/README.md)
+[论文表 2](../../paper.md#表-2-两个底座上秩-8-的-fisher-标定读出) · [四组完整矩阵](../../docs/README.md#inkling-秩-8-消融) · [方法](../../docs/studies/shared-fisher-lora/method.md) · [原始训练协议](../trace-native-ce-seed11/README.md#inkling-trace-与-crg) · [全词表漂移协议](../refinement-drift-seed11/README.md)
 
 ## 问题与对照
 
