@@ -13,7 +13,7 @@
 
 ### A　Ouro × TRACE 原生训练
 
-使用固定的官方 Ouro 权重和模型代码，原生补齐 SDPA 完成监督更新和 Fisher 标定。混合从底座开始连续训练一次，串行逐档重启，原生贪心评测并在独立合并后重放。[专用训练入口](../../../experiments/peft_replication/ouro_native.py)与[计划微批量](../../../experiments/peft_replication/diagnostics/ouro-trace-native/cost.csv)单独归档。首个完整配对通过后公布分数。
+使用固定的官方 Ouro 权重和模型代码，原生补齐 SDPA 完成监督更新和 Fisher 标定。混合从底座开始连续训练一次，串行逐档重启，原生贪心评测并在独立合并后重放。[专用训练入口](../../../experiments/peft_replication/ouro_native.py)与[计划微批量](../../../experiments/peft_replication/diagnostics/ouro-trace-native/cost.csv)单独归档。两组[原生预检](../../../experiments/peft_replication/README.md#原生预检)均通过恢复、独立合并及压力批检查。首个完整配对通过后公布分数。
 
 [先前的 PackedOuro 十档](packed-ouro.md)单独作为实现对照。两套实验在有效批、任务前缀、监督 token、标定索引和打分上对齐。去补齐和融合算子会影响训练梯度，因此原生曲线从头重跑，不沿用旧分支、优化器或模型输出。
 

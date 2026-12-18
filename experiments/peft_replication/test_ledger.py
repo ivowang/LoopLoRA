@@ -91,3 +91,20 @@ def test_inkling_replay_requires_a_valid_serial_stage():
                  ("inkling-trace", "cl001", 9), ("inkling-crg", "cl064", 0)):
         with pytest.raises(ValueError, match="Invalid Inkling boundary"):
             replay(*args)
+
+
+def test_inkling_trace_c_stance_replay_identity():
+    from experiments.ouro_crg_full_sft.common import read, sha
+    from .protocol import SEED
+    tag = "inkling-trace"
+    data = read(HERE/"diagnostics"/tag/"cl512-01-replay.json")
+    assert data["identity"] == sha(HERE/"preflight"/tag/"dependencies.json")
+    assert data["code"] == sha(HERE/"inkling_calibration.py")
+    assert data["loader"] == sha(HERE/"calibration_replay.py")
+    assert data["tag"] == tag and data["arm"] == "cl512" and data["exact"]
+    assert data["task"] == "C-STANCE" and data["step"] == 4579 and data["stage"] == 1
+    assert data["matrices"] == 24 and data["seed"] == SEED*1009+8
+    assert data["principal_calls"] == data["rows"]+1 == 129
+    event, = data["replayed_fallbacks"]
+    assert event["index"] == 17 and event["shape"] == [72,2304] and event["call"] == 56
+    assert event["retained"] == pytest.approx(event["optimal_trace"], rel=1e-12)

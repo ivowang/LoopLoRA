@@ -1,0 +1,123 @@
+{
+  "batches": [
+    {
+      "ce": 5.227170944213867,
+      "micro": 1,
+      "norm": 4.046555519104004,
+      "reg": 0.0,
+      "tokens": 32
+    },
+    {
+      "ce": 4.564460277557373,
+      "micro": 1,
+      "norm": 3.854991912841797,
+      "reg": 0.0,
+      "tokens": 32
+    },
+    {
+      "ce": 4.0501909255981445,
+      "micro": 1,
+      "norm": 3.549933671951294,
+      "reg": 0.00036909416667185724,
+      "tokens": 32
+    },
+    {
+      "ce": 4.0501909255981445,
+      "micro": 1,
+      "norm": 3.549933671951294,
+      "reg": 0.00036909416667185724,
+      "tokens": 32
+    },
+    {
+      "ce": 1.4459546878427287,
+      "micro": 1,
+      "norm": 0.10063881427049637,
+      "reg": 0.0018981194589287043,
+      "tokens": 4559
+    }
+  ],
+  "calibration": [
+    {
+      "captured_trace_sum": 6911.298828125,
+      "micro": 2,
+      "rank": 24,
+      "readout_passes": {
+        "2": 2,
+        "3": 2,
+        "4": 2
+      },
+      "retries": [],
+      "rows": 5,
+      "seconds": 6.910815344075672,
+      "tokens": 10,
+      "tokens_by_depth": {
+        "2": 20,
+        "3": 20,
+        "4": 20
+      },
+      "trace_sum": 7087.890625
+    },
+    {
+      "captured_trace_sum": 8676.7490234375,
+      "micro": 1,
+      "rank": 24,
+      "readout_passes": {
+        "2": 2,
+        "3": 2,
+        "4": 2
+      },
+      "retries": [],
+      "rows": 4,
+      "seconds": 10.56488150905352,
+      "tokens": 505,
+      "tokens_by_depth": {
+        "2": 1010,
+        "3": 1010,
+        "4": 1010
+      },
+      "trace_sum": 9160.7802734375
+    }
+  ],
+  "code": {
+    "engine": "34dbeaa0b7ba6547d15601e3c93d69e7eaf30804a43e8baee686d877f805595d",
+    "ouro_native": "fbc327343339180bcea1896001e9347789bfd7bd2775015877b151d2d7a76f20",
+    "preflight": "bd56bcff703c4843fa1f5f0f27d50cd3dea3257f5682921dbfa425b61ad62a74",
+    "protocol": "75a47d8e524df3ff6c2ef30aefa0de12428701c3962a8c466bebcdd5cfa805e6",
+    "train": "6f3470c5c1c047e82799cedd1a408df434a8dab8e37a7a6e2ad0989a21538fef"
+  },
+  "generated": [
+    [
+      198,
+      2,
+      198,
+      1
+    ]
+  ],
+  "initial": "fd4a813908af10a28686ae12351e40bd17b2b733c3aa184c84c3ccb6d60ce3b5",
+  "merge_identical": true,
+  "method": "cl",
+  "peak": 9147702272,
+  "recipe": {
+    "attention": "sdpa",
+    "batch_rows": 16,
+    "calibration_rows": 4,
+    "checkpointing": "non-reentrant",
+    "depth": 4,
+    "entry": "experiments.peft_replication.ouro_native",
+    "padded_positions": 8192,
+    "readouts": [
+      2,
+      2,
+      3,
+      3,
+      4,
+      4
+    ],
+    "tag": "ouro-trace"
+  },
+  "restart_identical": true,
+  "seconds": 46.67042662901804,
+  "stage": 2,
+  "stress_step": 20981,
+  "tag": "ouro-trace"
+}

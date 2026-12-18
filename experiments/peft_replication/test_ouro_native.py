@@ -3,6 +3,7 @@ import csv
 from types import SimpleNamespace
 
 import pytest
+from experiments.ouro_crg_full_sft.common import read, sha
 
 from . import engine, ouro_native as native, preflight, train
 from .exposure import pieces
@@ -108,3 +109,32 @@ def test_figure_uses_row_provenance_even_after_copy(tmp_path):
         out.writerows(rows)
     with pytest.raises(ValueError, match="scored rows"):
         read_series(native.TAG, tmp_path)
+
+
+def test_archived_native_pilots_and_source():
+    folder = HERE/"preflight"/native.ARCHIVE
+    proof = read(folder/"dependencies.json")
+    assert proof["recipe"] == native.RECIPE
+    assert proof["recipe"]["attention"] == "sdpa"
+    assert proof["recipe"]["readouts"] == [2,2,3,3,4,4]
+    assert set(proof["preflight"]) == {"mixed.json","cl.json"}
+    paths = proof["sources"]
+    assert not any(k.endswith(("/ouro.py","/precision.py")) for k in paths)
+    for source in native.MODULES:
+        assert paths[f"experiments/peft_replication/{source}.py"] == sha(HERE/f"{source}.py")
+    previous = HERE/"preflight"/native.TAG
+    reference = read(previous/"precision.json")
+    for method, key in (("mixed","mixed-1"), ("cl","cl512-1")):
+        name = f"{method}.json"
+        p = read(folder/name)
+        assert sha(folder/name) == proof["preflight"][name]
+        assert p["recipe"] == proof["recipe"] and p["code"] == native.code_id(native.TAG)
+        assert p["initial"] == read(previous/name)["initial"]
+        assert p["merge_identical"] and p["restart_identical"]
+        assert p["batches"][-3] == p["batches"][-2]
+        first = p["batches"][0]
+        assert first["ce"] == pytest.approx(reference[key]["scores"]["native"], abs=2e-6)
+        assert first["micro"] == len(reference[key]["sizes"]["native"])
+        if method == "cl":
+            assert p["batches"][-1]["tokens"] == 4559 and p["batches"][-1]["micro"] == 1
+            assert len(p["calibration"]) == 2 and p["batches"][-1]["reg"] > 0
