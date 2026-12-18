@@ -76,5 +76,20 @@ export OMP_NUM_THREADS=8 MKL_NUM_THREADS=8 MAX_JOBS=8 TOKENIZERS_PARALLELISM=fal
 study=experiments.fisher-paths-seed11
 "$ink/bin/python" -m "$study.runner" prepare
 "$ink/bin/python" -m "$study.runner" preflight --gpus 0 1 2 3
-"$ink/bin/python" -m "$study.runner" run --gpus 0 1 2 3
+"$ink/bin/python" -m "$study.pipeline" --include-training --gpus 0 1 2 3
+~~~
+
+[联合队列](pipeline.py)先按训练耗时安排单卡作业，优先投放 Inkling，再安排 Ouro。在尚有训练任务运行时，可用同一 GPU 池的空闲卡生成完整矩阵和测量漂移。去掉 `--include-training` 可单独执行已训练完成的评测。单独训练可运行 `"$ink/bin/python" -m "$study.runner" run --gpus 0 1 2 3`。
+
+- [生成](evaluation.py)沿用已核验的 vLLM 引擎复用配置。Ouro TRACE 与 Inkling TRACE 分为第 1–4 和 5–8 阶段，Inkling CRG 分为第 1–4、5–7 和 8–10 阶段。Ouro CRG 逐阶段启动独立引擎。每次载入完整检查点，按主实验样本顺序计算整行。
+- [计分核验](audit.py)核对原始生成文本、样本 ID、终止原因、评测协议、各阶段检查点哈希与生成文件哈希，再调用对应任务的计分函数。Ouro TRACE 另复算 256 题子集，正文使用全量分数。
+- [漂移](drift.py)逐项核对主实验的输入、参考前缀、最大长度、分批及词表，复用全词表漂移实现。每个新配置检查原生读出、同一检查点自比较，以及首项旧任务的三个样本在首末检查点的独立 CPU 双精度复算。
+
+### SwanLab
+
+在 `loora` 中按底座、任务流和估计器记录训练、标定与逐阶段评测。准备配置后在两个终端分别运行下列命令。
+
+~~~bash
+/root/.cache/looplora/swanlab-venv/bin/python -m experiments.swanlab_tracking /data0/ziyi/looplora/fisher-paths-seed11/inkling --mode online --poll-seconds 30
+/root/.cache/looplora/swanlab-venv/bin/python -m experiments.swanlab_tracking /data0/ziyi/looplora/fisher-paths-seed11/ouro --mode online --poll-seconds 30
 ~~~

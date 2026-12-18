@@ -1,0 +1,86 @@
+"""Janitors for stale, swapped or incomplete evaluation artifacts."""
+from importlib import import_module
+from types import SimpleNamespace
+
+import pytest
+
+from looplora import run
+
+PACKAGE = "experiments.fisher-paths-seed11"
+audit = import_module(PACKAGE + ".audit")
+
+
+def test_rescoring_rejects_panel_or_prediction_mismatch(tmp_path):
+    path = tmp_path / "C-STANCE.json"
+    records = [{"id": str(i), "target": str(i)} for i in range(5)]
+    responses = [{"id": str(i), "prediction": str(i), "finish_reason": "stop"} for i in range(5)]
+    run.write_json(path, responses)
+    cfg = SimpleNamespace(panel_cap=2, eval_seed=3417)
+    full = run.measured_score("C-STANCE", records, [str(i) for i in range(5)])
+    indices = run.panel_indices(records, cfg.panel_cap, cfg.eval_seed)
+    panel = run.measured_score("C-STANCE", [records[i] for i in indices], [str(i) for i in indices])
+    cell = full | {"panel": panel, "predictions_sha256": run.dataset_hash(path)}
+    assert audit.rescore(cfg, path, "C-STANCE", records, cell) == run.dataset_hash(path)
+    with pytest.raises(ValueError):
+        audit.rescore(cfg, path, "C-STANCE", records, cell | {"panel": panel | {"score": .4}})
+    run.write_json(path, responses[::-1])
+    with pytest.raises(ValueError):
+        audit.rescore(cfg, path, "C-STANCE", records, cell | {"predictions_sha256": run.dataset_hash(path)})
+
+
+def test_journal_requires_current_config_checkpoint_and_evaluator(tmp_path):
+    cfg = SimpleNamespace(train_depth=3)
+    head = dict(config={"model": "inkling"}, evaluation={"depths": [3]}, evaluator={"version": "engine"})
+    cells = {"trial": {"score": 1.}}
+    path = tmp_path / "evaluation-1-depth-3.json"
+    meta = head | {"stage": 1, "depth": 3, "checkpoint_sha256": "abc"}
+    run.write_json(path, {"_meta": meta, "3": cells})
+    audit.check_journal(cfg, path, 1, "abc", head, cells)
+    for bad in (dict(checkpoint_sha256="wrong"), dict(depth=4), dict(config=None), dict(evaluator={})):
+        run.write_json(path, {"_meta": meta | bad, "3": cells})
+        with pytest.raises(ValueError):
+            audit.check_journal(cfg, path, 1, "abc", head, cells)
+
+
+def test_generation_dependency_graph_covers_every_snapshot():
+    runner = audit.runner
+    ev = import_module(PACKAGE + ".evaluation")
+    work = []
+    for key in runner.PRIORITY:
+        model, bench, arm = key
+        before = runner.task(runner.ROOT, *key, False, "train")
+        blocks = ev.blocks(*key)
+        assert [i for start, end in blocks for i in range(start,end+1)] == list(range(1, len(runner.BASE.TASKS[bench])+1))
+        assert all((end == start) == ((model, bench) == runner.RENEW) for start, end in blocks)
+        assert all(j.inputs == before.outputs and j.cards == 1 for j in blocks.values())
+        assert ev.score_job(*key).inputs == tuple(item for j in blocks.values() for item in j.outputs)
+        assert ev.score_job(*key).cards == 0
+        assert ev.report(*key) in ev.score_job(*key).outputs
+        work += [*blocks.values(), ev.score_job(*key)]
+    assert len({j.log for j in work}) == len(work)
+
+
+def test_published_comparison_configs_are_all_normalized_to_same_tasks():
+    ev = import_module(PACKAGE + ".evaluation")
+    for model in ("ouro", "inkling"):
+        for bench in ("trace", "crg"):
+            cfg = audit.runner.recipe(audit.runner.ROOT, model, bench, "multi-local")
+            ref = ev.reference(model, bench, cfg)
+            assert len(ref["order"]) == (8 if bench == "trace" else 10)
+            with pytest.raises(ValueError):
+                ev.reference(model, bench, audit.runner.replace(cfg, seed=22))
+
+
+def test_reuse_cannot_omit_reference_rows():
+    ev = import_module(PACKAGE + ".evaluation")
+    reference = {"exact_parity":True, "differences":{}, "model":"ouro", "depth":4,
+                 "stages":[7,8], "reference_journals_sha256":{}, "predictions_compared":15588,
+                 "evaluation":{}, "evaluator":{}}
+    cfg = SimpleNamespace(train_depth=4)
+    session = SimpleNamespace(config=cfg, protocol={}, evaluator={})
+    with pytest.raises(ValueError):
+        ev.validate_proof(reference, "ouro", session, 7794)
+    reference["reference_journals_sha256"] = {"7":"a","8":"b"}
+    ev.validate_proof(reference, "ouro", session, 7794)
+    with pytest.raises(ValueError):
+        ev.validate_proof(reference, "ouro", session, 7793)

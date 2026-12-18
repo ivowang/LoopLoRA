@@ -127,3 +127,14 @@ $$
 Inkling 的原生末轮为 3，取第 2 轮与末轮已经覆盖主方法的全部读出。仅在第 2 轮标定可与仅在第 3 轮标定配对比较。
 
 [两个底座的消融结果](../../../paper.md#表-2-两个底座上秩-8-的-fisher-标定读出) · [Inkling 消融复现](../../../experiments/inkling-fisher-ablation-seed11/README.md) · [两套 TRACE 与 Inkling CRG 复现](../../../experiments/trace-native-ce-seed11/README.md) · [Ouro CRG 复现](../../../experiments/trace-crg-shared-fisher-seed11/README.md#复现)
+
+## 循环求导路径与保留目标
+
+[三组秩 8 机制对照](../../../experiments/fisher-paths-seed11/README.md)固定末轮监督和任务训练过程，改变标定时的参数使用范围或观测分布。对于相邻两个读出，同一个候选 token 的分数差满足
+
+$$
+G^{(d+1)}-G^{(d)}
+=G_{d+1}^{(d+1)}+\sum_{t\le d}\left(G_t^{(d+1)}-G_t^{(d)}\right).
+$$
+
+第一项对应新增的权重调用，求和项来自已有调用对两次读出的贡献差异。Final Local 和 Multi-depth Local 分别在末轮标定与多读出标定中仅取各读出自身调用的梯度。Prediction-only 仍按完整图求导，使用条件均值分数的二阶矩。三者均在完整的原生循环图上测量后续预测漂移与细化漂移。 [论文 §4.10](../../../paper.md#410-循环梯度与预测保留的消融)
