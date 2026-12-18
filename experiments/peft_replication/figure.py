@@ -87,10 +87,13 @@ def draw(tag, points, data, modes, *, packed=False):
     fig.legend(handles=[handles[i] for i in ids], loc='center', bbox_to_anchor=(.51, .137 if single else .102),
                ncols=cols, frameon=False, handlelength=2.4, columnspacing=2.8, fontsize=10.5,
                labelspacing=.55)
-    note = f"{model_label}   ·   {bench.upper()}   ·   d = {depth}   ·   {count:,} dev examples"
-    note += f"   ·   Dotted line at one epoch ({epoch:,})"
+    notes = [model_label, bench.upper(), f"d = {depth}", f"{count:,} dev examples",
+             f"Dotted line at one epoch ({epoch:,})"]
     if len(points) < len(GRID):
-        note += f"   ·   {len(points)} / {len(GRID)} budgets verified"
+        notes.append(f"{len(points)} / {len(GRID)} budgets verified")
+    # Single Ouro panels have both a training-path label and an interim count.
+    separator = " · " if single and model == "ouro" and len(points) < len(GRID) else "   ·   "
+    note = separator.join(notes)
     foot = fig.text(.5, .023, note, fontsize=8.5 if single else 9.3, color=MUTED, ha="center")
     fig.canvas.draw()
     area = foot.get_window_extent().transformed(fig.transFigure.inverted())

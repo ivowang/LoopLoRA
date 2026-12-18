@@ -1,6 +1,6 @@
 # CRG 的跨模型对照
 
-两种模型均已复核 **8/10 档**。每档报告开发集十项 pass@1 的等权平均。差值取串行 LoopLoRA 减混合 LoRA，单位为百分点。两种模型共用原始样本和有效批，分词与原生深度不同。
+两个模型共同完成复核的档位为 **8/10**。每档报告开发集十项 pass@1 的等权平均。差值取串行 LoopLoRA 减混合 LoRA，单位为百分点。两种模型共用原始样本和有效批，分词与原生深度不同。
 
 [Ouro-1.4B，d=4](../../../ouro_peft_scaling/report/summary.md) · [Inkling 2 Mini Base，d=3](../inkling-crg/README.md) · [宏平均与监督量](averages.csv) · [逐任务绝对分与方向](tasks.csv)
 

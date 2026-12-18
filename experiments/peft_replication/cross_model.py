@@ -142,7 +142,7 @@ def overview(bench, macro):
     ref = ("../../../ouro_peft_scaling/report/summary.md" if bench == "crg" else "../ouro-trace/README.md")
     lines = [
         f"# {bench.upper()} 的跨模型对照", "",
-        f"两种模型均已复核 **{len(macro)}/10 档**。每档报告开发集{metric}的等权平均。"
+        f"两个模型共同完成复核的档位为 **{len(macro)}/10**。每档报告开发集{metric}的等权平均。"
         "差值取串行 LoopLoRA 减混合 LoRA，单位为百分点。两种模型共用原始样本和有效批，分词与原生深度不同。",
         "",
         f"[Ouro-1.4B，d=4]({ref}) · [Inkling 2 Mini Base，d=3](../inkling-{bench}/README.md) · "

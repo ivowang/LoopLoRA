@@ -335,7 +335,7 @@ CUDA_VISIBLE_DEVICES=6 python -m experiments.peft_replication.inkling_calibratio
 
 [汇总脚本](report.py)仅纳入同一档两臂都通过[逐题复核](audit.py)的结果。未完成时只列已测点，十档全齐后加 `--final` 做完整性检查。原始回答与训练记录在 `REP_ROOT`。发布表格中的摘要分别指向评测适配器、主评输出、独立重放和逐题文本。分差在未舍入分数上计算。表格中的空白表示该指标不适用或在已测点尚未达到。
 
-生成报告时，先运行 `python -m "$study.report" "$tag"`，再执行 `python -m "$study.ledger" "$tag"`。有两档以上的结果时，用安装了 Matplotlib 的环境运行 `python -m "$study.figure" "$tag"`。在同一目录生成两幅独立图和合并图，导出 PNG、PDF、SVG。横轴保留全部十档，缺测处留空。
+生成报告时，先运行 `python -m "$study.report" "$tag"`，再执行 `python -m "$study.ledger" "$tag"`。有两档以上的结果时，用安装了 Matplotlib 的环境运行 `python -m "$study.figure" "$tag"`。在同一目录生成两幅独立图和合并图，导出 PNG、PDF、SVG。横轴保留全部十档，缺测处留空。在该绘图环境运行 `python -m pytest -q experiments/peft_replication/test_figure.py` 可检查缺档、图例和脚注位置。未安装 Matplotlib 的训练环境会跳过这组测试。
 
 [训练核算](ledger.py)逐步按输入长度、行数和位置上限独立重建微批数，再对照训练记录和事先锁定的成本表。`training.csv` 每个模型一行，混合取累计值，各行不相加。时间只统计正式提交的训练区间，含标定和状态保存，不含中断后的额外重算、进程启动或评测。显存是这些区间记录的 PyTorch 分配峰值。`calibration.csv` 按阶段记录读入的样本量、六轮探针的前反传次数、保留能量与数值回退。标定行与探针次数都不计入暴露量。
 
