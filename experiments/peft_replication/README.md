@@ -136,7 +136,11 @@ python -m experiments.peft_replication.figure ouro-trace
 
 原生训练和标定全程关闭缓存。训练预检另有单条提示的四步合并检查，复用已有的仓库缓存，不计入评测。此前的 PackedOuro 实现对照和独立的 Ouro × CRG 曲线使用官方生成循环及仓库缓存。仅运行本次正式 Ouro × TRACE 评测时使用 `native_decode`，保留原来的 `decode` 命令供实现对照复核。
 
-### Ouro × CRG 的缓存复评
+### 复核 Ouro 在 CRG 上的生成缓存
+
+**20 份权重、51,200 条主评、51,200 条独立重放全部完成。** 在官方 `dynamic_full` 路径下，两次合并分别运行 1,200 个生成批次，所有批次的输入摘要和输出 token 序列逐一相同。与原先使用仓库缓存的结果相比，回答文本、生成长度、终止原因、格式有效性和正误五项各有 **0 条变化**。十档的所有任务分数与宏平均保持不变。该检查只替换推理缓存，无法检验 TRACE 上两种训练实现的差异。
+
+[汇总和源码摘要](diagnostics/ouro-crg-dynamic/summary.json) · [逐检查点、逐任务的 200 行对照](diagnostics/ouro-crg-dynamic/comparison.csv) · [两次生成的原始 token 与凭证](diagnostics/ouro-crg-dynamic/receipts.zip)
 
 [独立复评](crg_native_replay.py)只读取 [Ouro × CRG](../ouro_peft_scaling/README.md) 的原始记录、权重和开发题。先对照原审计摘要，核算两种方案共 95,930 步的训练。再用已发布的 [records.zip](../ouro_peft_scaling/report/records.zip) 逐一核对 20 份评测权重的训练记录和 51,200 条原始主评回答。归档的 SHA-256 和权重文件的 SHA-256 均须吻合。两个合并路径分别使用相同的 `dynamic_full` 官方生成配置，沿用每批最多 50 行的原有分组。每个模型每条路径 60 批，两条合计 120 批。各模型先在新路径下核对逐题 token，再与旧记录比对回答文本、生成长度、终止原因、格式及正误。原始记录未保存回答的完整 token 序列，因此历史结果只对照这些可观察量。
 
@@ -146,9 +150,17 @@ python -m experiments.peft_replication.figure ouro-trace
 python -m experiments.peft_replication.crg_native_replay inputs
 CUDA_VISIBLE_DEVICES=4 python -m experiments.peft_replication.crg_native_replay evaluate
 python -m experiments.peft_replication.crg_native_replay audit
+python -m experiments.peft_replication.crg_receipts pack
 ```
 
-可用 `evaluate --budget 1000 2000` 等拆分评测。最终 `audit` 要求十档全部完成，独立重算每项差异并输出 `comparison.csv` 和 `summary.json`。历史曲线保持原归档。
+可用 `evaluate --budget 1000 2000` 等拆分评测。最终 `audit` 要求十档全部完成，独立重算每项差异并输出 `comparison.csv` 和 `summary.json`。`pack` 将 400 对原始生成块与凭证写入 `receipts.zip` 并重新判分。历史曲线保持原归档。
+
+仓库内的[核验程序](crg_receipts.py)可在 CPU 上运行。第一条命令只读仓库，按原训练摘要检查权重身份、原回答摘要、两次生成的逐批一致性和对照表的汇总。第二条另需 `E1_INPUT_ROOT` 的开发题和 `LOOPLORA_OURO_SNAPSHOT` 的分词器，用它们恢复分批与原题顺序，重新判分并核验全部五项差异。两条命令都无需训练目录、原适配器或 GPU。
+
+```bash
+python -m experiments.peft_replication.crg_receipts verify
+python -m experiments.peft_replication.crg_receipts verify --rescore
+```
 
 ### 初始数值核对
 

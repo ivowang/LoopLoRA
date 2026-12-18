@@ -11,6 +11,8 @@
 | CRG | [宏平均及十项曲线](../../../experiments/ouro_peft_scaling/report/summary.md) | [宏平均及十项得分](../../../experiments/peft_replication/report/inkling-crg/README.md) | [两模型 × CRG](../../../experiments/peft_replication/report/comparison-crg/README.md) |
 | TRACE | [原生 OP 及八项得分](../../../experiments/peft_replication/report/ouro-trace/README.md) | [OP 及八项得分](../../../experiments/peft_replication/report/inkling-trace/README.md) | [两模型 × TRACE](../../../experiments/peft_replication/report/comparison-trace/README.md) |
 
+**原始 Ouro × CRG 的缓存复评。** 十档混合与串行共 20 份权重均已用 Transformers 内置的 `dynamic_full` 重新评测，沿用原始分批。新主评与独立合并后的重放逐题 token 一致。与原先的 51,200 条主评记录相比，回答文本、生成长度、终止原因、格式和正误均无变化。旧记录未保存完整 token 序列。原曲线与各项分数保持不变。[核验方法与原始生成记录](../../../experiments/peft_replication/README.md#复核-ouro-在-crg-上的生成缓存) · [逐项对照](../../../experiments/peft_replication/diagnostics/ouro-crg-dynamic/comparison.csv)
+
 ### A　Ouro × TRACE 原生训练
 
 使用固定的官方 Ouro 权重和模型代码，原生补齐 SDPA 完成监督更新和 Fisher 标定。混合从底座开始连续训练一次，串行逐档重启，原生贪心评测并在独立合并后重放。[专用训练入口](../../../experiments/peft_replication/ouro_native.py)与[计划微批量](../../../experiments/peft_replication/diagnostics/ouro-trace-native/cost.csv)单独归档。两组[原生预检](../../../experiments/peft_replication/README.md#原生预检)均通过恢复、独立合并及压力批检查。正式表只收录完成全部任务和两轮独立生成核验的配对。

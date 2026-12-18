@@ -9,6 +9,16 @@ import pytest
 from . import crg_native_replay as replay
 
 
+def test_published_dynamic_receipts_offline(monkeypatch):
+    from . import crg_receipts
+    for var in ("REP_ROOT", "SCALE_RUN", "SCALE_STORE", "E1_INPUT_ROOT", "LOOPLORA_OURO_SNAPSHOT"):
+        monkeypatch.delenv(var, raising=False)
+    counts = crg_receipts.verify()
+    # Regression against the archived observation. The audit itself allows differences.
+    assert counts == dict(changed_text=0, changed_length=0, changed_reason=0,
+                          changed_valid=0, changed_correct=0)
+
+
 def test_verify_published_answers_and_weights(tmp_path, monkeypatch):
     archive = tmp_path/"records.zip"
     meta = tmp_path/"0060.json"
