@@ -34,7 +34,7 @@ done
 
 预检独立验证初始化、历史冻结、优化器恢复和合并推理，使用的权重全部丢弃。正式训练的混合轨迹取十个点，串行运行编号依次为 `cl001 cl002 cl004 cl008 cl016 cl032 cl064 cl128 cl256 cl512`，各自从底座开始。只读开发集选择规则与原实验一致。每个运行在任务末尾、目标档位和每 128 步保存恢复状态及记录，原子更新最新位置。中断后使用同一命令恢复。
 
-也可按空闲卡把串行档位拆成有限列表。下例在原生目录内完成 1k 和 2k，逐档启动独立进程训练、主评、重放。混合模型尚未就绪时只生成已完成的串行端点，之后再执行 `native_decode --budget 1000 2000 --arm mixed --mode both` 补齐。最后用 `report --final` 和 `ledger --final` 检查两种方法的十档是否全部齐全。
+也可按空闲卡把串行档位拆成有限列表。下例在原生目录内完成 1k 和 2k，逐档启动独立进程训练、主评、重放。混合模型尚未就绪时只生成已完成的串行端点，之后再执行 `native_decode --budget 1000 2000 --arm mixed --mode both` 补齐。最后用 `report ouro-trace --final` 和 `ledger ouro-trace --final` 检查两种方法的十档是否全部齐全。
 
 ```bash
 CUDA_VISIBLE_DEVICES=6 python -m "$study.serial" ouro-trace --budget 1000 2000 --evaluate available
@@ -99,6 +99,8 @@ cmp "$REP_ROOT/diagnostics/$tag/cost.csv" "$base/$variant/cost.csv"
 
 ## 评测与证据
 
+原生目录只运行 `native_decode`。旧入口 `decode` 仅用于原来的去补齐目录，在新目录中误用会留下无法通过原生审计的回执。以下命令适用于新复现。核对本次归档时，`ouro_native` 的正式训练、`serial`、`native_check`、`native_decode` 和 `ledger` 各加 `--archived`，以锁定本次预检和依赖摘要。
+
 ```bash
 python -m experiments.peft_replication.ouro_native freeze
 python -m pytest -q experiments/peft_replication
@@ -123,6 +125,20 @@ python -m experiments.peft_replication.figure ouro-trace
 [无评分的缓存对照](native_check.py)在同一未微调底座上检查每一步的注意力掩码和全词表分数。[CPU 实测](preflight/ouro-trace-native/cache-cpu.json)的两条合成提示长 3 和 5，增量首步的短行掩码应为 `[0,0,1,1,1,1]`。关闭缓存及 `dynamic_full` 均得到这一结果，默认缓存得到 `[0]`。FP32 下，`dynamic_full` 与关闭缓存前两步的最大分数偏差为 7.63 × 10⁻⁶。默认缓存与 `dynamic_full` 偏差最大为 13.272。三个真实 NumGLUE-ds 提示长 21、22、24，BF16 下两条短行的第二个 token 也随默认缓存改变。仓库 `AppendOnlyCache` 与 `dynamic_full` 在上述 CPU 批次的前两步分数逐位一致。这些局部检查无法证明整套评测逐题相同。
 
 原生训练和标定全程关闭缓存。训练预检另有单条提示的四步合并检查，复用已有的仓库缓存，不计入评测。此前的 PackedOuro 实现对照和独立的 Ouro × CRG 曲线使用官方生成循环及仓库缓存。仅运行本次正式 Ouro × TRACE 评测时使用 `native_decode`，保留原来的 `decode` 命令供实现对照复核。
+
+### Ouro × CRG 的缓存复评
+
+[独立复评](crg_native_replay.py)只读取 [Ouro × CRG](../ouro_peft_scaling/README.md) 的原始记录、权重和开发题。先对照原审计摘要，核算 95,930 步的两种方案和 51,200 条主评记录，再验证全部 20 份终点评测权重。两个合并路径分别使用相同的 `dynamic_full` 官方生成配置，沿用每批最多 50 行的原有分组。每个模型共 60 批。各模型先在新路径下核对逐题 token，再与旧记录比对回答文本、生成长度、终止原因、格式及正误。原始记录未保存回答的完整 token 序列，因此历史结果只对照这些可观察量。
+
+使用原始运行的 `SCALE_RUN`、`SCALE_STORE` 与 `E1_INPUT_ROOT`，所有新增文件写入 `$REP_ROOT/diagnostics/ouro-crg-dynamic`。
+
+```bash
+python -m experiments.peft_replication.crg_native_replay inputs
+CUDA_VISIBLE_DEVICES=4 python -m experiments.peft_replication.crg_native_replay evaluate
+python -m experiments.peft_replication.crg_native_replay audit
+```
+
+可用 `evaluate --budget 1000 2000` 等拆分评测。最终 `audit` 要求十档全部完成，独立重算每项差异并输出 `comparison.csv` 和 `summary.json`。历史曲线保持原归档。
 
 ### 初始数值核对
 
