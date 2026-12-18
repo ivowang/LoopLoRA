@@ -16,9 +16,10 @@ from .protocol import SEED, check, root, settings
 def inspect_batch(backend, ids, mask, mode):
     """Observe the unmodified first block's incremental mask without editing it."""
     from looplora.fast_cache import AppendOnlyCache
-    measured = []
+    measured, caches = [], []
     def observe(module, args, kwargs):
         if kwargs["current_ut"] == 0:
+            caches.append(type(kwargs["past_key_value"]).__name__)
             m = kwargs["attention_mask"]
             measured.append(None if m is None else m[:,0,-1,:].cpu().int().tolist())
     with backend.model.model.layers[0].register_forward_pre_hook(observe, with_kwargs=True):
@@ -26,11 +27,21 @@ def inspect_batch(backend, ids, mask, mode):
             result = generate(backend, ids, mask, 2, scores=True)
         else:
             kwargs = {"past_key_values": AppendOnlyCache(ids.shape[1]+2)} if mode=="repository" else {}
-            with backend.depth_config(DEPTH):
-                result = backend.model.generate(
-                    ids, attention_mask=mask, exit_at_step=DEPTH-1, pad_token_id=EOS,
-                    do_sample=False, max_new_tokens=2, use_cache=mode!="no_cache",
-                    return_dict_in_generate=True, output_scores=True, **kwargs)
+            try:
+                with backend.depth_config(DEPTH):
+                    result = backend.model.generate(
+                        ids, attention_mask=mask, exit_at_step=DEPTH-1, pad_token_id=EOS,
+                        do_sample=False, max_new_tokens=2, use_cache=mode!="no_cache",
+                        return_dict_in_generate=True, output_scores=True, **kwargs)
+            except RuntimeError as exc:
+                # Report only the pinned default-cache failure in this negative control.
+                # The actual evaluation and both references must always run to completion.
+                if not (mode == "default" and ids.is_cuda and
+                        str(exc) == "(*bias): last dimension must be contiguous" and
+                        caches == ["UniversalTransformerCache"]*2 and
+                        measured[1] == mask[:,:1].tolist()):
+                    raise
+                return dict(cache=caches[1], mask=measured[1], error=str(exc)), None
             backend.verify_generation_calls(DEPTH)
     check(len(measured) == len(result.scores) == 2, "Incomplete two-step cache control")
     return dict(cache=type(result.past_key_values).__name__, mask=measured[1],
@@ -44,6 +55,10 @@ def control(backend, prompts, device, dtype):
     truth = None
     for mode in ("dynamic_full", "no_cache", "default", "repository"):
         detail, scores = inspect_batch(backend, x, m, mode)
+        if scores is None:
+            check(mode == "default" and "error" in detail, "Missing reference scores")
+            meta[mode] = detail
+            continue
         check(torch.isfinite(scores).all(), "Nonfinite base model scores")
         if mode == "dynamic_full":
             truth = scores

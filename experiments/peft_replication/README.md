@@ -124,6 +124,16 @@ python -m experiments.peft_replication.figure ouro-trace
 
 [无评分的缓存对照](native_check.py)在同一未微调底座上检查每一步的注意力掩码和全词表分数。[CPU 实测](preflight/ouro-trace-native/cache-cpu.json)的两条合成提示长 3 和 5，增量首步的短行掩码应为 `[0,0,1,1,1,1]`。关闭缓存及 `dynamic_full` 均得到这一结果，默认缓存得到 `[0]`。FP32 下，`dynamic_full` 与关闭缓存前两步的最大分数偏差为 7.63 × 10⁻⁶。默认缓存与 `dynamic_full` 偏差最大为 13.272。三个真实 NumGLUE-ds 提示长 21、22、24，BF16 下两条短行的第二个 token 也随默认缓存改变。仓库 `AppendOnlyCache` 与 `dynamic_full` 在上述 CPU 批次的前两步分数逐位一致。这些局部检查无法证明整套评测逐题相同。
 
+[同一底座的 CUDA 检查](preflight/ouro-trace-native/cache-cuda.json)中，默认缓存的三个负对照均在增量步产生一位掩码，SDPA 报 `(*bias): last dimension must be contiguous`。首次诊断在此中止。诊断程序随后只在默认缓存、第二步、上述掩码形状及错误消息均精确匹配时记录失败。正式解码、关闭缓存和仓库缓存均不容许跳过错误。重跑 CPU 记录，除诊断程序摘要外其他字段保持一致。CUDA 上 `dynamic_full` 与关闭缓存的前两步 token 相同，合成 FP32 的最大分数偏差为 9.54 × 10⁻⁶。三个对照中，仓库缓存与 `dynamic_full` 的分数逐位相同。
+
+三个不等长的正式分批在未训练底座上按各任务上限完成压力测试。这些检查不计入任何模型成绩。
+
+| 任务 | 批次（从 1 计） | 行数 | 提示宽度 | 生成步数 / 上限 | 峰值显存 GiB |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Py150 | 9 | 12 | 1,984 | 64 / 64 | 21.58 |
+| MeetingBank | 9 | 12 | 1,856 | 192 / 192 | 20.79 |
+| C-STANCE | 5 | 19 | 549 | 12 / 12 | 10.96 |
+
 原生训练和标定全程关闭缓存。训练预检另有单条提示的四步合并检查，复用已有的仓库缓存，不计入评测。此前的 PackedOuro 实现对照和独立的 Ouro × CRG 曲线使用官方生成循环及仓库缓存。仅运行本次正式 Ouro × TRACE 评测时使用 `native_decode`，保留原来的 `decode` 命令供实现对照复核。
 
 ### Ouro × CRG 的缓存复评
@@ -303,6 +313,14 @@ CUDA_VISIBLE_DEVICES=6 python -m experiments.peft_replication.serial inkling-crg
 
 ```bash
 CUDA_VISIBLE_DEVICES=1 python -m experiments.peft_replication.inkling_calibration inkling-trace cl512 1
+```
+
+### Inkling × CRG 串行 128k 的 Isomorphic Strings 标定
+
+第六个任务结束时，第 4,800 步的 72 × 2,304 矩阵在零起始索引 11 处触发一次相同的 SVD 回退。另存这一时刻的完整恢复件。在另一张卡上从第 7,808 步恢复的冻结前六项分支重做标定，使用相同的 128 条输入、256 个监督 token 和种子 101922。第 116/129 次求解复现回退。24 份历史矩阵与第 4,800 步留存值逐位一致。1、2、3 个 CPU 线程各自重做中间矩阵 SVD 的核验也通过。[复算摘要](diagnostics/inkling-crg/cl128-06-replay.json)
+
+```bash
+CUDA_VISIBLE_DEVICES=5 python -m experiments.peft_replication.inkling_calibration inkling-crg cl128 6
 ```
 
 ### 成绩和证据

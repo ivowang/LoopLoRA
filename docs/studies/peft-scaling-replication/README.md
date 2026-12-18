@@ -15,7 +15,7 @@
 
 使用固定的官方 Ouro 权重和模型代码，原生补齐 SDPA 完成监督更新和 Fisher 标定。混合从底座开始连续训练一次，串行逐档重启，原生贪心评测并在独立合并后重放。[专用训练入口](../../../experiments/peft_replication/ouro_native.py)与[计划微批量](../../../experiments/peft_replication/diagnostics/ouro-trace-native/cost.csv)单独归档。两组[原生预检](../../../experiments/peft_replication/README.md#原生预检)均通过恢复、独立合并及压力批检查。首个完整配对通过后公布分数。
 
-正式评测直接调用官方 `model.generate`，选用 Transformers 内置的 `dynamic_full`，按原方案对同一批题做四轮贪心生成。默认缓存与当前 Transformers 的掩码长度处理在左补齐批次上存在兼容问题。主评和独立重放逐题比对 token，并逐批核验 96 个循环层槽的长度。[掩码与缓存对照](../../../experiments/peft_replication/README.md#原生生成与缓存核验)同时给出关闭缓存的参考值。
+正式评测直接调用官方 `model.generate`，选用 Transformers 内置的 `dynamic_full`，按原方案对同一批题做四轮贪心生成。默认缓存与当前 Transformers 的掩码长度处理在左补齐批次上存在兼容问题。主评和独立重放逐题比对 token，并逐批核验 96 个循环层槽的长度。[掩码与缓存对照](../../../experiments/peft_replication/README.md#原生生成与缓存核验)同时给出关闭缓存的参考值。[CUDA 压力测试](../../../experiments/peft_replication/preflight/ouro-trace-native/cache-cuda.json)覆盖 Py150、MeetingBank 和 C-STANCE 的三个不等长批次，均生成至预定上限。
 
 [先前的 PackedOuro 十档](packed-ouro.md)单独作为实现对照。两套实验在有效批、任务前缀、监督 token、标定索引和打分上对齐。去补齐和融合算子会影响训练梯度，因此原生曲线从头重跑，不沿用旧分支、优化器或模型输出。
 

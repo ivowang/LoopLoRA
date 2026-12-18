@@ -102,3 +102,26 @@ def test_archived_native_generation():
         assert all(v == 0 for row in checks["repository"]["max_abs_per_row"] for v in row)
         assert all(len(row)==1 for row in checks["default"]["mask"])
         assert ref["mask"] == checks["no_cache"]["mask"]
+
+
+def test_archived_cuda_cache_controls():
+    folder = HERE/"preflight"/gen.ARCHIVE
+    cpu, cuda = [read(folder/f"cache-{device}.json") for device in ("cpu","cuda")]
+    assert all(cpu[k]==cuda[k] for k in ("code","training","generation","inventory","torch"))
+    assert cuda["device"] == "cuda"
+    for name in ("float32","bfloat16","trace"):
+        cuda_check = cuda[name]["modes"]
+        fallback = cuda_check["default"]
+        assert fallback["cache"] == "UniversalTransformerCache"
+        assert fallback["error"] == "(*bias): last dimension must be contiguous"
+        assert fallback["mask"] == cpu[name]["modes"]["default"]["mask"]
+        official = cuda_check["dynamic_full"]
+        assert official["cache"] == "DynamicCache"
+        assert official["tokens"] == cuda_check["no_cache"]["tokens"] == cuda_check["repository"]["tokens"]
+        assert official["mask"] == cuda_check["no_cache"]["mask"] == cpu[name]["modes"]["dynamic_full"]["mask"]
+        assert all(v == 0 for row in cuda_check["repository"]["max_abs_per_row"] for v in row)
+    assert [(r["task"],r["batch"],r["rows"],r["width"],r["cap"]) for r in cuda["stress"]] == [
+        ("Py150",9,12,1984,64), ("MeetingBank",9,12,1856,192), ("C-STANCE",5,19,549,12)]
+    for block in cuda["stress"]:
+        assert block["steps"] == block["cap"] and block["peak_bytes"] > 0
+        assert all(len(block[k])==64 for k in ("inputs","outputs"))
