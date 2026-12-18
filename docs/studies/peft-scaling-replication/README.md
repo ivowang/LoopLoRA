@@ -1,6 +1,8 @@
 # LoopLoRA 动机实验的跨模型与跨基准复现
 
-**Ouro × TRACE 十档完成，Inkling 两组执行中。** 沿用 Ouro-1.4B Base × CRG 的十档实验，补齐另外三个组合。[已批准的设计](https://github.com/ivowang/LoopLoRA/tree/f0899a3/docs/studies/peft-scaling-replication)与三份样本清单保留。下文列出计划量与已有结果。[代码、工作记录和数值差异](../../../experiments/peft_replication/README.md)
+**已复核 21/30 档。** Ouro × TRACE 完成十档，Inkling × CRG 完成七档，Inkling × TRACE 完成四档。沿用 Ouro-1.4B Base × CRG 的十档实验，补齐另外三个组合。[已批准的设计](https://github.com/ivowang/LoopLoRA/tree/f0899a3/docs/studies/peft-scaling-replication)与三份样本清单保留。下文列出计划量与已有结果。[代码、工作记录和数值差异](../../../experiments/peft_replication/README.md)
+
+**实现范围。** Ouro × TRACE 的两组训练和串行 Fisher 标定使用自定义 [PackedOuro](../../../experiments/peft_replication/ouro.py)，评测使用原生后端。Ouro × CRG 原实验沿用补齐训练。Inkling 两组保留 Transformers 原生模型计算，TRACE 另将冻结的词表权重暂存于主机。因此 Ouro 的跨基准对照同时涉及训练实现变化。
 
 ## 已复核的结果
 
@@ -48,6 +50,10 @@
 
 **8k。** 混合答对 926 题（36.17%），串行答对 907 题（35.43%），差 −0.74 个百分点。串行在五项较高，三项持平，两项较低。串行在 Rotate Matrix 上少答对 44 题，AB 上少答对 13 题，另外八项合计多答对 38 题。混合与串行分别有 2,521 和 2,519 条回答格式有效，均无空字符串或纯空白。
 
+**16k 到 64k。** 训练一遍时，混合答对 1,154 题，串行答对 1,109 题，差 −1.76 个百分点。到 32k 两遍时，串行在五项较高，两项持平，三项较低，合计多答对 14 题。到 64k 四遍时，串行仅在 Isomorphic Strings 较高，合计少答对 47 题，其中 Jugs 少答对 33 题。64k 逐一剔除任一任务后，另外九项的均值均为混合较高。
+
+**两个模型在 32k 的共同点和分歧。** Ouro 和 Inkling 的串行组都在 Binary Alternation 上多答对 16 题，其他九项合计分别少答对 12 题和 2 题。另有 Base Conversion、Isomorphic Strings 和 String Manipulation 都是两个模型的串行组得分较高。到 64k，Binary Alternation 上 Ouro 串行多答对 22 题，Inkling 串行少答对 5 题。十项均值的方向也出现分歧，Ouro 为 +0.82 点，Inkling 为 −1.84 点。[两模型逐项对照](../../../experiments/peft_replication/report/comparison-crg/tasks.csv)
+
 ### C　Inkling × TRACE 的复核结果
 
 **1k。** 混合 OP 为 52.81，串行为 15.04，八项原始分数均为混合更高。两组使用相同的 1,000 个样本、57,655 个监督 token，各更新 64 步。每组生成全部 1,683 道开发题，再独立合并重放，3,366 对回答逐 token 一致。[生成批次与词表暂存核验](../../../experiments/peft_replication/report/inkling-trace/placement.csv)
@@ -62,6 +68,10 @@
 | NumGLUE-ds | 78 / 162 | 0 / 162 | 0 / 162 | 0.00 |
 
 ScienceQA 调整后两组共同答对 227 题，各有 5 题仅自己答对。两项 NumGLUE 的差异在同样的空白检查后仍然存在。串行最后学习的 20Minuten 有 122/200 条仅含空白。该项按原始 SARI 计分，不在空白复算的五项之内。[逐项空白计数](../../../experiments/peft_replication/report/inkling-trace/whitespace.csv) · [平均成绩 CSV](../../../experiments/peft_replication/report/inkling-trace/averages.csv)
+
+**2k。** 混合 OP 为 60.52，串行为 39.52，差 −21.00 点。串行 ScienceQA 的 256 条回答均以空白开头，原始答对 0 题，忽略开头空白后答对 229 题。NumGLUE-cm 去除首尾空白后从 25/41 变为 31/41。按这项预先约定的检查复算，串行 OP 为 52.53，混合不变，差 −7.99 点。
+
+**4k 和 8k。** 两档都没有因空白处理而改变任何任务的得分。4k 混合与串行 OP 分别为 61.07 和 59.39。8k 分别为 63.29 和 63.84，按未舍入分数计算，串行高 0.55 点。8k 串行在 C-STANCE 和 FOMC 分别多答对 14 题和 12 题，NumGLUE-ds 多答对 1 题，ScienceQA 平分，另外四项得分更低。单独去掉 C-STANCE 或 FOMC 后，剩余七项的平均差分别为 −0.15 和 −0.04 点。[任务曲线](../../../experiments/peft_replication/report/inkling-trace/curves.png) · [逐项贡献](../../../experiments/peft_replication/report/inkling-trace/comparison.csv) · [两模型同档对照](../../../experiments/peft_replication/report/comparison-trace/README.md)
 
 ## 研究问题
 
