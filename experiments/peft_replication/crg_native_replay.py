@@ -12,6 +12,7 @@ import gzip
 import json
 from pathlib import Path
 from types import SimpleNamespace
+from zipfile import ZipFile
 
 import torch
 from experiments.ouro_crg_full_sft.common import atomic, digest, lock, log, read, sha, verify_model, write
@@ -29,10 +30,26 @@ from .protocol import GRID, HERE, check, root
 
 TAG = "ouro-crg"
 KINDS = ("primary", "replay")
+PUBLISHED = "c7da53c2c78a082c4dba9af3cad0559aff71a41968e414ccce3b3ca5715ad8fc"
 
 
 def folder():
     return root()/"diagnostics"/"ouro-crg-dynamic"
+
+
+def verify_published(archive, answers):
+    """Pin the local endpoints and per-row comparison inputs to the published run."""
+    check(sha(archive) == PUBLISHED, "Different CRG records.zip")
+    with ZipFile(archive) as records:
+        for arm,n,step in original.jobs():
+            stem = f"{arm}/{step:04}"
+            local = read(original.locations(arm,step)[0])
+            check(local == json.loads(records.read(f"train/{stem}.json")),
+                  f"Different published checkpoint at {stem}")
+            for task in original.TASKS:
+                raw = gzip.decompress(records.read(f"dev/{stem}/{task}.jsonl.gz"))
+                rows = [json.loads(line) for line in raw.splitlines()]
+                check(rows == answers[arm,n,task], f"Different published answers at {stem}/{task}")
 
 
 def validate_inputs():
@@ -43,10 +60,11 @@ def validate_inputs():
     check(all(archived[k] == v for k,v in actual.items()) and len(answers) == 200 and
           original.CONFIG["eval_batch"] == EVAL_BATCH == 50 and original.GRID == GRID,
           "Unverified original CRG experiment")
+    verify_published(report.with_name("records.zip"), answers)
     recipe = gen.binding(sha(HERE/"preflight"/gen.ARCHIVE/"dependencies.json"), True)
     shared = {k:recipe[k] for k in ("model","cache_implementation","depth","transformers_sources")}
     code = dict(**shared, tag=TAG, source=sha(Path(__file__)), generation=sha(HERE/"native_generation.py"),
-                batch_size=EVAL_BATCH, reference=sha(report))
+                batch_size=EVAL_BATCH, reference=sha(report), records_sha256=PUBLISHED)
     log("verified_crg", rows=sum(map(len,answers.values())), identity=digest(code))
     return answers, code
 

@@ -1,8 +1,36 @@
 """Controls for the separate, read-only cache check on Ouro CRG checkpoints."""
+import gzip
+import json
 from types import SimpleNamespace
+from zipfile import ZipFile
+
 import pytest
 
 from . import crg_native_replay as replay
+
+
+def test_verify_published_answers_and_weights(tmp_path, monkeypatch):
+    archive = tmp_path/"records.zip"
+    meta = tmp_path/"0060.json"
+    meta.write_text(json.dumps({"sha256": "original"}))
+    answer = {"id": 5, "prediction": "1", "correct": False}
+    rows = {("mixed", 1000, "ab"): [answer.copy()]}
+    with ZipFile(archive,"w") as records:
+        records.write(meta, "train/mixed/0060.json")
+        records.writestr("dev/mixed/0060/ab.jsonl.gz", gzip.compress(json.dumps(answer).encode()))
+    monkeypatch.setattr(replay.original, "jobs", lambda: [("mixed", 1000, 60)])
+    monkeypatch.setattr(replay.original, "locations", lambda *args: (meta,))
+    monkeypatch.setattr(replay.original, "TASKS", ("ab",))
+    with pytest.raises(ValueError, match="records.zip"):
+        replay.verify_published(archive, rows)
+    monkeypatch.setattr(replay, "PUBLISHED", replay.sha(archive))
+    replay.verify_published(archive, rows)
+    rows["mixed", 1000, "ab"][0]["prediction"] = "2"  # The score stays the same.
+    with pytest.raises(ValueError, match="published answers"):
+        replay.verify_published(archive, rows)
+    meta.write_text(json.dumps({"sha256": "different"}))
+    with pytest.raises(ValueError, match="published checkpoint"):
+        replay.verify_published(archive, rows)
 
 
 def test_crg_receipts_are_separate(tmp_path, monkeypatch):

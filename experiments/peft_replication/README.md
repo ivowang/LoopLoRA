@@ -138,9 +138,9 @@ python -m experiments.peft_replication.figure ouro-trace
 
 ### Ouro × CRG 的缓存复评
 
-[独立复评](crg_native_replay.py)只读取 [Ouro × CRG](../ouro_peft_scaling/README.md) 的原始记录、权重和开发题。先对照原审计摘要，核算 95,930 步的两种方案和 51,200 条主评记录，再验证全部 20 份终点评测权重。两个合并路径分别使用相同的 `dynamic_full` 官方生成配置，沿用每批最多 50 行的原有分组。每个模型共 60 批。各模型先在新路径下核对逐题 token，再与旧记录比对回答文本、生成长度、终止原因、格式及正误。原始记录未保存回答的完整 token 序列，因此历史结果只对照这些可观察量。
+[独立复评](crg_native_replay.py)只读取 [Ouro × CRG](../ouro_peft_scaling/README.md) 的原始记录、权重和开发题。先对照原审计摘要，核算两种方案共 95,930 步的训练。再用已发布的 [records.zip](../ouro_peft_scaling/report/records.zip) 逐一核对 20 份评测权重的训练记录和 51,200 条原始主评回答。归档的 SHA-256 和权重文件的 SHA-256 均须吻合。两个合并路径分别使用相同的 `dynamic_full` 官方生成配置，沿用每批最多 50 行的原有分组。每个模型每条路径 60 批，两条合计 120 批。各模型先在新路径下核对逐题 token，再与旧记录比对回答文本、生成长度、终止原因、格式及正误。原始记录未保存回答的完整 token 序列，因此历史结果只对照这些可观察量。
 
-使用原始运行的 `SCALE_RUN`、`SCALE_STORE` 与 `E1_INPUT_ROOT`，所有新增文件写入 `$REP_ROOT/diagnostics/ouro-crg-dynamic`。
+使用原始运行的 `SCALE_RUN`、`SCALE_STORE` 与 `E1_INPUT_ROOT`。复评需要 `$SCALE_STORE/factors` 下的 20 份原始 `.pt` 文件，发布的 `records.zip` 只含记录和摘要。所有新增文件写入 `$REP_ROOT/diagnostics/ouro-crg-dynamic`。
 
 ```bash
 python -m experiments.peft_replication.crg_native_replay inputs
