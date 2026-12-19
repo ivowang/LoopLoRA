@@ -1,6 +1,6 @@
 # LoopLoRA 动机实验的跨模型与跨基准复现
 
-**原生实验已复核 17/30 档。** Ouro × TRACE 完成四档，Inkling × CRG 完成八档，Inkling × TRACE 完成五档。先前使用自定义算子训练的十档只作实现对照。[已批准的设计](https://github.com/ivowang/LoopLoRA/tree/f0899a3/docs/studies/peft-scaling-replication)与三份样本清单保留。[代码、工作记录和数值差异](../../../experiments/peft_replication/README.md)
+**原生实验已复核 18/30 档。** Ouro × TRACE 完成四档，Inkling × CRG 完成八档，Inkling × TRACE 完成六档。先前使用自定义算子训练的十档只作实现对照。[已批准的设计](https://github.com/ivowang/LoopLoRA/tree/f0899a3/docs/studies/peft-scaling-replication)与三份样本清单保留。[代码、工作记录和数值差异](../../../experiments/peft_replication/README.md)
 
 ## 已复核的结果
 
@@ -76,6 +76,8 @@ ScienceQA 调整后两组共同答对 227 题，各有 5 题仅自己答对。�
 **4k 和 8k。** 两档都没有因空白处理而改变任何任务的得分。4k 混合与串行 OP 分别为 61.07 和 59.39。8k 分别为 63.29 和 63.84，按未舍入分数计算，串行高 0.55 点。8k 串行在 C-STANCE 和 FOMC 分别多答对 14 题和 12 题，NumGLUE-ds 多答对 1 题，ScienceQA 平分，另外四项得分更低。单独去掉 C-STANCE 或 FOMC 后，剩余七项的平均差分别为 −0.15 和 −0.04 点。[任务曲线](../../../experiments/peft_replication/report/inkling-trace/curves.png) · [逐项贡献](../../../experiments/peft_replication/report/inkling-trace/comparison.csv)
 
 **32k。** 混合 OP 为 65.10，串行为 66.79，差 +1.70 个百分点。两组各 2,030 次更新、1,862,671 个监督 token。串行在六项上得分较高，其中 Py150 仅高 0.04 点。FOMC 从 178/256 提升到 196/256，NumGLUE-cm 从 34/41 提升到 36/41，两项分别贡献 +0.88 和 +0.61 个百分点。逐项剔除任一任务，其余七项的平均分差均为正。去重后的分差为 +1.70，调整评分空白后也为 +1.70。第七项标定的一次 SVD 回退已在另一张卡上[独立复算](../../../experiments/peft_replication/diagnostics/inkling-trace/cl032-07-replay.json)。
+
+**64k。** 两组各 4,053 步、3,721,640 个监督 token。混合 OP 为 67.06，串行为 65.64，串行低 1.42 个百分点。串行在 NumGLUE-ds 上多答对 5 题，另外七项分数较低。逐一剔除任一任务，其余七项的平均分差均为负。与 32k 相比，分差变动 −3.12 个百分点，其中 FOMC 从串行多答对 18 题变为少答对 10 题，NumGLUE-cm 从多答对 2 题变为少答对 1 题，两项对分差变动合计贡献 −2.28 个百分点。这两档的串行模型分别从底座独立训练。[分差变动与逐项剔除](../../../experiments/peft_replication/report/inkling-trace/comparison.csv)
 
 16k 的独立串行训练尚未完成，图中在 16k 留空。8k 和 32k 都有正分差，两个观测点之间的变化仍待验证。
 
