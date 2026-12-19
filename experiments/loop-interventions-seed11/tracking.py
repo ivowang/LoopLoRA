@@ -37,6 +37,18 @@ def point(i, rows, calls):
     return online.Point("frozen", i+1, values)
 
 
+def transfer_values(i, rows):
+    selected = [x for x in rows if int(x["i"]) == i]
+    keys = {(arm, mode) for arm in design.ARMS for mode in ("natural","global","layer")}
+    if len(selected) != len(keys) or {(x["arm"], x["mode"]) for x in selected} != keys:
+        raise ValueError("Incomplete transfer cell.")
+    values = {f'{x["mode"]}_{prefix}/{x["arm"]}': float(x[k]) for x in selected
+              for k, prefix in (("L","drift"), ("G","gain"))}
+    if not all(math.isfinite(x) for x in values.values()):
+        raise ValueError("Nonfinite transfer metric.")
+    return values
+
+
 def records(name):
     directory = design.HERE / "report" / name
     proof = json.loads((directory / "verification.json").read_bytes())
@@ -45,7 +57,17 @@ def records(name):
         raise ValueError("Different production archive.")
     with (directory / "effects.csv").open() as f, (directory / "call_effects.csv").open() as g:
         rows, calls = list(csv.DictReader(f)), list(csv.DictReader(g))
-    return [point(i, rows, calls) for i in range(1, len(proof["audit"]["order"]))]
+    transfer = json.loads((directory / "transfer_verification.json").read_bytes())
+    if (transfer["source"] != proof["audit"]["manifest"] or
+            transfer["packet"] != (design.EXPORT / name / "transfer.sha256").read_text().strip()):
+        raise ValueError("Mismatched transfer archive.")
+    with (directory / "transfer_switches.csv").open() as f:
+        extra = list(csv.DictReader(f))
+    results = []
+    for i in range(1, len(proof["audit"]["order"])):
+        base = point(i, rows, calls)
+        results.append(online.Point(base.stream, base.step, base.values | transfer_values(i, extra)))
+    return results
 
 
 def digest(data):

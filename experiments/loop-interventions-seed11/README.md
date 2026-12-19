@@ -149,6 +149,42 @@ for model in ouro inkling; do (
 
 ~~~bash
 OPENBLAS_NUM_THREADS=1 "$py" -m "$m.tables"
+~~~
+
+## 补充诊断 · 把不同方法的位移放到同一旧检查点
+
+此项是看到首个相邻切换的前向结果、核查过各方法的更新幅度后增加的探索性检查。它与前述共同参考方向的几何统计互补，使用同一批 32 个相邻切换。具体操作见 [transfer.py](transfer.py)。
+
+固定无 Fisher 的逐任务分支检查点 $W_i^{(0)}$。由六条历史轨迹各自的相邻状态得到 $E_{a,\ell}=W_{i+1,\ell}^{(a)}-W_{i,\ell}^{(a)}$，$a$ 是方法，$\ell$ 是具体层的 Q 或 V 投影。新学分支、被持续修改的因子和历史系数变化都按实际差分纳入。令 $e_{a,\ell}=\|E_{a,\ell}\|_F^2$，$b_\ell=\min_a e_{a,\ell}$，$B=\sum_\ell b_\ell$。
+
+| 检查 | 在共同锚点上注入的位移 | 保持的量 |
+| --- | --- | --- |
+| 原幅度 | $E_{a,\ell}$ | 该方法真实位移的全部分量 |
+| 对齐总能量 | $E_{a,\ell}\sqrt{B/\sum_j e_{a,j}}$ | 该方法各投影间的相对能量 |
+| 逐投影对齐 | $E_{a,\ell}\sqrt{b_\ell/e_{a,\ell}}$ | 各投影内部的奇异向量、相对奇异值和秩 |
+
+后两项的总能量都为 $B$，每个投影都只会缩小或保持。匹配针对权重合并前的位移。所有条件采用相同的 FP32 激活端加法，求和后转回原激活精度，沿用相同的旧题、新题和原生末轮。零更新与无 Fisher 原幅度要和前述加法复核逐题核对。每个切换共 19 项，四组共 608 项。列出旧题 KL、旧题 NLL 变化和新题 NLL 增益。这里没有为移植后的位移重新优化，改变了各方法实际学习时所依赖的历史状态。指标描述在共同锚点上的扰动响应。逐投影对齐仍保留投影内部的谱形状和有效秩差异。两种能量匹配条件不保证等新任务增益，也不直接给出生成分数。
+
+~~~bash
+"$d/launch.sh" 0 ouro transfer
+"$d/launch.sh" 1 inkling transfer
+~~~
+
+用主程序审核过的加法端点核对移植结果。每个底座沿用各自的环境导出，分析阶段用同一 NumPy 环境。共 608 个条件，合计 149,036 题次。单条件计时不包含模型加载和复用的锚点前向。
+
+~~~bash
+for bench in trace crg; do
+    "$py" -m "$m.transfer_report" export "ouro-$bench"
+    PYTHONPATH="$PWD" "$base/envs/inkling-mini-vllm035/bin/python" -m "$m.transfer_report" export "inkling-$bench"
+    for model in ouro inkling; do
+        OPENBLAS_NUM_THREADS=1 "$py" -m "$m.transfer_report" summary "$model-$bench"
+    done
+done
+~~~
+
+## 记录与回读
+
+~~~bash
 sdk=/root/.cache/looplora/swanlab-venv/bin/python
 PYTHONPATH="$PWD" "$sdk" -m "$m.tracking" send
 PYTHONPATH="$PWD" "$sdk" -m "$m.tracking" verify

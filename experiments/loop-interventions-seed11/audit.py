@@ -67,7 +67,8 @@ def difference(a, b):
 
 def read_cell(pair, study, name, meta, table):
     key = ev.directory(pair, study) / f"{name}.json"
-    if not ev.saved(key, ev.marker(meta, name)):
+    identity = (meta | {"name": name}) if study == "transfer" else ev.marker(meta, name)
+    if not ev.saved(key, identity):
         raise FileNotFoundError(key)
     rec = inp.read(key)
     if not (0 < rec["seconds"] and 0 < rec.get("peak", 1) <= 40 * 2**30):
