@@ -1,6 +1,6 @@
 # 用 SwanLab 查看 TRACE 与 CRG 实验日志
 
-项目 `loora` 中与[论文结果](../../paper.md)对应的 48 条训练运行均已结束，包括 32 条持续学习主实验、12 条独立消融和 [4 条普通 LoRA 离线混合训练](../../experiments/mixed-lora-seed11/README.md#swanlab)。另有[旧任务漂移测量记录](#预测与细化漂移)。下方链接按[顺序训练主表与消融](../README.md#主结果与阶段矩阵)的顺序排列。每格打开一条独立记录。可从[四套持续学习实验汇总](../../experiments/trace-native-ce-seed11/report/comparison.md)查阅各方法的五项指标和训练资源。
+项目 `loora` 中与[论文结果](../../paper.md)对应的 60 条训练运行均已结束，包括 32 条持续学习主实验、24 条独立消融和 [4 条普通 LoRA 离线混合训练](../../experiments/mixed-lora-seed11/README.md#swanlab)。另有[旧任务漂移测量记录](#预测与细化漂移)。下方链接按[顺序训练主表与消融](../README.md#主结果与阶段矩阵)的顺序排列。每格打开一条独立记录。可从[四套持续学习实验汇总](../../experiments/trace-native-ce-seed11/report/comparison.md)查阅各方法的五项指标和训练资源。
 
 2026 年 12 月 16 日核对时，38 条在线运行的状态均为 `FINISHED`。本轮 27 条轨迹的 1,920 项指标最新值及步数与本地日志一致。另 11 条 Ouro CRG 记录的最终 pass@1 和 BWT 与归档矩阵一致。
 
@@ -36,6 +36,19 @@
 [六条训练与评测轨迹](../../experiments/inkling-fisher-ablation-seed11/README.md#swanlab) 分别记录 TRACE 和 CRG 上的无 Fisher、Fisher(3)、Fisher(2)。两条 Fisher(2,3) 轨迹沿用[主实验](#主实验)中的秩 8 记录。 [配置及训练入口](../../experiments/inkling-fisher-ablation-seed11/README.md)
 
 2026 年 12 月 18 日，六条记录均为 `FINISHED`。TRACE 三条记录的 7,580 个标量点和 CRG 三条记录的 10,774 个标量点通过逐点核验，另核对了 42 个进度计数器的最终值及步数。 [回读记录](../../experiments/inkling-fisher-ablation-seed11/logs/swanlab-verified.json)
+
+## 循环梯度与预测保留消融
+
+每个配置的链接均指向该轨迹的在线记录。漂移行包括同一设置下的六个秩 8 配置、首任务摘要上的权重更新方向和两次独立的末阶段复测。
+
+| 配置 | Ouro TRACE | Ouro CRG | Inkling TRACE | Inkling CRG |
+| --- | --- | --- | --- | --- |
+| Final Local | [TRACE · 4 轮](https://swanlab.cn/@ziyiwang/loora/runs/looplora_71347c9df18f838316df) · [本地](../../experiments/fisher-paths-seed11/logs/ouro/trace/final-local.jsonl) | [CRG · 4 轮](https://swanlab.cn/@ziyiwang/loora/runs/looplora_017a92a38340ecb1f854) · [本地](../../experiments/fisher-paths-seed11/logs/ouro/crg/final-local.jsonl) | [TRACE · 3 轮](https://swanlab.cn/@ziyiwang/loora/runs/looplora_ebe48e91df9efd5f8425) · [本地](../../experiments/fisher-paths-seed11/logs/inkling/trace/final-local.jsonl) | [CRG · 3 轮](https://swanlab.cn/@ziyiwang/loora/runs/looplora_5bec996b3af13e1bb4d5) · [本地](../../experiments/fisher-paths-seed11/logs/inkling/crg/final-local.jsonl) |
+| Multi-depth Local | [TRACE · 4 轮](https://swanlab.cn/@ziyiwang/loora/runs/looplora_1a584e564c45c55d8fb1) · [本地](../../experiments/fisher-paths-seed11/logs/ouro/trace/multi-local.jsonl) | [CRG · 4 轮](https://swanlab.cn/@ziyiwang/loora/runs/looplora_04abc52705b16d9e0a9b) · [本地](../../experiments/fisher-paths-seed11/logs/ouro/crg/multi-local.jsonl) | [TRACE · 3 轮](https://swanlab.cn/@ziyiwang/loora/runs/looplora_4da43373b37dbcb7dc76) · [本地](../../experiments/fisher-paths-seed11/logs/inkling/trace/multi-local.jsonl) | [CRG · 3 轮](https://swanlab.cn/@ziyiwang/loora/runs/looplora_b56a8c0a0be473d6b5d9) · [本地](../../experiments/fisher-paths-seed11/logs/inkling/crg/multi-local.jsonl) |
+| Prediction-only | [TRACE · 4 轮](https://swanlab.cn/@ziyiwang/loora/runs/looplora_5a8d5d8e7c41a3804bba) · [本地](../../experiments/fisher-paths-seed11/logs/ouro/trace/prediction-only.jsonl) | [CRG · 4 轮](https://swanlab.cn/@ziyiwang/loora/runs/looplora_d02211d3b084a0da9c20) · [本地](../../experiments/fisher-paths-seed11/logs/ouro/crg/prediction-only.jsonl) | [TRACE · 3 轮](https://swanlab.cn/@ziyiwang/loora/runs/looplora_2c87e86827810f12d6ce) · [本地](../../experiments/fisher-paths-seed11/logs/inkling/trace/prediction-only.jsonl) | [CRG · 3 轮](https://swanlab.cn/@ziyiwang/loora/runs/looplora_674c7d40683822cffe3c) · [本地](../../experiments/fisher-paths-seed11/logs/inkling/crg/prediction-only.jsonl) |
+| 漂移与复测 | [TRACE · 4 轮](https://swanlab.cn/@ziyiwang/loora/runs/looplora_395eb1de3a7ed486350c) · [本地](../../experiments/fisher-paths-seed11/logs/drift/ouro-trace.jsonl) | [CRG · 4 轮](https://swanlab.cn/@ziyiwang/loora/runs/looplora_d96bbf04dbb097caef49) · [本地](../../experiments/fisher-paths-seed11/logs/drift/ouro-crg.jsonl) | [TRACE · 3 轮](https://swanlab.cn/@ziyiwang/loora/runs/looplora_29a7226429514b52e446) · [本地](../../experiments/fisher-paths-seed11/logs/drift/inkling-trace.jsonl) | [CRG · 3 轮](https://swanlab.cn/@ziyiwang/loora/runs/looplora_06a7b8adde9395b45797) · [本地](../../experiments/fisher-paths-seed11/logs/drift/inkling-crg.jsonl) |
+
+12 条训练与评测记录、4 条漂移与复测记录均为 `FINISHED`。前者回读 37,212 个标量点和 84 项最终进度，后者回读 3,000 个标量点，均按步号与本地值核对。复测得分 `terminal_score_*` 使用百分制，`terminal_*_text` 和 `terminal_*_finish` 是变化题数。 [回读核验](../../experiments/fisher-paths-seed11/logs/swanlab-verified.json) · [复测结果](../../experiments/fisher-paths-seed11/report/terminal.md) · [复现协议](../../experiments/fisher-paths-seed11/README.md)
 
 ## 预测与细化漂移
 

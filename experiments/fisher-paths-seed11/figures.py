@@ -56,12 +56,11 @@ def old_tasks(group, rows):
 
 def contrast(group, name, field):
     point = group["effects"][name][field]
-    if field not in ("R", "M"):
-        return point, point, point
-    interval = group["paired"][name]["all"][field]
-    if not isclose(point, interval["delta"], abs_tol=1e-12) or interval["upper"] < interval["lower"]:
+    drift = field in ("R", "M")
+    interval = group["paired"][name]["all"][field] if drift else group["score_intervals"][name][field]
+    if not isclose(point, interval["delta"], abs_tol=1e-10) or not interval["upper"] >= interval["lower"]:
         raise ValueError("Invalid confidence limits.")
-    return tuple(1000 * interval[k] for k in ("delta", "lower", "upper"))
+    return tuple((1000 if drift else 1) * interval[k] for k in ("delta", "lower", "upper"))
 
 
 def text(number):
@@ -69,6 +68,16 @@ def text(number):
         return "0"
     string = f"{number:+.2f}" if abs(number) >= 0.005 else f"{number:+.1g}"
     return string.replace("-", "−")
+
+
+def axis_limits(intervals):
+    """Use one symmetric range per unit, covering every point and both interval endpoints."""
+    peaks = {field: np.max(np.abs(values)) for field, values in intervals.items()}
+    if not np.isfinite(list(peaks.values())).all():
+        raise ValueError("Nonfinite estimate or interval.")
+    score = 1.09 * max(0.1, peaks["A"], peaks["I"], peaks["BWT"])
+    drift = 1.3 * max(50, peaks["M"], peaks["R"])
+    return {field: drift if field in ("M", "R") else score for field in FIELDS}
 
 
 def highlights(groups):
@@ -83,12 +92,15 @@ def highlights(groups):
     fig.text(
         0.015,
         0.931,
-        "Rank 8    /    Paired differences at native depth    /    Seed 11",
+        "Rank 8    /    Seed 11    /    Final, immediate and BWT on a linear scale    /    "
+        "M and R on a shared asinh scale",
         color=style.GRAY,
         fontsize=11,
     )
     labels = [style.TITLE[k] for k in ORDER]
     positions = [6.1 * j + i for j in range(len(PAIRS)) for i in range(len(ORDER))]
+    intervals = {field: [contrast(groups[k], c, field) for c in PAIRS for k in ORDER] for field in FIELDS}
+    limits = axis_limits(intervals)
     for col, (field, title) in enumerate(FIELDS.items()):
         ax = axes[col]
         ax.set_title(title, loc="center", pad=32, fontsize=12)
@@ -97,28 +109,31 @@ def highlights(groups):
         ax.set_ylim(positions[-1] + 0.75, -0.8)
         for start in positions[::4]:
             ax.vlines(0, start - 0.58, start + 3.55, color="#93a4af", lw=0.9, zorder=1)
-        values = [contrast(groups[k], c, field) for c in PAIRS for k in ORDER]
-        limit = max(1e-5, np.max(np.abs(values))) * 1.09
-        ax.set_xlim(-limit, limit)
-        ax.xaxis.set_major_locator(MaxNLocator(nbins=4, symmetric=True))
+        values = intervals[field]
+        if field in ("M", "R"):
+            ax.set_xscale("asinh", linear_width=0.5)
+            ax.set_xticks([-50, -2, 0, 2, 50], ["−50", "−2", "0", "2", "50"])
+            ax.minorticks_off()
+        else:
+            ax.xaxis.set_major_locator(MaxNLocator(nbins=4, symmetric=True))
+        ax.set_xlim(-limits[field], limits[field])
         ax.tick_params(axis="x", length=2, labelsize=9)
         ax.set_xlabel("10⁻³ nat" if field in ("M", "R") else "percentage points", fontsize=9.5)
         for j, (y, (x, lo, hi)) in enumerate(zip(positions, values, strict=True)):
-            color = style.BLUE if x > 0 else style.ORANGE if x < 0 else style.GRAY
+            color = style.GRAY if abs(x) < 1e-11 else style.BLUE if x > 0 else style.ORANGE
             if col == 0 and j % 4 == 0:
                 label = list(PAIRS.values())[j // 4]
                 ax.text(-0.97, y - 1.02, label, transform=ax.get_yaxis_transform(), fontsize=11.5, weight="bold")
-            if field in ("M", "R"):
-                ax.plot([lo, hi], [y, y], lw=1.8, color=color, solid_capstyle="round")
-                ax.plot(x, y, "o", color=color, ms=6)
-            else:
-                ax.barh(y, x, height=0.31, color=color)
-            ax.text(1.035, y, text(x), transform=ax.get_yaxis_transform(), va="center", fontsize=9.5, color=color)
+            ax.plot([lo, hi], [y, y], lw=1.65, color=color, solid_capstyle="round")
+            ax.plot([lo, hi], [y, y], "|", ms=8, mew=1.2, color=color)
+            ax.plot(x, y, "o", color=color, ms=5.2)
+            label = text(x) if field in ("M", "R") or abs(x) < 1e-11 else f"{x:+.3f}".replace("-", "−")
+            ax.text(1.035, y, label, transform=ax.get_yaxis_transform(), va="center", fontsize=9.5, color=color)
     fig.text(
         0.015,
         0.016,
-        "Each row is left minus right. Whiskers show 95% paired within-task bootstrap intervals"
-        " for drift, conditional on one training run.",
+        "Left minus right. Lines show 95% paired within-task bootstrap intervals for fixed runs and outputs. "
+        "Some intervals fit inside the marker.",
         fontsize=10,
         color=style.GRAY,
     )

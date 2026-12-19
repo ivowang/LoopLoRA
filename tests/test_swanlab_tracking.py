@@ -9,7 +9,7 @@ from experiments import swanlab_tracking as tracker
 TASKS = ("C-STANCE", "FOMC", "MeetingBank", "Py150", "ScienceQA", "NumGLUE-cm", "NumGLUE-ds", "20Minuten")
 
 
-def test_current_swanlab_guide_links_the_32_main_and_six_ablation_runs_in_table_order():
+def test_swanlab_guide_links_original_table_then_all_fisher_path_runs_in_order():
     from hashlib import sha256
     from pathlib import Path
     import re
@@ -29,7 +29,26 @@ def test_current_swanlab_guide_links_the_32_main_and_six_ablation_runs_in_table_
     order = [f"{study}/{arm}" for arm in arms for study in ("ouro/trace", "ouro/crg", "inkling/trace", "inkling/crg")
              if f"{study}/{arm}" in expected]
     guide = (root / "docs/guides/swanlab.md").read_text()
-    assert re.findall(r"/loora/runs/(looplora_[0-9a-f]{20})\)", guide) == [expected[k] for k in order]
+    ids = [expected[k] for k in order]
+    study = root / "experiments/fisher-paths-seed11"
+    verified = tracker.read_json(study / "logs/swanlab-verified.json")
+    training = tracker.read_json(study / "swanlab-runs.json")
+    panels = ("ouro/trace", "ouro/crg", "inkling/trace", "inkling/crg")
+    paths = [f"{panel}/{arm}" for arm in ("final-local", "multi-local", "prediction-only") for panel in panels]
+    assert set(paths) == set(training)
+    paths += [f"drift/{panel.replace('/', '-')}" for panel in panels]
+    assert set(paths) == set(verified)
+    for name in paths:
+        record = verified[name]
+        assert record["project"] == "loora" and record["state"] == "FINISHED"
+        if name in training:
+            assert record["id"] == training[name]["id"]
+        log = study / "logs" / f"{name}.jsonl"
+        assert log.stat().st_size > 0 and f"]({record['url']})" in guide
+        assert f"](../../{log.relative_to(root).as_posix()})" in guide
+        ids.append(record["id"])
+    assert len(set(ids)) == 54
+    assert re.findall(r"/loora/runs/(looplora_[0-9a-f]{20})\)", guide) == ids
 
 
 def test_training_points_keep_optimizer_axis_and_retry_history():

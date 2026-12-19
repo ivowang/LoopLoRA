@@ -137,4 +137,6 @@ G^{(d+1)}-G^{(d)}
 =G_{d+1}^{(d+1)}+\sum_{t\le d}\left(G_t^{(d+1)}-G_t^{(d)}\right).
 $$
 
-第一项对应新增的权重调用，求和项来自已有调用对两次读出的贡献差异。Final Local 和 Multi-depth Local 分别在末轮标定与多读出标定中仅取各读出自身调用的梯度。Prediction-only 仍按完整图求导，使用条件均值分数的二阶矩。三者均在完整的原生循环图上测量后续预测漂移与细化漂移。 [论文 §4.10](../../../paper.md#410-循环梯度与预测保留的消融)
+第一项对应新增的权重调用，求和项来自已有调用对两次读出的贡献差异。Final Local 和 Multi-depth Local 分别在末轮标定与多读出标定中仅取各读出自身调用的梯度。Prediction-only 仍按完整图求导，使用条件均值分数的二阶矩。三者均在完整的原生循环图上测量后续预测漂移与细化漂移。 [论文 §4.10](../../../paper.md#410-循环梯度与预测保留的消融) · [四组设置的配对比较和阶段矩阵](../../../experiments/fisher-paths-seed11/report/overview.md)
+
+在同一首任务权重上，设两种标定得到的输入侧度量为 $H_a,H_b$。用 $\mathrm{tr}(H_a)/\mathrm{tr}(H_b)$ 比较保留的尺度，用 $\langle H_a,H_b\rangle_F/(\|H_a\|_F\|H_b\|_F)$ 比较二次型方向。训练采用同一正则系数 $\lambda$，未将两个度量调整到相同的迹。 [计算细节](../../../experiments/fisher-paths-seed11/README.md#首任务摘要的尺度与方向)

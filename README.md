@@ -8,19 +8,21 @@ Ouro-1.4B 和 Inkling 2 Mini Base 各自在 TRACE 和 CRG Algorithmic 上比较�
 
 | 内容 | 入口 |
 | --- | --- |
-| 主结果与消融 | [论文表 1 和表 2](paper.md#实验结果汇总) · [32 张主结果矩阵](docs/README.md#主结果与阶段矩阵) · [Ouro 的 6 张消融矩阵](docs/README.md#ouro-秩-8-消融) · [Inkling 的 6 张消融矩阵](docs/README.md#inkling-秩-8-消融) |
+| 主结果与标定读出消融 | [论文表 1 和表 2](paper.md#实验结果汇总) · [32 张主结果矩阵](docs/README.md#主结果与阶段矩阵) · [Ouro 的 6 张消融矩阵](docs/README.md#ouro-秩-8-消融) · [Inkling 的 6 张消融矩阵](docs/README.md#inkling-秩-8-消融) |
+| 循环梯度与预测保留 | [论文 §4.10](paper.md#410-循环梯度与预测保留的消融) · [12 张新增消融矩阵](docs/README.md#循环梯度与细化保留消融) · [配对比较](experiments/fisher-paths-seed11/report/overview.md) · [两轮独立复测](experiments/fisher-paths-seed11/report/terminal.md) |
 | 离线混合 LoRA | [4 张混合训练矩阵](docs/README.md#离线混合训练) · [同等步数对比图](experiments/mixed-lora-seed11/report/performance-by-step.svg) · [逐任务分差](experiments/mixed-lora-seed11/report/comparison.md) · [配方和日志](experiments/mixed-lora-seed11/README.md) |
 | 指标与资源 | [最终分数、即时分数、净习得、BWT、FWT、参数量与状态大小](experiments/trace-native-ce-seed11/report/comparison.md) · [精确数据](experiments/trace-native-ce-seed11/report/comparison.json) |
 | 核验 | [计分与检查点](docs/README.md#计分与核验) · [训练与评测日志](docs/guides/swanlab.md) |
-| 预测与细化漂移 | [联合分布与 Fisher 分解](paper.md#32-共享权重的多读出-fisher) · [细化漂移主表](paper.md#表-3-旧任务的细化漂移) · [44 条轨迹的矩阵](docs/README.md#各阶段的漂移) · [六个基线的逐项比较](experiments/refinement-drift-seed11/report/baselines.md) |
+| 预测与细化漂移 | [联合分布与 Fisher 分解](paper.md#32-共享权重的多读出-fisher) · [细化漂移主表](paper.md#表-3-旧任务的细化漂移) · [56 条轨迹的矩阵](docs/README.md#各阶段的漂移) · [六个基线的逐项比较](experiments/refinement-drift-seed11/report/baselines.md) |
 
-在安装项目依赖的 CPU 环境中运行 `python -m experiments.trace-native-ce-seed11.comparison --check-published` 复核顺序训练主表与 Ouro 消融，运行 `python -m experiments.inkling-fisher-ablation-seed11.report --manuscript --check` 复核 Inkling 消融表格，运行 `python -m experiments.mixed-lora-seed11.report` 复核四张离线混合训练矩阵和预算。逐条生成文本和检查点保留在实验数据盘。
+在安装项目依赖的 CPU 环境中运行 `python -m experiments.trace-native-ce-seed11.comparison --check-published` 复核顺序训练主表与 Ouro 消融，运行 `python -m experiments.inkling-fisher-ablation-seed11.report --manuscript --check` 复核 Inkling 标定读出消融，运行 `python -m experiments.fisher-paths-seed11.report --manuscript --check` 复核两底座的循环梯度、预测保留与末阶段复测，运行 `python -m experiments.mixed-lora-seed11.report` 复核四张离线混合训练矩阵和预算。逐条生成文本和检查点保留在实验数据盘。
 
 ## 复现与归档
 
 - [共享 LoRA 配方、GPU 预检与运行入口](experiments/trace-crg-shared-fisher-seed11/README.md)
 - [Inkling 2 Mini Base 的三轮配方、预检与运行记录](experiments/trace-native-ce-seed11/README.md#inkling-trace-与-crg)
 - [Inkling 秩 8 的 Fisher 对照、漂移测量与生成复测](experiments/inkling-fisher-ablation-seed11/README.md)
+- [两底座上的循环梯度与预测保留消融](experiments/fisher-paths-seed11/README.md) · [标定实现](experiments/fisher-paths-seed11/estimators.py)
 - [六个顺序训练基线的配方与核验](experiments/trace-crg-seven-methods-seed11/README.md)
 - [Ouro 的 vLLM 后端](docs/guides/ouro-vllm.md) · [SwanLab 日志指南](docs/guides/swanlab.md)
 - [早期谱分段及补充实验](docs/README.md#补充实验与历史记录)

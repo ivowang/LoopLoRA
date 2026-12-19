@@ -37,14 +37,13 @@ def test_terminal_report_uses_paired_passes_for_contrasts():
         b: {"forward": {"official": 0.51, "repeat": 0.49}, "reverse": {"official": 0.51, "repeat": 0.51}},
     }
     assert report.repeat_gaps(group, a, b) == pytest.approx([-1.0, 0.9, 0.0])
+    assert report.signed(0.0000821) == "+0.000082"
+    assert report.signed(-1e-14) == "0.000"
 
 
 def test_sensitivity_replaces_one_row_without_changing_the_official_grid():
     def row(*values):
-        return {
-            t: {"count": 2, "ids_sha256": t, "score": v}
-            for t, v in zip(("a", "b", "c"), values, strict=True)
-        }
+        return {t: {"count": 2, "ids_sha256": t, "score": v} for t, v in zip(("a", "b", "c"), values, strict=True)}
 
     grid = {"1": row(0.5, 0.3, 0.7), "2": row(0.4, 0.6, 0.4), "3": row(0.3, 0.6, 0.7)}
     data = {"order": ["a", "b", "c"], "run": {"matrix": grid}, "frozen_scores": row(0.2, 0.2, 0.3)}
@@ -127,3 +126,39 @@ def test_matched_path_table_keeps_kl_and_percentage_units_separate():
     assert text.count("+0.300 [-0.100, +0.400]") == 8
     assert text.count("-2.00 [-4.00, +3.00]") == 8
     assert text.count("4 / 7") == 8 and text.count("2.50 / 0.750") == 8
+
+
+def test_last_task_is_counted_in_final_scores_but_never_in_old_task_retention():
+    def arm(immediate, final):
+        return {
+            "scores": {
+                "I": sum(immediate) / 3,
+                "I_old_tasks": sum(immediate[:2]) / 2,
+                "BWT": sum(y - x for x, y in zip(immediate[:2], final[:2], strict=True)) / 2,
+                "A": sum(final) / 3,
+            }
+        }
+
+    left = arm([50, 40, 70], [49, 39, 70])
+    right = arm([52, 40, 60], [50, 40, 60])
+    group = {
+        "order": ["x", "y", "last"],
+        "arms": {report.MAIN: left, "prediction-only": right},
+        "effects": {"refinement": {"A": 8 / 3, "BWT": 0}},
+    }
+    split = report.old_and_last(group, "refinement")
+    assert split == pytest.approx(
+        dict(old_immediate=-1, old_final=-1, last=10, old_contribution=-2 / 3, last_contribution=10 / 3)
+    )
+    group["effects"]["refinement"]["A"] = 10 / 3
+    with pytest.raises(ValueError):
+        report.old_and_last(group, "refinement")
+
+
+def test_final_sketch_has_no_future_optimizer_step():
+    steps = {str(i): {"calibration": {"captured_trace_sum": v}} for i, v in [(3, 996.0), (1, 3.0), (2, 1.0)]}
+    assert report.retained_by_use(steps) == pytest.approx((2.0, 996.0, 0.996))
+    assert report.retained_by_use({"1": {}, "2": {}}) is None
+    steps["2"] = {}
+    with pytest.raises(ValueError):
+        report.retained_by_use(steps)

@@ -41,7 +41,11 @@ def scores(data):
 
 
 def signed(x):
-    return f"{x:+.3f}" if abs(x) > 5e-12 else "0.000"
+    if abs(x) <= 5e-12:
+        return "0.000"
+    if abs(x) < 0.0005:
+        return f"{x:+.6f}" if abs(x) >= 5e-7 else f"{x:+.2g}"
+    return f"{x:+.3f}"
 
 
 def row_scores(data, depth, stage, row):
@@ -237,12 +241,23 @@ def score_intervals(group):
     return table(["对照", "最终", "即时", "BWT", "最终 · 簇", "即时 · 簇", "BWT · 簇"], rows)
 
 
+def retained_by_use(steps):
+    """The last sketch is stored, but no later optimizer step can use it."""
+    stages = [steps[str(i + 1)] for i in range(len(steps))]
+    if not any("calibration" in r for r in stages):
+        return None
+    if len(stages) < 2 or any("calibration" not in r for r in stages):
+        raise ValueError("Missing calibration in the chronological trace series.")
+    traces = [r["calibration"]["captured_trace_sum"] for r in stages]
+    return mean(traces[:-1]), traces[-1], traces[-1] / sum(traces)
+
+
 def detail(group, records, cells, angles):
     name = f"{group['model']}-{group['bench']}"
     bench, order = group["bench"], group["order"]
     depth = DEPTH[group["model"]]
     scores_by_arm = []
-    drifts, costs, gaps, pairs, first = [], [], [], [], []
+    drifts, costs, gaps, pairs, first, traces = [], [], [], [], [], []
     for a in LABELS:
         metrics = records[a]["run"]["metrics"]
         scores_by_arm.append(
@@ -253,6 +268,10 @@ def detail(group, records, cells, angles):
             [LABELS[a], *[value(vals[f]) for f in ("J", "M", "R", *(f"L{i}" for i in range(2, depth + 1)))]]
         )
         h = group["costs"][a]
+        retained = retained_by_use(records[a]["run"]["training"])
+        if retained is not None:
+            active, last, share = retained
+            traces.append([LABELS[a], f"{active:,.3f}", f"{last:,.3f}", f"{share:.2%}"])
         costs.append(
             [
                 LABELS[a],
@@ -329,10 +348,16 @@ def detail(group, records, cells, angles):
             "",
             "## 按对照计算差值",
             "",
-            "左边配置减右边配置。前五列为百分点。后续变化贡献等于 BWT 差乘 $(K-1)/K$，与即时分差之和为最终分差。"
+            "左边配置减右边配置。前五个数值列为百分点，后三列为 $10^{-3}$ nat。"
+            "后续变化贡献等于 BWT 差乘 $(K-1)/K$，与即时分差之和为最终分差。"
             "交互差为多读出下的完整减局部，再减去末轮读出下的完整减局部。",
             "",
             table(["对照", "最终", "即时", "净习得", "BWT", "后续变化贡献", "预测 M", "细化 R", "末轮 KL"], gaps),
+            "",
+            "下表把总分差拆分为前 $K-1$ 项旧任务的贡献和末任务的贡献。旧任务的即时差和最终差均为"
+            "旧任务内的等权均值。各贡献等于对应分差乘该组任务数再除以 $K$。单位为百分点。",
+            "",
+            components("对照", ((compare(name), group, name) for name in summary.CONTRASTS)),
             "",
             "以下为最终、即时和 BWT 分差的 95% 配对重采样区间，单位为百分点。每项任务内各配置和两个阶段使用"
             "相同的抽样下标。前三列按题重采样，后三列将提示 token 完全相同的题合成一簇。"
@@ -351,10 +376,16 @@ def detail(group, records, cells, angles):
             "",
             "## 标定与训练统计",
             "",
-            "原始迹、保留迹分别按阶段平均。保留率为总保留迹除以总原始迹。加权罚项按第二阶段起的优化步数平均。"
+            "原始迹和保留迹的均值包括末任务。保留率为总保留迹除以总原始迹。加权罚项按第二阶段起的优化步数平均。"
             "耗时为各次运行日志报告的阶段用时之和，训练与标定分列，各次运行的 GPU 负载可能不同。",
             "",
             table(["配置", "原始迹", "保留迹", "保留率", "加权罚项", "训练小时", "标定小时"], costs),
+            "",
+            f"前 {len(order) - 1} 个任务的摘要参与后续训练。最后一项任务 {order[-1]} 的摘要只保存，"
+            "未进入任何优化步。下表按摘要的使用情况拆分保留迹。末列的分母是所有阶段的保留迹之和。"
+            "迹反映度量的尺度，实际训练中的加权罚项另见上表。",
+            "",
+            table(["配置", "前 $K-1$ 项保留迹均值", "末项保留迹", "末项占比"], traces),
             "",
             "## 相同首任务锚点的标定尺度与方向",
             "",
@@ -382,8 +413,15 @@ def detail(group, records, cells, angles):
             "",
             table(
                 [
-                    "配置", "全任务均分", "文本差异题数", "终止差异题数", *(t + " 分差" for t in order[:2]),
-                    "Δ 即时", "Δ 净习得", "Δ BWT", "Δ FWT",
+                    "配置",
+                    "全任务均分",
+                    "文本差异题数",
+                    "终止差异题数",
+                    *(t + " 分差" for t in order[:2]),
+                    "Δ 即时",
+                    "Δ 净习得",
+                    "Δ BWT",
+                    "Δ FWT",
                 ],
                 first,
             ),
@@ -417,6 +455,47 @@ def paired_score(item):
 def scales(group, contrast):
     pair = group["anchor"]["pairs"][contrast]
     return f"{pair['trace_ratio']:.2f} / {pair['cosine']:.3f}"
+
+
+def old_and_last(group, name):
+    """Separate the final task, which has no later checkpoint in this stream."""
+    n = len(group["order"])
+    a, b = (group["arms"][arm]["scores"] for arm in summary.CONTRASTS[name])
+    gap = group["effects"][name]
+    old_immediate = a["I_old_tasks"] - b["I_old_tasks"]
+    old_final = old_immediate + a["BWT"] - b["BWT"]
+    last = n * (a["I"] - b["I"]) - (n - 1) * old_immediate
+    old_contribution = (n - 1) * old_final / n
+    if not isclose(old_contribution + last / n, gap["A"], abs_tol=1e-10) or not isclose(
+        old_final - old_immediate, gap["BWT"], abs_tol=1e-10
+    ):
+        raise ValueError("Old and last task contributions do not reconstruct the score gap.")
+    return dict(
+        old_immediate=old_immediate,
+        old_final=old_final,
+        last=last,
+        old_contribution=old_contribution,
+        last_contribution=last / n,
+    )
+
+
+def components(heading, entries):
+    rows = []
+    for label, group, name in entries:
+        part = old_and_last(group, name)
+        rows.append(
+            [
+                label,
+                group["order"][-1],
+                *[signed(v) for v in part.values()],
+                signed(group["effects"][name]["A"]),
+            ]
+        )
+    return table(
+        [heading, "末任务", "旧任务即时差", "旧任务最终差", "末任务差", "旧任务贡献", "末任务贡献", "总分差"],
+        rows,
+        left=2,
+    )
 
 
 def paths(groups):
@@ -493,15 +572,16 @@ def links(groups, prefix):
 
 
 def paper(groups, path):
+    method = path.removesuffix("report/") + "README.md" if path else "../README.md"
     return "\n".join(
         [
             "#### 任务分数与历史分布变化",
             "",
-            "每个模型和基准新增三条秩 8 训练轨迹，共 108 个阶段、31,320 次优化更新、984 个阶段与任务组合、"
+            "每个底座与基准组合新增三条秩 8 训练轨迹。四个设置共 12 条新轨迹，覆盖 108 个阶段、31,320 次优化更新、984 个阶段与任务组合、"
             "614,112 条测试生成和 438 个旧任务与后续阶段的漂移配对。无 Fisher、Final Fisher 和 Ours 沿用原检查点。"
             f" [完整矩阵与逐任务差值]({path}overview.md) · [汇总数据]({path}summary.json)",
             "",
-            "每格为**最终分数 / BWT**。TRACE 使用 OP，CRG 使用 pass@1，均按百分制显示。"
+            "每格为**最终分数 / BWT**。TRACE 使用 OP，CRG 使用 pass@1。最终分数按百分制显示，BWT 以百分点计。"
             "Final Fisher 对应 Ouro 的 Fisher(4) 和 Inkling 的 Fisher(3)。Ours 的读出集合分别为第 2 至 4 轮和第 2 至 3 轮。",
             "",
             absolute(groups),
@@ -514,26 +594,33 @@ def paper(groups, path):
             "#### 固定读出集合，改变循环求导路径",
             "",
             "末轮行取 Final Fisher 减 Final Local，多读出行取 Ours 减 Multi-depth Local。"
-            "以下两表的分差均以百分点计，漂移差以 $10^{-3}$ nat 计。方括号内是固定训练轨迹与生成结果后，"
+            "以下分差均以百分点计，漂移差以 $10^{-3}$ nat 计。方括号内是固定训练轨迹与生成结果后，"
             "在各任务内逐题配对重采样 2,000 次的 95% 分位区间，未做多重比较校正。"
             "“R 更小”统计每对比较中前一配置的 R 低于后一配置的旧任务数。",
             "",
             "首任务的 LoRA 因子逐张量相同。末列使用该锚点保存的输入侧度量，给出两个配置的压缩后迹之比"
             "和二次型的 Frobenius 余弦。各组使用相同正则系数，保留各自的度量尺度。"
-            f" [迹与相似度定义]({path}../README.md#首任务摘要的尺度与方向)",
+            f" [迹与相似度定义]({method}#首任务摘要的尺度与方向)",
             "",
             paths(groups),
             "",
             "#### 联合分布与边缘预测分布",
             "",
             "差值为 Ours 减 Prediction-only。两组均使用完整循环梯度。"
-            f" [相同提示聚类的区间]({path}intervals.csv) · [逐任务结果]({path}tasks.svg)",
+            f" [按提示聚类的漂移区间]({path}intervals.csv) · [生成分差区间]({path}summary.json) · [逐任务结果]({path}tasks.svg)",
             "",
             refinement(groups),
+            "",
+            "将同一分差按任务拆开。前 $K-1$ 项旧任务与漂移评测的任务集合相同。末任务的习得与最终评测"
+            "使用同一检查点。旧任务贡献为旧任务最终平均分差乘 $(K-1)/K$，末任务贡献为末任务分差除以 $K$。"
+            "两项之和等于最终总分差，单位为百分点。",
+            "",
+            components("设置", ((title, groups[key], "refinement") for key, title in style.TITLE.items())),
             "",
             f"![三种固定读出或梯度路径的比较]({path}paths.svg)",
             "",
             "前两组分别在末轮和多读出标定下取完整梯度减局部梯度。第三组在完整梯度下取联合分布减边缘预测分布。"
+            "三列分差共用线性刻度，两列漂移差共用反双曲正弦刻度，刻度标签显示原单位。"
             "所有数值使用未舍入的单元格计算。",
         ]
     )
@@ -640,6 +727,14 @@ def verify(group, records, cells, angles):
     )
     if diff != group["effects"]:
         raise ValueError("Inconsistent task weighting or direction of contrast.")
+    for name, (a, b) in summary.CONTRASTS.items():
+        split = old_and_last(group, name)
+        lhs, rhs = (records[k]["run"]["matrix"][str(n)] for k in (a, b))
+        gaps = [100 * (lhs[t]["score"] - rhs[t]["score"]) for t in order]
+        if not isclose(split["last"], gaps[-1], abs_tol=1e-10) or not isclose(
+            split["old_final"], mean(gaps[:-1]), abs_tol=1e-10
+        ):
+            raise ValueError("Task contributions do not match the terminal row.")
     uncertainty.check(group["score_intervals"], diff)
 
 
@@ -675,9 +770,7 @@ def repeated_transfer(groups, records):
         for name in ("final-path", "multi-path", "refinement"):
             a, b = summary.CONTRASTS[name]
             vals = [
-                signed(x[f] - y[f])
-                for f in ("immediate", "bwt")
-                for x, y in zip(by_arm[a], by_arm[b], strict=True)
+                signed(x[f] - y[f]) for f in ("immediate", "bwt") for x, y in zip(by_arm[a], by_arm[b], strict=True)
             ]
             rows.append([title, compare(name), *vals])
     return table(
