@@ -234,6 +234,56 @@ def generation(panels):
                 table(["方向", "旧分差 [95%]", "下降量差 [95%]", "回升量差 [95%]", "新分差 [95%]"], data),
             ]
         )
+        page.extend(
+            [
+                "### 新题似然变化与生成变化",
+                "以下是观察到 Ouro 的均值与生成分数变化方向不同时增加的探索性汇总。对多读出联合方向相对于未编辑模型的变化，ΔG 为未编辑模型的 NLL 减编辑后 NLL。正值表示参考答案更可能。首词元列只看答案开头。失分题与得分题在连续任务上也按题计，不能据此相减复原连续分数。CRG 的格式失分列只计原来答对且编辑后格式无效的题。",
+                links(p, ("所有方向逐任务结果", "new_task")),
+            ]
+        )
+        rows = sorted(p.rows("new_task", label="joint"), key=lambda z: int(z["i"]))
+        data = []
+        for z in rows:
+            data.append(
+                [
+                    z["new"],
+                    fmt(z["G_raw"]),
+                    fmt(z["G_delta"]),
+                    fmt(z["median_delta"]),
+                    fmt(z["first_delta"]),
+                    f"{z['n_improved']}/{z['n']}",
+                    fmt(z["delta_pp"], 2),
+                    z["down"],
+                    z["up"],
+                    z["format_loss"] or "—",
+                ]
+            )
+        page.append(
+            table(
+                [
+                    "新任务",
+                    "原 G",
+                    "ΔG",
+                    "ΔG 中位数",
+                    "首词元 ΔG",
+                    "似然提高",
+                    "生成分差",
+                    "失分题",
+                    "得分题",
+                    "格式失分",
+                ],
+                data,
+            )
+        )
+        positive = [z for z in rows if float(z["G_raw"]) > 0]
+        if positive:
+            page.append(
+                f"在原更新 G 为正的 {len(positive)}/{p.n} 个切换上，ΔG 平均为 {fmt(np.mean(r.defined(positive, 'G_delta')))}，生成分差平均为 {fmt(np.mean(r.defined(positive, 'delta_pp')), 2)} 个百分点。全部切换对应 {fmt(np.mean(r.defined(rows, 'G_delta')))} 和 {fmt(np.mean(r.defined(rows, 'delta_pp')), 2)}。"
+            )
+        if p.audit["bench"] == "crg":
+            page.append(
+                f"按题汇总由对转错 {sum(int(z['down']) for z in rows)} 道，其中编辑后格式无效 {sum(int(z['format_loss']) for z in rows)} 道。由错转对 {sum(int(z['up']) for z in rows)} 道。"
+            )
     return page
 
 

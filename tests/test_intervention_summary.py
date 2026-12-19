@@ -315,7 +315,7 @@ def test_portable_observation_labels_and_lengths_match_full_protocol():
             assert set(names) == set(plan["kl"])
             assert {n for n,spec in names.items() if spec[-1] is None} == set(plan["new"])
             group = {metric: {k: np.zeros((3,depth,depth) if metric=="K" else
-                    (5 if metric in ("after", "new") else 3,)) for k in keys} for metric,keys in plan.items()}
+                    (5 if metric in ("after", "new", "first_new", "valid") else 3,)) for k in keys} for metric,keys in plan.items()}
             facts.verify(group, plan, depth, 3, 5)
             group["kl"]["zero"]=np.zeros(2)
             with pytest.raises(ValueError):

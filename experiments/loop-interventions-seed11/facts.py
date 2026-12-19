@@ -9,7 +9,7 @@ from types import SimpleNamespace
 import numpy as np
 
 from . import aggregate as a
-from .schema import HERE, EXPORT, GROUPS
+from .schema import EXPORT, GROUPS
 
 
 def pack(path, data, arrays):
@@ -41,6 +41,22 @@ def precision(rec):
         data.update(removed=geo["removed"][label], energy=geo["fp32"][label], gram=max(geo["errors"] or [0.]),
                     fp32=abs(geo["fp32"][label]/geo["energy"]-1.))
     return data
+
+
+def valid_formats(directory, label, task, rows, record, scores):
+    """Replay both Boolean outputs of the original CRG scorer on exactly the same new prompts."""
+    from looplora.crg_scoring import score_crg_example
+    from . import inputs as inp
+    path = directory / "predictions" / f"{label}.json"
+    samples = inp.read(inp.require_digest(path, record["predictions"]))[task]
+    if [x["id"] for x in samples] != [x["id"] for x in rows]:
+        raise ValueError("Changed order of the scored CRG answers.")
+    flags = [score_crg_example(task,x["prediction"],row) for x,row in zip(samples,rows,strict=True)]
+    valid, correct = np.asarray(flags,dtype=np.bool_).T
+    if (not np.array_equal(correct,scores) or np.count_nonzero(valid)!=record["tasks"][task]["format_valid"]
+            or np.any(correct & ~valid)):
+        raise ValueError("CRG score or format count disagrees with the audited record.")
+    return valid
 
 
 def export(group):
@@ -98,6 +114,8 @@ def export(group):
                 arrays["kl:"+name] = x["kl"][:cut]
                 if spec[-1] is None:
                     arrays["new:"+name] = x["nll"][cut:]
+                    if arm == a.BASE and k == i+1 and name in a.HEAD:
+                        arrays["first_new:"+name] = x["nll_first"][cut:]
                     if spec[3] in (0, 100):
                         arrays["old:"+name] = x["nll"][:cut]
                         if not name.startswith("direct.") and (len(name.split(".")) == 1 or ".r" in name):
@@ -108,8 +126,16 @@ def export(group):
                     arrays["K:"+name] = x["K"]
                     data["costs"]["t:"+name] = rec["seconds"]
                 if arm == inp.BASE:
+                    directory = ev.directory(pair, "generation")
+                    new_task = pair.tasks[1]
+                    if bench == "crg":
+                        index = {v["id"]: v for v in inp.rows(model, bench, new_task, "dev")}
+                        prompts = [index[ix] for ix in panel[new_task]["ids"]]
                     for name in gen.inventory(model):
-                        rec, x = load(ev.directory(pair, "generation") / f"{name}.json")
+                        rec, x = load(directory / f"{name}.json")
+                        if bench == "crg" and name in a.HEAD:
+                            arrays["valid:"+name] = valid_formats(directory, name, new_task, prompts,
+                                                                  rec, x[new_task])
                         data["costs"]["g:"+name] = rec["seconds"]
                         for role, task in zip(("before", "after"), pair.tasks, strict=True):
                             arrays[f"{role}:{name}"] = x[task]
@@ -118,7 +144,7 @@ def export(group):
     run.write_json(folder / "study.json", result)
 
 
-def expected(depth, adjacent, arm):
+def expected(depth, adjacent, arm, *, bench="trace"):
     endpoints = {"raw", "zero"}
     primary = endpoints | set(a.DIRECTIONS) | {x for d in a.DIRECTIONS for x in a.members(d+".r")}
     first = primary if arm == a.BASE else endpoints
@@ -130,6 +156,9 @@ def expected(depth, adjacent, arm):
         partial |= {f"{d}.t{t+1}" for t in range(depth) for d in labels}
         additional["K"] = set(labels)
         if arm == a.BASE:
+            additional["first_new"] = set(a.HEAD)
+            if bench == "crg":
+                additional["valid"] = set(a.HEAD)
             full |= {"direct."+x for x in primary}
             if depth == 4:
                 full |= {x for d in a.DIRECTIONS for x in a.members(d+".c")}
@@ -145,7 +174,7 @@ def verify(group, plan, depth, old, new):
     for metric, keys in plan.items():
         if group[metric].keys() != keys:
             raise ValueError(f"Unexpected labels for {metric}.")
-        shape = ((old,depth,depth) if metric == "K" else (new,) if metric in ("after","new") else (old,))
+        shape = ((old,depth,depth) if metric == "K" else (new,) if metric in ("after","new","first_new","valid") else (old,))
         if any(x.shape != shape or not np.isfinite(x).all() for x in group[metric].values()):
             raise ValueError(f"Incomplete observed panel or invalid entries in {metric}.")
 
@@ -179,7 +208,7 @@ def load_group(name, root=EXPORT):
                 or pair["panel"] != audit["panel"] or pair["depth"] != depth
                 or label != f"{i:02}-{k:02}-{arm}.npz" or pair["tasks"] != [order[i-1], order[k-1]]):
             raise ValueError("Mismatched study.")
-        verify(items, expected(depth, k==i+1, arm), depth, *(study["tasks"][t]["n"] for t in pair["tasks"]))
+        verify(items, expected(depth, k==i+1, arm, bench=audit["bench"]), depth, *(study["tasks"][t]["n"] for t in pair["tasks"]))
         cells[key] = SimpleNamespace(**pair, precision=data["precision"], costs=data["costs"], **items)
     if cells.keys() != inventory:
         raise ValueError("Missing stage pairs.")

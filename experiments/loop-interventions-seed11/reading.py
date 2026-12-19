@@ -139,6 +139,7 @@ class Panel:
             "generation_continuity": k - 1,
             "continuity": 6 * (k - 1),
             "generation": 88 * k,
+            "new_task": len(HEAD) * k,
             "signs": k * 6 * 2**self.depth,
         }.items():
             if len(self.data[table]) != count:
@@ -160,6 +161,21 @@ class Panel:
                     reference = np.mean([float(self.macro(label + f".r{i}")[metric]) for i in range(1, 5)])
                     require_equal(reference, point[metric])
                     require_equal(float(self.macro(label)[metric]) - reference, contrast["mean"])
+        for row in self.data["new_task"]:
+            current = self.get("effects", scheme="adjacent", i=row["i"], label=row["label"])
+            require_equal(row["delta_pp"], current["new_score_difference"])
+            require_equal(row["G_delta"], -float(current["new_nll_difference"]))
+            require_equal(float(row["G_raw"]) + float(row["G_delta"]), current["G"])
+            if self.audit["bench"] == "crg":
+                require_equal(
+                    float(row["delta_pp"]), 100 * (int(row["up"]) - int(row["down"])) / int(row["n"])
+                )
+                if (
+                    not 0
+                    <= int(row["format_loss"])
+                    <= min(int(row["down"]), int(row["n"]) - int(row["valid"]))
+                ):
+                    raise ValueError("Inconsistent format loss count.")
         for row in self.data["cross"]:
             require_equal(float(row["S"]) + float(row["X"]), row["J"])
             require_equal(row["L"], row["together"])

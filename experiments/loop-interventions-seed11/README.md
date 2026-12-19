@@ -228,6 +228,7 @@ python -m "$m.figures" --root "$dest"
 | --- | --- | --- |
 | 屏蔽方向的直接结果 | macro、effects、contrasts、rotation | 分别为等权均值、逐切换记录、配对差、四个旋转的离散度 |
 | 达到原有新题增益的一定比例 | curves、hits、matched、matched_common | 五点曲线、目标覆盖和逆向区间、两两共同支持、所有方向共同支持 |
+| 新题变化 | new_task | 相对真实终点的逐题 NLL 改善、首词元变化、分差、翻转和 CRG 格式造成的失分数。该项是观察到 Ouro × CRG 的平均似然与生成分数变化方向相反后增加的分析 |
 | 贪心生成 | generation | 旧题参照更新前模型，新题参照真实下一检查点。wrong 为由对转错的数量，right 为由错转对的数量 |
 | 跨轮局部与完整更新 | call_effects、cross、signs、arm_differences | 逐切换的协方差和实测 KL、跨切换汇总、正负号组合、各原生方法之差 |
 | 响应与历史测试分数 | factors、factor_ratios、adjacent_test、ranks | 单项分解、几何平均比、同一方法的开发与测试结果、每个切换内的方法间秩相关 |

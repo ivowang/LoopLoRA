@@ -11,9 +11,10 @@ import numpy as np
 from . import aggregate as a
 from . import decomposition, facts
 from . import statistics as s
+from .schema import HERE
 
 SCORES = {"MeetingBank": "rouge-l", "Py150": "edit_similarity", "20Minuten": "sari"}
-OUT = facts.HERE / "report"
+OUT = HERE / "report"
 
 
 def save_csv(path, data):
@@ -47,6 +48,28 @@ def changes(cell, label):
                                wrong=detail["wrong"], right=detail["right"])
 
 
+def new_task(cell, label):
+    """Where do differences between mean reference likelihood and greedy generation arise?"""
+    raw, now = cell.after["raw"], cell.after[label]
+    delta = cell.new["raw"] - cell.new[label]
+    first = cell.first_new["raw"] - cell.first_new[label]
+    down, up = now < raw, now > raw
+    valid = format_loss = None
+    if cell.bench == "crg":
+        flags = cell.valid[label]
+        if (not np.isin(flags, [0,1]).all() or np.any(now > flags)
+                or not np.isin(now, [0,1]).all() or len(flags) != len(down)):
+            raise ValueError("Invalid answer counted as a correct generation.")
+        valid = int(flags.sum())
+        format_loss = int(np.count_nonzero(down & ~flags.astype(bool)))
+    return ref(cell) | dict(label=label, n=len(raw),
+           G_raw=float(np.mean(cell.new["zero"]-cell.new["raw"])),
+           G_delta=float(delta.mean()), median_delta=float(np.median(delta)),
+           first_delta=float(first.mean()), n_improved=int((delta>0).sum()),
+           delta_pp=float((now-raw).mean()*100), down=int(down.sum()), up=int(up.sum()),
+           down_with_gain=int(np.count_nonzero(down & (delta>0))), valid=valid, format_loss=format_loss)
+
+
 def rounding(cell, label, control="r"):
     actual = cell.precision[label]
     for n, alt in enumerate(a.members(label+"."+control), 1):
@@ -77,10 +100,10 @@ def frontier(cells, labels=None, comparisons=a.CONTRASTS, *, common=None):
             selected = [a.match(c, label, goal) for c in cells]
             matched[label] = selected
             for cell, x in zip(cells, selected, strict=True):
-                l = x["L"]
+                loss = x["L"]
                 hits.append(ref(cell) | dict(label=label, goal=goal, target=x["target"], maximum=x["maximum"],
                                              reversals=x["reversals"], alpha=x["alpha"],
-                                             L=None if l is None else float(l.mean())))
+                                             L=None if loss is None else float(loss.mean())))
         if common is not None:
             # Use the intersection of every proposed direction, its mean rotation and the raw curve.
             required = {label for pair in comparisons for label in pair}
@@ -185,6 +208,7 @@ def collect(study, cells):
     for c in adjacent:
         for name in c.before:
             records["generation"].extend(changes(c, name))
+        records["new_task"].extend(new_task(c, name) for name in a.HEAD)
     records["matched"], records["hits"], records["curves"] = frontier(adjacent, common=records['matched_common'])
     cross(records, cells, stages)
     geometry(records, study)

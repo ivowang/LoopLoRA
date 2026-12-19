@@ -79,3 +79,43 @@ def test_markdown_tables_require_matched_columns():
     with pytest.raises(ValueError):
         module.table(["a", "b"], [["a"]])
     assert module.table(["t", "v"], [["a", 1]]).splitlines()[2] == "| a | 1 |"
+
+
+def test_new_task_diagnostic_separates_format_failures_and_answer_accuracy():
+    from types import SimpleNamespace
+    import numpy as np
+
+    t = import_module(P + ".tables")
+    case = SimpleNamespace(
+        bench="crg",
+        i=1,
+        k=2,
+        tasks=("old", "new"),
+        after={"raw": np.array([1, 1, 0, 1]), "joint": np.array([0, 0, 1, 1])},
+        valid={"raw": np.ones(4), "joint": np.array([0, 1, 1, 1])},
+        new={"zero": np.full(4, 3.0), "raw": np.full(4, 1.0), "joint": np.array([2.0, 0.5, 0.5, 0.5])},
+        first_new={"raw": np.full(4, 1.0), "joint": np.full(4, 0.8)},
+    )
+    row = t.new_task(case, "joint")
+    assert row["G_raw"] == 2.0
+    assert row["G_delta"] == pytest.approx(0.125)
+    assert row["first_delta"] == pytest.approx(0.2)
+    assert row["median_delta"] == pytest.approx(0.5)
+    assert row["down"] == 2 and row["up"] == 1 and row["delta_pp"] == -25.0
+    assert row["down_with_gain"] == 1 and row["format_loss"] == 1 and row["valid"] == 3
+    case.valid["joint"][2] = 0
+    with pytest.raises(ValueError):
+        t.new_task(case, "joint")
+    del case.valid
+    case.bench = "trace"
+    assert t.new_task(case, "joint")["valid"] is None
+
+
+def test_only_crg_next_task_has_per_question_format_indicators():
+    f = import_module(P + ".facts")
+    plan = f.expected(4, True, "without-fisher", bench="crg")
+    assert plan["valid"] == plan["first_new"] == set(f.a.HEAD)
+    assert "valid" not in f.expected(3, True, "without-fisher", bench="trace")
+    for family in ("valid", "first_new"):
+        assert family not in f.expected(4, True, "lora", bench="crg")
+        assert family not in f.expected(3, False, "without-fisher", bench="crg")
