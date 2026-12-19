@@ -373,6 +373,20 @@ CUDA_VISIBLE_DEVICES=6 python -m experiments.peft_replication.inkling_calibratio
 
 核算时逐份检查归档中的共享源码、预检、分词器及配置。`--final` 还要求十档齐全，重新核对软件版本和模型权重文件。原始运行加 `--archived` 将本地环境清单与已发布清单的 SHA-256 对齐。新机器上的预检会有不同的时间与显存记录，独立复现时省略该选项。两份 Inkling 预检共用一次软截断检查，在同一个 `REP_ROOT` 下只生成一次。
 
+### 在另一台机器上复核十档成绩
+
+[Inkling × CRG 原始记录](report/inkling-crg/records.zip)含 11 条训练轨迹的 834 份分步记录、20 个端点的主评与重放、两次生成的分批记录和输出 token。无需自行解压。原始底座、适配器权重、优化器状态、数据集和输入提示都不在压缩包内。
+
+使用上文对应模型的 Python 环境和分词器。设置 `REP_DATA` 指向原有输入目录，Inkling 另需 `INKLING_SNAPSHOT`，Ouro 另需 `LOOPLORA_OURO_SNAPSHOT`。每项任务都需 `dev.jsonl` 和 `test.jsonl`。程序按清单核对两个切分的摘要，使用测试题提示过滤开发集中的重合提示。测试题不计分。以下命令无需 GPU、`REP_ROOT` 或训练权重。
+
+```bash
+CUDA_VISIBLE_DEVICES="" python -m experiments.peft_replication.records verify inkling-crg
+```
+
+[核验程序](records.py)在临时目录中按 11 份训练清单逐步重建有效批、样本数、微批数、监督 token 数和标定索引，核对各步所在记录的父摘要与公开的 `training.csv`。随后用固定分词器核对两次生成，逐题重新判分，在临时目录重建分数、逐项分差、宏平均、首次达到及回落、适用的空白检查和报告正文，逐文件对照已发表版本。
+
+存档核验只能检查权重摘要。原机另用 `report --final` 与 `ledger --final --archived` 核对实际模型、恢复件、训练环境和标定重放。两项核验通过后，在对应的原生实验目录环境执行 `python -m experiments.peft_replication.records pack inkling-crg` 可重建压缩包。打包程序只在十档完整且重建的报告与原文件相同时发布。
+
 ### 回答格式与首个 token 检查
 
 [复算程序](audit.py)在确认主评与重放一致后，按任务记录首个 token 即 EOS、空字符串、仅含空白及无 EOS 达到上限的题数。首个即 EOS 是空字符串的子集。纯空白需要至少一个字符。到达上限可能与空白重叠。CRG 还记录[原始判分器](../../looplora/crg_scoring.py)认可的格式数和答对数。所有原始回答都参与计分。

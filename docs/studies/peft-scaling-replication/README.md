@@ -35,6 +35,8 @@
 
 ### B　Inkling × CRG 的复核结果
 
+[原始记录压缩包](../../../experiments/peft_replication/report/inkling-crg/records.zip) · [无需 GPU 的复算步骤](../../../experiments/peft_replication/README.md#在另一台机器上复核十档成绩)
+
 **1k。** 混合答对 522/2,560（20.39%），串行答对 46/2,560（1.80%）。每组从相同的 1,000 个样本取得 17,384 个监督 token，更新 60 次。每步按整批监督 token 数归一化，串行每项各占 6 步，混合各项在逐步平均交叉熵中的系数从 1.21% 到 23.43% 不等。[逐任务配比](by-task.csv)
 
 | 1k 原始生成 | 首个 token 即 EOS | 仅含空白 | 未遇 EOS 达到上限 | 格式有效 | 答对 |
