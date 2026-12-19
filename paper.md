@@ -388,11 +388,23 @@ InfLoRA 固定输入因子，LoopLoRA 同时学习输入、输出因子。单任
 
 任务内样本数相同仍会带来不同的损失占比。以 128k 为例，Binary Alternation 在两组均提供 26,952 个监督 token。按每批有效监督 token 数归一交叉熵后，该任务的平均占比在混合组为 1.21%，在串行组为 10%。两组的累计适配器容量、优化器切换、历史正则和计算开销也不同。这组单种子曲线比较两种完整训练方案，无法将分差单独归因于训练顺序、Fisher 约束或循环深度。 [逐题计数与实验记录](docs/studies/crg-peft-scaling/README.md)
 
+为核对推理缓存的影响，我们对 Ouro × CRG 的 20 份原始权重使用 Transformers 内置的 `dynamic_full` 重新评测。主评与独立合并后的重放逐题 token 一致。与先前使用仓库预分配缓存的 51,200 条记录相比，回答文本、生成长度、终止原因、格式和正误均未变化。历史记录未保留完整 token 序列。十档逐任务分数与宏平均全部复现。[逐检查点核验](experiments/peft_replication/diagnostics/ouro-crg-dynamic/comparison.csv)
+
+**更换底座后的 CRG 结果。** Inkling 2 Mini Base 使用三轮原生训练与贪心生成。沿用 Ouro 的十档预算、每批样本、开发题与种子 101。两种模型分别用自己的分词器编码，同一模型内两组的监督 token 数逐档相同。20 份评测权重共生成 51,200 条回答，均与独立合并后的重放逐题 token 一致。[原生执行与存储设置](experiments/peft_replication/README.md#inkling-的正式执行路径)
+
+![Inkling 2 Mini Base 在 CRG 上随监督样本暴露量变化的十项开发集分数](experiments/peft_replication/report/inkling-crg/curves.png)
+
+| 总暴露量 | 1k | 2k | 4k | 8k | 16k | 32k | 64k | 128k | 256k | 512k |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 混合 LoRA | 20.39 | 22.89 | 32.27 | 36.17 | 45.08 | 47.27 | 51.09 | 52.03 | 52.89 | 52.27 |
+| 串行 LoopLoRA | 1.80 | 12.97 | 22.62 | 35.43 | 43.32 | 47.81 | 49.26 | 51.72 | 51.99 | 51.33 |
+| 串行减混合（百分点） | −18.59 | −9.92 | −9.65 | −0.74 | −1.76 | +0.55 | −1.84 | −0.31 | −0.90 | −0.94 |
+
+Inkling 只在 32k 时串行均分更高。该档两个底座的串行模型在 Binary Alternation 上都多答对 16 题，其余九项合计在 Ouro 上少答对 12 题，在 Inkling 上少答对 2 题。Ouro 在 64k、128k 的串行均分优势未在 Inkling 上复现。逐一剔除单项后，只有去掉 Binary Alternation 时，两个底座的十档结果才全部为混合均分较高。该项敏感性分析保留原训练过程和各任务输出，表中正式均分仍纳入全部十项。[同档对照与逐项剔除](experiments/peft_replication/report/comparison-crg/README.md)
+
 **在 TRACE 上复核同一问题。** 保持 Ouro-1.4B Base、四轮训练与推理、种子 101 及十个预算不变。TRACE 的八项任务共 7,047 条训练样本，每档按各项训练集大小分配样本。两种方案逐项使用相同的样本前缀，更新数、有效批大小分布和监督 token 总数相同。混合组在每个有效批内混合任务。串行组在每档从底座重新开始，完成八项任务后评测。开发集固定为 1,683 题，OP 为八项原生指标的等权平均，按百分制报告。
 
 这一对照的正式训练和 Fisher 标定都使用官方 Ouro 模型及原生补齐 SDPA。推理直接调用官方贪心生成，使用 Transformers 内置的 `dynamic_full` 缓存，逐题比对独立重放生成的 token。[缓存与掩码核验](experiments/peft_replication/README.md#原生生成与缓存核验)
-
-为核对推理缓存的影响，我们对上文 Ouro × CRG 的 20 份原始权重使用相同的 `dynamic_full` 重新评测。主评与独立合并后的重放逐题 token 一致。与先前使用仓库预分配缓存的 51,200 条记录相比，回答文本、生成长度、终止原因、格式和正误均未变化。历史记录未保留完整 token 序列。十档逐任务分数与宏平均全部复现。[逐检查点核验](experiments/peft_replication/diagnostics/ouro-crg-dynamic/comparison.csv)
 
 早期的实现对照使用去补齐的变长注意力、融合投影和自定义算子。两条路径在相同初始化下抽查的四个实际批次中，LoRA 梯度余弦相似度为 0.6019 至 0.9985。实现对照的十档分数单独归档，不进入原生训练表。各次串行训练只评最终状态，曲线无法直接测量先前任务的遗忘量。[跨模型实验记录](docs/studies/peft-scaling-replication/README.md) · [实现对照及十档成绩](docs/studies/peft-scaling-replication/packed-ouro.md) · [计算路径核对](experiments/peft_replication/README.md#初始数值核对)
 

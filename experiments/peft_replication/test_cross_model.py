@@ -37,7 +37,12 @@ def test_matching_budget(tmp_path):
     assert r["ouro_target_tokens"] == 62317 and r["inkling_target_tokens"] == 57655
     publish(tmp_path, "trace", macro, detail)
     assert "1/10" in (tmp_path/"README.md").read_text()
-    assert len(read_table(tmp_path,"tasks")) == 8
+    table = read_table(tmp_path,"tasks")
+    assert len(table) == 8
+    assert all(float(t["ouro_without_task_pp"]) == 5 for t in table)
+    # TRACE task counts vary. A removed task leaves seven equally weighted scores.
+    assert [float(t["inkling_without_task_pp"]) for t in table] == pytest.approx(
+        [-24/7, -30/7] + [-19/7]*6)
     with pytest.raises(ValueError, match="final budgets"):
         compare("trace",x,y,final=True)
     with pytest.raises(ValueError, match="update mismatch"):

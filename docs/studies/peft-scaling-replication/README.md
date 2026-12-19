@@ -1,6 +1,6 @@
 # LoopLoRA 动机实验的跨模型与跨基准复现
 
-**原生实验已复核 21/30 档。** Ouro × TRACE 完成六档，Inkling × CRG 完成九档，Inkling × TRACE 完成六档。先前使用自定义算子训练的十档只作实现对照。[已批准的设计](https://github.com/ivowang/LoopLoRA/tree/f0899a3/docs/studies/peft-scaling-replication)与三份样本清单保留。[代码、工作记录和数值差异](../../../experiments/peft_replication/README.md)
+**原生实验已复核 22/30 档。** Ouro × TRACE 完成六档，Inkling × CRG 完成十档，Inkling × TRACE 完成六档。先前使用自定义算子训练的十档只作实现对照。[已批准的设计](https://github.com/ivowang/LoopLoRA/tree/f0899a3/docs/studies/peft-scaling-replication)与三份样本清单保留。[代码、工作记录和数值差异](../../../experiments/peft_replication/README.md)
 
 ## 已复核的结果
 
@@ -61,6 +61,10 @@
 同一档位，Ouro 的串行组在 Binary Alternation 上多答对 99 题，其余九项合计少答对 34 题。Inkling 在该项上少答对 4 题，其余九项也合计少答对 4 题。保留十项时，两模型的宏平均分差方向相反。单独比较其余九项，两个模型都是混合组得分较高。[两模型同档汇总](../../../experiments/peft_replication/report/comparison-crg/averages.csv)
 
 **256k。** 两组各训练 16 遍，16,000 步、4,584,160 个监督 token。混合答对 1,354/2,560（52.89%），串行答对 1,331/2,560（51.99%）。串行在 Binary Alternation 和 Jugs 上分别少答对 14 题和 11 题，其余八项合计多答对 2 题。两个模型在该档均为混合宏平均较高，但有五项任务的分差方向相反。以 Binary Alternation 为例，Ouro 的串行组多答对 7 题。[同档逐项对照](../../../experiments/peft_replication/report/comparison-crg/tasks.csv) · [Rotate Matrix 标定跨卡复算](../../../experiments/peft_replication/diagnostics/inkling-crg/cl256-08-replay.json)
+
+**512k。** 两组各训练 32 遍，32,000 步、9,168,320 个监督 token。混合答对 1,338/2,560（52.27%），串行答对 1,314/2,560（51.33%）。串行在四项上得分较高，三项持平，三项较低。在 Jugs 上，混合答对 122 题，串行答对 88 题。其余九项合计串行多答对 10 题。单独去掉 Jugs 后，九项平均分差为 +0.43 个百分点。[Isomorphic Strings 标定跨卡复算](../../../experiments/peft_replication/diagnostics/inkling-crg/cl512-06-replay.json)
+
+**十档汇总。** 混合与串行共 95,930 步、100 次串行标定、20 份送评权重。51,200 条主评回答全部与独立重放逐题 token 一致。Inkling 在 32k 的串行均分高 0.55 个百分点，其余九档均为混合较高。在 32k 时，两个底座的串行组在 Binary Alternation 上均多答对 16 题。逐一剔除十项中的每一项，只有去掉 Binary Alternation 后，两个模型的全部十档均为混合较高。这是对汇总分数的敏感性检查，所有训练与正式评分均保留十项。[十档曲线](../../../experiments/peft_replication/report/inkling-crg/curves.png) · [均分](../../../experiments/peft_replication/report/inkling-crg/averages.csv) · [两个模型的逐项剔除结果](../../../experiments/peft_replication/report/comparison-crg/tasks.csv)
 
 ### C　Inkling × TRACE 的复核结果
 

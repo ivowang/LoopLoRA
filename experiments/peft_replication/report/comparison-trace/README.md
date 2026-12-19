@@ -2,7 +2,7 @@
 
 两个模型共同完成复核的档位为 **5/10**。每档报告开发集八项原生指标（OP）的等权平均。差值取串行 LoopLoRA 减混合 LoRA，单位为百分点。两种模型共用原始样本和有效批，分词与原生深度不同。
 
-[Ouro-1.4B，d=4](../ouro-trace/README.md) · [Inkling 2 Mini Base，d=3](../inkling-trace/README.md) · [宏平均与监督量](averages.csv) · [逐任务绝对分与方向](tasks.csv)
+[Ouro-1.4B，d=4](../ouro-trace/README.md) · [Inkling 2 Mini Base，d=3](../inkling-trace/README.md) · [宏平均与监督量](averages.csv) · [逐任务分数、方向与逐项剔除](tasks.csv)
 
 | 暴露量 | Ouro 混合 | Ouro 串行 | 分差 | Inkling 混合 | Inkling 串行 | 分差 |
 | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
@@ -23,6 +23,8 @@
 | 4k | 2 | 3 | 1 | 2 | 0 |
 | 8k | 2 | 3 | 1 | 2 | 0 |
 | 32k | 1 | 2 | 4 | 1 | 0 |
+
+逐项剔除只在汇总时去掉该行的任务，重新计算其余任务分差的算术平均。两列 `ouro_without_task_pp` 和 `inkling_without_task_pp` 可用于检查宏平均对单项结果的敏感性。正式分数保留所有任务。
 
 只比较同一基准的共同已测档位。任务数描述差值方向，不代表显著性。两种方法还同时改变了分支容量、优化器切换、历史约束和任务在每步损失中的占比。单种子结果无法把差异归因于某一个因素。
 

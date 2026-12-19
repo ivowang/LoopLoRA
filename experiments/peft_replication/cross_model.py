@@ -123,9 +123,12 @@ def compare(bench, ouro, inkling, *, final=False):
             im, ins = y[task]
             match = relation(os-om, ins-im)
             counts[match] += 1
-            detail.append(dict(examples=n, task=task, count=dev[task], ouro_mixed_pct=om,
-                               ouro_sequential_pct=os, ouro_delta_pp=os-om, inkling_mixed_pct=im,
-                               inkling_sequential_pct=ins, inkling_delta_pp=ins-im, direction=match))
+            pair = dict(examples=n, task=task, count=dev[task], ouro_mixed_pct=om,
+                        ouro_sequential_pct=os, ouro_delta_pp=os-om, inkling_mixed_pct=im,
+                        inkling_sequential_pct=ins, inkling_delta_pp=ins-im, direction=match)
+            for model, series in (("ouro", x), ("inkling", y)):
+                pair[model+"_without_task_pp"] = fmean(s-m for t,(m,s) in series.items() if t != task)
+            detail.append(pair)
         row = dict(examples=n, updates=so, ouro_target_tokens=to, inkling_target_tokens=ti)
         for model, series in (("ouro", x), ("inkling", y)):
             row[model+"_mixed_pct"] = fmean(m for m,s in series.values())
@@ -146,7 +149,7 @@ def overview(bench, macro):
         "差值取串行 LoopLoRA 减混合 LoRA，单位为百分点。两种模型共用原始样本和有效批，分词与原生深度不同。",
         "",
         f"[Ouro-1.4B，d=4]({ref}) · [Inkling 2 Mini Base，d=3](../inkling-{bench}/README.md) · "
-        "[宏平均与监督量](averages.csv) · [逐任务绝对分与方向](tasks.csv)",
+        "[宏平均与监督量](averages.csv) · [逐任务分数、方向与逐项剔除](tasks.csv)",
         "",
         "| 暴露量 | Ouro 混合 | Ouro 串行 | 分差 | Inkling 混合 | Inkling 串行 | 分差 |",
         "| ---: | ---: | ---: | ---: | ---: | ---: | ---: |",
@@ -166,7 +169,10 @@ def overview(bench, macro):
         lines.append(f"| {r['examples']//1000}k | {r['both_sequential']} | {r['both_mixed']} | "
                      f"{r['opposite']} | {r['one_tied']} | {r['both_tied']} |")
     lines += [
-        "", "只比较同一基准的共同已测档位。任务数描述差值方向，不代表显著性。"
+        "", "逐项剔除只在汇总时去掉该行的任务，重新计算其余任务分差的算术平均。"
+        "两列 `ouro_without_task_pp` 和 `inkling_without_task_pp` 可用于检查宏平均对单项结果的敏感性。"
+        "正式分数保留所有任务。", "",
+        "只比较同一基准的共同已测档位。任务数描述差值方向，不代表显著性。"
         "两种方法还同时改变了分支容量、优化器切换、历史约束和任务在每步损失中的占比。"
         "单种子结果无法把差异归因于某一个因素。", "",
         "[原始实验设计与分批](../../../../docs/studies/peft-scaling-replication/README.md)", ""]
