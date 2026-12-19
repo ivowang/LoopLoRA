@@ -232,6 +232,8 @@ class Panel:
         for row in self.data["cross"]:
             require_equal(float(row["S"]) + float(row["X"]), row["J"])
             require_equal(row["L"], row["together"])
+            if row["label"] == "raw":
+                require_equal(float(row["symmetric_excess"]) + float(row["asymmetry"]), row["excess_signs"])
             if row["arm"] == BASE:
                 for metric in ("L", "G"):
                     require_equal(row[metric], self.macro(row["label"])[metric])

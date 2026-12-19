@@ -6,7 +6,7 @@ import numpy as np
 
 from . import statistics as s
 
-from .schema import BASE, ARMS, DIRECTIONS, HEAD
+from .schema import BASE as BASE, ARMS as ARMS, DIRECTIONS, HEAD as HEAD
 
 CONTRASTS = [(label, label+".r") for label in DIRECTIONS] + [(label, "raw") for label in DIRECTIONS] + [
     ("joint", "activation"), ("joint", "prediction"), ("joint", "tied"), ("joint", "multi-local"),
@@ -122,12 +122,25 @@ def sign_patterns(d):
     return labels
 
 
+def sign_split(kl, depth):
+    """Exact identity separating symmetric and odd parts of the full-step sign contrast."""
+    positive, opposite = kl["raw"], kl["sign."+"m"*depth]
+    average = np.mean([kl[key] for key in sign_patterns(depth)], axis=0)
+    symmetric = .5*(positive + opposite) - average
+    odd = .5*(positive - opposite)
+    if not np.allclose(symmetric + odd, positive - average, rtol=1.e-11, atol=1.e-12):
+        raise ValueError("Inconsistent complete sign panel.")
+    return dict(opposite=opposite, symmetric_excess=symmetric, asymmetry=odd)
+
+
 def interference(cell, label):
     k = cell.K[label]
     calls = [float(cell.kl[label+f".t{t}"].mean()) for t in range(1, cell.depth+1)]
     together = float(cell.kl[label].mean())
     signed = [float(cell.kl[tag].mean()) for tag in sign_patterns(cell.depth)] if label == "raw" else None
     stats = s.components(k) | s.finite(together, calls, signed)
+    if label == "raw":
+        stats.update(means(sign_split(cell.kl,cell.depth)))
     matrix = k.mean(0)
     stats.update({f"k_{u+1}{v+1}": float(matrix[u,v]) for u in range(cell.depth) for v in range(u,cell.depth)})
     stats.update({f"s_{t+1}": v for t, v in enumerate(calls)})
@@ -157,6 +170,11 @@ def cross_summary(cells, label):
                  X_lo=pooled["lo"], X_hi=pooled["hi"], X_delete_min=pooled["min"], X_delete_max=pooled["max"])
     if noise:
         delta = paired(cells, noise, 0)
+        split = [sign_split(c.kl,c.depth) for c in cells]
+        for field in ("symmetric_excess", "asymmetry"):
+            check = paired(cells,[v[field] for v in split],0)
+            for k in ("lo","hi","min","max"):
+                macro[field+"_"+k] = check[k]
         macro.update(excess_signs_positive=sum(r["excess_signs"] > 0 for r in rows),
                      excess_signs_lo=delta["lo"], excess_signs_hi=delta["hi"])
     return macro

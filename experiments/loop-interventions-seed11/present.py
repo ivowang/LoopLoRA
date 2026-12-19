@@ -394,7 +394,7 @@ def cross(panels):
                 ),
             ]
         )
-        data, finite = [], []
+        data, finite, signs = [], [], []
         for arm in ARMS:
             x = p.get("cross", arm=arm, label="raw")
             data.append(
@@ -407,6 +407,16 @@ def cross(panels):
                     fmt(x["median_rho"], 3),
                     f"{x['amplifying']}/{p.n}",
                     f"{fmt(x['X_delete_min'])} 至 {fmt(x['X_delete_max'])}",
+                ]
+            )
+            signs.append(
+                [
+                    r.METHODS[arm],
+                    fmt(0.5 * float(x["X"])),
+                    fmt(x["opposite"]),
+                    interval(x, 4, "symmetric_excess"),
+                    interval(x, 4, "asymmetry"),
+                    fmt(x["excess_signs"]),
                 ]
             )
             finite.append(
@@ -439,6 +449,9 @@ def cross(panels):
                     ],
                     finite,
                 ),
+                "### 正反对称与方向差",
+                "把完整步长正向与反向 KL 的平均减去全部符号均值，得到对称项。再加上正向减反向 KL 的一半，恰好等于正向减全部符号均值。局部二次近似下，对称项对应 X/2，方向差为零。完整步长的两项均按实测 KL 计算。",
+                table(["方法", "局部 X/2", "反向 KL", "对称项 [95%]", "方向差 [95%]", "合计"], signs),
                 "### 固定无 Fisher 轨迹，改写输入方向后重测",
             ]
         )

@@ -443,3 +443,21 @@ def test_robust_gain_comparison_retains_only_the_all_direction_intersection():
     assert common[0]["switches"] == "1" and common[1]["switches"] == "1"
     assert common[1]["L_left"] == pytest.approx(pairs[1]["L_left"])
     assert common[2]["switches"] == "" and common[2]["n"] == 0
+
+
+def test_complete_step_sign_contrast_separates_symmetric_and_directional_parts():
+    from itertools import product
+    agg = import_module(PACKAGE+".aggregate")
+    names = agg.sign_patterns(3)
+    k = np.array([[1., .2, .1], [.2, .7, -.1], [.1,-.1,.9]])
+    # Half a quadratic, plus an odd cubic term. Reversing every call flips only the latter.
+    arrays={}
+    for z,tag in zip(product([1.,-1.],repeat=3),names,strict=True):
+        val = np.array(z)@k@np.array(z)*.5 + .07*np.prod(z)
+        arrays[tag]=np.array([val,val*.5])
+    out=agg.sign_split(arrays,3)
+    assert np.allclose(out["symmetric_excess"],[.2,.1])
+    assert np.allclose(out["asymmetry"],[.07,.035])
+    baseline=np.mean(list(arrays.values()),axis=0)
+    assert np.allclose(out["symmetric_excess"]+out["asymmetry"],arrays["raw"]-baseline)
+    assert np.allclose(out["opposite"],arrays["sign.mmm"])
