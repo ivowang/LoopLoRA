@@ -6,6 +6,7 @@ from importlib import import_module
 from math import isclose
 from statistics import mean
 
+from looplora.metrics import summarize_depth
 from . import manifest, results, summary, terminal as retest, uncertainty
 from .runner import ARMS, DEPTH, HERE, MAIN, read
 
@@ -41,6 +42,16 @@ def scores(data):
 
 def signed(x):
     return f"{x:+.3f}" if abs(x) > 5e-12 else "0.000"
+
+
+def row_scores(data, depth, stage, row):
+    """Recompute five scores on a copy, holding all but one generation row fixed."""
+    order = data["order"]
+    if stage not in (1, len(order)) or row.keys() != set(order):
+        raise ValueError("Expected a full initial or terminal row.")
+    grid = {"0": data["frozen_scores"]} | data["run"]["matrix"] | {str(stage): row}
+    scores = summarize_depth({k: {str(depth): r} for k, r in grid.items()}, order, depth)
+    return {key: 100 * scores[key] for key in FIELDS}
 
 
 def trajectory(data, cells):
@@ -277,6 +288,13 @@ def detail(group, records, cells, angles):
             )
     for a in LABELS:
         out = group["first"][a]
+        common = row_scores(records[a], depth, 1, records[MAIN]["run"]["matrix"]["1"])
+        gaps_first = {f: common[f] - 100 * records[a]["run"]["metrics"][f] for f in FIELDS}
+        delta1, delta2 = [100 * out[t]["delta"] for t in order[:2]]
+        n = len(order)
+        expected = (0.0, -delta1 / n, (delta2 - delta1) / n, delta1 / (n - 1), -delta2 / (n - 1))
+        if any(not isclose(gaps_first[f], v, abs_tol=1e-10) for f, v in zip(FIELDS, expected, strict=True)):
+            raise ValueError("The common first row affected other stages or tasks.")
         first.append(
             [
                 LABELS[a],
@@ -284,6 +302,7 @@ def detail(group, records, cells, angles):
                 sum(r["text"] for r in out.values()),
                 sum(r["finish_reason"] for r in out.values()),
                 *[signed(100 * out[t]["delta"]) for t in order[:2]],
+                *[signed(gaps_first[f]) for f in FIELDS[1:]],
             ]
         )
     final = {
@@ -357,9 +376,17 @@ def detail(group, records, cells, angles):
             "",
             "各组首阶段 LoRA 因子与主方法一致。全任务均分取该行所有任务等权平均。"
             "文本、终止原因和两个任务的分差以同一底座和基准的秩 8 主方法为参照。"
-            "前两项任务分别涉及首任务即时分数和第二项任务学习前分数。",
+            "前两项任务分别涉及首任务即时分数和第二项任务学习前分数。"
+            "最后四列为单独将首阶段整行换成 Ours 的同一行后，各指标相对原矩阵的变化，单位为百分点。"
+            "该替换只作敏感性检查，最终分数不变。所有主表保留各自的原始行。",
             "",
-            table(["配置", "全任务均分", "文本差异题数", "终止差异题数", *(t + " 分差" for t in order[:2])], first),
+            table(
+                [
+                    "配置", "全任务均分", "文本差异题数", "终止差异题数", *(t + " 分差" for t in order[:2]),
+                    "Δ 即时", "Δ 净习得", "Δ BWT", "Δ FWT",
+                ],
+                first,
+            ),
             "",
         ]
     )
@@ -624,7 +651,43 @@ def repeat_gaps(group, a, b):
     return [100 * (x - y) for x, y in zip(repeat_scores(group[a]), repeat_scores(group[b]), strict=True)]
 
 
-def repeats(groups):
+def repeated_transfer(groups, records):
+    rows = []
+    for k, title in style.TITLE.items():
+        depth = DEPTH[k.split("-")[0]]
+        by_arm = {}
+        for a, trials in groups[k].items():
+            data = records[k][a]
+            n = len(data["order"])
+            original = {f: 100 * data["run"]["metrics"][f] for f in FIELDS}
+            by_arm[a] = [original]
+            for key in retest.PASSES:
+                values = row_scores(data, depth, n, trials[key]["scores"])
+                delta = {f: values[f] - original[f] for f in FIELDS}
+                if (
+                    not isclose(values["average"], 100 * trials[key]["repeat"], abs_tol=1e-10)
+                    or not isclose(delta["forward_transfer"], 0, abs_tol=1e-10)
+                    or not isclose(delta["immediate"], delta["acquisition"], abs_tol=1e-10)
+                    or not isclose(delta["average"], delta["immediate"] + (n - 1) / n * delta["bwt"], abs_tol=1e-10)
+                ):
+                    raise ValueError("Inconsistent transfer scores with the repeated terminal row.")
+                by_arm[a].append(values)
+        for name in ("final-path", "multi-path", "refinement"):
+            a, b = summary.CONTRASTS[name]
+            vals = [
+                signed(x[f] - y[f])
+                for f in ("immediate", "bwt")
+                for x, y in zip(by_arm[a], by_arm[b], strict=True)
+            ]
+            rows.append([title, compare(name), *vals])
+    return table(
+        ["设置", "对照", "即时 · 主评", "即时 · 正序", "即时 · 逆序", "BWT · 主评", "BWT · 正序", "BWT · 逆序"],
+        rows,
+        left=2,
+    )
+
+
+def repeats(groups, records):
     rows, gaps, counts = [], [], []
     name = {"forward": "主评 → 正序", "reverse": "主评 → 逆序", "between": "正序 → 逆序"}
     extra = 0
@@ -683,6 +746,14 @@ def repeats(groups):
             "",
             table(["对照", "设置", "主评分差", "正序分差", "逆序分差"], gaps, left=2),
             "",
+            "## 即时分数与 BWT 的复测分差",
+            "",
+            "仅将末阶段一行换成该次复测值，前面各阶段保留主评结果。即时分数只受最后一项任务影响，"
+            "BWT 只受其余任务的末阶段分数影响。各列均为同次评测下左侧配置减右侧配置，单位为百分点。"
+            "这些差值描述固定检查点下的解码变化。",
+            "",
+            repeated_transfer(groups, records),
+            "",
             "## 逐题一致性",
             "",
             "三种比较各自配对相同的评测题。文本和终止原因按题计。单题升降按箭头方向比较，CRG 记录正误切换。"
@@ -705,10 +776,11 @@ def render(manuscript=False, check=False):
         rows = [r for r in csv.DictReader(f) if r["subset"] == "all"]
     with (REPORT / "directions.csv").open() as f:
         directions = list(csv.DictReader(f))
-    files, replays = {}, {}
+    files, replays, record_sets = {}, {}, {}
     for m, b in results.GROUPS:
         name = f"{m}-{b}"
         records = {a: results.validated(m, b, a) for a in LABELS}
+        record_sets[name] = records
         cells = [r for r in rows if r["model"] == m and r["bench"] == b]
         angles = [r for r in directions if r["model"] == m and r["bench"] == b]
         verify(groups[name], records, cells, angles)
@@ -722,7 +794,7 @@ def render(manuscript=False, check=False):
         raise ValueError("Complete the terminal rechecks on all four settings before publishing.")
     if set(replays) == set(groups):
         manifest.verify_retests(REPORT)
-        files[REPORT / "terminal.md"] = repeats(replays)
+        files[REPORT / "terminal.md"] = repeats(replays, record_sets)
         files[REPORT / "overview.md"] += "\n[末阶段固定权重复测](terminal.md)\n"
     if manuscript:
         if manifest.BUNDLE != HERE:

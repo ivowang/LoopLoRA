@@ -39,6 +39,50 @@ def test_terminal_report_uses_paired_passes_for_contrasts():
     assert report.repeat_gaps(group, a, b) == pytest.approx([-1.0, 0.9, 0.0])
 
 
+def test_sensitivity_replaces_one_row_without_changing_the_official_grid():
+    def row(*values):
+        return {
+            t: {"count": 2, "ids_sha256": t, "score": v}
+            for t, v in zip(("a", "b", "c"), values, strict=True)
+        }
+
+    grid = {"1": row(0.5, 0.3, 0.7), "2": row(0.4, 0.6, 0.4), "3": row(0.3, 0.6, 0.7)}
+    data = {"order": ["a", "b", "c"], "run": {"matrix": grid}, "frozen_scores": row(0.2, 0.2, 0.3)}
+    original = report.row_scores(data, 4, 1, grid["1"])
+    first = report.row_scores(data, 4, 1, row(0.53, 0.36, 0.1))
+    last = report.row_scores(data, 4, 3, row(0.4, 0.5, 0.76))
+    assert [first[x] - original[x] for x in report.FIELDS] == pytest.approx([0, 1, -1, -1.5, 3])
+    assert [last[x] - original[x] for x in report.FIELDS] == pytest.approx([2, 2, 2, 0, 0])
+    assert grid["1"] == row(0.5, 0.3, 0.7) and grid["3"] == row(0.3, 0.6, 0.7)
+    swapped = row(0.2, 0.2, 0.3)
+    swapped["b"]["ids_sha256"] = "a"
+    with pytest.raises(ValueError):
+        report.row_scores(data, 4, 1, swapped)
+
+
+def test_same_round_transfer_uses_old_tasks_for_bwt_and_includes_last_in_immediate():
+    records, retests = {}, {}
+    for model, bench in report.results.GROUPS:
+        name = f"{model}-{bench}"
+        data = report.results.validated(model, bench, report.MAIN)
+        n = len(data["order"])
+        last = data["run"]["matrix"][str(n)]
+        original = data["run"]["metrics"]["average"]
+        reference = {"repeat": original, "scores": last}
+        records[name] = dict.fromkeys(report.LABELS, data)
+        retests[name] = {a: dict.fromkeys(report.retest.PASSES, reference) for a in report.LABELS}
+        # Perturb just an old task in one pass and just the last task in the other.
+        for key, task in [("forward", data["order"][0]), ("reverse", data["order"][-1])]:
+            delta = 0.01 * (n - 1 if key == "forward" else n)
+            row = last | {task: last[task] | {"score": last[task]["score"] + delta}}
+            retests[name]["prediction-only"][key] = {"repeat": original + delta / n, "scores": row}
+    text = report.repeated_transfer(retests, records)
+    assert text.count("Ours − Prediction-only | 0.000 | 0.000 | -1.000 | 0.000 | -1.000 | 0.000") == 4
+    retests[name]["prediction-only"]["forward"]["repeat"] = original
+    with pytest.raises(ValueError):
+        report.repeated_transfer(retests, records)
+
+
 def test_first_task_summary_links_traces_and_block_products():
     runs = {a: {str(i): {"history": [torch.eye(2)]} for i in range(24)} for a in report.LABELS}
     anchor = report.summary.anchor(runs)
