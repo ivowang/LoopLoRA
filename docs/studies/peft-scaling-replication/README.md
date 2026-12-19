@@ -1,6 +1,6 @@
 # LoopLoRA 动机实验的跨模型与跨基准复现
 
-**原生实验已复核 20/30 档。** Ouro × TRACE 完成六档，Inkling × CRG 完成八档，Inkling × TRACE 完成六档。先前使用自定义算子训练的十档只作实现对照。[已批准的设计](https://github.com/ivowang/LoopLoRA/tree/f0899a3/docs/studies/peft-scaling-replication)与三份样本清单保留。[代码、工作记录和数值差异](../../../experiments/peft_replication/README.md)
+**原生实验已复核 21/30 档。** Ouro × TRACE 完成六档，Inkling × CRG 完成九档，Inkling × TRACE 完成六档。先前使用自定义算子训练的十档只作实现对照。[已批准的设计](https://github.com/ivowang/LoopLoRA/tree/f0899a3/docs/studies/peft-scaling-replication)与三份样本清单保留。[代码、工作记录和数值差异](../../../experiments/peft_replication/README.md)
 
 ## 已复核的结果
 
@@ -59,6 +59,8 @@
 **128k。** 两组各训练八遍，8,000 次更新，监督 2,292,080 个 token。混合答对 1,332/2,560（52.03%），串行答对 1,324/2,560（51.72%），差 −0.31 个百分点。串行较高的三项各多答对 1 题，另有两项持平、五项较低。从 64k 到 128k，两组总答对数之差从 −47 题缩小到 −8 题，其中 Jugs 从 −33 题变为 −2 题。第六项标定的一次 SVD 回退已在另一张卡上[独立复算](../../../experiments/peft_replication/diagnostics/inkling-crg/cl128-06-replay.json)。
 
 同一档位，Ouro 的串行组在 Binary Alternation 上多答对 99 题，其余九项合计少答对 34 题。Inkling 在该项上少答对 4 题，其余九项也合计少答对 4 题。保留十项时，两模型的宏平均分差方向相反。单独比较其余九项，两个模型都是混合组得分较高。[两模型同档汇总](../../../experiments/peft_replication/report/comparison-crg/averages.csv)
+
+**256k。** 两组各训练 16 遍，16,000 步、4,584,160 个监督 token。混合答对 1,354/2,560（52.89%），串行答对 1,331/2,560（51.99%）。串行在 Binary Alternation 和 Jugs 上分别少答对 14 题和 11 题，其余八项合计多答对 2 题。两个模型在该档均为混合宏平均较高，但有五项任务的分差方向相反。以 Binary Alternation 为例，Ouro 的串行组多答对 7 题。[同档逐项对照](../../../experiments/peft_replication/report/comparison-crg/tasks.csv) · [Rotate Matrix 标定跨卡复算](../../../experiments/peft_replication/diagnostics/inkling-crg/cl256-08-replay.json)
 
 ### C　Inkling × TRACE 的复核结果
 
