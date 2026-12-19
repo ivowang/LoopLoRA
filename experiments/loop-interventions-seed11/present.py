@@ -793,7 +793,159 @@ def checks(panels):
     return page
 
 
+def score_matching(panels):
+    page = intro("达到相同新题生成增益时的旧题表现")
+    page.extend(
+        [
+            "这是在观察到新任务参考似然和贪心得分不同向后增加的探索性诊断。沿用同一批冻结权重，补齐 25%、50%、75% 幅度上的 vLLM 贪心生成，保留全部 8 个方向和每个方向的 4 个旋转。原更新是无 Fisher 轨迹的新增分支。",
+            "下图每个点是所有切换在同一更新幅度下相对于各自旧检查点的平均得分变化。线段按幅度连接，曲线可以折返。下面的匹配先在每个切换内部进行。",
+            "![五档更新幅度下的新旧任务平均生成变化](figures/score-curves.png)",
+            "目标为原更新新题得分增益的 50% 或 80%，原增益须为正。取第一次向上达到目标的相邻两档，按与题目无关的固定概率选择一档模型。新旧题沿用相同概率，表中为实测模型得分和 KL 的加权期望。未达到的目标保持缺失。覆盖按切换计，匹配差为左侧减右侧，得分以百分点计，KL 以 nat 计。方括号为固定所选切换和权重后的配对题目重采样 95% 区间。",
+            "四折核查在其余三折拟合目标、支持和权重，留出一折测试。留出折的平均新分差可以为正或负，两臂的匹配偏差为各留出折平均新分差的绝对值按该折新题数加权，再按切换等权。只要拟合有解，就保留留出折，即使留出折的原更新没有正增益。此次核查限于同一开发集。",
+        ]
+    )
+    compare = [
+        ("activation", "raw"),
+        ("joint", "raw"),
+        ("joint", "joint.r"),
+        ("joint", "activation"),
+        ("joint", "prediction"),
+        ("joint", "tied"),
+        ("tied", "diag"),
+        ("tied", "local"),
+    ]
+
+    def caption(x, y):
+        return r.CUTS[x] + " − " + ("匹配旋转" if y.endswith(".r") else r.CUTS[y])
+
+    for p in panels:
+        rep = p.score["repeats"]
+        page.extend(
+            [
+                f"## {p.title}",
+                links(
+                    p,
+                    ("五档生成", "score_points"),
+                    ("各折权重与支持", "score_hits"),
+                    ("差值与区间", "score_matched"),
+                    ("分折评测", "score_heldout"),
+                    ("留出结果汇总", "score_crossfit"),
+                ),
+                f"额外重计分 {p.score['completions']:,} 条。另一次运行与原面板在 {sum(x['count'] for x in rep):,} 条端点生成中有 {sum(x['text'] for x in rep)} 条文本差异，{sum(x['changed'] for x in rep)} 条分数差异。[核验摘要]({p.name}/score_verification.json)",
+            ]
+        )
+        for goal in (0.5, 0.8):
+            page.append(f"### 匹配原更新 {goal:.0%} 的新题增益")
+            data = []
+            for x, y in compare:
+
+                def pair(metric, mode="pair"):
+                    return p.get("score_matched", left=x, right=y, goal=goal, metric=metric, support=mode)
+
+                old = pair("old")
+                common = pair("old", "common")
+                data.append(
+                    [
+                        caption(x, y),
+                        f"{old['n']}/{p.n}",
+                        interval(old, 2),
+                        interval(pair("L")),
+                        interval(pair("loss"), 2),
+                        f"{common['n']}/{p.n}",
+                        fmt(common.get("mean"), 2),
+                    ]
+                )
+            page.append(
+                table(
+                    [
+                        "配对",
+                        "覆盖",
+                        "旧分差 [95%]",
+                        "旧 KL 差 [95%]",
+                        "旧丢分量差 [95%]",
+                        "17 条曲线覆盖",
+                        "统一支持旧分差",
+                    ],
+                    data,
+                )
+            )
+            page.append(
+                "留出折的旧分差、新分差和匹配偏差按所有有效折汇总。最右列只保留每一折都能在其余三折完成匹配的切换。"
+            )
+            data = []
+            for x, y in compare:
+                cv = p.get("score_crossfit", left=x, right=y, goal=goal)
+                data.append(
+                    [
+                        caption(x, y),
+                        f"{cv['n']}/{p.n}",
+                        f"{cv['folds']}/{4 * p.n}",
+                        fmt(cv.get("old"), 2),
+                        fmt(cv.get("new"), 2),
+                        fmt(cv.get("gap_between"), 2),
+                        f"{cv['complete']}/{p.n}",
+                        fmt(cv.get("complete_old"), 2),
+                    ]
+                )
+            page.append(
+                table(
+                    [
+                        "配对",
+                        "有解切换",
+                        "有解折",
+                        "留出旧分差",
+                        "留出新分差",
+                        "匹配偏差",
+                        "四折齐全",
+                        "齐全旧分差",
+                    ],
+                    data,
+                )
+            )
+        page.append("### 相同切换上两种匹配方式的差异")
+        page.append(
+            "只保留两臂对两种目标都有解的切换。匹配 NLL 时的新题分差由五档模型的实测贪心分数加权得到。"
+        )
+        data = []
+        for x, y in compare:
+            for goal in (0.5, 0.8):
+
+                def item(metric, support):
+                    return p.get("score_matched", left=x, right=y, goal=goal, support=support, metric=metric)
+
+                paired = item("old", "both")
+                data.append(
+                    [
+                        caption(x, y),
+                        f"{goal:.0%}",
+                        f"{paired['n']}/{p.n}",
+                        fmt(item("new", "same_nll").get("mean"), 2),
+                        fmt(item("old", "same_nll").get("mean"), 2),
+                        fmt(paired.get("mean"), 2),
+                        fmt(item("L", "same_nll").get("mean")),
+                        fmt(item("L", "both").get("mean")),
+                    ]
+                )
+        page.append(
+            table(
+                [
+                    "配对",
+                    "目标",
+                    "覆盖",
+                    "按 NLL 匹配后的新分差",
+                    "按 NLL 匹配后的旧分差",
+                    "按得分匹配后的旧分差",
+                    "按 NLL 匹配后的旧 KL 差",
+                    "按得分匹配后的旧 KL 差",
+                ],
+                data,
+            )
+        )
+    return page
+
+
 PAGES = {
+    "score-matching": score_matching,
     "directions": details,
     "generation": generation,
     "cross-calls": cross,

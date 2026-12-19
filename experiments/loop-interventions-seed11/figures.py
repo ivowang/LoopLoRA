@@ -324,9 +324,65 @@ def matched(panels):
     return fig
 
 
+def score_curves(panels):
+    fig, axes = grid(
+        panels,
+        "Greedy task scores across five update scales",
+        "Both axes show changes from the old checkpoint in percentage points. Markers follow 0, 25, 50, 75 and 100% of each update.",
+        shape=(14.6, 10.0),
+        left=0.108,
+        space=0.265,
+        foot=0.16,
+    )
+    styles = [
+        ("raw", "Original", INK, "o", "-"),
+        ("own", "Previous A", "#805C90", "s", "--"),
+        ("joint.r", "Joint rotation", MUTE, "v", ":"),
+        ("activation", "Activation", WARM, "^", "-."),
+        ("joint", "Joint", COOL, "D", "-"),
+    ]
+    for ax, p in zip(axes.flat, panels, strict=True):
+        ax.set_axisbelow(True)
+        ax.grid(color=GRID, linewidth=0.8)
+        ax.axhline(0, color=MUTE, lw=1.0)
+        ax.axvline(0, color=MUTE, lw=1.0)
+        for key, label, col, mark, style in styles:
+            rows = []
+            for level in (0.0, 0.25, 0.5, 0.75, 1.0):
+                items = p.rows("score_points", label=key, alpha=level)
+                if len(items) != p.n:
+                    raise ValueError("Incomplete score trajectory.")
+                rows.append([np.mean(r.defined(items, k)) for k in ("new", "old")])
+            x, y = np.asarray(rows).T
+            ax.plot(x, y, color=col, ls=style, lw=1.9)
+            ax.scatter(
+                x[1:], y[1:], s=[21, 31, 42, 63], color=col, marker=mark, zorder=3, lw=0.65, edgecolor="white"
+            )
+        ax.scatter([0], [0], s=28, color=INK, lw=0, zorder=4)
+        ax.margins(x=0.08, y=0.13)
+        ax.xaxis.set_major_locator(MaxNLocator(nbins=6))
+        ax.yaxis.set_major_locator(MaxNLocator(nbins=5))
+    for ax in axes[1, :]:
+        ax.set_xlabel("New task", labelpad=9)
+    for ax in axes[:, 0]:
+        ax.set_ylabel("Old task", labelpad=7)
+    fig.legend(
+        handles=[
+            Line2D([], [], color=col, marker=mark, label=label, lw=1.8, ls=style, markersize=6)
+            for _, label, col, mark, style in styles
+        ],
+        loc="lower center",
+        ncol=len(styles),
+        frameon=False,
+        bbox_to_anchor=(0.5, 0.013),
+    )
+    return fig
+
+
 PAGES = [
     ("directions", old_drift),
     ("generation", generation),
+    ("score-curves", score_curves),
     ("matched", matched),
     ("subspaces", subspaces),
     ("cross-calls", call_ratios),

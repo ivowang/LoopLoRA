@@ -190,7 +190,7 @@ PYTHONPATH="$PWD" "$sdk" -m "$m.tracking" send
 PYTHONPATH="$PWD" "$sdk" -m "$m.tracking" verify
 ~~~
 
-[在线记录](tracking.py)在每组审核完成后将各次切换的汇总标量记到私有项目 loora。每条记录的横轴是切换后的阶段编号。回读逐项核对横轴、数值和完成状态。线上不含开发题、生成答案和权重。
+[在线记录](tracking.py)在主面板、位移移植和补充生成三项都审核完成后，将各次切换的汇总标量记到私有项目 loora。每条记录的横轴是切换后的阶段编号。回读逐项核对横轴、数值和完成状态。线上不含开发题、生成答案和权重。
 
 ## 如何读逐项分解
 
@@ -207,7 +207,7 @@ $S/U$ 是沿该次更新方向的单位能量逐轮响应，包含锚点、投�
 
 ## 离线重建汇总与图
 
-四组逐题数值包各含 study.json、每个检查点对的压缩数组，以及移植实验的 transfer.npz 和摘要。汇总表可以在仅有 NumPy 的机器上离线复算。命令默认使用原始目录，也可传入已解压的数值包根目录。下例把结果写到独立目录，保留已发表文件。绘图另需 Matplotlib。
+四组逐题数值包各含 study.json、每个检查点对的压缩数组，以及移植和补充生成的 transfer.npz、score_grid.npz 及摘要。汇总表可以在仅有 NumPy 的机器上离线复算。命令默认使用原始目录，也可传入已解压的数值包根目录。下例把结果写到独立目录，保留已发表文件。绘图另需 Matplotlib。
 
 ~~~bash
 m=experiments.loop-interventions-seed11
@@ -217,12 +217,13 @@ export OPENBLAS_NUM_THREADS=1
 python -m "$m.tables" --root "$packets" --out "$dest"
 for group in ouro-trace ouro-crg inkling-trace inkling-crg; do
     python -m "$m.transfer_report" summary "$group" --root "$packets" --out "$dest"
+    python -m "$m.score_match" "$group" --root "$packets" --out "$dest"
 done
 python -m "$m.present" --root "$dest"
 python -m "$m.figures" --root "$dest"
 ~~~
 
-[读取与交叉校验](reading.py)重新计算预期规模，核对不同表格中的切换、条件均值、四次旋转、移植能量和乘积恒等式。[表格导出](present.py)按同一规则生成六份中文明细。[绘图](figures.py)生成六幅单图和一份多页 PDF。总览与论文段落另行整理。每组完整精度的 CSV 按下表查询。
+[读取与交叉校验](reading.py)重新计算预期规模，核对不同表格中的切换、条件均值、四次旋转、移植能量和乘积恒等式。[表格导出](present.py)按同一规则生成七份中文明细。[绘图](figures.py)生成七幅单图和一份多页 PDF。总览与论文段落另行整理。每组完整精度的 CSV 按下表查询。
 
 | 研究问题 | 对应文件 | 口径 |
 | --- | --- | --- |
@@ -239,3 +240,32 @@ python -m "$m.figures" --root "$dest"
 | 校验摘要 | verification.json、transfer_verification.json | 运行环境、面板摘要、文件摘要、样本计数与核验记录 |
 
 同一条件在不同表格中名称一致。zero 为旧锚点，raw 为原位移。方向顺序是 own、activation、local、multi-local、diag、tied、joint、prediction。后缀 .r 为四个条件旋转结果的平均，.r1 至 .r4 为各次结果。.c 表示同层 Q/V 共用旋转。scheme 的取值 adjacent、unfolded、coupled、terminal 依次表示相邻、激活端加法、同层共用旋转和累计更新。配对差的负值数按切换统计。lo 和 hi 为抽样区间，min 和 max 在配对表里表示逐切换剔除后的上下界。
+
+
+## 补充诊断 · 匹配新任务的实际生成得分
+
+看到 Ouro 上新题平均 NLL 增益与实际生成分数出现反向变化，另在新增生成前确定以下分析。它只用已有模型和相同的开发题。仍保留原来的固定幅度和 NLL 匹配两种结果。
+
+**生成**　对原更新、8 个方向和每方向 4 个条件旋转的 41 个模型状态，在原来的 25%、50%、75% 三档上补齐新旧两侧的贪心输出。每个切换重做一次旧端点和真实新端点，核查两次执行的差异，分析沿用首轮的 0 与 100% 端点。32 个切换共 4,000 个生成条件，980,500 条输出，含重复。每项逐题重计分并核对对应教师强制条件的因子摘要。[生成](score_grid.py) · [复核](score_packet.py) · [计算](score_match.py)
+
+**匹配**　对每道题用同一提示的旧检查点作参照。设新任务真实更新的平均生成分数变化为 $g$，在 $g>0$ 的切换上分别取 $0.5g$ 和 $0.8g$ 为目标。对每条五点曲线取第一次向上达到目标的相邻两档。设这两档的平均生成增益为 $g_0,g_1$，对目标 $h$ 有 $g_0<h\le g_1$，则取 $w=(h-g_0)/(g_1-g_0)$。以概率 $w$ 选高一档模型，余下概率选低一档。模型选择与题目无关。新题与旧题使用同一混合权重。报告两个已经实测模型的预期旧题分差、预期丢分和预期旧题 KL。旋转对照先逐模型计分，再以均匀权重计算曲线。这里的 KL 是各模型 KL 的期望。表内平均幅度只用于描述所选两档，不能直接解释成某个中间权重单模型的得分。
+
+**覆盖**　分别在两臂都能达到目标、全部 17 条均值曲线都能达到目标、两臂同时能达到生成和 NLL 两种目标的切换上汇总。记录所有未达到的目标、非正的原增益、逆向区间、多个向上交点和单个旋转结果。每次切换等权。固定支持和混合权的配对区间仅描述题目抽样变化。
+
+**四折核查**　全样本拟合的新题平均差按构造等于零。固定同一任务的预选 ID 哈希顺序，以题目从 0 开始的序号模 4 分折。两个底座和新旧角色共用分折。只用其余三折的新题决定原增益是否为正、目标、覆盖与混合权。留出折重新测量新题增益及其相对于留出折原增益相同比例的偏差、两臂新题增益差、旧题得分和 KL。留出折出现负增益也保留。先按题数在每次切换内合并，再对切换等权。偏差绝对值先在各留出折取均值的绝对值。另列四折均有支持的切换。开发题曾参与方案选择，这一步检查匹配的稳定性。
+
+在完成标定后可运行生成。先按上文完成主面板的 audit 和 facts，再按各自环境运行 score_packet。最后用统一环境从数值包计算结果。
+
+~~~bash
+"$d/launch.sh" 0 ouro score_grid
+"$d/launch.sh" 1 inkling score_grid
+for bench in trace crg; do
+    "$py" -m "$m.score_packet" "ouro-$bench"
+    PYTHONPATH="$PWD" "$base/envs/inkling-mini-vllm035/bin/python" -m "$m.score_packet" "inkling-$bench"
+    for model in ouro inkling; do
+        OPENBLAS_NUM_THREADS=1 "$py" -m "$m.score_match" "$model-$bench"
+    done
+done
+~~~
+
+score_points 列出每档的新旧分差及旧 KL。score_hits 在 fold 为 −1 时给出全样本拟合和每次旋转，在 fold 为 0 至 3 时给出各折的拟合和留出结果。score_matched 的 support 列中，pair、common 和 both 分别对应上述三种覆盖方式。same_nll 固定与 both 相同的切换，改用 NLL 达标时的两档混合权计算生成结果，这时两侧新题生成分数允许不同。score_heldout 和 score_crossfit 分别列出逐次切换和汇总的留出折核查。score_verification.json 给出重计分、端点重复与数值包摘要。

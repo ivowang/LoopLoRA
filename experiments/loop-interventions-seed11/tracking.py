@@ -49,6 +49,18 @@ def transfer_values(i, rows):
     return values
 
 
+def grid_values(i, rows):
+    wanted={(d,v) for d in design.HEAD for v in (.25,.5,.75)}
+    selected=[x for x in rows if int(x["i"])==i and (x["label"],float(x["alpha"])) in wanted]
+    if len(selected)!=len(wanted) or {(x["label"],float(x["alpha"])) for x in selected}!=wanted:
+        raise ValueError("Incomplete greedy dose grid.")
+    values = {f'score_{int(100*float(x["alpha"]))}_{field}/{x["label"]}':float(x[field])
+              for x in selected for field in ("old","new")}
+    if not all(math.isfinite(v) for v in values.values()):
+        raise ValueError("Nonfinite greedy scores.")
+    return values
+
+
 def records(name):
     directory = design.HERE / "report" / name
     proof = json.loads((directory / "verification.json").read_bytes())
@@ -63,10 +75,16 @@ def records(name):
         raise ValueError("Mismatched transfer archive.")
     with (directory / "transfer_switches.csv").open() as f:
         extra = list(csv.DictReader(f))
+    score = json.loads((directory / "score_verification.json").read_bytes())
+    if (score["source"] != proof["audit"]["manifest"] or
+            score["packet"] != (design.EXPORT / name / "score_grid.sha256").read_text().strip()):
+        raise ValueError("Mismatched score grid.")
+    with (directory / "score_points.csv").open() as f:
+        grid = list(csv.DictReader(f))
     results = []
     for i in range(1, len(proof["audit"]["order"])):
         base = point(i, rows, calls)
-        results.append(online.Point(base.stream, base.step, base.values | transfer_values(i, extra)))
+        results.append(online.Point(base.stream, base.step, base.values | transfer_values(i, extra) | grid_values(i, grid)))
     return results
 
 

@@ -80,6 +80,7 @@ class Panel:
         self.path = Path(base) / name
         self.proof = json.loads((self.path / "verification.json").read_bytes())
         self.transfer = json.loads((self.path / "transfer_verification.json").read_bytes())
+        self.score = json.loads((self.path / "score_verification.json").read_bytes())
         self.audit = audit = self.proof["audit"]
         self.depth = audit["depth"]
         self.order = audit["order"]
@@ -102,9 +103,25 @@ class Panel:
             or self.transfer["source"] != audit["manifest"]
             or self.transfer["checked"] != k * 19
             or self.transfer["repeated_endpoints"] != k * 2
+            or self.score["source"] != audit["manifest"]
+            or self.score["conditions"] != 125 * k
+            or self.score["completions"] != 125 * completions // 44
+            or len(self.score["repeats"]) != 4 * k
+            or self.score["tables"]
+            != dict(
+                score_points=245 * k,
+                score_hits=234 * k,
+                score_matched=832,
+                score_heldout=52 * k,
+                score_crossfit=52,
+            )
         ):
             raise ValueError(f"Unexpected merged inventory in {self.name}.")
-        tables = self.proof["tables"] | dict(transfer_switches=k * 18, transfer_macro=18, transfer_paired=135)
+        tables = (
+            self.proof["tables"]
+            | self.score["tables"]
+            | dict(transfer_switches=k * 18, transfer_macro=18, transfer_paired=135)
+        )
         self.data = {}
         if {p.stem for p in self.path.glob("*.csv")} != set(tables):
             raise ValueError("Missing or stale table.")
@@ -127,6 +144,41 @@ class Panel:
 
     def comparison(self, left, right, metric, scheme="adjacent"):
         return self.get("contrasts", scheme=scheme, left=left, right=right, metric=metric)
+
+    def check_score_grid(self):
+        curves = {(z["i"], z["label"], z["alpha"]): z for z in self.data["curves"]}
+        effects = {(z["i"], z["label"]): z for z in self.rows("effects", scheme="adjacent")}
+        for row in self.data["score_points"]:
+            i = int(row["i"])
+            if [row["old_task"], row["new_task"]] != self.order[i - 1 : i + 1]:
+                raise ValueError("Mismatched greedy score task names.")
+            require_equal(row["L"], curves[row["i"], row["label"], row["alpha"]]["L"])
+            if float(row["alpha"]) == 1.0:
+                original = effects[row["i"], row["label"]]
+                for k, field in (("old", "old_score_change"), ("new", "new_score_change"), ("loss", "loss")):
+                    require_equal(row[k], original[field])
+        for row in self.data["score_matched"]:
+            if len(row["switches"].split()) != int(row["n"]):
+                raise ValueError("Greedy support mismatch.")
+            if int(row["n"]):
+                require_equal(float(row["left_value"]) - float(row["right_value"]), row["mean"])
+                if (
+                    row["metric"] == "new"
+                    and row["support"] != "same_nll"
+                    and abs(float(row["mean"])) > 3.0e-10
+                ):
+                    raise ValueError("Greedy target mismatch.")
+            if row["support"] == "both":
+                nll = self.get(
+                    "score_matched",
+                    left=row["left"],
+                    right=row["right"],
+                    goal=row["goal"],
+                    metric=row["metric"],
+                    support="same_nll",
+                )
+                if nll["switches"] != row["switches"]:
+                    raise ValueError("Unequal common NLL and greedy support.")
 
     def check(self):
         k = self.n
@@ -161,6 +213,7 @@ class Panel:
                     reference = np.mean([float(self.macro(label + f".r{i}")[metric]) for i in range(1, 5)])
                     require_equal(reference, point[metric])
                     require_equal(float(self.macro(label)[metric]) - reference, contrast["mean"])
+        self.check_score_grid()
         for row in self.data["new_task"]:
             current = self.get("effects", scheme="adjacent", i=row["i"], label=row["label"])
             require_equal(row["delta_pp"], current["new_score_difference"])
