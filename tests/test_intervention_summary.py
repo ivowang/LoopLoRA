@@ -320,3 +320,92 @@ def test_portable_observation_labels_and_lengths_match_full_protocol():
             group["kl"]["zero"]=np.zeros(2)
             with pytest.raises(ValueError):
                 facts.verify(group, plan, depth, 3, 5)
+
+
+def test_exact_multiplicative_drift_decomposition_and_paired_geometric_means():
+    d = import_module(PACKAGE+".decomposition")
+    rows = [d.split(4., 2., 5., 1.), d.split(1., 8., 16., 3.)]
+    assert rows[0] == dict(U=4., per_energy=.5, rho=2.5, residual=.4, L=1.)
+    refs = [d.split(3., 7., 11., 1.2), d.split(2., 4., 13., 2.4)]
+    result = d.paired(rows, refs)
+    assert result["n"] == 2 and result["omitted"] == 0
+    assert result["L"] == pytest.approx(np.sqrt(3/(1.2*2.4)))
+    assert np.prod([result[x] for x in d.FACTORS]) == pytest.approx(result["L"])
+    assert result["U"] == pytest.approx(np.sqrt(4/6))
+    assert d.paired([None,rows[1]],refs)["n"] == 1
+    assert d.split(1., 3., 0., 1.) is None
+    with pytest.raises(ValueError):
+        d.split(-1., 1., 1., 1.)
+
+
+def test_trajectory_test_scores_use_full_task_scoring_and_correct_old_reference():
+    d = import_module(PACKAGE+".decomposition")
+    order = ["old","second","last"]
+    rows = [[.5,.1,.0], [.45,.9,.2], [.27,.63,.79]]
+    mat = {str(i+1):{task:dict(count=17,score=s,ids_sha256=task, panel={"score":.22})
+           for task,s in zip(order,data)} for i,data in enumerate(rows)}
+    result = d.archived(order, mat)
+    assert result[0]["acquisition"] == 50.
+    assert result[0]["old_delta"] == pytest.approx(-5.)
+    assert result[0]["new_delta"] == 80.
+    assert result[1]["old_delta"] == pytest.approx(-27.)
+    assert result[0]["final_delta"] == pytest.approx(-23.)
+    mat["2"]["old"]["ids_sha256"]="changed"
+    with pytest.raises(ValueError):
+        d.archived(order,mat)
+
+
+def test_spearman_ties_and_constant_switches_are_handled():
+    d = import_module(PACKAGE+".decomposition")
+    assert d.rho([8, 8, 3, 9], [2, 2, 3, 1]) == pytest.approx(-1.)
+    assert d.rho([1, 1, 1], [2, 3, 5]) is None
+    assert d.rho([2, 1, 3], [1, 2, 3]) == pytest.approx(.5)
+
+
+@pytest.mark.parametrize("depth,model", [(3, "inkling"), (4, "ouro")])
+def test_full_optional_tables_on_synthetic_nested_cells(depth, model):
+    from types import SimpleNamespace
+    f = import_module(PACKAGE+".facts")
+    tables = import_module(PACKAGE+".tables")
+    a = tables.a
+    order = ["C-STANCE", "FOMC", "Py150"]
+    study = dict(audit=dict(order=order, repeats=[], continuity=[], additivity=[]), archived={},geometry=[])
+    cells = {}
+    for k in a.ARMS:
+        study["archived"][k] = dict(switches=[dict(i=i, old_delta=.1, new_delta=.15, acquisition=1., final_delta=.7)
+                                               for i in (1,2)])
+    for i in (1,2):
+        table = dict(base={"i":i}, angles=[{}], modes=[dict(label=name, trace=1., captured=.3, subset="all")
+                                                       for name in a.DIRECTIONS])
+        table["exposures"] = [dict(i=i,arm=k,label=l,energy=1.,subset="all",fraction=.5,exposure=.3,
+                                    isotropic=.1,enrichment=3.) for k in a.ARMS for l in a.DIRECTIONS]
+        table["updates"] = [dict(i=i, arm=k, energy=1.) for k in a.ARMS]
+        study["geometry"].append(table)
+        for k,arm in [(i+1,k) for k in a.ARMS]+([(3,a.BASE)] if i==1 else []):
+            needed=f.expected(depth,k==i+1,arm)
+            obs={}
+            for family,keys in needed.items():
+                cat={}
+                for label in keys:
+                    step = 0 if label.endswith("zero") else float(label.split("@")[1])/100 if "@" in label else 1.
+                    if family=="K":
+                        cat[label]=np.tile(np.eye(depth),(4,1,1))
+                    elif family in ("before","after"):
+                        cat[label]=np.array([0.,1.,0.,1.])
+                    elif family in ("new","old"):
+                        cat[label]=np.full(4,1.5-step)
+                    else:
+                        cat[label]=np.full(4,.3*step)
+                obs[family]=cat
+            pre={label: dict(removed=.35,change=.5,retained=1.,fp32=0.,energy=1.,gram=1.e-8)
+                 for label in needed["old"]}
+            cells[i,k,arm]=SimpleNamespace(i=i,k=k,tasks=[order[i-1],order[k-1]],arm=arm,depth=depth,bench="trace",
+                                           model=model, precision=pre, **obs)
+    result=tables.collect(study,cells)
+    assert len(result["factors"])==2*14 and len(result["factor_ratios"])==33
+    assert len(result["adjacent_test"])==12
+    assert len(result["matched"])==52
+    assert all(row["n"]==2 for row in result["matched"])
+    assert len(result["generation"])==176
+    assert len(result["rounding"])==2*32*(3 if depth==4 else 2)
+    assert result["cross"][0]["rho"]==pytest.approx(1.)

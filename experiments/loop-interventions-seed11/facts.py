@@ -38,7 +38,7 @@ def precision(rec):
     folded = rec["folded"]
     data = {} if folded is None else {k: float(sum(x)) for k, x in folded.items()}
     if geo is not None:
-        data.update(removed=geo["removed"][label], gram=max(geo["errors"] or [0.]),
+        data.update(removed=geo["removed"][label], energy=geo["fp32"][label], gram=max(geo["errors"] or [0.]),
                     fp32=abs(geo["fp32"][label]/geo["energy"]-1.))
     return data
 
@@ -46,7 +46,7 @@ def precision(rec):
 def export(group):
     from looplora import run
     from . import audit, evaluate as ev, geometry, inputs as inp, updates as op
-    from . import generate as gen, tangent
+    from . import decomposition, generate as gen, tangent
 
     model, bench = group.split("-")
     root = inp.ROOT / "verified" / group
@@ -58,6 +58,7 @@ def export(group):
     folder = EXPORT / group
     folder.mkdir(exist_ok=True, parents=True)
     result = dict(audit=receipt, cells={}, calibration=[], geometry=[])
+    result["archived"] = decomposition.archive_inputs(model, bench)
     order = receipt["order"]
     panel = inp.read(inp.ROOT / f"panel-{bench}.json")["tasks"]
     result["tasks"] = {k: dict(n=len(t["ids"]), digest=inp.ids_hash(t["ids"])) for k, t in panel.items()}

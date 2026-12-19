@@ -9,7 +9,7 @@ from pathlib import Path
 import numpy as np
 
 from . import aggregate as a
-from . import facts
+from . import decomposition, facts
 from . import statistics as s
 
 SCORES = {"MeetingBank": "rouge-l", "Py150": "edit_similarity", "20Minuten": "sari"}
@@ -179,6 +179,7 @@ def collect(study, cells):
     records["matched"], records["hits"], records["curves"] = frontier(adjacent)
     cross(records, cells, stages)
     geometry(records, study)
+    decomposition.collect(records,study,cells)
     for role, key in (("audit_repeats", "repeats"), ("continuity", "continuity"), ("additivity","additivity")):
         records[role].extend(study["audit"][key])
     return records
