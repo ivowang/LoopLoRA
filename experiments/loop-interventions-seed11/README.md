@@ -203,3 +203,38 @@ $$
 $S/U$ 是沿该次更新方向的单位能量逐轮响应，包含锚点、投影间能量分配和投影内部方向等因素。$J/S$ 是跨轮相长或抵消比例。$2L/J$ 表示完整更新与局部二阶预测的差异，可包含非线性、路由切换和精度误差。该[分解](decomposition.py)只是代数恒等式。比较两个条件时逐切换取比值，再在相同支持上取几何平均，使各项乘积仍等于 KL 比值。相关量不超过 $10^{-12}$ 的切换单列为缺失。其他结果表沿用算术均值。
 
 另从旧主实验和消融的全量测试矩阵读取任务 $i$ 学完当时的得分、学完 $i+1$ 后对任务 $i$ 的即时分差、对任务 $i+1$ 的新任务增益以及到末阶段的旧任务分差。在每次切换内对六条原生训练轨迹计算描述性 Spearman 相关，等值使用平均秩，常数列留空。这部分只对原生检查点计算，测试分数与本次开发题前向独立列出。
+
+
+## 离线重建汇总与图
+
+四组逐题数值包各含 study.json、每个检查点对的压缩数组，以及移植实验的 transfer.npz 和摘要。汇总表可以在仅有 NumPy 的机器上离线复算。命令默认使用原始目录，也可传入已解压的数值包根目录。下例把结果写到独立目录，保留已发表文件。绘图另需 Matplotlib。
+
+~~~bash
+m=experiments.loop-interventions-seed11
+packets=/data0/ziyi/looplora/loop-interventions-seed11/exports
+dest=$(mktemp -d)
+export OPENBLAS_NUM_THREADS=1
+python -m "$m.tables" --root "$packets" --out "$dest"
+for group in ouro-trace ouro-crg inkling-trace inkling-crg; do
+    python -m "$m.transfer_report" summary "$group" --root "$packets" --out "$dest"
+done
+python -m "$m.present" --root "$dest"
+python -m "$m.figures" --root "$dest"
+~~~
+
+[读取与交叉校验](reading.py)重新计算预期规模，核对不同表格中的切换、条件均值、四次旋转、移植能量和乘积恒等式。[表格导出](present.py)按同一规则生成六份中文明细。[绘图](figures.py)生成六幅单图和一份多页 PDF。总览与论文段落另行整理。每组完整精度的 CSV 按下表查询。
+
+| 研究问题 | 对应文件 | 口径 |
+| --- | --- | --- |
+| 屏蔽方向的直接结果 | macro、effects、contrasts、rotation | 分别为等权均值、逐切换记录、配对差、四个旋转的离散度 |
+| 达到原有新题增益的一定比例 | curves、hits、matched、matched_common | 五点曲线、目标覆盖和逆向区间、两两共同支持、所有方向共同支持 |
+| 贪心生成 | generation | 旧题参照更新前模型，新题参照真实下一检查点。wrong 为由对转错的数量，right 为由错转对的数量 |
+| 跨轮局部与完整更新 | call_effects、cross、signs、arm_differences | 逐切换的协方差和实测 KL、跨切换汇总、正负号组合、各原生方法之差 |
+| 响应与历史测试分数 | factors、factor_ratios、adjacent_test、ranks | 单项分解、几何平均比、同一方法的开发与测试结果、每个切换内的方法间秩相关 |
+| 输入方向 | angles、modes、calibration | 等维方向重合度、完整迹与前八维比例、标定统计 |
+| 共同方向上的真实位移 | updates、exposures、exposure_summary | 能量、投影到前八维的响应、各切换的统计摘要 |
+| 移植实验 | transfer_switches、transfer_macro、transfer_paired | 逐切换、均值、方法间配对差 |
+| 数值误差与重复检查 | rounding、audit_repeats、generation_continuity、continuity、additivity | 精度、重复端点、跨切换文本和得分、跨切换 NLL、导数加和 |
+| 校验摘要 | verification.json、transfer_verification.json | 运行环境、面板摘要、文件摘要、样本计数与核验记录 |
+
+同一条件在不同表格中名称一致。zero 为旧锚点，raw 为原位移。方向顺序是 own、activation、local、multi-local、diag、tied、joint、prediction。后缀 .r 为四个条件旋转结果的平均，.r1 至 .r4 为各次结果。.c 表示同层 Q/V 共用旋转。scheme 的取值 adjacent、unfolded、coupled、terminal 依次表示相邻、激活端加法、同层共用旋转和累计更新。配对差的负值数按切换统计。lo 和 hi 为抽样区间，min 和 max 在配对表里表示逐切换剔除后的上下界。
