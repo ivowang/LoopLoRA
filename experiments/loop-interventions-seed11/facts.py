@@ -8,9 +8,8 @@ from types import SimpleNamespace
 
 import numpy as np
 
-HERE = Path(__file__).resolve().parent
-EXPORT = Path("/data0/ziyi/looplora") / HERE.name / "exports"
-GROUPS = ["ouro-trace", "ouro-crg", "inkling-trace", "inkling-crg"]
+from . import aggregate as a
+from .schema import HERE, EXPORT, GROUPS
 
 
 def pack(path, data, arrays):
@@ -118,9 +117,53 @@ def export(group):
     run.write_json(folder / "study.json", result)
 
 
+def expected(depth, adjacent, arm):
+    endpoints = {"raw", "zero"}
+    primary = endpoints | set(a.DIRECTIONS) | {x for d in a.DIRECTIONS for x in a.members(d+".r")}
+    first = primary if arm == a.BASE else endpoints
+    full, curves, partial = first.copy(), set(), set()
+    additional = {}
+    if adjacent:
+        partial = set(a.sign_patterns(depth))
+        labels = a.HEAD if arm == a.BASE else ("raw",)
+        partial |= {f"{d}.t{t+1}" for t in range(depth) for d in labels}
+        additional["K"] = set(labels)
+        if arm == a.BASE:
+            full |= {"direct."+x for x in primary}
+            if depth == 4:
+                full |= {x for d in a.DIRECTIONS for x in a.members(d+".c")}
+            curves = {f"{x}@{s}" for x in primary-{"zero"} for s in (25,50,75)}
+            for key in ("before", "after"):
+                additional[key] = primary | {"repeat-zero", "repeat-raw"}
+    return dict(kl=full | curves | partial, old=full, new=full | curves, first=first, **additional)
+
+
+def verify(group, plan, depth, old, new):
+    if group.keys() != plan.keys() or min(old, new) < 1:
+        raise ValueError("Missing or extra measurement family.")
+    for metric, keys in plan.items():
+        if group[metric].keys() != keys:
+            raise ValueError(f"Unexpected labels for {metric}.")
+        shape = ((old,depth,depth) if metric == "K" else (new,) if metric in ("after","new") else (old,))
+        if any(x.shape != shape or not np.isfinite(x).all() for x in group[metric].values()):
+            raise ValueError(f"Incomplete observed panel or invalid entries in {metric}.")
+
+
 def load_group(name, root=EXPORT):
     base = Path(root) / name
     study = json.loads((base / "study.json").read_bytes())
+    audit = study["audit"]
+    depth = audit["depth"]
+    order = audit["order"]
+    n = len(order)
+    if (name != f'{audit["model"]}-{audit["bench"]}' or name not in GROUPS
+            or depth != {"ouro": 4, "inkling": 3}[audit["model"]]
+            or n != {"trace": 8, "crg": 10}[audit["bench"]] or set(order) != set(study["tasks"])
+            or len(order) != len(set(order)) or len(study["geometry"]) != n-1
+            or len(study["calibration"]) != n-1):
+        raise ValueError("Mismatched study metadata.")
+    inventory = {(i,i+1,arm) for i in range(1,n) for arm in a.ARMS} | {
+        (i,n,a.BASE) for i in range(1,n-1)}
     cells = {}
     for label, digest in study["cells"].items():
         data, arrays = unpack(base / label, digest)
@@ -130,9 +173,15 @@ def load_group(name, root=EXPORT):
             field, v = key.split(":")
             items.setdefault(field, {})[v] = x
         key = (pair["i"], pair["k"], pair["arm"])
-        if key in cells or f'{pair["model"]}-{pair["bench"]}' != name:
+        i, k, arm = key
+        if (key not in inventory or key in cells or f'{pair["model"]}-{pair["bench"]}' != name
+                or pair["panel"] != audit["panel"] or pair["depth"] != depth
+                or label != f"{i:02}-{k:02}-{arm}.npz" or pair["tasks"] != [order[i-1], order[k-1]]):
             raise ValueError("Mismatched study.")
+        verify(items, expected(depth, k==i+1, arm), depth, *(study["tasks"][t]["n"] for t in pair["tasks"]))
         cells[key] = SimpleNamespace(**pair, precision=data["precision"], costs=data["costs"], **items)
+    if cells.keys() != inventory:
+        raise ValueError("Missing stage pairs.")
     return study, cells
 
 

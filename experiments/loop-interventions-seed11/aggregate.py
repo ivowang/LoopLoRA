@@ -6,10 +6,8 @@ import numpy as np
 
 from . import statistics as s
 
-BASE = "without-fisher"
-ARMS = (BASE, "lora", "o-lora", "sd-lora", "inflora", "ours-rank8")
-DIRECTIONS = ("own", "activation", "local", "multi-local", "diag", "tied", "joint", "prediction")
-HEAD = ("raw", *DIRECTIONS)
+from .schema import BASE, ARMS, DIRECTIONS, HEAD
+
 CONTRASTS = [(label, label+".r") for label in DIRECTIONS] + [(label, "raw") for label in DIRECTIONS] + [
     ("joint", "activation"), ("joint", "prediction"), ("joint", "tied"), ("joint", "multi-local"),
     ("tied", "diag"), ("tied", "local"), ("diag", "local"), ("tied", "activation"),
@@ -141,22 +139,24 @@ def cross_summary(cells, label):
     rows = [interference(c, label) for c in cells]
     macro = {k: float(np.mean([x[k] for x in rows])) for k in rows[0] if k != "rho"}
     ratios = [x["rho"] for x in rows if x["rho"] is not None]
-    x, noise = [], []
+    x, noise, separate = [], [], []
     for c in cells:
         k = c.K[label]
         diag = np.trace(k, axis1=1, axis2=2)
         x.append(k.sum((1,2))-diag)
+        separate.append(c.kl[label]-sum(c.kl[f"{label}.t{t+1}"] for t in range(c.depth)))
         if label == "raw":
             average = np.mean([c.kl[t] for t in sign_patterns(c.depth)], axis=0)
             noise.append(c.kl[label]-average)
     pooled = paired(cells, x, 0)
+    raw = paired(cells, separate, 0)
     macro.update(n=len(rows), amplifying=sum(r["X"] > 0 for r in rows),
-                 finite_positive=sum(r["excess"] > 0 for r in rows),
+                 excess_positive=sum(r["excess"] > 0 for r in rows), excess_lo=raw["lo"], excess_hi=raw["hi"],
                  median_rho=float(np.median(ratios)) if ratios else None,
                  rho=macro["J"]/macro["S"] if macro["S"] > 1.e-12 else None,
                  X_lo=pooled["lo"], X_hi=pooled["hi"], X_delete_min=pooled["min"], X_delete_max=pooled["max"])
     if noise:
         delta = paired(cells, noise, 0)
-        macro.update(sign_positive=sum(r["excess_signs"] > 0 for r in rows),
-                     finite_lo=delta["lo"], finite_hi=delta["hi"])
+        macro.update(excess_signs_positive=sum(r["excess_signs"] > 0 for r in rows),
+                     excess_signs_lo=delta["lo"], excess_signs_hi=delta["hi"])
     return macro

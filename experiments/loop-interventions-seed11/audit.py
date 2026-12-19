@@ -77,14 +77,19 @@ def read_cell(pair, study, name, meta, table):
         return rec, dict(raw)
 
 
+def require_inventory(path, names, suffixes=(".json", ".npz")):
+    for suffix in suffixes:
+        present = {x.stem for x in path.glob("*"+suffix)}
+        diff = sorted(present ^ set(names))
+        if diff:
+            raise ValueError(f"Incorrect {suffix} inventory in {path}, {len(diff)} different e.g. {diff[:4]}.")
+
+
 def check_forced(pair, panel, refs, table):
     old, new = [len(panel[x]["ids"]) for x in pair.tasks]
     meta = ev.identity(pair, ev.__file__)
     all_specs = inventory(pair.model, pair.i, pair.k, pair.arm)
-    keys = [x.stem for x in ev.directory(pair).glob("*.json")]
-    if set(keys) != set(all_specs):
-        diff = sorted(set(keys) ^ set(all_specs))
-        raise ValueError(f"Incorrect job inventory in {ev.directory(pair)}, {len(diff)} different e.g. {diff[:4]}.")
+    require_inventory(ev.directory(pair), all_specs)
     editor = ev.Editor(pair)
     hashes = {}
     endpoints = {}
@@ -132,6 +137,7 @@ def check_tangents(pair, panel, hashes, refs, table):
     meta = tangent.identity(pair)
     old = panel[pair.tasks[0]]
     errors = {}
+    require_inventory(ev.directory(pair, "tangent"), tangent.variants(pair.arm))
     for name in tangent.variants(pair.arm):
         rec, data = read_cell(pair, "tangent", name, meta, table)
         d = pair.depth
@@ -158,6 +164,8 @@ def check_generation(pair, panel, hashes, rows, table):
     values, records = {}, {}
     count = 0
     directory = ev.directory(pair, "generation")
+    require_inventory(directory, gen.inventory(pair.model))
+    require_inventory(directory / "predictions", gen.inventory(pair.model), (".json",))
     for name, spec in gen.inventory(pair.model).items():
         rec, values[name] = read_cell(pair, "generation", name, meta, table)
         output = records[name] = inp.read(directory / "predictions" / f"{name}.json")
@@ -209,6 +217,13 @@ def check_group(model, bench):
     table, refs, rows = {}, {}, {}
     endpoints, continuity, run_errors, noise = {}, [], [], []
     completions = 0
+    for study in ("forced", "tangent", "generation"):
+        expected = {f"{arm}/{i:02}-{k:02}" for i in range(1, n) for k, arm in cells(i, n)
+                    if (study == "forced" or (k == i+1 and (study == "tangent" or arm == inp.BASE)))}
+        root = inp.ROOT / study / f"{model}-{bench}"
+        observed = {str(path.parent.relative_to(root)) for path in root.glob("*/*/*.json")}
+        if expected != observed:
+            raise ValueError(f"Wrong set of stage pairs under {root}.")
     for i in range(1, n):
         direction = cal.destination(model, bench, i).with_suffix(".json")
         table[str(direction.relative_to(inp.ROOT))] = inp.sha(direction)

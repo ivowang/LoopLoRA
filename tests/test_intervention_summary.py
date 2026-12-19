@@ -207,3 +207,116 @@ def test_matching_uses_pooled_rotation_curve_and_unobserved_pairs_stay_missing()
     assert observed["L"].mean() == pytest.approx(.3*((2/3)*(.75**2)+1/3))
     assert a.match(cell, "joint", .8)["L"] is None
     assert a.match(cell, "joint.r", .5)["alpha"] == pytest.approx(.8)
+
+
+def test_report_treats_endpoint_and_control_questions_as_paired_units():
+    report = import_module(PACKAGE+".tables")
+    cell = fake_transition()
+    rows = list(report.changes(cell, "joint"))
+    assert len(rows) == 2
+    assert rows[0]["role"] == "old" and rows[0]["reference"] == "zero"
+    assert rows[0]["wrong"] == 0 and rows[0]["delta_pp"] == 0.
+    assert rows[1]["role"] == "new" and rows[1]["reference"] == "raw"
+    assert rows[1]["wrong"] == 1
+    assert rows[1]["delta_pp"] == pytest.approx(-100/3)
+    assert rows[1]["metric"] == "accuracy"
+    cell.tasks[1] = "20Minuten"
+    assert list(report.changes(cell, "joint"))[1]["metric"] == "sari"
+    assert list(report.changes(cell, "joint"))[1]["wrong"] is None
+
+
+def test_matched_crossings_identify_partial_overlap_and_zero_support():
+    report = import_module(PACKAGE+".tables")
+    from copy import deepcopy
+    x = fake_transition()
+    y = deepcopy(x)
+    y.i = 2
+    y.new["joint"] = np.ones(3)*1.8
+    y.new["joint@75"] = np.full(3, 1.7)
+    m, h, v = report.frontier([x, y], labels=("raw", "joint", "joint.r"),
+                              comparisons=[("joint", "joint.r")])
+    assert len(m) == 2 and len(h) == 12 and len(v) == 30
+    assert m[0]["switches"] == "1" and m[0]["n"] == 1
+    assert m[0]["mean"] < 0 and m[1]["n"] == 0
+
+
+def test_postfold_distance_is_measured_relative_to_each_proposal():
+    report = import_module(PACKAGE+".tables")
+    cell = fake_transition()
+    cell.precision = {n:dict(retained=2., change=1.1, fp32=1.e-8, gram=1.e-7,
+                              removed=.1) for n in ["joint", *(f"joint.r{r}" for r in range(1,5))]}
+    cell.precision["joint.r1"].update(change=1.12, retained=1.8)
+    values = list(report.rounding(cell, "joint"))
+    assert len(values) == 4
+    assert values[0]["retained_error"] == pytest.approx(-.1)
+    assert values[0]["change_error"] == pytest.approx(.02/1.1)
+
+
+def test_stage_logging_uses_whitelisted_scalars_and_no_questions():
+    tracker = import_module(PACKAGE+".tracking")
+    m = import_module(PACKAGE+".aggregate")
+    rows = []
+    for label in ["raw", *(f"{s}{r}" for s in m.DIRECTIONS for r in ("", ".r"))]:
+        rows.append(dict(i=2, label=label, scheme="adjacent", L=.02, G=.33, old_score_change=-1.1,
+                         new_score_difference=2., secret="sample"))
+    calls = [dict(i=2, arm=a, label="raw", S=.1, X=-.01, rho=.90, J=.09, together=.04, signed=.05)
+             for a in m.ARMS]
+    metrics = tracker.point(2, rows, calls)
+    assert metrics.step == 3
+    assert metrics.values["drift/joint"] == .02
+    assert metrics.values["drift/joint.r"] == .02
+    assert metrics.values["cross/inflora"] == -.01
+    assert all(type(v) in (int, float) for v in metrics.values.values())
+    assert "secret" not in str(metrics.values)
+    with pytest.raises(ValueError):
+        tracker.point(2, rows[:-1], calls)
+    with pytest.raises(ValueError):
+        tracker.point(2, rows, calls[:-1])
+
+
+def test_direct_and_signed_finite_interactions_get_distinct_intervals():
+    a = import_module(PACKAGE+".aggregate")
+    x = fake_transition()
+    x.depth = 3
+    x.K=dict(raw=np.tile(np.eye(3),(2,1,1)))
+    for i in range(1,4):
+        x.kl[f"raw.t{i}"] = np.full(2, .5)
+    for code in a.sign_patterns(3):
+        if code != "raw":
+            x.kl[code] = np.zeros(2)
+    out = a.cross_summary([x],"raw")
+    assert out["excess_positive"] == 0
+    assert out["excess_lo"] == -1.
+    assert out["excess_hi"] == 0.
+    assert out["excess_signs_positive"] == 1
+    assert out["excess_signs_lo"] == .4375
+    assert out["excess_signs_hi"] == 1.3125
+
+
+def test_verified_names_reject_additional_pairs_and_truncated_observations(tmp_path):
+    audit = import_module(PACKAGE+".audit")
+    for suf in (".json", ".npz"):
+        (tmp_path / ("raw"+suf)).touch()
+    audit.require_inventory(tmp_path, ["raw"])
+    (tmp_path / "bad.npz").touch()
+    with pytest.raises(ValueError):
+        audit.require_inventory(tmp_path, ["raw"])
+    with pytest.raises(ValueError):
+        audit.require_inventory(tmp_path, ["raw","bad"])
+
+
+def test_portable_observation_labels_and_lengths_match_full_protocol():
+    facts = import_module(PACKAGE+".facts")
+    audit = import_module(PACKAGE+".audit")
+    for m,depth in [("ouro",4),("inkling",3)]:
+        for k,arm in [(2,"without-fisher"),(8,"without-fisher"),(2,"sd-lora")]:
+            names = audit.inventory(m,1,k,arm)
+            plan = facts.expected(depth,k==2,arm)
+            assert set(names) == set(plan["kl"])
+            assert {n for n,spec in names.items() if spec[-1] is None} == set(plan["new"])
+            group = {metric: {k: np.zeros((3,depth,depth) if metric=="K" else
+                    (5 if metric in ("after", "new") else 3,)) for k in keys} for metric,keys in plan.items()}
+            facts.verify(group, plan, depth, 3, 5)
+            group["kl"]["zero"]=np.zeros(2)
+            with pytest.raises(ValueError):
+                facts.verify(group, plan, depth, 3, 5)

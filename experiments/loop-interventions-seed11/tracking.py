@@ -1,0 +1,116 @@
+"""Upload only verified numerical summaries and check every value by remote readback."""
+
+from argparse import ArgumentParser
+import csv
+import fcntl
+from hashlib import sha256
+from importlib import import_module
+import json
+import math
+from urllib.parse import urlparse
+
+from experiments import swanlab_tracking as online
+from . import schema as design
+
+ROOT = design.EXPORT.parent
+EFFECTS = dict(L="drift", G="gain", old_score_change="old_change_pp", new_score_difference="new_vs_raw_pp")
+CROSS = dict(S="diagonal", X="cross", J="tied", rho="ratio", together="terminal", signed="sign_average")
+
+
+def point(i, rows, calls):
+    expected = {*design.HEAD, *(label+".r" for label in design.DIRECTIONS)}
+    selected = [x for x in rows if int(x["i"]) == i and x["scheme"] == "adjacent" and x["label"] in expected]
+    raw = [x for x in calls if int(x["i"]) == i and x["label"] == "raw"]
+    if (len(selected) != len(expected) or {x["label"] for x in selected} != expected
+            or len(raw) != len(design.ARMS) or {x["arm"] for x in raw} != set(design.ARMS)):
+        raise ValueError("Incomplete stage table.")
+    values = {}
+    for source, fields, label in [(selected, EFFECTS, "label"), (raw, CROSS, "arm")]:
+        for row in source:
+            for key, prefix in fields.items():
+                if key == "rho" and row[key] in ("", None):
+                    continue
+                value = float(row[key])
+                if not math.isfinite(value):
+                    raise ValueError("Invalid online value.")
+                values[f"{prefix}/{row[label]}"] = value
+    return online.Point("frozen", i+1, values)
+
+
+def records(name):
+    directory = design.HERE / "report" / name
+    proof = json.loads((directory / "verification.json").read_bytes())
+    if (proof["audit"] != json.loads((ROOT / "verified" / name / "receipt.json").read_bytes())
+            or proof["packet"] != json.loads((design.EXPORT / name / "study.json").read_bytes())["cells"]):
+        raise ValueError("Different production archive.")
+    with (directory / "effects.csv").open() as f, (directory / "call_effects.csv").open() as g:
+        rows, calls = list(csv.DictReader(f)), list(csv.DictReader(g))
+    return [point(i, rows, calls) for i in range(1, len(proof["audit"]["order"]))]
+
+
+def digest(data):
+    return sha256(json.dumps([vars(x) for x in data], sort_keys=True, allow_nan=False).encode()).hexdigest()
+
+
+def send(name, folder, data):
+    import swanlab
+
+    path = folder / "swanlab.json"
+    if path.is_file():
+        rec = json.loads(path.read_bytes())
+        if rec["digest"] != digest(data):
+            raise ValueError("Results changed after upload.")
+        return rec
+    model, bench = name.split("-")
+    depth = {"ouro": 4, "inkling": 3}[model]
+    cfg = dict(model=model, order="order1" if bench == "trace" else "algorithmic",
+               train_depth=depth, depths=list(range(2, depth+1)), calibration_cap=128,
+               method="frozen-loop-interventions", seed=11, rank=8, eval_split="dev", panel_cap=128,
+               eval_backend="vllm", auxiliary_depth_weight=0., probe_width=8)
+    sdk = folder / "swanlab"
+    sdk.mkdir(exist_ok=True)
+    run = online.open_run(swanlab, ROOT, folder, cfg, sdk, "online")
+    try:
+        rec = dict(project=online.PROJECT, id=run.id, url=run.url, mode=run.mode, digest=digest(data))
+        for value in data:
+            run.log(value.values, step=value.step)
+    except Exception as exc:
+        run.finish(state="crashed", error=type(exc).__name__)
+        raise
+    else:
+        run.finish(state="success")
+        path.write_text(json.dumps(rec, sort_keys=True)+"\n")
+        return rec
+
+
+def check(folder, data):
+    import swanlab
+
+    rec = json.loads((folder / "swanlab.json").read_bytes())
+    owner, project, kind, identifier = urlparse(rec["url"]).path.strip("/").split("/")
+    if (rec["digest"] != digest(data) or (project, kind, identifier) != (online.PROJECT, "runs", rec["id"])):
+        raise ValueError("Different experiment or local points.")
+    run = swanlab.Api().run(f"{owner.lstrip('@')}/{project}/{identifier}")
+    series = import_module("experiments.mixed-lora-seed11.tracking").check_series
+    metrics, count = series(run, data)
+    return rec | dict(state=run.state, metrics=metrics, points=count)
+
+
+if __name__ == "__main__":
+    parser = ArgumentParser(description=__doc__)
+    parser.add_argument("action", choices=("send", "verify"))
+    parser.add_argument("--group", choices=design.GROUPS)
+    args = parser.parse_args()
+    output = {}
+    for name in [args.group] if args.group else design.GROUPS:
+        m, b = name.split("-")
+        directory = ROOT / m / f"{b}-interventions"
+        directory.mkdir(exist_ok=True, parents=True)
+        with (directory / "tracker.lock").open("a") as lock:
+            fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            logs = records(name)
+            record = send(name, directory, logs) if args.action == "send" else check(directory, logs)
+            output[name] = record
+            print(name, record["id"], len(logs), flush=True)
+    if args.action == "verify" and not args.group:
+        (design.HERE / "swanlab-runs.json").write_text(json.dumps(output, sort_keys=True, indent=2)+"\n")
