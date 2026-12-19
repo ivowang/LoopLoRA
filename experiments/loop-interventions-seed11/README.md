@@ -122,3 +122,25 @@ done
 ~~~
 
 可用 --gain-levels 25 50 75 选择增益曲线分片。教师强制、导数和生成分别以 forced、tangent 和 generation 为目录，同一权重对同一条件写入一个摘要及一个逐题文件。生成文本单独存放在数据盘。重新启动时读取已完成条目的输入摘要及逐题校验码。
+
+## 共同参考坐标与结果核验
+
+[几何统计](geometry.py)使用无 Fisher 分支的 $W_i$ 重新标定的方向作为所有方法的共同参考。设 $Q$ 为前 8 个方向，$\Lambda$ 为其特征值。对每条轨迹自己的原始位移记录 $\|E\|_F^2$、$\|EQ\|_F^2$ 与 $\|EQ\Lambda^{1/2}\|_F^2$。先对投影求和再取比例，另列 Q 投影和 V 投影。若固定每个投影的位移范数，均匀随机化其输入朝向，则最后一项对应的期望是 $\|E\|_F^2\operatorname{tr}(\Lambda)/n$，$n$ 为输入维度。该参考标定点与其他方法各自的旧检查点不同。各自检查点上的实际响应另由前向和导数测量。
+
+同维子空间相似度为 $\|Q_1^\top Q_2\|_F^2/8$，对投影等权平均。另列末轮完整和逐次平方和的输入二阶矩迹之比，使用完整谱。该比值针对标定集的随机输出探针，包含 EOS 并按目标位置平均。开发题上测得的 $\rho$ 使用特定的训练位移，按题等权。
+
+[审核程序](audit.py)逐项重建条件、核对指纹、复算整个生成面板的文本得分和逐题加权。还要比较前一阶段新侧与下一阶段旧侧同一检查点的 NLL。数值包由 [facts.py](facts.py) 从核验过的原始记录提取，不含提示、答案、生成文本或模型权重。[统计函数](statistics.py)和[配对计算](aggregate.py)只依赖 NumPy。增益匹配区间固定原面板上选定的比例和支持集合，旧题重抽样的区间只刻画固定插值点的波动。另列新题重抽样后两者的增益差区间。
+
+~~~bash
+for model in ouro inkling; do (
+    exe="$py"
+    if [[ "$model" == inkling ]]; then
+        export PYTHONPATH="$PWD"
+        exe="$base/envs/inkling-mini-vllm035/bin/python"
+    fi
+    "$exe" -m "$m.geometry" "$model"
+    "$exe" -m "$m.audit" "$model"
+    "$exe" -m "$m.facts" "$model-trace"
+    "$exe" -m "$m.facts" "$model-crg"
+) done
+~~~
