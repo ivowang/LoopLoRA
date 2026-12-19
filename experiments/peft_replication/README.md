@@ -335,6 +335,14 @@ CUDA_VISIBLE_DEVICES=1 python -m experiments.peft_replication.inkling_calibratio
 CUDA_VISIBLE_DEVICES=5 python -m experiments.peft_replication.inkling_calibration inkling-crg cl128 6
 ```
 
+### Inkling × CRG 串行 256k 的 Rotate Matrix 标定
+
+第 12,800 步完成第八个任务。Fisher 标定中，批内索引 22 的 72 × 2,304 矩阵触发一次 SVD 回退。保存该步的完整恢复件后，在 GPU 3 从第 15,232 步的冻结前八项分支重算第八项标定。128 条输入、4,450 个监督 token 和种子 101924 均与 GPU 6 原训练相同。第 36/129 次求解在同一索引复现回退。24 份历史矩阵与第 12,800 步保存值逐位一致。1、2、3 个 CPU 线程对重放捕获矩阵的独立 SVD 复算均通过。[复算摘要](diagnostics/inkling-crg/cl256-08-replay.json)
+
+```bash
+CUDA_VISIBLE_DEVICES=3 python -m experiments.peft_replication.inkling_calibration inkling-crg cl256 8
+```
+
 ### Inkling × CRG 串行 512k 的 Isomorphic Strings 标定
 
 第 19,200 步完成第六个任务。Fisher 标定中，批内索引 17 的 72 × 2,304 矩阵触发一次 SVD 回退。保存该步的完整恢复件后，在 GPU 5 从第 19,328 步的冻结前六项分支重算第六项标定。128 条输入、256 个监督 token 和种子 101922 均与 GPU 4 原训练相同。第 86/129 次求解在同一索引复现回退。所得 24 份历史矩阵与第 19,200 步保存值逐位一致。用 1、2、3 个 CPU 线程分别对重放捕获的中间矩阵做 SVD，三次保留的秩 24 矩阵逐位一致。[复算摘要](diagnostics/inkling-crg/cl512-06-replay.json)
