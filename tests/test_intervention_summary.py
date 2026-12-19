@@ -369,7 +369,7 @@ def test_full_optional_tables_on_synthetic_nested_cells(depth, model):
     tables = import_module(PACKAGE+".tables")
     a = tables.a
     order = ["C-STANCE", "FOMC", "Py150"]
-    study = dict(audit=dict(order=order, repeats=[], continuity=[], additivity=[]), archived={},geometry=[])
+    study = dict(audit=dict(order=order, repeats=[], continuity=[], generation_continuity=[], additivity=[]), archived={},geometry=[])
     cells = {}
     for k in a.ARMS:
         study["archived"][k] = dict(switches=[dict(i=i, old_delta=.1, new_delta=.15, acquisition=1., final_delta=.7)
@@ -409,3 +409,37 @@ def test_full_optional_tables_on_synthetic_nested_cells(depth, model):
     assert len(result["generation"])==176
     assert len(result["rounding"])==2*32*(3 if depth==4 else 2)
     assert result["cross"][0]["rho"]==pytest.approx(1.)
+
+
+def test_shared_task_generation_check_distinguishes_text_finish_and_score_changes():
+    audit = import_module(PACKAGE+".audit")
+    records = [dict(id=i, prediction="same", finish_reason="stop") for i in range(4)]
+    left = ("FOMC", records, np.array([0.,1.,0.,1.]))
+    second = [r.copy() for r in records]
+    second[0]["prediction"] = "changed"
+    second[2]["finish_reason"] = "length"
+    right = ("FOMC", second, np.array([1.,1.,0.,1.]))
+    result = audit.generation_delta(left, right)
+    assert result == dict(task="FOMC", count=4, text=1, finish=1, changed=1, max=1., avg=.25)
+    for wrong in [("other", *right[1:]), ("FOMC", second[::-1], right[-1]),
+                  ("FOMC", second, right[-1][:-1])]:
+        with pytest.raises(ValueError):
+            audit.generation_delta(left, wrong)
+
+
+def test_robust_gain_comparison_retains_only_the_all_direction_intersection():
+    t = import_module(PACKAGE+".tables")
+    from copy import deepcopy
+    x = fake_transition()
+    y = deepcopy(x)
+    y.i = 2
+    y.new["joint"][:] = 1.75
+    y.new["joint@75"][:] = 1.70
+    common = []
+    pairs, _, _ = t.frontier([x,y], labels=("raw","joint","joint.r","joint.r1"),
+                             comparisons=[("joint.r", "raw"), ("joint","raw")], common=common)
+    assert pairs[0]["switches"] == "1 2" and pairs[1]["switches"] == "1"
+    assert len(common) == len(pairs)
+    assert common[0]["switches"] == "1" and common[1]["switches"] == "1"
+    assert common[1]["L_left"] == pytest.approx(pairs[1]["L_left"])
+    assert common[2]["switches"] == "" and common[2]["n"] == 0

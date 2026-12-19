@@ -160,7 +160,20 @@ def check_tangents(pair, panel, hashes, refs, table):
     return errors
 
 
-def check_generation(pair, panel, hashes, rows, table):
+def generation_delta(previous, current):
+    """Check the exact same ordered IDs at repeated or adjacent checkpoint endpoints."""
+    task, left, before = previous
+    other, right, after = current
+    if (task != other or before.shape != after.shape or before.shape != (len(left),)
+            or not left or [x["id"] for x in left] != [x["id"] for x in right]):
+        raise ValueError("Different task or panel at a common checkpoint.")
+    return dict(task=task, count=len(left),
+                text=sum(x["prediction"] != y["prediction"] for x, y in zip(left, right, strict=True)),
+                finish=sum(x["finish_reason"] != y["finish_reason"] for x, y in zip(left, right, strict=True)),
+                **difference(before, after))
+
+
+def check_generation(pair, panel, hashes, rows, table, endpoints=None):
     meta = gen.identity(pair)
     values, records = {}, {}
     count = 0
@@ -182,16 +195,17 @@ def check_generation(pair, panel, hashes, rows, table):
             if point != rec["tasks"][task] or not np.array_equal(scores, values[name][task]):
                 raise ValueError("Generated texts differ from saved scores.")
             count += len(scores)
+    def result(name, task):
+        return task, records[name][task], values[name][task]
+
+    if endpoints is not None:
+        endpoints["start"] = result("zero", pair.tasks[0])
+        endpoints["end"] = result("raw", pair.tasks[1])
     noises = []
     for name in ("zero", "raw"):
-        repeated = f"repeat-{name}"
         for task in pair.tasks:
-            left, right = records[name][task], records[repeated][task]
-            d = difference(values[name][task], values[repeated][task])
-            noises.append(dict(i=pair.i, name=name, task=task, count=len(left),
-                               text=sum(x["prediction"] != y["prediction"] for x, y in zip(left, right, strict=True)),
-                               finish=sum(x["finish_reason"] != y["finish_reason"] for x, y in zip(left, right, strict=True)),
-                               **d))
+            delta = generation_delta(result(name, task), result(f"repeat-{name}", task))
+            noises.append(dict(i=pair.i, name=name, **delta))
     return noises, count
 
 
@@ -217,6 +231,8 @@ def check_group(model, bench):
     n = len(order)
     table, refs, rows = {}, {}, {}
     endpoints, continuity, run_errors, noise = {}, [], [], []
+    generated_continuity = []
+    previous = None
     completions = 0
     for study in ("forced", "tangent", "generation"):
         expected = {f"{arm}/{i:02}-{k:02}" for i in range(1, n) for k, arm in cells(i, n)
@@ -241,7 +257,12 @@ def check_group(model, bench):
                     continuity.append(dict(i=i, arm=arm, **difference(prev_nll, scores["zero"][0])))
                 endpoints[arm] = hashes.get("raw"), scores["raw"][1]
                 if arm == inp.BASE:
-                    checks, count = check_generation(pair, panel, hashes, rows, table)
+                    generated = {}
+                    checks, count = check_generation(pair, panel, hashes, rows, table, generated)
+                    if i > 1:
+                        result = generation_delta(previous, generated["start"])
+                        generated_continuity.append(dict(i=i, **result))
+                    previous = generated["end"]
                     noise.extend(checks)
                     completions += count
             print(model, bench, i, k, arm, len(table), round(monotonic()-start, 2), flush=True)
@@ -251,6 +272,7 @@ def check_group(model, bench):
     counters = Counter(key.split("/")[0] for key in table)
     receipt = dict(model=model, bench=bench, depth=inp.depth[model], order=order, counts=dict(counters),
                    completions=completions, continuity=continuity, additivity=run_errors, repeats=noise,
+                   generation_continuity=generated_continuity,
                    fp32=fp32(model), vllm=version("vllm"), torch=str(torch.__version__),
                    manifest=inp.digest(table), refs=inp.digest(sorted(refs.items())),
                    panel=inp.sha(inp.ROOT / f"panel-{bench}.json"))

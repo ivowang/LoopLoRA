@@ -60,7 +60,7 @@ def rounding(cell, label, control="r"):
                                change_error=other["change"]/actual["change"]-1.)
 
 
-def frontier(cells, labels=None, comparisons=a.CONTRASTS):
+def frontier(cells, labels=None, comparisons=a.CONTRASTS, *, common=None):
     if labels is None:
         labels = list(a.HEAD)
         for label in a.DIRECTIONS:
@@ -81,9 +81,18 @@ def frontier(cells, labels=None, comparisons=a.CONTRASTS):
                 hits.append(ref(cell) | dict(label=label, goal=goal, target=x["target"], maximum=x["maximum"],
                                              reversals=x["reversals"], alpha=x["alpha"],
                                              L=None if l is None else float(l.mean())))
+        if common is not None:
+            # Use the intersection of every proposed direction, its mean rotation and the raw curve.
+            required = {label for pair in comparisons for label in pair}
+            keep = [i for i in range(len(cells)) if all(matched[name][i]["L"] is not None for name in required)]
+            subset = [cells[i] for i in keep]
+            shared = {name: [matched[name][i] for i in keep] for name in required}
         for x, y in comparisons:
             result = a.matched_pair(cells, matched[x], matched[y])
-            matches.append(dict(goal=goal, left=x, right=y) | result)
+            row = dict(goal=goal, left=x, right=y)
+            matches.append(row | result)
+            if common is not None:
+                common.append(row | a.matched_pair(subset, shared[x], shared[y]))
     return matches, hits, values
 
 
@@ -176,11 +185,12 @@ def collect(study, cells):
     for c in adjacent:
         for name in c.before:
             records["generation"].extend(changes(c, name))
-    records["matched"], records["hits"], records["curves"] = frontier(adjacent)
+    records["matched"], records["hits"], records["curves"] = frontier(adjacent, common=records['matched_common'])
     cross(records, cells, stages)
     geometry(records, study)
     decomposition.collect(records,study,cells)
-    for role, key in (("audit_repeats", "repeats"), ("continuity", "continuity"), ("additivity","additivity")):
+    for role, key in (("audit_repeats", "repeats"), ("continuity", "continuity"),
+                      ("generation_continuity", "generation_continuity"), ("additivity","additivity")):
         records[role].extend(study["audit"][key])
     return records
 
