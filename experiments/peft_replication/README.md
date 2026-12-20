@@ -77,6 +77,19 @@ cmp "$REP_ROOT/diagnostics/$tag/cost.csv" "$base/$variant/cost.csv"
 
 如原生某一阶段记录了 Fisher 特征分解回退，使用 `python -m experiments.peft_replication.native_calibration <运行编号> <阶段号>` 在空闲卡上只读复算。该入口调用与正式训练相同的原生模型和适配器，按原标定索引核对全部 48 份历史矩阵。原生与去补齐复算分别绑定自己的入口及训练记录。
 
+### 原生 Ouro 串行 256k 的 NumGLUE-ds 标定
+
+第 13,870 步完成第七个任务。在 GPU 7 压缩 Fisher 摘要时，批内索引 42 的 72 × 2,048 矩阵特征分解未收敛。固定的[异常处理](../ouro_peft_scaling/stable.py)对这一项使用 CPU FP64 SVD，保留秩 24，其余项按原批大小在 GPU 求解。保存该步的完整恢复件，GPU 6 从这个状态按原种子 101923、128 条输入、432 个监督 token 和 32 个微批重做标定。33 次求解中的第 15 次复现了同一异常。两张卡得到的 48 份 2,048 × 24 历史矩阵逐位一致，七个分支的权重摘要未变。[跨卡重算记录](diagnostics/ouro-trace-native/cl256-07-replay.json)
+
+**CPU 线程数影响中间结果的逐位复现。** 对重放时捕获的输入矩阵，在独立进程中复算 SVD。正式配置固定 3 个 CPU 线程，输出与捕获的 FP32 矩阵逐位相同。改用 1 或 2 线程时，49,152 个元素中仅零起始位置 `[8, 2018]` 变为相邻 FP32 值，绝对差约 1.86 × 10⁻⁹，矩阵相对 Frobenius 误差约 3.39 × 10⁻¹²。这两个线程配置均未通过逐位相等检查。正式训练、跨卡重放和核算始终使用 3 线程，未放宽检查。原训练只保存异常摘要和最终历史，无法逐位核对当时的中间输入。[线程诊断](diagnostics/ouro-trace-native/cl256-07-threads.json)
+
+在原生的 `REP_ROOT` 中先做跨卡重放。下列第二条命令需要本机的恢复件和已归档重放对应的中间矩阵。[诊断程序](fallback_threads.py)先执行正式核验，再用独立进程比较三个线程配置，仅读取文件。
+
+```bash
+CUDA_VISIBLE_DEVICES=6 python -m experiments.peft_replication.native_calibration cl256 7 --archived
+CUDA_VISIBLE_DEVICES="" OMP_NUM_THREADS=3 MKL_NUM_THREADS=3 python -m experiments.peft_replication.fallback_threads ouro-trace cl256 7
+```
+
 ## PackedOuro 实现对照
 
 下列路径与数值诊断仅适用于已归档的去补齐版本。复核旧记录时使用相应的独立目录。其训练入口是 `train`，预检入口是 `preflight` 和 `precision`。
@@ -358,6 +371,10 @@ CUDA_VISIBLE_DEVICES=5 python -m experiments.peft_replication.inkling_calibratio
 ```bash
 CUDA_VISIBLE_DEVICES=6 python -m experiments.peft_replication.inkling_calibration inkling-trace cl032 7
 ```
+
+### Inkling 的 CPU 复算
+
+用[同一程序](fallback_threads.py)在 1、2、3 个 CPU 线程的独立进程中复算以上五次回退。五次捕获的秩 24 矩阵均在三个配置下逐位一致。记录列出输出摘要和逐元素检查结果，覆盖 CRG 的 [128k](diagnostics/inkling-crg/cl128-06-threads.json)、[256k](diagnostics/inkling-crg/cl256-08-threads.json)、[512k](diagnostics/inkling-crg/cl512-06-threads.json) 及 TRACE 的 [32k](diagnostics/inkling-trace/cl032-07-threads.json)、[512k 首项](diagnostics/inkling-trace/cl512-01-threads.json)。
 
 ### 成绩和证据
 
