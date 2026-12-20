@@ -9,7 +9,7 @@ from experiments import swanlab_tracking as tracker
 TASKS = ("C-STANCE", "FOMC", "MeetingBank", "Py150", "ScienceQA", "NumGLUE-cm", "NumGLUE-ds", "20Minuten")
 
 
-def test_swanlab_guide_links_original_table_then_all_fisher_path_runs_in_order():
+def test_swanlab_guide_links_original_table_then_fisher_paths_then_frozen_interventions():
     from hashlib import sha256
     from pathlib import Path
     import re
@@ -48,6 +48,20 @@ def test_swanlab_guide_links_original_table_then_all_fisher_path_runs_in_order()
         assert f"](../../{log.relative_to(root).as_posix()})" in guide
         ids.append(record["id"])
     assert len(set(ids)) == 54
+    frozen = tracker.read_json(root / "experiments/loop-interventions-seed11/swanlab-runs.json")
+    assert set(frozen) == {name.replace("/", "-") for name in panels}
+    for panel in panels:
+        model, bench = panel.split("/")
+        run = frozen[f"{model}-{bench}"]
+        folder = f"/data0/ziyi/looplora/loop-interventions-seed11/{model}/{bench}-interventions"
+        assert run["id"] == "looplora_" + sha256(folder.encode()).hexdigest()[:20]
+        assert run["state"] == "FINISHED" and run["project"] == "loora" and run["mode"] == "online"
+        assert run["metrics"] == (331 if model == "ouro" else 315)
+        assert run["points"] == run["metrics"] * (7 if bench == "trace" else 9)
+        assert re.fullmatch("[0-9a-f]{64}", run["digest"])
+        assert f"]({run['url']})" in guide
+        ids.append(run["id"])
+    assert len(set(ids)) == 58
     assert re.findall(r"/loora/runs/(looplora_[0-9a-f]{20})\)", guide) == ids
 
 
