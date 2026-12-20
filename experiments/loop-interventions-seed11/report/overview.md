@@ -2,22 +2,35 @@
 
 [实验协议与复算](../README.md) · [训练主结果](../../../paper.md)
 
-当前已逐项核验 Ouro 在两个基准上的方向、位移移植、导数、原始生成和补测网格。下表对应秩 8 无 Fisher 分支，在旧检查点上改写下一阶段的新增分支，其他权重不变。原更新和方向干预均取完整步长。旋转为四次实际条件旋转的平均值。每个切换各自计算旧任务与新任务的得分，对切换等权。得分变化以百分点计，旧 KL 以 nat 计。旧分差以更新前为基准，新分差以原更新为基准。此阶段实验没有重新训练。
+已核验两个底座和两个基准的 32 个相邻切换，含方向干预、六种原生位移、逐轮导数、端点生成和每次切换固定四道旧题的 CPU FP32 重算。每个底座在 TRACE、CRG 的旧题和新题各取 809、1,152 道开发题。以下均对切换等权，使用既有种子 11 的检查点。无新训练。
 
-| 设置 | 屏蔽方向 | 旧 KL | 旧分差 | 新分差 |
-| --- | --- | ---: | ---: | ---: |
-| [Ouro TRACE](ouro-trace/macro.csv) | 原更新 | 0.28233 | −8.46 | 0.00 |
-| Ouro TRACE | 激活 | 0.05426 | +0.54 | −1.72 |
-| Ouro TRACE | 多读出联合 | 0.00958 | −0.53 | −4.17 |
-| Ouro TRACE | 多读出联合的旋转 | 0.24624 | −8.31 | −0.08 |
-| [Ouro CRG](ouro-crg/macro.csv) | 原更新 | 0.24645 | −8.16 | 0.00 |
-| Ouro CRG | 激活 | 0.03414 | −0.26 | −7.81 |
-| Ouro CRG | 多读出联合 | 0.00454 | +0.09 | −12.76 |
-| Ouro CRG | 多读出联合的旋转 | 0.22826 | −7.23 | −0.87 |
+## 固定同一新增分支
+
+对无 Fisher 轨迹新增的秩 8 分支，分别屏蔽各投影输入二阶矩或多读出联合 Fisher 的前八个方向，恢复原更新范数。旋转列为联合方向的四次条件旋转平均，合并前匹配删除能量与保留矩阵的奇异值。KL 从旧模型到更新后模型，在末轮、相同参考前缀上计算，单位为 nat。分数列由 vLLM 贪心生成，箭头从完整原更新指向完整幅度的联合方向干预。
+
+| 设置 | 原更新 KL | 激活 KL | 联合 KL | 旋转 KL | 旧题分数 | 新题分数 |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| [Ouro TRACE](ouro-trace/macro.csv) | 0.28233 | 0.05426 | 0.00958 | 0.24624 | 53.52 → 61.44 | 60.40 → 56.23 |
+| [Ouro CRG](ouro-crg/macro.csv) | 0.24645 | 0.03414 | 0.00454 | 0.22826 | 36.55 → 44.79 | 52.60 → 39.84 |
+| [Inkling TRACE](inkling-trace/macro.csv) | 0.41950 | 0.02454 | 0.02770 | 0.32580 | 59.21 → 69.12 | 65.89 → 65.12 |
+| [Inkling CRG](inkling-crg/macro.csv) | 0.31918 | 0.02096 | 0.01752 | 0.26332 | 34.55 → 45.23 | 51.04 → 39.93 |
+
+## 按特征值加权的方向重合度
+
+箭头表示左侧估计器每个投影的前八维中，落在右侧子空间内的特征值权重比例。每次切换先加总投影，随后取比。前八维占完整迹的比例另列。末轮完整和逐次平方和都读取同一末轮，前者保留不同循环调用之间的交叉项。
+
+| 设置 | 联合前八维 / 总迹 | 联合 → 旧 A | 联合 → 激活 | 联合 → 末轮完整 | 联合 → 平均预测 | 末轮完整前八维 / 总迹 | 末轮完整 → 逐次平方和 |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| [Ouro TRACE](alignment/ouro-trace/switches.csv) | 74.19% | 4.79% | 44.96% | 95.83% | 98.02% | 74.11% | 99.11% |
+| [Ouro CRG](alignment/ouro-crg/switches.csv) | 84.59% | 3.70% | 52.57% | 92.80% | 98.78% | 86.66% | 98.94% |
+| [Inkling TRACE](alignment/inkling-trace/switches.csv) | 66.51% | 14.55% | 79.80% | 95.07% | 92.97% | 65.82% | 98.89% |
+| [Inkling CRG](alignment/inkling-crg/switches.csv) | 79.02% | 14.91% | 82.18% | 93.06% | 98.74% | 81.18% | 98.70% |
 
 | 设置 | 方向与旋转 | 原生轨迹 | 生成分数匹配 | 数值敏感性 |
-| --- | --- | --- | --- | --- |
+| --- | ---: | ---: | ---: | ---: |
 | Ouro TRACE | [逐切换](ouro-trace/effects.csv) | [六种位移](ouro-trace/adjacent_test.csv) | [配对](ouro-trace/score_matched.csv) | [同题](precision/ouro-trace/summary.csv) |
 | Ouro CRG | [逐切换](ouro-crg/effects.csv) | [六种位移](ouro-crg/adjacent_test.csv) | [配对](ouro-crg/score_matched.csv) | [同题](precision/ouro-crg/summary.csv) |
+| Inkling TRACE | [逐切换](inkling-trace/effects.csv) | [六种位移](inkling-trace/adjacent_test.csv) | [配对](inkling-trace/score_matched.csv) | [同题](precision/inkling-trace/summary.csv) |
+| Inkling CRG | [逐切换](inkling-crg/effects.csv) | [六种位移](inkling-crg/adjacent_test.csv) | 核验中 | [同题](precision/inkling-crg/summary.csv) |
 
-主面板和补三档幅度的两次执行共重做了 7,844 条端点生成。TRACE 有 297 条得分不同，CRG 有 16 条得分不同。分数匹配表先保留原端点。Ouro 整组同进程生成复测、六种位移的生成结果和 Inkling 数值包待完整核验后列入。
+Ouro 上首轮生成与补三档幅度的两次执行共重复 7,844 条端点输出。TRACE 有 297 条得分不同，CRG 有 16 条得分不同。Inkling TRACE 的 3,236 条重复输出均一致。匹配结果采用首轮端点。Inkling CRG 的补充幅度、Ouro 同一引擎下的全幅度复测和六种位移移植的生成分数待核验后列入。
