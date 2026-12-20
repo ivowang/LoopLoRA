@@ -28,12 +28,12 @@ DIR = (
     "Activation",
     "Final local",
     "Multi local",
-    "Final diagonal",
+    "Final, no cross",
     "Final tied",
     "Joint",
     "Prediction",
 )
-SHORT = ("Old A", "Act.", "Local", "M-local", "Diag.", "Tied", "Joint", "Pred.")
+SHORT = ("Old A", "Act.", "Local", "M-local", "No cross", "Tied", "Joint", "Pred.")
 ARMS = ("No Fisher", "LoRA", "O-LoRA", "SD-LoRA", "InfLoRA", "LoopLoRA")
 
 
@@ -108,7 +108,7 @@ def old_drift(panels):
     fig, axes = grid(
         panels,
         "Old-task KL after removing eight input directions",
-        "One frozen update per transition. Rotation controls match the pre-merge edit strength and singular values.",
+        "KL in nats per answer token, averaged by question and transition. Controls match edit strength and singular values before merging.",
     )
     for ax, p in zip(axes.flat, panels, strict=True):
         x = [float(p.macro(d)["L"]) for d in r.DIRECTIONS]
@@ -131,13 +131,6 @@ def old_drift(panels):
         ncol=3,
         bbox_to_anchor=(0.5, 0.003),
         frameon=False,
-    )
-    fig.text(
-        0.028,
-        0.854,
-        "KL in nats per answer token, averaged by question and transition",
-        size=10.5,
-        color=MUTED,
     )
     return fig
 
@@ -266,7 +259,7 @@ def call_ratios(panels):
             ARMS,
             TwoSlopeNorm(vmin=0, vcenter=1, vmax=4),
             DUAL,
-            lambda x: f"{x:.2f}",
+            lambda x: f"{x:.3f}" if abs(x - 1.0) < 0.005 else f"{x:.2f}",
         )
     bar(fig, im, r"Interaction  $\rho = J/S$", ticks=[0, 0.5, 1, 2, 3, 4])
     return fig
@@ -277,12 +270,12 @@ def factors(panels):
         panels,
         "Multiplicative decomposition of old-task KL",
         "Geometric ratios to the no-Fisher trajectory on the same transitions. The first four columns multiply to the last column.",
-        shape=(14.0, 8.3),
+        shape=(14.0, 9.4),
         left=0.116,
         space=0.328,
-        foot=0.154,
+        foot=0.17,
     )
-    cols = [r"$U$", r"$S/U$", r"$J/S$", r"$2L/J$", r"KL  $L$"]
+    cols = ["Energy\n$U$", "Sensitivity\n$S/U$", "Interaction\n$J/S$", "Residual\n$2L/J$", "Old KL\n$L$"]
     keys = ["U", "per_energy", "rho", "residual", "L"]
     matrices = []
     for p in panels:
@@ -322,7 +315,7 @@ def matched(panels):
             ax.scatter(ratios, y, color=color, marker=shape, s=37, lw=0, zorder=3)
         ax.set_xlim(left=0, right=max(ax.get_xlim()[1], 1.07))
         ax.set_title(
-            f"{supports[0]}   •   {supports[1]} transitions",
+            f"50%    {supports[0]}      •      80%    {supports[1]}",
             loc="right",
             color=MUTED,
             size=10,
@@ -441,6 +434,7 @@ def matched_balance(panels):
                     f"{point:+.2f}",
                     (point, y[i]),
                     xytext=(0, 9),
+                    bbox=dict(facecolor="white", edgecolor="none", pad=0.5),
                     textcoords="offset points",
                     ha="center",
                     size=9.5,
@@ -489,7 +483,7 @@ def common_anchor(panels):
     fig.subplots_adjust(left=0.131, right=0.958, top=0.853, bottom=0.115, wspace=0.245, hspace=0.42)
     heading(
         fig,
-        "Six learned updates from a common starting point",
+        "Six learned updates applied to the same old checkpoint",
         "Each Q or V projection has the same update energy across methods before merging. Mean changes use the same no-Fisher checkpoint.",
     )
     columns = ("L", "loss", "old", "new")
