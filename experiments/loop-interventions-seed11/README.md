@@ -216,7 +216,7 @@ $S/U$ 是沿该次更新方向的单位能量逐轮响应，包含锚点、投�
 
 ## 离线重建汇总与图
 
-四组逐题数值包各含 study.json、每个检查点对的压缩数组，以及 transfer.npz、score_grid.npz、precision.npz 与对应的摘要。Ouro 两组另含 replication.npz 和 replication.sha256。汇总表可以在仅有 NumPy 的机器上离线复算。命令默认使用原始目录，也可传入已解压的数值包根目录。下例把结果写到独立目录，保留已发表文件。绘图另需 Matplotlib。
+四组逐题数值包各含 study.json、每个检查点对的压缩数组，以及 transfer.npz、transfer_scores.npz、score_grid.npz、precision.npz 与对应的摘要。Ouro 两组另含 replication.npz 和 replication.sha256。汇总表可以在仅有 NumPy 的机器上离线复算。命令默认使用原始目录，也可传入已解压的数值包根目录。下例把结果写到独立目录，保留已发表文件。绘图另需 Matplotlib。
 
 ~~~bash
 m=experiments.loop-interventions-seed11
@@ -226,6 +226,7 @@ export OPENBLAS_NUM_THREADS=1
 python -m "$m.tables" --root "$packets" --out "$dest"
 for group in ouro-trace ouro-crg inkling-trace inkling-crg; do
     python -m "$m.transfer_report" summary "$group" --root "$packets" --out "$dest"
+    python -m "$m.transfer_scores" summary "$group" --root "$packets" --out "$dest"
     python -m "$m.score_match" "$group" --root "$packets" --out "$dest"
     python -m "$m.precision_report" summary "$group" --root "$packets" --out "$dest"
 done
@@ -235,10 +236,11 @@ done
 python -m "$m.present" --root "$dest"
 python -m "$m.precision_report" present --out "$dest"
 python -m "$m.replication_report" present --out "$dest"
+python -m "$m.transfer_scores" present --out "$dest"
 python -m "$m.figures" --root "$dest"
 ~~~
 
-[读取与交叉校验](reading.py)重新计算预期规模，核对不同表格中的切换、条件均值、四次旋转、移植能量和乘积恒等式。[表格导出](present.py)按同一规则生成七份中文明细，[数值复核](precision_report.py)与[同引擎复测](replication_report.py)各生成一份。[绘图](figures.py)生成七幅单图和一份多页 PDF。总览与论文段落另行整理。每组完整精度的 CSV 按下表查询。
+[读取与交叉校验](reading.py)重新计算预期规模，核对不同表格中的切换、条件均值、四次旋转、移植能量和乘积恒等式。[表格导出](present.py)按同一规则生成七份中文明细，[数值复核](precision_report.py)、[同引擎复测](replication_report.py)与[六种位移的生成得分](transfer_scores.py)各生成一份。[绘图](figures.py)生成七幅单图和一份多页 PDF。总览与论文段落另行整理。每组完整精度的 CSV 按下表查询。
 
 | 研究问题 | 对应文件 | 口径 |
 | --- | --- | --- |
@@ -359,3 +361,28 @@ done
 ~~~
 
 每条复测命令可指定切换分片。上文中主面板与补充生成审核完毕后运行 export，所有表格就绪后运行 present。离线复算只运行 summary 与 present。报告的 replication 子目录保留五张重新匹配的 score 表、逐切换模型权重与会话核对记录、逐状态差异 changes、每次拟合的 weights 以及两套支持上的 sensitivity。
+
+
+## 补充检查 · 相同旧检查点上的六种位移与实际生成得分
+
+在上述移植的教师强制结果中，逐投影对齐后 InfLoRA 与 LoopLoRA 的平均旧题 KL 在四组设置中均处于最低两位，LoopLoRA 的平均新题 NLL 增益在四组中均高于 InfLoRA。由于其他方向干预中参考答案似然变化与生成得分变化的符号有时不同，增加以下行为核查。
+
+- 保留全部 32 次相邻切换、6 种方法、3 种位移幅度和同一开发面板。每个切换在相同的 vLLM 引擎内运行零更新、18 个位移，再重做无 Fisher 原更新和零更新。共 672 个状态，164,724 条生成。先按任务原有的规则逐题评分，比较相对共同锚点的旧分差、新分差和逐题丢分。分差为更新后减去更新前。设逐题分数为 $s$，旧题逐题丢分为 $100\max(s_{\text{前}}-s_{\text{后}},0)$。首尾重复的两个状态只用于核查。同时列出所有方法对的配对差，先在每个切换内按题平均，再对切换等权。
+- 复用移植程序的原始位移和缩放系数。将 $W_i^{(0)}$ 的分支与缩放后的增量沿秩维拼接，在 FP32 下合并，再转为部署权重精度。顺序 LoRA 的前后差和 SD-LoRA 的历史系数变化保留全部因子。零更新与无 Fisher 原更新分别要求与原面板的旧、新因子逐元素等价。核对 vLLM 内的 Q/V 权重以及首尾重复。按数值包内 keys 的顺序记录每个投影与部署后旧锚点的平方距离。
+- 预算在合并前对齐。部署后的权重受 BF16 舍入影响。原移植中的 KL 与 NLL 使用折叠锚点上的 FP32 激活端残差，两条路径的数值可以不同。该项检查度量共同锚点上一次已学更新的转移表现。跨方法转移改变了生成时的历史状态，因此单列原生轨迹的历史分数。区间仅覆盖固定模型下开发题的抽样波动，不覆盖训练和生成的变化。
+
+
+[生成与投影核查](transfer_generate.py)要求先完成对应切换的 transfer 测量。校验和数值包[导出](transfer_scores.py)使用同一模型的 Python 环境，并在前文相应的主面板和位移移植核查完成后运行。旧新题分数、两种能量、逐项配对与重复记录保存在报告的 transfer-scores 子目录。
+
+~~~bash
+"$d/launch.sh" 0 ouro transfer_generate
+"$d/launch.sh" 1 inkling transfer_generate
+for bench in trace crg; do
+    "$py" -m "$m.transfer_scores" export "ouro-$bench"
+    PYTHONPATH="$PWD" "$base/envs/inkling-mini-vllm035/bin/python" -m "$m.transfer_scores" export "inkling-$bench"
+    for model in ouro inkling; do
+        OPENBLAS_NUM_THREADS=1 "$py" -m "$m.transfer_scores" summary "$model-$bench"
+    done
+done
+"$py" -m "$m.transfer_scores" present
+~~~

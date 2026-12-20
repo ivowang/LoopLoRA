@@ -635,7 +635,7 @@ def checks(panels):
                     for p in panels
                 ],
             ),
-            "随后补齐三档更新幅度的[实际生成得分](score-matching.md)。下表把前两次生成一起统计，含补充面板中重新计算的两个端点。Ouro 随后的[同一引擎复测](same-process.md)另计。另有[完整步长的 CPU 数值复核](precision.md)，同一批题的多个输出按题次计数。",
+            "随后补齐三档更新幅度的[实际生成得分](score-matching.md)。下表把前两次生成一起统计，含补充面板中重新计算的两个端点。Ouro 随后的[同一引擎复测](same-process.md)和[移植后的生成核查](transfer-scores.md)另计。另有[完整步长的 CPU 数值复核](precision.md)，同一批题的多个输出按题次计数。",
             table(
                 [
                     "设置",

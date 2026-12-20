@@ -49,6 +49,23 @@ def transfer_values(i, rows):
     return values
 
 
+def transfer_scores(i, rows, checks):
+    subset = [x for x in rows if int(x["i"]) == i]
+    keys = {(arm, mode) for arm in design.ARMS for mode in ("natural", "global", "layer")}
+    if len(subset) != len(keys) or {(x["arm"], x["mode"]) for x in subset} != keys:
+        raise ValueError("Missing transfer comparisons.")
+    values = {f'{x["mode"]}_{k}_pp/{x["arm"]}': float(x[k]) for x in subset for k in ("old", "new", "loss")}
+    if not all(-100 <= x <= 100 for x in values.values()):
+        raise ValueError("Invalid score change.")
+    for mode in ("within", "between"):
+        anchors = [z for z in checks if int(z["i"]) == i and z["mode"] == mode]
+        labels = {(k, s) for k in ("zero", design.BASE + ".natural") for s in ("old", "new")}
+        if len(anchors) != 4 or {(z["label"], z["side"]) for z in anchors} != labels:
+            raise ValueError("Incomplete transfer checks.")
+        values["transfer_checks/" + mode] = sum(int(z["changed"]) for z in anchors)
+    return values
+
+
 def grid_values(i, rows):
     wanted={(d,v) for d in design.HEAD for v in (.25,.5,.75)}
     selected=[x for x in rows if int(x["i"])==i and (x["label"],float(x["alpha"])) in wanted]
@@ -123,6 +140,16 @@ def records(name):
         raise ValueError("Mismatched transfer archive.")
     with (directory / "transfer_switches.csv").open() as f:
         extra = list(csv.DictReader(f))
+    behavior = directory.parent / "transfer-scores" / name
+    certificate = json.loads((behavior / "verification.json").read_bytes())
+    if (certificate["source"] != proof["audit"]["manifest"] or certificate["transfer"] != transfer["manifest"]
+            or certificate["packet"] != (design.EXPORT / name / "transfer_scores.sha256").read_text().strip()):
+        raise ValueError("Unverified transfer scores.")
+    for key in ("switches", "checks"):
+        if sha256((behavior / f"{key}.csv").read_bytes()).hexdigest() != certificate["sha256"][key]:
+            raise ValueError("Inconsistent transfer table.")
+    with (behavior / "switches.csv").open() as f, (behavior / "checks.csv").open() as g:
+        moved, checks = list(csv.DictReader(f)), list(csv.DictReader(g))
     score = json.loads((directory / "score_verification.json").read_bytes())
     if (score["source"] != proof["audit"]["manifest"] or
             score["packet"] != (design.EXPORT / name / "score_grid.sha256").read_text().strip()):
@@ -154,6 +181,7 @@ def records(name):
         values = base.values | transfer_values(i, extra) | grid_values(i, grid)
         values.update(precision_values(i, paths, proof["audit"]["depth"]))
         values.update(stability_values(i, score["repeats"], replay))
+        values.update(transfer_scores(i, moved, checks))
         results.append(online.Point(base.stream, base.step, values))
     return results
 
