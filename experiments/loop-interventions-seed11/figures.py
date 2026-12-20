@@ -379,14 +379,178 @@ def score_curves(panels):
     return fig
 
 
+def matched_balance(panels):
+    fig, axes = plt.subplots(1, 3, figsize=(14.8, 7.45), gridspec_kw=dict(width_ratios=[1, 1, 1.23]))
+    fig.subplots_adjust(left=0.245, right=0.965, top=0.77, bottom=0.188, wspace=0.19)
+    heading(
+        fig,
+        "Old-task losses and gains at matched new-task scores",
+        "Each row matches a fraction of the original gain. Coverage counts transitions where both updates reached that target.",
+    )
+    rows = [(p, goal, r.score_balance(p.data["score_matched"], goal)) for p in panels for goal in (0.5, 0.8)]
+    y = np.array([i + (i // 2) * 0.45 for i in range(len(rows))])
+    labels = [f"{p.title}    {goal:.0%}    {z['n'] if z else 0}/{p.n}" for p, goal, z in rows]
+    mx = max([1.0] + [max(z[key]) for _, _, z in rows if z for key in ("loss", "recovery")])
+    net = max([1.0] + [max(map(abs, z["effect"])) for _, _, z in rows if z])
+    for j, (ax, key, title) in enumerate(
+        zip(
+            axes,
+            ["loss", "recovery", "effect"],
+            ["Points lost", "Points gained", "Net score · joint minus original"],
+            strict=True,
+        )
+    ):
+        axis(ax, len(rows), labels if not j else [])
+        ax.set_title(title, pad=14)
+        ax.set_ylim(y[-1] + 0.65, -0.65)
+        ax.set_yticks(y, labels if not j else [])
+        for t in range(1, len(y) - 1, 2):
+            ax.axhline((y[t] + y[t + 1]) * 0.5, color=GRID, lw=0.8)
+        if j == 2:
+            ax.set_xlim(-1.10 * net, 1.10 * net)
+            ax.axvline(0, color=MUTED, lw=1)
+        else:
+            ax.set_xlim(-0.05 * mx, 1.12 * mx)
+        for i, (_, _, z) in enumerate(rows):
+            if not z:
+                continue
+            if j == 2:
+                point, lo, hi = z["effect"]
+                ax.hlines(y[i], lo, hi, color=INK, lw=1.8)
+                ax.scatter(point, y[i], color=INK, s=40, marker="D", zorder=3)
+                ax.annotate(
+                    f"{point:+.2f}",
+                    (point, y[i]),
+                    xytext=(0, 9),
+                    textcoords="offset points",
+                    ha="center",
+                    size=9.5,
+                    color=INK,
+                )
+            else:
+                before, after = z[key]
+                ax.hlines(y[i], before, after, color="#ADBDC8", lw=2.2)
+                ax.scatter(before, y[i], s=55, edgecolors=MUTED, facecolors="white", lw=1.5, zorder=3)
+                ax.scatter(after, y[i], s=42, c=COOL, lw=0, marker="s", zorder=4)
+    fig.legend(
+        handles=[
+            markers(MUTED, "o", "Original update", True),
+            markers(COOL, "s", "Joint edit"),
+            Line2D(
+                [],
+                [],
+                color=INK,
+                marker="D",
+                ls="-",
+                lw=1.8,
+                markersize=6,
+                label="Net difference with paired 95% interval",
+            ),
+        ],
+        loc="lower center",
+        ncol=3,
+        bbox_to_anchor=(0.5, 0.066),
+        frameon=False,
+    )
+    fig.text(
+        0.5,
+        0.033,
+        "Percentage points. Losses and gains are counted separately by question. Intervals condition on the fitted weights and transitions.",
+        ha="center",
+        color=MUTED,
+        size=10.5,
+    )
+    return fig
+
+
+def common_anchor(panels):
+    from .transfer_scores import proof
+
+    fig, axes = plt.subplots(4, 4, figsize=(15.4, 11.8), gridspec_kw=dict(width_ratios=[1, 1, 1.16, 1.18]))
+    fig.subplots_adjust(left=0.131, right=0.958, top=0.853, bottom=0.115, wspace=0.245, hspace=0.42)
+    heading(
+        fig,
+        "Six learned updates from a common starting point",
+        "Each Q or V projection has the same update energy across methods before merging. Mean changes use the same no-Fisher checkpoint.",
+    )
+    columns = ("L", "loss", "old", "new")
+    titles = ("Old KL  ·  nats, log scale", "Old points lost", "Old net change", "New net change")
+    series = []
+    for p in panels:
+        _, record = proof(p)
+        series.append(
+            [[float(r.one(record["macro"], arm=a, mode="layer")[k]) for k in columns] for a in r.ARMS]
+        )
+    values = np.asarray(series)
+    if not np.isfinite(values).all() or np.min(values[:, :, 0]) <= 0 or np.min(values[:, :, 1]) < 0:
+        raise ValueError("Invalid transfer means.")
+    for j, title in enumerate(titles):
+        axes[0, j].set_title(title, pad=14)
+        col = values[:, :, j]
+        for i, p in enumerate(panels):
+            ax = axes[i, j]
+            axis(ax, len(ARMS), ARMS if not j else [])
+            if not j:
+                ax.text(
+                    -0.095,
+                    1.065,
+                    p.title,
+                    ha="right",
+                    color=INK,
+                    size=12,
+                    weight="bold",
+                    transform=ax.transAxes,
+                )
+                ax.set_xscale("log")
+                mn, mx = np.floor(np.log10(col.min())), np.ceil(np.log10(col.max()))
+                ax.set_xticks([10.0**k for k in np.arange(mn, mx + 1)])
+                ax.set_xlim(10 ** (mn - 0.08), 10 ** (mx + 0.12))
+                ax.tick_params(axis="x", which="minor", size=0)
+                ax.xaxis.set_major_formatter(StrMethodFormatter("{x:g}"))
+            else:
+                mn, mx = min(col.min(), 0), max(col.max(), 0)
+                span = max(mx - mn, 0.1)
+                ax.set_xlim(mn - 0.105 * span, mx + 0.265 * span)
+                ax.axvline(0, color=MUTED, lw=1)
+            for q, x in enumerate(col[i]):
+                color, shape = [(COOL, "s"), (WARM, "D")][q - 4] if q >= 4 else (MUTE, "o")
+                if j:
+                    ax.hlines(q, 0, x, color=color, lw=1.5, alpha=0.72)
+                ax.scatter(x, q, color=color, marker=shape, s=29, lw=0, zorder=3)
+                if j:
+                    ax.annotate(
+                        f"{x:+.2f}" if j >= 2 else f"{x:.2f}",
+                        (max(0.0, x), q),
+                        xytext=(7, 0),
+                        textcoords="offset points",
+                        ha="left",
+                        va="center",
+                        color=INK,
+                        size=9.3,
+                    )
+            if i < len(panels) - 1:
+                ax.tick_params(axis="x", labelbottom=False)
+    fig.text(
+        0.5,
+        0.048,
+        "KL uses a teacher-forced activation residual. Scores use BF16 greedy generation and are in percentage points.",
+        ha="center",
+        size=10.7,
+        color=MUTED,
+    )
+    return fig
+
+
 PAGES = [
     ("directions", old_drift),
     ("generation", generation),
     ("score-curves", score_curves),
+    ("matched-scores", matched_balance),
     ("matched", matched),
     ("subspaces", subspaces),
     ("cross-calls", call_ratios),
     ("decomposition", factors),
+    ("common-anchor", common_anchor),
 ]
 
 

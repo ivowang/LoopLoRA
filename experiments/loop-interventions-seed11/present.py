@@ -839,6 +839,42 @@ def score_matching(panels):
             "四折核查在其余三折拟合目标、支持和权重，留出一折测试。留出折的平均新分差可以为正或负，两臂的匹配偏差为各留出折平均新分差的绝对值按该折新题数加权，再按切换等权。只要拟合有解，就保留留出折，即使留出折的原更新没有正增益。此次核查限于同一开发集。",
         ]
     )
+    page.extend(
+        [
+            "## 旧题的丢分、得分与净变化",
+            "以更新前的旧检查点为参照，分别计算每道题丢掉和新增的分数，再对模型、题目和切换取平均。旧题净变化等于新增分数减去丢分。下面仅比较联合方向和原更新。每行用两者都能匹配的切换，成对数值从原更新指向联合方向。末列为旧题净变化之差。",
+            "![达到相同新题增益时，旧题的丢分、得分和净变化](figures/matched-scores.png)",
+        ]
+    )
+    balance = []
+    for p in panels:
+        for goal in (0.5, 0.8):
+            b = r.score_balance(p.data["score_matched"], goal)
+            prefix = [p.title, f"{goal:.0%}"]
+            if b is None:
+                balance.append([*prefix, f"0/{p.n}", *(["—"] * 5)])
+                continue
+
+            def change(key, digits=2):
+                return " → ".join(fmt(x, digits) for x in b[key])
+
+            point, lo, hi = b["effect"]
+            balance.append(
+                [
+                    *prefix,
+                    f"{b['n']}/{p.n}",
+                    fmt(b["target"], 2),
+                    change("kl", 5),
+                    change("loss"),
+                    change("recovery"),
+                    f"{fmt(point, 2)} [{fmt(lo, 2)}, {fmt(hi, 2)}]",
+                ]
+            )
+    page.append(
+        table(
+            ["设置", "目标", "覆盖", "新题增益", "旧 KL", "旧题丢分", "旧题新增", "旧题净分差 [95%]"], balance
+        )
+    )
     compare = [
         ("activation", "raw"),
         ("joint", "raw"),

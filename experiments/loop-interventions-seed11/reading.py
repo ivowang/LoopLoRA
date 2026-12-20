@@ -49,6 +49,45 @@ def defined(rows, key):
     return values
 
 
+def score_balance(rows, goal):
+    """Return [original, joint] gross losses, gross gains and paired net effect, on one support."""
+    by_metric = {
+        k: one(rows, left="joint", right="raw", support="pair", goal=goal, metric=k)
+        for k in ("old", "loss", "new", "L")
+    }
+    old = by_metric["old"]
+    switches = old["switches"].split()
+    n = int(old["n"])
+    if (
+        any(row["n"] != old["n"] or row["switches"] != old["switches"] for row in by_metric.values())
+        or len(switches) != n
+        or len(set(switches)) != n
+    ):
+        raise ValueError("Different transitions for loss and recovery.")
+    if not n:
+        return None
+    means = {}
+    for key, row in by_metric.items():
+        right, left = means[key] = np.array([float(row[k]) for k in ("right_value", "left_value")])
+        require_equal(left - right, row["mean"])
+    require_equal(*means["new"])
+    recovery = means["loss"] + means["old"]
+    effect = [float(old[k]) for k in ("mean", "lo", "hi")]
+    if (
+        min(means["loss"]) < -1.0e-10
+        or min(recovery) < -1.0e-10
+        or min(means["L"]) < -1.0e-10
+        or min(means["new"]) <= 0
+        or not np.isfinite([*means.values(), recovery]).all()
+        or not np.isfinite(effect).all()
+        or effect[1] > effect[2]
+    ):
+        raise ValueError("Invalid matched scores.")
+    return dict(
+        n=n, target=means["new"][0], kl=means["L"], loss=means["loss"], recovery=recovery, effect=effect
+    )
+
+
 def inventory(sizes, depth):
     k = len(sizes) - 1
     roles = sum(sizes[:-1]) + sum(sizes[1:])

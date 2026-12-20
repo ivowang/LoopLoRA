@@ -119,3 +119,45 @@ def test_only_crg_next_task_has_per_question_format_indicators():
     for family in ("valid", "first_new"):
         assert family not in f.expected(4, True, "lora", bench="crg")
         assert family not in f.expected(3, False, "without-fisher", bench="crg")
+
+
+def test_matched_old_score_decomposition_uses_identical_transitions_for_losses_and_gains():
+    m = import_module(P + ".reading")
+
+    def entry(metric, original, edited):
+        return dict(
+            metric=metric,
+            left="joint",
+            right="raw",
+            n="2",
+            switches="1 3",
+            support="pair",
+            goal="0.5",
+            left_value=str(edited),
+            right_value=str(original),
+            mean=str(edited - original),
+            lo=str(edited - original - 0.5),
+            hi=str(edited - original + 0.5),
+        )
+
+    rows = [
+        entry("old", 0.2, -0.3),
+        entry("loss", 3, 1),
+        entry("new", 4, 4),
+        entry("L", 0.1, 0.02),
+        entry("old", 2, 2) | dict(support="common"),
+    ]
+    result = m.score_balance(rows, 0.5)
+    assert result["n"] == 2 and result["target"] == 4
+    assert result["recovery"] == pytest.approx([3.2, 0.7])
+    assert result["loss"] == pytest.approx([3, 1])
+    assert result["kl"] == pytest.approx([0.1, 0.02])
+    assert result["effect"] == pytest.approx([-0.5, -1.0, 0.0])
+    for key, value in [("n", "3"), ("switches", "2 3"), ("left_value", "-1.0")]:
+        with pytest.raises(ValueError):
+            m.score_balance([rows[0], rows[1] | {key: value}, *rows[2:]], 0.5)
+    with pytest.raises(ValueError):
+        m.score_balance([*rows[:2], entry("new", 4, 6), rows[3]], 0.5)
+    with pytest.raises(ValueError):
+        m.score_balance([entry("old", -3.1, -0.3), *rows[1:]], 0.5)
+    assert m.score_balance([r | dict(n="0", switches="") for r in rows], 0.5) is None
