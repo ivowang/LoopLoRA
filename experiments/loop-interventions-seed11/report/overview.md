@@ -31,6 +31,21 @@
 | Ouro TRACE | [逐切换](ouro-trace/effects.csv) | [六种位移](ouro-trace/adjacent_test.csv) | [配对](ouro-trace/score_matched.csv) | [同题](precision/ouro-trace/summary.csv) |
 | Ouro CRG | [逐切换](ouro-crg/effects.csv) | [六种位移](ouro-crg/adjacent_test.csv) | [配对](ouro-crg/score_matched.csv) | [同题](precision/ouro-crg/summary.csv) |
 | Inkling TRACE | [逐切换](inkling-trace/effects.csv) | [六种位移](inkling-trace/adjacent_test.csv) | [配对](inkling-trace/score_matched.csv) | [同题](precision/inkling-trace/summary.csv) |
-| Inkling CRG | [逐切换](inkling-crg/effects.csv) | [六种位移](inkling-crg/adjacent_test.csv) | 核验中 | [同题](precision/inkling-crg/summary.csv) |
+| Inkling CRG | [逐切换](inkling-crg/effects.csv) | [六种位移](inkling-crg/adjacent_test.csv) | [配对](inkling-crg/score_matched.csv) | [同题](precision/inkling-crg/summary.csv) |
 
-Ouro 上首轮生成与补三档幅度的两次执行共重复 7,844 条端点输出。TRACE 有 297 条得分不同，CRG 有 16 条得分不同。Inkling TRACE 的 3,236 条重复输出均一致。匹配结果采用首轮端点。Inkling CRG 的补充幅度、Ouro 同一引擎下的全幅度复测和六种位移移植的生成分数待核验后列入。
+Ouro 上首轮生成与补三档幅度的两次执行共重复 7,844 条端点输出。TRACE 有 297 条得分不同，CRG 有 16 条得分不同。Inkling 在两个基准上的 7,844 条重复输出均一致。匹配结果采用首轮端点。Ouro 同一引擎下的全幅度复测和六种位移移植的生成分数待核验后列入。
+
+## 在原更新和联合方向干预之间匹配新题生成增益
+
+用旧检查点作参照，在五个更新幅度中选择首次达到目标的相邻两档，按固定概率混合两个实测模型的结果。两侧沿用同一概率。只在新题原增益为正、且两种更新都能达到目标的切换上取平均。箭头从匹配后的原更新指向联合方向干预。旧题丢分与新增分开统计，净变化等于新增减去丢分。末列为联合方向干预减原更新的旧题净变化差，单位为百分点。区间来自固定切换和混合概率下的 2,000 次逐题配对重采样。
+
+| 设置 | 目标 | 覆盖 | 旧 KL | 旧题丢分 | 旧题新增 | 旧题净分差 [95%] |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Ouro TRACE | 50% | 7/7 | 0.01850 → 0.00285 | 2.12 → 1.13 | 1.61 → 0.90 | +0.28 [−1.19, +1.63] |
+| Ouro TRACE | 80% | 6/7 | 0.03351 → 0.00430 | 2.21 → 1.54 | 2.33 → 0.90 | −0.76 [−2.44, +0.89] |
+| Ouro CRG | 50% | 6/9 | 0.04379 → 0.00090 | 2.65 → 0.54 | 3.16 → 0.53 | −0.52 [−2.14, +1.12] |
+| Ouro CRG | 80% | 4/9 | 0.00371 → 0.00045 | 1.95 → 0.53 | 1.76 → 0.00 | −0.34 [−2.07, +1.29] |
+| Inkling TRACE | 50% | 7/7 | 0.06833 → 0.01599 | 2.64 → 1.70 | 1.84 → 0.95 | +0.06 [−0.98, +1.12] |
+| Inkling TRACE | 80% | 6/7 | 0.08495 → 0.01684 | 3.89 → 1.97 | 2.41 → 1.44 | +0.94 [−0.40, +2.45] |
+| Inkling CRG | 50% | 6/9 | 0.01042 → 0.00247 | 1.48 → 1.11 | 2.00 → 0.85 | −0.79 [−1.88, +0.29] |
+| Inkling CRG | 80% | 5/9 | 0.02475 → 0.00305 | 1.91 → 0.31 | 1.66 → 0.78 | +0.72 [−0.47, +1.98] |
