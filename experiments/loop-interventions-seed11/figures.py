@@ -224,6 +224,25 @@ def subspaces(panels):
     return fig
 
 
+def weighted_overlap(panels):
+    from .alignment import proof
+
+    fig, axes = grid(
+        panels,
+        "Share of each matrix’s leading sensitivity captured by other subspaces",
+        "Rows supply the leading eight eigenmodes per projection. Columns supply the comparison basis. Percentages use the row spectrum as weights.",
+        shape=(15.1, 9.2),
+        left=0.125,
+        space=0.34,
+        foot=0.148,
+    )
+    for ax, p in zip(axes.flat, panels, strict=True):
+        _, matrix = proof(p)
+        im = cells(ax, 100 * matrix, SHORT, DIR[1:], Normalize(0, 100), BLUE, lambda x: f"{x:.1f}", size=10.0)
+    bar(fig, im, "Weighted overlap (%)", ticks=[0, 25, 50, 75, 100])
+    return fig
+
+
 def call_ratios(panels):
     fig, axes = grid(
         panels,
@@ -548,6 +567,7 @@ PAGES = [
     ("matched-scores", matched_balance),
     ("matched", matched),
     ("subspaces", subspaces),
+    ("weighted-subspaces", weighted_overlap),
     ("cross-calls", call_ratios),
     ("decomposition", factors),
     ("common-anchor", common_anchor),

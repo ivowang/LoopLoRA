@@ -66,6 +66,25 @@ def transfer_scores(i, rows, checks):
     return values
 
 
+def alignment_values(i, rows):
+    targets = {("joint", k) for k in design.DIRECTIONS if k != "joint"} | {("tied", "diag")}
+    selected = [
+        z for z in rows if int(z["i"]) == i and z["subset"] == "all"
+        and (z["source"], z["target"]) in targets
+    ]
+    if len(selected) != len(targets) or {(z["source"], z["target"]) for z in selected} != targets:
+        raise ValueError("Different alignment comparisons.")
+    values = {f'{z["source"]}_coverage/{z["target"]}': float(z["weighted"]) for z in selected}
+    for x in ("joint", "tied"):
+        shares = {float(z["top_share"]) for z in selected if z["source"] == x}
+        if len(shares) != 1:
+            raise ValueError("Different reference trace shares.")
+        values[f"top_share/{x}"] = shares.pop()
+    if not all(0 <= v <= 1 + 1.e-9 for v in values.values()):
+        raise ValueError("Invalid alignment proportion.")
+    return values
+
+
 def grid_values(i, rows):
     wanted={(d,v) for d in design.HEAD for v in (.25,.5,.75)}
     selected=[x for x in rows if int(x["i"])==i and (x["label"],float(x["alpha"])) in wanted]
@@ -163,6 +182,14 @@ def records(name):
         raise ValueError("Mismatched precision check.")
     with (cpu / "switches.csv").open() as f:
         paths = list(csv.DictReader(f))
+    overlap = directory.parent / "alignment" / name
+    log = json.loads((overlap / "verification.json").read_bytes())
+    if (log["source"] != proof["audit"]["manifest"]
+            or log["packet"] != (design.EXPORT / name / "alignment.sha256").read_text().strip()
+            or log["sha256"] != sha256((overlap / "switches.csv").read_bytes()).hexdigest()):
+        raise ValueError("Mismatched alignment observations.")
+    with (overlap / "switches.csv").open() as f:
+        alignment = list(csv.DictReader(f))
     replay = None
     if name.startswith("ouro-"):
         again = directory.parent / "replication" / name
@@ -182,6 +209,7 @@ def records(name):
         values.update(precision_values(i, paths, proof["audit"]["depth"]))
         values.update(stability_values(i, score["repeats"], replay))
         values.update(transfer_scores(i, moved, checks))
+        values.update(alignment_values(i, alignment))
         results.append(online.Point(base.stream, base.step, values))
     return results
 

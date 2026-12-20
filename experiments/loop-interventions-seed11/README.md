@@ -193,6 +193,35 @@ for bench in trace crg; do
 done
 ~~~
 
+## 按特征值加权的方向重合度
+
+在观察到末轮完整与逐次平方和的前八维方向接近后，利用保存的标定基及特征值补算以下统计量。对某次切换和某个 Q/V 投影 $\ell$，取参考估计器 $A$ 的前八个特征向量 $U_{A,\ell}$，用降序特征值 $\Lambda_{A,\ell}$ 构成 $F^{[8]}_{A,\ell}=U_{A,\ell}\Lambda_{A,\ell}U_{A,\ell}^{\top}$。对照方向 $B$ 的投影算子为 $P_{B,\ell}=U_{B,\ell}U_{B,\ell}^{\top}$。定义
+
+$$
+C(A\to B)=
+\frac{\sum_\ell\operatorname{tr}(P_{B,\ell} F^{[8]}_{A,\ell})}
+{\sum_\ell\operatorname{tr}(F^{[8]}_{A,\ell})}
+=
+\frac{\sum_{\ell,j\leq8}\lambda_{A,\ell j}\|U_{B,\ell}^{\top}u_{A,\ell j}\|^2}
+{\sum_{\ell,j\leq8}\lambda_{A,\ell j}}.
+$$
+
+每个切换先对投影求和再计算比值，各切换等权。$C$ 一般不对称。另列 $f_A=\sum_\ell\operatorname{tr}(F^{[8]}_{A,\ell})/\sum_\ell\operatorname{tr}(F_{A,\ell})$。逐切换有 $f_A C(A\to B)$ 等于这八个方向投在 $B$ 内的部分占完整参考矩阵总迹的比例。该项没有计入第九维及后续方向在 $B$ 内的投影。对于旧任务的 LoRA 输入因子，只使用其行空间充当 $B$。激活方向使用未中心化的输入二阶矩。
+
+[导出和汇总](alignment.py)从审核后的无 Fisher 检查点重建旧 A，核对方向文件、投影键和标定谱次序。导出的 alignment.npz 只含各个源特征向量投影到比较子空间的长度平方及来源记录，特征值取自 study.json。导出时对 study.json 全文记录 SHA-256，避免离线复算时因投影顺序改变而错配谱与方向。汇总时复核未加权的重合度与原始 angles 表、前八维占比与 modes 表一致。switches.csv 的 plain、weighted、top_share、covered_over_trace 依次对应未加权的重合度、$C$、$f_A$、$f_A C$。投影范围为全部、仅 Q、仅 V。该统计量在原有标定题上计算，各估计器使用同一批样本。真实开发题上的 KL 和任务得分另计。
+
+在完成 audit 和 facts 后运行。无需额外模型前向或求导。
+
+~~~bash
+for bench in trace crg; do
+    "$py" -m "$m.alignment" export "ouro-$bench"
+    PYTHONPATH="$PWD" "$base/envs/inkling-mini-vllm035/bin/python" -m "$m.alignment" export "inkling-$bench"
+    for model in ouro inkling; do
+        OPENBLAS_NUM_THREADS=1 "$py" -m "$m.alignment" summary "$model-$bench"
+    done
+done
+~~~
+
 ## 记录与回读
 
 ~~~bash
@@ -201,7 +230,7 @@ PYTHONPATH="$PWD" "$sdk" -m "$m.tracking" send
 PYTHONPATH="$PWD" "$sdk" -m "$m.tracking" verify
 ~~~
 
-[在线记录](tracking.py)在主面板、位移移植、补充生成、CPU 数值复核与 Ouro 同引擎复测均审核完成后，将各次切换的汇总标量记到私有项目 loora。每条记录的横轴是切换后的阶段编号。回读逐项核对横轴、数值和完成状态。线上不含开发题、生成答案和权重。
+[在线记录](tracking.py)在主面板、位移移植、补充生成、CPU 数值复核与 Ouro 同引擎复测均审核完成后，将各次切换的汇总标量记到私有项目 loora。每条记录的横轴是切换后的阶段编号。回读逐项核对横轴、数值和完成状态。joint_coverage 和 tied_coverage 为按参考特征值加权的方向重合度，top_share 为对应前八维占完整迹的比例。线上不含开发题、生成答案和权重。
 
 ## 如何读逐项分解
 
@@ -218,7 +247,7 @@ $S/U$ 是沿该次更新方向的单位能量逐轮响应，包含锚点、投�
 
 ## 离线重建汇总与图
 
-四组逐题数值包各含 study.json、每个检查点对的压缩数组，以及 transfer.npz、transfer_scores.npz、score_grid.npz、precision.npz 与对应的摘要。Ouro 两组另含 replication.npz 和 replication.sha256。汇总表可以在仅有 NumPy 的机器上离线复算。命令默认使用原始目录，也可传入已解压的数值包根目录。下例把结果写到独立目录，保留已发表文件。绘图另需 Matplotlib。
+四组逐题数值包各含 study.json、每个检查点对的压缩数组，以及 alignment.npz、transfer.npz、transfer_scores.npz、score_grid.npz、precision.npz 与对应的摘要。Ouro 两组另含 replication.npz 和 replication.sha256。汇总表可以在仅有 NumPy 的机器上离线复算。命令默认使用原始目录，也可传入已解压的数值包根目录。下例把结果写到独立目录，保留已发表文件。绘图另需 Matplotlib。
 
 ~~~bash
 m=experiments.loop-interventions-seed11
@@ -229,6 +258,7 @@ python -m "$m.tables" --root "$packets" --out "$dest"
 for group in ouro-trace ouro-crg inkling-trace inkling-crg; do
     python -m "$m.transfer_report" summary "$group" --root "$packets" --out "$dest"
     python -m "$m.transfer_scores" summary "$group" --root "$packets" --out "$dest"
+    python -m "$m.alignment" summary "$group" --root "$packets" --out "$dest"
     python -m "$m.score_match" "$group" --root "$packets" --out "$dest"
     python -m "$m.precision_report" summary "$group" --root "$packets" --out "$dest"
 done
@@ -242,7 +272,7 @@ python -m "$m.transfer_scores" present --out "$dest"
 python -m "$m.figures" --root "$dest"
 ~~~
 
-[读取与交叉校验](reading.py)重新计算预期规模，核对不同表格中的切换、条件均值、四次旋转、移植能量和乘积恒等式。[表格导出](present.py)按同一规则生成七份中文明细，[数值复核](precision_report.py)、[同引擎复测](replication_report.py)与[六种位移的生成得分](transfer_scores.py)各生成一份。[绘图](figures.py)生成九幅单图和一份多页 PDF。总览与论文段落另行整理。每组完整精度的 CSV 按下表查询。
+[读取与交叉校验](reading.py)重新计算预期规模，核对不同表格中的切换、条件均值、四次旋转、移植能量和乘积恒等式。[表格导出](present.py)按同一规则生成七份中文明细，[数值复核](precision_report.py)、[同引擎复测](replication_report.py)与[六种位移的生成得分](transfer_scores.py)各生成一份。[绘图](figures.py)生成十幅单图和一份多页 PDF。总览与论文段落另行整理。每组完整精度的 CSV 按下表查询。
 
 | 研究问题 | 对应文件 | 口径 |
 | --- | --- | --- |
