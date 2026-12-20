@@ -199,7 +199,7 @@ PYTHONPATH="$PWD" "$sdk" -m "$m.tracking" send
 PYTHONPATH="$PWD" "$sdk" -m "$m.tracking" verify
 ~~~
 
-[在线记录](tracking.py)在主面板、位移移植和补充生成三项都审核完成后，将各次切换的汇总标量记到私有项目 loora。每条记录的横轴是切换后的阶段编号。回读逐项核对横轴、数值和完成状态。线上不含开发题、生成答案和权重。
+[在线记录](tracking.py)在主面板、位移移植、补充生成与 CPU 数值复核均审核完成后，将各次切换的汇总标量记到私有项目 loora。每条记录的横轴是切换后的阶段编号。回读逐项核对横轴、数值和完成状态。线上不含开发题、生成答案和权重。
 
 ## 如何读逐项分解
 
@@ -216,7 +216,7 @@ $S/U$ 是沿该次更新方向的单位能量逐轮响应，包含锚点、投�
 
 ## 离线重建汇总与图
 
-四组逐题数值包各含 study.json、每个检查点对的压缩数组，以及移植和补充生成的 transfer.npz、score_grid.npz 及摘要。汇总表可以在仅有 NumPy 的机器上离线复算。命令默认使用原始目录，也可传入已解压的数值包根目录。下例把结果写到独立目录，保留已发表文件。绘图另需 Matplotlib。
+四组逐题数值包各含 study.json、每个检查点对的压缩数组，以及 transfer.npz、score_grid.npz、precision.npz 与对应的摘要。汇总表可以在仅有 NumPy 的机器上离线复算。命令默认使用原始目录，也可传入已解压的数值包根目录。下例把结果写到独立目录，保留已发表文件。绘图另需 Matplotlib。
 
 ~~~bash
 m=experiments.loop-interventions-seed11
@@ -227,12 +227,14 @@ python -m "$m.tables" --root "$packets" --out "$dest"
 for group in ouro-trace ouro-crg inkling-trace inkling-crg; do
     python -m "$m.transfer_report" summary "$group" --root "$packets" --out "$dest"
     python -m "$m.score_match" "$group" --root "$packets" --out "$dest"
+    python -m "$m.precision_report" summary "$group" --root "$packets" --out "$dest"
 done
 python -m "$m.present" --root "$dest"
+python -m "$m.precision_report" present --out "$dest"
 python -m "$m.figures" --root "$dest"
 ~~~
 
-[读取与交叉校验](reading.py)重新计算预期规模，核对不同表格中的切换、条件均值、四次旋转、移植能量和乘积恒等式。[表格导出](present.py)按同一规则生成七份中文明细。[绘图](figures.py)生成七幅单图和一份多页 PDF。总览与论文段落另行整理。每组完整精度的 CSV 按下表查询。
+[读取与交叉校验](reading.py)重新计算预期规模，核对不同表格中的切换、条件均值、四次旋转、移植能量和乘积恒等式。[表格导出](present.py)按同一规则生成七份中文明细，[数值复核](precision_report.py)单独生成第八份。[绘图](figures.py)生成七幅单图和一份多页 PDF。总览与论文段落另行整理。每组完整精度的 CSV 按下表查询。
 
 | 研究问题 | 对应文件 | 口径 |
 | --- | --- | --- |
@@ -312,3 +314,19 @@ OMP_NUM_THREADS=20 MKL_NUM_THREADS=20 "$py" -m "$m.precision" ouro
 PYTHONPATH="$PWD" OMP_NUM_THREADS=24 MKL_NUM_THREADS=24 \
     "$base/envs/inkling-mini-vllm035/bin/python" -m "$m.precision" inkling
 ~~~
+
+
+主面板和 CPU 前向均完成后，[导出与检查](precision_report.py)使用原环境重新分词、核对检查点与主面板记录，再从两端投影的距离和逐题 KL 生成单独的数值包。统计与文档生成沿用统一 NumPy 环境。
+
+~~~bash
+for bench in trace crg; do
+    "$py" -m "$m.precision_report" export "ouro-$bench"
+    PYTHONPATH="$PWD" "$base/envs/inkling-mini-vllm035/bin/python" -m "$m.precision_report" export "inkling-$bench"
+    for model in ouro inkling; do
+        OPENBLAS_NUM_THREADS=1 "$py" -m "$m.precision_report" summary "$model-$bench"
+    done
+done
+"$py" -m "$m.precision_report" present
+~~~
+
+离线复算时，只需在每组运行 summary 命令，并按上文指定 --root 与 --out。在四组明细和补充生成都汇总完成后运行 present 并指定 --out。输出保存在报告的 precision 子目录，按设置分别给出 switches、summary、checks 三个 CSV 和 verification.json。每个检查点对的首四题均保留在 precision.npz 数值包。

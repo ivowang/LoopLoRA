@@ -61,6 +61,22 @@ def grid_values(i, rows):
     return values
 
 
+def precision_values(i, rows, depth):
+    modes = ("full", "subset", "rounded", "delta") + (("fixed",) if depth == 3 else ())
+    wanted = {(arm, mode) for arm in design.ARMS for mode in modes}
+    selected = [row for row in rows if int(row["i"]) == i]
+    if (depth not in (3, 4) or len(wanted) != len(selected)
+            or {(row["arm"], row["mode"]) for row in selected} != wanted
+            or any(int(row["n"]) != 4 for row in selected if row["mode"] != "full")):
+        raise ValueError("Incomplete finite-step precision comparison.")
+    values = {f'gap_{row["mode"]}/{row["arm"]}': float(row["difference"]) for row in selected}
+    values.update({f'local_subset/{row["arm"]}': float(row["local"])
+                   for row in selected if row["mode"] == "subset"})
+    if not all(math.isfinite(v) for v in values.values()):
+        raise ValueError("Nonfinite CPU comparison.")
+    return values
+
+
 def records(name):
     directory = design.HERE / "report" / name
     proof = json.loads((directory / "verification.json").read_bytes())
@@ -81,10 +97,19 @@ def records(name):
         raise ValueError("Mismatched score grid.")
     with (directory / "score_points.csv").open() as f:
         grid = list(csv.DictReader(f))
+    cpu = directory.parent / "precision" / name
+    precision = json.loads((cpu / "verification.json").read_bytes())
+    if (precision["source"] != proof["audit"]["manifest"] or
+            precision["packet"] != (design.EXPORT / name / "precision.sha256").read_text().strip()):
+        raise ValueError("Mismatched precision check.")
+    with (cpu / "switches.csv").open() as f:
+        paths = list(csv.DictReader(f))
     results = []
     for i in range(1, len(proof["audit"]["order"])):
         base = point(i, rows, calls)
-        results.append(online.Point(base.stream, base.step, base.values | transfer_values(i, extra) | grid_values(i, grid)))
+        values = base.values | transfer_values(i, extra) | grid_values(i, grid)
+        values.update(precision_values(i, paths, proof["audit"]["depth"]))
+        results.append(online.Point(base.stream, base.step, values))
     return results
 
 
