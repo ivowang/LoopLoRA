@@ -64,7 +64,7 @@ def trajectory(bench, arm, data):
 def score_table(records, *, docs=False):
     rows = []
     for arm in ARMS:
-        row = [("Ours，" if arm == MAIN else "") + LABELS[arm]]
+        row = [LABELS[arm]]
         for b in TITLES:
             metrics = records[b][arm]["run"]["metrics"]
             average = score(metrics["average"], b)
@@ -90,8 +90,8 @@ def drift_table(groups):
             rows.append([b.upper(), LABELS[arm], *[value(x[k]) for k in ("M", "R", "L3")],
                          style.interval(delta["R"]) if delta else "—",
                          f"{delta['counts']['lower']}/{len(g['order']) - 1}" if delta else "—"])
-    return table(["基准", "标定", "$M$", "$R$", "$\\mathrm{KL}_3$", "主方法减该组的 $\\Delta R$ [95% 区间]",
-                  "主方法 $R$ 较低"], rows, left=2)
+    return table(["基准", "标定", "$M$", "$R$", "$\\mathrm{KL}_3$", "Multi-depth Fisher 减该组的 $\\Delta R$ [95% 区间]",
+                  "Multi-depth Fisher $R$ 较低"], rows, left=2)
 
 
 def directions_table(directions):
@@ -195,7 +195,7 @@ def overview(records, groups, directions, repeats):
              "[实验协议](../README.md) · [论文](../../../paper.md#inkling-秩-8-的机制消融) · [原始精度](summary.json)"
              " · [逐阶段数据](cells.csv) · [训练和测量核验](../logs/)", "",
              "## 生成表现与完整矩阵", "",
-             "点击配置名查看完整的训练阶段 × 测试任务矩阵。主方法复用原有的秩 8 结果，三个对照均独立训练。"
+             "点击配置名查看完整的训练阶段 × 测试任务矩阵。两条 Fisher 基线均列入主表。Multi-depth Fisher 取自末轮监督归档，Final Fisher 与另两个对照取自本批训练。"
              "前两列分数为百分制，其余三项分数为百分点。最后一列是末阶段保留的适配器状态大小，包含历史分支和适用的摘要。", ""]
     for b in TITLES:
         rows = []
@@ -232,7 +232,7 @@ def overview(records, groups, directions, repeats):
               "$a$ 是相对等方旋转参照的投影能量。下标为生成摘要的标定读出。"
               " [公式](../../refinement-drift-seed11/README.md#位移大小与方向的补充检查) · [全部阶段](directions.csv)", "",
               directions_table(directions), "", "## 首阶段生成复核", "",
-              "所有对照分别比对主方法的 24 对低秩因子和 CPU 重建的 24 个有效投影。文本与终止原因单独比较。", ""]
+              "各组分别与 Multi-depth Fisher 比较 24 对低秩因子和 CPU 重建的 24 个有效投影。文本与终止原因单独比较。", ""]
     checks = []
     for b in TITLES:
         for a in ARMS[1:]:
@@ -242,7 +242,7 @@ def overview(records, groups, directions, repeats):
             checks.append([b.upper(), LABELS[a], "一致", "一致", f"{100 * average:.3f}",
                            *[f"{sum(x[k] for x in counts.values()):,}" for k in ("count", "text", "finish_reason")]])
     lines += [table(["基准", "对照", "因子", "投影", "首阶段均分", "预测总数", "文本不同", "终止原因不同"],
-                    checks, left=2), "", "[主方法首阶段的独立复测](retest/trace-first-stage.json)"
+                    checks, left=2), "", "[Multi-depth Fisher 首阶段的独立复测](retest/trace-first-stage.json)"
               "核对了 TRACE 全部 7,794 道题。原始首阶段检查点与三组对照的输出比较见复测记录。", "",
               "## 末阶段固定权重复测", "",
               "两个独立 vLLM 进程各评测一次，加载配置的顺序相反。每项任务的测试顺序与主评一致。"

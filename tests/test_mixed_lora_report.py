@@ -166,7 +166,7 @@ def test_comparison_uses_every_task_at_each_true_budget(model, bench, cuts):
            "metrics": {"average": run["metrics"]["average"]}}
     steps, scores, final = curves.comparison(model, bench, row)
     assert steps == [0, *cuts]
-    assert set(scores) == {"lora", "mixed", "ours-rank8", "ours-rank32"}
+    assert set(scores) == {"lora", "mixed", "final-fisher", "ours-rank8", "ours-rank32"}
     assert scores["mixed"] == scores["lora"]
     assert scores["lora"][-1] == pytest.approx(100 * run["metrics"]["average"])
     assert len({s[0] for s in scores.values()}) == 1
@@ -190,16 +190,16 @@ def test_comparison_uses_every_task_at_each_true_budget(model, bench, cuts):
 def test_comparison_differences_use_full_precision_and_task_macro_average():
     curves = import_module("experiments.mixed-lora-seed11.curves")
     final = {
-        "a": {"count": 3, "mixed": .65006, "lora": .50004, "ours-rank8": .7, "ours-rank32": .6},
-        "b": {"count": 555, "mixed": .1, "lora": .2, "ours-rank8": .2, "ours-rank32": .4},
+        "a": {"count": 3, "mixed": .65006, "lora": .50004, "final-fisher": .60, "ours-rank8": .7, "ours-rank32": .6},
+        "b": {"count": 555, "mixed": .1, "lora": .2, "final-fisher": .2, "ours-rank8": .2, "ours-rank32": .4},
     }
     table = curves.task_table(final, "trace")
-    assert "| a | 3 | 65.01 | 50.00 | 70.00 | 60.00 | +15.00 | -4.99 | +5.01 |" in table
-    assert "| 宏平均 | 558 | 37.50 | 35.00 | 45.00 | 50.00 | +2.50 | -7.50 | -12.50 |" in table
+    assert "| a | 3 | 65.01 | 50.00 | 60.00 | 70.00 | 60.00 | +15.00 | +5.01 | -4.99 | +5.01 |" in table
+    assert "| 宏平均 | 558 | 37.50 | 35.00 | 40.00 | 45.00 | 50.00 | +2.50 | -2.50 | -7.50 | -12.50 |" in table
     panels = {(m, b): ([0, 1], None, final) for m in curves.MODELS for b in curves.BENCHMARKS}
     differences = curves.delta_table(panels)
-    assert "| Inkling TRACE | +2.50 | -7.50 | -12.50 |" in differences
-    assert "| Ouro CRG | +2.501 | -7.497 | -12.497 |" in differences
+    assert "| Inkling TRACE | +2.50 | -2.50 | -7.50 | -12.50 |" in differences
+    assert "| Ouro CRG | +2.501 | -2.497 | -7.497 | -12.497 |" in differences
     assert differences in curves.task_report(panels)
 
 

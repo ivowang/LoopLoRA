@@ -76,7 +76,7 @@ def test_same_round_transfer_uses_old_tasks_for_bwt_and_includes_last_in_immedia
             row = last | {task: last[task] | {"score": last[task]["score"] + delta}}
             retests[name]["prediction-only"][key] = {"repeat": original + delta / n, "scores": row}
     text = report.repeated_transfer(retests, records)
-    assert text.count("Ours − Prediction-only | 0.000 | 0.000 | -1.000 | 0.000 | -1.000 | 0.000") == 4
+    assert text.count("Multi-depth Fisher − Prediction-only | 0.000 | 0.000 | -1.000 | 0.000 | -1.000 | 0.000") == 4
     retests[name]["prediction-only"]["forward"]["repeat"] = original
     with pytest.raises(ValueError):
         report.repeated_transfer(retests, records)

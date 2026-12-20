@@ -1,6 +1,6 @@
 # 用 SwanLab 查看 TRACE 与 CRG 实验日志
 
-项目 `loora` 中与[论文结果](../../paper.md)对应的 60 条训练运行均已结束，包括 32 条持续学习主实验、24 条独立消融和 [4 条普通 LoRA 离线混合训练](../../experiments/mixed-lora-seed11/README.md#swanlab)。另有[旧任务漂移测量记录](#预测与细化漂移)和[冻结检查点干预](#冻结检查点干预)。下方链接按[顺序训练主表与消融](../README.md#主结果与阶段矩阵)的顺序排列。每格打开一条独立记录。可从[四套持续学习实验汇总](../../experiments/trace-native-ce-seed11/report/comparison.md)查阅各方法的五项指标和训练资源。
+项目 `loora` 中与[论文结果](../../paper.md)对应的 60 条训练运行均已结束，包括 36 条持续学习主表记录、20 条额外对照和 [4 条普通 LoRA 离线混合训练](../../experiments/mixed-lora-seed11/README.md#swanlab)。另有[旧任务漂移测量记录](#预测与细化漂移)和[冻结检查点干预](#冻结检查点干预)。下方链接按[顺序训练主表与消融](../README.md#主结果与阶段矩阵)的顺序排列。每格打开一条独立记录。可从[四套持续学习实验汇总](../../experiments/trace-native-ce-seed11/report/comparison.md)查阅各方法的五项指标和训练资源。
 
 2026 年 12 月 16 日核对时，38 条在线运行的状态均为 `FINISHED`。本轮 27 条轨迹的 1,920 项指标最新值及步数与本地日志一致。另 11 条 Ouro CRG 记录的最终 pass@1 和 BWT 与归档矩阵一致。
 
@@ -16,24 +16,25 @@
 | InfLoRA | [TRACE 4 轮](https://swanlab.cn/@ziyiwang/loora/runs/looplora_a81fb5f60d588093ad4a) | [CRG 4 轮](https://swanlab.cn/@ziyiwang/loora/runs/looplora_41bb533a8152bf2555e6) | [TRACE 3 轮](https://swanlab.cn/@ziyiwang/loora/runs/looplora_538ee10b258e02482b74) | [CRG 3 轮](https://swanlab.cn/@ziyiwang/loora/runs/looplora_72fe9f589eabc19023ef) |
 | HiDe-Prompt | [TRACE 4 轮](https://swanlab.cn/@ziyiwang/loora/runs/looplora_ddb58872b234caed77bc) | [CRG 4 轮](https://swanlab.cn/@ziyiwang/loora/runs/looplora_4da892181e895677716b) | [TRACE 3 轮](https://swanlab.cn/@ziyiwang/loora/runs/looplora_6757c2cf995ebdf77cd8) | [CRG 3 轮](https://swanlab.cn/@ziyiwang/loora/runs/looplora_90ecf30e3245abef907b) |
 | CODA-Prompt | [TRACE 4 轮](https://swanlab.cn/@ziyiwang/loora/runs/looplora_d12e8f438fdd60bd60f4) | [CRG 4 轮](https://swanlab.cn/@ziyiwang/loora/runs/looplora_1564ead3013d581d2713) | [TRACE 3 轮](https://swanlab.cn/@ziyiwang/loora/runs/looplora_601b5550121bfacdbfb8) | [CRG 3 轮](https://swanlab.cn/@ziyiwang/loora/runs/looplora_460b07d3f5b85b9e5d82) |
-| Ours，秩 8 | [TRACE 4 轮](https://swanlab.cn/@ziyiwang/loora/runs/looplora_2c721439843039735de9) | [CRG 4 轮](https://swanlab.cn/@ziyiwang/loora/runs/looplora_45ea5a7c2e5fbc5befab) | [TRACE 3 轮](https://swanlab.cn/@ziyiwang/loora/runs/looplora_6e6b472f4b35d88ff312) | [CRG 3 轮](https://swanlab.cn/@ziyiwang/loora/runs/looplora_12a312aeb90badc03a72) |
-| Ours，秩 32 | [TRACE 4 轮](https://swanlab.cn/@ziyiwang/loora/runs/looplora_863a39803ffb960c49e0) | [CRG 4 轮](https://swanlab.cn/@ziyiwang/loora/runs/looplora_d63b82a753b6c464ff9a) | [TRACE 3 轮](https://swanlab.cn/@ziyiwang/loora/runs/looplora_64d2781a1467a1cab567) | [CRG 3 轮](https://swanlab.cn/@ziyiwang/loora/runs/looplora_a30c08adfc00569f052e) |
+| Final Fisher，秩 8 | [TRACE 4 轮](https://swanlab.cn/@ziyiwang/loora/runs/looplora_45bf3555b1cb5a0a0309) | [CRG 4 轮](https://swanlab.cn/@ziyiwang/loora/runs/looplora_eaafd1f060636e8589b3) | [TRACE 3 轮](https://swanlab.cn/@ziyiwang/loora/runs/looplora_a42b495f6f870ca30336) | [CRG 3 轮](https://swanlab.cn/@ziyiwang/loora/runs/looplora_59960795e608c1398aea) |
+| Multi-depth Fisher，秩 8 | [TRACE 4 轮](https://swanlab.cn/@ziyiwang/loora/runs/looplora_2c721439843039735de9) | [CRG 4 轮](https://swanlab.cn/@ziyiwang/loora/runs/looplora_45ea5a7c2e5fbc5befab) | [TRACE 3 轮](https://swanlab.cn/@ziyiwang/loora/runs/looplora_6e6b472f4b35d88ff312) | [CRG 3 轮](https://swanlab.cn/@ziyiwang/loora/runs/looplora_12a312aeb90badc03a72) |
+| Multi-depth Fisher，秩 32 | [TRACE 4 轮](https://swanlab.cn/@ziyiwang/loora/runs/looplora_863a39803ffb960c49e0) | [CRG 4 轮](https://swanlab.cn/@ziyiwang/loora/runs/looplora_d63b82a753b6c464ff9a) | [TRACE 3 轮](https://swanlab.cn/@ziyiwang/loora/runs/looplora_64d2781a1467a1cab567) | [CRG 3 轮](https://swanlab.cn/@ziyiwang/loora/runs/looplora_a30c08adfc00569f052e) |
 
-## Ouro 秩 8 消融
+## 秩 8 标定读出对照
 
-三读出的 Fisher(2,3,4) 共用上表中秩 8 Ours 的两条运行。
+两种秩 8 Fisher 基线复用上表中的运行。这里仅列出额外训练的八条记录。
 
-| 方法 | Ouro TRACE | Ouro CRG |
-| --- | --- | --- |
-| 无 Fisher | [TRACE 4 轮](https://swanlab.cn/@ziyiwang/loora/runs/looplora_baf4d08e10085574f412) | [CRG 4 轮](https://swanlab.cn/@ziyiwang/loora/runs/looplora_0912e2aa33eca27baea2) |
-| Fisher(4) | [TRACE 4 轮](https://swanlab.cn/@ziyiwang/loora/runs/looplora_45bf3555b1cb5a0a0309) | [CRG 4 轮](https://swanlab.cn/@ziyiwang/loora/runs/looplora_eaafd1f060636e8589b3) |
-| Fisher(2,4) | [TRACE 4 轮](https://swanlab.cn/@ziyiwang/loora/runs/looplora_217aaa8fc7704cfbb616) | [CRG 4 轮](https://swanlab.cn/@ziyiwang/loora/runs/looplora_dfad0934bfb0462f5541) |
+| 方法 | Ouro TRACE | Ouro CRG | Inkling TRACE | Inkling CRG |
+| --- | --- | --- | --- | --- |
+| 无 Fisher | [TRACE 4 轮](https://swanlab.cn/@ziyiwang/loora/runs/looplora_baf4d08e10085574f412) | [CRG 4 轮](https://swanlab.cn/@ziyiwang/loora/runs/looplora_0912e2aa33eca27baea2) | [TRACE 3 轮](https://swanlab.cn/@ziyiwang/loora/runs/looplora_bca70429b443cb7406b1) | [CRG 3 轮](https://swanlab.cn/@ziyiwang/loora/runs/looplora_f31fd750b7b71a281c5f) |
+| Fisher(2,4) | [TRACE 4 轮](https://swanlab.cn/@ziyiwang/loora/runs/looplora_217aaa8fc7704cfbb616) | [CRG 4 轮](https://swanlab.cn/@ziyiwang/loora/runs/looplora_dfad0934bfb0462f5541) | — | — |
+| Fisher(2) | — | — | [TRACE 3 轮](https://swanlab.cn/@ziyiwang/loora/runs/looplora_ef1973b7e046b9428db5) | [CRG 3 轮](https://swanlab.cn/@ziyiwang/loora/runs/looplora_e6da4d50c94051662206) |
 
-[统一末轮监督的 27 条记录](../../experiments/trace-native-ce-seed11/swanlab-runs.json)涵盖 Ouro TRACE、Inkling TRACE 和 Inkling CRG。其余 11 条来自使用相同末轮监督的 [Ouro CRG 归档](../../experiments/trace-crg-shared-fisher-seed11/report/summary.json)。旧版 TRACE 辅助监督和历史谱分段实验收录在[历史研究线](../archive.md)。
+[统一末轮监督的 27 条记录](../../experiments/trace-native-ce-seed11/swanlab-runs.json)涵盖 Ouro TRACE、Inkling TRACE 和 Inkling CRG。另 11 条来自使用相同末轮监督的 [Ouro CRG 归档](../../experiments/trace-crg-shared-fisher-seed11/report/summary.json)。旧版 TRACE 辅助监督和历史谱分段实验收录在[历史研究线](../archive.md)。
 
-## Inkling 秩 8 消融
+### Inkling 记录来源
 
-[六条训练与评测轨迹](../../experiments/inkling-fisher-ablation-seed11/README.md#swanlab) 分别记录 TRACE 和 CRG 上的无 Fisher、Fisher(3)、Fisher(2)。两条 Fisher(2,3) 轨迹沿用[主实验](#主实验)中的秩 8 记录。 [配置及训练入口](../../experiments/inkling-fisher-ablation-seed11/README.md)
+[六条训练与评测轨迹](../../experiments/inkling-fisher-ablation-seed11/README.md#swanlab) 分别记录 TRACE 和 CRG 上的无 Fisher、Final Fisher 和 Fisher(2)。Final Fisher 的两条记录已列入[主实验](#主实验)。 [配置及训练入口](../../experiments/inkling-fisher-ablation-seed11/README.md)
 
 2026 年 12 月 18 日，六条记录均为 `FINISHED`。TRACE 三条记录的 7,580 个标量点和 CRG 三条记录的 10,774 个标量点通过逐点核验，另核对了 42 个进度计数器的最终值及步数。 [回读记录](../../experiments/inkling-fisher-ablation-seed11/logs/swanlab-verified.json)
 
@@ -56,9 +57,9 @@
 
 2026 年 12 月 17 日，四条测量运行均为 `FINISHED`。[在线逐点核验](../../experiments/refinement-drift-seed11/swanlab-runs.json)覆盖 364 条指标序列、2,912 个标量点。各组依次有 882、1,134、392 和 504 个点。所有步数及指标值与[本地汇总](../../experiments/refinement-drift-seed11/report/overview.md)一致。
 
-2026 年 12 月 18 日，[Inkling 消融的两条测量记录](../../experiments/inkling-fisher-ablation-seed11/README.md#swanlab)均为 `FINISHED`。TRACE 记录 336 个标量点，CRG 记录 420 个，合计 140 条序列。记录包含同组秩 8 主方法、三组消融、首任务位移方向和生成复测。各序列的取值和步数均已[回读核验](../../experiments/inkling-fisher-ablation-seed11/logs/swanlab-verified.json)。
+2026 年 12 月 18 日，[Inkling 消融的两条测量记录](../../experiments/inkling-fisher-ablation-seed11/README.md#swanlab)均为 `FINISHED`。TRACE 记录 336 个标量点，CRG 记录 420 个，合计 140 条序列。记录包含两种秩 8 Fisher 基线及两组额外对照、首任务位移方向和生成复测。各序列的取值和步数均已[回读核验](../../experiments/inkling-fisher-ablation-seed11/logs/swanlab-verified.json)。
 
-每个链接对应同一底座和任务流的全部方法。横轴为训练阶段 $k$，首个可比较阶段为 2。对每项旧任务，将学完该任务时的读出与阶段 $k$ 的读出逐题比较，再对 $k-1$ 项旧任务等权平均。每种方法在该阶段全部旧任务测完后写入。
+每个链接覆盖同一底座和任务流在该批次测量的各方法。横轴为训练阶段 $k$，首个可比较阶段为 2。对每项旧任务，将学完该任务时的读出与阶段 $k$ 的读出逐题比较，再对 $k-1$ 项旧任务等权平均。每种方法在该阶段全部旧任务测完后写入。
 
 查看 `R/<方法>` 可比较细化漂移，`M/<方法>` 是深度平均预测的漂移，两者之和为 `J/<方法>`。末轮 KL 在 Ouro 为 `L4/<方法>`，在 Inkling 为 `L3/<方法>`。这里的漂移单位是 nat，论文表格使用 $10^{-3}$ nat。Ouro 的 `direction_*` 和 `weight_norm_squared` 由首阶段权重与历史摘要独立计算。[测量定义与复算程序](../../experiments/refinement-drift-seed11/README.md)
 

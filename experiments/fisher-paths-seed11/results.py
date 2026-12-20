@@ -21,7 +21,7 @@ LABELS = {
     "final-fisher": "Final Fisher",
     "multi-local": "Multi-depth Local",
     "prediction-only": "Prediction-only",
-    MAIN: "Ours",
+    MAIN: "Multi-depth Fisher",
 }
 PRE = evaluation.REPORT.parent / "preflight"
 REPORT = evaluation.REPORT

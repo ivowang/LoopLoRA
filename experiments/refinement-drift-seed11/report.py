@@ -10,8 +10,8 @@ HERE = Path(__file__).resolve().parent
 FOCUS = "ours-rank8"
 NAMES = {"lora": "LoRA", "o-lora": "O-LoRA", "sd-lora": "SD-LoRA", "inflora": "InfLoRA",
          "hide-prompt": "HiDe-Prompt", "coda-prompt": "CODA-Prompt",
-         FOCUS: "LoopLoRA 秩 8", "ours-rank32": "LoopLoRA 秩 32",
-         "without-fisher": "无 Fisher", "final-fisher": "Fisher(4)", "fisher24": "Fisher(2,4)"}
+         FOCUS: "Multi-depth Fisher 秩 8", "ours-rank32": "Multi-depth Fisher 秩 32",
+         "without-fisher": "无 Fisher", "final-fisher": "Final Fisher（4）", "fisher24": "Fisher(2,4)"}
 TITLE = {"ouro-trace": "Ouro TRACE", "ouro-crg": "Ouro CRG", "inkling-trace": "Inkling TRACE",
          "inkling-crg": "Inkling CRG"}
 FOUR = ("without-fisher", "final-fisher", "fisher24", FOCUS)
@@ -108,25 +108,25 @@ def baseline_table(group):
 
 
 def baselines(groups):
-    lines = ["# 两个秩各自与六个顺序基线的比较", "",
+    lines = ["# Multi-depth Fisher 两档秩与六种非 Fisher 基线的比较", "",
              "[各方法的绝对量与机制对照](overview.md) · [测量协议](../README.md) · [配对区间](intervals.csv) · "
              "[全部任务与阶段](cells.csv)", "",
-             "以下 48 组比较都用相应秩的 LoopLoRA 减本行基线。秩 8 配对在测量前设定，秩 32 配对在首批 TRACE 结果后追加。"
+             "以下 48 组比较都用相应秩的 Multi-depth Fisher 减本行基线。秩 8 配对在测量前设定，秩 32 配对在首批 TRACE 结果后追加。"
              "各方法的锚点来自自身轨迹，参数量、提示路由和初始习得程度可能不同。", "",
-             "即时、BWT 和最终分差以百分点计，正值表示 LoopLoRA 对应分数较高。"
+             "即时、BWT 和最终分差以百分点计，正值表示 Multi-depth Fisher 对应分数较高。"
              "即时和最终分数覆盖全部任务。BWT、细化漂移 R、平均预测漂移 M 和末轮 KL 仅覆盖有后续阶段的旧任务。"
              "最终分差等于即时分差加 $(K-1)/K$ 倍的 BWT 分差。", "",
-             "后三项分布差均为 $10^{-3}$ nat，负值表示 LoopLoRA 漂移较小。"
+             "后三项分布差均为 $10^{-3}$ nat，负值表示 Multi-depth Fisher 漂移较小。"
              "方括号为任务内按题配对抽样 2,000 次的 95% 分位区间，仅反映固定任务流的题目变动，未做多重比较校正。"
              "最后一列给出 R 较小的旧任务数及旧任务总数。", ""]
     for key, title in TITLE.items():
         lines += [f"## {title}", "", baseline_table(groups[key]), "",
                   f"[{title} 的各方法原始值和完整矩阵]({key}.md)", ""]
     lines += ["## 按旧任务拆分细化漂移差", "",
-              "每列减去列标题所示基线，末行为各旧任务等权平均。负数表示 LoopLoRA 的 R 更低。"
+              "每列减去列标题所示基线，末行为各旧任务等权平均。负数表示 Multi-depth Fisher 的 R 更低。"
               "每张图采用对称对数色阶，范围由图内绝对差最大值决定。各底座读出集合不同。", ""]
     for rank in (8, 32):
-        lines += [f"![秩 {rank} 的 LoopLoRA 分别减去六个基线的细化漂移](baselines-r{rank}.svg)", ""]
+        lines += [f"![秩 {rank} 的 Multi-depth Fisher 分别减去六个基线的细化漂移](baselines-r{rank}.svg)", ""]
     return "\n".join(lines)
 
 
@@ -143,7 +143,7 @@ def panel_detail(name, group, rows):
              "分布量均为 $10^{-3}$ nat。即时、净习得、BWT 和最终分数均用原评测的百分制，BWT 与净习得以百分点表示。"
              "每个方法的锚点取自其自身训练轨迹。", "", endpoint(group), "",
              "## 同题配对差", "",
-             "秩 8 LoopLoRA 减去各行方法。每项任务内按题配对重采样 2,000 次，任务等权。"
+             "秩 8 Multi-depth Fisher 减去各行方法。每项任务内按题配对重采样 2,000 次，任务等权。"
              "末两列为 R 降低的任务中，M 或末轮 KL 各自没有降低的任务数，两列可重叠。", "", contrasts(group), "",
              "## 按读出和答案位置拆分", "",
              "下表前三类量为逐深度 KL、细化漂移的条件分解（仅 Ouro）和按参考位置划分的细化漂移。"
@@ -169,7 +169,7 @@ def panel_detail(name, group, rows):
     lines += [table(["编号", "任务", "指令种数", "题数", "答案位置", "预算", "截断题数", "有后续位置", "有 EOS"], coverage, 2),
               "", "## 重复指令的敏感性", "",
               "同一指令可对应多条记录。下表比较逐条测试记录抽样与同指令成组抽样的末阶段 ΔR 区间。"
-              "两者均以秩 8 LoopLoRA 减去表中方法，保留原始测试记录权重，单位 $10^{-3}$ nat。", "",
+              "两者均以秩 8 Multi-depth Fisher 减去表中方法，保留原始测试记录权重，单位 $10^{-3}$ nat。", "",
               table(["对照", "按记录 ΔR [95%]", "按指令成组 ΔR [95%]"],
                     [[NAMES[arm], interval(d), interval(dict(delta=d["delta"], lower=d["prompt_lower"],
                                                           upper=d["prompt_upper"]))]
@@ -181,7 +181,7 @@ def panel_detail(name, group, rows):
                     [[r["task"], r["count"], r["switch"], value(r["stable_R"]), value(r["switch_R"])]
                      for r in group["arms"]["hide-prompt"]["routes"]]), "",
               "## 细化漂移与任务分数变化", "",
-              "对每项旧任务，跨八种主配置计算分布量与遗忘（即时分数减末阶段分数）的 Spearman 相关。"
+              "对每项旧任务，使用六种非 Fisher 基线和两档 Multi-depth Fisher（共八种配置，不含 Final Fisher）计算分布量与遗忘（即时分数减末阶段分数）的 Spearman 相关。"
               "再对每种方法跨旧任务计算同一相关。仅在排序时将分差保留至小数点后十位以避免浮点减法拆开并列值。"
               "并列值使用平均秩，任一变量恒定时不定义相关。"
               "同一任务流中的观察共享检查点，以下为描述性统计。", ""]
@@ -215,6 +215,9 @@ def overview(data, rows):
              "TRACE 的 7 项旧任务共 7,594 题，CRG 的 9 项旧任务共 3,600 题。"
              "首位置、其余位置和 EOS 的单独结果及样本覆盖见各分表。", "",
              " · ".join(f"[{TITLE[g]} 的全部矩阵]({g}.md)" for g in TITLE), "",
+             "本报告的分表来自本批 38 条轨迹。读出总图和遗忘散点图还合并了"
+             "[Inkling 的 6 条独立轨迹](../../inkling-fisher-ablation-seed11/report/overview.md)，"
+             "两条 Fisher 基线在四个设置下均可对照。图中的 MDF 表示 Multi-depth Fisher。", "",
              "![各方法的细化漂移、平均预测漂移与末轮 KL](readouts.svg)", "",
              "即时和最终分数使用原测试的 0–100 量纲，净习得和 BWT 使用百分点。"
              "即时、净习得及最终分数覆盖全部任务，BWT 和漂移只覆盖存在后续阶段的任务。"
@@ -223,15 +226,15 @@ def overview(data, rows):
         group = groups[key]
         lines += [f"## {title}", "", endpoint(group), "",
                   f"[{title} 的逐任务漂移矩阵、逐读出 KL、位置子集、路由变化和分数相关]({key}.md)", ""]
-    lines += ["## 秩 8 LoopLoRA 与所有对照的差值", "",
-              "各项均用秩 8 LoopLoRA 减去表中方法。方括号表示 2,000 次任务内按题配对重采样的 95% 分位区间。"
+    lines += ["## 秩 8 Multi-depth Fisher 与所有对照的差值", "",
+              "各项均用秩 8 Multi-depth Fisher 减去表中方法。方括号表示 2,000 次任务内按题配对重采样的 95% 分位区间。"
               "区间反映固定任务流的题目变动，不包括训练和顺序的不确定性，未对多重比较校正。"
               "最后两列均以 R 降低的任务为范围，分别统计 M、末轮 KL 没有降低的项数。", ""]
     for name, title in TITLE.items():
         lines += [f"### {title} 的配对差值", "", contrasts(groups[name]), ""]
     lines += ["## Ouro 的秩 8 机制对照", "",
               "下图按旧任务给出细化漂移的差值。括号内的深度只用于标定，所有行均以第 2、3、4 轮测量。", "",
-              "![秩 8 LoopLoRA 相对不同对照的各任务细化漂移差](tasks.svg)", "",
+              "![秩 8 Multi-depth Fisher 相对不同对照的各任务细化漂移差](tasks.svg)", "",
               "第三轮对其余两个读出的相对支持度可由归并后的后验 KL 单独计量。"
               "下表满足 $R=2R_{24}/3+R_{3\\mid24}$。", ""]
     conditions, shared = [], []
@@ -256,7 +259,10 @@ def overview(data, rows):
               "## 分布变化与生成分数", "",
               "图中每个点代表一个方法在一套任务流上的旧任务宏平均。横轴为细化漂移，纵轴为即时分数减末阶段分数，"
               "即负 BWT。漂移量不区分有利更新和不利更新。图旁列出同一批旧任务的即时分数。", "",
-              "![各方法的细化漂移与遗忘](forgetting.svg)", "",
+              "本报告的分表来自本批 38 条轨迹。读出总图和遗忘散点图还合并了"
+             "[Inkling 的 6 条独立轨迹](../../inkling-fisher-ablation-seed11/report/overview.md)，"
+             "两条 Fisher 基线在四个设置下均可对照。图中的 MDF 表示 Multi-depth Fisher。", "",
+             "![各方法的细化漂移与遗忘](forgetting.svg)", "",
               "## 数据核验", ""]
     check_rows = [[TITLE[g], a["trajectories"], a["checkpoints"], a["cells"], f"{a['question_pairs']:,}",
                    f"{a['all_positions'] - a['eos']:,}", f"{a['eos']:,}", f"{a['max_error']:.2e}",

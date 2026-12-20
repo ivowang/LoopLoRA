@@ -10,8 +10,9 @@ from .report import REPORT, percent, published
 
 STYLES = {
     "lora": ("Sequential LoRA", "#465564", "x", (0, (5, 3))),
-    "ours-rank8": ("LoopLoRA, rank 8", "#1565A7", "o", (0, (2, 2))),
-    "ours-rank32": ("LoopLoRA, rank 32", "#007A62", "^", "-"),
+    "final-fisher": ("Final Fisher r8", "#78499D", "s", (0, (4, 2, 1, 2))),
+    "ours-rank8": ("Multi-depth Fisher r8", "#1565A7", "o", (0, (2, 2))),
+    "ours-rank32": ("Multi-depth Fisher r32", "#007A62", "^", "-"),
     "mixed": ("Mixed LoRA", "#C1480B", "D", "-"),
 }
 
@@ -25,9 +26,11 @@ def comparison(model, bench, mixed):
     if mixed["meta"]["order"] != source["order"]:
         raise ValueError("Different tasks or ordering for the budget comparison.")
     runs = {"lora": lora, "mixed": mixed}
-    for arm in ("ours-rank8", "ours-rank32"):
+    for arm in ("final-fisher", "ours-rank8", "ours-rank32"):
         if "methods" in source:
-            runs[arm] = source["methods"][arm]
+            runs[arm] = (source["methods"] | source["ablations"])[arm]
+        elif model == "inkling" and arm == "final-fisher":
+            runs[arm] = read(HERE.parent / "inkling-fisher-ablation-seed11/report" / bench / f"{arm}.json")["run"]
         else:
             page = HERE.parent / "trace-native-ce-seed11/report" / f"{model}-{bench}" / f"{arm}.json"
             runs[arm] = read(page)["run"]
@@ -59,12 +62,12 @@ def macro_scores(final):
 
 
 def differences(row, bench):
-    return [percent(row["mixed"] - row[key], bench, True) for key in ("lora", "ours-rank8", "ours-rank32")]
+    return [percent(row["mixed"] - row[key], bench, True) for key in ("lora", "final-fisher", "ours-rank8", "ours-rank32")]
 
 
 def delta_table(panels):
-    lines = ["| 底座与基准 | 混合 − 顺序 LoRA | 混合 − Ours 秩 8 | 混合 − Ours 秩 32 |",
-             "| --- | ---: | ---: | ---: |"]
+    lines = ["| 底座与基准 | 混合 − 顺序 LoRA | 混合 − Final Fisher 秩 8 | 混合 − Multi-depth Fisher 秩 8 | 混合 − Multi-depth Fisher 秩 32 |",
+             "| --- | ---: | ---: | ---: | ---: |"]
     for model in MODELS:
         for bench in BENCHMARKS:
             row = macro_scores(panels[model, bench][2])
@@ -73,10 +76,10 @@ def delta_table(panels):
 
 
 def task_table(final, bench):
-    lines = ["| 测试任务 | 条数 | 混合 | 顺序 | Ours 8 | Ours 32 | 混合 − 顺序 | 混合 − Ours 8 | 混合 − Ours 32 |",
-             "| --- | " + " | ".join(["---:"] * 8) + " |"]
+    lines = ["| 测试任务 | 条数 | 混合 | 顺序 | Final Fisher | MDF 8 | MDF 32 | 混合 − 顺序 | 混合 − Final Fisher | 混合 − MDF 8 | 混合 − MDF 32 |",
+             "| --- | " + " | ".join(["---:"] * 10) + " |"]
     for name, row in [*final.items(), ("宏平均", macro_scores(final))]:
-        scores = [percent(row[key], bench) for key in ("mixed", "lora", "ours-rank8", "ours-rank32")]
+        scores = [percent(row[key], bench) for key in ("mixed", "lora", "final-fisher", "ours-rank8", "ours-rank32")]
         deltas = differences(row, bench)
         lines.append("| " + " | ".join([name, f"{row['count']:,}", *scores, *deltas]) + " |")
     return "\n".join(lines)
@@ -85,8 +88,8 @@ def task_table(final, bench):
 def task_report(panels):
     lines = ["# 最后一步的逐任务对照", "",
              "混合和顺序分别指离线混合训练与逐任务训练的普通 LoRA。两者全程各使用一组秩 8 因子。"
-             "Ours 8 和 Ours 32 的秩按单任务计算。四种方法的主监督样本、累计优化步数和测试样本对齐。", "",
-             "各列采用百分制，最后三列为混合训练减对应方法的分差，单位为百分点。宏平均对所有任务等权，"
+             "Final Fisher 每任务秩为 8，MDF 8 和 MDF 32 分别表示每任务秩 8 和 32 的 Multi-depth Fisher。五种配置的主监督样本、累计优化步数和测试样本对齐。", "",
+             "各列采用百分制，最后四列为混合训练减对应方法的分差，单位为百分点。宏平均对所有任务等权，"
              "分差在舍入前计算。点击标题查看各个混合训练检查点的完整矩阵。", "",
              delta_table(panels), "",
              "[训练配方](../README.md) · [按优化步数对齐的曲线](performance-by-step.svg) · "
@@ -122,7 +125,7 @@ def draw(panels, path, *, preview=None):
                          "svg.fonttype": "none", "axes.spines.right": False, "axes.spines.top": False,
                          "axes.spines.left": False, "axes.edgecolor": "#9DA8B4", "xtick.color": "#425368",
                          "ytick.color": "#425368", "text.color": "#1C3047", "axes.labelcolor": "#1C3047"})
-    fig, grid = plt.subplots(2, 2, figsize=(12, 7.8))
+    fig, grid = plt.subplots(2, 2, figsize=(13.6, 8.2))
     fig.subplots_adjust(left=.067, right=.91, top=.862, bottom=.103, wspace=.34, hspace=.25)
     for r, bench in enumerate(BENCHMARKS):
         peak = max(max(v) for model in MODELS for v in panels[model, bench][1].values())
@@ -156,7 +159,7 @@ def draw(panels, path, *, preview=None):
                         fontsize=9.5, va="center", weight="bold" if key == "mixed" else "normal")
     handles, labels = grid[0, 0].get_legend_handles_labels()
     fig.legend(handles, labels, ncol=len(labels), frameon=False, loc="upper center", bbox_to_anchor=(.5, .99),
-               handlelength=3, columnspacing=2.5)
+               handlelength=2.5, columnspacing=1.5)
     fig.supxlabel("Cumulative optimizer updates", y=.022, fontsize=11)
     svg = StringIO()
     fig.savefig(svg, format="svg", metadata={"Date": None, "Title": "Full-test performance by optimizer update"})

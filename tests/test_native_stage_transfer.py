@@ -36,7 +36,10 @@ def test_stage_figure_follows_the_audited_publication_and_reconstructs_bwt(bench
     document = ElementTree.fromstring(svg)
     assert len(document.findall(".//{*}g[@data-arm]")) == sum(map(len, groups.values()))
     assert document.find("{*}title").text.startswith(bench.upper())
-    assert "InfLoRA" in svg and "Ours" in svg
+    assert "InfLoRA" in svg and "Multi-depth Fisher" in svg and "Ours" not in svg
+    for name in ("Ouro-1.4B", "Inkling 2 Mini Base"):
+        assert "final-fisher" in groups[name]
+    assert sum(map(len, groups.values())) == 22
     assert "−0.00<" not in svg and "+0.00<" not in svg
     assert (mod.REPORT / f"{bench}-stage-transfer.svg").read_text() == svg
 

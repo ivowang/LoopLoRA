@@ -84,9 +84,9 @@ python -m experiments.mixed-lora-seed11.supervision
 
 ## 相同优化步数下的对比
 
-![顺序 LoRA、混合 LoRA 和两档 LoopLoRA 的全测试集分数随优化步数的变化](report/performance-by-step.svg)
+![顺序 LoRA、混合 LoRA 和两种 Fisher 基线的全测试集分数随优化步数的变化](report/performance-by-step.svg)
 
-[绘图程序](curves.py) 对各检查点的全体测试任务取等权平均。顺序 LoRA、秩 8 和秩 32 的 LoopLoRA 也纳入尚未训练的任务。起点使用各自的冻结参考。横坐标保留真实优化步数，包括 TRACE 上相距 50 步的两个检查点。对齐优化步数时，顺序方法和联合训练已经接触的任务集合和监督 token 组成可以不同。以下命令使用 Matplotlib 3.10.9 在 CPU 上从四组核验结果生成论文插图和最后一步的逐任务对比表。
+[绘图程序](curves.py) 对各检查点的全体测试任务取等权平均。顺序 LoRA、秩 8 的 Final Fisher、秩 8 和秩 32 的 Multi-depth Fisher 也纳入尚未训练的任务。起点使用各自的冻结参考。横坐标保留真实优化步数，包括 TRACE 上相距 50 步的两个检查点。对齐优化步数时，顺序方法和联合训练已经接触的任务集合和监督 token 组成可以不同。以下命令使用 Matplotlib 3.10.9 在 CPU 上从四组核验结果生成论文插图和最后一步的逐任务对比表。
 
 ~~~bash
 python -m experiments.mixed-lora-seed11.curves

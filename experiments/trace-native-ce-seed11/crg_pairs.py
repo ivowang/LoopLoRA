@@ -12,7 +12,9 @@ from looplora.report import _table
 from looplora.reproduce import require_digest
 from looplora.run import load_rows, measured_score, write_json
 from . import trajectory
-from .comparison import INKLING, METHODS, all_runs, display_score, json_digest
+from .comparison import (
+    INKLING, INKLING_CONTROLS, METHODS, TABLE_METHODS, all_runs, display_score, inkling_control, json_digest,
+)
 
 
 def counts(first, second):
@@ -89,7 +91,7 @@ def render(models):
     rows, comparisons = [], []
     for model in ("ouro", "inkling"):
         data = models[model]
-        for arm in (*METHODS, "without-fisher", "final-fisher", "fisher24"):
+        for arm in (*TABLE_METHODS, "without-fisher", "fisher24", "fisher2"):
             if arm not in data:
                 continue
             name = ["Ouro" if model == "ouro" else "Inkling", trajectory.LABELS[arm]]
@@ -129,6 +131,10 @@ def main():
             inkling[arm] = data["run"]
     if args.require_complete and set(inkling) != set(METHODS):
         raise ValueError("Missing verified Inkling CRG matrices.")
+    for arm in INKLING_CONTROLS:
+        extra = inkling_control("crg", arm, required=args.require_complete)
+        if extra is not None:
+            inkling[arm] = extra["run"]
     models = {"ouro": study("ouro", ouro, ref), "inkling": study("inkling", inkling, ref)}
     write_json(trajectory.REPORT / "crg-pairs.json", models)
     (trajectory.REPORT / "crg-pairs.md").write_text(render(models), encoding="utf-8")

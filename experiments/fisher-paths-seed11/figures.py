@@ -16,8 +16,8 @@ HERE = Path(__file__).resolve().parent
 ORDER = ("ouro-trace", "inkling-trace", "ouro-crg", "inkling-crg")
 PAIRS = {
     "final-path": "Final Fisher  −  Final Local",
-    "multi-path": "Ours  −  Multi-depth Local",
-    "refinement": "Ours  −  Prediction-only",
+    "multi-path": "Multi-depth Fisher  −  Multi-depth Local",
+    "refinement": "Multi-depth Fisher  −  Prediction-only",
 }
 FIELDS = {"A": "Final score", "I": "Immediate", "BWT": "BWT", "M": "Prediction M", "R": "Refinement R"}
 
@@ -151,7 +151,7 @@ def tasks(groups, rows):
     fig, axes = plt.subplots(2, 2, figsize=(13.8, 9.6), gridspec_kw={"height_ratios": [8, 10]})
     fig.subplots_adjust(top=0.815, left=0.137, right=0.985, bottom=0.115, hspace=0.38, wspace=0.45)
     fig.suptitle(
-        "Old tasks    /    Ours − Prediction-only", ha="left", x=0.017, y=0.991, fontsize=18, weight="bold"
+        "Old tasks    /    Multi-depth Fisher − Prediction-only", ha="left", x=0.017, y=0.991, fontsize=18, weight="bold"
     )
     fig.text(
         0.017,

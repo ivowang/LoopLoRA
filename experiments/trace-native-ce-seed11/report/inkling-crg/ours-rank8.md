@@ -1,15 +1,15 @@
-# Inkling CRG 的秩 8 Ours
+# Inkling CRG 的秩 8 Multi-depth Fisher
 
 CRG Algorithmic，种子 11。训练只使用原生第 3 轮的任务交叉熵。Fisher 在第二、三轮各做三次观测。vLLM 0.35.0 用原生三轮生成。10 个阶段各用 4,000 道完整测试题，复算了全部 40,000 条阶段预测。 [配方与预检](../../README.md)
 
 | 方法 | 最终 pass@1 | 即时分数 | 净习得 | BWT | FWT |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| Ours（秩 8） | 47.850 | 48.175 | +38.175 | -0.361 | +11.111 |
+| Multi-depth Fisher（秩 8） | 47.850 | 48.175 | +38.175 | -0.361 | +11.111 |
 
 阶段 0 的冻结参考在十个任务上的 pass@1 均为 0%。
  [精确分数及检查点与原始预测摘要](ours-rank8.json)
 
-## Ours（秩 8）
+## Multi-depth Fisher（秩 8）
 
 | 阶段 · 当前任务 | base_conversion | binary_alternation | binary_matrix | caesar_cipher | cryptarithm | isomorphic_strings | jugs | rotate_matrix | string_manipulation | ab |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |

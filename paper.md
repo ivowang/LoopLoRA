@@ -1,16 +1,16 @@
-# LoopLoRA 用多深度 Fisher 约束循环语言模型的持续更新
+# 循环语言模型的持续学习基线与实验结果
 
 ## 摘要
 
-LoopLoRA 在冻结循环语言模型的 Q/V 投影上为每个任务增加一组 LoRA 因子，各轮复用同一组权重。我们用读出深度与下一 token 的联合分布描述历史模型的行为。其相对熵可分解为深度平均预测的变化和候选 token 在各深度间相对支持度的变化。任务交叉熵只在原生最后一轮计算。每个任务结束后，从多个深度的预测分布抽样，估计共享投影的输入侧 Fisher 摘要。后续任务的损失包含相对各历史检查点的累计权重位移正则。推理时将各任务增量合并到共享投影。
+本文在两个循环语言模型上比较八种持续学习基线。六种基线为 LoRA、O-LoRA、SD-LoRA、InfLoRA、HiDe-Prompt 和 CODA-Prompt。另两种基线 Final Fisher 和 Multi-depth Fisher 在冻结循环核的 Q/V 投影上逐任务增加 LoRA 分支，各轮复用同一组权重。两者分别用末轮和多个读出估计共享权重的输入侧 Fisher，约束后续任务相对历史检查点的累计权重位移。对多读出配置，读出深度与下一 token 的联合分布相对熵可分为平均预测的变化和候选 token 在各深度间相对支持度的变化。
 
-实验使用 Ouro-1.4B 和 Inkling 2 Mini Base，在 TRACE 官方顺序 1 与 CRG Algorithmic 发布顺序上分别训练和评测。训练种子为 11。主实验包括秩 8 和秩 32 的 LoopLoRA 以及六个顺序训练基线。每个底座和基准另设普通 LoRA 的离线混合训练对照、三组秩 8 的标定读出消融，以及三组秩 8 的循环梯度与预测保留消融。
+实验使用 Ouro-1.4B 和 Inkling 2 Mini Base，在 TRACE 官方顺序 1 与 CRG Algorithmic 发布顺序上分别训练和评测。训练种子为 11。各方法仅在原生末轮计算任务交叉熵，并在末轮贪心解码。两种 Fisher 基线均采用每任务秩 8，Multi-depth Fisher 另列每任务秩 32 的容量对照。每个底座和基准另有两组标定读出对照、三组梯度路径与保留目标对照及一组离线混合 LoRA。
 
 ## 实验结果汇总
 
 ### 表 1 两个底座上的最终表现
 
-TRACE 报告 8 项任务的平均分 OP，CRG 报告 10 项任务的平均 pass@1，均以百分制表示。每个数都来自固定训练预算最后一步的全量评测。离线混合训练从一开始就可以使用全部任务的训练样本。 [混合训练矩阵](docs/README.md#离线混合训练) · [逐阶段矩阵与实验日志](docs/README.md#主结果与阶段矩阵) · [五项指标与训练资源](experiments/trace-native-ce-seed11/report/comparison.md)
+TRACE 报告 8 项任务的平均分 OP，CRG 报告 10 项任务的平均 pass@1，均以百分制表示。顺序训练共八种方法、九种配置。每个数都来自固定训练预算最后一步的全量评测。离线混合训练从一开始就可以使用全部任务的训练样本。 [全部结果 CSV](docs/results.csv) · [混合训练矩阵](docs/README.md#离线混合训练) · [逐阶段矩阵与实验日志](docs/README.md#主结果与阶段矩阵) · [五项指标与训练资源](experiments/trace-native-ce-seed11/report/comparison.md)
 
 <!-- results overview -->
 
@@ -22,13 +22,14 @@ TRACE 报告 8 项任务的平均分 OP，CRG 报告 10 项任务的平均 pass@
 | InfLoRA | 56.03 | 43.600 | 64.24 | 47.925 |
 | HiDe-Prompt | 49.99 | 25.950 | 52.63 | 33.800 |
 | CODA-Prompt | 29.73 | 10.175 | 29.19 | 9.075 |
-| Ours，秩 8 | 56.73 | 48.300 | 65.58 | 47.850 |
-| Ours，秩 32 | 57.91 | 50.000 | 66.50 | 48.575 |
+| Final Fisher，秩 8 | 56.85 | 44.725 | 65.88 | 47.800 |
+| Multi-depth Fisher，秩 8 | 56.73 | 48.300 | 65.58 | 47.850 |
+| Multi-depth Fisher，秩 32 | 57.91 | 50.000 | 66.50 | 48.575 |
 | LoRA + mixed training（离线） | 57.12 | 46.725 | 64.07 | 47.000 |
 
 ### 表 2 两个底座上秩 8 的 Fisher 标定读出
 
-每个底座的四组配置使用相同的逐任务秩 8 LoRA、训练样本和末轮监督。无 Fisher 组保留各任务分支，跳过标定与历史正则。启用 Fisher 时每个标定批次共使用六次探针观测。BWT 为旧任务最终分数减即时分数的平均值，单位为百分点。
+括号内数字表示标定读出轮次。下文将两种秩 8 基线简记为 Fisher(4) 和 Fisher(2,3,4)（Ouro）、Fisher(3) 和 Fisher(2,3)（Inkling）。每个底座另有两组独立对照。四组配置使用相同的逐任务秩 8 LoRA、训练样本和末轮监督。无 Fisher 组保留各任务分支，跳过标定与历史正则。启用 Fisher 时每个标定批次共使用六次探针观测。BWT 为旧任务最终分数减即时分数的平均值，单位为百分点。
 
 #### Ouro-1.4B
 
@@ -38,9 +39,9 @@ TRACE 报告 8 项任务的平均分 OP，CRG 报告 10 项任务的平均 pass@
 
 | 秩 8 的标定读出 | TRACE 最终 OP | TRACE BWT | CRG 最终 pass@1 | CRG BWT |
 | --- | ---: | ---: | ---: | ---: |
-| Ours，Fisher(2,3,4) | 56.73 | +0.29 | 48.300 | +0.056 |
+| Multi-depth Fisher（2,3,4） | 56.73 | +0.29 | 48.300 | +0.056 |
 | 无 Fisher | 28.47 | -34.22 | 29.175 | -19.306 |
-| Fisher(4) | 56.85 | -1.16 | 44.725 | -1.278 |
+| Final Fisher（4） | 56.85 | -1.16 | 44.725 | -1.278 |
 | Fisher(2,4) | 58.28 | +0.20 | 48.950 | +0.111 |
 
 #### Inkling 2 Mini Base
@@ -51,9 +52,9 @@ TRACE 报告 8 项任务的平均分 OP，CRG 报告 10 项任务的平均 pass@
 
 | 秩 8 的标定读出 | TRACE 最终 OP | TRACE BWT | CRG 最终 pass@1 | CRG BWT |
 | --- | ---: | ---: | ---: | ---: |
-| Ours，Fisher(2,3) | 65.58 | +0.16 | 47.850 | -0.361 |
+| Multi-depth Fisher（2,3） | 65.58 | +0.16 | 47.850 | -0.361 |
 | 无 Fisher | 37.50 | -32.73 | 32.475 | -13.639 |
-| Fisher(3) | 65.88 | -0.30 | 47.800 | -0.056 |
+| Final Fisher（3） | 65.88 | -0.30 | 47.800 | -0.056 |
 | Fisher(2) | 65.15 | -1.21 | 46.925 | -0.444 |
 
 <!-- inkling-scores end -->
@@ -62,7 +63,7 @@ TRACE 报告 8 项任务的平均分 OP，CRG 报告 10 项任务的平均 pass@
 
 ### 表 3 旧任务的细化漂移
 
-细化漂移 $R$（refinement drift，单位 $10^{-3}$ nat）度量各读出深度对同一候选 token 的相对支持度发生了多大变化。每种方法以刚学完旧任务时的自身检查点为参照，与学完全部任务时的检查点比较。在相同的参考答案前缀上做全词表计算，先在每条答案内平均，再在任务内平均，最后对 TRACE 的 7 个或 CRG 的 9 个旧任务等权平均。Ouro 使用第 2、3、4 轮，Inkling 使用第 2、3 轮。数值越小表示相对支持度变化越小。 [定义与预测漂移](#49-旧任务上的预测漂移与细化漂移) · [逐阶段矩阵](docs/README.md#预测与细化漂移)
+细化漂移 $R$（refinement drift，单位 $10^{-3}$ nat）度量各读出深度对同一候选 token 的相对支持度发生了多大变化。每种方法以刚学完旧任务时的自身检查点为参照，与学完全部任务时的检查点比较。在相同的参考答案前缀上做全词表计算，先在每条答案内平均，再在任务内平均，最后对 TRACE 的 7 个或 CRG 的 9 个旧任务等权平均。漂移的测量深度对所有方法相同。Ouro 使用第 2、3、4 轮，Inkling 使用第 2、3 轮。数值越小表示相对支持度变化越小。 [定义与预测漂移](#49-旧任务上的预测漂移与细化漂移) · [逐阶段矩阵](docs/README.md#预测与细化漂移)
 
 | 方法 | Ouro TRACE | Ouro CRG | Inkling TRACE | Inkling CRG |
 | --- | ---: | ---: | ---: | ---: |
@@ -72,22 +73,32 @@ TRACE 报告 8 项任务的平均分 OP，CRG 报告 10 项任务的平均 pass@
 | InfLoRA | 5.53 | 1.42 | 4.07 | 2.74 |
 | HiDe-Prompt | 37.56 | 337.40 | 158.83 | 181.09 |
 | CODA-Prompt | 351.98 | 243.70 | 158.47 | 215.39 |
-| LoopLoRA 秩 8 | 23.94 | 3.56 | 7.07 | 3.05 |
-| LoopLoRA 秩 32 | 19.50 | 5.30 | 7.46 | 3.54 |
+| Final Fisher 秩 8 | 14.21 | 5.24 | 6.44 | 4.26 |
+| Multi-depth Fisher 秩 8 | 23.94 | 3.56 | 7.07 | 3.05 |
+| Multi-depth Fisher 秩 32 | 19.50 | 5.30 | 7.46 | 3.54 |
 
 ## 1. 任务定义
 
-令 $D$ 为底座的原生循环轮数，$K$ 为任务数。模型依次学习 $K$ 项任务。第 $k$ 个阶段使用当前任务的训练数据、前 $k-1$ 项任务的低秩增量和 Fisher 摘要。循环核在 $D$ 轮计算中复用相同的参数。 [Ouro](https://arxiv.org/abs/2510.25741)
+令 $D$ 为底座的原生循环轮数，$K$ 为任务数。模型依次学习 $K$ 项任务。第 $k$ 阶段以当前任务为训练目标。各方法可保留各自的历史状态。两种 Fisher 基线保留前 $k-1$ 项任务的低秩增量和 Fisher 摘要。循环核在 $D$ 轮计算中复用相同的参数。 [Ouro](https://arxiv.org/abs/2510.25741)
 
-每个阶段训练结束后，在全部任务的固定测试集上用第 $D$ 轮读出进行贪心解码。LoopLoRA 评测时使用全部已训练分支的增量之和，输入中不提供任务编号。
+每个阶段训练结束后，在全部任务的固定测试集上用第 $D$ 轮读出进行贪心解码。两种 Fisher 基线评测时使用全部已训练分支的增量之和，输入中不提供任务编号。
 
 ## 2. 方法与基准来源
 
 LoRA 冻结底座并以低秩因子学习矩阵增量。O-LoRA 正则化新旧任务输入因子间的重叠。InfLoRA 用 DualGPM 保存历史输入空间，并从其正交补选择当前任务的输入方向。SD-LoRA 冻结历史低秩方向并继续学习共享幅度。 [LoRA](https://arxiv.org/abs/2106.09685) · [O-LoRA](https://arxiv.org/abs/2310.14152) · [InfLoRA](https://arxiv.org/abs/2404.00228) · [SD-LoRA](https://proceedings.iclr.cc/paper_files/paper/2025/file/92f43b1d33fae4aa1958f75317f0cec1-Paper-Conference.pdf)
 
-EWC 用 Fisher 信息度量对历史任务敏感的参数变化。LoopLoRA 使用多个读出的输入侧 Fisher 摘要。HiDe-Prompt 和 CODA-Prompt 则通过可扩展的输入提示适配任务。实验使用 TRACE 的生成式持续学习任务流与 CRG Algorithmic 的逐题可验证算法任务。 [EWC](https://doi.org/10.1073/pnas.1611835114) · [HiDe-Prompt](https://arxiv.org/abs/2310.07234) · [CODA-Prompt](https://arxiv.org/abs/2211.13218) · [TRACE](https://arxiv.org/abs/2310.06762) · [CRG Algorithmic](https://arxiv.org/html/2608.18574v3#A1)
+EWC 用 Fisher 信息度量对历史任务敏感的参数变化。本文将采用逐任务 LoRA 和输入侧 Fisher 摘要的两种配置分别记为 Final Fisher 与 Multi-depth Fisher。HiDe-Prompt 和 CODA-Prompt 则通过可扩展的输入提示适配任务。实验使用 TRACE 的生成式持续学习任务流与 CRG Algorithmic 的逐题可验证算法任务。 [EWC](https://doi.org/10.1073/pnas.1611835114) · [HiDe-Prompt](https://arxiv.org/abs/2310.07234) · [CODA-Prompt](https://arxiv.org/abs/2211.13218) · [TRACE](https://arxiv.org/abs/2310.06762) · [CRG Algorithmic](https://arxiv.org/html/2608.18574v3#A1)
 
-## 3. 方法
+## 3. 两种 Fisher 基线
+
+两种秩 8 配置使用相同的逐任务 LoRA、标定样本、探针观测总数、摘要秩和历史正则。区别在于估计 Fisher 时使用哪些读出以及如何分配六次观测。
+
+| 秩 8 基线 | 读出集合 $\mathcal D$ | Ouro 每批观测 | Inkling 每批观测 |
+| --- | --- | --- | --- |
+| Final Fisher | $\{D\}$ | 第 4 轮 6 次 | 第 3 轮 6 次 |
+| Multi-depth Fisher | $\{2,\ldots,D\}$ | 第 2、3、4 轮各 2 次 | 第 2、3 轮各 3 次 |
+
+每个读出都沿截至该轮的所有循环调用反向传播。Final Fisher 仅在末轮读出，仍包含前面各轮的梯度贡献。仅保留末次调用梯度的配置记为 Final Local，见 [§4.10](#410-循环梯度与预测保留的消融)。
 
 ### 3.1 逐任务共享 LoRA
 
@@ -202,14 +213,16 @@ $$
 | TRACE | 官方顺序 1，8 项任务 | 至多 1,000 条，5 个 epoch | $\mathrm{CE}_D$ | 全部 7,794 条 |
 | CRG Algorithmic | 发布顺序，10 项任务 | 1,600 条，3 个 epoch | $\mathrm{CE}_D$ | 每任务 400 条，共 4,000 条 |
 
-低秩方法只在冻结底座的循环核 Q/V 投影上加适配器。Ours 并列名义秩 8 与 32，后者每任务使用前者四倍的 LoRA 参数。两档均使用学习率 $3\times10^{-4}$、历史强度 $\lambda=0.1$、摘要秩上限 $q=24$ 和探针宽度 $p=8$。Fisher 每任务标定至多 128 条样本，每批做六次探针观测。中间读出用于 Fisher 标定，任务监督统一在最终读出。TRACE 的标定样本从训练源单独留出，CRG 的标定样本来自当前任务训练集。CRG 沿用原研究的算法任务顺序，按[数据生成种子 20261212](experiments/crg-algorithmic-seed11/data-manifest.json)固定 Reasoning Gym 的训练和评测实例。 [TRACE 数据](docs/studies/spectral-looplora/protocol.md) · [CRG 划分与校验器](experiments/crg-algorithmic-seed11/README.md)
+低秩方法只在冻结底座的循环核 Q/V 投影上加适配器。两种 Fisher 基线均使用每任务秩 8，Multi-depth Fisher 另设秩 32，每任务的 LoRA 参数量为秩 8 的四倍。三种配置均使用学习率 $3\times10^{-4}$、历史强度 $\lambda=0.1$、摘要秩上限 $q=24$ 和探针宽度 $p=8$。Fisher 每任务标定至多 128 条样本，每批做六次探针观测。中间读出用于 Fisher 标定，任务监督统一在最终读出。TRACE 的标定样本从训练源单独留出，CRG 的标定样本来自当前任务训练集。CRG 沿用原研究的算法任务顺序，按[数据生成种子 20261212](experiments/crg-algorithmic-seed11/data-manifest.json)固定 Reasoning Gym 的训练和评测实例。 [TRACE 数据](docs/studies/spectral-looplora/protocol.md) · [CRG 划分与校验器](experiments/crg-algorithmic-seed11/README.md)
 
-| 底座 | 原生轮数 $D$ | 循环核 Q/V 投影数 | Ours 的等权 Fisher 读出 | 评测后端 |
-| --- | ---: | ---: | --- | --- |
-| Ouro-1.4B | 4 | 48 | 第 2、3、4 轮 | vLLM 0.18.0 |
-| Inkling 2 Mini Base | 3 | 24 | 第 2、3 轮 | vLLM 0.35.0 |
+| 底座 | 原生轮数 $D$ | 循环核 Q/V 投影数 | Final Fisher 读出 | Multi-depth Fisher 读出 | 评测后端 |
+| --- | ---: | ---: | --- | --- | --- |
+| Ouro-1.4B | 4 | 48 | 第 4 轮 | 第 2、3、4 轮 | vLLM 0.18.0 |
+| Inkling 2 Mini Base | 3 | 24 | 第 3 轮 | 第 2、3 轮 | vLLM 0.35.0 |
 
 ### 4.2 对比基线
+
+Final Fisher 和 Multi-depth Fisher 的训练与标定见 [§3](#3-两种-fisher-基线)。以下列出其余六种顺序基线和离线对照。
 
 顺序 LoRA 在每个 Q/V 投影上维护一组秩 8 的因子，第一次以 Kaiming-uniform 初始化输入因子，输出因子置零。取 $\alpha=r$，每轮使用同一个 $BA$ 增量。各阶段从上一阶段的适配器权重开始，在当前任务上继续更新同一组因子。 [LoRA](https://arxiv.org/abs/2106.09685) · [顺序训练设置](docs/studies/spectral-looplora/baselines.md#顺序-lora)
 
@@ -221,7 +234,7 @@ SD-LoRA 采用论文式（4）的自回归移植。对每个任务 $i$ 和投影
 
 InfLoRA 在阶段开始时采集当前任务标定样本在各原生轮次的非 padding 投影输入。对输入 Gram 矩阵 $C$ 计算 $PCP$，其中 $P$ 投影到 DualGPM 未保护的空间。取主特征方向构成冻结的输入因子，只优化零初始化的输出因子。阶段结束后合并增量，再以当前阶段模型重估标定激活及历史空间。采用论文的激活迹能量定义，阈值为 $0.95+0.05(i-1)/K$。 [InfLoRA 论文](https://arxiv.org/html/2404.00228v3#S3.SS2.SSS2) · [移植细节](docs/studies/spectral-looplora/baselines.md)
 
-四个顺序训练的低秩基线和离线混合 LoRA 的名义秩均为 8。顺序 LoRA、混合 LoRA 和 O-LoRA 使用 $3\times10^{-4}$ 的学习率，InfLoRA 使用 $5\times10^{-4}$。InfLoRA 只训练 $B$，在 Ouro 上每阶段训练参数数目是秩 8 Ours 的一半。 [各方法参数量](experiments/trace-native-ce-seed11/report/comparison.md#peak-trainable-parameters) · [末轮监督实验配置](experiments/trace-native-ce-seed11/README.md)
+六种顺序训练的低秩基线和离线混合 LoRA 均列出名义秩 8 的结果。顺序 LoRA、混合 LoRA 和 O-LoRA 使用 $3\times10^{-4}$ 的学习率，InfLoRA 使用 $5\times10^{-4}$。InfLoRA 只训练 $B$，在 Ouro 上每阶段训练参数数目是任一秩 8 Fisher 基线的一半。 [各方法参数量](experiments/trace-native-ce-seed11/report/comparison.md#peak-trainable-parameters) · [末轮监督实验配置](experiments/trace-native-ce-seed11/README.md)
 
 两个提示基线各使用 32 个连续输入位置，保留原始文本和解码预算。路由查询取冻结底座原生最终读出在最后一个有效指令位置的状态。评测路由只依赖待解指令。两个移植版本均采用自回归输入和词表预测。 [提示方法移植说明](experiments/trace-crg-seven-methods-seed11/README.md#prompt-methods-on-ouro)
 
@@ -257,7 +270,7 @@ $$
 
 ### 4.4 Ouro-1.4B 主结果
 
-两套基准都只在第 4 轮计算任务交叉熵。TRACE 的两档 Ours 和六条顺序训练基线均从冻结 Ouro 重新训练，在 64 个训练阶段检查点上合计评测 498,816 条输入。CRG 的八条持续学习轨迹沿用原有的末轮监督，合计评测 320,000 条输入。 [CRG 主结果和资源统计](experiments/trace-crg-shared-fisher-seed11/report/main-summary.md#crg-algorithmic) · [TRACE 末轮监督的复现设置](experiments/trace-native-ce-seed11/README.md)
+两套基准都只在第 4 轮计算任务交叉熵。Ouro 在每套基准上各有九条主实验轨迹。TRACE 从冻结底座开始训练，在 72 个阶段检查点上合计评测 561,168 条输入。CRG 沿用末轮监督的 90 个阶段检查点，合计评测 360,000 条输入。 [九种配置的指标与资源](experiments/trace-native-ce-seed11/report/comparison.md) · [TRACE 末轮监督的复现设置](experiments/trace-native-ce-seed11/README.md)
 
 #### TRACE 官方顺序 1
 
@@ -273,13 +286,14 @@ $$
 | InfLoRA | 56.03 | 56.06 | +40.28 | -0.03 | +6.76 |
 | HiDe-Prompt | 49.99 | 50.72 | +29.57 | -0.83 | +12.89 |
 | CODA-Prompt | 29.73 | 48.64 | +34.27 | -21.62 | +5.15 |
-| Ours，秩 8 | 56.73 | 56.48 | +34.46 | +0.29 | +13.88 |
-| Ours，秩 32 | 57.91 | 58.30 | +36.20 | -0.45 | +13.98 |
+| Final Fisher，秩 8 | 56.85 | 57.86 | +33.55 | -1.16 | +16.51 |
+| Multi-depth Fisher，秩 8 | 56.73 | 56.48 | +34.46 | +0.29 | +13.88 |
+| Multi-depth Fisher，秩 32 | 57.91 | 58.30 | +36.20 | -0.45 | +13.98 |
 | LoRA + mixed training（离线） | 57.12 | — | — | — | — |
 
-在这一顺序与种子上，秩 8 Ours 的最终 OP 比 InfLoRA 高 0.70 个百分点。即时分差和后续阶段的任务保持分别贡献 0.42 和 0.28 个百分点。 [Ours 完整矩阵](experiments/trace-native-ce-seed11/report/ouro-trace/ours-rank8.md) · [InfLoRA 完整矩阵](experiments/trace-native-ce-seed11/report/ouro-trace/inflora.md)
+在这一顺序与种子上，秩 8 Multi-depth Fisher 的最终 OP 比 InfLoRA 高 0.70 个百分点。即时分差和后续阶段的任务保持分别贡献 0.42 和 0.28 个百分点。 [Multi-depth Fisher 完整矩阵](experiments/trace-native-ce-seed11/report/ouro-trace/ours-rank8.md) · [InfLoRA 完整矩阵](experiments/trace-native-ce-seed11/report/ouro-trace/inflora.md)
 
-秩 32 Ours 比秩 8 的最终 OP 高 1.18 个百分点，即时分数高 1.82 个百分点，BWT 低 0.73 个百分点。 [秩 32 Ours 完整矩阵](experiments/trace-native-ce-seed11/report/ouro-trace/ours-rank32.md)
+秩 32 Multi-depth Fisher 比秩 8 的最终 OP 高 1.18 个百分点，即时分数高 1.82 个百分点，BWT 低 0.73 个百分点。 [秩 32 Multi-depth Fisher 完整矩阵](experiments/trace-native-ce-seed11/report/ouro-trace/ours-rank32.md)
 
 顺序 LoRA 在四项整串匹配任务上去除预测与参考的首尾空白后，最终 OP 为 46.24，BWT 为 -13.21 个百分点。 [LoRA 完整矩阵](experiments/trace-native-ce-seed11/report/ouro-trace/lora.md)
 
@@ -287,7 +301,7 @@ $$
 
 SD-LoRA 学完 20Minuten 后，前七项任务的均分由 52.78 降至 18.14。去除首尾空白后，八项任务的最终 OP 为 30.31，BWT 为 -31.31 个百分点。同一阶段中，七个历史方向逐位一致，合计历史增量的 Frobenius 范数由 11.47 降至 4.37。 [SD-LoRA 完整矩阵](experiments/trace-native-ce-seed11/report/ouro-trace/sd-lora.md) · [训练检查点核验](docs/studies/spectral-looplora/sd-lora-audit.md#原生第四轮监督重跑)
 
-HiDe-Prompt 在最后阶段为 7,794 条测试样本中的 7,764 条选中了对应任务的提示，样本准确率为 99.62%。与 HiDe-Prompt 相比，秩 8 Ours 的最终 OP 高 6.74 个百分点，其中即时分数相差 5.76 个百分点，后续变化贡献 0.98 个百分点。 [HiDe-Prompt 完整矩阵与任务路由](experiments/trace-native-ce-seed11/report/ouro-trace/hide-prompt.md)
+HiDe-Prompt 在最后阶段为 7,794 条测试样本中的 7,764 条选中了对应任务的提示，样本准确率为 99.62%。与 HiDe-Prompt 相比，秩 8 Multi-depth Fisher 的最终 OP 高 6.74 个百分点，其中即时分数相差 5.76 个百分点，后续变化贡献 0.98 个百分点。 [HiDe-Prompt 完整矩阵与任务路由](experiments/trace-native-ce-seed11/report/ouro-trace/hide-prompt.md)
 
 CODA-Prompt 学完第三项任务 MeetingBank 后，C-STANCE 上输出单个合法选项的比例从 99.65% 降至 0.10%，FOMC 从 100% 降至 0.81%。这里先去掉首尾空白，再检查输出是否恰为 A、B 或 C。末阶段这两项任务的严格得分均为零，去掉首尾空白后的得分分别为 0 和 10.28。八项任务的最终 OP 从 29.73 变为 31.17，BWT 从 -21.62 变为 -19.97 个百分点。 [CODA-Prompt 完整矩阵](experiments/trace-native-ce-seed11/report/ouro-trace/coda-prompt.md) · [输出格式复算](experiments/trace-native-ce-seed11/report/trace-whitespace.md)
 
@@ -303,23 +317,24 @@ CODA-Prompt 学完第三项任务 MeetingBank 后，C-STANCE 上输出单个合�
 | InfLoRA | 43.600 | 43.925 | +35.975 | -0.361 | +8.833 |
 | HiDe-Prompt | 25.950 | 26.850 | +26.850 | -1.000 | +0.000 |
 | CODA-Prompt | 10.175 | 27.200 | +20.425 | -18.917 | +7.528 |
-| Ours，秩 8 | 48.300 | 48.250 | +39.425 | +0.056 | +9.806 |
-| Ours，秩 32 | 50.000 | 50.250 | +41.825 | -0.278 | +9.361 |
+| Final Fisher，秩 8 | 44.725 | 45.875 | +37.450 | -1.278 | +9.361 |
+| Multi-depth Fisher，秩 8 | 48.300 | 48.250 | +39.425 | +0.056 | +9.806 |
+| Multi-depth Fisher，秩 32 | 50.000 | 50.250 | +41.825 | -0.278 | +9.361 |
 | LoRA + mixed training（离线） | 46.725 | — | — | — | — |
 
-CRG 上，秩 8 和秩 32 LoopLoRA 与 InfLoRA 的最终 pass@1 分差分别为 +4.700 和 +6.400 个百分点，即时分差分别为 +4.325 和 +6.325 个百分点。秩 8 LoopLoRA 在 `ab` 和 `binary_alternation` 上相对 InfLoRA 的分差分别为 +35.50 和 +15.25 个百分点。 [CRG 八张完整矩阵](experiments/trace-crg-shared-fisher-seed11/report/crg-matrices.md)
+CRG 上，秩 8 和秩 32 Multi-depth Fisher 与 InfLoRA 的最终 pass@1 分差分别为 +4.700 和 +6.400 个百分点，即时分差分别为 +4.325 和 +6.325 个百分点。秩 8 Multi-depth Fisher 在 `ab` 和 `binary_alternation` 上相对 InfLoRA 的分差分别为 +35.50 和 +15.25 个百分点。 [九种配置的阶段矩阵](docs/README.md#主结果与阶段矩阵)
 
-前九个任务共 3,600 道题。秩 8 LoopLoRA 即时答对 1,581 道，其中 52 道在最终阶段答错，另有 54 道从错变对。InfLoRA 即时答对 1,550 道，其中 29 道在最终阶段答错，另有 16 道从错变对。 [CRG 逐题比较](experiments/trace-native-ce-seed11/report/crg-pairs.md)
+前九个任务共 3,600 道题。秩 8 Multi-depth Fisher 即时答对 1,581 道，其中 52 道在最终阶段答错，另有 54 道从错变对。InfLoRA 即时答对 1,550 道，其中 29 道在最终阶段答错，另有 16 道从错变对。 [CRG 逐题比较](experiments/trace-native-ce-seed11/report/crg-pairs.md)
 
 ### 4.5 Ouro 上秩 8 的机制消融
 
-四组配置均在第 4 轮计算任务交叉熵，每项任务单独增加一个秩 8 分支。启用正则时，当前任务的 Fisher 在该任务训练结束后标定，从下一项任务起参与历史约束。表中列出每个标定批次的探针观测次数。
+四组配置均在第 4 轮计算任务交叉熵，每项任务单独增加一个秩 8 分支。启用正则时，当前任务的 Fisher 在该任务训练结束后标定，从下一项任务起参与历史约束。表中列出每个标定批次的探针观测次数。 两种秩 8 基线沿用表 1 的检查点，另两组为无 Fisher 和 Fisher(2,4)。
 
 | 配置 | $\lambda$ | 第 2 轮 | 第 3 轮 | 第 4 轮 | 每批累计循环次数 |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| Fisher(2,3,4) | 0.1 | 2 | 2 | 2 | 18 |
+| Multi-depth Fisher（2,3,4） | 0.1 | 2 | 2 | 2 | 18 |
 | 无 Fisher | 0 | 0 | 0 | 0 | 0 |
-| Fisher(4) | 0.1 | 0 | 0 | 6 | 24 |
+| Final Fisher（4） | 0.1 | 0 | 0 | 6 | 24 |
 | Fisher(2,4) | 0.1 | 3 | 0 | 3 | 18 |
 
 [表 2](#表-2-两个底座上秩-8-的-fisher-标定读出)列出四组配置的最终分数与 BWT。
@@ -328,21 +343,21 @@ CRG 上，秩 8 和秩 32 LoopLoRA 与 InfLoRA 的最终 pass@1 分差分别为 
 
 在 TRACE 上，Fisher(2,4) 减去 Fisher(2,3,4) 的最终 OP 分差为 +1.545 个百分点。NumGLUE-cm 上，两个配置的最终答对数分别为 50 / 81 和 37 / 81。按八项任务等权计算，NumGLUE-cm 对应的分差为 +2.006 个百分点，另七项合计 −0.461 个百分点。 [两读出 Fisher 阶段矩阵](experiments/trace-native-ce-seed11/report/ouro-trace/fisher24.md)
 
-在 TRACE 上，三读出 LoopLoRA 与无 Fisher 的首阶段 LoRA 参数和 7,794 条测试生成完全一致。加入 Fisher 后，平均即时分数低 1.94 个百分点，旧任务后续变化的贡献高 30.20 个百分点，最终 OP 高 28.26 个百分点。 [无 Fisher 阶段矩阵](experiments/trace-native-ce-seed11/report/ouro-trace/without-fisher.md)
+在 TRACE 上，三读出 Multi-depth Fisher 与无 Fisher 的首阶段 LoRA 参数和 7,794 条测试生成完全一致。加入 Fisher 后，平均即时分数低 1.94 个百分点，旧任务后续变化的贡献高 30.20 个百分点，最终 OP 高 28.26 个百分点。 [无 Fisher 阶段矩阵](experiments/trace-native-ce-seed11/report/ouro-trace/without-fisher.md)
 
 学完 20Minuten 后，无 Fisher 在四项整串匹配任务上以换行结尾的预测从 0 条增至 2,297 条，共 2,902 条。去掉预测与参考的首尾空白后，无 Fisher 的最终 OP 从 28.47 变为 49.35，BWT 从 −34.22 变为 −10.37 个百分点。三读出版本的两项分数均未变化，去除首尾空白后的最终分差为 7.38 个百分点。 [计分敏感性](experiments/trace-native-ce-seed11/report/trace-whitespace.md)
 
-秩 8 下，三读出 Ours 相对无 Fisher 在 CRG 上的最终分差为 19.13 个百分点。按第 4.3 节的分解，后续阶段的分数变化贡献 17.43 个百分点。以 CRG 的 binary_matrix 为例，无 Fisher 从学完该任务时的 96.75% 降至最后阶段的 16.75%，Ours 从 94.00% 变为 91.25%。
+秩 8 下，三读出 Multi-depth Fisher 相对无 Fisher 在 CRG 上的最终分差为 19.13 个百分点。按第 4.3 节的分解，后续阶段的分数变化贡献 17.43 个百分点。以 CRG 的 binary_matrix 为例，无 Fisher 从学完该任务时的 96.75% 降至最后阶段的 16.75%，Multi-depth Fisher 从 94.00% 变为 91.25%。
 
 在 CRG 上，Fisher(2,4) 的最终分数比 Fisher(4) 高 4.225 个百分点，比 Fisher(2,3,4) 高 0.650 个百分点。 [CRG 消融指标与耗时](experiments/trace-crg-shared-fisher-seed11/report/ablation-summary.md#crg-algorithmic) · [CRG 对照矩阵](experiments/trace-crg-shared-fisher-seed11/report/crg-ablations.md)
 
 ### 4.6 Inkling 2 Mini Base 跨底座比较
 
-Inkling 2 Mini Base 在第 6 至 17 层之间执行原生三轮循环，层号从 0 开始。前六层和末六层各执行一次。两档 Ours、四个顺序低秩基线和离线混合 LoRA 均适配循环核的 24 个 Q/V 投影，两个提示基线使用 32 个连续输入位置。Ours 等权标定第 2、3 轮，每批各三组探针观测，摘要秩、探针宽度和历史强度沿用 Ouro 配方。每个读出经过底座的末六层和词表头。 [模型配置](https://huggingface.co/thinkingmachines/Inkling-2-Mini-Base/blob/b733a3f3232b24bf3f8015d80ca16705d972d40a/config.json)
+Inkling 2 Mini Base 在第 6 至 17 层之间执行原生三轮循环，层号从 0 开始。前六层和末六层各执行一次。两种 Fisher 基线、其余四个顺序低秩基线和离线混合 LoRA 均适配循环核的 24 个 Q/V 投影，两个提示基线使用 32 个连续输入位置。Final Fisher 在第 3 轮做六次探针观测。Multi-depth Fisher 等权标定第 2、3 轮，每批各三组探针观测，摘要秩、探针宽度和历史强度沿用 Ouro 配方。每个读出经过底座的末六层和词表头。 [模型配置](https://huggingface.co/thinkingmachines/Inkling-2-Mini-Base/blob/b733a3f3232b24bf3f8015d80ca16705d972d40a/config.json)
 
-本节的 16 条持续学习主实验轨迹、6 条秩 8 标定读出消融轨迹和两条离线混合训练轨迹采用同一冻结 Inkling 快照作为起点，使用第 4.1 节的样本划分、训练种子 11、有效训练批量 16 和逐任务生成上限。监督 token 由各底座的原生 tokenizer 编码，并在同一底座的各方法之间对齐。Inkling 训练采用官方专家权重的 BF16 反量化值，评测加载发布时的 NVFP4 与 MXFP8 打包权重。所有方法在 vLLM 中按输入长度稳定排序，每批至多提交 64 条请求。 [末轮监督配方](experiments/trace-native-ce-seed11/README.md#inkling-trace-与-crg) · [冻结权重和训练一致性检查](experiments/trace-native-ce-seed11/inkling-storage.md)
+本节的 18 条持续学习主实验轨迹、4 条额外的秩 8 标定读出对照轨迹和两条离线混合训练轨迹采用同一冻结 Inkling 快照作为起点，使用第 4.1 节的样本划分、训练种子 11、有效训练批量 16 和逐任务生成上限。监督 token 由各底座的原生 tokenizer 编码，并在同一底座的各方法之间对齐。Inkling 训练采用官方专家权重的 BF16 反量化值，评测加载发布时的 NVFP4 与 MXFP8 打包权重。所有方法在 vLLM 中按输入长度稳定排序，每批至多提交 64 条请求。 [末轮监督配方](experiments/trace-native-ce-seed11/README.md#inkling-trace-与-crg) · [冻结权重和训练一致性检查](experiments/trace-native-ce-seed11/inkling-storage.md)
 
-本节两个基准合计 198 个持续学习阶段，其中 144 个属于主实验，54 个属于标定读出消融。§4.10 另有 54 个 Inkling 训练阶段。两组实验均只在末轮监督。TRACE 上八种主实验配置各完成 2,220 次主监督更新，监督 2,049,440 个目标 token。CRG 上各完成 3,000 次主监督更新，监督 859,530 个目标 token。两种秩的 LoopLoRA 均使用 TRACE 独立标定集上的 53,038 个目标位置和 CRG 训练集上的 23,192 个目标位置来估计 Fisher。八种主实验配置在 TRACE 和 CRG 上分别生成并核验了 498,816 和 320,000 条阶段预测。 [统一监督的复现设置](experiments/trace-native-ce-seed11/README.md) · [CRG 真权重预检](experiments/inkling-mini-trace-crg-seed11/report/preflight-receipt.json) · [TRACE 分阶段训练统计](experiments/trace-native-ce-seed11/report/efficiency.md#inkling-trace-的两种秩与训练耗时)
+本节两个基准合计 198 个持续学习阶段，其中 162 个属于主实验，36 个属于额外的标定读出对照。§4.10 另有 54 个 Inkling 训练阶段。两组实验均只在末轮监督。TRACE 上九种主实验配置各完成 2,220 次主监督更新，监督 2,049,440 个目标 token。CRG 上各完成 3,000 次主监督更新，监督 859,530 个目标 token。三种 Fisher 主表配置均使用 TRACE 独立标定集上的 53,038 个目标位置和 CRG 训练集上的 23,192 个目标位置来估计 Fisher。九种主实验配置在 TRACE 和 CRG 上分别生成并核验了 561,168 和 360,000 条阶段预测。 [统一监督的复现设置](experiments/trace-native-ce-seed11/README.md) · [CRG 真权重预检](experiments/inkling-mini-trace-crg-seed11/report/preflight-receipt.json) · [TRACE 分阶段训练统计](experiments/trace-native-ce-seed11/report/efficiency.md#inkling-trace-的两种秩与训练耗时)
 
 #### Inkling 在 TRACE 官方顺序 1 上的结果
 
@@ -356,15 +371,16 @@ Inkling 2 Mini Base 在第 6 至 17 层之间执行原生三轮循环，层号�
 | InfLoRA | 64.24 | 64.00 | +47.22 | +0.28 | +7.23 |
 | HiDe-Prompt | 52.63 | 57.57 | +30.15 | -5.65 | +19.39 |
 | CODA-Prompt | 29.19 | 62.40 | +45.61 | -37.96 | +7.25 |
-| Ours，秩 8 | 65.58 | 65.44 | +48.93 | +0.16 | +6.93 |
-| Ours，秩 32 | 66.50 | 66.34 | +49.13 | +0.19 | +7.71 |
+| Final Fisher，秩 8 | 65.88 | 66.14 | +48.50 | -0.30 | +8.22 |
+| Multi-depth Fisher，秩 8 | 65.58 | 65.44 | +48.93 | +0.16 | +6.93 |
+| Multi-depth Fisher，秩 32 | 66.50 | 66.34 | +49.13 | +0.19 | +7.71 |
 | LoRA + mixed training（离线） | 64.07 | — | — | — | — |
 
 顺序 LoRA 在严格匹配下的最终 OP 为 22.89，BWT 为 -48.50 个百分点。学完最后一个任务 20Minuten 后，四个整串匹配任务中有 2,850 / 2,902 条生成以换行结尾，前一阶段为 0 条。去除这四项任务预测与参考的首尾空白后，最终 OP 为 53.90，BWT 为 -13.06 个百分点。 [完整阶段矩阵和逐任务计数](experiments/trace-native-ce-seed11/report/inkling-trace/lora.md)
 
-秩 8 LoopLoRA 的最终 OP 在两种计分下均为 65.58，BWT 均为 +0.16 个百分点。去除首尾空白后，它比顺序 LoRA 的即时分数高 0.12 个百分点，最终分数高 11.68 个百分点。其中 11.56 个百分点来自旧任务在后续训练中的分数变化。 [秩 8 完整矩阵](experiments/trace-native-ce-seed11/report/inkling-trace/ours-rank8.md) · [计分敏感性分析](experiments/trace-native-ce-seed11/report/trace-whitespace.md)
+秩 8 Multi-depth Fisher 的最终 OP 在两种计分下均为 65.58，BWT 均为 +0.16 个百分点。去除首尾空白后，它比顺序 LoRA 的即时分数高 0.12 个百分点，最终分数高 11.68 个百分点。其中 11.56 个百分点来自旧任务在后续训练中的分数变化。 [秩 8 完整矩阵](experiments/trace-native-ce-seed11/report/inkling-trace/ours-rank8.md) · [计分敏感性分析](experiments/trace-native-ce-seed11/report/trace-whitespace.md)
 
-O-LoRA 与秩 8 LoopLoRA 都为每项任务增加可训练的输入和输出因子，各更新 835,584 个参数。LoopLoRA 的最终分数高 5.16 个百分点，即时分差贡献 0.58，后续训练中的变化贡献 4.58。O-LoRA 在 Py150 和 MeetingBank 上从即时到最终分别下降 12.85 和 11.21 个百分点，LoopLoRA 分别上升 0.27 和 0.03 个百分点。 [O-LoRA 完整矩阵](experiments/trace-native-ce-seed11/report/inkling-trace/o-lora.md)
+O-LoRA 与秩 8 Multi-depth Fisher 都为每项任务增加可训练的输入和输出因子，各更新 835,584 个参数。Multi-depth Fisher 的最终分数高 5.16 个百分点，即时分差贡献 0.58，后续训练中的变化贡献 4.58。O-LoRA 在 Py150 和 MeetingBank 上从即时到最终分别下降 12.85 和 11.21 个百分点，Multi-depth Fisher 分别上升 0.27 和 0.03 个百分点。 [O-LoRA 完整矩阵](experiments/trace-native-ce-seed11/report/inkling-trace/o-lora.md)
 
 SD-LoRA 学完 20Minuten 后，ScienceQA 的得分从 88.45 变为 0，NumGLUE-cm 从 69.14 变为 8.64，NumGLUE-ds 从 66.46 变为 0.31。去掉四项整串匹配任务预测与参考的首尾空白后，最终 OP 从 20.67 变为 26.74，BWT 从 −49.08 变为 −42.14 个百分点。 [SD-LoRA 完整矩阵](experiments/trace-native-ce-seed11/report/inkling-trace/sd-lora.md) · [两种计分的复算](experiments/trace-native-ce-seed11/report/trace-whitespace.md)
 
@@ -372,11 +388,11 @@ HiDe-Prompt 在末阶段为 7,794 个样本中的 7,751 个选中对应任务的
 
 CODA-Prompt 学完第 4 项任务 Py150 后，C-STANCE 上仅输出单个合法选项的比例从 99.90% 变为 8.35%，FOMC 从 92.54% 变为 0.60%。最后阶段这两个比例分别为 52.90% 和 5.04%。去掉四项整串匹配任务预测与参考的首尾空白后，最终 OP 从 29.19 变为 29.47。 [CODA-Prompt 完整矩阵](experiments/trace-native-ce-seed11/report/inkling-trace/coda-prompt.md) · [逐阶段的合法选项输出率](experiments/trace-native-ce-seed11/report/trace-whitespace.md)
 
-相比同秩 InfLoRA，秩 8 LoopLoRA 在八个任务中有七个最终分数更高，Py150 低 0.10 个百分点。最终 OP 高 1.34 个百分点，其中即时分数贡献 +1.45 个百分点，旧任务的后续变化贡献 −0.11 个百分点。NumGLUE-cm、C-STANCE 和 NumGLUE-ds 的即时分差分别为 +4.94、+2.95 和 +2.46 个百分点。两种方法的最终 OP 与 BWT 均不受去除首尾空白影响。 [InfLoRA 完整矩阵](experiments/trace-native-ce-seed11/report/inkling-trace/inflora.md) · [逐阶段变化](experiments/trace-native-ce-seed11/report/stage-transfer.md#trace)
+相比同秩 InfLoRA，秩 8 Multi-depth Fisher 在八个任务中有七个最终分数更高，Py150 低 0.10 个百分点。最终 OP 高 1.34 个百分点，其中即时分数贡献 +1.45 个百分点，旧任务的后续变化贡献 −0.11 个百分点。NumGLUE-cm、C-STANCE 和 NumGLUE-ds 的即时分差分别为 +4.94、+2.95 和 +2.46 个百分点。两种方法的最终 OP 与 BWT 均不受去除首尾空白影响。 [InfLoRA 完整矩阵](experiments/trace-native-ce-seed11/report/inkling-trace/inflora.md) · [逐阶段变化](experiments/trace-native-ce-seed11/report/stage-transfer.md#trace)
 
-将 LoopLoRA 的秩从 8 提升到 32，最终 OP 从 65.58 升至 66.50，即时分数提高 0.89 个百分点。最终分数在四项任务上升、四项下降。NumGLUE-cm 有 81 个样本，两个版本分别答对 60 和 65 题。由于 OP 对任务等权，这五题的差距对总体分数贡献了 0.77 个百分点。 [秩 32 完整矩阵](experiments/trace-native-ce-seed11/report/inkling-trace/ours-rank32.md)
+将 Multi-depth Fisher 的秩从 8 提升到 32，最终 OP 从 65.58 升至 66.50，即时分数提高 0.89 个百分点。最终分数在四项任务上升、四项下降。NumGLUE-cm 有 81 个样本，两个版本分别答对 60 和 65 题。由于 OP 对任务等权，这五题的差距对总体分数贡献了 0.77 个百分点。 [秩 32 完整矩阵](experiments/trace-native-ce-seed11/report/inkling-trace/ours-rank32.md)
 
-学完 C-STANCE、尚未学习 FOMC 时，秩 8 LoopLoRA 和 InfLoRA 各自的 496 条 FOMC 输出均以空格开头，严格得分均为 0。去除首尾空白后分别答对 277 和 311 题。学完 FOMC 后，两者的输出均不再以空格开头，分别答对 340 和 337 题。 [两种计分下的即时分数、净习得和 FWT](experiments/trace-native-ce-seed11/report/trace-whitespace.md#学习前的输出格式影响净习得和前向迁移)
+学完 C-STANCE、尚未学习 FOMC 时，秩 8 Multi-depth Fisher 和 InfLoRA 各自的 496 条 FOMC 输出均以空格开头，严格得分均为 0。去除首尾空白后分别答对 277 和 311 题。学完 FOMC 后，两者的输出均不再以空格开头，分别答对 340 和 337 题。 [两种计分下的即时分数、净习得和 FWT](experiments/trace-native-ce-seed11/report/trace-whitespace.md#学习前的输出格式影响净习得和前向迁移)
 
 #### Inkling 在 CRG Algorithmic 上的结果
 
@@ -392,13 +408,14 @@ CODA-Prompt 学完第 4 项任务 Py150 后，C-STANCE 上仅输出单个合法�
 | InfLoRA | 47.925 | 48.050 | +39.275 | -0.139 | +9.750 |
 | HiDe-Prompt | 33.800 | 34.950 | +27.225 | -1.278 | +8.583 |
 | CODA-Prompt | 9.075 | 21.375 | +14.875 | -13.667 | +7.222 |
-| Ours，秩 8 | 47.850 | 48.175 | +38.175 | -0.361 | +11.111 |
-| Ours，秩 32 | 48.575 | 48.325 | +38.500 | +0.278 | +10.917 |
+| Final Fisher，秩 8 | 47.800 | 47.850 | +38.850 | -0.056 | +10.000 |
+| Multi-depth Fisher，秩 8 | 47.850 | 48.175 | +38.175 | -0.361 | +11.111 |
+| Multi-depth Fisher，秩 32 | 48.575 | 48.325 | +38.500 | +0.278 | +10.917 |
 | LoRA + mixed training（离线） | 47.000 | — | — | — | — |
 
-顺序 LoRA 和秩 8 LoopLoRA 的即时分数分别为 48.275 和 48.175。两者最终分数分别为 30.625 和 47.850。在前九项任务中，顺序 LoRA 有 849 道题从对变错，143 道从错变对。在 `binary_matrix` 的 400 道题中，它刚学完时答对 375 道，最后答对 30 道。 [顺序 LoRA 完整矩阵](experiments/trace-native-ce-seed11/report/inkling-crg/lora.md)
+顺序 LoRA 和秩 8 Multi-depth Fisher 的即时分数分别为 48.275 和 48.175。两者最终分数分别为 30.625 和 47.850。在前九项任务中，顺序 LoRA 有 849 道题从对变错，143 道从错变对。在 `binary_matrix` 的 400 道题中，它刚学完时答对 375 道，最后答对 30 道。 [顺序 LoRA 完整矩阵](experiments/trace-native-ce-seed11/report/inkling-crg/lora.md)
 
-O-LoRA 和秩 8 LoopLoRA 每阶段各训练 835,584 个参数。LoopLoRA 减去 O-LoRA 的即时分差为 +4.025 个百分点，旧任务后续变化项为 +7.975 个百分点，最终分差为 +12.000 个百分点。 [O-LoRA 完整矩阵](experiments/trace-native-ce-seed11/report/inkling-crg/o-lora.md)
+O-LoRA 和秩 8 Multi-depth Fisher 每阶段各训练 835,584 个参数。Multi-depth Fisher 减去 O-LoRA 的即时分差为 +4.025 个百分点，旧任务后续变化项为 +7.975 个百分点，最终分差为 +12.000 个百分点。 [O-LoRA 完整矩阵](experiments/trace-native-ce-seed11/report/inkling-crg/o-lora.md)
 
 SD-LoRA 在前九项任务的 3,600 道题中，有 650 道从学完该任务时答对变为最终答错，89 道从错变对。学习 `ab` 前后，前九项任务的方向保持不变，合计历史增量的 Frobenius 范数从 6.78 变为 5.94。 [SD-LoRA 完整矩阵](experiments/trace-native-ce-seed11/report/inkling-crg/sd-lora.md) · [两个底座的历史增量核验](docs/studies/spectral-looplora/sd-lora-audit.md#两个底座的历史增量)
 
@@ -406,17 +423,17 @@ HiDe-Prompt 在末阶段选对任务提示的样本数为 3,950 / 4,000，答对
 
 CODA-Prompt 在前九项任务中有 637 道题从对变错，145 道从错变对。`rotate_matrix` 的即时分数和最终分数分别为 53.50 和 12.75，`string_manipulation` 分别为 41.00 和 0.25。 [CODA-Prompt 完整矩阵](experiments/trace-native-ce-seed11/report/inkling-crg/coda-prompt.md) · [逐题计数](experiments/trace-native-ce-seed11/report/crg-pairs.md)
 
-与同秩 InfLoRA 相比，秩 8 Ours 的即时分数高 0.125 个百分点，最终分数低 0.075 个百分点，对应 4,000 道题中少答对 3 道。Ours 在 `ab` 上高 12.25 个百分点，InfLoRA 在 `binary_alternation`、`binary_matrix` 和 `jugs` 上分别高 5.75、3.00 和 3.00 个百分点。 [Ours 完整矩阵](experiments/trace-native-ce-seed11/report/inkling-crg/ours-rank8.md) · [InfLoRA 完整矩阵](experiments/trace-native-ce-seed11/report/inkling-crg/inflora.md)
+与同秩 InfLoRA 相比，秩 8 Multi-depth Fisher 的即时分数高 0.125 个百分点，最终分数低 0.075 个百分点，对应 4,000 道题中少答对 3 道。Multi-depth Fisher 在 `ab` 上高 12.25 个百分点，InfLoRA 在 `binary_alternation`、`binary_matrix` 和 `jugs` 上分别高 5.75、3.00 和 3.00 个百分点。 [Multi-depth Fisher 完整矩阵](experiments/trace-native-ce-seed11/report/inkling-crg/ours-rank8.md) · [InfLoRA 完整矩阵](experiments/trace-native-ce-seed11/report/inkling-crg/inflora.md)
 
-秩 8 Ours 与 InfLoRA 在 341 道题上的对错不同，其中 169 道仅 Ours 答对，172 道仅 InfLoRA 答对。前九个任务从学完该任务到最终阶段，Ours 有 50 道题从对变错、37 道从错变对，InfLoRA 分别为 26 道和 21 道。 [逐题计数与复算](experiments/trace-native-ce-seed11/report/crg-pairs.md)
+秩 8 Multi-depth Fisher 与 InfLoRA 在 341 道题上的对错不同，其中 169 道仅 Multi-depth Fisher 答对，172 道仅 InfLoRA 答对。前九个任务从学完该任务到最终阶段，Multi-depth Fisher 有 50 道题从对变错、37 道从错变对，InfLoRA 分别为 26 道和 21 道。 [逐题计数与复算](experiments/trace-native-ce-seed11/report/crg-pairs.md)
 
-秩 32 Ours 的最终 pass@1 为 48.575%，比秩 8 Ours 高 0.725 个百分点，比秩 8 InfLoRA 高 0.650 个百分点。相对 InfLoRA，最后一项任务 `ab` 多答对 58 道，前九项任务合计少答对 32 道。秩 32 Ours 在前九项任务上有 39 道题从对变错、49 道从错变对，因而 BWT 为 +0.278 个百分点。 [秩 32 完整矩阵](experiments/trace-native-ce-seed11/report/inkling-crg/ours-rank32.md) · [逐任务配对](experiments/trace-native-ce-seed11/report/crg-pairs.json)
+秩 32 Multi-depth Fisher 的最终 pass@1 为 48.575%，比秩 8 Multi-depth Fisher 高 0.725 个百分点，比秩 8 InfLoRA 高 0.650 个百分点。相对 InfLoRA，最后一项任务 `ab` 多答对 58 道，前九项任务合计少答对 32 道。秩 32 Multi-depth Fisher 在前九项任务上有 39 道题从对变错、49 道从错变对，因而 BWT 为 +0.278 个百分点。 [秩 32 完整矩阵](experiments/trace-native-ce-seed11/report/inkling-crg/ours-rank32.md) · [逐任务配对](experiments/trace-native-ce-seed11/report/crg-pairs.json)
 
 #### Inkling 秩 8 的机制消融
 
-Inkling 的原生末轮为第 3 轮，取第 2 轮和末轮的读出集合与主方法相同。消融覆盖 $\{2,3\}$ 的四个子集。保留每任务新增秩 8 分支和第 3 轮交叉熵，改变历史正则的标定读出。启用 Fisher 时，每个标定批次共做六次观测。Fisher(2,3) 每轮各三次，Fisher(3) 或 Fisher(2) 将六次观测分配给单一读出。三组每批分别累计执行 15、18、12 轮循环。无 Fisher 组跳过标定，历史强度设为零。 [实验协议](experiments/inkling-fisher-ablation-seed11/README.md)
+Inkling 的原生末轮为第 3 轮。消融覆盖 $\{2,3\}$ 的四个子集。保留每任务新增秩 8 分支和第 3 轮交叉熵，改变历史正则的标定读出。启用 Fisher 时，每个标定批次共做六次观测。Fisher(2,3) 每轮各三次，Fisher(3) 或 Fisher(2) 将六次观测分配给单一读出。三组每批分别累计执行 15、18、12 轮循环。无 Fisher 组跳过标定，历史强度设为零。 [实验协议](experiments/inkling-fisher-ablation-seed11/README.md)
 
-[表 2](#表-2-两个底座上秩-8-的-fisher-标定读出)中，Fisher(2,3) 沿用秩 8 主实验检查点。两套任务流的另外六条轨迹独立训练，共 54 个阶段、15,660 次主监督更新、492 个阶段与任务组合和 307,056 条测试生成。每条轨迹的主监督更新次数和目标 token 数与该任务流的主实验一致。Inkling 的秩 8 消融与主方法均沿用评测配置中的 `eval_seed=3417`，解码方式为贪心。 [逐阶段矩阵](docs/README.md#inkling-秩-8-消融)
+[表 2](#表-2-两个底座上秩-8-的-fisher-标定读出)中，Multi-depth Fisher 和 Final Fisher 复用表 1 的秩 8 检查点。归档时，Final Fisher、无 Fisher 与 Fisher(2) 在两套任务流上各自训练，六条轨迹中两条计入主表，四条计作额外对照。六条轨迹合计 54 个阶段、15,660 次主监督更新、492 个阶段与任务组合和 307,056 条测试生成。每条轨迹的主监督更新次数和目标 token 数与该任务流的主实验一致。四组秩 8 配置均沿用评测配置中的 `eval_seed=3417`，解码方式为贪心。 [逐阶段矩阵](docs/README.md#inkling-秩-8-消融)
 
 TRACE 上，Fisher(2,3) 相对 Fisher(3) 的即时分数差为 −0.699 个百分点，BWT 差为 +0.452 个百分点，最终 OP 差为 −0.304 个百分点。相对 Fisher(2)，三项分差依次为 −0.762、+1.365 和 +0.432 个百分点。
 
@@ -424,9 +441,20 @@ TRACE 无 Fisher 组学完最后一项 20Minuten 后，四项整串匹配任务�
 
 CRG 上，Fisher(2,3)、Fisher(3)、Fisher(2) 和无 Fisher 在末阶段分别答对 1,914、1,912、1,877 和 1,299 道题，共 4,000 道。Fisher(2,3) 相对 Fisher(3) 的即时分数差为 +0.325 个百分点，旧任务后续变化的贡献为 −0.275 个百分点，最终 pass@1 差为 +0.050 个百分点。相对无 Fisher，Fisher(2,3) 的最终 pass@1 高 15.375 个百分点，其中即时分差为 +3.425 个百分点，旧任务后续变化的贡献为 +11.950 个百分点。
 
-### 4.7 LoopLoRA 与六个顺序基线的分差分解
+### 4.7 Fisher 基线的分差分解
 
-每组以指定秩的 LoopLoRA 减去相应基线。按 §4.3，将最终分差 $\Delta A$ 分为即时分差 $\Delta I$ 和旧任务后续变化的贡献 $\Delta C=(K-1)\Delta\mathrm{BWT}/K$。三项均以百分点计，由未舍入的分数独立计算。
+按 §4.3，将最终分差 $\Delta A$ 分为即时分差 $\Delta I$ 和旧任务后续变化的贡献 $\Delta C=(K-1)\Delta\mathrm{BWT}/K$。三项均以百分点计，由未舍入的分数独立计算。
+
+下表固定秩 8。前三列分差取 Multi-depth Fisher 减 Final Fisher，后三列取 Final Fisher 减 InfLoRA。
+
+| 底座与基准 | 多读出 − 末轮 ΔA | ΔI | ΔC | 末轮 − InfLoRA ΔA | ΔI | ΔC |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Ouro TRACE | −0.118 | −1.383 | +1.264 | +0.816 | +1.804 | −0.988 |
+| Ouro CRG | +3.575 | +2.375 | +1.200 | +1.125 | +1.950 | −0.825 |
+| Inkling TRACE | −0.304 | −0.699 | +0.396 | +1.642 | +2.147 | −0.505 |
+| Inkling CRG | +0.050 | +0.325 | −0.275 | −0.125 | −0.200 | +0.075 |
+
+下表分别以秩 8 和秩 32 的 Multi-depth Fisher 减去左列的顺序训练基线。
 
 | 基线 | 底座与基准 | 秩 8 ΔA | 秩 8 ΔI | 秩 8 ΔC | 秩 32 ΔA | 秩 32 ΔI | 秩 32 ΔC |
 | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |
@@ -457,24 +485,24 @@ CRG 上，Fisher(2,3)、Fisher(3)、Fisher(2) 和无 Fisher 在末阶段分别�
 
 按任务分数计算时，各任务权重为 $1/K$。 [逐任务矩阵](docs/README.md#主结果与阶段矩阵) · [各阶段的影响](experiments/trace-native-ce-seed11/report/stage-transfer.md)
 
-InfLoRA 固定输入因子，LoopLoRA 同时学习输入、输出因子。以下比较两种方法的单任务秩 8 配置。Ouro 上两者每阶段分别训练 786,432 和 1,572,864 个参数，Inkling 上分别训练 393,216 和 835,584 个参数。
+InfLoRA 固定输入因子，两种 Fisher 基线同时学习输入、输出因子。按单任务秩 8 计算，Ouro 上 InfLoRA 和任一 Fisher 基线每阶段分别训练 786,432 和 1,572,864 个参数，Inkling 上分别训练 393,216 和 835,584 个参数。
 
-若要在最后一项任务后继续学习，需保留适配器及其历史状态。按检查点中这些张量的字节数计算，在 TRACE 上，秩 8 LoopLoRA 和 InfLoRA 分别占用 120.0 和 108.4 MiB（Ouro）、66.0 和 55.1 MiB（Inkling）。在 CRG 上，分别为 150.0 和 233.1 MiB（Ouro）、82.5 和 106.4 MiB（Inkling）。该统计包含历史摘要，排除底座与文件元数据。推理时两种方法都可以将更新合并到冻结投影。
+若要在最后一项任务后继续学习，需保留适配器及其历史状态。两种秩 8 Fisher 基线的状态大小相同。在 TRACE 上，每种 Fisher 基线在 Ouro 和 Inkling 上分别占 120.0 和 66.0 MiB，InfLoRA 分别占 108.4 和 55.1 MiB。在 CRG 上，两种 Fisher 基线各占 150.0 和 82.5 MiB，InfLoRA 分别占 233.1 和 106.4 MiB。该统计包含历史摘要，排除底座与文件元数据。推理时这三种方法都可以将更新合并到冻结投影。
 
 ### 4.8 普通 LoRA 的离线混合训练
 
-混合训练和顺序训练的普通 LoRA 全程各使用一组秩 8 因子。Ours 的秩按单任务计算，推理时合并所有已学分支。四种配置在同一底座和基准上使用相同的主监督样本、目标 token 数和优化步数。下表用混合训练的最终分数减去对照方法的最终分数，单位为百分点，各列在舍入前计算。 [最后一步逐任务分差](experiments/mixed-lora-seed11/report/comparison.md)
+混合训练和顺序训练的普通 LoRA 全程各使用一组秩 8 因子。两种 Fisher 基线的秩按单任务计算，推理时合并所有已学分支。五种配置在同一底座和基准上使用相同的主监督样本、目标 token 数和优化步数。下表用混合训练的最终分数减去对照方法的最终分数，单位为百分点，各列在舍入前计算。 [最后一步逐任务分差](experiments/mixed-lora-seed11/report/comparison.md)
 
-| 底座与基准 | 混合 − 顺序 LoRA | 混合 − Ours 秩 8 | 混合 − Ours 秩 32 |
-| --- | ---: | ---: | ---: |
-| Ouro TRACE | +15.03 | +0.38 | -0.80 |
-| Ouro CRG | +19.950 | -1.575 | -3.275 |
-| Inkling TRACE | +41.18 | -1.51 | -2.43 |
-| Inkling CRG | +16.375 | -0.850 | -1.575 |
+| 底座与基准 | 混合 − 顺序 LoRA | 混合 − Final Fisher 秩 8 | 混合 − Multi-depth Fisher 秩 8 | 混合 − Multi-depth Fisher 秩 32 |
+| --- | ---: | ---: | ---: | ---: |
+| Ouro TRACE | +15.03 | +0.27 | +0.38 | -0.80 |
+| Ouro CRG | +19.950 | +2.000 | -1.575 | -3.275 |
+| Inkling TRACE | +41.18 | -1.82 | -1.51 | -2.43 |
+| Inkling CRG | +16.375 | -0.800 | -0.850 | -1.575 |
 
 混合训练的两个 TRACE 运行各评测 8 个检查点，两个 CRG 运行各评测 10 个，共 36 个检查点、328 个逐任务分数、204,704 条生成记录。图中第 0 步为冻结底座，每个点均为全部测试任务的宏平均，包括顺序训练尚未学习的任务。横轴按累计优化步数对齐，各检查点已经接触的训练任务和监督 token 组成可以不同。 [四张完整矩阵](docs/README.md#离线混合训练)
 
-![混合与顺序 LoRA 及两档 LoopLoRA 的全测试集分数随优化步数的变化](experiments/mixed-lora-seed11/report/performance-by-step.svg)
+![混合与顺序 LoRA 及两种 Fisher 基线的全测试集分数随优化步数的变化](experiments/mixed-lora-seed11/report/performance-by-step.svg)
 
 两种训练均按有效批中的答案 token 数归一化交叉熵。在 Ouro TRACE 中，ScienceQA 和 FOMC 各使用 5,000 条次样本。顺序 LoRA 中两项各占 14.19% 的优化步。混合训练中，两项在每步监督 token 中的占比对所有步取平均后分别为 47.58% 和 0.48%。该占比描述交叉熵的归一化权重。 [两套底座上的逐任务监督量](experiments/mixed-lora-seed11/report/supervision.md)
 
@@ -482,13 +510,13 @@ InfLoRA 固定输入因子，LoopLoRA 同时学习输入、输出因子。以下
 
 ### 4.9 旧任务上的预测漂移与细化漂移
 
-两种底座和两个基准均比较 LoRA、O-LoRA、SD-LoRA、InfLoRA、HiDe-Prompt、CODA-Prompt 和两个秩的 LoopLoRA。在秩 8 下，Ouro 的 Fisher(2,3,4) 另与同结构的无 Fisher、Fisher(4) 和 Fisher(2,4) 比较。Inkling 的 Fisher(2,3) 另与无 Fisher、Fisher(3) 和 Fisher(2) 比较。各方法使用 §4.4 至 §4.6 的训练检查点。生成分数取自原有 vLLM 评测，漂移用原生 PyTorch 教师强制前向计算。
+两种底座和两个基准均比较表 1 的九种顺序训练配置。每组另含两条秩 8 对照轨迹，分别为无 Fisher 和 Fisher(2,4)（Ouro）或 Fisher(2)（Inkling）。各方法使用 §4.4 至 §4.6 的训练检查点。生成分数取自原有 vLLM 评测，漂移用原生 PyTorch 教师强制前向计算。
 
 对每项旧任务 $i$，固定测试集指令及参考答案前缀，使用任务刚学完的检查点与所有后续检查点，在全词表上计算命题 1 的 $J,M,R$ 以及末轮 $\mathrm{KL}_D$。同一底座的所有方法与消融使用相同的诊断读出，Ouro 取 $\{2,3,4\}$，Inkling 取 $\{2,3\}$，各深度等权。先对题内答案位置平均，再对题平均。主要统计量为 $i<K$ 的 $i\to K$ 漂移按任务等权平均，与 BWT 使用相同的任务和检查点对。各方法用各自的历史预测作为锚点。离线混合训练从起点接触全部任务，缺少逐任务获取时点，单列于 §4.8。 [测量协议与对照](experiments/refinement-drift-seed11/README.md)
 
-#### 六个顺序基线与两个秩的漂移
+#### 九种顺序训练配置的漂移
 
-本节的主实验与标定读出消融合计 44 条轨迹、396 个训练检查点和 1,606 个旧任务与后续阶段的配对。每个底座、每个基准均有 8 条主实验轨迹和 3 条独立消融轨迹。TRACE 的前 7 项任务含 7,594 条测试记录，CRG 的前 9 项含 3,600 条。参考答案按对应任务的生成预算截取。主统计不含另加的 EOS。下表每格为**预测漂移 $M$ / 细化漂移 $R$**，单位为 $10^{-3}$ nat。各底座的读出和词表不同。 [主实验与 Ouro 消融](experiments/refinement-drift-seed11/report/overview.md) · [Inkling 消融](experiments/inkling-fisher-ablation-seed11/report/overview.md) · [两秩与六基线的 48 组配对比较](experiments/refinement-drift-seed11/report/baselines.md)
+本节的主实验与标定读出消融合计 44 条轨迹、396 个训练检查点和 1,606 个旧任务与后续阶段的配对。每个底座、每个基准均有 9 条主实验轨迹和 2 条额外的读出对照轨迹。TRACE 的前 7 项任务含 7,594 条测试记录，CRG 的前 9 项含 3,600 条。参考答案按对应任务的生成预算截取。主统计不含另加的 EOS。下表每格为**预测漂移 $M$ / 细化漂移 $R$**，单位为 $10^{-3}$ nat。各底座的读出和词表不同。 [Ouro 全部与 Inkling 八种配置](experiments/refinement-drift-seed11/report/overview.md) · [Inkling 的 Final Fisher 及其余两种对照](experiments/inkling-fisher-ablation-seed11/report/overview.md) · [Multi-depth Fisher 两秩与六基线的 48 组配对比较](experiments/refinement-drift-seed11/report/baselines.md)
 
 | 方法 | Ouro TRACE | Ouro CRG | Inkling TRACE | Inkling CRG |
 | --- | ---: | ---: | ---: | ---: |
@@ -498,14 +526,15 @@ InfLoRA 固定输入因子，LoopLoRA 同时学习输入、输出因子。以下
 | InfLoRA | 8.50 / 5.53 | 4.20 / 1.42 | 13.01 / 4.07 | 10.24 / 2.74 |
 | HiDe-Prompt | 122.48 / 37.56 | 252.39 / 337.40 | 434.21 / 158.83 | 541.80 / 181.09 |
 | CODA-Prompt | 1220.19 / 351.98 | 592.45 / 243.70 | 449.88 / 158.47 | 697.73 / 215.39 |
-| LoopLoRA 秩 8 | 25.59 / 23.94 | 6.97 / 3.56 | 18.33 / 7.07 | 12.64 / 3.05 |
-| LoopLoRA 秩 32 | 20.56 / 19.50 | 9.15 / 5.30 | 20.43 / 7.46 | 15.23 / 3.54 |
+| Final Fisher 秩 8 | 18.63 / 14.21 | 11.61 / 5.24 | 17.84 / 6.44 | 18.57 / 4.26 |
+| Multi-depth Fisher 秩 8 | 25.59 / 23.94 | 6.97 / 3.56 | 18.33 / 7.07 | 12.64 / 3.05 |
+| Multi-depth Fisher 秩 32 | 20.56 / 19.50 | 9.15 / 5.30 | 20.43 / 7.46 | 15.23 / 3.54 |
 
-在两个底座、两个基准、两个秩各自对六个基线的 48 组比较中，$\Delta M$ 和 $\Delta R$ 的符号在每组内相同。相对 LoRA、O-LoRA、SD-LoRA、HiDe-Prompt 和 CODA-Prompt 的 40 组比较中，LoopLoRA 的两项漂移均较低。相对 InfLoRA 的 8 组比较中，两项均较高。末轮 KL 的比较有一处方向不同。在 Inkling CRG 上，秩 8 LoopLoRA 的末轮 KL 为 17.00，InfLoRA 为 18.80。
+在 Multi-depth Fisher 的两个秩分别与六种非 Fisher 顺序基线进行的 48 组比较中，$\Delta M$ 和 $\Delta R$ 的符号在每组内相同。相对 LoRA、O-LoRA、SD-LoRA、HiDe-Prompt 和 CODA-Prompt 的 40 组比较中，Multi-depth Fisher 的两项漂移均较低。相对 InfLoRA 的 8 组比较中，两项均较高。末轮 KL 的比较有一处方向不同。在 Inkling CRG 上，秩 8 Multi-depth Fisher 的末轮 KL 为 17.00，InfLoRA 为 18.80。
 
 ![所有配置的预测漂移、细化漂移及末轮 KL，横轴为对数刻度](experiments/refinement-drift-seed11/report/readouts.svg)
 
-分别在每一项旧任务上比较，每个基线对应 $2\times2\times(7+9)=64$ 个底座、秩和旧任务组合。对 LoRA、O-LoRA、SD-LoRA 和 CODA-Prompt，LoopLoRA 的 $R$ 各有 64 项较低。对 HiDe-Prompt 和 InfLoRA，分别有 57 项和 6 项较低。这些比较共用训练轨迹。按旧任务逐一剔除时，Ouro TRACE 秩 8 相对 HiDe-Prompt 的 $\Delta R$ 在剔除 FOMC 后从 $-13.62$ 变为 $+0.72$。 [秩 8 逐任务差值](experiments/refinement-drift-seed11/report/baselines-r8.svg) · [秩 32 逐任务差值](experiments/refinement-drift-seed11/report/baselines-r32.svg) · [逐项剔除](experiments/refinement-drift-seed11/report/sensitivity.md)
+分别在每一项旧任务上比较，上述六种基线各对应 $2\times2\times(7+9)=64$ 个底座、秩和旧任务组合。对 LoRA、O-LoRA、SD-LoRA 和 CODA-Prompt，Multi-depth Fisher 的 $R$ 各有 64 项较低。对 HiDe-Prompt 和 InfLoRA，分别有 57 项和 6 项较低。这些比较共用训练轨迹。按旧任务逐一剔除时，Ouro TRACE 秩 8 相对 HiDe-Prompt 的 $\Delta R$ 在剔除 FOMC 后从 $-13.62$ 变为 $+0.72$。 [秩 8 逐任务差值](experiments/refinement-drift-seed11/report/baselines-r8.svg) · [秩 32 逐任务差值](experiments/refinement-drift-seed11/report/baselines-r32.svg) · [逐项剔除](experiments/refinement-drift-seed11/report/sensitivity.md)
 
 #### Ouro 上改变 Fisher 标定读出
 
@@ -514,10 +543,10 @@ Ouro 以秩 8 的 Fisher(2,3,4) 减去各行对照，所有配置均在第 2、3
 | 基准 | 减去的对照 | ΔR [95%] | ΔM | Δ末轮 KL | R 较低的旧任务 |
 | --- | --- | ---: | ---: | ---: | ---: |
 | TRACE | 无 Fisher | -93.94 [-100.89, -86.75] | -261.22 | -526.43 | 6/7 |
-| TRACE | Fisher(4) | +9.73 [+4.70, +15.63] | +6.96 | +44.45 | 2/7 |
+| TRACE | Final Fisher（4） | +9.73 [+4.70, +15.63] | +6.96 | +44.45 | 2/7 |
 | TRACE | Fisher(2,4) | +15.34 [+10.25, +21.42] | +11.74 | +51.03 | 2/7 |
 | CRG | 无 Fisher | -160.74 [-164.02, -157.10] | -266.54 | -475.96 | 9/9 |
-| CRG | Fisher(4) | -1.67 [-1.88, -1.45] | -4.64 | -0.13 | 7/9 |
+| CRG | Final Fisher（4） | -1.67 [-1.88, -1.45] | -4.64 | -0.13 | 7/9 |
 | CRG | Fisher(2,4) | +0.82 [+0.56, +1.15] | +1.07 | +2.37 | 1/9 |
 
 相对 Fisher(4)，Fisher(2,3,4) 在 TRACE 和 CRG 上的 BWT 分别高 1.445 和 1.333 个百分点，$\Delta R$ 分别为正和负。在 CRG 上，$R$ 降低的 7 项任务中，有 4 项的末轮 KL 未降低，7 项的 $M$ 均降低。相对 Fisher(2,4)，两个基准上的 $\Delta R$ 均为正。三种标定使用相同的观测次数，增加一个读出也改变其他读出的权重。 [逐读出和逐任务分解](experiments/refinement-drift-seed11/report/overview.md#ouro-的秩-8-机制对照)
@@ -532,15 +561,15 @@ Ouro 以秩 8 的 Fisher(2,3,4) 减去各行对照，所有配置均在第 2、3
 
 <!-- inkling-drift start -->
 
-| 基准 | 标定 | $M$ | $R$ | $\mathrm{KL}_3$ | 主方法减该组的 $\Delta R$ [95% 区间] | 主方法 $R$ 较低 |
+| 基准 | 标定 | $M$ | $R$ | $\mathrm{KL}_3$ | Multi-depth Fisher 减该组的 $\Delta R$ [95% 区间] | Multi-depth Fisher $R$ 较低 |
 | --- | --- | ---: | ---: | ---: | ---: | ---: |
-| TRACE | Fisher(2,3) | 18.33 | 7.07 | 28.16 | — | — |
+| TRACE | Multi-depth Fisher（2,3） | 18.33 | 7.07 | 28.16 | — | — |
 | TRACE | 无 Fisher | 364.12 | 102.54 | 512.47 | -95.47 [-101.93, -89.62] | 7/7 |
-| TRACE | Fisher(3) | 17.84 | 6.44 | 28.19 | +0.62 [-0.37, +1.72] | 2/7 |
+| TRACE | Final Fisher（3） | 17.84 | 6.44 | 28.19 | +0.62 [-0.37, +1.72] | 2/7 |
 | TRACE | Fisher(2) | 26.64 | 14.50 | 60.43 | -7.44 [-9.15, -5.88] | 6/7 |
-| CRG | Fisher(2,3) | 12.64 | 3.05 | 17.00 | — | — |
+| CRG | Multi-depth Fisher（2,3） | 12.64 | 3.05 | 17.00 | — | — |
 | CRG | 无 Fisher | 352.91 | 105.81 | 405.09 | -102.75 [-106.75, -98.88] | 9/9 |
-| CRG | Fisher(3) | 18.57 | 4.26 | 23.37 | -1.21 [-1.50, -0.95] | 9/9 |
+| CRG | Final Fisher（3） | 18.57 | 4.26 | 23.37 | -1.21 [-1.50, -0.95] | 9/9 |
 | CRG | Fisher(2) | 16.17 | 4.47 | 28.30 | -1.42 [-1.66, -1.18] | 8/9 |
 
 <!-- inkling-drift end -->
@@ -558,13 +587,13 @@ Ouro 以秩 8 的 Fisher(2,3,4) 减去各行对照，所有配置均在第 2、3
 | 基准 | 训练标定 | $U$ | $a_4$ | $a_{24}$ | $a_{234}$ |
 | --- | --- | ---: | ---: | ---: | ---: |
 | TRACE | 无 Fisher | 425.693 | 19.556 | 22.312 | 22.523 |
-| TRACE | Fisher(4) | 362.813 | 0.00527 | 0.12966 | 0.14053 |
+| TRACE | Final Fisher（4） | 362.813 | 0.00527 | 0.12966 | 0.14053 |
 | TRACE | Fisher(2,4) | 366.317 | 0.06889 | 0.00614 | 0.02187 |
-| TRACE | Fisher(2,3,4) | 373.095 | 0.07500 | 0.01957 | 0.00649 |
+| TRACE | Multi-depth Fisher（2,3,4） | 373.095 | 0.07500 | 0.01957 | 0.00649 |
 | CRG | 无 Fisher | 163.936 | 15.051 | 15.287 | 15.245 |
-| CRG | Fisher(4) | 135.756 | 0.03318 | 0.06798 | 0.06726 |
+| CRG | Final Fisher（4） | 135.756 | 0.03318 | 0.06798 | 0.06726 |
 | CRG | Fisher(2,4) | 134.279 | 0.05769 | 0.03771 | 0.04604 |
-| CRG | Fisher(2,3,4) | 135.660 | 0.06451 | 0.05020 | 0.04184 |
+| CRG | Multi-depth Fisher（2,3,4） | 135.660 | 0.06451 | 0.05020 | 0.04184 |
 
 在 Ouro 的两个基准上，每一列中使用该列对应深度标定的轨迹在末阶段取得最小 $a$。每条启用 Fisher 的轨迹在训练中使用了自身标定的摘要。$a$ 消去全局位移尺度，仍受不同投影间的位移分配影响。后验漂移 $R$ 直接使用参考前缀上的词表分布计算。
 
@@ -574,13 +603,13 @@ Inkling 在循环核 24 个 Q/V 投影上分别取首任务的第 2 轮、第 3 
 
 | 基准 | 训练标定 | $U$ | $a_2$ | $a_3$ | $a_{23}$ |
 | --- | --- | ---: | ---: | ---: | ---: |
-| TRACE | Fisher(2,3) | 470.868 | 0.13610 | 0.13088 | 0.01394 |
+| TRACE | Multi-depth Fisher（2,3） | 470.868 | 0.13610 | 0.13088 | 0.01394 |
 | TRACE | 无 Fisher | 453.701 | 102.30942 | 102.17660 | 103.77945 |
-| TRACE | Fisher(3) | 482.228 | 0.28979 | 0.01074 | 0.11517 |
+| TRACE | Final Fisher（3） | 482.228 | 0.28979 | 0.01074 | 0.11517 |
 | TRACE | Fisher(2) | 490.942 | 0.02045 | 2.05858 | 1.29011 |
-| CRG | Fisher(2,3) | 131.490 | 0.10194 | 0.07262 | 0.05480 |
+| CRG | Multi-depth Fisher（2,3） | 131.490 | 0.10194 | 0.07262 | 0.05480 |
 | CRG | 无 Fisher | 124.128 | 111.43269 | 106.67495 | 108.33118 |
-| CRG | Fisher(3) | 138.147 | 0.18457 | 0.04555 | 0.07900 |
+| CRG | Final Fisher（3） | 138.147 | 0.18457 | 0.04555 | 0.07900 |
 | CRG | Fisher(2) | 132.502 | 0.06479 | 0.92997 | 0.62353 |
 
 <!-- inkling-directions end -->
@@ -593,9 +622,9 @@ Inkling 在两套任务流上，$a_2$、$a_3$、$a_{23}$ 的列最小值分别�
 
 | 配置 | 标定统计量 | 参照配置 |
 | --- | --- | --- |
-| Final Local | 仅末轮读出，取第 $D$ 次调用的局部梯度 | 完整梯度 Fisher($D$) |
-| Multi-depth Local | 每个读出 $d$ 仅取第 $d$ 次调用的局部梯度，各读出等权 | 多读出 Ours |
-| Prediction-only | 对各读出等权混合后的词表分布求 Fisher，保留完整循环梯度 | 多读出 Ours |
+| Final Local | 仅末轮读出，取第 $D$ 次调用的局部梯度 | Final Fisher |
+| Multi-depth Local | 每个读出 $d$ 仅取第 $d$ 次调用的局部梯度，各读出等权 | Multi-depth Fisher |
+| Prediction-only | 对各读出等权混合后的词表分布求 Fisher，保留完整循环梯度 | Multi-depth Fisher |
 
 局部梯度对照保留前向计算，在标定时只向当前调用注入零值探针。记 $G^{(d)}_t(y)$ 为调用 $t$ 对第 $d$ 轮读出分数的梯度贡献。将 $\sum_{t\le d}G^{(d)}_t(y)$ 换成 $G^{(d)}_d(y)$，会同时移除早期调用的自身二阶项及其参与的交叉项。多轮局部梯度仍可随深度变化。
 
@@ -604,9 +633,9 @@ Prediction-only 在每个前缀独立抽样 $y\sim m_i$，对同一个候选 tok
 <!-- fisher-paths start -->
 #### 任务分数与历史分布变化
 
-每个底座与基准组合新增三条秩 8 训练轨迹。四个设置共 12 条新轨迹，覆盖 108 个阶段、31,320 次优化更新、984 个阶段与任务组合、614,112 条测试生成和 438 个旧任务与后续阶段的漂移配对。无 Fisher、Final Fisher 和 Ours 沿用原检查点。 [完整矩阵与逐任务差值](experiments/fisher-paths-seed11/report/overview.md) · [汇总数据](experiments/fisher-paths-seed11/report/summary.json)
+每个底座与基准组合新增三条秩 8 训练轨迹。四个设置共 12 条新轨迹，覆盖 108 个阶段、31,320 次优化更新、984 个阶段与任务组合、614,112 条测试生成和 438 个旧任务与后续阶段的漂移配对。无 Fisher、Final Fisher 和 Multi-depth Fisher 沿用原检查点。 [完整矩阵与逐任务差值](experiments/fisher-paths-seed11/report/overview.md) · [汇总数据](experiments/fisher-paths-seed11/report/summary.json)
 
-每格为**最终分数 / BWT**。TRACE 使用 OP，CRG 使用 pass@1。最终分数按百分制显示，BWT 以百分点计。Final Fisher 对应 Ouro 的 Fisher(4) 和 Inkling 的 Fisher(3)。Ours 的读出集合分别为第 2 至 4 轮和第 2 至 3 轮。
+每格为**最终分数 / BWT**。TRACE 使用 OP，CRG 使用 pass@1。最终分数按百分制显示，BWT 以百分点计。Final Fisher 对应 Ouro 的 Fisher(4) 和 Inkling 的 Fisher(3)。Multi-depth Fisher 的读出集合分别为第 2 至 4 轮和第 2 至 3 轮。
 
 | 配置 | Ouro TRACE | Ouro CRG | Inkling TRACE | Inkling CRG |
 | --- | ---: | ---: | ---: | ---: |
@@ -615,7 +644,7 @@ Prediction-only 在每个前缀独立抽样 $y\sim m_i$，对同一个候选 tok
 | Final Fisher | 56.85 / -1.16 | 44.725 / -1.278 | 65.88 / -0.30 | 47.800 / -0.056 |
 | Multi-depth Local | 56.76 / -0.74 | 47.875 / -0.222 | 65.59 / -0.13 | 47.150 / -0.556 |
 | Prediction-only | 57.59 / -0.14 | 47.075 / +0.250 | 65.86 / +0.22 | 46.900 / -0.361 |
-| Ours | 56.73 / +0.29 | 48.300 / +0.056 | 65.58 / +0.16 | 47.850 / -0.361 |
+| Multi-depth Fisher | 56.73 / +0.29 | 48.300 / +0.056 | 65.58 / +0.16 | 47.850 / -0.361 |
 
 下表每格为**预测漂移 M / 细化漂移 R**，单位为 $10^{-3}$ nat。六组均在相同的全套诊断读出上测量。每项旧任务用自己的习得检查点作锚点，取末阶段差异后对任务等权平均。TRACE 有 7 个旧任务，CRG 有 9 个。
 
@@ -626,11 +655,11 @@ Prediction-only 在每个前缀独立抽样 $y\sim m_i$，对同一个候选 tok
 | Final Fisher | 18.63 / 14.21 | 11.61 / 5.24 | 17.84 / 6.44 | 18.57 / 4.26 |
 | Multi-depth Local | 31.63 / 37.69 | 20.31 / 9.13 | 39.09 / 12.44 | 31.31 / 7.67 |
 | Prediction-only | 22.30 / 21.60 | 6.15 / 3.73 | 18.93 / 7.11 | 14.64 / 3.67 |
-| Ours | 25.59 / 23.94 | 6.97 / 3.56 | 18.33 / 7.07 | 12.64 / 3.05 |
+| Multi-depth Fisher | 25.59 / 23.94 | 6.97 / 3.56 | 18.33 / 7.07 | 12.64 / 3.05 |
 
 #### 固定读出集合，改变循环求导路径
 
-末轮行取 Final Fisher 减 Final Local，多读出行取 Ours 减 Multi-depth Local。以下分差均以百分点计，漂移差以 $10^{-3}$ nat 计。方括号内是固定训练轨迹与生成结果后，在各任务内逐题配对重采样 2,000 次的 95% 分位区间，未做多重比较校正。“R 更小”统计每对比较中前一配置的 R 低于后一配置的旧任务数。
+末轮行取 Final Fisher 减 Final Local，多读出行取 Multi-depth Fisher 减 Multi-depth Local。以下分差均以百分点计，漂移差以 $10^{-3}$ nat 计。方括号内是固定训练轨迹与生成结果后，在各任务内逐题配对重采样 2,000 次的 95% 分位区间，未做多重比较校正。“R 更小”统计每对比较中前一配置的 R 低于后一配置的旧任务数。
 
 首任务的 LoRA 因子逐张量相同。末列使用该锚点保存的输入侧度量，给出两个配置的压缩后迹之比和二次型的 Frobenius 余弦。各组使用相同正则系数，保留各自的度量尺度。 [迹与相似度定义](experiments/fisher-paths-seed11/README.md#首任务摘要的尺度与方向)
 
@@ -647,7 +676,7 @@ Prediction-only 在每个前缀独立抽样 $y\sim m_i$，对同一个候选 tok
 
 #### 联合分布与边缘预测分布
 
-差值为 Ours 减 Prediction-only。两组均使用完整循环梯度。 [按提示聚类的漂移区间](experiments/fisher-paths-seed11/report/intervals.csv) · [生成分差区间](experiments/fisher-paths-seed11/report/summary.json) · [逐任务结果](experiments/fisher-paths-seed11/report/tasks.svg)
+差值为 Multi-depth Fisher 减 Prediction-only。两组均使用完整循环梯度。 [按提示聚类的漂移区间](experiments/fisher-paths-seed11/report/intervals.csv) · [生成分差区间](experiments/fisher-paths-seed11/report/summary.json) · [逐任务结果](experiments/fisher-paths-seed11/report/tasks.svg)
 
 | 设置 | 最终分差与区间 | 即时分差 | BWT 差 | 预测漂移差与区间 | 细化漂移差与区间 | R 更小 | 迹比 / 余弦 |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
@@ -674,13 +703,13 @@ Prediction-only 在每个前缀独立抽样 $y\sim m_i$，对同一个候选 tok
 
 按底座、基准和旧任务分别计数，同一任务在两个底座上各计一次。固定末轮读出，完整梯度的细化漂移低于局部梯度的配对为 32/32。固定多读出集合，该数为 31/32，唯一反向配对是 Ouro CRG 的 `string_manipulation`，细化漂移差为 $+0.450\times10^{-3}$ nat。多读出下，四个设置的 BWT 差均为正，最终分差和 BWT 差的逐题配对区间均包含零。 [各设置的逐题和提示聚类区间](experiments/fisher-paths-seed11/report/overview.md#阶段矩阵)
 
-完整求导下，Ours 的细化漂移低于 Prediction-only 的配对为 14/32。四组平均细化漂移差中，仅 Inkling CRG 的逐题配对区间不含零。该组 `caesar_cipher` 的漂移差为 $-4.978\times10^{-3}$ nat，剔除该任务后其余八项平均差为 $-0.065\times10^{-3}$ nat。两种配置在该任务的即时和最终评测均为 0/400。该设置总分差为 +0.950 个百分点，前九项任务贡献 −0.075，末任务 `ab` 贡献 +1.025。
+完整求导下，Multi-depth Fisher 的细化漂移低于 Prediction-only 的配对为 14/32。四组平均细化漂移差中，仅 Inkling CRG 的逐题配对区间不含零。该组 `caesar_cipher` 的漂移差为 $-4.978\times10^{-3}$ nat，剔除该任务后其余八项平均差为 $-0.065\times10^{-3}$ nat。两种配置在该任务的即时和最终评测均为 0/400。该设置总分差为 +0.950 个百分点，前九项任务贡献 −0.075，末任务 `ab` 贡献 +1.025。
 
-在 Ouro TRACE 上，Ours 和 Prediction-only 在 NumGLUE-cm 的最终评测分别答对 37/81 和 43/81 题。该任务的分差对八任务 OP 的贡献为 −0.926 个百分点，对应的细化漂移差为 $+13.249\times10^{-3}$ nat。剔除该任务后，其余六个旧任务的平均细化漂移差为 $+0.517\times10^{-3}$ nat。 [逐项剔除数据](experiments/fisher-paths-seed11/report/task-differences.csv) · [逐任务分差与漂移差](experiments/fisher-paths-seed11/report/tasks.svg)
+在 Ouro TRACE 上，Multi-depth Fisher 和 Prediction-only 在 NumGLUE-cm 的最终评测分别答对 37/81 和 43/81 题。该任务的分差对八任务 OP 的贡献为 −0.926 个百分点，对应的细化漂移差为 $+13.249\times10^{-3}$ nat。剔除该任务后，其余六个旧任务的平均细化漂移差为 $+0.517\times10^{-3}$ nat。 [逐项剔除数据](experiments/fisher-paths-seed11/report/task-differences.csv) · [逐任务分差与漂移差](experiments/fisher-paths-seed11/report/tasks.svg)
 
 ### 4.11 冻结检查点上的输入方向与循环干预
 
-复用种子 11 的训练轨迹。Ouro 保持 4 轮，Inkling 保持 3 轮。每个底座上 TRACE 包含 7 个相邻任务切换，CRG 包含 9 个。每次取学完任务 $i$ 的检查点 $W_i$ 和学完任务 $i+1$ 后的位移 $E_i$，分别评测旧任务 $i$ 和新任务 $i+1$。每次干预独立重置到原检查点，未重新训练。 [实验总览](experiments/loop-interventions-seed11/report/overview.md) · [定义与复算](experiments/loop-interventions-seed11/README.md) · [图集](experiments/loop-interventions-seed11/report/figures/interventions.pdf)
+本节复用种子 11 的六种秩 8 更新轨迹，包括顺序 LoRA、O-LoRA、SD-LoRA、InfLoRA、无 Fisher 与 Multi-depth Fisher。用于测量的末轮 Fisher 方向在指定旧检查点上重新标定。Final Fisher 的独立训练轨迹未参与本节的位移比较。Ouro 保持 4 轮，Inkling 保持 3 轮。每个底座上 TRACE 包含 7 个相邻任务切换，CRG 包含 9 个。每次取学完任务 $i$ 的检查点 $W_i$ 和学完任务 $i+1$ 后的位移 $E_i$，分别评测旧任务 $i$ 和新任务 $i+1$。每次干预独立重置到原检查点，未重新训练。 [实验总览](experiments/loop-interventions-seed11/report/overview.md) · [定义与复算](experiments/loop-interventions-seed11/README.md) · [图集](experiments/loop-interventions-seed11/report/figures/interventions.pdf)
 
 使用与本基准训练、标定和测试提示去重的固定开发题。每个底座在 TRACE 的旧侧和新侧各评测 809 题，CRG 各 1,152 题。同一任务在不同切换中可分别充当新任务和旧任务。旧 KL 为在相同参考前缀上，从旧检查点到干预后模型的末轮词表分布前向 KL，单位为 nat。先在答案内对位置等权，再对题目等权，最后对切换等权。生成使用 vLLM 贪心解码，沿用各任务计分。分数用百分制，分差用百分点。区间使用固定轨迹内 2,000 次逐题配对重采样，未校正多重比较。
 
@@ -770,25 +799,25 @@ $$
 | O-LoRA | 0.02811 / −0.74 / +12.99 | 0.03269 / −0.52 / +3.56 | 0.05183 / +0.60 / +13.67 | 0.02853 / −2.69 / +7.73 |
 | SD-LoRA | 0.09391 / −2.95 / +25.22 | 0.09145 / −4.60 / +10.42 | 0.26043 / −4.26 / +29.68 | 0.16662 / −7.99 / +20.23 |
 | InfLoRA | 0.00494 / +0.10 / +12.67 | 0.02309 / −1.39 / +7.64 | 0.01674 / −0.32 / +16.63 | 0.01617 / +0.43 / +18.66 |
-| LoopLoRA | 0.00903 / +0.18 / +30.60 | 0.00278 / −0.26 / +24.74 | 0.01743 / −0.15 / +31.32 | 0.01643 / −0.09 / +26.65 |
+| Multi-depth Fisher | 0.00903 / +0.18 / +30.60 | 0.00278 / −0.26 / +24.74 | 0.01743 / −0.15 / +31.32 | 0.01643 / −0.09 / +26.65 |
 
-逐投影对齐后，LoopLoRA 的新题增益相对 InfLoRA 在 26 次切换中更高，4 次相同，2 次更低。按上表的列顺序，四组平均差分别为 +17.93、+17.10、+14.69、+7.99 个百分点。对应旧题净变化差的四个配对区间均覆盖零。Ouro CRG 的 9 次切换中，若剔除 binary_alternation 到 binary_matrix 这一次，LoopLoRA 减 InfLoRA 的旧 KL 差从 −0.02030 变为 +0.00006，旧题净变化差从 +1.13 变为 −0.39 个百分点。表内采用全部切换。 [分差与逐次剔除](experiments/loop-interventions-seed11/report/overview.md#共同旧检查点)
+逐投影对齐后，Multi-depth Fisher 的新题增益相对 InfLoRA 在 26 次切换中更高，4 次相同，2 次更低。按上表的列顺序，四组平均差分别为 +17.93、+17.10、+14.69、+7.99 个百分点。对应旧题净变化差的四个配对区间均覆盖零。Ouro CRG 的 9 次切换中，若剔除 binary_alternation 到 binary_matrix 这一次，Multi-depth Fisher 减 InfLoRA 的旧 KL 差从 −0.02030 变为 +0.00006，旧题净变化差从 +1.13 变为 −0.39 个百分点。表内采用全部切换。 [分差与逐次剔除](experiments/loop-interventions-seed11/report/overview.md#共同旧检查点)
 
 逐投影能量对齐后，对每组输入方向计算 $\sum_{\ell}\sum_{j=1}^8\lambda_{\ell j}\|\widetilde E_\ell u_{\ell j}\|_2^2$，其中 $\widetilde E_\ell$ 是缩放后的位移。旧输入因子行空间采用等权，其余方向使用相应矩阵的特征值。每次切换比较六种方法的 15 对响应排序。激活与联合 Fisher 在 462/480 对中给出相同次序，末轮完整与逐次平方和在 480/480 对中次序相同。联合 Fisher 与末轮完整在 474/480 对中次序相同。各方法对复用相同检查点、题目和标定样本。 [按方法对统计的排序一致率](experiments/loop-interventions-seed11/report/ordering.md)
 
 #### 历史输入因子与旧任务敏感方向
 
-在上述排序之后，补充比较 InfLoRA 和 LoopLoRA 分别相对于另外四条 Q/V 更新轨迹的结果。每次切换有 $2\times4$ 对，共 256 对。按各自原生轨迹计算，InfLoRA 或 LoopLoRA 一侧的权重更新能量在 150 对中较小，旧 KL 在 256 对中较小。注入共同旧模型并逐投影对齐能量后，该侧旧 KL 在 251 对中较小。 [分组计数和逐切换结果](experiments/loop-interventions-seed11/report/history.md)
+在上述排序之后，补充比较 InfLoRA 和 Multi-depth Fisher 分别相对于另外四条 Q/V 更新轨迹的结果。每次切换有 $2\times4$ 对，共 256 对。按各自原生轨迹计算，InfLoRA 或 Multi-depth Fisher 一侧的权重更新能量在 150 对中较小，旧 KL 在 256 对中较小。注入共同旧模型并逐投影对齐能量后，该侧旧 KL 在 251 对中较小。 [分组计数和逐切换结果](experiments/loop-interventions-seed11/report/history.md)
 
 单列与 O-LoRA 比较的 64 对。对每个投影，取 O-LoRA 旧检查点保存的全部历史输入因子，正交化后得到行空间基 $V_\ell$。记 $P_\ell=V_\ell V_\ell^\top$。若当前输入因子与历史输入因子完全正交，则 $E_\ell P_\ell=0$，旧样本输入 $h$ 上的投影变化为 $E_\ell h=E_\ell(I-P_\ell)h$。对输入二阶矩 $C_\ell=\mathbb E[hh^\top]$，有 $\mathbb E\|E_\ell h\|^2=\mathrm{tr}(E_\ell C_\ell E_\ell^\top)$。
 
-逐投影能量对齐后，各方法均计算 $\sum_\ell\|\widetilde E_\ell V_\ell\|_F^2/\sum_\ell\|\widetilde E_\ell\|_F^2$。在 32 次切换上，O-LoRA、InfLoRA、LoopLoRA 的中位数依次为 0.0014%、1.6022% 和 1.7574%。O-LoRA 在全部 64 对中的历史子空间能量比例更低。InfLoRA 或 LoopLoRA 一侧的激活加权响应、联合 Fisher 加权响应和旧 KL 分别在 60、63、59 对中较低。该侧旧题逐题丢分在 29 对中较小，28 对相同，7 对较大。 [历史子空间与响应定义](experiments/loop-interventions-seed11/README.md#历史输入因子与旧任务敏感方向)
+逐投影能量对齐后，各方法均计算 $\sum_\ell\|\widetilde E_\ell V_\ell\|_F^2/\sum_\ell\|\widetilde E_\ell\|_F^2$。在 32 次切换上，O-LoRA、InfLoRA、Multi-depth Fisher 的中位数依次为 0.0014%、1.6022% 和 1.7574%。O-LoRA 在全部 64 对中的历史子空间能量比例更低。InfLoRA 或 Multi-depth Fisher 一侧的激活加权响应、联合 Fisher 加权响应和旧 KL 分别在 60、63、59 对中较低。该侧旧题逐题丢分在 29 对中较小，28 对相同，7 对较大。 [历史子空间与响应定义](experiments/loop-interventions-seed11/README.md#历史输入因子与旧任务敏感方向)
 
 #### 跨轮交叉项与完整更新
 
 在每种方法各自的旧检查点上，令 $v_t$ 为仅在调用 $t$ 注入 $\epsilon E_i$ 时末轮 logits 对 $\epsilon$ 在零点的导数，$p$ 为旧检查点末轮分布。定义 $K_{ts}=\mathbb E[v_t^\top(\mathrm{diag}(p)-pp^\top)v_s]$、$S=\operatorname{tr}K$、$X=\mathbf 1^\top K\mathbf 1-S$。全轮更新的局部 KL 二阶项为 $\epsilon^2(S+X)/2$。$X>0$ 计为局部相长。
 
-在六种方法与 32 次相邻切换构成的 192 个组合中，172 个的 $X>0$。用真实位移完整步长前向计算后，114 个组合的全轮旧 KL 高于逐轮单独注入所得 KL 之和。InfLoRA 在这两项上的计数分别为 28/32 和 2/32，LoopLoRA 分别为 25/32 和 7/32。
+在六种方法与 32 次相邻切换构成的 192 个组合中，172 个的 $X>0$。用真实位移完整步长前向计算后，114 个组合的全轮旧 KL 高于逐轮单独注入所得 KL 之和。InfLoRA 在这两项上的计数分别为 28/32 和 2/32，Multi-depth Fisher 分别为 25/32 和 7/32。
 
 以 $U=\sum_\ell\|E_\ell\|_F^2$ 表示合并舍入前的更新能量。下表为 $S/U$ 相对于无 Fisher 的比值。先在同一任务切换上分别按各自旧检查点和真实位移取值，再对两种方法取比，最后对切换取几何平均。 [原生轨迹上的逐项分解](experiments/loop-interventions-seed11/report/methods.md)
 
@@ -798,30 +827,30 @@ $$
 | O-LoRA | 0.29323 | 0.12481 | 0.11982 | 0.07871 |
 | SD-LoRA | 1.13735 | 1.85492 | 1.92986 | 4.11301 |
 | InfLoRA | 0.00635 | 0.00146 | 0.00332 | 0.00046 |
-| LoopLoRA | 0.09059 | 0.02550 | 0.01666 | 0.00346 |
+| Multi-depth Fisher | 0.09059 | 0.02550 | 0.01666 | 0.00346 |
 
-上述 256 对原生比较中，InfLoRA 或 LoopLoRA 一侧的 $S/U$ 在 250 对中较小。采用完整测试矩阵，旧任务从刚学完到下一阶段的分数变化在 188 对中更高，31 对相同，37 对更低。旧任务从刚学完到末阶段的分数变化在 198 对中更高，33 对相同，25 对更低。新任务从当前阶段训练前到训练后的分数增益在 124 对中更高，20 对相同，112 对更低。 [配对计数](experiments/loop-interventions-seed11/report/overview.md#原生轨迹)
+上述 256 对原生比较中，InfLoRA 或 Multi-depth Fisher 一侧的 $S/U$ 在 250 对中较小。采用完整测试矩阵，旧任务从刚学完到下一阶段的分数变化在 188 对中更高，31 对相同，37 对更低。旧任务从刚学完到末阶段的分数变化在 198 对中更高，33 对相同，25 对更低。新任务从当前阶段训练前到训练后的分数增益在 124 对中更高，20 对相同，112 对更低。 [配对计数](experiments/loop-interventions-seed11/report/overview.md#原生轨迹)
 
 各条件固定原生展开长度。完整更新下的差异还包括非线性、路由与数值精度的影响。此处的开发集曾用于方案选择。32 次切换共享训练轨迹和任务，逐题区间不覆盖种子、任务顺序、标定抽样或重复生成的变动。 [局部与完整更新](experiments/loop-interventions-seed11/report/cross-calls.md) · [数值敏感性](experiments/loop-interventions-seed11/report/precision.md)
 
 ## 5. 实验范围与重复计量
 
-每套任务流使用一个顺序和一个训练种子。输入侧 Fisher 将权重敏感度压缩为逐投影的低秩近似。表 2 在每个底座上列出三组启用 Fisher 的秩 8 配置。§4.10 新增三组，另复用表 2 的无 Fisher、末轮标定和多读出主方法。各组在同一底座和基准内对齐标定样本、观测次数和摘要秩，前后向的总循环次数随读出集合与梯度路径而变。无 Fisher 配置跳过标定。项目早期对 TRACE 的结构与超参探索接触过官方测试集。不同底座上的结果各自对应其原生轮数、tokenizer 和评测精度。
+每套任务流使用一个顺序和一个训练种子。输入侧 Fisher 将权重敏感度压缩为逐投影的低秩近似。表 2 在每个底座上列出三组启用 Fisher 的秩 8 配置。§4.10 新增三组，另复用表 2 的无 Fisher、Final Fisher 和 Multi-depth Fisher。各组在同一底座和基准内对齐标定样本、观测次数和摘要秩，前后向的总循环次数随读出集合与梯度路径而变。无 Fisher 配置跳过标定。项目早期对 TRACE 的结构与超参探索接触过官方测试集。不同底座上的结果各自对应其原生轮数、tokenizer 和评测精度。
 
 在 Ouro 的每个基准内，表 2 中四组秩 8 配置的首阶段 LoRA 因子逐张量一致。在同一 CPU 环境下按评测代码重建的 48 个 Q/V 投影也具有相同摘要。以下列出首阶段检查点在全部任务上的平均分，以及独立 vLLM 贪心评测中与 Fisher(2,3,4) 的输出文本不同的样本数。 [逐任务计数和权重摘要](experiments/trace-native-ce-seed11/report/first-stage.json) · [核验程序](experiments/trace-native-ce-seed11/first_stage.py)
 
 | 配置 | TRACE 首阶段 OP | 文本不同数 / 7,794 | CRG 首阶段 pass@1 | 文本不同数 / 4,000 |
 | --- | ---: | ---: | ---: | ---: |
-| Fisher(2,3,4) | 16.728 | 0 | 7.825 | 0 |
+| Multi-depth Fisher（2,3,4） | 16.728 | 0 | 7.825 | 0 |
 | 无 Fisher | 16.728 | 0 | 7.825 | 0 |
-| Fisher(4) | 16.680 | 1,156 | 7.750 | 408 |
+| Final Fisher（4） | 16.680 | 1,156 | 7.750 | 408 |
 | Fisher(2,4) | 16.648 | 1,151 | 7.875 | 415 |
 
-表 2 中 Inkling 的四组秩 8 配置在同一基准上的首阶段因子和 CPU 重建的 24 个投影摘要一致。主方法在 TRACE 和 CRG 上的首阶段宏平均分分别为 18.656 和 9.775，三组对照分别为 18.687 和 9.775。TRACE 各对照相对主方法有 735 条文本和 50 条终止原因不同。文本差异分布于 MeetingBank（443 条）、Py150（178 条）和 20Minuten（114 条）。首阶段进入五项汇总指标的两格为 C-STANCE 的即时分数和 FOMC 的学习前分数，两者均一致。用原始主方法的第一阶段检查点再生成一次，7,794 条输出均与三组对照一致，代入原矩阵复算五项汇总指标均不变。CRG 4,000 条首阶段输出均一致。 [独立复测](experiments/inkling-fisher-ablation-seed11/report/retest/trace-first-stage.json) · [首阶段因子和投影摘要](experiments/inkling-fisher-ablation-seed11/preflight/main-anchors.json) · [逐组核验](experiments/inkling-fisher-ablation-seed11/report/overview.md#首阶段生成复核)
+表 2 中 Inkling 的四组秩 8 配置在同一基准上的首阶段因子和 CPU 重建的 24 个投影摘要一致。Multi-depth Fisher 在 TRACE 和 CRG 上的首阶段宏平均分分别为 18.656 和 9.775，三组对照分别为 18.687 和 9.775。TRACE 各对照相对 Multi-depth Fisher 有 735 条文本和 50 条终止原因不同。文本差异分布于 MeetingBank（443 条）、Py150（178 条）和 20Minuten（114 条）。首阶段进入五项汇总指标的两格为 C-STANCE 的即时分数和 FOMC 的学习前分数，两者均一致。用 Multi-depth Fisher 的首阶段检查点再生成一次，7,794 条输出均与三组对照一致，代入原矩阵复算五项汇总指标均不变。CRG 4,000 条首阶段输出均一致。 [独立复测](experiments/inkling-fisher-ablation-seed11/report/retest/trace-first-stage.json) · [首阶段因子和投影摘要](experiments/inkling-fisher-ablation-seed11/preflight/main-anchors.json) · [逐组核验](experiments/inkling-fisher-ablation-seed11/report/overview.md#首阶段生成复核)
 
 对表 2 在每个基准的四个 Inkling 末阶段检查点，另用两个独立 vLLM 进程按相反的配置顺序各复测一次。评测任务与样本顺序不变。共 94,352 条额外预测，逐题文本、终止原因和分数均与正式评测一致。两次复测使用相同的训练检查点。 [复测设置和逐组结果](experiments/inkling-fisher-ablation-seed11/report/overview.md#末阶段固定权重复测)
 
-§4.10 的六组配置在每个底座和基准上的首阶段 LoRA 因子均相同。下表比较三组新增配置与 Ours 的首阶段输出。每格为**文本不同题数 / 终止原因不同题数**。TRACE 每组 7,794 题，CRG 每组 4,000 题。
+§4.10 的六组配置在每个底座和基准上的首阶段 LoRA 因子均相同。下表比较三组新增配置与 Multi-depth Fisher 的首阶段输出。每格为**文本不同题数 / 终止原因不同题数**。TRACE 每组 7,794 题，CRG 每组 4,000 题。
 
 | 配置 | Ouro TRACE | Ouro CRG | Inkling TRACE | Inkling CRG |
 | --- | ---: | ---: | ---: | ---: |
@@ -829,7 +858,7 @@ $$
 | Multi-depth Local | 1,032 / 112 | 404 / 3 | 735 / 50 | 0 / 0 |
 | Prediction-only | 0 / 0 | 404 / 3 | 735 / 50 | 0 / 0 |
 
-在矩阵副本中，仅将首阶段替换为同设置下 Ours 的首阶段评测行，12 条新增轨迹的最终分数均不变。即时分数和 BWT 发生变化的有两条。Ouro TRACE 的 Multi-depth Local 分别变化 −0.050 和 +0.057 个百分点，Ouro CRG 的 Final Local 分别变化 +0.025 和 −0.028 个百分点。 [首阶段替换的计算](experiments/fisher-paths-seed11/README.md#首末阶段生成差异对指标的影响) · [Ouro TRACE](experiments/fisher-paths-seed11/report/ouro-trace/overview.md#首阶段生成核验) · [Ouro CRG](experiments/fisher-paths-seed11/report/ouro-crg/overview.md#首阶段生成核验)
+在矩阵副本中，仅将首阶段替换为同设置下 Multi-depth Fisher 的首阶段评测行，12 条新增轨迹的最终分数均不变。即时分数和 BWT 发生变化的有两条。Ouro TRACE 的 Multi-depth Local 分别变化 −0.050 和 +0.057 个百分点，Ouro CRG 的 Final Local 分别变化 +0.025 和 −0.028 个百分点。 [首阶段替换的计算](experiments/fisher-paths-seed11/README.md#首末阶段生成差异对指标的影响) · [Ouro TRACE](experiments/fisher-paths-seed11/report/ouro-trace/overview.md#首阶段生成核验) · [Ouro CRG](experiments/fisher-paths-seed11/report/ouro-crg/overview.md#首阶段生成核验)
 
 对 §4.10 中 24 个末阶段检查点，另起 8 个 vLLM 进程。每个底座与基准各启动两个进程，分别按正序与逆序加载六个配置，合计额外生成 283,056 条。复测在每个检查点加载后和生成结束后核对 Q/V 权重。Inkling 的 141,528 条复测结果与主评的文本、终止原因和得分均一致。Ouro 的单配置复测与主评之间，TRACE、CRG 的最终分数最大绝对差分别为 0.390、0.300 个百分点。以下差值均为同次评测中左侧配置减右侧配置。主表保留首次全量评测结果。 [全部分数、BWT 和逐题变化](experiments/fisher-paths-seed11/report/terminal.md)
 
@@ -839,10 +868,10 @@ $$
 | --- | --- | ---: | ---: | ---: |
 | Final Fisher − Final Local | TRACE | −0.304 | −0.502 | −0.653 |
 | Final Fisher − Final Local | CRG | +1.975 | +2.050 | +1.850 |
-| Ours − Multi-depth Local | TRACE | −0.030 | +0.000082 | −0.239 |
-| Ours − Multi-depth Local | CRG | +0.425 | +0.125 | +0.100 |
-| Ours − Prediction-only | TRACE | −0.857 | −1.099 | −1.463 |
-| Ours − Prediction-only | CRG | +1.225 | +1.500 | +1.075 |
+| Multi-depth Fisher − Multi-depth Local | TRACE | −0.030 | +0.000082 | −0.239 |
+| Multi-depth Fisher − Multi-depth Local | CRG | +0.425 | +0.125 | +0.100 |
+| Multi-depth Fisher − Prediction-only | TRACE | −0.857 | −1.099 | −1.463 |
+| Multi-depth Fisher − Prediction-only | CRG | +1.225 | +1.500 | +1.075 |
 
 离线混合训练的主结果采用主评测流程在固定末步的首次全量生成。另起一个 vLLM 进程直接加载末步检查点，保持权重不变，按原顺序用相同的贪心解码配置连续生成两次。两次复测共用该进程。Inkling 的主评与复测在不同 GPU 上并行启动。表中两列文本不同数的分母为单次评测的样本数。复测沿用同一训练种子和检查点，不参与主表计分。 [逐任务核验记录](experiments/mixed-lora-seed11/report/repeats/)
 

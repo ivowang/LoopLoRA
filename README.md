@@ -1,14 +1,16 @@
 # LoopLoRA
 
-LoopLoRA 在冻结循环核的各轮复用逐任务 LoRA 增量。它用多个读出标定共享权重的低秩 Fisher 摘要，并约束后续任务引入的历史权重位移。两档主实验秩为 8 和 32。 [论文草稿](paper.md) · [写作与结果索引](docs/README.md) · [方法推导](docs/studies/shared-fisher-lora/method.md)
+[论文草稿](paper.md) · [写作与结果索引](docs/README.md) · [60 条训练记录 CSV](docs/results.csv) · [两种 Fisher 基线及推导](docs/studies/shared-fisher-lora/method.md)
+
+本仓库研究循环语言模型的持续学习。写作以 main 分支为准。现有实验分为持续学习基线、容量和机制对照，以及离线混合训练。[原始运行标识](docs/README.md#实验名称与归档标识)可用于查找检查点和日志。
 
 ## 实验结果
 
-Ouro-1.4B 和 Inkling 2 Mini Base 各自在 TRACE 和 CRG Algorithmic 上比较两档 LoopLoRA、六个顺序训练基线和一个离线混合训练基线。所有配置仅在原生末轮计算任务交叉熵，Ouro 为第 4 轮，Inkling 为第 3 轮。顺序训练每学完一项任务用 vLLM 评测全部测试任务，混合训练在相同累计步数评测。训练种子为 11，持续学习实验在各基准上固定一个任务顺序。
+在 Ouro-1.4B 和 Inkling 2 Mini Base 上分别评测 TRACE 和 CRG Algorithmic。八种持续学习基线包括 LoRA、O-LoRA、SD-LoRA、InfLoRA、HiDe-Prompt、CODA-Prompt、Final Fisher 与 Multi-depth Fisher。两种 Fisher 基线均采用每任务秩 8，后者另列秩 32 的容量对照。每套实验单列离线混合 LoRA。所有配置仅在原生末轮计算任务交叉熵，Ouro 为第 4 轮，Inkling 为第 3 轮。顺序训练每学完一项任务用 vLLM 评测全部测试任务，混合训练在相同累计步数评测。训练种子为 11，持续学习实验在各基准上固定一个任务顺序。
 
 | 内容 | 入口 |
 | --- | --- |
-| 主结果与标定读出消融 | [论文表 1 和表 2](paper.md#实验结果汇总) · [32 张主结果矩阵](docs/README.md#主结果与阶段矩阵) · [Ouro 的 6 张消融矩阵](docs/README.md#ouro-秩-8-消融) · [Inkling 的 6 张消融矩阵](docs/README.md#inkling-秩-8-消融) |
+| 主结果与标定读出消融 | [论文表 1 和表 2](paper.md#实验结果汇总) · [36 张主结果矩阵](docs/README.md#主结果与阶段矩阵) · [Ouro 标定读出对照](docs/README.md#ouro-秩-8-消融) · [Inkling 标定读出对照](docs/README.md#inkling-秩-8-消融) |
 | 循环梯度与预测保留 | [论文 §4.10](paper.md#410-循环梯度与预测保留的消融) · [12 张新增消融矩阵](docs/README.md#循环梯度与细化保留消融) · [配对比较](experiments/fisher-paths-seed11/report/overview.md) · [两轮独立复测](experiments/fisher-paths-seed11/report/terminal.md) |
 | 冻结检查点干预 | [论文 §4.11](paper.md#411-冻结检查点上的输入方向与循环干预) · [旧题变化与新题增益](experiments/loop-interventions-seed11/report/overview.md) · [六种位移的比较](experiments/loop-interventions-seed11/report/transfer-scores.md) · [跨轮效应](experiments/loop-interventions-seed11/report/cross-calls.md) · [图集 PDF](experiments/loop-interventions-seed11/report/figures/interventions.pdf) · [协议与复算](experiments/loop-interventions-seed11/README.md) |
 | 离线混合 LoRA | [4 张混合训练矩阵](docs/README.md#离线混合训练) · [同等步数对比图](experiments/mixed-lora-seed11/report/performance-by-step.svg) · [逐任务分差](experiments/mixed-lora-seed11/report/comparison.md) · [配方和日志](experiments/mixed-lora-seed11/README.md) |
@@ -16,15 +18,15 @@ Ouro-1.4B 和 Inkling 2 Mini Base 各自在 TRACE 和 CRG Algorithmic 上比较�
 | 核验 | [计分与检查点](docs/README.md#计分与核验) · [训练与评测日志](docs/guides/swanlab.md) |
 | 预测与细化漂移 | [联合分布与 Fisher 分解](paper.md#32-共享权重的多读出-fisher) · [细化漂移主表](paper.md#表-3-旧任务的细化漂移) · [56 条轨迹的矩阵](docs/README.md#各阶段的漂移) · [六个基线的逐项比较](experiments/refinement-drift-seed11/report/baselines.md) |
 
-在安装项目依赖的 CPU 环境中运行 `python -m experiments.trace-native-ce-seed11.comparison --check-published` 复核顺序训练主表与 Ouro 消融，运行 `python -m experiments.inkling-fisher-ablation-seed11.report --manuscript --check` 复核 Inkling 标定读出消融，运行 `python -m experiments.fisher-paths-seed11.report --manuscript --check` 复核两底座的循环梯度、预测保留与末阶段复测，运行 `python -m experiments.mixed-lora-seed11.report` 复核四张离线混合训练矩阵和预算。逐条生成文本和检查点保留在实验数据盘。
+在安装项目依赖的 CPU 环境中运行 `python -m experiments.trace-native-ce-seed11.comparison --check-published` 复核 36 张主结果矩阵和 8 张额外读出对照矩阵，运行 `python -m experiments.inkling-fisher-ablation-seed11.report --manuscript --check` 复核 Inkling 标定读出消融，运行 `python -m experiments.fisher-paths-seed11.report --manuscript --check` 复核两底座的循环梯度、预测保留与末阶段复测，运行 `python -m experiments.mixed-lora-seed11.report` 复核四张离线混合训练矩阵和预算。逐条生成文本和检查点保留在实验数据盘。
 
 ## 复现与归档
 
-- [共享 LoRA 配方、GPU 预检与运行入口](experiments/trace-crg-shared-fisher-seed11/README.md)
+- [两种底座的末轮监督与复算](experiments/trace-native-ce-seed11/README.md) · [Ouro CRG 的训练入口](experiments/trace-crg-shared-fisher-seed11/README.md)
 - [Inkling 2 Mini Base 的三轮配方、预检与运行记录](experiments/trace-native-ce-seed11/README.md#inkling-trace-与-crg)
 - [Inkling 秩 8 的 Fisher 对照、漂移测量与生成复测](experiments/inkling-fisher-ablation-seed11/README.md)
 - [两底座上的循环梯度与预测保留消融](experiments/fisher-paths-seed11/README.md) · [标定实现](experiments/fisher-paths-seed11/estimators.py)
-- [六个顺序训练基线的配方与核验](experiments/trace-crg-seven-methods-seed11/README.md)
+- [六种非 Fisher 顺序基线的配方与核验](experiments/trace-crg-seven-methods-seed11/README.md)
 - [Ouro 的 vLLM 后端](docs/guides/ouro-vllm.md) · [SwanLab 日志指南](docs/guides/swanlab.md)
 - [早期谱分段及补充实验](docs/README.md#补充实验与历史记录)
 

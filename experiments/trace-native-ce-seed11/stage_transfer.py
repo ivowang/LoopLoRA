@@ -9,8 +9,9 @@ from . import comparison, trajectory
 
 REPORT = trajectory.REPORT
 LABELS = comparison.LABELS | {
-    "ours-rank8": "Ours, rank 8", "ours-rank32": "Ours, rank 32",
-    "without-fisher": "No Fisher", "final-fisher": "Fisher (4)", "fisher24": "Fisher (2, 4)",
+    "ours-rank8": "Multi-depth Fisher r8", "ours-rank32": "Multi-depth Fisher r32",
+    "without-fisher": "No Fisher", "fisher24": "Fisher (2, 4)", "fisher2": "Fisher (2)",
+    "final-fisher": "Final Fisher r8",
 }
 
 
@@ -31,10 +32,12 @@ def collect(bench, require_complete=False):
     reference = trajectory.INK.BASE.archive()[bench]
     order = reference["order"]
     groups = {}
-    controls = tuple(arm for arm in trajectory.ABLATIONS if arm != "ours-rank8")
-    for model, heading, arms in (("ouro", "Ouro-1.4B", comparison.METHODS),
-                                 ("inkling", "Inkling 2 Mini Base", comparison.METHODS),
-                                 ("ouro", "Ouro-1.4B   /   Rank 8 ablations", controls)):
+    for model, heading, arms in (
+        ("ouro", "Ouro-1.4B", comparison.TABLE_METHODS),
+        ("inkling", "Inkling 2 Mini Base", comparison.TABLE_METHODS),
+        ("ouro", "Ouro-1.4B   /   Rank 8 controls", ("without-fisher", "fisher24")),
+        ("inkling", "Inkling 2 Mini Base   /   Rank 8 controls", ("without-fisher", "fisher2")),
+    ):
         study = f"{model}-{bench}"
         rows = {}
         for arm in arms:
@@ -45,6 +48,8 @@ def collect(bench, require_complete=False):
                 continue
             if study == "ouro-crg":
                 run = comparison.all_runs(reference)[arm]
+            elif model == "inkling" and arm in comparison.INKLING_CONTROLS:
+                run = comparison.inkling_control(bench, arm)["run"]
             else:
                 run = _read_json(trajectory.REPORT / study / f"{arm}.json")["run"]
             rows[arm] = decompose(order, run["matrix"], metrics["bwt"])
@@ -69,7 +74,7 @@ def number(points):
 
 def render(bench, order, groups):
     """Standalone vector figure for the paper and the repository's Markdown viewer."""
-    width, start, end, line = 1320, 194, 1013, 39
+    width, start, end, line = 1390, 264, 1083, 39
     col = (end - start) // (len(order) - 1)
     height = 150 + 54 * len(groups) + line * sum(map(len, groups.values())) + 97
     title = f"{bench.upper()}   /   Contributions to backward transfer"
@@ -104,7 +109,7 @@ def render(bench, order, groups):
         for i, word in enumerate(words):
             text(x, 130 + 17*i if len(words) > 1 else 138, word, 14 if bench == "crg" else 15,
                  weight=400 if bench == "crg" else 700)
-    summary = (("Gains", 1070), ("Losses", 1164), ("BWT", 1259))
+    summary = (("Gains", 1140), ("Losses", 1234), ("BWT", 1329))
     for heading, x in summary:
         text(x, 137, heading, 17, muted, 700)
 
@@ -114,7 +119,7 @@ def render(bench, order, groups):
         y += 54
         for arm, effects in rows.items():
             svg.append(f'<g data-arm="{arm}">')
-            text(22, y+25, LABELS[arm], 18, weight=700 if arm.startswith("ours-") else 400, align="start")
+            text(22, y+25, LABELS[arm], 18, align="start")
             for j, effect in enumerate(effects["stages"]):
                 x = start + col*j
                 points = 100 * effect

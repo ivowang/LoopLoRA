@@ -56,12 +56,16 @@ def test_writing_index_regeneration_keeps_prose_and_requires_linked_tables():
 def test_manuscript_tables_match_audited_trajectories_and_preserve_prose():
     text = (mod.REPORT.parents[2] / "paper.md").read_text()
     assert mod.paper_text(text) == text
-    overview = "| Ours，秩 8 | 56.73 | 48.300 | 65.58 | 47.850 |"
+    overview = "| Multi-depth Fisher，秩 8 | 56.73 | 48.300 | 65.58 | 47.850 |"
     assert overview in text
+    final = "| Final Fisher，秩 8 | 56.85 | 44.725 | 65.88 | 47.800 |"
+    assert final in text
+    assert mod.paper_text(text.replace(final, "")) == text
+    assert "| Final Fisher，秩 8 | 47.800 | 47.850 | +38.850 | -0.056 | +10.000 |" in text
     assert mod.paper_text(text.replace(overview, overview.replace("47.850", "00.000"))) == text
-    assert "| Ours，秩 8 | 56.73 | 56.48 | +34.46 | +0.29 | +13.88 |" in text
+    assert "| Multi-depth Fisher，秩 8 | 56.73 | 56.48 | +34.46 | +0.29 | +13.88 |" in text
     assert "| InfLoRA | 47.925 | 48.050 | +39.275 | -0.139 | +9.750 |" in text
-    assert "| Ours，Fisher(2,3,4) | 56.73 | +0.29 | 48.300 | +0.056 |" in text
+    assert "| Multi-depth Fisher（2,3,4） | 56.73 | +0.29 | 48.300 | +0.056 |" in text
     modified = text.replace("| 56.73 |", "| 99.99 |") + "\nMore prose | 56.73 |\n"
     assert mod.paper_text(modified) == text + "\nMore prose | 56.73 |\n"
     marker = "<!-- results inkling-crg -->"
@@ -134,7 +138,7 @@ import sys
 sys.modules['triton'] = None
 from importlib import import_module
 m = import_module('experiments.trace-native-ce-seed11.trajectory')
-for key, arm in [('inkling_trace', 'o-lora'), ('inkling_crg', 'lora')]:
+for key, arm in [('inkling_trace', 'o-lora'), ('inkling_crg', 'lora'), ('inkling_trace', 'final-fisher'), ('inkling_crg', 'final-fisher')]:
     assert m.published(key, arm)[0] is not None
 """
     subprocess.run([sys.executable, "-c", code], cwd=mod.REPORT.parents[2], check=True)
@@ -204,3 +208,28 @@ def test_prompt_route_table_counts_seen_tasks_only_and_checks_every_assignment()
     matrix["1"]["ab"]["route_counts"] = [399, 1]
     with pytest.raises(ValueError):
         mod.prompt_routes(ref["order"], matrix)
+
+
+def test_fisher_is_a_baseline_in_writing_pages_and_generated_tables():
+    repo = mod.REPORT.parents[2]
+    for path in ["paper.md", "docs/README.md", "README.md", "docs/guides/swanlab.md",
+                 "docs/studies/shared-fisher-lora/method.md"]:
+        text = (repo / path).read_text()
+        assert "Final Fisher" in text and "Multi-depth Fisher" in text
+        for legacy in ("Ours，Fisher", "主方法 Fisher", "LoopLoRA 秩 8", "LoopLoRA 秩 32"):
+            assert legacy not in text, path
+    for study in ("trace-native-ce", "trace-crg-shared-fisher", "fisher-paths", "inkling-fisher-ablation",
+                  "refinement-drift", "mixed-lora", "loop-interventions"):
+        for path in (repo / "experiments" / f"{study}-seed11/report").rglob("*.md"):
+            text = path.read_text()
+            assert "Ours" not in text and "主方法" not in text, path
+
+
+def test_missing_separate_inkling_trajectory_stays_blank_but_one_sided_publication_fails(tmp_path, monkeypatch):
+    monkeypatch.setattr(mod.compare, "INKLING_READOUTS", tmp_path)
+    assert mod.published("inkling_crg", "final-fisher") == (None, None)
+    page = tmp_path / "crg/final-fisher.md"
+    page.parent.mkdir()
+    page.touch()
+    with pytest.raises(ValueError, match="Missing"):
+        mod.published("inkling_crg", "final-fisher")

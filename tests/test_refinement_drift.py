@@ -540,6 +540,22 @@ def test_published_endpoint_tables_follow_all_old_task_cells_and_paired_directio
         assert "| " + " | ".join(row) + " |" in paper
         main_r.append("| " + report.NAMES[arm] + " | " + " | ".join(
             f"{endpoints[key, arm]['R'] * 1000:.2f}" for key in report.TITLE) + " |")
+    # The two Inkling Final Fisher grids live in the separate calibration bundle.
+    with (report.HERE.parent / "inkling-fisher-ablation-seed11/report/cells.csv").open() as f:
+        inkling = list(csv.DictReader(f))
+    final, final_mr = ["Final Fisher 秩 8"], ["Final Fisher 秩 8"]
+    for key in report.TITLE:
+        model, bench = key.split("-")
+        n = 8 if bench == "trace" else 10
+        cells = [r for r in (inkling if model == "inkling" else rows)
+                 if r["bench"] == bench and r["arm"] == "final-fisher" and r["subset"] == "all"
+                 and int(r["k"]) == n and r.get("model", model) == model]
+        assert sorted(int(r["i"]) for r in cells) == list(range(1, n))
+        m, r = [mean(float(cell[k]) for cell in cells) * 1000 for k in ("M", "R")]
+        final.append(f"{r:.2f}")
+        final_mr.append(f"{m:.2f} / {r:.2f}")
+    main_r.insert(6, "| " + " | ".join(final) + " |")
+    assert "| " + " | ".join(final_mr) + " |" in paper
     for article in ("paper.md", "docs/README.md"):
         page = (report.HERE.parents[1] / article).read_text()
         assert "| 方法 | " + " | ".join(report.TITLE.values()) + " |\n" + (
@@ -694,3 +710,15 @@ def test_concordance_compares_only_old_correct_items_and_gives_ties_half_credit(
     assert s.by_outcome(old, old, {"R": r})["auc_R"] is None
     assert s.by_outcome(old, ~old, {"R": r})["retained_R"] is None
     assert s.by_outcome(old, new, {"R": -r})["auc_R"] == pytest.approx(.125)
+
+
+def test_combined_drift_plots_include_the_inkling_readout_bundle():
+    figures = import_module(STUDY + ".figures")
+    data = figures.by_group(figures.HERE / "report")
+    combined = figures.combined_endpoints(data, figures.HERE.parent / "inkling-fisher-ablation-seed11/report")
+    assert all(len(group["arms"]) == 11 for group, _ in combined.values())
+    assert len(data["inkling-crg"][0]["arms"]) == 8
+    assert combined["inkling-crg"][0]["arms"]["final-fisher"]["scores"]["A"] == pytest.approx(47.800)
+    data["inkling-crg"][0]["order"].reverse()
+    with pytest.raises(ValueError):
+        figures.combined_endpoints(data, figures.HERE.parent / "inkling-fisher-ablation-seed11/report")

@@ -1,22 +1,24 @@
-# 共享 LoRA 与多深度 Fisher 的完整实验
+# Ouro 的两种 Fisher 基线与原始训练归档
 
-CRG 部分使用末轮任务监督，属于当前结果。TRACE 部分记录使用辅助读出的历史训练与评测。 [TRACE 末轮监督的新配方](../trace-native-ce-seed11/README.md)
+CRG 部分使用末轮任务监督，属于当前结果。TRACE 部分记录使用辅助读出的历史训练与评测。 [TRACE 末轮监督的新配方](../trace-native-ce-seed11/README.md) [当前两底座主结果](../../docs/README.md#主结果与阶段矩阵)
 
 使用固定 Ouro-1.4B、种子 11、TRACE 官方顺序 1 的八任务及 CRG Algorithmic 的十任务流。沿用主比较完整的训练、标定和测试划分、监督损失、更新数、BF16 环境及四轮 vLLM 0.18.0 贪心生成。TRACE 每阶段覆盖 7,794 条测试样本，CRG 每阶段覆盖 4,000 条。 [方法定义](../../docs/studies/shared-fisher-lora/method.md) · [已核验的主比较设置](../trace-crg-fisher234-seed11/README.md)
 
-两档 Ours 和六种基线的主比较已核验，覆盖十六张阶段矩阵的 1,312 个分数单元格。 [主结果](report/main-summary.md) · [TRACE 矩阵](report/trace-matrices.md) · [CRG 矩阵](report/crg-matrices.md) · [试验日志](logs/)
+原归档单列两档 Multi-depth Fisher 和六种非 Fisher 基线，覆盖十六张阶段矩阵的 1,312 个分数单元格。 [原归档汇总](report/main-summary.md) · [TRACE 矩阵](report/trace-matrices.md) · [CRG 矩阵](report/crg-matrices.md) · [试验日志](logs/)
+
+[Final Fisher 的 CRG 矩阵](report/crg-ablations.md#final-fisher)和上述 CRG 的八张矩阵一起进入当前主表。无 Fisher 和 Fisher(2,4) 为额外标定对照。
 
 | 轨迹 | 每任务秩 | 历史强度 | 每批标定读出 |
 | --- | ---: | ---: | --- |
-| Ours，秩 8 | 8 | 0.1 | 2、2、3、3、4、4 |
-| Ours，秩 32 | 32 | 0.1 | 2、2、3、3、4、4 |
+| Multi-depth Fisher，秩 8 | 8 | 0.1 | 2、2、3、3、4、4 |
+| Multi-depth Fisher，秩 32 | 32 | 0.1 | 2、2、3、3、4、4 |
 | 去掉历史正则 | 8 | 0 | 跳过标定 |
-| 仅第四轮 | 8 | 0.1 | 4、4、4、4、4、4 |
+| Final Fisher，秩 8 | 8 | 0.1 | 4、4、4、4、4、4 |
 | 第二与第四轮 | 8 | 0.1 | 2、2、2、4、4、4 |
 
-两套任务流各独立训练五条轨迹。两档秩在共享结构下分别提供每轮至多 8 和 32 个方向，后者报告为更大的参数预算。消融以秩 8 为参照。去掉历史正则组保留逐任务追加和冻结旧因子的训练流程。两个读出对照与主方法使用相同标定样本、六组独立探针和模型抽样、相同目标位置与秩 24 存储预算。六次观察使两、三种读出的权重在各自集合内均等。深度本身决定前后向经过的循环数，同时报告实测标定秒数。
+两套任务流各独立训练五条轨迹。两档秩在共享结构下分别提供每轮至多 8 和 32 个方向，后者报告为更大的参数预算。消融以秩 8 为参照。去掉历史正则组保留逐任务追加和冻结旧因子的训练流程。三种秩 8 标定配置使用相同标定样本、六组独立探针和模型抽样、相同目标位置与秩 24 存储预算。六次观察使两、三种读出的权重在各自集合内均等。深度本身决定前后向经过的循环数，同时报告实测标定秒数。
 
-每套任务流在当前评测器上生成一份共同冻结参考。每学完一个任务，用该检查点评测整套任务流的全部测试任务。主表并列两种新 Ours 与六条已核验的基线，沿用同一任务列及测量口径。消融报告给出六张对照矩阵，并重复展示两张秩 8 参照矩阵。汇总最终、即时、BWT、FWT、净习得、参数量及标定代价。归档检查点摘要、测试样本 ID 和 CRG 逐题复算证据。
+每套任务流在当前评测器上生成一份共同冻结参考。每学完一个任务，用该检查点评测整套任务流的全部测试任务。原归档将两档 Multi-depth Fisher 与六种非 Fisher 基线并列，沿用同一任务列及测量口径。原归档的读出报告给出包含 Final Fisher 在内的六张矩阵，并重复展示两张秩 8 参照矩阵。汇总最终、即时、BWT、FWT、净习得、参数量及标定代价。归档检查点摘要、测试样本 ID 和 CRG 逐题复算证据。
 
 去掉历史正则的对照衡量 Fisher 的总体作用。仅第四轮对照衡量引入中间读出是否增加收益。第二与第四轮对照衡量纳入第三轮后的净变化，其中既包含新增的中间读出，也包含读出混合比例的变化。所有消融沿用相同的监督损失。
 
@@ -45,9 +47,11 @@ study_python=/root/miniconda3/envs/sea/bin/python
 "$study_python" -m "$experiment.runner" preflight --output "$study_root" --gpus 0 1 2 3
 "$study_python" -m "$experiment.runner" run --output "$study_root" --gpus 0 1 2 3
 "$study_python" -m "$experiment.runner" status --output "$study_root"
-"$study_python" -m "$experiment.report" --root "$study_root" \
+"$study_python" -m "$experiment.publication" --root "$study_root" \
   --output experiments/trace-crg-shared-fisher-seed11/report
 ~~~
+
+[发布入口](publication.py)沿用预检记录锁定的[原始计分程序](report.py)。仅复核仓库中的六张结果页时，可运行 `python -m experiments.trace-crg-shared-fisher-seed11.publication --check`。
 
 使用 SwanLab 的 loora 项目同步进度。配置、训练日志、评测记录、检查点和逐条预测保存在实验根目录。
 

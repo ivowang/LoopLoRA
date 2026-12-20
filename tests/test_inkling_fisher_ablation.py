@@ -336,7 +336,7 @@ def test_generated_matrix_uses_full_grid_from_audited_records(bench, final):
     m = import_module(STUDY + ".report")
     data = m.results.read(bench, m.MAIN)
     text = m.trajectory(bench, m.MAIN, data)
-    assert f"| Fisher(2,3) | {final} |" in text
+    assert f"| Multi-depth Fisher（2,3） | {final} |" in text
     matrix = text.split("## 逐阶段矩阵\n", 1)[1].split("## ", 1)[0].strip().splitlines()
     order = data["order"]
     assert len(matrix) == len(order) + 3

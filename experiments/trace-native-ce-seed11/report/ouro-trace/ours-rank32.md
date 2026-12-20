@@ -1,16 +1,16 @@
-# Ouro TRACE 的秩 32 Ours
+# Ouro TRACE 的秩 32 Multi-depth Fisher
 
 TRACE 官方顺序 1，种子 11。训练只监督原生第 4 轮，评测用四轮 vLLM 0.18.0。从冻结 Ouro-1.4B 开始，完成 8 个训练阶段和 2,220 次优化更新。每个阶段使用全部 7,794 个测试输入，复算了 62,352 条阶段预测。 [配方与预检](../../README.md)
 
 | 方法 | 最终 OP | 即时分数 | 净习得 | BWT | FWT | 峰值可训练参数 |
 | --- | --- | --- | --- | --- | --- | --- |
-| Ours（秩 32） | 57.91 | 58.30 | +36.20 | -0.45 | +13.98 | 6,291,456 |
+| Multi-depth Fisher（秩 32） | 57.91 | 58.30 | +36.20 | -0.45 | +13.98 | 6,291,456 |
 
 [精确分数及检查点与原始预测摘要](ours-rank32.json)
 
 阶段 0 的冻结 Ouro 参照为 C-STANCE 0.00, FOMC 0.00, MeetingBank 19.02, Py150 22.01, ScienceQA 0.00, NumGLUE-cm 0.00, NumGLUE-ds 0.00, 20Minuten 37.93。
 
-## Ours（秩 32）
+## Multi-depth Fisher（秩 32）
 
 | 阶段 · 当前任务 | C-STANCE | FOMC | MeetingBank | Py150 | ScienceQA | NumGLUE-cm | NumGLUE-ds | 20Minuten |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |

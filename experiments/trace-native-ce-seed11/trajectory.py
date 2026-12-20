@@ -24,8 +24,8 @@ OURO = compare.OURO
 STUDIES = {"ouro-trace": ("trace", 4, OURO.OUTPUT), "inkling-trace": ("trace", 3, INK.OUTPUT),
            "inkling-crg": ("crg", 3, INK.BASE.OUTPUT)}
 MODELS = {4: "Ouro-1.4B", 3: "thinkingmachines/Inkling-2-Mini-Base"}
-ABLATIONS = {"ours-rank8": "Ours，Fisher(2,3,4)", "without-fisher": "无 Fisher",
-             "final-fisher": "Fisher(4)", "fisher24": "Fisher(2,4)"}
+ABLATIONS = {"ours-rank8": "Multi-depth Fisher（2,3,4）", "without-fisher": "无 Fisher",
+             "final-fisher": "Final Fisher（4）", "fisher24": "Fisher(2,4)"}
 LABELS = ABLATIONS | compare.LABELS
 percent = compare.ARCHIVE_REPORT.percent
 JOINT_LABEL = "LoRA + mixed training（离线）"
@@ -274,12 +274,21 @@ def published(key, arm):
         if not any(p.is_file() for p in files):
             return None, None
         return offline.published(model, bench), f"../experiments/mixed-lora-seed11/report/{study}.md"
+    if study.startswith("inkling-") and arm in compare.INKLING_CONTROLS:
+        name = study.split("-")[1]
+        page = compare.INKLING_READOUTS / name / f"{arm}.md"
+        if page.is_file() != page.with_suffix(".json").is_file():
+            raise ValueError(f"Missing manuscript page or data for {study}/{arm}.")
+        if not page.is_file():
+            return None, None
+        data = compare.inkling_control(name, arm)
+        return data["run"]["metrics"], f"../{page.relative_to(compare.BUNDLE.parents[1])}"
     if study == "ouro-crg":
         reference = INK.BASE.archive()["crg"]
         main = arm in reference["methods"]
         file = "crg-matrices" if main else "crg-ablations"
-        section = {"ours-rank8": "ours-rank-8", "ours-rank32": "ours-rank-32", "without-fisher": "no-fisher",
-                   "final-fisher": "fisher-4", "fisher24": "fisher-24"}.get(arm, arm)
+        section = {"ours-rank8": "multi-depth-fisher-rank-8", "ours-rank32": "multi-depth-fisher-rank-32", "without-fisher": "no-fisher",
+                   "final-fisher": "final-fisher", "fisher24": "fisher-24"}.get(arm, arm)
         address = f"../experiments/trace-crg-shared-fisher-seed11/report/{file}.md#{section}"
         run = compare.all_runs(reference)[arm]
         metrics = compare.audit_trajectory("crg", 4, arm, run, reference["frozen_reference"]["scores"], address)
@@ -300,7 +309,7 @@ def link(key, name, arm):
 
 
 def main_labels():
-    return {arm: LABELS[arm].replace("（", "，").replace("）", "") for arm in compare.METHODS}
+    return {arm: LABELS[arm].replace("（", "，").replace("）", "") for arm in compare.TABLE_METHODS}
 
 
 def paper_text(text):
@@ -311,7 +320,10 @@ def paper_text(text):
         before, found, after = text.partition(marker)
         if not found or marker in after:
             raise ValueError(f"Missing or duplicate results marker for {key}.")
-        block = re.match(r"\n\n((?:\| [^\n]* \|\n)+)(?=\n|\Z)", after)
+        # A deleted row may leave a blank line. Only bridge that gap for
+        # known result labels, so a separate Markdown table stays untouched.
+        labels = "|".join(re.escape(row[0]) for row in rows)
+        block = re.match(rf"\n\n((?:\| [^\n]* \|\n(?:\n(?=\| (?:{labels}) \|))?)+)(?=\n|\Z)", after)
         if not block or block[1].splitlines()[0] != "| " + " | ".join(headings) + " |":
             raise ValueError(f"Expected a results table directly below {marker}.")
         lines = [headings, ["---", *(["---:"] * (len(headings) - 1))], *rows]
@@ -364,7 +376,7 @@ def index_text(text):
     count = replace_rows("主结果与阶段矩阵", main_labels(), compare.COLUMNS)
     replace_rows("离线混合训练", {"lora-mixed": JOINT_LABEL}, compare.COLUMNS)
     replace_rows("Ouro 秩 8 消融", ABLATIONS, compare.COLUMNS[:2])
-    text, changed = re.subn("已核验 [0-9]+ / 32 张主结果矩阵", f"已核验 {count} / 32 张主结果矩阵", text)
+    text, changed = re.subn("已核验 [0-9]+ / 36 张主结果矩阵", f"已核验 {count} / 36 张主结果矩阵", text)
     if changed != 1:
         raise ValueError("Missing or duplicated manuscript matrix count.")
     return text

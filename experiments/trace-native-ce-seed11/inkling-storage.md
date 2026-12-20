@@ -30,12 +30,12 @@ Inkling 的三轮读出、任务顺序、损失、适配器、Fisher、优化器
 
 ## 开发集重放结果
 
-两套任务流各有八个配置。每个配置的两个阶段均通过了训练状态比对，共 32 个检查点。回执中的 `reference` 与 `replay` 是两个文件各自的字节摘要，`content` 是排除运行目录、计时和显存字段后，两侧独立计算并核对一致的内容摘要。控制实验覆盖开发集和上表所列样本。完整任务流的结果另行执行全量评测和计分审计。 [单卡重放回执](preflight/inkling-single-receipt.json) · [原 TRACE 预检](preflight/inkling-receipt.json) · [原 CRG 预检](../inkling-mini-trace-crg-seed11/report/preflight-receipt.json)
+首批预检中两套任务流各有八个配置。每个配置的两个阶段均通过了训练状态比对，共 32 个检查点。回执中的 `reference` 与 `replay` 是两个文件各自的字节摘要，`content` 是排除运行目录、计时和显存字段后，两侧独立计算并核对一致的内容摘要。控制实验覆盖开发集和上表所列样本。完整任务流的结果另行执行全量评测和计分审计。 [单卡重放回执](preflight/inkling-single-receipt.json) · [原 TRACE 预检](preflight/inkling-receipt.json) · [原 CRG 预检](../inkling-mini-trace-crg-seed11/report/preflight-receipt.json)
 
 | 显存压力检查 | 监督位置数 | 单卡峰值分配 |
 | --- | ---: | ---: |
 | MeetingBank，2,048 个文本位置及加提示后的 2,080 个位置 | 460 | 30.87 GiB |
-| ScienceQA，秩 32 Ours，4 条样本 | 1,781 | 31.41 GiB |
+| ScienceQA，秩 32 Multi-depth Fisher，4 条样本 | 1,781 | 31.41 GiB |
 | ScienceQA，HiDe-Prompt，3 条样本 | 1,707 | 31.15 GiB |
 
 ## 如何复核

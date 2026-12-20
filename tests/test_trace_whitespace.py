@@ -56,3 +56,21 @@ def test_choice_tables_show_frozen_and_all_eight_stages_by_model():
     assert result.count("| Ouro-1.4B | CODA-Prompt | 90.00 | 10.00 | 20.00 | 30.00 | 40.00 | 50.00"
                         " | 60.00 | 70.00 | 80.00 |") == 2
     assert "| Ouro-1.4B | CODA-Prompt | 50.00 | 50.00 | +46.00 | +39.00 | -2.00 | +6.00 |" in result
+
+
+def test_inkling_format_tables_include_the_independent_readout_trajectories():
+    from looplora.deferred import _read_json
+    directory = diagnostic.BUNDLE / "report"
+    comparison = _read_json(directory / "trace-whitespace.json")["models"]
+    extra = _read_json(directory.parents[1] / "inkling-fisher-ablation-seed11/report/trace-whitespace.json")
+    text = (directory / "trace-whitespace.md").read_text()
+    assert diagnostic.render(comparison) == text
+    assert "22 / 22" in text
+    reversed_models = {model: data | {"runs": dict(reversed(data["runs"].items()))}
+                       for model, data in reversed(comparison.items())}
+    assert diagnostic.render(reversed_models) == text
+    assert len(comparison["inkling"]["runs"]) == 11
+    for arm in ("without-fisher", "fisher2", "final-fisher"):
+        assert comparison["inkling"]["runs"][arm] == extra[arm]
+        expected = extra[arm]["strict"]["average"]
+        assert f"| Inkling 2 Mini Base | {diagnostic.LABELS[arm]} | {expected*100:.2f} |" in text

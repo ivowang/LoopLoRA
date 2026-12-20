@@ -20,8 +20,19 @@ INKLING = import_module(f"{__package__}.inkling")
 OURO = import_module(f"{__package__}.ouro")
 BASE = Path("/data0/ziyi/looplora")
 BUNDLE = Path(__file__).resolve().parent
-METHODS = ("lora", "o-lora", "sd-lora", "inflora", "hide-prompt", "coda-prompt", "ours-rank8", "ours-rank32")
-LABELS = ARCHIVE_REPORT.LABELS | {"ours-rank8": "Ours（秩 8）", "ours-rank32": "Ours（秩 32）"}
+# Preserve the arm keys and original run partitions in the signed-off source files.
+STANDARD = ("lora", "o-lora", "sd-lora", "inflora", "hide-prompt", "coda-prompt")
+MULTI_DEPTH = ("ours-rank8", "ours-rank32")
+METHODS = (*STANDARD, *MULTI_DEPTH)
+TABLE_METHODS = (*STANDARD, "final-fisher", *MULTI_DEPTH)
+INKLING_READOUTS = BUNDLE.parent / "inkling-fisher-ablation-seed11/report"
+INKLING_CONTROLS = ("without-fisher", "final-fisher", "fisher2")
+LABELS = {arm: ARCHIVE_REPORT.LABELS[arm] for arm in STANDARD} | {
+    "without-fisher": "无 Fisher", "fisher24": "Fisher(2,4)", "fisher2": "Fisher(2)",
+    "final-fisher": "Final Fisher（秩 8）",
+    "ours-rank8": "Multi-depth Fisher（秩 8）",
+    "ours-rank32": "Multi-depth Fisher（秩 32）",
+}
 COLUMNS = (
     ("ouro_trace", "trace", 4, "Ouro TRACE OP"),
     ("ouro_crg", "crg", 4, "Ouro CRG pass@1"),
@@ -45,6 +56,16 @@ def expected_recipe(name, depth, method, root):
         return OURO.payload(OURO.recipe(root, method))
     if depth != INKLING.BASE.DEPTH:
         raise ValueError(f"Unknown backbone depth {depth}.")
+    if method in INKLING_CONTROLS:
+        # Controls retained the native rank-8 frozen reference in its original directory.
+        original = INKLING.OUTPUT if name == "trace" else INKLING.BASE.OUTPUT
+        config = expected_recipe(name, depth, "ours-rank8", original)
+        config["run_dir"] = str(root / name / method)
+        if method == "without-fisher":
+            config["strength"] = 0.0
+        else:
+            config["shared_fisher_readouts"] = [depth if method == "final-fisher" else 2] * 6
+        return config
     setting = INKLING.recipe(root, method) if name == "trace" else INKLING.BASE.recipe(root, name, method)
     return json.loads(json.dumps(INKLING.BASE.settings_payload(setting)))
 
@@ -259,13 +280,45 @@ def coverage(runs):
             "predictions": sum(cell["count"] for row in rows for cell in row.values())}
 
 
-def ablation_differences(benchmark):
-    """Rank-8 LoopLoRA minus each matched control, in the original score units."""
-    reference = benchmark["methods"]["ours-rank8"]["metrics"]
-    n = len(benchmark["order"])
+def inkling_control(name, arm, *, required=True):
+    """Audit the separately published rank-8 runs without loading GPU training modules."""
+    if name not in ("trace", "crg") or arm not in INKLING_CONTROLS:
+        raise ValueError(f"Unknown Inkling readout control {name}/{arm}.")
+    proof = _read_json(BUNDLE / "preflight/inkling-readouts.json")
+    relative = f"{name}/{arm}.json"
+    path = INKLING_READOUTS / relative
+    if not path.exists() and not required:
+        return None
+    require_digest(path, proof[relative])
+    data = _read_json(path)
+    original = _read_json(BUNDLE / f"report/inkling-{name}/ours-rank8.json")
+    for field in ("benchmark", "depth", "order", "samples", "frozen_scores", "model", "model_revision",
+                  "seed", "auxiliary_depth_weight", "source_sha256"):
+        if data[field] != original[field]:
+            raise ValueError(f"Changed Inkling {field} in {relative}.")
+    audit_trajectory(name, INKLING.BASE.DEPTH, arm, data["run"], data["frozen_scores"], path)
+    return data
+
+
+def publication_runs(benchmark, name, depth):
+    """Match the two source layouts before assigning each run to one coverage count."""
+    runs = all_runs(benchmark)
+    if depth == INKLING.BASE.DEPTH:
+        original = _read_json(BUNDLE / f"report/inkling-{name}/ours-rank8.json")
+        if runs["ours-rank8"] != original["run"]:
+            raise ValueError(f"The published Inkling {name} controls require their paired reference.")
+        runs.update({arm: inkling_control(name, arm)["run"] for arm in INKLING_CONTROLS})
+    ARCHIVE_REPORT.assert_matched_budgets(runs)
+    return runs
+
+
+def ablation_differences(runs):
+    """Rank-8 Multi-depth Fisher minus each matched readout control."""
+    reference = runs["ours-rank8"]["metrics"]
+    n = len(runs["ours-rank8"]["matrix"])
     rows = {}
-    for arm in OURO.ABLATION_ARMS:
-        control = benchmark["ablations"][arm]["metrics"]
+    for arm in ("without-fisher", "final-fisher", "fisher24" if "fisher24" in runs else "fisher2"):
+        control = runs[arm]["metrics"]
         rows[arm] = {"average": reference["average"] - control["average"],
                      "immediate": reference["immediate"] - control["immediate"],
                      "retention": (reference["bwt"] - control["bwt"]) * (n - 1) / n}
@@ -290,40 +343,44 @@ def consolidate(reports, output):
 
 def comparison_tables(benchmarks):
     """Build the same tables from the formal reports or the individual published trajectories."""
-    metrics = {method: {key: {field: benchmark["methods"][method]["metrics"][field] for field in
+    panels = {key: publication_runs(benchmarks[key], name, depth) for key, name, depth, _ in COLUMNS}
+    metrics = {method: {key: {field: runs[method]["metrics"][field] for field in
                                ("average", "immediate", "acquisition", "bwt", "forward_transfer")}
-                        for key, benchmark in benchmarks.items()} for method in METHODS}
-    resources = {method: {key: training_resources(benchmark["methods"][method])
-                          for key, benchmark in benchmarks.items()} for method in METHODS}
-    counts = coverage(run for b in benchmarks.values() for run in b["methods"].values())
-    controls = coverage(run for b in benchmarks.values() for arm, run in b.get("ablations", {}).items()
-                        if arm not in b["methods"])
-    differences = {key: ablation_differences(b) for key, b in benchmarks.items() if b.get("ablations")}
-    hashes = {key: {arm: json_digest(run) for arm, run in all_runs(b).items()}
-              for key, b in benchmarks.items()}
+                        for key, runs in panels.items()} for method in TABLE_METHODS}
+    resources = {method: {key: training_resources(runs[method]) for key, runs in panels.items()}
+                 for method in TABLE_METHODS}
+    counts = coverage(runs[arm] for runs in panels.values() for arm in TABLE_METHODS)
+    controls = coverage(run for runs in panels.values() for arm, run in runs.items() if arm not in TABLE_METHODS)
+    differences = {key: ablation_differences(runs) for key, runs in panels.items()}
+    hashes = {key: {arm: json_digest(run) for arm, run in runs.items()} for key, runs in panels.items()}
     data = {"seed": 11, "auxiliary_depth_weight": 0., "coverage": counts, "run_sha256": hashes,
             "ablation_coverage": controls, "ablation_differences": differences,
             "metrics": metrics, "resources": resources}
     lines = ["# TRACE and CRG with native-final supervision", "",
-             "TRACE reports OP and CRG reports macro pass@1. Changes are in percentage points.", ""]
+             "TRACE reports OP and CRG reports macro pass@1. Changes are in percentage points.", "",
+             "Final Fisher uses only the native final readout. Multi-depth Fisher uses readouts 2–4 on Ouro "
+             "and 2–3 on Inkling. Both differentiate through all calls up to each readout. Rank 32 is an "
+             "additional capacity comparison. [Stage matrices](../../../docs/README.md#主结果与阶段矩阵)", ""]
     header = ["Method", *(title for _, _, _, title in COLUMNS)]
     for field, title in (("average", "Final score"), ("immediate", "Immediate score"),
                          ("acquisition", "Acquisition"), ("bwt", "Backward transfer"),
                          ("forward_transfer", "Forward transfer")):
         rows = []
-        for method in METHODS:
+        for method in TABLE_METHODS:
             scores = [display_score(metrics[method][key][field], name, signed=field not in {"average", "immediate"})
                       for key, name, _, _ in COLUMNS]
             rows.append([LABELS[method], *scores])
         lines.extend([f"## {title}", "", *_table(header, rows), ""])
     if differences:
         rows = []
+        names = {"without-fisher": "No Fisher", "final-fisher": "Final Fisher",
+                 "fisher24": "Fisher 2/4", "fisher2": "Fisher 2"}
         for key, _, _, title in COLUMNS:
             for arm, delta in differences.get(key, {}).items():
-                rows.append([title.rsplit(" ", 1)[0], OURO.FISHER_REPORT.ABLATIONS[arm],
+                rows.append([title.rsplit(" ", 1)[0], names[arm],
                              *(f"{100 * delta[field]:+.3f}" for field in ("average", "immediate", "retention"))])
         lines.extend(["## Effect of the Fisher readouts at rank 8", "",
-                      "Each row subtracts a control from LoopLoRA with readouts 2, 3 and 4. "
+                      "Each row subtracts the named configuration from Multi-depth Fisher at rank 8. "
                       "The final gap equals the immediate gap plus (K − 1)/K times the BWT gap, "
                       "where K is the number of tasks. Columns are rounded independently.", "",
                       *_table(["Benchmark", "Control", "Final gap", "Immediate gap", "Later changes"], rows), ""])

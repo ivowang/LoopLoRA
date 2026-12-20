@@ -1,10 +1,12 @@
 # CRG Algorithmic stage-by-task scores
 
+CRG 使用原生末轮监督。[末轮监督基线总表](../../trace-native-ce-seed11/report/comparison.md)
+
 Ouro-1.4B at inference depth 4, seed 11. Cells show exact pass@1 as percentages.
 
 The shared frozen Ouro scores at stage 0 are base_conversion 0.00, binary_alternation 0.00, binary_matrix 0.00, caesar_cipher 0.00, cryptarithm 0.00, isomorphic_strings 0.00, jugs 0.00, rotate_matrix 0.00, string_manipulation 0.00, ab 0.00.
 
-## Ours (rank 8, Fisher 2/3/4)
+## Multi-depth Fisher (rank 8, Fisher 2/3/4)
 
 | Stage · trained task | base_conversion | binary_alternation | binary_matrix | caesar_cipher | cryptarithm | isomorphic_strings | jugs | rotate_matrix | string_manipulation | ab |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
@@ -34,7 +36,7 @@ The shared frozen Ouro scores at stage 0 are base_conversion 0.00, binary_altern
 | 9 · string_manipulation | 2.75 | 1.00 | 16.25 | 0.00 | 0.00 | 71.75 | 9.00 | 73.75 | 48.25 | 0.75 |
 | 10 · ab | 2.25 | 1.50 | 16.75 | 0.00 | 0.00 | 74.50 | 6.75 | 70.25 | 49.25 | 70.50 |
 
-## Fisher 4
+## Final Fisher
 
 | Stage · trained task | base_conversion | binary_alternation | binary_matrix | caesar_cipher | cryptarithm | isomorphic_strings | jugs | rotate_matrix | string_manipulation | ab |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |

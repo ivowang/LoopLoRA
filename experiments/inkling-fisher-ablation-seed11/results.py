@@ -17,7 +17,7 @@ MAIN = runner.MAIN
 ROOT = runner.ROOT
 REPORT = evidence.bundle() / "report"
 COMPARE = import_module(runner.NATIVE + ".comparison")
-LABELS = {MAIN: "Fisher(2,3)", "without-fisher": "无 Fisher", "final-fisher": "Fisher(3)", "fisher2": "Fisher(2)"}
+LABELS = {MAIN: "Multi-depth Fisher（2,3）", "without-fisher": "无 Fisher", "final-fisher": "Final Fisher（3）", "fisher2": "Fisher(2)"}
 IDENTITY = ("benchmark", "depth", "order", "samples", "frozen_scores", "model",
             "model_revision", "seed", "auxiliary_depth_weight", "source_sha256")
 EXPOSURE = ("task", "train_examples", "example_exposures", "updates", "tokens", "target_tokens_by_epoch",

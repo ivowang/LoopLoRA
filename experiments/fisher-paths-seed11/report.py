@@ -405,10 +405,10 @@ def detail(group, records, cells, angles):
             "",
             "## 首阶段生成核验",
             "",
-            "各组首阶段 LoRA 因子与主方法一致。全任务均分取该行所有任务等权平均。"
-            "文本、终止原因和两个任务的分差以同一底座和基准的秩 8 主方法为参照。"
+            "各组首阶段 LoRA 因子与 Multi-depth Fisher 一致。全任务均分取该行所有任务等权平均。"
+            "文本、终止原因和两个任务的分差以同一底座和基准的秩 8 Multi-depth Fisher 为参照。"
             "前两项任务分别涉及首任务即时分数和第二项任务学习前分数。"
-            "最后四列为单独将首阶段整行换成 Ours 的同一行后，各指标相对原矩阵的变化，单位为百分点。"
+            "最后四列为单独将首阶段整行换成 Multi-depth Fisher 的同一行后，各指标相对原矩阵的变化，单位为百分点。"
             "该替换只作敏感性检查，最终分数不变。所有主表保留各自的原始行。",
             "",
             table(
@@ -578,11 +578,11 @@ def paper(groups, path):
             "#### 任务分数与历史分布变化",
             "",
             "每个底座与基准组合新增三条秩 8 训练轨迹。四个设置共 12 条新轨迹，覆盖 108 个阶段、31,320 次优化更新、984 个阶段与任务组合、"
-            "614,112 条测试生成和 438 个旧任务与后续阶段的漂移配对。无 Fisher、Final Fisher 和 Ours 沿用原检查点。"
+            "614,112 条测试生成和 438 个旧任务与后续阶段的漂移配对。无 Fisher、Final Fisher 和 Multi-depth Fisher 沿用原检查点。"
             f" [完整矩阵与逐任务差值]({path}overview.md) · [汇总数据]({path}summary.json)",
             "",
             "每格为**最终分数 / BWT**。TRACE 使用 OP，CRG 使用 pass@1。最终分数按百分制显示，BWT 以百分点计。"
-            "Final Fisher 对应 Ouro 的 Fisher(4) 和 Inkling 的 Fisher(3)。Ours 的读出集合分别为第 2 至 4 轮和第 2 至 3 轮。",
+            "Final Fisher 对应 Ouro 的 Fisher(4) 和 Inkling 的 Fisher(3)。Multi-depth Fisher 的读出集合分别为第 2 至 4 轮和第 2 至 3 轮。",
             "",
             absolute(groups),
             "",
@@ -593,7 +593,7 @@ def paper(groups, path):
             "",
             "#### 固定读出集合，改变循环求导路径",
             "",
-            "末轮行取 Final Fisher 减 Final Local，多读出行取 Ours 减 Multi-depth Local。"
+            "末轮行取 Final Fisher 减 Final Local，多读出行取 Multi-depth Fisher 减 Multi-depth Local。"
             "以下分差均以百分点计，漂移差以 $10^{-3}$ nat 计。方括号内是固定训练轨迹与生成结果后，"
             "在各任务内逐题配对重采样 2,000 次的 95% 分位区间，未做多重比较校正。"
             "“R 更小”统计每对比较中前一配置的 R 低于后一配置的旧任务数。",
@@ -606,7 +606,7 @@ def paper(groups, path):
             "",
             "#### 联合分布与边缘预测分布",
             "",
-            "差值为 Ours 减 Prediction-only。两组均使用完整循环梯度。"
+            "差值为 Multi-depth Fisher 减 Prediction-only。两组均使用完整循环梯度。"
             f" [按提示聚类的漂移区间]({path}intervals.csv) · [生成分差区间]({path}summary.json) · [逐任务结果]({path}tasks.svg)",
             "",
             refinement(groups),

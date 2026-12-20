@@ -1,13 +1,15 @@
-# 共享 LoRA 与多深度 Fisher
+# 两种 Fisher 基线的定义与推导
+
+Final Fisher 在原生末轮标定。Multi-depth Fisher 在第 2 轮至末轮等权标定，不含第 1 轮。两者在 [TRACE 和 CRG](../../README.md#主结果与阶段矩阵) 上均比较每任务秩 8 的配置，Multi-depth Fisher 另设秩 32 的容量对照。各方法的[归档标识](../../README.md#实验名称与归档标识)与历史记录一致。
 
 每个训练阶段在冻结底座的循环核 Q/V 投影上增加一组普通 LoRA 因子。任务 $i$ 的增量 $D_{i,\ell}=B_{i,\ell}A_{i,\ell}$ 在底座的所有原生轮次复用。历史增量冻结。第 $k$ 阶段优化当前分支，各轮的有效权重为 $W_{k,\ell}=W_{0,\ell}+\sum_{i\le k}D_{i,\ell}$。用标准 LoRA 的零输出初始化，直接以 $A,B$ 参数化每轮实际施加的矩阵。
 
-TRACE 与 CRG 均以原生最后一轮的交叉熵作为任务监督。中间读出在 Fisher 标定时使用。两档 Ours 的秩为 8 与 32，Fisher 标定读出按底座选择。
+TRACE 与 CRG 的任务交叉熵和推理解码均使用原生末轮。下表将每批六次探针观测按读出轮次列出。对于第 $d$ 轮的单次观测，两种基线均对第 1 至 $d$ 轮的共享权重完整求导。
 
-| 底座 | 原生轮数 | 循环核 Q/V 投影数 | 每个标定批次的读出 |
-| --- | ---: | ---: | --- |
-| Ouro-1.4B | 4 | 48 | 2、2、3、3、4、4 |
-| Inkling 2 Mini Base | 3 | 24 | 2、2、2、3、3、3 |
+| 底座 | 原生轮数 | 循环核 Q/V 投影数 | Final Fisher | Multi-depth Fisher |
+| --- | ---: | ---: | --- | --- |
+| Ouro-1.4B | 4 | 48 | 4、4、4、4、4、4 | 2、2、3、3、4、4 |
+| Inkling 2 Mini Base | 3 | 24 | 3、3、3、3、3、3 | 2、2、2、3、3、3 |
 
 ## 预测与细化的保留
 
@@ -92,9 +94,9 @@ $$
 
 上式先取标定前缀 $x$，再取 $y\sim m_i(\cdot\mid x)$。对共享权重位移 $E$，实现使用 $\|EC\|_F^2=\mathrm{tr}(E^\top E CC^\top)$。它共享输入方向度量，忽略不同输出坐标和不同投影之间的协方差，再用 $CC^\top$ 压缩 $F_{\rm in}$。完整联合 KL 具有上述局部二阶展开，有限探针和截秩后的训练目标只提供近似。对新任务仍只优化末轮交叉熵与这一个历史正则，无额外的中间监督或显式后验损失。
 
-[论文 §3](../../../paper.md#3-方法) · [全词表漂移实验的计算与统计口径](../../../experiments/refinement-drift-seed11/README.md) · [44 条训练轨迹的测量结果](../../README.md#各阶段的漂移) · [Inkling 同结构对照](../../../experiments/inkling-fisher-ablation-seed11/report/overview.md#旧任务的漂移) · [六个顺序基线的逐项比较](../../../experiments/refinement-drift-seed11/report/baselines.md)
+[论文 §3](../../../paper.md#3-两种-fisher-基线) · [全词表漂移实验的计算与统计口径](../../../experiments/refinement-drift-seed11/README.md) · [56 条训练轨迹的测量结果](../../README.md#各阶段的漂移) · [Inkling 同结构对照](../../../experiments/inkling-fisher-ablation-seed11/report/overview.md#旧任务的漂移) · [六个顺序基线的逐项比较](../../../experiments/refinement-drift-seed11/report/baselines.md)
 
-## 标定多个读出
+## 标定与摘要压缩
 
 任务 $i$ 结束后，用至多 128 条当前任务样本标定其阶段模型。在每个选定读出深度 $d$，对有效答案位置使用真实前缀，并从该深度的模型分布独立抽样 token。对每个 Q/V 有效共享权重，模型分数的梯度由该权重在前 $d$ 轮的使用共同产生。共用权重的链式法则给出 $G^{(d)}=\sum_{t\le d}G_t^{(d)}$。混合各选定读出的目标是约束历史模型在这些深度上的局部分布变化。
 
@@ -119,12 +121,12 @@ $$
 
 共享权重的单深度 Fisher 已依链式法则包含该读出下的跨轮相关性。多深度标定将各读出分别求得的二阶统计混合。两个底座均在秩 8 下保持逐任务分支和末轮监督。无 Fisher 对照跳过标定和历史正则。其余三组的观测数、摘要秩和探针宽度相同，标定时执行的循环次数随读出而变化。
 
-| 底座 | 主方法 | 末轮标定 | 另一组标定 |
+| 底座 | Multi-depth Fisher | Final Fisher | 额外读出对照 |
 | --- | --- | --- | --- |
 | Ouro | 第 2、3、4 轮各 2 次 | 第 4 轮 6 次 | 第 2、4 轮各 3 次 |
 | Inkling | 第 2、3 轮各 3 次 | 第 3 轮 6 次 | 第 2 轮 6 次 |
 
-Inkling 的原生末轮为 3，取第 2 轮与末轮已经覆盖主方法的全部读出。仅在第 2 轮标定可与仅在第 3 轮标定配对比较。
+Final Fisher 保留末轮预测经过早期调用的梯度。Final Local 仅取末次调用自身的梯度。不同配置的漂移都在同一底座的相同读出集合上测量，测量集合包括第 2 轮至末轮。
 
 [两个底座的消融结果](../../../paper.md#表-2-两个底座上秩-8-的-fisher-标定读出) · [Inkling 消融复现](../../../experiments/inkling-fisher-ablation-seed11/README.md) · [两套 TRACE 与 Inkling CRG 复现](../../../experiments/trace-native-ce-seed11/README.md) · [Ouro CRG 复现](../../../experiments/trace-crg-shared-fisher-seed11/README.md#复现)
 

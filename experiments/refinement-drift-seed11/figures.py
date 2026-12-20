@@ -12,8 +12,8 @@ from .report import BASELINES, FOCUS, FOUR, HERE, TITLE
 BLUE, INK, ORANGE, GRAY = "#04689c", "#172c40", "#b15811", "#637487"
 NAMES = {"lora": "LoRA", "o-lora": "O-LoRA", "sd-lora": "SD-LoRA", "inflora": "InfLoRA",
          "hide-prompt": "HiDe-Prompt", "coda-prompt": "CODA-Prompt",
-         FOCUS: "LoopLoRA r8", "ours-rank32": "LoopLoRA r32", "without-fisher": "No Fisher",
-         "final-fisher": "Fisher (4)", "fisher24": "Fisher (2,4)"}
+         "final-fisher": "Final Fisher r8", FOCUS: "Multi-depth Fisher r8", "ours-rank32": "Multi-depth Fisher r32", "without-fisher": "No Fisher",
+         "fisher2": "Fisher (2)", "fisher24": "Fisher (2,4)"}
 STYLES = dict(zip(FOUR, [(GRAY, "s", "--"), (ORANGE, "^", "-."), ("#865592", "D", ":"), (BLUE, "o", "-")],
                   strict=True))
 
@@ -39,6 +39,24 @@ def by_group(directory):
     if set(groups) != set(TITLE):
         raise ValueError("Expected all four settings.")
     return {key: (groups[key], [r for r in rows if f"{r['model']}-{r['bench']}" == key]) for key in TITLE}
+
+
+def combined_endpoints(data, directory):
+    """Merge only the endpoint metrics. Paired analyses keep their original comparison sets."""
+    extra = json.loads((directory / "summary.json").read_bytes())["groups"]
+    out = data.copy()
+    for bench in ("trace", "crg"):
+        key = "inkling-" + bench
+        original, rows = data[key]
+        panel = extra[bench]
+        a, b = original["arms"][FOCUS], panel["arms"][FOCUS]
+        if (panel["order"] != original["order"] or panel["model"] != "inkling" or panel["bench"] != bench
+                or set(panel["arms"]) != {FOCUS, "final-fisher", "fisher2", "without-fisher"}
+                or a["scores"] != b["scores"]
+                or a["profile"]["all"]["terminal"] != b["profile"]["all"]["terminal"]):
+            raise ValueError(f"Different Inkling reference in {bench}.")
+        out[key] = original | {"arms": panel["arms"] | original["arms"]}, rows
+    return out
 
 
 def configure():
@@ -73,8 +91,8 @@ def readouts(groups):
     from matplotlib.lines import Line2D
     from matplotlib.ticker import LogLocator, FuncFormatter
 
-    fig, all_axes = plt.subplots(2, 2, figsize=(12.2, 8.3), gridspec_kw={"height_ratios": [11, 8]})
-    fig.subplots_adjust(left=.135, right=.985, top=.86, bottom=.105, hspace=.37, wspace=.36)
+    fig, all_axes = plt.subplots(2, 2, figsize=(13.8, 9.75))
+    fig.subplots_adjust(left=.168, right=.985, top=.855, bottom=.09, hspace=.32, wspace=.53)
     styles = [(BLUE, "o", "Refinement R", -.26), (ORANGE, "s", "Prediction M", 0.),
               (GRAY, "^", "Terminal KL", .26)]
     for ax, (key, (group, _)) in zip(all_axes.flat, groups.items(), strict=True):
@@ -92,11 +110,11 @@ def readouts(groups):
         ax.set_yticks(y, [NAMES[m] for m in ms])
         ax.set_ylim(len(ms) - .5, -.5)
         for n, m in enumerate(ms):
-            if m in {FOCUS, "ours-rank32"}:
+            if m in {FOCUS, "ours-rank32", "final-fisher"}:
                 ax.get_yticklabels()[n].set_weight("bold")
                 ax.axhspan(n - .46, n + .46, color=BLUE, alpha=.075, lw=0)
         if len(ms) == 11:
-            ax.axhline(7.5, color="#adbfca", lw=.9, ls="--")
+            ax.axhline(8.5, color="#adbfca", lw=.9, ls="--")
         ax.grid(axis="x")
         ax.xaxis.set_major_locator(LogLocator(base=10))
         ax.xaxis.set_major_formatter(FuncFormatter(lambda v, _: f"{v:g}"))
@@ -127,11 +145,11 @@ def tasks(groups, *, baseline_rank=None, model="ouro", comparisons=None):
     data = {key: task_deltas(rows, len(group["order"]), arms, f"ours-rank{rank}")
             for key, (group, rows) in groups.items() if not controls or key.startswith(model + "-")}
     fig = plt.figure(figsize=(11.9, 6.1) if controls else (14.6, 10.0))
-    title = f"{model.title()}   ·   Fisher calibration" if controls else f"LoopLoRA r{rank} and six sequential baselines"
+    title = f"{model.title()}   ·   Fisher calibration" if controls else f"Multi-depth Fisher r{rank} and six sequential baselines"
     fig.suptitle(f"{title}   ·   Refinement drift by old task", size=16, weight="bold",
                  x=.015, y=.995, ha="left")
     fig.text(.015, .913 if controls else .944,
-             f"LoopLoRA r{rank} minus each comparator   ·   Negative values indicate less drift for LoopLoRA",
+             f"Multi-depth Fisher r{rank} minus each comparator   ·   Negative values indicate less drift for Multi-depth Fisher",
              color=GRAY)
     cap = max(float(np.abs(x).max()) for x in data.values())
     scale = SymLogNorm(.5, vmin=-cap, vmax=cap)
@@ -158,7 +176,7 @@ def tasks(groups, *, baseline_rank=None, model="ouro", comparisons=None):
                 linear = np.where(rgb <= .04045, rgb / 12.92, ((rgb + .055) / 1.055) ** 2.4)
                 luminance = float(linear @ [.2126, .7152, .0722])
                 label = value_for_plot(val)
-                ax.text(j, i, label, ha="center", va="center", size=10.4, weight="bold" if i == len(mat) else 400,
+                ax.text(j, i, label, ha="center", va="center", size=10.4, weight="bold" if i == len(mat) else "normal",
                         color="#071322" if luminance > .195 else "white")
         ax.axhline(len(mat) - .5, color=INK, lw=1)
         ax.spines[:].set_visible(False)
@@ -231,7 +249,7 @@ def place_labels(ax, points, names, colors):
     occupied.append(Bbox.from_bounds(ax.bbox.x0, zero - 2, ax.bbox.width, 4))
     labels = []
     for (x, y), label, color in zip(projected, names, colors, strict=True):
-        text = ax.text(0, 0, label, color=color, size=9.3, va="center", weight=500, zorder=3)
+        text = ax.text(0, 0, label, color=color, size=9.3, va="center", weight="medium", zorder=3)
         width = text.get_window_extent(renderer).width
         candidates = []
         for reach in (7, 22, 42, 70):
@@ -264,8 +282,8 @@ def forgetting(groups):
     from matplotlib.ticker import FuncFormatter
 
     short = {"lora": "LoRA", "o-lora": "O-LoRA", "sd-lora": "SD", "inflora": "InfLoRA",
-             "hide-prompt": "HiDe", "coda-prompt": "CODA", "ours-rank8": "Ours 8", "ours-rank32": "Ours 32",
-             "without-fisher": "No F", "final-fisher": "F4", "fisher24": "F24"}
+             "hide-prompt": "HiDe", "coda-prompt": "CODA", "ours-rank8": "MDF 8", "ours-rank32": "MDF 32",
+             "without-fisher": "No F", "final-fisher": "Final Fisher", "fisher24": "F24", "fisher2": "F2"}
     fig, axes = plt.subplots(2, 2, figsize=(13.4, 9.6))
     fig.subplots_adjust(top=.87, bottom=.088, left=.07, right=.99, hspace=.32, wspace=.16)
     for ax, (name, (panel, _)) in zip(axes.flat, groups.items(), strict=True):
@@ -282,8 +300,9 @@ def forgetting(groups):
             x = data["profile"]["all"]["terminal"]["R"] * 1000
             y = -data["scores"]["BWT"]
             immediate = data["scores"]["I_old_tasks"]
-            color = {FOCUS: BLUE, "ours-rank32": ORANGE}.get(arm, "#485966")
-            marker = {FOCUS: "o", "ours-rank32": "s"}.get(arm, "o" if arm in BASELINES else "^")
+            color = {FOCUS: BLUE, "ours-rank32": ORANGE, "final-fisher": "#147459"}.get(arm, "#485966")
+            marker = {FOCUS: "o", "ours-rank32": "s", "final-fisher": "D"}.get(
+                arm, "o" if arm in BASELINES else "^")
             points.append((x, y))
             names.append(f"{short[arm]} ({immediate:.1f})")
             colors.append(color)
@@ -294,7 +313,7 @@ def forgetting(groups):
         place_labels(ax, points, names, colors)
     fig.suptitle("Refinement drift and forgetting on previously learned tasks",
                  x=.012, ha="left", y=.992, size=16, weight="bold")
-    fig.text(.012, .935, "Each point is one training trajectory. Parentheses give the immediate score on the same old tasks.",
+    fig.text(.012, .935, "MDF = Multi-depth Fisher. Parentheses give the immediate score on the same old tasks.",
              color=GRAY)
     fig.supylabel("Forgetting   ·   −BWT (percentage points)", x=.008, fontsize=11)
     fig.supxlabel("Refinement drift R   ·   10⁻³ nats, logarithmic axis", y=.02, fontsize=11)
@@ -304,9 +323,11 @@ def forgetting(groups):
 def draw(directory, preview):
     configure()
     data = by_group(directory)
+    combined = combined_endpoints(data, HERE.parent / "inkling-fisher-ablation-seed11/report")
     for name, func in [("readouts", readouts), ("tasks", tasks), ("first-task", first_task),
                        ("forgetting", forgetting)]:
-        save(func(data), directory, name, preview)
+        inputs = combined if name in ("readouts", "forgetting") else data
+        save(func(inputs), directory, name, preview)
     for rank in (8, 32):
         save(tasks(data, baseline_rank=rank), directory, f"baselines-r{rank}", preview)
 

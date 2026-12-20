@@ -1,10 +1,10 @@
 # 用 vLLM 评测 Ouro
 
-论文主实验固定 `vllm==0.18.0` 和推理深度 4。每个评测进程使用一张 GPU，各轮有独立的 KV 缓存。同一 benchmark 的阶段评测共享模型快照、文本截断、生成上限和评分器。TRACE 配对深度补充实验分别初始化深度 2 和 4 的引擎。 [主实验复现](../../experiments/trace-crg-shared-fisher-seed11/README.md#复现) · [TRACE 两顺序复现](../../experiments/trace-spectral-vllm-seed11/README.md)
+论文主实验固定 `vllm==0.18.0` 和推理深度 4。每个评测进程使用一张 GPU，各轮有独立的 KV 缓存。同一 benchmark 的阶段评测共享模型快照、文本截断、生成上限和评分器。TRACE 配对深度补充实验分别初始化深度 2 和 4 的引擎。 [TRACE 复现](../../experiments/trace-native-ce-seed11/README.md) · [CRG 复现](../../experiments/trace-crg-shared-fisher-seed11/README.md#复现) · [TRACE 两顺序复现](../../experiments/trace-spectral-vllm-seed11/README.md)
 
 ## 检查点与逐轮投影
 
-- LoopLoRA、顺序 LoRA、O-LoRA、InfLoRA 与 SD-LoRA 的低秩更新在加载阶段时合入共享 Q/V。每次切换阶段，从同一原始模型权重重建 Q/V。LoopLoRA 的 Fisher 摘要用于训练期间的历史正则。
+- Final Fisher、Multi-depth Fisher、顺序 LoRA、O-LoRA、InfLoRA 与 SD-LoRA 的低秩更新在加载阶段时合入共享 Q/V。每次切换阶段，从同一原始模型权重重建 Q/V。两种 Fisher 基线的摘要用于训练期间的历史正则。
 - 早期谱分段实验按轮加载低秩修正，通过两级低秩投影与共享底座更新计算每轮输出。 [历史实现与结果](../../experiments/trace-crg-fisher234-seed11/README.md)
 - 两个 prompt 移植通过 vLLM 的输入嵌入接口在原文本前添加 32 个连续位置。HiDe-Prompt 在冻结词表头的 logits 上施加与训练相同的 FP32 低秩残差。 [Prompt 实验协议](../../experiments/trace-crg-seven-methods-seed11/README.md#prompt-methods-on-ouro)
 

@@ -1,4 +1,6 @@
+from hashlib import sha256
 from importlib import import_module
+import json
 
 import pytest
 
@@ -161,3 +163,15 @@ def test_matched_old_score_decomposition_uses_identical_transitions_for_losses_a
     with pytest.raises(ValueError):
         m.score_balance([entry("old", -3.1, -0.3), *rows[1:]], 0.5)
     assert m.score_balance([r | dict(n="0", switches="") for r in rows], 0.5) is None
+
+
+@pytest.mark.parametrize("name", ["history", "ordering"])
+def test_source_and_published_titles_for_archived_diagnostics(name, tmp_path):
+    report = import_module(P + ".reading")
+    present = import_module(P + ".present")
+    digest = sha256((report.HERE / f"{name}.py").read_bytes()).hexdigest()
+    for group in report.GROUPS:
+        receipt = report.OUT / name / group / "verification.json"
+        assert json.loads(receipt.read_bytes())["implementation"] == digest
+    present.write_supplement(name, report.load(report.OUT), tmp_path)
+    assert (tmp_path / f"{name}.md").read_text() == (report.OUT / f"{name}.md").read_text()

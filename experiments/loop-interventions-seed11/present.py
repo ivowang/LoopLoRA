@@ -2,6 +2,7 @@
 
 from argparse import ArgumentParser
 from pathlib import Path
+from tempfile import TemporaryDirectory
 
 import numpy as np
 
@@ -481,7 +482,7 @@ def methods(panels):
     page = intro("六种原生轨迹的位移与共同锚点实验")
     page.extend(
         [
-            "所有方法均为秩 8。无 Fisher 指每个任务新增一条共享分支并冻结旧分支。LoRA 持续更新原有的一组因子。各方法都用真实的前后检查点之差。此处 LoopLoRA 使用训练时的多读出联合 Fisher 正则。方向屏蔽实验在无 Fisher 轨迹上离线进行。",
+            "所有方法均为秩 8。无 Fisher 指每个任务新增一条共享分支并冻结旧分支。LoRA 持续更新原有的一组因子。各方法都用真实的前后检查点之差。此处 Multi-depth Fisher 使用训练时的多读出联合 Fisher 正则。方向屏蔽实验在无 Fisher 轨迹上离线进行。",
             "原生轨迹部分用各方法自己的旧检查点。原测试集的旧题即时分差为下一阶段对上一任务的分数减去刚学完时的分数。新题分差为下一任务训练之后减去训练之前的分数。末阶段旧题分差为最后训练阶段得分减去该任务学完当时的分数，汇总后为 BWT。分差以百分点计。KL 和新题 NLL 增益 G 使用此次开发题。",
             "令 U 为位移合并前的平方范数之和，S 为逐轮局部响应之和，J 为全轮响应，L 为完整步长下的旧题 KL。下图给出各方法相对于无 Fisher 的逐切换比值的几何平均。四项相乘等于 L 的比值。末项 2L/J 包含局部近似误差、路由切换和数值舍入。分解为代数恒等式，不能把因子独立视作因果效应。",
             "![按真实更新能量、单位能量响应、叠加和剩余项分解旧题 KL](figures/decomposition.png)",
@@ -1069,8 +1070,25 @@ def write(panels, root):
         (root / (name + ".md")).write_text(text + "\n", encoding="utf8")
 
 
+def write_supplement(name, panels, root):
+    """Keep the original analysis programs identical to their recorded digests."""
+    from . import history, ordering
+
+    source = {"history": history, "ordering": ordering}[name]
+    with TemporaryDirectory() as tmp:
+        source.present(panels, Path(tmp))
+        page = Path(tmp) / f"{name}.md"
+        text = page.read_text(encoding="utf8").replace("LoopLoRA", r.METHODS["ours-rank8"])
+    (root / page.name).write_text(text, encoding="utf8")
+
+
 if __name__ == "__main__":
     parser = ArgumentParser(description=__doc__)
     parser.add_argument("--root", type=Path, default=r.OUT)
+    parser.add_argument("--supplement", choices=("ordering", "history"))
     options = parser.parse_args()
-    write(r.load(options.root), options.root)
+    panels = r.load(options.root)
+    if options.supplement:
+        write_supplement(options.supplement, panels, options.root)
+    else:
+        write(panels, options.root)

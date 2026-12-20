@@ -1,12 +1,12 @@
-# Inkling 2 Mini Base 的 TRACE 与 CRG 主比较
+# Inkling 2 Mini Base 的初版配方与预检
 
-本目录保存初版 Inkling 移植的预检与配方。CRG 已采用原生末轮监督，TRACE 的初版轨迹属于辅助监督归档。 [TRACE 末轮监督的新配方](../trace-native-ce-seed11/README.md)
+本目录保存初版 Inkling 移植的预检与配方。CRG 已采用原生末轮监督，TRACE 的初版轨迹属于辅助监督归档。 [TRACE 末轮监督的新配方](../trace-native-ce-seed11/README.md) [Final Fisher 及读出对照](../inkling-fisher-ablation-seed11/README.md) · [完整结果](../../docs/README.md#主结果与阶段矩阵)
 
 使用 Thinking Machines 发布的 Inkling 2 Mini Base，固定提交 b733a3f3232b24bf3f8015d80ca16705d972d40a。前六层和末六层各执行一次，中间 12 层执行原生三轮。训练和评测均为纯文本。给定读出深度时，执行相应次数的中间层，再经过同一末六层、最终读出层和原生 logit softcap。 [模型和配置](https://huggingface.co/thinkingmachines/Inkling-2-Mini-Base/tree/b733a3f3232b24bf3f8015d80ca16705d972d40a)
 
 ## 实验设置
 
-每套任务流从同一冻结底座分别训练顺序 LoRA、O-LoRA、SD-LoRA、InfLoRA、HiDe-Prompt、CODA-Prompt，以及秩 8 和秩 32 的 LoopLoRA。低秩方法在三轮共用循环核 24 个 Q/V 线性投影的更新。Ours 沿用直接累加 $BA$ 和共享权重历史正则，等权标定第二、第三轮，每批各三组观测。历史系数为 0.1，探针宽度为 8，摘要秩为 24。秩 8 为匹配的名义秩，秩 32 用于观察扩大预算后的表现。 [Ours 方法](../../docs/studies/shared-fisher-lora/method.md)
+初版配方中每套任务流从同一冻结底座分别训练顺序 LoRA、O-LoRA、SD-LoRA、InfLoRA、HiDe-Prompt、CODA-Prompt，以及秩 8 和秩 32 的 Multi-depth Fisher。低秩方法在三轮共用循环核 24 个 Q/V 线性投影的更新。Multi-depth Fisher 沿用直接累加 $BA$ 和共享权重历史正则，等权标定第二、第三轮，每批各三组观测。历史系数为 0.1，探针宽度为 8，摘要秩为 24。秩 8 为匹配的名义秩，秩 32 用于观察扩大预算后的表现。 [Multi-depth Fisher 方法](../../docs/studies/shared-fisher-lora/method.md)
 
 | 任务流 | 训练 | 监督损失 | 每阶段全量测试 |
 | --- | --- | --- | --- |

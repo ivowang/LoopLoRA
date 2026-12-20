@@ -11,7 +11,7 @@ from .schema import ARMS, BASE, DIRECTIONS, GROUPS, HEAD, HERE
 
 OUT = HERE / "report"
 NAMES = dict(zip(GROUPS, ("Ouro TRACE", "Ouro CRG", "Inkling TRACE", "Inkling CRG"), strict=True))
-METHODS = dict(zip(ARMS, ("无 Fisher", "LoRA", "O-LoRA", "SD-LoRA", "InfLoRA", "LoopLoRA"), strict=True))
+METHODS = dict(zip(ARMS, ("无 Fisher", "LoRA", "O-LoRA", "SD-LoRA", "InfLoRA", "Multi-depth Fisher"), strict=True))
 CUTS = dict(
     zip(
         HEAD,

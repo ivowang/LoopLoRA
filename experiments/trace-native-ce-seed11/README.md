@@ -1,6 +1,8 @@
 # TRACE 与 CRG 的原生末轮任务监督
 
-TRACE 和 CRG 都在原生第 $D$ 轮计算任务监督 $\mathrm{CE}_D$。Ouro 取 $D=4$，Inkling 2 Mini Base 取 $D=3$。LoRA 更新、各基线的持续学习项和 Ours 的多读出 Fisher 保持原配方。Ouro 的 Fisher 等权读出为第 2、3、4 轮，Inkling 等权读出为第 2、3 轮。 [论文设置](../../paper.md#41-实验设置) · [方法推导](../../docs/studies/shared-fisher-lora/method.md)
+TRACE 和 CRG 都在原生第 $D$ 轮计算任务监督 $\mathrm{CE}_D$。Ouro 取 $D=4$，Inkling 2 Mini Base 取 $D=3$。Final Fisher 仅在第 $D$ 轮读出标定，Multi-depth Fisher 使用第 2 至 $D$ 轮的读出。两者均对共享权重沿所有先前调用反向传播。 [论文设置](../../paper.md#41-实验设置) · [方法推导](../../docs/studies/shared-fisher-lora/method.md)
+
+本目录直接归档下列 27 条训练轨迹。Ouro CRG 和 Inkling 的 Final Fisher 及额外读出对照在独立目录保存，统一计数见[汇总数据](#汇总数据)。
 
 | 底座和任务流 | 配置数 | 已训练阶段 | 每配置主监督步数 | 每配置监督 token 数 | 每张评测矩阵 |
 | --- | ---: | ---: | ---: | ---: | ---: |
@@ -8,15 +10,25 @@ TRACE 和 CRG 都在原生第 $D$ 轮计算任务监督 $\mathrm{CE}_D$。Ouro �
 | Inkling TRACE | 8 | 64 / 64 | 2,220 | 2,049,440 | 8×8 |
 | Inkling CRG | 8 | 80 / 80 | 3,000 | 859,530 | 10×10 |
 
-本轮 27 条轨迹合计完成 232 个训练阶段、66,180 次主监督更新和 47,462,465 个监督 token。每套主实验包括两档 LoopLoRA 和六个基线，Ouro TRACE 另有三项消融。根据各轨迹的 `config.json`、`training.json` 和阶段检查点核对了深度、零辅助损失和每个任务的主监督更新数与监督 token 数。逐阶段评测见[矩阵索引](../../docs/README.md#主结果与阶段矩阵)。
+本轮 27 条轨迹合计完成 232 个训练阶段、66,180 次主监督更新和 47,462,465 个监督 token。这里每套任务流含六种非 Fisher 基线和两档 Multi-depth Fisher，Ouro TRACE 还包含 Final Fisher、无 Fisher 和 Fisher(2,4)。根据各轨迹的 `config.json`、`training.json` 和阶段检查点核对了深度、零辅助损失和每个任务的主监督更新数与监督 token 数。逐阶段评测见[矩阵索引](../../docs/README.md#主结果与阶段矩阵)。
 
-所有 TRACE 轨迹都从冻结底座重新训练。使用官方顺序 1、种子 11、每任务至多 1,000 条训练样本、5 个 epoch、有效批量 16，每阶段评测全部 7,794 条测试。Inkling CRG 沿用已锁定的末轮配方。Ouro CRG 已核验的主结果和秩 8 消融也采用此监督。 [Ouro CRG 主表](../trace-crg-shared-fisher-seed11/report/main-summary.md#crg-algorithmic) · [Ouro CRG 消融](../trace-crg-shared-fisher-seed11/report/ablation-summary.md#crg-algorithmic)
+所有 TRACE 轨迹都从冻结底座重新训练。使用官方顺序 1、种子 11、每任务至多 1,000 条训练样本、5 个 epoch、有效批量 16，每阶段评测全部 7,794 条测试。Inkling CRG 沿用已锁定的末轮配方。Ouro CRG 已核验的主结果和秩 8 消融也采用此监督。 [Ouro CRG 首批八种配置](../trace-crg-shared-fisher-seed11/report/main-summary.md#crg-algorithmic) · [Ouro CRG 的 Final Fisher 和读出对照](../trace-crg-shared-fisher-seed11/report/ablation-summary.md#crg-algorithmic)
 
-Ouro 的旧版 TRACE 配置对六条基线和两档 Ours 均使用 $\mathrm{CE}_4 + 0.2\,\mathrm{CE}_2$。原训练日志均记录了非零的第 2 轮辅助损失。本轮用 $\mathrm{CE}_4$ 从冻结底座重跑全部八条主轨迹及三条消融。旧版训练和阶段矩阵保存在原归档。 [历史研究线](../../docs/archive.md)
+Ouro 的旧版 TRACE 配置对六条基线和两档 Multi-depth Fisher 均使用 $\mathrm{CE}_4 + 0.2\,\mathrm{CE}_2$。原训练日志均记录了非零的第 2 轮辅助损失。本轮用 $\mathrm{CE}_4$ 从冻结底座重跑九条主表轨迹和两条额外对照。旧版训练和阶段矩阵保存在原归档。 [历史研究线](../../docs/archive.md)
 
 ## 汇总数据
 
-[四套实验汇总表](report/comparison.md)和[精确数据](report/comparison.json)合并本轮 27 条轨迹与原先采用末轮监督的 11 条 Ouro CRG 轨迹。32 张主结果矩阵含 288 个阶段、2,624 个评测单元和 1,637,632 条预测。6 张独立消融矩阵含 54 个阶段、492 个评测单元和 307,056 条预测。两处均排除冻结参照。每个单元对应某一训练阶段在一项测试任务上的评测。
+[四套实验汇总表](report/comparison.md)和[精确数据](report/comparison.json)按下列来源合并，共 44 条独立轨迹。
+
+| 训练归档 | 主表 | 额外标定读出对照 |
+| --- | ---: | ---: |
+| [本目录](report/) | 25 | 2 |
+| [Ouro CRG](../trace-crg-shared-fisher-seed11/report/) | 9 | 2 |
+| [Inkling 追加标定配置](../inkling-fisher-ablation-seed11/report/) | 2 | 4 |
+
+36 张主结果矩阵含 324 个阶段、2,952 个评测单元和 1,842,336 条预测。8 张额外对照矩阵含 72 个阶段、656 个评测单元和 409,408 条预测。两处均排除冻结参照。每个单元对应某一训练阶段在一项测试任务上的评测。[循环梯度与预测保留的 12 条轨迹](../fisher-paths-seed11/README.md)单独汇总。
+
+[归档键](../../docs/README.md#实验名称与归档标识)保持不变。两种秩 8 Fisher 基线都列入主表。Inkling 的 Final Fisher 及其余两种读出对照使用[固定的六份报告摘要](preflight/inkling-readouts.json)核验。原始归档的训练顺序和目录划分与论文中的展示顺序分别维护。
 
 ## HiDe-Prompt 校准更新
 
@@ -46,7 +58,7 @@ Ouro 的旧版 TRACE 配置对六条基线和两档 Ours 均使用 $\mathrm{CE}_
 )
 ~~~
 
-默认输出为 `/data0/ziyi/looplora/trace-native-ce-seed11/ouro`。正式队列完成后复核 88 个阶段和原始预测，在该目录下的 `report/` 写出主表、八张主比较矩阵及消融矩阵。用 `status` 查看各轨迹的阶段进度。
+默认输出为 `/data0/ziyi/looplora/trace-native-ce-seed11/ouro`。正式队列完成后复核 88 个阶段和原始预测，在该目录下的 `report/` 按原始分组写出八张比较矩阵和标定对照矩阵。汇总时将 Final Fisher 与另八种配置一起列入主表。用 `status` 查看各轨迹的阶段进度。
 
 ## Inkling TRACE 与 CRG
 
@@ -84,7 +96,7 @@ TRACE 默认输出为 `/data0/ziyi/looplora/trace-native-ce-seed11/inkling`。�
 
 HiDe-Prompt 和 CODA-Prompt 直接使用原生评测入口的 `--first` 和 `--last`，只改变连续的阶段范围。`--proof` 指向同一输出目录的 `preflight/receipt.json`。入口检查相同方法的两阶段开发集记录、模型、末轮监督、训练来源和各阶段锁。Inkling 的开发预检在同一引擎上切换两阶段，Ouro 的开发预检分别运行两个阶段，并单独验证词表头替换与恢复。这些预检只覆盖开发集。每阶段的正式分数都通过原有的全量预测和计分审计后才进入主表。 [原生连续提示评测](../../looplora/prompt_evaluation.py)
 
-可用 Inkling TRACE 秩 8 Ours 第三阶段的已提交检查点复测两种 Fisher 计算路径。对照使用两张空卡，输出独立的用时、显存与一致性回执。 [对照入口](fisher_forward_efficiency.py) · [MeetingBank 样本实测](report/efficiency/inkling-fisher-forward.json)
+可用 Inkling TRACE 秩 8 Multi-depth Fisher 第三阶段的已提交检查点复测两种 Fisher 计算路径。对照使用两张空卡，输出独立的用时、显存与一致性回执。 [对照入口](fisher_forward_efficiency.py) · [MeetingBank 样本实测](report/efficiency/inkling-fisher-forward.json)
 
 ~~~bash
 native_root=/data0/ziyi/looplora/trace-native-ce-seed11
@@ -100,9 +112,9 @@ Ouro 的 11 条配置和 Inkling 的 8 条配置均完成了末轮监督的两�
 
 ## 论文主表
 
-[归档核验](comparison.py)用[冻结参考与查询缓存的摘要](preflight/evaluation-inputs.json)、评测配置、检查点和原始分数重建各阶段评测文件，逐个比对 SHA-256。这样可以发现不影响最终 OP、BWT 或 FWT 的早期单元格改动。两档主方法与消融还要检查 Fisher 的读出集合、各深度的观测次数、目标 token 数和历史罚项。
+[归档核验](comparison.py)用[冻结参考与查询缓存的摘要](preflight/evaluation-inputs.json)、评测配置、检查点和原始分数重建各阶段评测文件，逐个比对 SHA-256。这样可以发现不影响最终 OP、BWT 或 FWT 的早期单元格改动。两种 Fisher 基线与标定对照还要检查 Fisher 的读出集合、各深度的观测次数、目标 token 数和历史罚项。
 
-Inkling 切到单卡前，双卡训练已经完成 [TRACE 的 LoRA 和秩 8 Ours](preflight/inkling-trace-two-card.json)，以及 [CRG 的 InfLoRA 和两档 Ours](preflight/inkling-crg-two-card.json)。[轨迹审计](trajectory.py)核对两份清单和每条轨迹的配置、训练记录与各阶段检查点摘要。其余 11 条轨迹还须提供[单卡权重核验回执](inkling-storage.md)。这些文件摘要用于核对本次发表的原始记录，包含计时的文件在独立复跑后会有不同的字节摘要。
+Inkling 切到单卡前，双卡训练已经完成 [TRACE 的 LoRA 和秩 8 Multi-depth Fisher](preflight/inkling-trace-two-card.json)，以及 [CRG 的 InfLoRA 和两档 Multi-depth Fisher](preflight/inkling-crg-two-card.json)。[轨迹审计](trajectory.py)核对两份清单和每条轨迹的配置、训练记录与各阶段检查点摘要。其余 11 条轨迹还须提供[单卡权重核验回执](inkling-storage.md)。这些文件摘要用于核对本次发表的原始记录，包含计时的文件在独立复跑后会有不同的字节摘要。
 
 每套任务流共用一次冻结参考评测。Ouro 的低秩方法按任务把 token ID 提交给 vLLM，两个连续提示方法按输入长度分批提交嵌入，每批至多 128 条。两种路径的引擎均允许同时调度 128 条请求和 8,192 个 token。Inkling 在所有方法上按长度排序，每批至多提交 64 条请求。连续提示占用额外 32 个位置，同一任务保留相同文本与输出预算。主表始终对完整测试集计分。
 
@@ -120,7 +132,7 @@ CUDA_VISIBLE_DEVICES="" "$inkling_python" -m experiments.trace-native-ce-seed11.
 
 在保留四套原始报告的实验机器上运行 `python -m experiments.trace-native-ce-seed11.comparison`。程序检查方法配置、训练和测试划分摘要、各阶段监督预算及冻结参考，再从每张矩阵复算最终分数、即时分数、净习得、BWT 和 FWT。两种底座的目标 token 数各自在同底座内对齐。CRG 保留三位小数，单题差距为 0.025 个百分点。
 
-[汇总表](report/comparison.md) 还列出各个秩 8 消融相对主方法的差距，方向统一为主方法减对照。最终差距拆成即时差距和旧任务后续变化。资源表按配置汇总可训练参数峰值和末阶段状态大小。后者取训练日志中末阶段的 `adapter_state_tensor_bytes`，包含历史状态和适用的 Fisher 张量，排除冻结底座和文件元数据。配套的 [JSON](report/comparison.json) 保留精确指标、字节数、更新步数、监督 token 总数和每条轨迹的摘要。覆盖率分为 32 张主结果和 6 张额外消融，排除共享的阶段 0，每个基准的秩 8 主方法只计入一次。
+[汇总表](report/comparison.md) 还列出两种秩 8 Fisher 基线及同结构对照间的差距，方向统一为 Multi-depth Fisher 减对照。最终差距拆成即时差距和旧任务后续变化。资源表按配置汇总可训练参数峰值和末阶段状态大小。后者取训练日志中末阶段的 `adapter_state_tensor_bytes`，包含历史状态和适用的 Fisher 张量，排除冻结底座和文件元数据。配套的 [JSON](report/comparison.json) 保留精确指标、字节数、更新步数、监督 token 总数和每条轨迹的摘要。覆盖率分为 36 张主结果和 8 张额外对照。每条训练轨迹只计一次。
 
 在另一台机器上也可以用已安装项目依赖的 CPU 环境运行 `python -m experiments.trace-native-ce-seed11.comparison --check-published`。它只读仓库中的轨迹和归档，核对逐阶段记录、每条轨迹的 SHA-256、精确指标、资源统计及 Markdown 表。核对单卡训练来源时直接读取预检回执和对应源码字节，无需导入 Triton 内核。该命令不访问原机器的绝对路径。要再次按每条生成文本计分，仍需原始预测文件和上文的 `trajectory` 入口。
 
@@ -128,6 +140,6 @@ Ouro 的四组秩 8 对照还会逐基准核对首阶段 LoRA 因子的 SHA-256�
 
 [首阶段核验程序](first_stage.py)读取两套任务流的原始检查点、底座和预测，按样本 ID 比较输出文本与停止原因。运行 `python -m experiments.trace-native-ce-seed11.first_stage` 可在 CPU 上重建 vLLM 使用的 48 个 Q/V 投影并计算摘要，结果保存至 `report/first-stage.json`。投影摘要来自同一 CPU 环境的权重重建，文本与停止原因来自正式 GPU 评测。
 
-TRACE 主表采用发布的严格匹配规则。使用 `python -m experiments.trace-native-ce-seed11.trace_whitespace --require-complete` 在 CPU 上复算去首尾空白的敏感性分析。脚本逐阶段核对八项任务的样本 ID，并重新验证四个整串匹配任务的逐条生成文件摘要及严格分数。复算结果写入 `report/trace-whitespace.md` 和 `report/trace-whitespace.json`。 [当前敏感性结果](report/trace-whitespace.md)
+TRACE 主表采用发布的严格匹配规则。使用 `python -m experiments.trace-native-ce-seed11.trace_whitespace --require-complete` 在 CPU 上复算去首尾空白的敏感性分析。脚本对两个底座各 11 条轨迹逐阶段核对八项任务的样本 ID，并重新验证四个整串匹配任务的逐条生成文件摘要及严格分数。另存的 Inkling 三条轨迹也从逐题预测复算。迁移数据盘时可用 `--inkling-controls` 指定包含 `trace/` 的读出实验根目录。复算结果写入 `report/trace-whitespace.md` 和 `report/trace-whitespace.json`。 [当前敏感性结果](report/trace-whitespace.md)
 
 在实验机器上运行 `python -m experiments.trace-native-ce-seed11.crg_pairs --require-complete` 可核对 [CRG 逐题变化](report/crg-pairs.md)。运行 `python -m experiments.trace-native-ce-seed11.stage_transfer --require-complete` 可从仓库内的矩阵生成[两种任务流的阶段分解](report/stage-transfer.md)。[SD-LoRA 历史增量](../../docs/studies/spectral-looplora/sd-lora-audit.md#两个底座的历史增量)另附 36 个原始检查点的核验方法与数据。

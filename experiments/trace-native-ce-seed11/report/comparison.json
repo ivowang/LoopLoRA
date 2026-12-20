@@ -1,11 +1,45 @@
 {
   "ablation_coverage": {
-    "cells": 492,
-    "matrices": 6,
-    "predictions": 307056,
-    "stages": 54
+    "cells": 656,
+    "matrices": 8,
+    "predictions": 409408,
+    "stages": 72
   },
   "ablation_differences": {
+    "inkling_crg": {
+      "final-fisher": {
+        "average": 0.0005000000000000004,
+        "immediate": 0.0032500000000000306,
+        "retention": -0.0027500000000000068
+      },
+      "fisher2": {
+        "average": 0.00924999999999998,
+        "immediate": 0.008500000000000008,
+        "retention": 0.0007499999999999978
+      },
+      "without-fisher": {
+        "average": 0.15375,
+        "immediate": 0.03425,
+        "retention": 0.11949999999999998
+      }
+    },
+    "inkling_trace": {
+      "final-fisher": {
+        "average": -0.0030352267459674565,
+        "immediate": -0.006993746896579944,
+        "retention": 0.003958520150612516
+      },
+      "fisher2": {
+        "average": 0.004316890171759402,
+        "immediate": -0.007623519399057033,
+        "retention": 0.011940409570816435
+      },
+      "without-fisher": {
+        "average": 0.2808157901054672,
+        "immediate": -0.006920677227083782,
+        "retention": 0.287736467332551
+      }
+    },
     "ouro_crg": {
       "final-fisher": {
         "average": 0.035750000000000004,
@@ -43,10 +77,10 @@
   },
   "auxiliary_depth_weight": 0.0,
   "coverage": {
-    "cells": 2624,
-    "matrices": 32,
-    "predictions": 1637632,
-    "stages": 288
+    "cells": 2952,
+    "matrices": 36,
+    "predictions": 1842336,
+    "stages": 324
   },
   "metrics": {
     "coda-prompt": {
@@ -77,6 +111,36 @@
         "bwt": -0.21618040052436482,
         "forward_transfer": 0.051518123822936565,
         "immediate": 0.486447568237394
+      }
+    },
+    "final-fisher": {
+      "inkling_crg": {
+        "acquisition": 0.3885,
+        "average": 0.478,
+        "bwt": -0.0005555555555555576,
+        "forward_transfer": 0.1,
+        "immediate": 0.4785
+      },
+      "inkling_trace": {
+        "acquisition": 0.484996948701367,
+        "average": 0.6588415847156952,
+        "bwt": -0.002971036032204198,
+        "forward_transfer": 0.08219549363127288,
+        "immediate": 0.6614412412438738
+      },
+      "ouro_crg": {
+        "acquisition": 0.3745,
+        "average": 0.44725,
+        "bwt": -0.012777777777777782,
+        "forward_transfer": 0.09361111111111112,
+        "immediate": 0.45875
+      },
+      "ouro_trace": {
+        "acquisition": 0.33547564984316003,
+        "average": 0.5684934127977358,
+        "bwt": -0.011574193817363727,
+        "forward_transfer": 0.1650851590975772,
+        "immediate": 0.578620832387929
       }
     },
     "hide-prompt": {
@@ -343,6 +407,32 @@
         "updates": 2220
       }
     },
+    "final-fisher": {
+      "inkling_crg": {
+        "final_state_bytes": 86507520,
+        "peak_trainable_parameters": 835584,
+        "supervised_tokens": 859530,
+        "updates": 3000
+      },
+      "inkling_trace": {
+        "final_state_bytes": 69206016,
+        "peak_trainable_parameters": 835584,
+        "supervised_tokens": 2049440,
+        "updates": 2220
+      },
+      "ouro_crg": {
+        "final_state_bytes": 157286400,
+        "peak_trainable_parameters": 1572864,
+        "supervised_tokens": 865647,
+        "updates": 3000
+      },
+      "ouro_trace": {
+        "final_state_bytes": 125829120,
+        "peak_trainable_parameters": 1572864,
+        "supervised_tokens": 2199155,
+        "updates": 2220
+      }
+    },
     "hide-prompt": {
       "inkling_crg": {
         "final_state_bytes": 18596104,
@@ -529,23 +619,29 @@
   "run_sha256": {
     "inkling_crg": {
       "coda-prompt": "f6d79261d2d95a11e6c3144930372201bffc074df3f71b0c2eb197f0b3a0e646",
+      "final-fisher": "b1d452daec2feb6f466a8f94840accb8d14c4427d692c8f4730908a3200c267f",
+      "fisher2": "3cfe4056d0499131f4c636eaf0d7cbd4ad816918983f00a3eda43b72526a735c",
       "hide-prompt": "909f0f042f75147d288c3c6ad96dd133da2e766708ed63ec0bf4207c31d576d8",
       "inflora": "6122ec56d1758ab1c3bf3a37f700786c6b7c307aaf6bf021e6bc264ce8e5aff0",
       "lora": "59aabde67e26faa5e3969a29c407c047b8cb344797707af37dea4f8d5b03c004",
       "o-lora": "98e2d397d726d7cc29e879b77e5d541d028e5b5f64d23f765c3d7840198e778e",
       "ours-rank32": "43dc184aedc3045a6b7e75c5abfb679df54a6dcb9ca5591480c685adc17d412e",
       "ours-rank8": "1433035a8b8e6e91132d8bd721b0a8ab165a95b5d6b76f90cbdceff1e9dff4f8",
-      "sd-lora": "3bb2c87304e551cb34b1b66a9de5fa32b05c23c7b8a05d33428c7d019b68b077"
+      "sd-lora": "3bb2c87304e551cb34b1b66a9de5fa32b05c23c7b8a05d33428c7d019b68b077",
+      "without-fisher": "5d0946dc63f76d390f01e0b89306d23e93019251d25e5bad7016b0d9fc74e0db"
     },
     "inkling_trace": {
       "coda-prompt": "92db8b6dff4823fe4821d8c308aae0eff73eb417e8cc86344582bb3da1c97556",
+      "final-fisher": "8780395b8619cbda6d6a0fc0a626ca68c133ce6dfed764db1b0fa3d22d8a0964",
+      "fisher2": "27e148d3b0a6b1c14c0cb307ab2c154178603f27b303bdbb481d2c5b64950a7b",
       "hide-prompt": "1cd9becf0206bf224ef50cbfaf103fa5879241d2cdea084208955cbeb0fac250",
       "inflora": "1a17f095b269b482c3b50f0590222dd91d834e7cdc803a9aba6143e3c21f3d42",
       "lora": "f82ff6c7addb60a82b1ba1a1908ad8021bffc110b346d5ec95a2c94a5c5f5214",
       "o-lora": "f0b28538bba9d62b68536c8cb2d29f3ed21db93138db98aeb470b3f1332f01ca",
       "ours-rank32": "662c71ae5b1b2731b812a6e76a133f742f08370589d138160766f6498917a7d6",
       "ours-rank8": "c16a8f7e7c72e1092a12116c98b5b1aff2338783c6d0aae268a0c0ae9120585e",
-      "sd-lora": "b0f4195fceeac63f08ebb6085af841109b2b7bb208393a11c8b74095d384376d"
+      "sd-lora": "b0f4195fceeac63f08ebb6085af841109b2b7bb208393a11c8b74095d384376d",
+      "without-fisher": "b8c4689a80326b13fca0a4fca4fc5ac6d661e863cac17431111a37bbd9b27968"
     },
     "ouro_crg": {
       "coda-prompt": "e2e0bd2a8ed6df3906f20d90184bcef81ef93272c7c2fafcf4a578c485d7e06b",

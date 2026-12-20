@@ -50,6 +50,9 @@ def test_published_changes_match_each_trajectory_and_each_reference_task():
     runs = {"ouro": ref["methods"] | ref["ablations"],
             "inkling": {p.stem: _read_json(p)["run"] for p in (directory / "inkling-crg").glob("*.json")
                         if p.stem in pairs.METHODS}}
+    controls = directory.parents[1] / "inkling-fisher-ablation-seed11/report/crg"
+    for arm in ("without-fisher", "fisher2", "final-fisher"):
+        runs["inkling"][arm] = _read_json(controls / f"{arm}.json")["run"]
     for name, group in runs.items():
         assert group.keys() == models[name].keys()
         for arm, run in group.items():

@@ -24,7 +24,7 @@
 
 ρ 为局部二次项的全轮与逐次平方和之比。全轮 KL 减去各单轮 KL 之和得到有限步长差，可能包含高阶效应。以下均取原更新。
 
-| 旧任务 | 无 Fisher ρ | LoRA ρ | O-LoRA ρ | SD-LoRA ρ | InfLoRA ρ | LoopLoRA ρ | 无 Fisher 减单轮和 | 无 Fisher 减符号均值 |
+| 旧任务 | 无 Fisher ρ | LoRA ρ | O-LoRA ρ | SD-LoRA ρ | InfLoRA ρ | Multi-depth Fisher ρ | 无 Fisher 减单轮和 | 无 Fisher 减符号均值 |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
 | 1　C-STANCE | 1.18 | 1.36 | 1.40 | 1.47 | 1.36 | 1.84 | −0.0433 | −1.5010 |
 | 2　FOMC | 0.59 | 1.42 | 1.28 | 1.58 | 1.93 | 0.96 | 0.0584 | 0.0890 |
@@ -54,7 +54,7 @@
 
 ρ 为局部二次项的全轮与逐次平方和之比。全轮 KL 减去各单轮 KL 之和得到有限步长差，可能包含高阶效应。以下均取原更新。
 
-| 旧任务 | 无 Fisher ρ | LoRA ρ | O-LoRA ρ | SD-LoRA ρ | InfLoRA ρ | LoopLoRA ρ | 无 Fisher 减单轮和 | 无 Fisher 减符号均值 |
+| 旧任务 | 无 Fisher ρ | LoRA ρ | O-LoRA ρ | SD-LoRA ρ | InfLoRA ρ | Multi-depth Fisher ρ | 无 Fisher 减单轮和 | 无 Fisher 减符号均值 |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
 | 1　base_conversion | 2.27 | 1.86 | 2.02 | 1.28 | 2.01 | 2.47 | 0.1296 | 0.1395 |
 | 2　binary_alternation | 1.31 | 2.83 | 1.01 | 1.10 | 1.94 | 1.53 | 0.3219 | −0.4055 |
@@ -84,7 +84,7 @@
 
 ρ 为局部二次项的全轮与逐次平方和之比。全轮 KL 减去各单轮 KL 之和得到有限步长差，可能包含高阶效应。以下均取原更新。
 
-| 旧任务 | 无 Fisher ρ | LoRA ρ | O-LoRA ρ | SD-LoRA ρ | InfLoRA ρ | LoopLoRA ρ | 无 Fisher 减单轮和 | 无 Fisher 减符号均值 |
+| 旧任务 | 无 Fisher ρ | LoRA ρ | O-LoRA ρ | SD-LoRA ρ | InfLoRA ρ | Multi-depth Fisher ρ | 无 Fisher 减单轮和 | 无 Fisher 减符号均值 |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
 | 1　C-STANCE | 1.37 | 1.35 | 1.21 | 1.29 | 1.09 | 1.16 | 0.0417 | 0.1835 |
 | 2　FOMC | 1.00 | 1.20 | 1.13 | 0.55 | 0.91 | 0.32 | 0.0700 | −0.2169 |
@@ -114,7 +114,7 @@
 
 ρ 为局部二次项的全轮与逐次平方和之比。全轮 KL 减去各单轮 KL 之和得到有限步长差，可能包含高阶效应。以下均取原更新。
 
-| 旧任务 | 无 Fisher ρ | LoRA ρ | O-LoRA ρ | SD-LoRA ρ | InfLoRA ρ | LoopLoRA ρ | 无 Fisher 减单轮和 | 无 Fisher 减符号均值 |
+| 旧任务 | 无 Fisher ρ | LoRA ρ | O-LoRA ρ | SD-LoRA ρ | InfLoRA ρ | Multi-depth Fisher ρ | 无 Fisher 减单轮和 | 无 Fisher 减符号均值 |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
 | 1　base_conversion | 1.59 | 1.99 | 2.20 | 1.49 | 1.52 | 1.37 | 0.0127 | 0.0233 |
 | 2　binary_alternation | 1.41 | 1.86 | 1.63 | 0.96 | 1.39 | 0.86 | 0.0883 | 0.1214 |

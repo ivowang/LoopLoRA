@@ -12,7 +12,10 @@ from looplora.reproduce import require_digest
 from looplora.run import dataset_hash, load_rows, measured_score, verify_split_hash, write_json
 from looplora.scoring import TRACE_EXACT_MATCH_TASKS
 
-from .comparison import ARCHIVE_REPORT, BASE, BUNDLE, LABELS, METHODS, all_runs
+from .comparison import (
+    ARCHIVE_REPORT, BASE, BUNDLE, INKLING_CONTROLS, INKLING_READOUTS, LABELS, METHODS, TABLE_METHODS,
+    all_runs, inkling_control,
+)
 
 
 ORDER = list(ORDERS["trace"]["order1"])
@@ -84,7 +87,7 @@ def audited_runs(root, arms, depth, source, frozen):
     return runs, receipts
 
 
-def rescore_model(root, arms, depth, require_complete):
+def rescore_model(root, arms, depth, require_complete, *, inkling_controls=None):
     preparation = _read_json(root / "preparation.json")
     reference = root / "trace" / "frozen-reference.json"
     frozen = _read_json(reference)["scores"]["0"][str(depth)]
@@ -93,6 +96,20 @@ def rescore_model(root, arms, depth, require_complete):
         raise ValueError(f"Missing audited trajectories in {root}: {sorted(set(arms) - set(runs))}.")
     if not runs:
         return {"depth": depth, "runs": {}}
+
+    directories = {arm: reference.parent / arm for arm in runs}
+    if depth == 3:
+        for arm in INKLING_CONTROLS:
+            data = inkling_control("trace", arm, required=require_complete)
+            if data is None:
+                continue
+            if data["frozen_scores"] != frozen or data["source_sha256"] != preparation["source_sha256"]:
+                raise ValueError(f"Incompatible Inkling readout reference for {arm}.")
+            runs[arm] = data["run"]
+            path = INKLING_READOUTS / "trace" / f"{arm}.json"
+            receipts[str(path.relative_to(BUNDLE.parents[1]))] = dataset_hash(path)
+            directories[arm] = (inkling_controls / "trace" / arm if inkling_controls is not None
+                                else Path(data["run"]["config"]["run_dir"]))
 
     manifest_digest = preparation["manifest_sha256"]
     if isinstance(manifest_digest, dict):
@@ -113,7 +130,7 @@ def rescore_model(root, arms, depth, require_complete):
     frozen_adjusted, frozen_counts = rescore_row(reference.parent, 0, depth, frozen, examples)
     result = {}
     for arm, run in runs.items():
-        directory = reference.parent / arm
+        directory = directories[arm]
         matrix = run["matrix"]
         ARCHIVE_REPORT.validate_grid(matrix, identities, directory)
         strict_scores = {stage: {str(depth): row} for stage, row in ({"0": frozen} | matrix).items()}
@@ -134,10 +151,20 @@ def rescore_model(root, arms, depth, require_complete):
 def render(models):
     rows, learning = [], []
     choice_rows = {task: [] for task in CHOICE_TASKS}
-    labels = LABELS | {"without-fisher": "无 Fisher", "final-fisher": "单读出 Fisher", "fisher24": "双读出 Fisher"}
+    labels = LABELS
     model_names = {"ouro": "Ouro-1.4B", "inkling": "Inkling 2 Mini Base"}
-    for model, data in models.items():
-        for arm, values in data["runs"].items():
+    for model, _, _ in MODELS:
+        if model not in models:
+            continue
+        data = models[model]
+        runs = data["runs"]
+        order = (*TABLE_METHODS, "without-fisher", "fisher24" if model == "ouro" else "fisher2")
+        if set(runs) - set(order):
+            raise ValueError(f"Unexpected {model} TRACE diagnostic outputs.")
+        for arm in order:
+            if arm not in runs:
+                continue
+            values = runs[arm]
             strict, trimmed = values["strict"], values["trimmed"]
             rows.append([model_names[model], labels[arm],
                          *(ARCHIVE_REPORT.percent(item[k], signed=k == "bwt")
@@ -160,7 +187,7 @@ def render(models):
     for task, table in choice_rows.items():
         detail.extend([f"### {task}", "",
                        *_table(["底座", "方法", *map(str, range(len(ORDER) + 1))], table), ""])
-    total = sum(len(arms) for _, _, arms in MODELS)
+    total = sum(len(arms) for _, _, arms in MODELS) + len(INKLING_CONTROLS)
     upstream = f"https://github.com/BeyonderXX/TRACE/blob/{TRACE_EVALUATION_REVISION}"
     return "\n".join(["# TRACE 的输出空白敏感性", "",
                       "仅在 C-STANCE、FOMC、NumGLUE-cm 和 NumGLUE-ds 上去掉预测与参考的首尾空白，"
@@ -169,7 +196,7 @@ def render(models):
                       f" [TRACE 解码]({upstream}/inference/infer_single.py#L182-L195)"
                       f" · [整串匹配]({upstream}/metrics.py#L74-L86)", "",
                       f"已核验并复算 {len(rows)} / {total} 条轨迹。OP 为百分制分数，BWT 以百分点计。"
-                      " [各阶段计数与来源](trace-whitespace.json)", "",
+                      " [各阶段计数](trace-whitespace.json) · [Inkling 读出对照](../../inkling-fisher-ablation-seed11/report/trace-whitespace.json)", "",
                       *_table(["底座", "方法", "严格 OP", "去空白 OP", "严格 BWT", "去空白 BWT"], rows), "",
                       "## 学习前的输出格式影响净习得和前向迁移", "",
                       "净习得用即时分数减去学习前的分数。FWT 用学习前的分数减去冻结底座的分数，并排除第一项任务。"
@@ -183,10 +210,12 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     for model, _, _ in MODELS:
         parser.add_argument(f"--{model}", type=Path, default=BASE / BUNDLE.name / model)
+    parser.add_argument("--inkling-controls", type=Path, help="Optional alternate root of the Inkling readout runs.")
     parser.add_argument("--output", type=Path, default=BUNDLE / "report")
     parser.add_argument("--require-complete", action="store_true")
     args = parser.parse_args()
-    models = {model: rescore_model(getattr(args, model).resolve(), arms, depth, args.require_complete)
+    models = {model: rescore_model(getattr(args, model).resolve(), arms, depth, args.require_complete,
+                                   inkling_controls=args.inkling_controls)
               for model, depth, arms in MODELS}
     args.output.mkdir(parents=True, exist_ok=True)
     write_json(args.output / "trace-whitespace.json", {"order": ORDER, "trace_revision": TRACE_EVALUATION_REVISION,

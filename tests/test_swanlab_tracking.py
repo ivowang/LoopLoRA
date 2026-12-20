@@ -9,7 +9,7 @@ from experiments import swanlab_tracking as tracker
 TASKS = ("C-STANCE", "FOMC", "MeetingBank", "Py150", "ScienceQA", "NumGLUE-cm", "NumGLUE-ds", "20Minuten")
 
 
-def test_swanlab_guide_links_original_table_then_fisher_paths_then_frozen_interventions():
+def test_swanlab_guide_links_baselines_then_fisher_controls_then_frozen_interventions():
     from hashlib import sha256
     from pathlib import Path
     import re
@@ -24,8 +24,11 @@ def test_swanlab_guide_links_original_table_then_fisher_paths_then_frozen_interv
         directory = config.get("training", config)["run_dir"]
         expected[f"ouro/crg/{arm}"] = "looplora_" + sha256(directory.encode()).hexdigest()[:20]
     assert len(set(expected.values())) == 38
-    arms = ("lora", "o-lora", "sd-lora", "inflora", "hide-prompt", "coda-prompt", "ours-rank8", "ours-rank32",
-            "without-fisher", "final-fisher", "fisher24")
+    controls = tracker.read_json(root / "experiments/inkling-fisher-ablation-seed11/swanlab-runs.json")
+    expected.update({f"inkling/{k}": v["id"] for k, v in controls.items()})
+    assert len(set(expected.values())) == 44
+    arms = ("lora", "o-lora", "sd-lora", "inflora", "hide-prompt", "coda-prompt", "final-fisher",
+            "ours-rank8", "ours-rank32", "without-fisher", "fisher24", "fisher2")
     order = [f"{study}/{arm}" for arm in arms for study in ("ouro/trace", "ouro/crg", "inkling/trace", "inkling/crg")
              if f"{study}/{arm}" in expected]
     guide = (root / "docs/guides/swanlab.md").read_text()
@@ -47,7 +50,7 @@ def test_swanlab_guide_links_original_table_then_fisher_paths_then_frozen_interv
         assert log.stat().st_size > 0 and f"]({record['url']})" in guide
         assert f"](../../{log.relative_to(root).as_posix()})" in guide
         ids.append(record["id"])
-    assert len(set(ids)) == 54
+    assert len(set(ids)) == 60
     frozen = tracker.read_json(root / "experiments/loop-interventions-seed11/swanlab-runs.json")
     assert set(frozen) == {name.replace("/", "-") for name in panels}
     for panel in panels:
@@ -61,7 +64,7 @@ def test_swanlab_guide_links_original_table_then_fisher_paths_then_frozen_interv
         assert re.fullmatch("[0-9a-f]{64}", run["digest"])
         assert f"]({run['url']})" in guide
         ids.append(run["id"])
-    assert len(set(ids)) == 58
+    assert len(set(ids)) == 64
     assert re.findall(r"/loora/runs/(looplora_[0-9a-f]{20})\)", guide) == ids
 
 

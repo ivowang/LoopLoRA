@@ -34,7 +34,7 @@ DIR = (
     "Prediction",
 )
 SHORT = ("Old A", "Act.", "Local", "M-local", "No cross", "Tied", "Joint", "Pred.")
-ARMS = ("No Fisher", "LoRA", "O-LoRA", "SD-LoRA", "InfLoRA", "LoopLoRA")
+ARMS = ("No Fisher", "LoRA", "O-LoRA", "SD-LoRA", "InfLoRA", "Multi-depth Fisher")
 
 
 def paper():
@@ -242,8 +242,8 @@ def call_ratios(panels):
         "Cross-call interaction for each learned update",
         "Each column identifies the old task by stage. Values above 1 indicate constructive interaction in the local KL approximation.",
         shape=(14.0, 8.2),
-        left=0.118,
-        space=0.324,
+        left=0.16,
+        space=0.45,
         widths=[7, 9],
         foot=0.15,
     )
@@ -271,8 +271,8 @@ def factors(panels):
         "Multiplicative decomposition of old-task KL",
         "Geometric ratios to the no-Fisher trajectory on the same transitions. The first four columns multiply to the last column.",
         shape=(14.0, 9.4),
-        left=0.116,
-        space=0.328,
+        left=0.16,
+        space=0.45,
         foot=0.17,
     )
     cols = ["Energy\n$U$", "Sensitivity\n$S/U$", "Interaction\n$J/S$", "Residual\n$2L/J$", "Old KL\n$L$"]
@@ -480,7 +480,7 @@ def common_anchor(panels):
     from .transfer_scores import proof
 
     fig, axes = plt.subplots(4, 4, figsize=(15.4, 11.8), gridspec_kw=dict(width_ratios=[1, 1, 1.16, 1.18]))
-    fig.subplots_adjust(left=0.131, right=0.958, top=0.853, bottom=0.115, wspace=0.245, hspace=0.42)
+    fig.subplots_adjust(left=0.158, right=0.958, top=0.853, bottom=0.115, wspace=0.245, hspace=0.42)
     heading(
         fig,
         "Six learned updates applied to the same old checkpoint",
@@ -566,7 +566,7 @@ def history_overlap(panels):
         "Historical input overlap and old-task drift relative to O-LoRA",
         "Each ratio compares two updates at one no-Fisher checkpoint, with energy matched per projection. Values below 1 are smaller than O-LoRA.",
     )
-    marks = [(COOL, "s", "InfLoRA"), (WARM, "D", "LoopLoRA")]
+    marks = [(COOL, "s", "InfLoRA"), (WARM, "D", "Multi-depth Fisher")]
     fig.legend(handles=[markers(*x) for x in marks], loc="upper left", frameon=False, ncol=2,
                bbox_to_anchor=(0.02, 0.887), columnspacing=1.7, handletextpad=0.3)
     columns = ["history", "activation", "joint", "L"]
@@ -627,7 +627,7 @@ def render(panels, out):
     paper()
     out.mkdir(exist_ok=True, parents=True)
     with PdfPages(
-        out / "interventions.pdf", metadata={"CreationDate": None, "Title": "Frozen LoopLoRA interventions"}
+        out / "interventions.pdf", metadata={"CreationDate": None, "Title": "Frozen checkpoint interventions in looped language models"}
     ) as pdf:
         for name, plot in PAGES:
             fig = plot(panels)

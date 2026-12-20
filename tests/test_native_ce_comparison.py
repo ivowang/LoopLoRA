@@ -39,8 +39,8 @@ def test_comparison_writes_audited_resource_tables(tmp_path, monkeypatch):
     data = json.loads((tmp_path / "comparison.json").read_bytes())
     assert data["resources"]["ours-rank8"][key]["final_state_bytes"] == 150 * 2**20
     markdown = (tmp_path / "comparison.md").read_text()
-    assert "| Ours（秩 8） | 1,572,864 |" in markdown
-    assert "| Ours（秩 8） | 150.00 |" in markdown
+    assert "| Multi-depth Fisher（秩 8） | 1,572,864 |" in markdown
+    assert "| Multi-depth Fisher（秩 8） | 150.00 |" in markdown
 
 
 def test_ouro_counts_reference_once_and_decomposes_matched_fisher_differences(tmp_path, monkeypatch):
@@ -48,8 +48,8 @@ def test_ouro_counts_reference_once_and_decomposes_matched_fisher_differences(tm
     monkeypatch.setattr(comparison, "COLUMNS", ((key, "crg", 4, "Ouro CRG pass@1"),))
     comparison.consolidate({key: archive}, tmp_path)
     data = json.loads((tmp_path / "comparison.json").read_bytes())
-    assert data["coverage"] == {"matrices": 8, "stages": 80, "cells": 800, "predictions": 320000}
-    assert data["ablation_coverage"] == {"matrices": 3, "stages": 30, "cells": 300, "predictions": 120000}
+    assert data["coverage"] == {"matrices": 9, "stages": 90, "cells": 900, "predictions": 360000}
+    assert data["ablation_coverage"] == {"matrices": 2, "stages": 20, "cells": 200, "predictions": 80000}
     deltas = data["ablation_differences"][key]
     assert set(deltas) == {"without-fisher", "final-fisher", "fisher24"}
     for arm, difference in zip(("without-fisher", "final-fisher", "fisher24"), (.19125, .03575, -.0065)):
@@ -334,14 +334,16 @@ def published_cell(column, method):
         run = (crg["methods"] | crg["ablations"])[method]
         file = "crg-matrices.md" if method in crg["methods"] else "crg-ablations.md"
         path = archive.with_name(file)
-        anchor = {"ours-rank8": "ours-rank-8", "ours-rank32": "ours-rank-32",
-                  "without-fisher": "no-fisher", "final-fisher": "fisher-4", "fisher24": "fisher-24"}.get(method, method)
+        anchor = {"ours-rank8": "multi-depth-fisher-rank-8", "ours-rank32": "multi-depth-fisher-rank-32",
+                  "without-fisher": "no-fisher", "final-fisher": "final-fisher", "fisher24": "fisher-24"}.get(method, method)
         sections = path.read_text().split("\n## ")[1:]
         text, = [s for s in sections if s.splitlines()[0].lower().translate(str.maketrans(" ", "-", "()/,")) == anchor]
         order = crg["order"]
         suffix = "#" + anchor
     else:
         path = comparison.BUNDLE / "report" / key.replace("_", "-") / f"{method}.md"
+        if key.startswith("inkling_") and method == "final-fisher":
+            path = comparison.BUNDLE.parent / "inkling-fisher-ablation-seed11/report" / name / "final-fisher.md"
         assert path.is_file() == path.with_suffix(".json").is_file()
         if not path.is_file():
             return "—"
@@ -358,14 +360,15 @@ def published_cell(column, method):
 def test_writing_index_links_every_score_to_its_stage_matrix():
     index = (comparison.BUNDLE.parents[1] / "docs/README.md").read_text()
     known = 0
-    for method in comparison.METHODS:
+    for method in comparison.TABLE_METHODS:
         label = comparison.LABELS[method].replace("（", "，").replace("）", "")
         cells = [published_cell(column, method) for column in comparison.COLUMNS]
         known += sum(cell != "—" for cell in cells)
         assert f"| {label} | " + " | ".join(cells) + " |" in index
-    assert f"已核验 {known} / 32 张主结果矩阵" in index
-    pairs = [("ours-rank8", "Ours，Fisher(2,3,4)"), ("without-fisher", "无 Fisher"),
-             ("final-fisher", "Fisher(4)"), ("fisher24", "Fisher(2,4)")]
+    assert known == 36
+    assert f"已核验 {known} / 36 张主结果矩阵" in index
+    pairs = [("ours-rank8", "Multi-depth Fisher（2,3,4）"), ("without-fisher", "无 Fisher"),
+             ("final-fisher", "Final Fisher（4）"), ("fisher24", "Fisher(2,4)")]
     for method, label in pairs:
         cells = [published_cell(column, method) for column in comparison.COLUMNS[:2]]
         assert f"| {label} | " + " | ".join(cells) + " |" in index
@@ -376,3 +379,62 @@ def test_crg_display_preserves_single_example_differences():
     assert comparison.display_score(1916 / 4000, "crg") == "47.900"
     assert comparison.display_score(-3 / 4000, "crg", signed=True) == "-0.075"
     assert comparison.display_score(.5673092924, "trace") == "56.73"
+
+
+def test_both_fisher_baselines_have_native_scores_and_only_one_count_per_matrix():
+    result = comparison.check_published(comparison.BUNDLE / "report")
+    assert result["coverage"] == dict(matrices=36, stages=324, cells=2952, predictions=1842336)
+    assert result["ablation_coverage"] == dict(matrices=8, stages=72, cells=656, predictions=409408)
+    for key, name, _, _ in comparison.COLUMNS:
+        assert len(result["run_sha256"][key]) == 11
+        assert result["resources"]["final-fisher"][key] == result["resources"]["ours-rank8"][key]
+        delta = result["ablation_differences"][key]["final-fisher"]
+        assert delta["average"] == pytest.approx(delta["immediate"] + delta["retention"])
+        if key.startswith("inkling_"):
+            source = comparison.INKLING_READOUTS / name / "final-fisher.json"
+            final = json.loads(source.read_bytes())["run"]
+            for metric, value in result["metrics"]["final-fisher"][key].items():
+                assert value == final["metrics"][metric]
+            assert result["run_sha256"][key]["final-fisher"] == comparison.json_digest(final)
+
+
+def test_inkling_controls_are_taken_from_the_separate_verified_bundle(tmp_path, monkeypatch):
+    path = comparison.BUNDLE.parent / "inkling-fisher-ablation-seed11/report/trace/final-fisher.json"
+    data = json.loads(path.read_bytes())
+    assert comparison.inkling_control("trace", "final-fisher") == data
+    monkeypatch.setattr(comparison, "INKLING_READOUTS", tmp_path)
+    target = tmp_path / "trace" / path.name
+    target.parent.mkdir()
+    data["run"]["config"]["shared_fisher_readouts"][0] = 2
+    target.write_text(json.dumps(data))
+    with pytest.raises(ValueError):
+        comparison.inkling_control("trace", "final-fisher")
+
+
+def test_published_fisher_labels_preserve_prepared_study_sources():
+    for model, study in (("ouro", comparison.OURO), ("inkling", comparison.INKLING.BASE)):
+        receipt = comparison.BUNDLE / f"preflight/{model}-preparation.json"
+        assert study.study_hashes() == json.loads(receipt.read_bytes())["study_files"]
+
+
+def test_ouro_archived_pages_still_match_the_frozen_numerical_report():
+    pages = import_module("experiments.trace-crg-shared-fisher-seed11.publication")
+    rendered = pages.render(json.loads(archive.read_bytes()))
+    assert len(rendered) == 6
+    for name, text in rendered.items():
+        assert text == (archive.parent / name).read_text()
+        assert "Ours" not in text and "Multi-depth Fisher" in text
+
+
+def test_rank8_fisher_and_inflora_gaps_from_individual_trajectories():
+    trajectory = import_module("experiments.trace-native-ce-seed11.trajectory")
+    section = (comparison.BUNDLE.parents[1] / "paper.md").read_text().split("### 4.7 ")[1].split("### 4.8 ")[0]
+    for key, name, _, title in comparison.COLUMNS:
+        runs = [trajectory.published(key, arm)[0] for arm in ("ours-rank8", "final-fisher", "inflora")]
+        k = 8 if name == "trace" else 10
+        row = [title.rsplit(" ", 1)[0]]
+        for left, right in zip(runs, runs[1:]):
+            gaps = (left["average"] - right["average"], left["immediate"] - right["immediate"],
+                    (left["bwt"] - right["bwt"]) * (k - 1) / k)
+            row.extend(f"{100 * x:+.3f}".replace("-", "−") for x in gaps)
+        assert "| " + " | ".join(row) + " |" in section

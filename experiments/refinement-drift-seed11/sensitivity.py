@@ -120,7 +120,7 @@ def sensitivity(root, output):
         rows, influence = omissions(model, bench, order, profile)
         ranges.extend(rows)
         lines += [f"## {TITLE[name]}", "", "### 逐一剔除一项旧任务", "",
-                  "ΔR 为表中指定秩的 LoopLoRA 减去相应对照。最后一列统计剔除后 ΔR 为负值的次数。", "",
+                  "ΔR 为表中指定秩的 Multi-depth Fisher 减去相应对照。最后一列统计剔除后 ΔR 为负值的次数。", "",
                   table(["秩", "对照", "全旧任务 ΔR", "剔除后最小", "剔除后最大", "负值次数"], influence, 2), "",
                   "### 旧任务答题变化与漂移排序", "",
                   "使用原始贪心生成和各任务的二元计分规则。四种答题变化的计数覆盖全部可按对错计分的旧任务。"

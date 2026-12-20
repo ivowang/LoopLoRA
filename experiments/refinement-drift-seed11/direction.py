@@ -10,7 +10,7 @@ from .analysis import FOCUS, write_csv
 from .protocol import ABLATIONS, BENCHMARKS, HERE, archive, checked, checkpoint
 
 MEASURES = ("final-fisher", "fisher24", FOCUS)
-NAMES = {"final-fisher": "Fisher(4)", "fisher24": "Fisher(2,4)", FOCUS: "Fisher(2,3,4)",
+NAMES = {"final-fisher": "Final Fisher（4）", "fisher24": "Fisher(2,4)", FOCUS: "Multi-depth Fisher（2,3,4）",
          "without-fisher": "无 Fisher"}
 
 
@@ -99,7 +99,7 @@ def render(rows):
                   "## 对各投影的比值等权平均", "",
                   "上表按各投影的旋转参照加权。下表先在每个投影内求比值，再对 48 个比值等权平均，"
                   "各轨迹使用相同的投影权重。", "",
-                  "| 基准 | 训练时的标定 | Fisher(4) | Fisher(2,4) | Fisher(2,3,4) |",
+                  "| 基准 | 训练时的标定 | Final Fisher（4） | Fisher(2,4) | Multi-depth Fisher（2,3,4） |",
                   "| --- | --- | ---: | ---: | ---: |"])
     for bench in BENCHMARKS:
         final = max(r["stage"] for r in rows if r["bench"] == bench)

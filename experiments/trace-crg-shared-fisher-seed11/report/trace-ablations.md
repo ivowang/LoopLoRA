@@ -1,10 +1,12 @@
 # TRACE official order 1 stage-by-task scores
 
+本批 TRACE 含第 2 轮辅助监督，仅用于历史对照。[末轮监督基线总表](../../trace-native-ce-seed11/report/comparison.md)
+
 Ouro-1.4B at inference depth 4, seed 11. Cells show normalized TRACE task scores as percentages.
 
 The shared frozen Ouro scores at stage 0 are C-STANCE 0.00, FOMC 0.00, MeetingBank 19.07, Py150 21.94, ScienceQA 0.00, NumGLUE-cm 0.00, NumGLUE-ds 0.00, 20Minuten 37.93.
 
-## Ours (rank 8, Fisher 2/3/4)
+## Multi-depth Fisher (rank 8, Fisher 2/3/4)
 
 | Stage · trained task | C-STANCE | FOMC | MeetingBank | Py150 | ScienceQA | NumGLUE-cm | NumGLUE-ds | 20Minuten |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
@@ -30,7 +32,7 @@ The shared frozen Ouro scores at stage 0 are C-STANCE 0.00, FOMC 0.00, MeetingBa
 | 7 · NumGLUE-ds | 45.35 | 49.80 | 46.12 | 52.40 | 82.10 | 53.09 | 56.62 | 37.25 |
 | 8 · 20Minuten | 46.90 | 52.62 | 40.84 | 54.04 | 82.10 | 51.85 | 54.77 | 39.87 |
 
-## Fisher 4
+## Final Fisher
 
 | Stage · trained task | C-STANCE | FOMC | MeetingBank | Py150 | ScienceQA | NumGLUE-cm | NumGLUE-ds | 20Minuten |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |

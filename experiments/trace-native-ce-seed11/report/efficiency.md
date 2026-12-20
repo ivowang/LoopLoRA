@@ -8,16 +8,18 @@ Inkling 的单卡训练已通过两套基准的 32 个开发检查点比对。�
 | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |
 | Ouro TRACE | LoRA | 1 | 114.7 分 | — | 115.2 分 | 47.9 分 | 70.6% |
 | Ouro TRACE | InfLoRA | 1 | 112.5 分 | — | 117.6 分 | 41.0 分 | 74.1% |
-| Ouro TRACE | Ours，秩 8 | 1 | 116.8 分 | 29.7 分 | 147.1 分 | 47.5 分 | 75.6% |
-| Ouro TRACE | Ours，秩 32 | 1 | 117.2 分 | 30.0 分 | 147.8 分 | 44.4 分 | 76.9% |
+| Ouro TRACE | Multi-depth Fisher，秩 8 | 1 | 116.8 分 | 29.7 分 | 147.1 分 | 47.5 分 | 75.6% |
+| Ouro TRACE | Multi-depth Fisher，秩 32 | 1 | 117.2 分 | 30.0 分 | 147.8 分 | 44.4 分 | 76.9% |
 | Inkling TRACE | LoRA | 2 | 457.3 分 | — | 461.0 分 | 97.4 分 | 90.4% |
-| Inkling CRG | Ours，秩 8 | 2 | 182.8 分 | 208.6 分 | 395.2 分 | 52.4 分 | 93.8% |
+| Inkling CRG | Multi-depth Fisher，秩 8 | 2 | 182.8 分 | 208.6 分 | 395.2 分 | 52.4 分 | 93.8% |
 
-Inkling TRACE LoRA 的 MeetingBank、20Minuten 和 Py150 合计占优化器循环约 77%。按已锁定的数据顺序、批量和 token 上限复算，TRACE 的真实张量填充率约 0.85%。MeetingBank 的 3,550 个微批里有 2,830 个单样本批。使用更大的微批涉及显存限额和梯度累积的复核。Inkling CRG 的秩 8 Ours 中，Fisher 占优化器与标定总时长约 53%。 [批处理和训练循环](../../../looplora/training.py) · [多读出标定](../../../looplora/shared_fisher.py)
+Inkling TRACE LoRA 的 MeetingBank、20Minuten 和 Py150 合计占优化器循环约 77%。按已锁定的数据顺序、批量和 token 上限复算，TRACE 的真实张量填充率约 0.85%。MeetingBank 的 3,550 个微批里有 2,830 个单样本批。使用更大的微批涉及显存限额和梯度累积的复核。Inkling CRG 的秩 8 Multi-depth Fisher 中，Fisher 占优化器与标定总时长约 53%。 [批处理和训练循环](../../../looplora/training.py) · [多读出标定](../../../looplora/shared_fisher.py)
 
-## Inkling 的完整训练开销
+## Inkling 首批 16 条轨迹的训练开销
 
-16 条正式训练轨迹共占用 134.15 GPU 小时，其中 TRACE 84.66，CRG 49.48。按各次运行的实际占卡数乘以从启动日志到 `training.json` 写入的时间计算，排除排队、开发预检和 vLLM 评测。两列总用时均含模型加载、标定、保存和方法特有的统计计算。优化列只累计监督训练循环。不同运行使用的卡数与优化实现见[单卡训练说明](../inkling-storage.md)，因此应结合实际占卡解读这些时间。
+下表覆盖六种非 Fisher 基线与两档 Multi-depth Fisher。另行归档的 [Final Fisher 与额外读出对照](../../inkling-fisher-ablation-seed11/README.md)未计入本表。
+
+16 条训练轨迹共占用 134.15 GPU 小时，其中 TRACE 84.66，CRG 49.48。按各次运行的实际占卡数乘以从启动日志到 `training.json` 写入的时间计算，排除排队、开发预检和 vLLM 评测。两列总用时均含模型加载、标定、保存和方法特有的统计计算。优化列只累计监督训练循环。不同运行使用的卡数与优化实现见[单卡训练说明](../inkling-storage.md)，因此应结合实际占卡解读这些时间。
 
 | 方法 | TRACE 卡数 | 优化（分） | 总用时（分） | GPU 小时 | CRG 卡数 | 优化（分） | 总用时（分） | GPU 小时 |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
@@ -27,10 +29,10 @@ Inkling TRACE LoRA 的 MeetingBank、20Minuten 和 Py150 合计占优化器循�
 | InfLoRA | 1 | 412.2 | 433.4 | 7.22 | 2 | 172.6 | 196.1 | 6.54 |
 | HiDe-Prompt | 1 | 459.9 | 474.3 | 7.90 | 1 | 220.8 | 234.3 | 3.91 |
 | CODA-Prompt | 1 | 463.1 | 486.9 | 8.12 | 1 | 227.2 | 242.1 | 4.04 |
-| Ours，秩 8 | 2 | 470.2 | 649.7 | 21.66 | 2 | 182.8 | 395.2 | 13.17 |
-| Ours，秩 32 | 1 | 422.1 | 598.1 | 9.97 | 2 | 184.5 | 395.7 | 13.19 |
+| Multi-depth Fisher，秩 8 | 2 | 470.2 | 649.7 | 21.66 | 2 | 182.8 | 395.2 | 13.17 |
+| Multi-depth Fisher，秩 32 | 1 | 422.1 | 598.1 | 9.97 | 2 | 184.5 | 395.7 | 13.19 |
 
-TRACE 每条轨迹均为 2,220 次主监督更新、2,049,440 个监督 token。CRG 每条均为 3,000 次主监督更新、859,530 个监督 token。HiDe-Prompt 的[回放校准更新](../README.md#hide-prompt-校准更新)另计，耗时包含在总用时内。秩 8 和秩 32 Ours 在 CRG 上的标定分别用了 208.6、207.4 分钟，均超过各自的优化器循环时间。 [原始计时、设备和训练记录摘要](efficiency/inkling-training-times.json)
+TRACE 每条轨迹均为 2,220 次主监督更新、2,049,440 个监督 token。CRG 每条均为 3,000 次主监督更新、859,530 个监督 token。HiDe-Prompt 的[回放校准更新](../README.md#hide-prompt-校准更新)另计，耗时包含在总用时内。秩 8 和秩 32 Multi-depth Fisher 在 CRG 上的标定分别用了 208.6、207.4 分钟，均超过各自的优化器循环时间。 [原始计时、设备和训练记录摘要](efficiency/inkling-training-times.json)
 
 ## Inkling TRACE 的两种秩与训练耗时
 
@@ -54,7 +56,7 @@ ScienceQA 的监督 token 最多，MeetingBank 的优化器循环用时最长。
 
 ## GPU 利用率
 
-2026 年 12 月 15 日 10:26 起，在两个 Inkling 训练任务并行时，每卡采样 55 次 `nvidia-smi utilization.gpu`。此指标表示采样周期内 GPU 有内核运行的时间比例。GPU 0、1 运行 TRACE 秩 8 Ours，GPU 2、3 运行 CRG InfLoRA。循环核部署在每对卡的第一张，其余解码层部署在第二张。 [Inkling 训练放置](../../../looplora/inkling.py)
+2026 年 12 月 15 日 10:26 起，在两个 Inkling 训练任务并行时，每卡采样 55 次 `nvidia-smi utilization.gpu`。此指标表示采样周期内 GPU 有内核运行的时间比例。GPU 0、1 运行 TRACE 秩 8 Multi-depth Fisher，GPU 2、3 运行 CRG InfLoRA。循环核部署在每对卡的第一张，其余解码层部署在第二张。 [Inkling 训练放置](../../../looplora/inkling.py)
 
 | GPU | 平均内核活跃率 | 利用率为零的采样比例 |
 | --- | ---: | ---: |
@@ -71,7 +73,7 @@ ScienceQA 的监督 token 最多，MeetingBank 的优化器循环用时最长。
 | --- | --- | ---: | ---: | ---: |
 | 0 | Inkling 两阶段开发集训练重放，多种方法 | 70.0% | 9/181 | 213.6 W |
 | 1 | Ouro TRACE，CODA-Prompt，MeetingBank | 97.9% | 0/181 | 346.3 W |
-| 2 | Inkling CRG，秩 32 Ours，jugs 标定，循环核 | 28.5% | 0/181 | 81.0 W |
+| 2 | Inkling CRG，秩 32 Multi-depth Fisher，jugs 标定，循环核 | 28.5% | 0/181 | 81.0 W |
 | 3 | 同一 jugs 标定，首尾解码层 | 7.6% | 98/181 | 65.8 W |
 
 单卡方案保持原有权重值、激活检查点、训练批次和算子，减少跨设备等待，并允许其他训练或评测独立占用空出的卡。原始观测保存在数据盘的 `trace-native-ce-seed11/performance/inkling-single-canary.csv`。 [单卡微批计时与逐位核验](../inkling-storage.md#原尺寸模型上的实测)
@@ -80,7 +82,7 @@ ScienceQA 的监督 token 最多，MeetingBank 的优化器循环用时最长。
 
 ### 单卡训练接入正式队列
 
-2026 年 12 月 15 日晚，GPU 0 完成 HiDe-Prompt 评测后接入 Inkling TRACE 的单卡 InfLoRA 训练。GPU 1 在训练 Ouro CODA-Prompt 的 20Minuten，GPU 2 和 3 仍在执行 Inkling CRG 秩 32 Ours 的 `string_manipulation` 标定。下表按上海时间记录两个观测窗口。每张卡每秒采一次，共 100 次，零活跃次数指 `utilization.gpu` 报告 0% 的采样数。
+2026 年 12 月 15 日晚，GPU 0 完成 HiDe-Prompt 评测后接入 Inkling TRACE 的单卡 InfLoRA 训练。GPU 1 在训练 Ouro CODA-Prompt 的 20Minuten，GPU 2 和 3 仍在执行 Inkling CRG 秩 32 Multi-depth Fisher 的 `string_manipulation` 标定。下表按上海时间记录两个观测窗口。每张卡每秒采一次，共 100 次，零活跃次数指 `utilization.gpu` 报告 0% 的采样数。
 
 | 采样开始 | GPU | 工作 | 平均内核活跃率 | 零活跃次数 | 平均功率 |
 | --- | ---: | --- | ---: | ---: | ---: |
@@ -97,7 +99,7 @@ ScienceQA 的监督 token 最多，MeetingBank 的优化器循环用时最长。
 
 ### 四个训练任务并行
 
-12 月 15 日 23:51，Inkling CRG 秩 32 Ours 在最后一个任务 `ab` 上做双卡标定。标定与训练完成后，原来的两张卡各自启动一个 Inkling TRACE 训练。12 月 16 日 00:01 起，四张卡各有 100 次采样，均未观察到整次采样的利用率为零。GPU 2 的第二个窗口包含冻结查询计算和提示训练。
+12 月 15 日 23:51，Inkling CRG 秩 32 Multi-depth Fisher 在最后一个任务 `ab` 上做双卡标定。标定与训练完成后，原来的两张卡各自启动一个 Inkling TRACE 训练。12 月 16 日 00:01 起，四张卡各有 100 次采样，均未观察到整次采样的利用率为零。GPU 2 的第二个窗口包含冻结查询计算和提示训练。
 
 | 采样开始 | GPU | 工作 | 平均内核活跃率 | 零活跃次数 | 平均功率 |
 | --- | ---: | --- | ---: | ---: | ---: |
@@ -108,15 +110,15 @@ ScienceQA 的监督 token 最多，MeetingBank 的优化器循环用时最长。
 | 00:01:41 | 0 | Inkling InfLoRA，MeetingBank | 90.7% | 0 | 266.9 W |
 | 00:01:41 | 1 | Ouro 无 Fisher，MeetingBank | 97.3% | 0 | 358.3 W |
 | 00:01:41 | 2 | Inkling CODA-Prompt，C-STANCE | 84.5% | 0 | 216.8 W |
-| 00:01:41 | 3 | Inkling 秩 32 Ours，C-STANCE | 71.6% | 0 | 202.4 W |
+| 00:01:41 | 3 | Inkling 秩 32 Multi-depth Fisher，C-STANCE | 71.6% | 0 | 202.4 W |
 
-Inkling TRACE 的单卡 InfLoRA 在 C-STANCE、FOMC 的优化器循环分别用时 21.49 和 20.22 分钟，各 315 次更新。双卡 LoRA 的相应计时为 23.82 和 22.04 分钟，双卡秩 8 Ours 为 23.26 和 23.01 分钟。方法之间的额外计算不同，且表内后两张卡经历了从标定到训练的切换。这里分别报告训练吞吐和采样窗口内的空闲情况，无法据此估算同一方法的加速比。 [切换前 100 次采样](efficiency/gpu-samples-20261215-inkling-inflora-meetingbank.csv) · [切换后 100 次采样](efficiency/gpu-samples-20261216-first-independent.csv)
+Inkling TRACE 的单卡 InfLoRA 在 C-STANCE、FOMC 的优化器循环分别用时 21.49 和 20.22 分钟，各 315 次更新。双卡 LoRA 的相应计时为 23.82 和 22.04 分钟，双卡秩 8 Multi-depth Fisher 为 23.26 和 23.01 分钟。方法之间的额外计算不同，且表内后两张卡经历了从标定到训练的切换。这里分别报告训练吞吐和采样窗口内的空闲情况，无法据此估算同一方法的加速比。 [切换前 100 次采样](efficiency/gpu-samples-20261215-inkling-inflora-meetingbank.csv) · [切换后 100 次采样](efficiency/gpu-samples-20261216-first-independent.csv)
 
-12 月 16 日 01:26:14 起，四张卡同时运行独立的 Inkling 训练。GPU 0、2、3 分别在 MeetingBank 上训练 InfLoRA、CODA-Prompt 和秩 32 Ours，GPU 1 在 CRG 的 `base_conversion` 上训练 LoRA。连续 100 次采样中，GPU 0 至 3 的平均活跃率依次为 95.9%、72.1%、85.5%、91.9%，零活跃次数依次为 0、1、2、0。[四路单卡训练的原始采样](efficiency/gpu-samples-20261216-four-inkling.csv)
+12 月 16 日 01:26:14 起，四张卡同时运行独立的 Inkling 训练。GPU 0、2、3 分别在 MeetingBank 上训练 InfLoRA、CODA-Prompt 和秩 32 Multi-depth Fisher，GPU 1 在 CRG 的 `base_conversion` 上训练 LoRA。连续 100 次采样中，GPU 0 至 3 的平均活跃率依次为 95.9%、72.1%、85.5%、91.9%，零活跃次数依次为 0、1、2、0。[四路单卡训练的原始采样](efficiency/gpu-samples-20261216-four-inkling.csv)
 
 ### 单卡 Fisher 仍有空闲时段
 
-Inkling TRACE 秩 32 Ours 在 GPU 3 上完成 C-STANCE 的 315 次优化器更新，用时 21.69 分钟。随后在 128 条留出样本上标定第 2 和第 3 轮，两个读出各观察 768 个目标位置，用时 20.94 分钟。单卡训练节省了原先占用的另一张卡，标定仍然耗时。
+Inkling TRACE 秩 32 Multi-depth Fisher 在 GPU 3 上完成 C-STANCE 的 315 次优化器更新，用时 21.69 分钟。随后在 128 条留出样本上标定第 2 和第 3 轮，两个读出各观察 768 个目标位置，用时 20.94 分钟。单卡训练节省了原先占用的另一张卡，标定仍然耗时。
 
 | 上海时间，12 月 16 日 | GPU 0 | GPU 1 | GPU 2 | GPU 3 | GPU 3 零活跃采样 |
 | --- | ---: | ---: | ---: | ---: | ---: |
@@ -125,7 +127,7 @@ Inkling TRACE 秩 32 Ours 在 GPU 3 上完成 C-STANCE 的 315 次优化器更�
 
 两次窗口中 GPU 0 训练 Inkling InfLoRA，GPU 1 训练 Ouro 无 Fisher，GPU 2 训练 Inkling CODA-Prompt。GPU 3 在第二个窗口的全部 100 次采样中都观测到计算，平均活跃率只有 36.6%。因此只看零活跃次数会低估等待。短窗口无法代表整个训练阶段。
 
-Ouro TRACE 的秩 8 Ours 与无 Fisher 对照都完成了 2,220 次更新，覆盖 2,199,155 个监督 token 和 18,438,000 个填充后位置。两条轨迹的优化器循环分别用时 116.80、115.00 分钟。主方法还用 29.74 分钟标定，约占优化器循环与标定合计时间的 20%。计时不包括 vLLM 评测。
+Ouro TRACE 的秩 8 Multi-depth Fisher 与无 Fisher 对照都完成了 2,220 次更新，覆盖 2,199,155 个监督 token 和 18,438,000 个填充后位置。两条轨迹的优化器循环分别用时 116.80、115.00 分钟。Multi-depth Fisher还用 29.74 分钟标定，约占优化器循环与标定合计时间的 20%。计时不包括 vLLM 评测。
 
 ## 引擎复用与训练对照
 
@@ -148,9 +150,9 @@ Inkling 的标定样本量为两条，速度结果只覆盖该对照。Ouro 在�
 
 ## 已完成的 vLLM 提速对照
 
-Inkling CRG 的秩 8 Ours 在一个引擎上重评第 7、8 阶段，全部 8,000 条生成与原始归档逐条一致，得分一致。引擎初始化一次，用时 39.57 秒，两阶段的复用评测用时 382.55 秒。历史的独立进程在同一张卡上合计用时 473.39 秒，计时包含各进程启动和退出。两次统计的起止点及服务器负载不同，回执记录实际时间与初始化次数。 [Inkling vLLM 实卡回执](efficiency/inkling-reuse.json)
+Inkling CRG 的秩 8 Multi-depth Fisher 在一个引擎上重评第 7、8 阶段，全部 8,000 条生成与原始归档逐条一致，得分一致。引擎初始化一次，用时 39.57 秒，两阶段的复用评测用时 382.55 秒。历史的独立进程在同一张卡上合计用时 473.39 秒，计时包含各进程启动和退出。两次统计的起止点及服务器负载不同，回执记录实际时间与初始化次数。 [Inkling vLLM 实卡回执](efficiency/inkling-reuse.json)
 
-Ouro TRACE 的秩 8 Ours 同样复用引擎重评第 7、8 阶段，15,588 条生成与原始归档逐条一致，得分一致。初始化一次，用时 46.28 秒，两阶段共用时 592.28 秒。历史独立进程在 GPU 3 合计用时 634.8 秒，复用实测在 GPU 2。 [Ouro vLLM 实卡回执](efficiency/ouro-reuse.json)
+Ouro TRACE 的秩 8 Multi-depth Fisher 同样复用引擎重评第 7、8 阶段，15,588 条生成与原始归档逐条一致，得分一致。初始化一次，用时 46.28 秒，两阶段共用时 592.28 秒。历史独立进程在 GPU 3 合计用时 634.8 秒，复用实测在 GPU 2。 [Ouro vLLM 实卡回执](efficiency/ouro-reuse.json)
 
 Inkling TRACE 的顺序 LoRA 在 GPU 3 上共用一个引擎重评第 3、4 阶段。两行各含 7,794 个样本，全部 15,588 条生成和 16 个任务分数均与独立评测一致。引擎初始化耗时 34.25 秒，两阶段合计耗时 1,329.41 秒。此前在 GPU 2 上分别启动两个进程，从各自启动到最后一项分数写入合计 1,372.60 秒。两轮实测的显卡与计时范围不同。 [Inkling TRACE 一致性回执](efficiency/inkling-trace-reuse.json)
 
@@ -173,19 +175,19 @@ Fisher 对照还提供冻结前置层复用选项。同一批输入上的多组�
 | Ouro TRACE | [HiDe-Prompt](ouro-trace/hide-prompt.md) | [3–6 · GPU 0 · 22.58](efficiency/ouro-trace-hide-prompt-grouped-3-6.json) / [7–8 · GPU 0 · 12.09](efficiency/ouro-trace-hide-prompt-grouped-7-8.json) | 34.68 | 1、2 |
 | Ouro TRACE | [CODA-Prompt](ouro-trace/coda-prompt.md) | [1–4 · GPU 0 · 21.89](efficiency/ouro-trace-coda-prompt-grouped-1-4.json) / [5–8 · GPU 0 · 24.50](efficiency/ouro-trace-coda-prompt-grouped-5-8.json) | 46.39 | — |
 | Ouro TRACE | [无 Fisher](ouro-trace/without-fisher.md) | [3–5 · GPU 1 · 15.13](efficiency/ouro-trace-without-fisher-grouped-3-5.json) / [6–8 · GPU 1 · 13.97](efficiency/ouro-trace-without-fisher-grouped-6-8.json) | 29.10 | 1、2 |
-| Ouro TRACE | [Fisher(4)](ouro-trace/final-fisher.md) | [2–5 · GPU 1 · 21.87](efficiency/ouro-trace-final-fisher-grouped-2-5.json) / [7–8 · GPU 1 · 9.79](efficiency/ouro-trace-final-fisher-grouped-7-8.json) | 31.65 | 1、6 |
+| Ouro TRACE | [Final Fisher（4）](ouro-trace/final-fisher.md) | [2–5 · GPU 1 · 21.87](efficiency/ouro-trace-final-fisher-grouped-2-5.json) / [7–8 · GPU 1 · 9.79](efficiency/ouro-trace-final-fisher-grouped-7-8.json) | 31.65 | 1、6 |
 | Ouro TRACE | [Fisher(2,4)](ouro-trace/fisher24.md) | [3–6 · GPU 0 · 20.07](efficiency/ouro-trace-fisher24-grouped-3-6.json) | 20.07 | 1、2、7、8 |
 | Inkling TRACE | [O-LoRA](inkling-trace/o-lora.md) | [6–8 · GPU 2 · 34.20](efficiency/inkling-trace-o-lora-grouped-6-8.json) | 34.20 | 1、2、3、4、5 |
 | Inkling TRACE | [SD-LoRA](inkling-trace/sd-lora.md) | [2–5 · GPU 2 · 46.76](efficiency/inkling-trace-sd-lora-grouped-2-5.json) / [6–8 · GPU 2 · 35.31](efficiency/inkling-trace-sd-lora-grouped-6-8.json) | 82.07 | 1 |
 | Inkling TRACE | [InfLoRA](inkling-trace/inflora.md) | [2–5 · GPU 1 · 44.48](efficiency/inkling-trace-inflora-grouped-2-5.json) / [6–8 · GPU 1 · 31.10](efficiency/inkling-trace-inflora-grouped-6-8.json) | 75.58 | 1 |
 | Inkling TRACE | [HiDe-Prompt](inkling-trace/hide-prompt.md) | [1–4 · GPU 1 · 49.19](efficiency/inkling-trace-hide-prompt-grouped-1-4.json) | 49.19 | 5、6、7、8 |
 | Inkling TRACE | [CODA-Prompt](inkling-trace/coda-prompt.md) | [1–4 · GPU 2 · 52.38](efficiency/inkling-trace-coda-prompt-grouped-1-4.json) / [7–8 · GPU 3 · 29.22](efficiency/inkling-trace-coda-prompt-grouped-7-8.json) | 81.60 | 5、6 |
-| Inkling TRACE | [Ours，秩 8](inkling-trace/ours-rank8.md) | [4–6 · GPU 1 · 31.75](efficiency/inkling-trace-ours-rank8-grouped-4-6.json) / [7–8 · GPU 1 · 21.18](efficiency/inkling-trace-ours-rank8-grouped-7-8.json) | 52.93 | 1、2、3 |
-| Inkling TRACE | [Ours，秩 32](inkling-trace/ours-rank32.md) | [1–4 · GPU 1 · 45.43](efficiency/inkling-trace-ours-rank32-grouped-1-4.json) / [5–8 · GPU 1 · 42.78](efficiency/inkling-trace-ours-rank32-grouped-5-8.json) | 88.21 | — |
+| Inkling TRACE | [Multi-depth Fisher，秩 8](inkling-trace/ours-rank8.md) | [4–6 · GPU 1 · 31.75](efficiency/inkling-trace-ours-rank8-grouped-4-6.json) / [7–8 · GPU 1 · 21.18](efficiency/inkling-trace-ours-rank8-grouped-7-8.json) | 52.93 | 1、2、3 |
+| Inkling TRACE | [Multi-depth Fisher，秩 32](inkling-trace/ours-rank32.md) | [1–4 · GPU 1 · 45.43](efficiency/inkling-trace-ours-rank32-grouped-1-4.json) / [5–8 · GPU 1 · 42.78](efficiency/inkling-trace-ours-rank32-grouped-5-8.json) | 88.21 | — |
 | Inkling CRG | [LoRA](inkling-crg/lora.md) | [4–7 · GPU 3 · 21.00](efficiency/inkling-crg-lora-grouped-4-7.json) / [8–10 · GPU 3 · 16.21](efficiency/inkling-crg-lora-grouped-8-10.json) | 37.21 | 1、2、3 |
 | Inkling CRG | [O-LoRA](inkling-crg/o-lora.md) | [2–5 · GPU 3 · 23.56](efficiency/inkling-crg-o-lora-grouped-2-5.json) / [6–8 · GPU 3 · 12.43](efficiency/inkling-crg-o-lora-grouped-6-8.json) | 35.99 | 1、9、10 |
 | Inkling CRG | [SD-LoRA](inkling-crg/sd-lora.md) | [1–4 · GPU 0 · 28.58](efficiency/inkling-crg-sd-lora-grouped-1-4.json) / [6–8 · GPU 0 · 14.87](efficiency/inkling-crg-sd-lora-grouped-6-8.json) / [9–10 · GPU 0 · 12.35](efficiency/inkling-crg-sd-lora-grouped-9-10.json) | 55.80 | 5 |
 | Inkling CRG | [InfLoRA](inkling-crg/inflora.md) | [1–2 · GPU 2 · 12.96](efficiency/inkling-crg-inflora-grouped-1-2.json) / [3–6 · GPU 2 · 22.20](efficiency/inkling-crg-inflora-grouped-3-6.json) / [7–10 · GPU 2 · 15.86](efficiency/inkling-crg-inflora-grouped-7-10.json) | 51.02 | — |
 | Inkling CRG | [HiDe-Prompt](inkling-crg/hide-prompt.md) | [1–4 · GPU 3 · 33.75](efficiency/inkling-crg-hide-prompt-grouped-1-4.json) / [5–7 · GPU 3 · 23.89](efficiency/inkling-crg-hide-prompt-grouped-5-7.json) / [8–10 · GPU 3 · 16.50](efficiency/inkling-crg-hide-prompt-grouped-8-10.json) | 74.14 | — |
 | Inkling CRG | [CODA-Prompt](inkling-crg/coda-prompt.md) | [1–3 · GPU 1 · 28.90](efficiency/inkling-crg-coda-prompt-grouped-1-3.json) / [5–6 · GPU 1 · 15.21](efficiency/inkling-crg-coda-prompt-grouped-5-6.json) / [7–8 · GPU 0 · 14.10](efficiency/inkling-crg-coda-prompt-grouped-7-8.json) / [9–10 · GPU 2 · 13.24](efficiency/inkling-crg-coda-prompt-grouped-9-10.json) | 71.45 | 4 |
-| Inkling CRG | [Ours，秩 32](inkling-crg/ours-rank32.md) | [1–4 · GPU 0 · 20.95](efficiency/inkling-crg-ours-rank32-grouped-1-4.json) / [5–7 · GPU 0 · 14.88](efficiency/inkling-crg-ours-rank32-grouped-5-7.json) / [8–10 · GPU 1 · 9.47](efficiency/inkling-crg-ours-rank32-grouped-8-10.json) | 45.30 | — |
+| Inkling CRG | [Multi-depth Fisher，秩 32](inkling-crg/ours-rank32.md) | [1–4 · GPU 0 · 20.95](efficiency/inkling-crg-ours-rank32-grouped-1-4.json) / [5–7 · GPU 0 · 14.88](efficiency/inkling-crg-ours-rank32-grouped-5-7.json) / [8–10 · GPU 1 · 9.47](efficiency/inkling-crg-ours-rank32-grouped-8-10.json) | 45.30 | — |

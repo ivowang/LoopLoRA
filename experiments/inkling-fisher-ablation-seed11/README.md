@@ -1,4 +1,4 @@
-# Inkling 2 Mini Base 的秩 8 Fisher 消融
+# Inkling 2 Mini Base 的 Final Fisher 与标定读出对照
 
 [论文表 2](../../paper.md#表-2-两个底座上秩-8-的-fisher-标定读出) · [四组完整矩阵](../../docs/README.md#inkling-秩-8-消融) · [方法](../../docs/studies/shared-fisher-lora/method.md) · [原始训练协议](../trace-native-ce-seed11/README.md#inkling-trace-与-crg) · [全词表漂移协议](../refinement-drift-seed11/README.md)
 
@@ -6,7 +6,7 @@
 
 ## 数据覆盖与核验
 
-主方法使用原有的两条秩 8 轨迹。新增六条轨迹的 54 个阶段共 15,660 次主监督更新、8,726,910 个目标 token。逐项生成记录均以固定测试样本 ID 和检查点摘要为依据重新计分。下表排除主方法、冻结参照和生成复测。逐题配对按训练轨迹和阶段重复计数，答案位置不含额外 EOS。
+Multi-depth Fisher 复用原有两条秩 8 轨迹。本目录归档的六条轨迹包括主表的两条 Final Fisher 及四条额外对照。六条轨迹的 54 个阶段共 15,660 次主监督更新、8,726,910 个目标 token。逐项生成记录均以固定测试样本 ID 和检查点摘要为依据重新计分。下表排除 Multi-depth Fisher、冻结参照和生成复测。逐题配对按训练轨迹和阶段重复计数，答案位置不含额外 EOS。
 
 | 任务流 | 新训练阶段 | 测试单元 | 生成记录 | 旧任务与阶段配对 | 逐题配对 | 答案位置 | 额外 EOS |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
@@ -18,18 +18,18 @@
 
 ## 问题与对照
 
-Inkling 的原生深度为 3，主方法以第 2、3 轮的预测分布标定 Fisher。Ouro 的双读出对照取第 2 轮与末轮，直接迁移到 Inkling 就得到主方法。这里列全候选集合 $\{2,3\}$ 的四个子集，每套任务流复用已核验的秩 8 主轨迹，并从冻结底座独立训练其余三组。Fisher(2) 是 Inkling 上增加的互补对照。
+Inkling 的原生深度为 3。Multi-depth Fisher 等权标定第 2、3 轮，Final Fisher 仅在第 3 轮标定。以下覆盖集合 $\{2,3\}$ 的四个子集。无 Fisher 组停用标定，Fisher(2) 仅使用第 2 轮。
 
 | 组别 | 运行目录 | 历史强度 | 每批第 2 轮观测数 | 每批第 3 轮观测数 | 每批累计循环次数 |
 | --- | --- | ---: | ---: | ---: | ---: |
-| 主方法 Fisher(2,3) | `ours-rank8` | 0.1 | 3 | 3 | 15 |
+| Multi-depth Fisher（2,3） | `ours-rank8` | 0.1 | 3 | 3 | 15 |
 | 无 Fisher | `without-fisher` | 0 | 0 | 0 | 0 |
-| Fisher(3) | `final-fisher` | 0.1 | 0 | 6 | 18 |
+| Final Fisher（3） | `final-fisher` | 0.1 | 0 | 6 | 18 |
 | Fisher(2) | `fisher2` | 0.1 | 6 | 0 | 12 |
 
-- 主方法与无 Fisher 的比较衡量在相同逐任务分支上加入历史正则的效果。无 Fisher 仍冻结旧分支，并为每个新任务增加独立因子。配置保留主方法的读出列表占位，训练器在强度为零时跳过标定，历史摘要个数和历史罚项必须均为零。
-- 对 Fisher(3) 和 Fisher(2) 分别比较主方法，考察把固定的六次观测等分到两个读出的影响。三个配置的标定样本量、观测次数、探针宽度和摘要秩相同，执行的循环次数不同。该比较包含观测分配的变化。
-- 预先报告最终 OP 或 pass@1、即时分数、BWT、FWT 和逐阶段矩阵。差值统一用主方法减对照。各组用同样的第 2、3 轮读出测量预测漂移 $M$ 和细化漂移 $R$，比较各自刚学完旧任务和学完全部任务时的行为。旧任务按任务等权，TRACE 有 7 个，CRG 有 9 个。固定参考答案前缀，全词表计算，不含额外 EOS。漂移与生成分数分开统计。
+- Multi-depth Fisher 与无 Fisher 的比较衡量在相同逐任务分支上加入历史正则的效果。无 Fisher 仍冻结旧分支，并为每个新任务增加独立因子。配置保留 Multi-depth Fisher 的读出列表占位，训练器在强度为零时跳过标定，历史摘要个数和历史罚项必须均为零。
+- 对 Fisher(3) 和 Fisher(2) 分别比较 Multi-depth Fisher，考察把固定的六次观测等分到两个读出的影响。三个配置的标定样本量、观测次数、探针宽度和摘要秩相同，执行的循环次数不同。该比较包含观测分配的变化。
+- 预先报告最终 OP 或 pass@1、即时分数、BWT、FWT 和逐阶段矩阵。差值统一用 Multi-depth Fisher 减对照。各组用同样的第 2、3 轮读出测量预测漂移 $M$ 和细化漂移 $R$，比较各自刚学完旧任务和学完全部任务时的行为。旧任务按任务等权，TRACE 有 7 个，CRG 有 9 个。固定参考答案前缀，全词表计算，不含额外 EOS。漂移与生成分数分开统计。
 
 ## 对齐与审计
 
@@ -40,15 +40,15 @@ Inkling 的原生深度为 3，主方法以第 2、3 轮的预测分布标定 Fi
 | TRACE 官方顺序 1 | 1,000 | 5 | 8 | 2,220 | 7,794 | 8 × 8 |
 | CRG Algorithmic 发布顺序 | 1,600 | 3 | 16 | 3,000 | 4,000 | 10 × 10 |
 
-[训练入口](runner.py)从两个主配置派生新配置，只替换输出位置、正则强度或读出列表。沿用原始数据清单、冻结分数、评测样本及检查点格式。主轨迹见 [TRACE](../trace-native-ce-seed11/report/inkling-trace/ours-rank8.json) 和 [CRG](../trace-native-ce-seed11/report/inkling-crg/ours-rank8.json)。新训练使用[通过数值重放的单卡加载器](../trace-native-ce-seed11/inkling-storage.md)，每次核对所有 693 个张量。各阶段检查主监督量、历史分支及摘要不变性、实际观测次数和罚项。首阶段没有历史约束，24 个投影的低秩因子须与同一任务流主方法逐位匹配。
+[训练入口](runner.py)从两个主配置派生新配置，只替换输出位置、正则强度或读出列表。沿用原始数据清单、冻结分数、评测样本及检查点格式。Multi-depth Fisher 的矩阵见 [TRACE](../trace-native-ce-seed11/report/inkling-trace/ours-rank8.json) 和 [CRG](../trace-native-ce-seed11/report/inkling-crg/ours-rank8.json)。新训练使用[通过数值重放的单卡加载器](../trace-native-ce-seed11/inkling-storage.md)，每次核对所有 693 个张量。各阶段检查主监督量、历史分支及摘要不变性、实际观测次数和罚项。首阶段没有历史约束，24 个投影的低秩因子须与同一任务流 Multi-depth Fisher 逐位匹配。
 
 开发集预检覆盖每个新增配置和任务流的前两个阶段。每阶段最多 32 条训练样本、1 个 epoch、2 条标定样本，每个测试单元取 2 个开发集样本，核验训练和 vLLM 逐阶段读出。开发集独立存放，正式实验不从预检检查点初始化。6 条正式轨迹对应 54 个训练阶段、492 个阶段与测试任务单元和 307,056 条预测。上述计数均不含冻结阶段和两条已报告的主轨迹。
 
-两阶段预检的 12 个训练检查点和 24 个开发集评测单元均通过检查。相同任务流的三组对照与主方法的首阶段 24 对低秩因子逐位一致。无 Fisher 的两个阶段均没有标定和正则罚项，另两组的历史罚项只在第二阶段大于零。 [预检配置](preflight/dev-configs.json) · [开发集回执](preflight/dev-receipt.json) · [正式配置](preflight/test-configs.json) · [正式主方法的首阶段参数摘要](preflight/main-anchors.json)
+两阶段预检的 12 个训练检查点和 24 个开发集评测单元均通过检查。相同任务流的三组对照与 Multi-depth Fisher 的首阶段 24 对低秩因子逐位一致。无 Fisher 的两个阶段均没有标定和正则罚项，另两组的历史罚项只在第二阶段大于零。 [预检配置](preflight/dev-configs.json) · [开发集回执](preflight/dev-receipt.json) · [正式配置](preflight/test-configs.json) · [正式 Multi-depth Fisher 的首阶段参数摘要](preflight/main-anchors.json)
 
 ## 复现
 
-在项目根目录按[原始实验环境](../trace-native-ce-seed11/README.md#inkling-trace-与-crg)设置 `inkling_python` 和对应环境变量，准备两套已核验的主方法、[单卡重放与位置偏置回执](../trace-native-ce-seed11/inkling-storage.md#在正式训练中使用)。输出在 `/data0/ziyi/looplora/inkling-fisher-ablation-seed11`。所有 GPU 工作进程通过原调度器获取单卡独占锁，只允许物理卡 0 至 3。
+在项目根目录按[原始实验环境](../trace-native-ce-seed11/README.md#inkling-trace-与-crg)设置 `inkling_python` 和对应环境变量，准备两套已核验的 Multi-depth Fisher、[单卡重放与位置偏置回执](../trace-native-ce-seed11/inkling-storage.md#在正式训练中使用)。输出在 `/data0/ziyi/looplora/inkling-fisher-ablation-seed11`。所有 GPU 工作进程通过原调度器获取单卡独占锁，只允许物理卡 0 至 3。
 
 ~~~bash
 study=experiments.inkling-fisher-ablation-seed11
@@ -86,7 +86,7 @@ export LOOPLORA_INKLING_ABLATION_BUNDLE="$out/reproduction"
 
 ### 预测和细化漂移
 
-沿用[主结果固定的测试输入](../refinement-drift-seed11/README.md#从归档复现)。每个对照单独保存输入摘要和各检查点摘要，保留既有主方法的原始测量。首次运行前检查相同模型、词表、参考答案、生成预算、分批和度量代码。每组正式测量包含同一检查点的自比较、独立的原生第 2 和第 3 轮读出检查，以及首任务从首阶段到末阶段的 3 条记录全词表 CPU 双精度重放。
+沿用[主结果固定的测试输入](../refinement-drift-seed11/README.md#从归档复现)。每个对照单独保存输入摘要和各检查点摘要，保留既有 Multi-depth Fisher 的原始测量。首次运行前检查相同模型、词表、参考答案、生成预算、分批和度量代码。每组正式测量包含同一检查点的自比较、独立的原生第 2 和第 3 轮读出检查，以及首任务从首阶段到末阶段的 3 条记录全词表 CPU 双精度重放。
 
 ~~~bash
 "$inkling_python" -m "$study.drift" check-reference
@@ -103,7 +103,7 @@ export LOOPLORA_INKLING_ABLATION_BUNDLE="$out/reproduction"
 
 ## 首阶段生成复测
 
-各基准的三组对照在首阶段具有相同的预测文件摘要。TRACE 上与主方法的原始输出比较，MeetingBank、Py150 和 20Minuten 分别有 443、178、114 条文本不同。额外启动一个 vLLM 进程，直接加载原始主方法的首阶段检查点，校验 24 个投影并重测 7,794 条输入。复测输出与三组对照的预测文件逐一匹配。将复测结果代入主方法矩阵，最终 OP、即时分数、净习得、BWT、FWT 均不变。CRG 的首阶段 4,000 条记录在正式评测中已逐条一致。 [TRACE 复测与计分核验](report/retest/trace-first-stage.json)
+各基准的三组对照在首阶段具有相同的预测文件摘要。TRACE 上与 Multi-depth Fisher 的原始输出比较，MeetingBank、Py150 和 20Minuten 分别有 443、178、114 条文本不同。额外启动一个 vLLM 进程，直接加载原始 Multi-depth Fisher 的首阶段检查点，校验 24 个投影并重测 7,794 条输入。复测输出与三组对照的预测文件逐一匹配。将复测结果代入 Multi-depth Fisher 矩阵，最终 OP、即时分数、净习得、BWT、FWT 均不变。CRG 的首阶段 4,000 条记录在正式评测中已逐条一致。 [TRACE 复测与计分核验](report/retest/trace-first-stage.json)
 
 ~~~bash
 "$inkling_python" -m "$study.first_stage" run --gpus 0 1 2 3
@@ -112,9 +112,9 @@ export LOOPLORA_INKLING_ABLATION_BUNDLE="$out/reproduction"
 
 ## 末阶段生成复测
 
-TRACE 的 Fisher(2) 首阶段与主方法具有相同的低秩因子及 CPU 重建投影，两次独立评测在 3 项任务上的分数有差异。为量化末阶段的解码变化，在首份新增完整矩阵计分前固定下列复测协议。正式分数一律采用各组首次完整评测的结果。
+TRACE 的 Fisher(2) 首阶段与 Multi-depth Fisher 具有相同的低秩因子及 CPU 重建投影，两次独立评测在 3 项任务上的分数有差异。为量化末阶段的解码变化，在首份新增完整矩阵计分前固定下列复测协议。正式分数一律采用各组首次完整评测的结果。
 
-1. 六份正式评测归档齐全后，每套任务流另开两个独立 vLLM 进程。复测 A 依次加载主方法、无 Fisher、Fisher(3)、Fisher(2) 的末阶段检查点，复测 B 以相反的配置顺序加载。两个进程内的**评测任务顺序和样本顺序不变**。不调整模型精度、生成预算、分组或解码方式。
+1. 六份正式评测归档齐全后，每套任务流另开两个独立 vLLM 进程。复测 A 依次加载 Multi-depth Fisher、无 Fisher、Fisher(3)、Fisher(2) 的末阶段检查点，复测 B 以相反的配置顺序加载。两个进程内的**评测任务顺序和样本顺序不变**。不调整模型精度、生成预算、分组或解码方式。
 2. 每次切换都从原底座和该配置所有分支恢复权重。将分支的低秩因子拼接后，独立计算共享增量，逐个对比推理引擎内的 24 个 Q/V 投影。每组生成前后的权重摘要、同组两个进程的摘要须一致。每份得分文件绑定对应配置和检查点，并记录预测文件的哈希。
 3. 每个配置每次生成 TRACE 7,794 条或 CRG 4,000 条。合计 94,352 条额外生成，均独立重算分数。报告主评与两次复测、两次复测之间的文本、终止原因和逐题分数变化。复测只描述固定权重下的解码变化。进程、设备和加载顺序可能同时变化，两次复测沿用同一训练种子。
 

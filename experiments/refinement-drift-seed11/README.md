@@ -2,22 +2,22 @@
 
 [论文 §3.2](../../paper.md#32-共享权重的多读出-fisher) · [命题与证明](../../docs/studies/shared-fisher-lora/method.md) · [主结果与历史矩阵](../../docs/README.md)
 
-[全量漂移结果和图表](report/overview.md) · [六个顺序基线的 48 组比较](report/baselines.md) · [任务影响与逐题正确性变化](report/sensitivity.md) · [首阶段位移与历史摘要](report/directions.md)
+[全量漂移结果和图表](report/overview.md) · [六种非 Fisher 顺序基线的 48 组比较](report/baselines.md) · [任务影响与逐题正确性变化](report/sensitivity.md) · [首阶段位移与历史摘要](report/directions.md)
 
 | 训练阶段 × 旧任务 | TRACE | CRG |
 | --- | --- | --- |
 | Ouro | [全部 11 张矩阵](report/ouro-trace.md) | [全部 11 张矩阵](report/ouro-crg.md) |
-| Inkling | [全部 8 张矩阵](report/inkling-trace.md) | [全部 8 张矩阵](report/inkling-crg.md) |
+| Inkling | [八种配置](report/inkling-trace.md) · [Final Fisher 等三种](../inkling-fisher-ablation-seed11/report/drift-trace.md) | [八种配置](report/inkling-crg.md) · [Final Fisher 等三种](../inkling-fisher-ablation-seed11/report/drift-crg.md) |
 
 表格使用 $10^{-3}$ nat。[逐单元数据](report/cells.csv)、[配对差和区间](report/intervals.csv)、[未舍入汇总](report/summary.json) 及 SwanLab 曲线使用 nat。
 
-本目录保留原有 32 条主实验和 6 条 Ouro 消融的 38 条轨迹。新增的 [Inkling Fisher 消融](../inkling-fisher-ablation-seed11/report/overview.md)独立归档，复用上述两条 Inkling 秩 8 主轨迹。两批结果的统一索引见 [44 张矩阵](../../docs/README.md#各阶段的漂移)。
+本目录原始测量共 38 条轨迹，包括每组的六种非 Fisher 基线和两档 Multi-depth Fisher，以及 Ouro 上的 Final Fisher、无 Fisher 和 Fisher(2,4)。[Inkling 的六条独立轨迹](../inkling-fisher-ablation-seed11/report/overview.md)含 Final Fisher、无 Fisher 和 Fisher(2)。合并后的两种底座共 36 条主表轨迹和 8 条额外对照。另有 [12 条梯度路径与保留目标对照](../fisher-paths-seed11/report/overview.md)。[按底座和基准查阅](../../docs/README.md#各阶段的漂移)
 
 ## 结果与计量范围
 
-全量测量覆盖 1,005,537 个逐题配对、14,927,520 个参考答案位置和 887,752 个单列的 EOS 位置。同一道题在多个方法和训练阶段被重复测量。联合 KL 分解的逐位置最大绝对误差为 $1.29\times10^{-14}$ nat。Ouro 上按深度分组的分解最大绝对误差为 $7.11\times10^{-15}$ nat。
+本目录 38 条轨迹的全量测量覆盖 1,005,537 个逐题配对、14,927,520 个参考答案位置和 887,752 个单列的 EOS 位置。同一道题在多个方法和训练阶段被重复测量。联合 KL 分解的逐位置最大绝对误差为 $1.29\times10^{-14}$ nat。Ouro 上按深度分组的分解最大绝对误差为 $7.11\times10^{-15}$ nat。
 
-两档 LoopLoRA 与六个基线比较时，以下为末阶段 $R$ 低于相应基线的旧任务数。每行按两个底座和两个任务流合计 $2\times(7+9)=32$ 项。同一行内各列使用同一套 LoopLoRA 测量，对照方法各有自己的学习轨迹。
+两档 Multi-depth Fisher 与六个基线比较时，以下为末阶段 $R$ 低于相应基线的旧任务数。每行按两个底座和两个任务流合计 $2\times(7+9)=32$ 项。同一行内各列使用同一套 Multi-depth Fisher 测量，对照方法各有自己的学习轨迹。
 
 | 秩 | LoRA | O-LoRA | SD-LoRA | InfLoRA | HiDe-Prompt | CODA-Prompt |
 | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
@@ -26,7 +26,7 @@
 
 [秩 8 逐任务差值](report/baselines-r8.svg) · [秩 32 逐任务差值](report/baselines-r32.svg) · [漂移与遗忘](report/forgetting.svg) · [Ouro 的同结构消融](report/tasks.svg)
 
-四项设置中，两个秩的 LoopLoRA 相对 InfLoRA 的 $R$ 和 $M$ 宏平均均更高，相对另外五种基线均更低。逐项剔除旧任务后，48 组比较中有一组的 $\Delta R$ 发生符号变化。Ouro TRACE 秩 8 相对 HiDe-Prompt 的 $\Delta R$ 由全任务 $-13.62$ 变为去掉 FOMC 后的 $+0.72$，单位均为 $10^{-3}$ nat。
+四项设置中，两个秩的 Multi-depth Fisher 相对 InfLoRA 的 $R$ 和 $M$ 宏平均均更高，相对另外五种基线均更低。逐项剔除旧任务后，48 组比较中有一组的 $\Delta R$ 发生符号变化。Ouro TRACE 秩 8 相对 HiDe-Prompt 的 $\Delta R$ 由全任务 $-13.62$ 变为去掉 FOMC 后的 $+0.72$，单位均为 $10^{-3}$ nat。
 
 HiDe-Prompt 的旧提示保持冻结，共享的词表残差在新阶段继续标定。Ouro TRACE、Ouro CRG、Inkling TRACE 和 Inkling CRG 分别有 11/7,594、40/3,600、24/7,594 和 16/3,600 条记录从习得到末阶段改变路由。各任务内仅保留路由未变的记录，再对任务等权平均，所得 $R$ 分别为 37.09、327.96、156.89 和 179.92。分组均值见各套矩阵中的路由表。
 
@@ -45,11 +45,11 @@ HiDe-Prompt 的旧提示保持冻结，共享的词表残差在新阶段继续�
 | Inkling | TRACE 顺序 1 | 2、3 | 8 | 28 |
 | Inkling | CRG Algorithmic | 2、3 | 8 | 45 |
 
-共 38 条训练轨迹，342 个阶段检查点，1,387 个 $i<k$ 的任务与阶段配对。每套均含顺序 LoRA、O-LoRA、SD-LoRA、InfLoRA、HiDe-Prompt、CODA-Prompt、LoopLoRA 秩 8 和秩 32。离线混合训练中每项任务从起点即出现，缺少可比的逐任务习得锚点，保留其独立的[离线比较](../mixed-lora-seed11/README.md)。
+共 38 条训练轨迹，342 个阶段检查点，1,387 个 $i<k$ 的任务与阶段配对。每套均含顺序 LoRA、O-LoRA、SD-LoRA、InfLoRA、HiDe-Prompt、CODA-Prompt、Multi-depth Fisher 秩 8 和秩 32。离线混合训练中每项任务从起点即出现，缺少可比的逐任务习得锚点，保留其独立的[离线比较](../mixed-lora-seed11/README.md)。
 
-Ouro 另含同结构秩 8 的无 Fisher、Fisher(4) 和 Fisher(2,4)。主要机制对照是 Fisher(2,3,4) 与 Fisher(4)，另与 Fisher(2,4)、无 Fisher 比较。四者首阶段的 LoRA 因子相同，另列第一项任务 $1\to k$ 轨迹。三组启用 Fisher 的配置在每个标定批次均使用六次观测，加入第 3 轮也会改变其余轮次的权重。
+Ouro 另含同结构秩 8 的无 Fisher、Final Fisher（4）和 Fisher(2,4)。主要机制对照是 Fisher(2,3,4) 与 Final Fisher（4），另与 Fisher(2,4)、无 Fisher 比较。四者首阶段的 LoRA 因子相同，另列第一项任务 $1\to k$ 轨迹。三组启用 Fisher 的配置在每个标定批次均使用六次观测，加入第 3 轮也会改变其余轮次的权重。
 
-跨方法比较覆盖全部六个顺序基线。每种方法分别与自身习得时的分布比较，再按同一道题配对计算方法之间的漂移差。秩 8 是原定配对比较的参照。在首批 TRACE 结果之后，补充秩 32 对六个基线的相同统计。两个底座、两个基准和两个秩合计 $2\times2\times2\times6=48$ 组比较。每组并列给出漂移与行为分差。不同方法在首个阶段就可能有不同的预测，外部方法之间的比较不单独识别 Fisher 标定读出的作用。
+跨方法比较覆盖六种非 Fisher 顺序基线。每种方法分别与自身习得时的分布比较，再按同一道题配对计算方法之间的漂移差。秩 8 是原定配对比较的参照。在首批 TRACE 结果之后，补充秩 32 对六个基线的相同统计。两个底座、两个基准和两个秩合计 $2\times2\times2\times6=48$ 组比较。每组并列给出漂移与行为分差。不同方法在首个阶段就可能有不同的预测，外部方法之间的比较不单独识别 Fisher 标定读出的作用。
 
 ## 固定前缀与读出
 
@@ -82,7 +82,7 @@ $$
 
 先平均题内位置，再平均任务内的题。主结果取各旧任务 $i\to K$ 的等权平均，每条 TRACE 轨迹有 7 项，CRG 有 9 项，与 BWT 的配对相同。另列每个 $i<k$ 的矩阵和各阶段旧任务均值，跨阶段汇总时对 $k=2,\ldots,K$ 等权。次要位置集合只汇总有观测的题和任务。
 
-以相应秩的 LoopLoRA 减对照，逐题配对。对固定任务流内每项任务独立按测试记录有放回重采样 2,000 次，保留同题的方法与阶段对应关系，给出末阶段差值的 2.5% 和 97.5% 分位数。区间仅刻画题目抽样，不包含种子、顺序、训练或数值重跑的不确定性。每组单独给出区间，未做多重比较校正。另列 $R$ 减小且 $M$ 或 $L_D$ 未减小的任务数。
+以相应秩的 Multi-depth Fisher 减对照，逐题配对。对固定任务流内每项任务独立按测试记录有放回重采样 2,000 次，保留同题的方法与阶段对应关系，给出末阶段差值的 2.5% 和 97.5% 分位数。区间仅刻画题目抽样，不包含种子、顺序、训练或数值重跑的不确定性。每组单独给出区间，未做多重比较校正。另列 $R$ 减小且 $M$ 或 $L_D$ 未减小的任务数。
 
 重复指令按测试集原频数计入。TRACE 的 Py150 有 2,000 条记录、1,849 种指令，NumGLUE-ds 有 325 条记录、321 种指令。为检查同指令内的依赖，另按完整评测指令 token 序列分组，在任务内有放回抽取原组数的组，保留命中组的全部记录，并按实际抽中的记录数平均，再对任务等权平均。该敏感性分析与主分析共用相同点估计。两组区间只针对 $i\to K$ 的记录，阶段曲线不附区间。
 

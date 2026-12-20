@@ -1,0 +1,61 @@
+model,benchmark,role,method,lora_rank,seed,depth,final,immediate,acquisition,bwt,fwt,prediction_mnat,refinement_mnat,terminal_kl_mnat,archive_key,matrix
+Ouro,TRACE,baseline,LoRA,8,11,4,42.088688,57.795485,34.270878,-17.950625,15.605760,541.554824,195.216527,941.843364,lora,experiments/trace-native-ce-seed11/report/ouro-trace/lora.md
+Ouro,TRACE,baseline,O-LoRA,8,11,4,52.234663,56.743851,33.913390,-5.153358,14.812451,304.762275,144.443966,466.676210,o-lora,experiments/trace-native-ce-seed11/report/ouro-trace/o-lora.md
+Ouro,TRACE,baseline,SD-LoRA,8,11,4,20.822727,57.709303,35.657433,-42.156086,13.922632,718.636716,210.756735,988.937022,sd-lora,experiments/trace-native-ce-seed11/report/ouro-trace/sd-lora.md
+Ouro,TRACE,baseline,InfLoRA,8,11,4,56.033441,56.058517,40.276883,-0.028659,6.756648,8.496063,5.525234,18.610898,inflora,experiments/trace-native-ce-seed11/report/ouro-trace/inflora.md
+Ouro,TRACE,baseline,HiDe-Prompt,,11,4,49.990045,50.716932,29.571074,-0.830729,12.887190,122.479291,37.555233,165.945687,hide-prompt,experiments/trace-native-ce-seed11/report/ouro-trace/hide-prompt.md
+Ouro,TRACE,baseline,CODA-Prompt,,11,4,29.728972,48.644757,34.267354,-21.618040,5.151812,1220.185127,351.982215,1458.735286,coda-prompt,experiments/trace-native-ce-seed11/report/ouro-trace/coda-prompt.md
+Ouro,TRACE,baseline,Final Fisher,8,11,4,56.849341,57.862083,33.547565,-1.157419,16.508516,18.633659,14.206768,34.276102,final-fisher,experiments/trace-native-ce-seed11/report/ouro-trace/final-fisher.md
+Ouro,TRACE,baseline,Multi-depth Fisher,8,11,4,56.730929,56.479441,34.461520,0.287416,13.883833,25.590788,23.937739,78.728316,ours-rank8,experiments/trace-native-ce-seed11/report/ouro-trace/ours-rank8.md
+Ouro,TRACE,capacity,Multi-depth Fisher,32,11,4,57.911728,58.303175,36.202627,-0.447368,13.978264,20.564728,19.498414,70.086930,ours-rank32,experiments/trace-native-ce-seed11/report/ouro-trace/ours-rank32.md
+Ouro,TRACE,readout_control,No Fisher,8,11,4,28.472572,58.416804,35.878075,-34.221980,14.479043,286.806185,117.877675,605.153967,without-fisher,experiments/trace-native-ce-seed11/report/ouro-trace/without-fisher.md
+Ouro,TRACE,readout_control,"Fisher(2,4)",8,11,4,58.276181,58.100973,33.912208,0.200238,16.364797,13.847190,8.601635,27.696571,fisher24,experiments/trace-native-ce-seed11/report/ouro-trace/fisher24.md
+Ouro,TRACE,path_control,Final Local,8,11,4,57.153397,57.490749,33.473966,-0.385545,16.168247,37.627082,27.170594,73.985071,final-local,experiments/fisher-paths-seed11/report/ouro-trace/final-local.md
+Ouro,TRACE,path_control,Multi-depth Local,8,11,4,56.761421,57.405065,34.449032,-0.735593,14.955961,31.634735,37.686164,101.686119,multi-local,experiments/fisher-paths-seed11/report/ouro-trace/multi-local.md
+Ouro,TRACE,path_control,Prediction-only,8,11,4,57.588230,57.714522,33.337987,-0.144333,16.579392,22.298814,21.602118,50.974159,prediction-only,experiments/fisher-paths-seed11/report/ouro-trace/prediction-only.md
+Ouro,TRACE,offline,LoRA + mixed training,8,11,4,57.115486,,,,,,,,lora-mixed,experiments/mixed-lora-seed11/report/ouro-trace.md
+Ouro,CRG,baseline,LoRA,8,11,4,26.775000,45.500000,39.400000,-20.805556,6.777778,268.325017,111.582460,551.923398,lora,experiments/trace-crg-shared-fisher-seed11/report/crg-matrices.md#lora
+Ouro,CRG,baseline,O-LoRA,8,11,4,24.300000,46.225000,40.125000,-24.361111,6.777778,417.322297,134.620847,560.203926,o-lora,experiments/trace-crg-shared-fisher-seed11/report/crg-matrices.md#o-lora
+Ouro,CRG,baseline,SD-LoRA,8,11,4,23.550000,39.525000,33.250000,-17.750000,6.972222,220.117061,144.526421,472.038397,sd-lora,experiments/trace-crg-shared-fisher-seed11/report/crg-matrices.md#sd-lora
+Ouro,CRG,baseline,InfLoRA,8,11,4,43.600000,43.925000,35.975000,-0.361111,8.833333,4.198882,1.420131,12.236835,inflora,experiments/trace-crg-shared-fisher-seed11/report/crg-matrices.md#inflora
+Ouro,CRG,baseline,HiDe-Prompt,,11,4,25.950000,26.850000,26.850000,-1.000000,0.000000,252.390484,337.403028,944.999910,hide-prompt,experiments/trace-crg-shared-fisher-seed11/report/crg-matrices.md#hide-prompt
+Ouro,CRG,baseline,CODA-Prompt,,11,4,10.175000,27.200000,20.425000,-18.916667,7.527778,592.450134,243.701948,612.369818,coda-prompt,experiments/trace-crg-shared-fisher-seed11/report/crg-matrices.md#coda-prompt
+Ouro,CRG,baseline,Final Fisher,8,11,4,44.725000,45.875000,37.450000,-1.277778,9.361111,11.613142,5.238041,16.334884,final-fisher,experiments/trace-crg-shared-fisher-seed11/report/crg-ablations.md#final-fisher
+Ouro,CRG,baseline,Multi-depth Fisher,8,11,4,48.300000,48.250000,39.425000,0.055556,9.805556,6.973643,3.564484,16.202630,ours-rank8,experiments/trace-crg-shared-fisher-seed11/report/crg-matrices.md#multi-depth-fisher-rank-8
+Ouro,CRG,capacity,Multi-depth Fisher,32,11,4,50.000000,50.250000,41.825000,-0.277778,9.361111,9.146705,5.298774,20.951643,ours-rank32,experiments/trace-crg-shared-fisher-seed11/report/crg-matrices.md#multi-depth-fisher-rank-32
+Ouro,CRG,readout_control,No Fisher,8,11,4,29.175000,46.550000,38.975000,-19.305556,8.416667,273.518284,164.302568,492.160082,without-fisher,experiments/trace-crg-shared-fisher-seed11/report/crg-ablations.md#no-fisher
+Ouro,CRG,readout_control,"Fisher(2,4)",8,11,4,48.950000,48.850000,40.175000,0.111111,9.638889,5.901421,2.740330,13.832910,fisher24,experiments/trace-crg-shared-fisher-seed11/report/crg-ablations.md#fisher-24
+Ouro,CRG,path_control,Final Local,8,11,4,42.750000,45.850000,37.400000,-3.444444,9.388889,73.378615,57.032031,107.218252,final-local,experiments/fisher-paths-seed11/report/ouro-crg/final-local.md
+Ouro,CRG,path_control,Multi-depth Local,8,11,4,47.875000,48.075000,39.125000,-0.222222,9.944444,20.307322,9.130178,49.604927,multi-local,experiments/fisher-paths-seed11/report/ouro-crg/multi-local.md
+Ouro,CRG,path_control,Prediction-only,8,11,4,47.075000,46.850000,38.575000,0.250000,9.194444,6.148563,3.728395,13.348991,prediction-only,experiments/fisher-paths-seed11/report/ouro-crg/prediction-only.md
+Ouro,CRG,offline,LoRA + mixed training,8,11,4,46.725000,,,,,,,,lora-mixed,experiments/mixed-lora-seed11/report/ouro-crg.md
+Inkling,TRACE,baseline,LoRA,8,11,3,22.888359,65.323440,39.189655,-48.497236,17.921670,630.955756,177.617822,885.144481,lora,experiments/trace-native-ce-seed11/report/inkling-trace/lora.md
+Inkling,TRACE,baseline,O-LoRA,8,11,3,60.421754,64.864412,43.374839,-5.077323,12.614000,222.761072,61.524323,303.639758,o-lora,experiments/trace-native-ce-seed11/report/inkling-trace/o-lora.md
+Inkling,TRACE,baseline,SD-LoRA,8,11,3,20.667398,63.613992,47.617652,-49.081821,6.336019,983.697397,317.846587,1486.212917,sd-lora,experiments/trace-native-ce-seed11/report/inkling-trace/sd-lora.md
+Inkling,TRACE,baseline,InfLoRA,8,11,3,64.242158,63.997117,47.220330,0.280047,7.227957,13.007765,4.066548,18.876542,inflora,experiments/trace-native-ce-seed11/report/inkling-trace/inflora.md
+Inkling,TRACE,baseline,HiDe-Prompt,,11,3,52.627623,57.569484,30.149804,-5.647841,19.391264,434.213593,158.833217,616.919601,hide-prompt,experiments/trace-native-ce-seed11/report/inkling-trace/hide-prompt.md
+Inkling,TRACE,baseline,CODA-Prompt,,11,3,29.191060,62.403309,45.609188,-37.956856,7.247768,449.883618,158.467707,712.083249,coda-prompt,experiments/trace-native-ce-seed11/report/inkling-trace/coda-prompt.md
+Inkling,TRACE,baseline,Final Fisher,8,11,3,65.884158,66.144124,48.499695,-0.297104,8.219549,17.836747,6.444971,28.188057,final-fisher,experiments/inkling-fisher-ablation-seed11/report/trace/final-fisher.md
+Inkling,TRACE,baseline,Multi-depth Fisher,8,11,3,65.580636,65.444749,48.926754,0.155299,6.932196,18.334631,7.068213,28.162257,ours-rank8,experiments/trace-native-ce-seed11/report/inkling-trace/ours-rank8.md
+Inkling,TRACE,capacity,Multi-depth Fisher,32,11,3,66.500137,66.336899,49.133958,0.186557,7.714991,20.431455,7.461156,29.025840,ours-rank32,experiments/trace-native-ce-seed11/report/inkling-trace/ours-rank32.md
+Inkling,TRACE,readout_control,No Fisher,8,11,3,37.499057,66.136817,40.399407,-32.728869,17.468670,364.116434,102.541258,512.467164,without-fisher,experiments/inkling-fisher-ablation-seed11/report/trace/without-fisher.md
+Inkling,TRACE,readout_control,Fisher(2),8,11,3,65.148947,66.207101,48.830894,-1.209320,7.913011,26.641180,14.503739,60.429036,fisher2,experiments/inkling-fisher-ablation-seed11/report/trace/fisher2.md
+Inkling,TRACE,path_control,Final Local,8,11,3,65.991380,66.096663,48.340132,-0.120323,8.347665,78.229440,24.708404,92.226048,final-local,experiments/fisher-paths-seed11/report/inkling-trace/final-local.md
+Inkling,TRACE,path_control,Multi-depth Local,8,11,3,65.593587,65.703988,48.723267,-0.126172,7.461025,39.093511,12.436111,48.330930,multi-local,experiments/fisher-paths-seed11/report/inkling-trace/multi-local.md
+Inkling,TRACE,path_control,Prediction-only,8,11,3,65.857397,65.666863,48.403445,0.217754,7.784107,18.932980,7.108893,29.472641,prediction-only,experiments/fisher-paths-seed11/report/inkling-trace/prediction-only.md
+Inkling,TRACE,offline,LoRA + mixed training,8,11,3,64.068719,,,,,,,,lora-mixed,experiments/mixed-lora-seed11/report/inkling-trace.md
+Inkling,CRG,baseline,LoRA,8,11,3,30.625000,48.275000,37.900000,-19.611111,11.527778,522.037951,157.686895,864.834877,lora,experiments/trace-native-ce-seed11/report/inkling-crg/lora.md
+Inkling,CRG,baseline,O-LoRA,8,11,3,35.850000,44.150000,34.925000,-9.222222,10.250000,128.642235,51.241293,224.778829,o-lora,experiments/trace-native-ce-seed11/report/inkling-crg/o-lora.md
+Inkling,CRG,baseline,SD-LoRA,8,11,3,27.250000,41.275000,35.600000,-15.583333,6.305556,364.561662,128.977262,489.000829,sd-lora,experiments/trace-native-ce-seed11/report/inkling-crg/sd-lora.md
+Inkling,CRG,baseline,InfLoRA,8,11,3,47.925000,48.050000,39.275000,-0.138889,9.750000,10.236619,2.742715,18.804085,inflora,experiments/trace-native-ce-seed11/report/inkling-crg/inflora.md
+Inkling,CRG,baseline,HiDe-Prompt,,11,3,33.800000,34.950000,27.225000,-1.277778,8.583333,541.796653,181.092562,645.318242,hide-prompt,experiments/trace-native-ce-seed11/report/inkling-crg/hide-prompt.md
+Inkling,CRG,baseline,CODA-Prompt,,11,3,9.075000,21.375000,14.875000,-13.666667,7.222222,697.726207,215.390930,1199.925148,coda-prompt,experiments/trace-native-ce-seed11/report/inkling-crg/coda-prompt.md
+Inkling,CRG,baseline,Final Fisher,8,11,3,47.800000,47.850000,38.850000,-0.055556,10.000000,18.574426,4.259714,23.370192,final-fisher,experiments/inkling-fisher-ablation-seed11/report/crg/final-fisher.md
+Inkling,CRG,baseline,Multi-depth Fisher,8,11,3,47.850000,48.175000,38.175000,-0.361111,11.111111,12.643678,3.054513,17.001677,ours-rank8,experiments/trace-native-ce-seed11/report/inkling-crg/ours-rank8.md
+Inkling,CRG,capacity,Multi-depth Fisher,32,11,3,48.575000,48.325000,38.500000,0.277778,10.916667,15.234112,3.536155,23.602441,ours-rank32,experiments/trace-native-ce-seed11/report/inkling-crg/ours-rank32.md
+Inkling,CRG,readout_control,No Fisher,8,11,3,32.475000,44.750000,37.825000,-13.638889,7.694444,352.909723,105.805548,405.088185,without-fisher,experiments/inkling-fisher-ablation-seed11/report/crg/without-fisher.md
+Inkling,CRG,readout_control,Fisher(2),8,11,3,46.925000,47.325000,38.075000,-0.444444,10.277778,16.168308,4.471988,28.298198,fisher2,experiments/inkling-fisher-ablation-seed11/report/crg/fisher2.md
+Inkling,CRG,path_control,Final Local,8,11,3,46.350000,46.575000,35.900000,-0.250000,11.861111,114.501717,23.157693,64.692433,final-local,experiments/fisher-paths-seed11/report/inkling-crg/final-local.md
+Inkling,CRG,path_control,Multi-depth Local,8,11,3,47.150000,47.650000,36.925000,-0.555556,11.916667,31.314414,7.665007,36.005995,multi-local,experiments/fisher-paths-seed11/report/inkling-crg/multi-local.md
+Inkling,CRG,path_control,Prediction-only,8,11,3,46.900000,47.225000,38.525000,-0.361111,9.666667,14.641829,3.665618,22.089380,prediction-only,experiments/fisher-paths-seed11/report/inkling-crg/prediction-only.md
+Inkling,CRG,offline,LoRA + mixed training,8,11,3,47.000000,,,,,,,,lora-mixed,experiments/mixed-lora-seed11/report/inkling-crg.md
