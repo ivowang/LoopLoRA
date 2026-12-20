@@ -10,6 +10,7 @@ Ouro-1.4B 和 Inkling 2 Mini Base 各自在 TRACE 和 CRG Algorithmic 上比较�
 | --- | --- |
 | 主结果与标定读出消融 | [论文表 1 和表 2](paper.md#实验结果汇总) · [32 张主结果矩阵](docs/README.md#主结果与阶段矩阵) · [Ouro 的 6 张消融矩阵](docs/README.md#ouro-秩-8-消融) · [Inkling 的 6 张消融矩阵](docs/README.md#inkling-秩-8-消融) |
 | 循环梯度与预测保留 | [论文 §4.10](paper.md#410-循环梯度与预测保留的消融) · [12 张新增消融矩阵](docs/README.md#循环梯度与细化保留消融) · [配对比较](experiments/fisher-paths-seed11/report/overview.md) · [两轮独立复测](experiments/fisher-paths-seed11/report/terminal.md) |
+| 冻结检查点干预 | [论文 §4.11](paper.md#411-冻结检查点上的输入方向与循环干预) · [旧题变化与新题增益](experiments/loop-interventions-seed11/report/overview.md) · [六种位移的比较](experiments/loop-interventions-seed11/report/transfer-scores.md) · [跨轮效应](experiments/loop-interventions-seed11/report/cross-calls.md) · [图集 PDF](experiments/loop-interventions-seed11/report/figures/interventions.pdf) · [协议与复算](experiments/loop-interventions-seed11/README.md) |
 | 离线混合 LoRA | [4 张混合训练矩阵](docs/README.md#离线混合训练) · [同等步数对比图](experiments/mixed-lora-seed11/report/performance-by-step.svg) · [逐任务分差](experiments/mixed-lora-seed11/report/comparison.md) · [配方和日志](experiments/mixed-lora-seed11/README.md) |
 | 指标与资源 | [最终分数、即时分数、净习得、BWT、FWT、参数量与状态大小](experiments/trace-native-ce-seed11/report/comparison.md) · [精确数据](experiments/trace-native-ce-seed11/report/comparison.json) |
 | 核验 | [计分与检查点](docs/README.md#计分与核验) · [训练与评测日志](docs/guides/swanlab.md) |

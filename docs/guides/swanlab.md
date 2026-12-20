@@ -1,6 +1,6 @@
 # 用 SwanLab 查看 TRACE 与 CRG 实验日志
 
-项目 `loora` 中与[论文结果](../../paper.md)对应的 60 条训练运行均已结束，包括 32 条持续学习主实验、24 条独立消融和 [4 条普通 LoRA 离线混合训练](../../experiments/mixed-lora-seed11/README.md#swanlab)。另有[旧任务漂移测量记录](#预测与细化漂移)。下方链接按[顺序训练主表与消融](../README.md#主结果与阶段矩阵)的顺序排列。每格打开一条独立记录。可从[四套持续学习实验汇总](../../experiments/trace-native-ce-seed11/report/comparison.md)查阅各方法的五项指标和训练资源。
+项目 `loora` 中与[论文结果](../../paper.md)对应的 60 条训练运行均已结束，包括 32 条持续学习主实验、24 条独立消融和 [4 条普通 LoRA 离线混合训练](../../experiments/mixed-lora-seed11/README.md#swanlab)。另有[旧任务漂移测量记录](#预测与细化漂移)和[冻结检查点干预](#冻结检查点干预)。下方链接按[顺序训练主表与消融](../README.md#主结果与阶段矩阵)的顺序排列。每格打开一条独立记录。可从[四套持续学习实验汇总](../../experiments/trace-native-ce-seed11/report/comparison.md)查阅各方法的五项指标和训练资源。
 
 2026 年 12 月 16 日核对时，38 条在线运行的状态均为 `FINISHED`。本轮 27 条轨迹的 1,920 项指标最新值及步数与本地日志一致。另 11 条 Ouro CRG 记录的最终 pass@1 和 BWT 与归档矩阵一致。
 
@@ -61,6 +61,17 @@
 每个链接对应同一底座和任务流的全部方法。横轴为训练阶段 $k$，首个可比较阶段为 2。对每项旧任务，将学完该任务时的读出与阶段 $k$ 的读出逐题比较，再对 $k-1$ 项旧任务等权平均。每种方法在该阶段全部旧任务测完后写入。
 
 查看 `R/<方法>` 可比较细化漂移，`M/<方法>` 是深度平均预测的漂移，两者之和为 `J/<方法>`。末轮 KL 在 Ouro 为 `L4/<方法>`，在 Inkling 为 `L3/<方法>`。这里的漂移单位是 nat，论文表格使用 $10^{-3}$ nat。Ouro 的 `direction_*` 和 `weight_norm_squared` 由首阶段权重与历史摘要独立计算。[测量定义与复算程序](../../experiments/refinement-drift-seed11/README.md)
+
+## 冻结检查点干预
+
+在项目 loora 中另有四条[冻结检查点干预](../../experiments/loop-interventions-seed11/report/overview.md)记录。每一步对应学完任务 $i+1$ 的阶段编号。TRACE 从 2 至 8，CRG 从 2 至 10。记录包含旧 KL、新题增益、完整步长与逐轮导数、五档生成、旧方向重合、位移移植、方法对排序与数值核查。Ouro 另含同一引擎内的生成复测。四条记录均为 FINISHED，10,336 个标量的横轴和值均已与本地表格逐项核对。 [记录摘要](../../experiments/loop-interventions-seed11/swanlab-runs.json) · [记录和回读](../../experiments/loop-interventions-seed11/README.md#记录与回读)
+
+| 设置与运行链接 | 相邻切换 | 指标数 | 标量点数 |
+| --- | ---: | ---: | ---: |
+| [Ouro TRACE](https://swanlab.cn/@ziyiwang/loora/runs/looplora_89d855e3912062cff08b) | 7 | 331 | 2,317 |
+| [Ouro CRG](https://swanlab.cn/@ziyiwang/loora/runs/looplora_065805cf63466978cba8) | 9 | 331 | 2,979 |
+| [Inkling TRACE](https://swanlab.cn/@ziyiwang/loora/runs/looplora_caf4f67aa114dd18641c) | 7 | 315 | 2,205 |
+| [Inkling CRG](https://swanlab.cn/@ziyiwang/loora/runs/looplora_518e4d551b251c654d4f) | 9 | 315 | 2,835 |
 
 ## 记录口径
 

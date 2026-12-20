@@ -1,6 +1,6 @@
 # 冻结检查点上的方向与跨轮干预
 
-[结果总览](report/overview.md) · [论文草稿](../../paper.md) · [十一张图 PDF](report/figures/interventions.pdf) · [离线复算](#离线重建汇总与图)
+[结果总览](report/overview.md) · [论文 §4.11](../../paper.md#411-冻结检查点上的输入方向与循环干预) · [十一张图 PDF](report/figures/interventions.pdf) · [离线复算](#离线重建汇总与图) · [SwanLab](swanlab-runs.json)
 
 本研究使用 [主实验](../../paper.md) 和 [循环梯度消融](../fisher-paths-seed11/README.md) 的旧检查点。固定底座、已有适配器、任务顺序与原生读出，所有新增操作都在训练结束后完成。没有优化器，也没有新训练轨迹。
 
