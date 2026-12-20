@@ -1,6 +1,6 @@
 # 冻结检查点上的方向与跨轮干预
 
-[核验结果与数据表](report/overview.md) · [论文草稿](../../paper.md)
+[结果总览](report/overview.md) · [论文草稿](../../paper.md) · [十一张图 PDF](report/figures/interventions.pdf) · [离线复算](#离线重建汇总与图)
 
 本研究使用 [主实验](../../paper.md) 和 [循环梯度消融](../fisher-paths-seed11/README.md) 的旧检查点。固定底座、已有适配器、任务顺序与原生读出，所有新增操作都在训练结束后完成。没有优化器，也没有新训练轨迹。
 
@@ -230,7 +230,7 @@ PYTHONPATH="$PWD" "$sdk" -m "$m.tracking" send
 PYTHONPATH="$PWD" "$sdk" -m "$m.tracking" verify
 ~~~
 
-[在线记录](tracking.py)在主面板、位移移植、补充生成、CPU 数值复核与 Ouro 同引擎复测均审核完成后，将各次切换的汇总标量记到私有项目 loora。每条记录的横轴是切换后的阶段编号。回读逐项核对横轴、数值和完成状态。joint_coverage 和 tied_coverage 为按参考特征值加权的方向重合度，top_share 为对应前八维占完整迹的比例。线上不含开发题、生成答案和权重。
+[在线记录](tracking.py)在主面板、位移移植、补充生成、CPU 数值复核与 Ouro 同引擎复测均审核完成后，将各次切换的汇总标量记到私有项目 loora。每条记录的横轴是切换后的阶段编号。排序检查在文末，完成导出和分组汇总后再上传。回读逐项核对横轴、数值和完成状态。rank_L 与 rank_loss 分别为逐投影对齐后、在全部六种方法之间对旧 KL 和旧题丢分的排序一致率。joint_coverage 和 tied_coverage 为按参考特征值加权的方向重合度，top_share 为对应前八维占完整迹的比例。线上不含开发题、生成答案和权重。
 
 ## 如何读逐项分解
 
@@ -247,7 +247,7 @@ $S/U$ 是沿该次更新方向的单位能量逐轮响应，包含锚点、投�
 
 ## 离线重建汇总与图
 
-四组逐题数值包各含 study.json、每个检查点对的压缩数组，以及 alignment.npz、transfer.npz、transfer_scores.npz、score_grid.npz、precision.npz 与对应的摘要。Ouro 两组另含 replication.npz 和 replication.sha256。汇总表可以在仅有 NumPy 的机器上离线复算。命令默认使用原始目录，也可传入已解压的数值包根目录。下例把结果写到独立目录，保留已发表文件。绘图另需 Matplotlib。
+四组逐题数值包各含 study.json、每个检查点对的压缩数组，以及 alignment.npz、transfer.npz、transfer_scores.npz、ordering.npz、history.npz、score_grid.npz、precision.npz 与对应的摘要。Ouro 两组另含 replication.npz 和 replication.sha256。汇总表可以在仅有 NumPy 的机器上离线复算。命令默认使用原始目录，也可传入已解压的数值包根目录。下例把结果写到独立目录，保留已发表文件。绘图另需 Matplotlib。
 
 ~~~bash
 m=experiments.loop-interventions-seed11
@@ -261,6 +261,8 @@ for group in ouro-trace ouro-crg inkling-trace inkling-crg; do
     python -m "$m.alignment" summary "$group" --root "$packets" --out "$dest"
     python -m "$m.score_match" "$group" --root "$packets" --out "$dest"
     python -m "$m.precision_report" summary "$group" --root "$packets" --out "$dest"
+    python -m "$m.ordering" summary "$group" --root "$packets" --out "$dest"
+    python -m "$m.history" summary "$group" --root "$packets" --out "$dest"
 done
 for group in ouro-trace ouro-crg; do
     python -m "$m.replication_report" summary "$group" --root "$packets" --out "$dest"
@@ -269,10 +271,12 @@ python -m "$m.present" --root "$dest"
 python -m "$m.precision_report" present --out "$dest"
 python -m "$m.replication_report" present --out "$dest"
 python -m "$m.transfer_scores" present --out "$dest"
+python -m "$m.ordering" present --out "$dest"
+python -m "$m.history" present --out "$dest"
 python -m "$m.figures" --root "$dest"
 ~~~
 
-[读取与交叉校验](reading.py)重新计算预期规模，核对不同表格中的切换、条件均值、四次旋转、移植能量和乘积恒等式。[表格导出](present.py)按同一规则生成七份中文明细，[数值复核](precision_report.py)、[同引擎复测](replication_report.py)与[六种位移的生成得分](transfer_scores.py)各生成一份。[绘图](figures.py)生成十幅单图和一份多页 PDF。总览与论文段落另行整理。每组完整精度的 CSV 按下表查询。
+[读取与交叉校验](reading.py)重新计算预期规模，核对不同表格中的切换、条件均值、四次旋转、移植能量和乘积恒等式。[表格导出](present.py)按同一规则生成七份中文明细，[数值复核](precision_report.py)、[同引擎复测](replication_report.py)、[六种位移的生成得分](transfer_scores.py)、[排序一致率](ordering.py)与[历史输入因子](history.py)各生成一份。[绘图](figures.py)生成十一幅单图和一份多页 PDF。总览与论文段落另行整理。每组完整精度的 CSV 按下表查询。
 
 | 研究问题 | 对应文件 | 口径 |
 | --- | --- | --- |
@@ -285,6 +289,8 @@ python -m "$m.figures" --root "$dest"
 | 输入方向 | angles、modes、calibration | 等维方向重合度、完整迹与前八维比例、标定统计 |
 | 共同方向上的真实位移 | updates、exposures、exposure_summary | 能量、投影到前八维的响应、各切换的统计摘要 |
 | 移植实验 | transfer_switches、transfer_macro、transfer_paired | 逐切换、均值、方法间配对差 |
+| 方向与旧题响应的相对排序 | ordering 下的 responses、switches | 各方法的方向响应、逐次切换的两两排序和一致率 |
+| 历史输入因子和方向 | history 下的 responses | O-LoRA 最近与全部历史子空间内的能量比例及对应旧题变化 |
 | 数值误差与重复检查 | rounding、audit_repeats、generation_continuity、continuity、additivity | 精度、重复端点、跨切换文本和得分、跨切换 NLL、导数加和 |
 | 校验摘要 | verification.json、transfer_verification.json | 运行环境、面板摘要、文件摘要、样本计数与核验记录 |
 
@@ -381,6 +387,8 @@ Ouro 上首个补测完成的切换为 MeetingBank → Py150。固定提示、�
 1. 对首次有解的全部切换和折，固定原来的两档和概率，在复测得分上测新旧分差。此时新题增益可以有差异，教师强制 KL 与第一次保持一致。
 2. 两次均有解时，在两臂、两次测量共同覆盖的切换或留出折上比较原匹配、固定权重复测和重新拟合。设 $w,w'$ 为五档上的选择概率。用 $\sum_j |w_j-w'_j|/2$ 衡量两次选择的差别。四折留出时，每个切换先按题数汇总分差，权重变化在成功的折和两臂间等权平均。最后对切换等权。
 
+复测另外核对两个独立引擎内的实际 Q/V 权重指纹。零更新和原更新各有一个端点，分别取自五档复测和六种位移的移植生成。后者的全部端点输出与首轮逐条一致时，复测相对首轮的端点输出差异也就是两次记录了部署权重指纹的生成差异。该检查不识别数值差异的具体来源。
+
 主表继续采用首次记录。复测用于描述同一设置下生成与拟合的变动，两次执行间 GPU、设备负载与引擎进程可能一起改变。复测覆盖相同题目和训练种子。
 
 ~~~bash
@@ -392,7 +400,7 @@ done
 "$py" -m "$m.replication_report" present
 ~~~
 
-每条复测命令可指定切换分片。上文中主面板与补充生成审核完毕后运行 export，所有表格就绪后运行 present。离线复算只运行 summary 与 present。报告的 replication 子目录保留五张重新匹配的 score 表、逐切换模型权重与会话核对记录、逐状态差异 changes、每次拟合的 weights 以及两套支持上的 sensitivity。
+每条复测命令可指定切换分片。上文中主面板与补充生成审核完毕后运行 export，完成下文移植生成的 summary 后，再运行复测的 present。离线复算只运行 summary 与 present。报告的 replication 子目录保留五张重新匹配的 score 表、逐切换模型权重与会话核对记录、逐状态差异 changes、每次拟合的 weights 以及两套支持上的 sensitivity。
 
 
 ## 补充检查 · 相同旧检查点上的六种位移与实际生成得分
@@ -417,4 +425,53 @@ for bench in trace crg; do
     done
 done
 "$py" -m "$m.transfer_scores" present
+~~~
+
+## 输入方向与旧题变化的排序一致率
+
+这项补充统计是在看到移植的教师强制测量后加入的。固定旧检查点、任务切换和能量规则，比较六种真实 Q/V 位移的相对次序。只复用保存的标定方向、位移和评测结果，无新前向或训练。
+
+设方向估计器为 $b$，其在投影 $\ell$ 上的八组特征对为 $(\lambda_{b,\ell j},u_{b,\ell j})$，旧 A 取单位权重。$s_{a,\ell}$ 是移植实验已用的方法 $a$ 的位移缩放系数。先在每个投影内计算响应，按缩放系数的平方加权后再求和。
+
+$$
+H_b(a)=\sum_\ell s_{a,\ell}^2\sum_{j=1}^8
+\lambda_{b,\ell j}\| E_{a,\ell}u_{b,\ell j}\|_2^2 .
+$$
+
+同一次切换内，任取两种方法，判断 $H_b$ 较小的一方是否有更小的旧 KL。另以旧题逐题丢分和净损失重复计算。净损失为旧检查点得分减去移植后得分，可能为负。顺序相同计 1，相反计 0，任一侧差值不超过两者绝对值较大者的 $10^{-10}$ 计 0.5。每次切换先对 15 对等权，再对切换等权。附加两个子集分别取无 Fisher、LoRA、O-LoRA 和 SD-LoRA 内的 6 对，以及 InfLoRA 与 LoopLoRA 这 1 对。子集沿用全部方法的共同能量预算。方法对共享检查点和样本。结果描述给定候选方法的相对次序，没有对新任务增益做匹配。
+
+[计算和核对](ordering.py)先用已保存的位移逐投影复算 $H_b$ 的各项，核对未缩放时的总响应、方向摘要、端点签名以及实际使用的缩放系数。数值包仅保存各投影的响应。完成位移移植的两种评测、五档生成和分组汇总后执行以下命令。离线复算可直接使用上文的汇总命令。 [排序结果](report/ordering.md)
+
+~~~bash
+for bench in trace crg; do
+    "$py" -m "$m.ordering" export "ouro-$bench"
+    PYTHONPATH="$PWD" "$base/envs/inkling-mini-vllm035/bin/python" -m "$m.ordering" export "inkling-$bench"
+    for model in ouro inkling; do
+        OPENBLAS_NUM_THREADS=1 "$py" -m "$m.ordering" summary "$model-$bench"
+    done
+done
+"$py" -m "$m.ordering" present
+~~~
+
+## 历史输入因子与旧任务敏感方向
+
+这是查看排序后增加的离线分析。先对比 InfLoRA、LoopLoRA 各自与其他四条 Q/V 轨迹的差别，再单列 O-LoRA 对照。前文的旧 A 使用无 Fisher 旧检查点中新增加的输入因子。这里另取 O-LoRA 自身保存的输入因子。对学完任务 $i$ 的投影 $\ell$，将 O-LoRA 的 $A_i,\ldots,A_1$ 按行拼接，对其转置做 FP64 约化 QR 分解。检查行满秩。取所得正交基的前 8 列或全部 $8i$ 列作为 $V_\ell$，分别表示最近和全部历史。每种移植位移使用同一组 $V_\ell$。
+
+对每个 Q/V 投影先按上文的六种方法最小能量缩放，记结果为 $\widetilde E_\ell=s_\ell B_\ell A_\ell$。计算
+
+$$
+f(V)=\frac{\sum_\ell\|\widetilde E_\ell V_\ell\|_F^2}
+{\sum_\ell\|\widetilde E_\ell\|_F^2}.
+$$
+
+[O-LoRA 的训练损失](../../looplora/o_lora.py)含新旧输入因子交叉 Gram 绝对值之和。这里测的是更新能量比例，还取决于输出因子。原生轨迹的 $U,S/U$ 和旧 KL 用各自真实更新。移植的 KL、分数和方向响应复用逐投影对齐后的原测量。按切换比较方法，平局容差沿用上文的相对阈值。计数时把平局单列。每次切换含八对跨组比较，相关性与样本复用同前。
+
+[实现](history.py)仅在 CPU 上读取已归档因子，与原移植实验逐投影核对缩放、检查点与任务。没有新生成。每个 Q/V 投影的子空间能量另存为 history.npz，汇总与表格支持离线复算。 [逐组计数和原始值](report/history.md)
+
+~~~bash
+for group in ouro-trace ouro-crg inkling-trace inkling-crg; do
+    OPENBLAS_NUM_THREADS=1 "$py" -m "$m.history" export "$group"
+    OPENBLAS_NUM_THREADS=1 "$py" -m "$m.history" summary "$group"
+done
+"$py" -m "$m.history" present
 ~~~

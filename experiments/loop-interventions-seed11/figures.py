@@ -554,6 +554,60 @@ def common_anchor(panels):
     return fig
 
 
+def history_overlap(panels):
+    """Each point compares one transferred update to O-LoRA on the same transition."""
+    from .history import REFERENCE, SOURCES, proof
+
+    fig, axes = plt.subplots(4, 4, figsize=(16.6, 13.8),
+                             gridspec_kw={"height_ratios": [p.n for p in panels]})
+    fig.subplots_adjust(left=0.241, right=0.97, top=0.819, bottom=0.105, wspace=0.18, hspace=0.25)
+    heading(
+        fig,
+        "Historical input overlap and old-task drift relative to O-LoRA",
+        "Each ratio compares two updates at one no-Fisher checkpoint, with energy matched per projection. Values below 1 are smaller than O-LoRA.",
+    )
+    marks = [(COOL, "s", "InfLoRA"), (WARM, "D", "LoopLoRA")]
+    fig.legend(handles=[markers(*x) for x in marks], loc="upper left", frameon=False, ncol=2,
+               bbox_to_anchor=(0.02, 0.887), columnspacing=1.7, handletextpad=0.3)
+    columns = ["history", "activation", "joint", "L"]
+    headings = ["O-LoRA history share", "Activation response", "Joint Fisher response", "Old-task KL"]
+    wins = np.zeros(len(columns), dtype=int)
+    for i, p in enumerate(panels):
+        _, rows = proof(p)
+        tasks = [f"{a}  →  {b}".replace("_", " ") for a, b in zip(p.order[:-1], p.order[1:], strict=True)]
+        for j, key in enumerate(columns):
+            ax = axes[i, j]
+            axis(ax, p.n, tasks if j == 0 else [])
+            ax.tick_params(axis="y", labelsize=10)
+            ax.set_xscale("log")
+            ticks = [1, 10, 100, 1000] if j == 0 else [0.001, 0.01, 0.1, 1, 10]
+            ax.set_xlim((0.56, 4600) if j == 0 else (0.00065, 15.5))
+            ax.set_xticks(ticks, [f"{x:g}" for x in ticks])
+            ax.tick_params(axis="x", which="minor", size=0)
+            ax.tick_params(axis="x", labelbottom=(i == len(panels) - 1))
+            ax.yaxis.grid(True, lw=0.52, color=GRID, alpha=0.75)
+            ax.axvline(1, color=MUTED, lw=1.2, zorder=1)
+            if j == 0:
+                ax.text(-0.045, 1.028, p.title, transform=ax.transAxes, ha="right", va="bottom",
+                        size=12, weight="bold")
+            for arm, dy, (color, marker, _) in zip(SOURCES, [-0.155, 0.155], marks, strict=True):
+                ratios = np.array([float(r.one(rows, i=k, arm=arm)[key]) /
+                                   float(r.one(rows, i=k, arm=REFERENCE)[key]) for k in range(1, p.n+1)])
+                lo, hi = ax.get_xlim()
+                if not np.isfinite(ratios).all() or not (lo < ratios.min() <= ratios.max() < hi):
+                    raise ValueError("Out-of-range ratio in the O-LoRA comparison.")
+                wins[j] += np.count_nonzero(ratios < 1.)
+                ax.scatter(ratios, np.arange(p.n) + dy, color=color, marker=marker, s=23, lw=0, zorder=3)
+    for j, label in enumerate(headings):
+        total = len(SOURCES)*sum(p.n for p in panels)
+        axes[0, j].set_title(label, pad=31, size=12.8)
+        axes[0, j].text(0.5, 1.06, f"{wins[j]} of {total} below 1", transform=axes[0, j].transAxes,
+                        color=MUTED, ha="center", va="bottom", size=10.6)
+    fig.text(0.5, 0.048, "Ratio to O-LoRA on each task switch  ·  Log scales  ·  The history share uses the span of all previous O-LoRA input factors.",
+             size=11, color=MUTED, ha="center")
+    return fig
+
+
 PAGES = [
     ("directions", old_drift),
     ("generation", generation),
@@ -565,6 +619,7 @@ PAGES = [
     ("cross-calls", call_ratios),
     ("decomposition", factors),
     ("common-anchor", common_anchor),
+    ("history", history_overlap),
 ]
 
 

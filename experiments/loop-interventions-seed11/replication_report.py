@@ -483,7 +483,31 @@ def proof(panel):
     return doc, tables
 
 
+def cross_session(switches, sessions, changes, checks):
+    """Compare independently checked deployments when the transfer anchors reproduce the first run."""
+    labels = {"zero": "zero", "raw": BASE + ".natural"}
+    endpoints = []
+    identical = True
+    for i, (x, y) in enumerate(zip(switches, sessions, strict=True), 1):
+        if x["i"] != i or x["engine"] == y["engine"]:
+            raise ValueError("Expected separate replay and transfer sessions at a common switch.")
+        for key, tag in labels.items():
+            if x[key] != y["projections"][tag]:
+                raise ValueError("Different deployed Q/V weights on the common endpoints.")
+            for side in SIDES:
+                a = r.one(changes, i=i, label=key, side=side, kind="generation")
+                b = r.one(checks, i=i, label=tag, side=side, mode="between")
+                if (a["count"], a["task"]) != (b["count"], b["task"]):
+                    raise ValueError("Different panels at a common endpoint.")
+                identical &= all(int(b[k]) == 0 for k in ("text", "finish", "changed"))
+                endpoints.append(a)
+    if not identical:
+        return None
+    return 2*len(switches), *(sum(int(z[k]) for z in endpoints) for k in ("count", "text", "changed"))
+
+
 def present(panels, out=r.OUT):
+    from . import transfer_scores
     page = [
         "# 五档幅度在同一引擎内生成的复核",
         "[总览](overview.md) · [原始匹配结果](score-matching.md) · [复核协议](../README.md)",
@@ -534,6 +558,17 @@ def present(panels, out=r.OUT):
             )
         )
         changes = data["changes"]
+        moved, scores = transfer_scores.proof(p)
+        endpoints = cross_session(doc["switches"], moved["sessions"], changes, scores["checks"])
+        if endpoints is not None:
+            weights, count, text, changed = endpoints
+            page.append(
+                f"另把复测的零更新和原更新与[移植生成](transfer-scores/{p.name}/verification.json)逐次对照。"
+                f"两次使用不同的引擎进程。{weights} 对同名端点的实际 Q/V 权重指纹逐对一致。"
+                f"移植端点的输出与首轮逐条相同，因此可用复测相对首轮的差异计数。"
+                f"共 {count:,} 条配对输出，{text:,} 条文本不同，{changed:,} 条得分不同。"
+                "该检查只核实 Q/V 投影和输出，未隔离底层算子与执行环境。"
+            )
         adjacent = r.select(changes, kind="adjacent")
         unique = sum(x["weights"] == 165 for x in doc["switches"])
         ties = sum(x["same_weights"] == "True" for x in adjacent)

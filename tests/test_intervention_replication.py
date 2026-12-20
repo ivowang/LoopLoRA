@@ -324,3 +324,25 @@ def test_replay_table_audit_rejects_changed_files_and_support(tmp_path):
     ):
         with pytest.raises(ValueError):
             r.check_support(good | error, 7)
+
+
+def test_glue_endpoint_scores_through_an_identical_transfer_generation():
+    r = import_module(PACKAGE + "replication_report")
+    changes, checks = [], []
+    labels = {"zero": "zero", "raw": "without-fisher.natural"}
+    left = dict(i=1, engine="first", zero="0"*64, raw="1"*64)
+    right = dict(engine="second", projections={k: left[a] for a, k in labels.items()})
+    for key, label in labels.items():
+        for side in ["old", "new"]:
+            base = dict(i="1", task=side+"task", side=side, count="4")
+            changes.append(dict(**base, kind="generation", label=key, text="2", changed="1", finish="0"))
+            checks.append(dict(**base, mode="between", label=label, text="0", changed="0", finish="0"))
+    assert r.cross_session([left], [right], changes, checks) == (2, 16, 8, 4)
+    with pytest.raises(ValueError):
+        r.cross_session([left], [right], changes[:-1], checks)
+    checks[0]["text"] = "1"
+    assert r.cross_session([left], [right], changes, checks) is None
+    checks[0]["text"] = "0"
+    right["projections"]["zero"] = "2"*64
+    with pytest.raises(ValueError):
+        r.cross_session([left], [right], changes, checks)
