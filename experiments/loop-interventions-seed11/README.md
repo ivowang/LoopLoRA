@@ -199,7 +199,7 @@ PYTHONPATH="$PWD" "$sdk" -m "$m.tracking" send
 PYTHONPATH="$PWD" "$sdk" -m "$m.tracking" verify
 ~~~
 
-[在线记录](tracking.py)在主面板、位移移植、补充生成与 CPU 数值复核均审核完成后，将各次切换的汇总标量记到私有项目 loora。每条记录的横轴是切换后的阶段编号。回读逐项核对横轴、数值和完成状态。线上不含开发题、生成答案和权重。
+[在线记录](tracking.py)在主面板、位移移植、补充生成、CPU 数值复核与 Ouro 同引擎复测均审核完成后，将各次切换的汇总标量记到私有项目 loora。每条记录的横轴是切换后的阶段编号。回读逐项核对横轴、数值和完成状态。线上不含开发题、生成答案和权重。
 
 ## 如何读逐项分解
 
@@ -216,7 +216,7 @@ $S/U$ 是沿该次更新方向的单位能量逐轮响应，包含锚点、投�
 
 ## 离线重建汇总与图
 
-四组逐题数值包各含 study.json、每个检查点对的压缩数组，以及 transfer.npz、score_grid.npz、precision.npz 与对应的摘要。汇总表可以在仅有 NumPy 的机器上离线复算。命令默认使用原始目录，也可传入已解压的数值包根目录。下例把结果写到独立目录，保留已发表文件。绘图另需 Matplotlib。
+四组逐题数值包各含 study.json、每个检查点对的压缩数组，以及 transfer.npz、score_grid.npz、precision.npz 与对应的摘要。Ouro 两组另含 replication.npz 和 replication.sha256。汇总表可以在仅有 NumPy 的机器上离线复算。命令默认使用原始目录，也可传入已解压的数值包根目录。下例把结果写到独立目录，保留已发表文件。绘图另需 Matplotlib。
 
 ~~~bash
 m=experiments.loop-interventions-seed11
@@ -229,12 +229,16 @@ for group in ouro-trace ouro-crg inkling-trace inkling-crg; do
     python -m "$m.score_match" "$group" --root "$packets" --out "$dest"
     python -m "$m.precision_report" summary "$group" --root "$packets" --out "$dest"
 done
+for group in ouro-trace ouro-crg; do
+    python -m "$m.replication_report" summary "$group" --root "$packets" --out "$dest"
+done
 python -m "$m.present" --root "$dest"
 python -m "$m.precision_report" present --out "$dest"
+python -m "$m.replication_report" present --out "$dest"
 python -m "$m.figures" --root "$dest"
 ~~~
 
-[读取与交叉校验](reading.py)重新计算预期规模，核对不同表格中的切换、条件均值、四次旋转、移植能量和乘积恒等式。[表格导出](present.py)按同一规则生成七份中文明细，[数值复核](precision_report.py)单独生成第八份。[绘图](figures.py)生成七幅单图和一份多页 PDF。总览与论文段落另行整理。每组完整精度的 CSV 按下表查询。
+[读取与交叉校验](reading.py)重新计算预期规模，核对不同表格中的切换、条件均值、四次旋转、移植能量和乘积恒等式。[表格导出](present.py)按同一规则生成七份中文明细，[数值复核](precision_report.py)与[同引擎复测](replication_report.py)各生成一份。[绘图](figures.py)生成七幅单图和一份多页 PDF。总览与论文段落另行整理。每组完整精度的 CSV 按下表查询。
 
 | 研究问题 | 对应文件 | 口径 |
 | --- | --- | --- |
@@ -330,3 +334,28 @@ done
 ~~~
 
 离线复算时，只需在每组运行 summary 命令，并按上文指定 --root 与 --out。在四组明细和补充生成都汇总完成后运行 present 并指定 --out。输出保存在报告的 precision 子目录，按设置分别给出 switches、summary、checks 三个 CSV 和 verification.json。每个检查点对的首四题均保留在 precision.npz 数值包。
+
+
+## 补充检查 · 在同一次生成中复测全部幅度
+
+Ouro 上首个补测完成的切换为 MeetingBank → Py150。固定提示、权重因子与贪心配置，跨进程重复的两个端点共有 512 条输出，其中 120 条文本和 88 条逐题分数不同。首次生成和随后补测分别在各自的进程内完成。单次端点差异无法给其他状态提供误差上界。
+
+据此增加对 Ouro 两个基准所有 16 次切换的复核。对一个切换，[复测程序](replicate.py)在同一个 vLLM 引擎内顺序运行首轮 42 个状态和三档中间幅度的 123 个状态，再重复真实更新和零更新。每次加载后及两侧生成结束后均从底座权重和 LoRA 因子在设备上独立构造合并投影，逐元素核对 vLLM 内的实际 Q/V 切片，记录指纹。完整切换通过校验后一起发布。若中断，未完成的切换从首个状态重做。不同切换允许复用引擎。
+
+[复测审计](replication_report.py)核对所有原始收据、因子和逐题 ID，从生成文本复算得分。保留原先由两个批次组成的五档曲线。另对复测曲线独立估计新题原增益、目标、覆盖切换与两档模型的概率。比较分为以下两组。
+
+1. 对首次有解的全部切换和折，固定原来的两档和概率，在复测得分上测新旧分差。此时新题增益可以有差异，教师强制 KL 与第一次保持一致。
+2. 两次均有解时，在两臂、两次测量共同覆盖的切换或留出折上比较原匹配、固定权重复测和重新拟合。设 $w,w'$ 为五档上的选择概率。用 $\sum_j |w_j-w'_j|/2$ 衡量两次选择的差别。四折留出时，每个切换先按题数汇总分差，权重变化在成功的折和两臂间等权平均。最后对切换等权。
+
+主表继续采用首次记录。复测用于描述同一设置下生成与拟合的变动，两次执行间 GPU、设备负载与引擎进程可能一起改变。复测覆盖相同题目和训练种子。
+
+~~~bash
+"$d/launch.sh" 0 ouro replicate
+for group in ouro-trace ouro-crg; do
+    "$py" -m "$m.replication_report" export "$group"
+    OPENBLAS_NUM_THREADS=1 "$py" -m "$m.replication_report" summary "$group"
+done
+"$py" -m "$m.replication_report" present
+~~~
+
+每条复测命令可指定切换分片。上文中主面板与补充生成审核完毕后运行 export，所有表格就绪后运行 present。离线复算只运行 summary 与 present。报告的 replication 子目录保留五张重新匹配的 score 表、逐切换模型权重与会话核对记录、逐状态差异 changes、每次拟合的 weights 以及两套支持上的 sensitivity。

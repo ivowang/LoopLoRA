@@ -77,6 +77,38 @@ def precision_values(i, rows, depth):
     return values
 
 
+def stability_values(i, repeats, replay=None):
+    anchors = [z for z in repeats if z["i"] == i]
+    keys = {(k, v) for k in ("zero", "raw") for v in ("old", "new")}
+    if len(anchors) != 4 or {(z["name"], z["side"]) for z in anchors} != keys:
+        raise ValueError("Incomplete grid anchor checks.")
+    values = {f"grid_repeat/{key}": sum(int(z[key]) for z in anchors) for key in ("text", "finish", "changed")}
+    if replay is None:
+        return values
+    proof, points, changes = replay
+    switch = proof["switches"][i - 1]
+    selected = [x for x in points if int(x["i"]) == i and x["label"] in design.HEAD and float(x["alpha"]) == 1]
+    rows = [[r for r in changes if int(r["i"]) == i and r["kind"] == kind]
+            for kind in ("generation", "score_grid", "repeat")]
+    if (len(selected) != len(design.HEAD) or {x["label"] for x in selected} != set(design.HEAD)
+            or list(map(len, rows)) != [84, 246, 4] or switch["i"] != i):
+        raise ValueError("Partial replay.")
+    members = set(design.HEAD) | {f"{d}.r{j}" for d in design.DIRECTIONS for j in range(1, 5)}
+    groups = (members | {"zero"}, {f"{k}@{p}" for k in members for p in (25, 50, 75)}, {"raw", "zero"})
+    for family, labels in zip(rows, groups, strict=True):
+        if {(r["label"], r["side"]) for r in family} != {(k, s) for k in labels for s in ("old", "new")}:
+            raise ValueError("Different weights or missing paired side in replay.")
+    within, between = rows[2], rows[0] + rows[1]
+    values.update({f'replay_{key}/{r["label"]}': float(r[key]) for key in ("old", "new") for r in selected})
+    values["replay/weights"] = int(switch["weights"])
+    values["replay/within_changed"] = sum(int(r["changed"]) for r in within)
+    values["replay/between_changed"] = sum(int(r["changed"]) for r in between)
+    values["replay/shift_max_pp"] = max(abs(float(r["shift"])) for r in between)
+    if not all(math.isfinite(v) for v in values.values()):
+        raise ValueError("Invalid replay metrics.")
+    return values
+
+
 def records(name):
     directory = design.HERE / "report" / name
     proof = json.loads((directory / "verification.json").read_bytes())
@@ -104,11 +136,24 @@ def records(name):
         raise ValueError("Mismatched precision check.")
     with (cpu / "switches.csv").open() as f:
         paths = list(csv.DictReader(f))
+    replay = None
+    if name.startswith("ouro-"):
+        again = directory.parent / "replication" / name
+        rec = json.loads((again / "verification.json").read_bytes())
+        if (rec["source"] != proof["audit"]["manifest"] or rec["grid"] != score["manifest"]
+                or rec["packet"] != (design.EXPORT / name / "replication.sha256").read_text().strip()):
+            raise ValueError("Mismatched generation replay.")
+        for key in ("score_points", "changes"):
+            if sha256((again / f"{key}.csv").read_bytes()).hexdigest() != rec["sha256"][key]:
+                raise ValueError("Modified verification table.")
+        with (again / "score_points.csv").open() as f, (again / "changes.csv").open() as g:
+            replay = rec, list(csv.DictReader(f)), list(csv.DictReader(g))
     results = []
     for i in range(1, len(proof["audit"]["order"])):
         base = point(i, rows, calls)
         values = base.values | transfer_values(i, extra) | grid_values(i, grid)
         values.update(precision_values(i, paths, proof["audit"]["depth"]))
+        values.update(stability_values(i, score["repeats"], replay))
         results.append(online.Point(base.stream, base.step, values))
     return results
 
