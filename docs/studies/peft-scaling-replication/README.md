@@ -1,6 +1,6 @@
 # LoopLoRA 动机实验的跨模型与跨基准复现
 
-**原生实验已复核 25/30 档。** Ouro × TRACE 完成八档，Inkling × CRG 完成十档，Inkling × TRACE 完成七档。先前使用自定义算子训练的十档只作实现对照。[已批准的设计](https://github.com/ivowang/LoopLoRA/tree/f0899a3/docs/studies/peft-scaling-replication)与三份样本清单保留。[代码、工作记录和数值差异](../../../experiments/peft_replication/README.md)
+**原生实验已复核 26/30 档。** Ouro × TRACE 完成九档，Inkling × CRG 完成十档，Inkling × TRACE 完成七档。先前使用自定义算子训练的十档只作实现对照。[已批准的设计](https://github.com/ivowang/LoopLoRA/tree/f0899a3/docs/studies/peft-scaling-replication)与三份样本清单保留。[代码、工作记录和数值差异](../../../experiments/peft_replication/README.md)
 
 ## 已复核的结果
 
@@ -32,6 +32,8 @@
 **64k。** 两组各 4,053 步、3,993,458 个监督 token。混合 OP 为 57.20，串行为 55.70，串行低 1.50 个百分点。MeetingBank 是分差最大的一项，串行低 4.43 分，对 OP 分差贡献 −0.55 个百分点。同档 Inkling 的串行 OP 低 1.42 个百分点。两模型有五项都是混合更高，只有 NumGLUE-ds 都是串行更高。FOMC 和 20Minuten 的高低次序因底座而异。逐一剔除任一任务，两模型其余七项的平均分均为混合更高。[八项对照与剔除结果](../../../experiments/peft_replication/report/comparison-trace/tasks.csv)
 
 **128k。** 两组各 8,092 步、7,987,981 个监督 token。混合 OP 为 56.75，串行为 53.56，按未舍入分数计算，串行低 3.18 个百分点。与 64k 相比，串行减混合的分差变动 −1.69 个百分点，其中 −1.52 来自 NumGLUE-cm。该项混合答对 24/41，串行答对 18/41，两组相差 6 题，64k 时相差 1 题。剔除这项后，128k 其余七项的平均分仍为混合高 1.55 个百分点。FOMC 上串行多答对 14 题，C-STANCE 上少答对 18 题。[分差与逐题配对计数](../../../experiments/peft_replication/report/ouro-trace/comparison.csv)
+
+**256k。** 两组各 16,163 步、15,981,753 个监督 token。混合 OP 为 57.30，串行为 52.67，按未舍入分数计算，串行低 4.64 个百分点。与 128k 相比，分差扩大 1.45 个百分点。两项 NumGLUE 的答对题数之差都未变，变化最大的是 MeetingBank。该项混合与串行的 ROUGE-L 差距从 6.10 分扩大到 12.71 分，对 OP 差距增加贡献 0.83 个百分点。两组各有 16 和 28 条回答达到生成上限。逐一剔除任一项，其余七项平均分仍为混合更高。[逐任务得分与生成长度](../../../experiments/peft_replication/report/ouro-trace/scores.csv) · [第七项标定的跨卡重算](../../../experiments/peft_replication/README.md#原生-ouro-串行-256k-的-numglue-ds-标定)
 
 正式评测直接调用官方 `model.generate`，选用 Transformers 内置的 `dynamic_full`，按原方案对同一批题做四轮贪心生成。默认缓存与当前 Transformers 的掩码长度处理在左补齐批次上存在兼容问题。主评和独立重放逐题比对 token，并逐批核验 96 个循环层槽的长度。[掩码与缓存对照](../../../experiments/peft_replication/README.md#原生生成与缓存核验)同时给出关闭缓存的参考值。[CUDA 压力测试](../../../experiments/peft_replication/preflight/ouro-trace-native/cache-cuda.json)覆盖 Py150、MeetingBank 和 C-STANCE 的三个不等长批次，均生成至预定上限。
 

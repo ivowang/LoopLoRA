@@ -83,7 +83,7 @@ cmp "$REP_ROOT/diagnostics/$tag/cost.csv" "$base/$variant/cost.csv"
 
 **CPU 线程数影响中间结果的逐位复现。** 对重放时捕获的输入矩阵，在独立进程中复算 SVD。正式配置固定 3 个 CPU 线程，输出与捕获的 FP32 矩阵逐位相同。改用 1 或 2 线程时，49,152 个元素中仅零起始位置 `[8, 2018]` 变为相邻 FP32 值，绝对差约 1.86 × 10⁻⁹，矩阵相对 Frobenius 误差约 3.39 × 10⁻¹²。这两个线程配置均未通过逐位相等检查。正式训练、跨卡重放和核算始终使用 3 线程，未放宽检查。原训练只保存异常摘要和最终历史，无法逐位核对当时的中间输入。[线程诊断](diagnostics/ouro-trace-native/cl256-07-threads.json)
 
-在原生的 `REP_ROOT` 中先做跨卡重放。下列第二条命令需要本机的恢复件和已归档重放对应的中间矩阵。[诊断程序](fallback_threads.py)先执行正式核验，再用独立进程比较三个线程配置，仅读取文件。
+第一条命令在原生的 `REP_ROOT` 中做跨卡重放，每次写入独立目录。第二条命令需要本机恢复件，并按已发布的 `replay.json` 的 SHA-256 选择对应的中间矩阵。再次重放时，恢复步数或设备变化会改变摘要，须保留最初归档对应的捕获目录。[诊断程序](fallback_threads.py)先执行正式核验，再用独立进程比较三个线程配置，仅读取文件。
 
 ```bash
 CUDA_VISIBLE_DEVICES=6 python -m experiments.peft_replication.native_calibration cl256 7 --archived
