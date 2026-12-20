@@ -14,7 +14,7 @@
 | 预测与细化的保留 | [联合 KL、Fisher 与循环展开](studies/shared-fisher-lora/method.md#预测与细化的保留) · [全词表漂移测量协议](../experiments/refinement-drift-seed11/README.md) · [首任务更新方向的交叉检验](../experiments/refinement-drift-seed11/report/directions.md) |
 | 即时分数与后续变化 | [两个秩与六个基线的分差分解](../paper.md#47-looplora-与六个顺序基线的分差分解) · [逐阶段变化图](../experiments/trace-native-ce-seed11/report/stage-transfer.md) |
 | 历史检查点的分布变化 | [漂移结果、图和矩阵](#预测与细化漂移) · [两个秩与六基线的 48 组比较](../experiments/refinement-drift-seed11/report/baselines.md) |
-| 冻结检查点上的干预 | [方向、匹配增益与跨轮分解协议](../experiments/loop-interventions-seed11/README.md) · [开发题筛选](../experiments/loop-interventions-seed11/eligible.csv) |
+| 冻结检查点上的干预 | [核验结果与数据表](../experiments/loop-interventions-seed11/report/overview.md) · [方向、匹配增益与跨轮分解协议](../experiments/loop-interventions-seed11/README.md) · [开发题筛选](../experiments/loop-interventions-seed11/eligible.csv) |
 | 计分与核验 | [TRACE 空白敏感性](../experiments/trace-native-ce-seed11/report/trace-whitespace.md) · [CRG 逐题比较](../experiments/trace-native-ce-seed11/report/crg-pairs.md) · [实验范围与重复计量](../paper.md#5-实验范围与重复计量) |
 
 ## 主结果与阶段矩阵
