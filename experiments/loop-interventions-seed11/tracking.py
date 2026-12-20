@@ -85,6 +85,18 @@ def alignment_values(i, rows):
     return values
 
 
+def ordering_values(i, rows):
+    visible = [x for x in rows if int(x["i"]) == i and x["pool"] == "all" and x["mode"] == "layer"
+               and x["metric"] in ("L", "loss")]
+    keys = {(k, label) for k in ("L", "loss") for label in design.DIRECTIONS}
+    if len(visible) != len(keys) or {(x["metric"], x["label"]) for x in visible} != keys:
+        raise ValueError("Incomplete matched transfer rankings.")
+    values = {f'rank_{x["metric"]}/{x["label"]}': float(x["rate"]) for x in visible}
+    if not all(0 <= v <= 1 for v in values.values()):
+        raise ValueError("Invalid agreement rate.")
+    return values
+
+
 def grid_values(i, rows):
     wanted={(d,v) for d in design.HEAD for v in (.25,.5,.75)}
     selected=[x for x in rows if int(x["i"])==i and (x["label"],float(x["alpha"])) in wanted]
@@ -190,6 +202,15 @@ def records(name):
         raise ValueError("Mismatched alignment observations.")
     with (overlap / "switches.csv").open() as f:
         alignment = list(csv.DictReader(f))
+    ranks = directory.parent / "ordering" / name
+    evidence = json.loads((ranks / "verification.json").read_bytes())
+    if (evidence["group"] != name or evidence["transfer"] != transfer["packet"]
+            or evidence["scores"] != certificate["packet"]
+            or evidence["packet"] != (design.EXPORT / name / "ordering.sha256").read_text().strip()
+            or evidence["sha256"]["switches"] != sha256((ranks / "switches.csv").read_bytes()).hexdigest()):
+        raise ValueError("Inconsistent ranking data.")
+    with (ranks / "switches.csv").open() as f:
+        ordering = list(csv.DictReader(f))
     replay = None
     if name.startswith("ouro-"):
         again = directory.parent / "replication" / name
@@ -210,6 +231,7 @@ def records(name):
         values.update(stability_values(i, score["repeats"], replay))
         values.update(transfer_scores(i, moved, checks))
         values.update(alignment_values(i, alignment))
+        values.update(ordering_values(i, ordering))
         results.append(online.Point(base.stream, base.step, values))
     return results
 
