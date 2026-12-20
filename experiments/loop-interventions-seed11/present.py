@@ -63,7 +63,7 @@ def links(p, *names):
 def intro(title):
     return [
         f"# {title}",
-        "[总览](overview.md) · [指标定义和复算](../README.md) · [逐切换](switches.md) · [核验](checks.md)",
+        "[总览](overview.md) · [指标定义和复算](../README.md) · [逐切换](switches.md) · [数值敏感性](precision.md) · [核验](checks.md)",
     ]
 
 
@@ -621,7 +621,7 @@ def checks(panels):
     page.extend(
         [
             "## 归档范围",
-            "教师强制和移植的计数单位为一次检查点对及条件的组合。导数项为一次切换下的一个完整方向。vLLM 项为一次切换下的一个模型状态，每项生成新旧两侧全部开发题。生成题次含两次重复端点。移植题次独立计数。",
+            "下表首先统计主面板与位移移植。教师强制和移植的计数单位为一次检查点对及条件的组合。导数项为一次切换下的一个完整方向。vLLM 项为一次切换下的一个模型状态，每项生成新旧两侧全部开发题。生成题次含重复端点。移植题次独立计数。",
             table(
                 ["设置", "标定", "教师强制", "导数", "vLLM", "生成题次", "移植", "移植题次"],
                 [
@@ -631,6 +631,28 @@ def checks(panels):
                         f"{p.audit['completions']:,}",
                         f"[{p.transfer['checked']}]({p.name}/transfer_verification.json)",
                         f"{p.transferred:,}",
+                    ]
+                    for p in panels
+                ],
+            ),
+            "随后补齐三档更新幅度的[实际生成得分](score-matching.md)。下表把两次生成一起统计，含补充面板中重新计算的两个端点。另有[完整步长的 CPU 数值复核](precision.md)，同一批题的多个输出按题次计数。",
+            table(
+                [
+                    "设置",
+                    "补充条件",
+                    "补充题次",
+                    "全部生成条件",
+                    "全部生成题次",
+                    "两次执行间端点分数不同题次",
+                ],
+                [
+                    [
+                        f"[{p.title}]({p.name}/score_verification.json)",
+                        p.score["conditions"],
+                        f"{p.score['completions']:,}",
+                        p.audit["counts"]["generation"] + p.score["conditions"],
+                        f"{p.score['completions'] + p.audit['completions']:,}",
+                        sum(x["changed"] for x in p.score["repeats"]),
                     ]
                     for p in panels
                 ],
@@ -677,7 +699,7 @@ def checks(panels):
     page.extend(
         [
             "## 局部导数与直接差分",
-            "FP32 复核在每个底座的 CRG 首切换各取两道不同答案长度的开发题，验证全部符号组合及全部轮共同注入。差分误差分别取所列步长中的最小相对误差。Inkling 在这个局部差分复核中固定旧检查点选中的专家索引。完整前向、贪心生成按实际权重路由。BF16 加和误差为全轮导数与逐轮导数之和的差在 Fisher 度量下的半范数，除以逐轮导数之和的半范数。逐次记录，这里取最大值。",
+            "FP32 复核在每个底座的 CRG 首切换各取两道不同答案长度的开发题，验证全部符号组合及全部轮共同注入。差分误差分别取所列步长中的最小相对误差。Inkling 在这个局部差分复核中固定旧检查点选中的专家索引。主面板的完整前向和贪心生成按实际权重路由。BF16 加和误差为全轮导数与逐轮导数之和的差在 Fisher 度量下的半范数，除以逐轮导数之和的半范数。逐次记录，这里取最大值。",
         ]
     )
     data = []
