@@ -50,3 +50,31 @@ def test_gradient_figure_requires_every_original_switch():
     fig = f.gradient({"gradient": df})
     assert len(fig.axes) == 2
     f.plt.close(fig)
+
+
+def test_prompt_answer_pairs_include_the_shuffle_contrast_and_reject_missing_controls():
+    data = pd.DataFrame(
+        [
+            dict(
+                group=m,
+                region=region,
+                arm=a,
+                metric="gap",
+                mean=mu,
+                lo=mu - 0.002,
+                hi=mu + 0.002,
+                leave_min=mu - 0.004,
+                leave_max=mu + 0.004,
+            )
+            for m in f.GROUPS
+            for region in ("prompt", "answer")
+            for a, mu in [("paired", 0.03), ("shuffle", 0.05), ("paired-shuffle", -0.02)]
+        ]
+    )
+    with pytest.raises(ValueError):
+        f.selectivity({"energy_summary": data.iloc[:-1]})
+    with pytest.raises(ValueError):
+        f.selectivity({"energy_summary": data.assign(mean=0.05)})
+    fig = f.selectivity({"energy_summary": data})
+    assert len(fig.axes) == 2
+    f.plt.close(fig)

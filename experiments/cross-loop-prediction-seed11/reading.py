@@ -217,7 +217,7 @@ def overall(groups):
 
     docs = [
         "# 跨轮预测能否分开新旧任务",
-        "[15 页图册](figures/mechanism.pdf) · [机制与对照](../../../docs/studies/cross-loop-prediction/README.md) · [复现和预检](../README.md) · [指标定义](../../../docs/studies/cross-loop-prediction/protocol.md)",
+        "[16 页图册](figures/mechanism.pdf) · [机制与对照](../../../docs/studies/cross-loop-prediction/README.md) · [复现和预检](../README.md) · [指标定义](../../../docs/studies/cross-loop-prediction/protocol.md)",
         "逐次切换详表　" + " · ".join(link(g) for g in groups),
         f"种子 11，在 32 个无 Fisher 旧检查点上独立施加干预。全程没有优化器更新。固定开发面板包含 18,340 个旧题题次和 3,922 个新题题次。"
         f"各条件合计得到 {total('main_anchor') + total('main_interventions'):,} 条主生成和 {total('half_anchor') + total('half_interventions'):,} 条新题分批复测生成。同一题会随切换和条件重复出现。",
@@ -227,7 +227,7 @@ def overall(groups):
         "表中为答案预测位置的残差能量与当前状态能量之比 η，单位为 %。值越小，剩余能量越少。差值单位是百分点。",
         table("底座与基准|真旧|真新|真实配对新减旧 [95%]|乱序旧|乱序新|两组新旧差之差 [95%]", e),
         "末列为 (真新 − 真旧) − (乱序新 − 乱序旧)。若大于零，真实配对相对乱序对旧题的能量削减更多。该测量固定所有激活，覆盖全部切换。",
-        "[逐切换残差](figures/02-residuals.png) · [按层、轮次与 Q/V 分解](figures/03-layers.png) · [初始化和归档因子](figures/09-comparison.png)",
+        "[逐切换残差](figures/02-residuals.png) · [提示与答案的对照](figures/12-selectivity.png) · [按层、轮次与 Q/V 分解](figures/03-layers.png) · [初始化和归档因子](figures/09-comparison.png)",
         "补充分析直接投影当前训练题的梯度，检查跨轮输入与当前轮线性变换的差异。[数学定义和实测](gradient.md) · [方向与一阶下降预测](figures/11-gradient.png)",
         "## 2　相同旧题 KL 目标下，新题表现如何",
         "真实配对和首轮只观察在第 1 轮都不写入。后者从第 2 轮起直接使用当前状态。各自用相同的 128 道当前任务训练题求一次末轮梯度，改变临时分支幅度，再执行整个循环。"

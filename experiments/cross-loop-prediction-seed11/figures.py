@@ -455,7 +455,7 @@ def curves(data, group=None):
         panels = {
             f"{i + 1}  {label(t)}": select(rows, i=i) for i, t in zip(titles.i, titles.new, strict=True)
         }
-        number = 12 + GROUPS.index(group)
+        number = 13 + GROUPS.index(group)
         title = GROUP[group] + "  ·  每次切换的干预曲线"
         subtitle = "一条线对应一种写入规则。按幅度从 0 到 2 连线。虚线标出旧题 KL 目标 0.01 nat。"
         cols = 3
@@ -947,6 +947,103 @@ def gradient(data):
     return fig
 
 
+def selectivity(data):
+    base = select(data["energy_summary"], metric="gap")
+    rows = []
+    for g in GROUPS:
+        for pos, label in [("prompt", "提示"), ("answer", "答案")]:
+            obs = []
+            for key in ("paired", "shuffle", "paired-shuffle"):
+                q = select(base, group=g, arm=key, region=pos)
+                if len(q) != 1:
+                    raise ValueError("Incomplete or duplicated paired comparison.")
+                obs.append(q.iloc[0])
+            real, random, diff = obs
+            if not np.isclose(real["mean"] - random["mean"], diff["mean"], atol=1e-10):
+                raise ValueError("Unpaired energy estimates.")
+            rows.append((g, label, real, random, diff))
+    fig = sheet(
+        "提示位置与答案位置的新旧差",
+        "残差保留率的新题值减旧题值。右图再扣除打乱配对下的差值。正值表示配对关系让旧题比新题多减少了残差。",
+        "单位为百分点。灰线为逐次剔除一个切换后的均值范围，深色线为按开发题配对重采样的 95% 区间。菱形为均值。",
+        12,
+        h=7.6,
+    )
+    left = fig.add_axes([0.235, 0.158, 0.313, 0.565])
+    right = fig.add_axes([0.665, 0.158, 0.232, 0.565])
+    for ax, limits, title in (
+        (left, (-3.25, 6.6), "新题减旧题"),
+        (right, (-3.8, 1.25), "真实配对减打乱配对"),
+    ):
+        ax.set_ylim(-0.7, 10.55)
+        ax.set_xlim(*limits)
+        ax.set_yticks([])
+        ticks(ax)
+        if ax == left:
+            ax.set_xticks([-2, 0, 2, 4, 6])
+        else:
+            ax.set_xticks([-3, -2, -1, 0, 1])
+        ax.set_title(title, pad=11, fontsize=12)
+        for bound in (2, 5, 8):
+            ax.axhline(bound, color=GRID, lw=0.9)
+    for i, (g, label, p, u, d) in enumerate(rows):
+        y = 10 - i - i // 2
+        if i % 2 == 0:
+            fig.text(
+                0.048,
+                0.158 + 0.565 * (y + 0.2) / 11.25,
+                GROUP[g].replace("  ·  ", "\n"),
+                va="center",
+                fontsize=11.4,
+            )
+        left.text(
+            -0.09, y, label, va="center", ha="right", transform=left.get_yaxis_transform(), fontsize=10.4
+        )
+        x, z = p["mean"] * 100, u["mean"] * 100
+        left.plot([x, z], [y + 0.13, y - 0.13], color="#9BA9B4", lw=1.5)
+        left.plot(z, y - 0.13, "s", ms=6, mec=COL["shuffle"], mew=1.6, mfc="white")
+        left.plot(x, y + 0.13, "o", ms=6.6, c=GREEN)
+        left.text(
+            1.043,
+            y,
+            signed(x, 2),
+            transform=left.get_yaxis_transform(),
+            color=GREEN,
+            va="center",
+            fontsize=10.5,
+        )
+        value = d["mean"] * 100
+        color = direction(value)
+        right.plot([100 * d.leave_min, 100 * d.leave_max], [y - 0.10, y - 0.10], lw=4.5, c="#C3CFD4")
+        right.plot(
+            [100 * d.lo, 100 * d.hi], [y + 0.19, y + 0.19], lw=1.4, marker="|", ms=3.7, mew=0.85, c=NAVY
+        )
+        right.plot(value, y - 0.10, "D", ms=4.6, c=color)
+        right.text(
+            1.035,
+            y,
+            signed(value, 2),
+            va="center",
+            color=color,
+            transform=right.get_yaxis_transform(),
+            fontsize=10.5,
+        )
+    fig.legend(
+        handles=[
+            Line2D([], [], marker="o", color=GREEN, ls="", label="真实配对，左列给出均值"),
+            Line2D([], [], marker="s", mfc="white", mec=COL["shuffle"], mew=1.6, ls="", label="打乱配对"),
+            Line2D([], [], lw=5, c="#C3CFD4", label="逐项剔除"),
+            Line2D([], [], lw=2, c=NAVY, label="题目重采样"),
+        ],
+        loc="center",
+        bbox_to_anchor=(0.52, 0.811),
+        ncol=4,
+        frameon=False,
+        fontsize=10,
+    )
+    return fig
+
+
 def report(path=REPORT, dpi=165):
     style()
     dest = path / "figures"
@@ -963,6 +1060,7 @@ def report(path=REPORT, dpi=165):
             "anchors",
             "folds",
             "gradient",
+            "energy_summary",
         )
     }
     if (
@@ -995,6 +1093,7 @@ def report(path=REPORT, dpi=165):
                 comparison,
                 batch,
                 gradient,
+                selectivity,
             ),
             1,
         ):

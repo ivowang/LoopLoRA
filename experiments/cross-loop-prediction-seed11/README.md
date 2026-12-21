@@ -4,6 +4,8 @@
 
 本目录只执行冻结检查点的机制验证。两个底座均使用原有逐任务无 Fisher 的分支检查点，种子 11，TRACE 顺序 1 和 CRG 发布顺序，共 32 个相邻切换。没有优化器步、测试集搜索或新训练轨迹。开发集在前一项诊断中用过。
 
+已完成的固定激活和方向测量　[逐切换残差](report/figures/02-residuals.png) · [分层](report/figures/03-layers.png) · [提示与答案](report/figures/12-selectivity.png) · [历史压缩与输入方向](report/figures/09-comparison.png) · [梯度分解](report/gradient.md) · [题目重采样区间](report/energy_summary.csv)
+
 ## 每一步读什么、写什么
 
 | 文件 | 操作 | 隔离与核验 |
