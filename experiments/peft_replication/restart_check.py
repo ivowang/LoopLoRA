@@ -7,12 +7,12 @@ from .protocol import HERE, check, root
 TAG = "ouro-trace"
 
 
-def overlap(arm, start, steps, *, prior=0):
-    chain(TAG, arm)
-    schedule, _ = prepared(TAG, arm)
+def overlap(arm, start, steps, *, prior=0, tag=TAG):
+    chain(tag, arm)
+    schedule, _ = prepared(tag, arm)
     runs = []
     last = steps[-1]
-    for line in (root()/'logs'/f'{TAG}-{arm}.log').read_text().splitlines():
+    for line in (root()/'logs'/f'{tag}-{arm}.log').read_text().splitlines():
         if not line.startswith('{"time":'):
             continue
         r = json.loads(line)
@@ -21,7 +21,7 @@ def overlap(arm, start, steps, *, prior=0):
                 break
             if not runs and r['start'] < prior:
                 continue
-            check(r['tag'] == TAG and r['arm'] == arm and r['start'] == (prior if not runs else start),
+            check(r['tag'] == tag and r['arm'] == arm and r['start'] == (prior if not runs else start),
                   "Unexpected loading point")
             runs.append({})
         if runs and r['event'] == 'progress' and r['step'] > start:
@@ -30,8 +30,8 @@ def overlap(arm, start, steps, *, prior=0):
     check(len(runs) == 2 and tuple(runs[0]) == steps and
           all(runs[1].get(g) == obs for g,obs in runs[0].items()),
           "Repeated progress missing or changed across launches")
-    records = directory(TAG, arm)/'records'
-    done = read(directory(TAG, arm)/'latest.json')['step']
+    records = directory(tag, arm)/'records'
+    done = read(directory(tag, arm)/'latest.json')['step']
     check(done >= last, "Overlapping segment not yet committed")
     updates, files = {}, []
     for f in sorted(records.glob('*.json')):

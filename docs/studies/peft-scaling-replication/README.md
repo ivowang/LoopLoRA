@@ -76,6 +76,8 @@
 
 ### C　Inkling × TRACE 的复核结果
 
+调整设备时，混合、128k 串行和 512k 串行分别保存了完整的训练状态。混合组沿用同一条 AdamW 更新轨迹，保留所有动量和随机数状态。尚未提交的计算重做后只计一次。另列[恢复步数、已见样本和复算方法](../../../experiments/peft_replication/README.md#inkling-在-trace-上的跨卡续训)。
+
 **1k。** 混合 OP 为 52.81，串行为 15.04，八项原始分数均为混合更高。两组使用相同的 1,000 个样本、57,655 个监督 token，各更新 64 步。每组生成全部 1,683 道开发题，再独立合并重放，3,366 对回答逐 token 一致。[生成批次与词表暂存核验](../../../experiments/peft_replication/report/inkling-trace/placement.csv)
 
 **串行有四项原始分数为零。** 直接检查生成 token，FOMC 全部以带前导空格的选项开头，ScienceQA 和两项 NumGLUE 全部以换行开头。四项的训练和开发目标均无前导空白。按[预先约定的敏感性检查](https://github.com/ivowang/LoopLoRA/tree/f0899a3/docs/studies/peft-scaling-replication)仅调整空白处理，混合 OP 不变，串行为 34.00，分差从 −37.77 缩到 −18.81 个百分点。正式结果仍用原始输出。

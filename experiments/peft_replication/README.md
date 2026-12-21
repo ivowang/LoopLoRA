@@ -320,6 +320,26 @@ CUDA_VISIBLE_DEVICES=6 python -m experiments.peft_replication.serial inkling-crg
 
 默认 `--evaluate both` 要求评测时已有相应混合检查点。只训练可用 `--evaluate none`，只评测串行终点可用 `--evaluate cl`。选用 `--evaluate available` 时，如果混合轨迹尚未达到该档，先对串行终点做主评与重放，并记录 `mixed_pending`。混合模型就绪后用同一档的 `serial --evaluate both` 补评，程序会复用已经完成的串行训练和评测。CRG 也可以单独运行 `inkling_decode --arm mixed`。TRACE 由 `serial` 调用 `trace_decode`，在续跑和补评时保持相同入口，使分段日志完整。任一方法未完成的档位都不进入配对报告。正式原机核验可加 `--archived`。
 
+### Inkling 在 TRACE 上的跨卡续训
+
+调整可用设备时，三条轨迹在任务内部暂停。每条轨迹单独保留最后一次完整提交的训练记录、恢复件和暂停前的日志。恢复件包含适配器参数、已经冻结的 Fisher 历史、当前任务的 AdamW 状态和 CPU、CUDA 随机数状态。混合组沿用同一个优化器。每次只从提交步的下一步开始，尚未提交的计算重做后只记一次。表内的步数是已完成的更新数。
+
+| 轨迹 | 恢复步 | 已暴露样本 | 监督 token | 当时的优化器步 | 恢复后的首个完整区间 |
+| --- | ---: | ---: | ---: | ---: | --- |
+| 混合 | 17,152 | 271,695 | 15,803,749 | 17,152 | 17,153–17,280 |
+| 串行 128k | 7,040 | 111,340 | 6,299,180 | 96 | 7,041–7,168 |
+| 串行 512k | 15,744 | 249,749 | 7,653,352 | 2,005 | 15,745–15,872 |
+
+[日志检查](restart_check.py)对比暂停前后重复出现的步数、暴露量、任务阶段和保留六位小数的交叉熵。暂停前未提交的步骤只有部分日志，未保存逐步权重。[独立复算](resume_audit.py)另从保存的恢复件出发，在不同于正式续训的设备上用同一原生训练入口复算表中的 128 步。复算使用独立临时目录，不会向正式轨迹写入训练记录或评测权重。逐步检查批次、监督量、交叉熵、正则项和梯度范数，在区间末尾逐位核对参数、Fisher 历史、优化器及随机数状态。复算工作量另计。
+
+原机在 `REP_ROOT/diagnostics/inkling-trace/reallocation-20261221/` 中保留每条轨迹区间两端的恢复件，文件名为 `<轨迹>-<六位步数>.pt`。正式训练每次提交都会轮换恢复件。下面以混合轨迹为例，第一条命令在第 17,280 步提交后、下一次提交前保存区间末尾的恢复件。第二条和第三条分别核对正式记录和复算区间。
+
+```bash
+python -m experiments.peft_replication.resume_audit retain mixed
+python -m experiments.peft_replication.resume_audit inspect mixed
+CUDA_VISIBLE_DEVICES=4 python -m experiments.peft_replication.resume_audit replay mixed
+```
+
 ### TRACE 的词表暂存与评测复核
 
 1k 混合模型首次在 C-STANCE 第二批（118 行，补齐到 230 个 token，预填充分块 32）显存不足。换用 CUDA 异步分配器后在同一批仍然失败。两次都没有生成该任务的完整结果。将第一批唯一的完整记录移至独立检查目录，保留训练、分批、原生前向和生成参数。此后所有 Inkling × TRACE 主评和重放都从同一个[专用入口](trace_decode.py)启动。Accelerate 将冻结的输入词嵌入和输出头暂存于主机，使用时加载至 CUDA，程序仍调用原生模型计算。
