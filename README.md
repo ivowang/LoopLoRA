@@ -4,6 +4,8 @@
 
 本仓库研究循环语言模型的持续学习。写作以 main 分支为准。现有实验分为持续学习基线、容量和机制对照，以及离线混合训练。[原始运行标识](docs/README.md#实验名称与归档标识)可用于查找检查点和日志。
 
+**跨轮预测机制验证**　[32 次相邻切换](experiments/cross-loop-prediction-seed11/report/overview.md) · [图册](experiments/cross-loop-prediction-seed11/report/figures/mechanism.pdf) · [方法与实验协议](docs/studies/cross-loop-prediction/README.md)。此项在冻结检查点上进行，独立于 60 条训练记录。
+
 ## 实验结果
 
 在 Ouro-1.4B 和 Inkling 2 Mini Base 上分别评测 TRACE 和 CRG Algorithmic。八种持续学习基线包括 LoRA、O-LoRA、SD-LoRA、InfLoRA、HiDe-Prompt、CODA-Prompt、Final Fisher 与 Multi-depth Fisher。两种 Fisher 基线均采用每任务秩 8，后者另列秩 32 的容量对照。每套实验单列离线混合 LoRA。所有配置仅在原生末轮计算任务交叉熵，Ouro 为第 4 轮，Inkling 为第 3 轮。顺序训练每学完一项任务用 vLLM 评测全部测试任务，混合训练在相同累计步数评测。训练种子为 11，持续学习实验在各基准上固定一个任务顺序。

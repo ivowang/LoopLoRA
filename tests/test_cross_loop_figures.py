@@ -128,3 +128,19 @@ def test_format_change_partition_can_have_nonzero_terms_that_offset():
     assert point[0].tolist() == [51.0, -1.0, 53.0, -2.0]
     with pytest.raises(ValueError):
         f.format_change(data.assign(other_gain_pp=0.0), "paired")
+
+
+def test_rebatched_deltas_keep_zero_rows_missing_pairs_and_sign_changes_distinct():
+    d = pd.DataFrame([dict(group="ouro-trace", arm="paired", i=i, new=str(i)) for i in [1, 2, 3]])
+    z = pd.DataFrame(
+        [
+            dict(scope="pair", foil="state", group="ouro-trace", i=i, new=str(i), metric=k, diff=v)
+            for i, ab in [(1, (-0.7, 0.3)), (3, (0, 0))]
+            for k, v in zip(["new_change_pp", "new_half_change_pp"], ab, strict=True)
+        ]
+    )
+    vals = f.batch_points({"paired": z, "switches": d}, "ouro-trace")
+    assert vals.index.tolist() == [(1, "1"), (2, "2"), (3, "3")]
+    assert np.isnan(vals.iloc[1]).all() and np.all(vals.iloc[2] == 0)
+    with pytest.raises(ValueError):
+        f.batch_points({"paired": z.iloc[:-1], "switches": d}, "ouro-trace")

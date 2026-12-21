@@ -253,7 +253,7 @@ def overview(data):
     comp = select(data["contrasts"], scope="pair", target=0.01, foil="state")
     fig = sheet(
         "跨轮预测残差与新任务收益",
-        "左图使用全部切换。右侧两图比较真实配对与首轮只观察，仅保留双方四折均可达的切换。",
+        "左图使用全部切换。右侧两图为真实配对减首轮只观察，要求两边四折均可选幅度。原规则包含零幅度，分布见第 7 页。",
         "线段为 2,000 次任务内配对重采样的 95% 区间。得分以百分点计，正值表示真实配对更高。单种子冻结干预。",
         1,
         h=6.65,
@@ -453,7 +453,8 @@ def curves(data, group=None):
         rows = select(table, group=group)
         titles = rows[["i", "new"]].drop_duplicates().sort_values("i")
         panels = {
-            f"{i + 1}  {label(t)}": select(rows, i=i) for i, t in zip(titles.i, titles.new, strict=True)
+            f"{i} → {i + 1}   {label(t)}": select(rows, i=i)
+            for i, t in zip(titles.i, titles.new, strict=True)
         }
         number = 15 + GROUPS.index(group)
         title = GROUP[group] + "  ·  每次切换的干预曲线"
@@ -622,7 +623,7 @@ def switches(data):
     fig = sheet(
         "哪些任务改变了平均分",
         "每格是真实配对减列中对照的新题生成分数。正值代表真实配对更高。灰格表示至少有一方的四折不完整。",
-        "同一题在各条件下使用同号折的幅度。每格单位为百分点，颜色共用同一线性范围。任务顺序从上到下。",
+        "星号表示该切换至少一种规则曾选到零幅度。每格单位为百分点，颜色共用同一线性范围，按任务顺序从上到下。",
         6,
         h=9.6,
     )
@@ -630,7 +631,12 @@ def switches(data):
         x = 0.150 + 0.488 * (j % 2)
         y = 0.495 if j < 2 else 0.11
         ax = fig.add_axes([x, y, 0.316, 0.25 if j < 2 else 0.28])
-        names = [label(t) for t in select(df, group=g, arm="paired").sort_values("i").new]
+        folds = select(data["folds"], group=g)
+        has_zero = set(folds.loc[folds.alpha == 0, "i"])
+        names = [
+            label(r.new) + (" *" if r.i in has_zero else "")
+            for r in select(df, group=g, arm="paired").sort_values("i").itertuples()
+        ]
         gridlabels(ax, ["首轮只观察", "打乱配对", "固定差分", "只读当前", "全轮写入"], names, 10.3, 9.25)
         tiles(ax, mats[g], Normalize(-bound, bound), DIVERGE, signed, 9.7)
         ax.text(
@@ -662,7 +668,7 @@ def costs(data):
         ax.set_title(GROUP[g], loc="left", fontsize=12.5)
         ax.axvline(10, color=NAVY, lw=1, ls="--")
         ax.set_ylim(-0.7, 5.7)
-        ax.set_xlim(0, maximum * 1.03)
+        ax.set_xlim(-0.65, maximum * 1.03)
         ticks(ax, False, n=5)
         for j, a in enumerate(ARMS):
             allpoints = select(frame, arm=a)
@@ -800,72 +806,71 @@ def comparison(data):
     return fig
 
 
+def batch_points(data, g):
+    q = select(data["paired"], scope="pair", foil="state", group=g)
+    order = select(data["switches"], arm="paired", group=g).set_index(["i", "new"]).sort_index().index
+    wide = q.pivot(index=["i", "new"], columns="metric", values="diff")
+    cols = ["new_change_pp", "new_half_change_pp"]
+    if not wide.index.isin(order).all() or not set(cols).issubset(wide.columns):
+        raise ValueError("Unexpected switch or missing batch layout.")
+    values = wide[cols].reindex(order)
+    if any(values.isna().sum(axis=1) == 1):
+        raise ValueError("Mismatched batch eligibility.")
+    return values
+
+
 def batch(data):
-    q = select(data["paired"], scope="pair", foil="state")
-    arrays = {}
-    for g in GROUPS:
-        p = select(q, group=g).pivot(index=["i", "new"], columns="metric", values="diff")
-        arrays[g] = p
-    x = select(q, metric="new_change_pp")
-    y = select(q, metric="new_half_change_pp")
-    lo, hi = span(pd.concat([x["diff"], y["diff"]]), 0.13, 0.5)
+    arrays = {g: batch_points(data, g) for g in GROUPS}
     fig = sheet(
-        "新题分批方式会改变方法差值吗",
-        "每点对应一个切换。横轴使用原折，纵轴将每折拆成两批。两次均重算旧检查点与干预后的新题生成。",
-        "两轴都是新题得分差，真实配对减首轮只观察。斜线表示一致，跨过横轴或纵轴表示差值符号改变。",
+        "原始分批与拆批时的新题得分差",
+        "每一行都是真实配对减首轮只观察。两次使用相同的折和干预幅度，复测将每个新题折拆成两批。分差单位为百分点。",
+        "实心圆为原始分批，空心方块为拆批。红线表示分差从正变负或从负变正。每幅图使用独立横轴，未达时保留空行。",
         10,
-        h=8.1,
+        h=9.25,
     )
-    grid = fig.add_gridspec(2, 2, left=0.11, right=0.95, bottom=0.165, top=0.781, wspace=0.30, hspace=0.46)
     for j, g in enumerate(GROUPS):
-        ax = fig.add_subplot(grid[j // 2, j % 2])
-        ax.plot([lo, hi], [lo, hi], color=MUTED, ls="--", lw=1)
-        ax.axhline(0, color=GRID, lw=1)
-        ax.axvline(0, color=GRID, lw=1)
-        ax.set_xlim(lo, hi)
-        ax.set_ylim(lo, hi)
-        ax.xaxis.set_major_locator(MaxNLocator(nbins=5))
-        ax.yaxis.set_major_locator(MaxNLocator(nbins=5))
-        ax.set_title(GROUP[g], loc="left", fontsize=11.7)
         z = arrays[g]
-        if len(z):
-            a, b = z["new_change_pp"], z["new_half_change_pp"]
-            ax.scatter(
-                a,
-                b,
-                c=[RED if u * v < 0 else GREEN for u, v in zip(a, b, strict=True)],
-                s=42,
-                alpha=0.85,
-                zorder=3,
-            )
-            idx = int(np.argmax((a - b).abs().to_numpy()))
-            if abs(a.iloc[idx] - b.iloc[idx]) > 0.025:
-                upper = b.iloc[idx] > (lo + hi) * 0.25
-                left = a.iloc[idx] < 0
-                ax.annotate(
-                    label(z.index[idx][1]),
-                    (a.iloc[idx], b.iloc[idx]),
-                    fontsize=9.5,
-                    xytext=(10 if left else -10, -15 if upper else 9),
-                    ha="left" if left else "right",
-                    textcoords="offset points",
-                    color=INK,
-                )
-            m = (a - b).abs().mean()
+        ax = fig.add_axes(
+            [0.155 + 0.476 * (j % 2), 0.537 if j < 2 else 0.135, 0.238, 0.235 if j < 2 else 0.272]
+        )
+        lo, hi = span(z.to_numpy(), 0.13, 0.5)
+        ax.set_xlim(lo, hi)
+        ax.set_ylim(len(z) - 0.48, -0.52)
+        ticks(ax, n=4)
+        ax.set_yticks(range(len(z)), [label(t[1]) for t in z.index], fontsize=9.55)
+        ax.set_title(GROUP[g], fontsize=12.5, pad=13, loc="left")
+        a, b = z.new_change_pp, z.new_half_change_pp
+        ax.set_title(
+            f"平均绝对变化 {(a - b).abs().mean():.2f}", fontsize=9.35, loc="right", pad=13, color=MUTED
+        )
+        for offset, name in [(1.15, "原始"), (1.35, "拆批")]:
             ax.text(
-                0.98,
-                0.955,
-                f"平均绝对变化 {m:.2f} pp",
-                ha="right",
-                va="top",
+                offset,
+                1.065,
+                name,
                 transform=ax.transAxes,
+                ha="center",
+                va="bottom",
                 color=MUTED,
-                fontsize=9.5,
+                fontsize=9.55,
             )
-        if j % 2 == 0:
-            ax.set_ylabel("折内拆批  (pp)")
-        if j > 1:
-            ax.set_xlabel("原始分批  (pp)")
+        for k, (a, b) in enumerate(z.to_numpy()):
+            flip = (a > 1.0e-10 and b < -1.0e-10) or (a < -1.0e-10 and b > 1.0e-10)
+            if np.isfinite(a):
+                ax.plot([a, b], [k, k], lw=1.6, color=RED if flip else "#93A9B1", zorder=2)
+                ax.plot(b, k, "s", ms=7.0, mec=NAVY, mew=1.2, mfc="white", zorder=3)
+                ax.plot(a, k, "o", ms=4.4, mew=0, color=GREEN, zorder=4)
+            for x, value in [(1.15, a), (1.35, b)]:
+                ax.text(
+                    x,
+                    k,
+                    signed(value, 2),
+                    ha="center",
+                    va="center",
+                    color=RED if flip else INK,
+                    fontsize=9.3,
+                    transform=ax.get_yaxis_transform(),
+                )
     return fig
 
 
@@ -1071,7 +1076,7 @@ def cache(data):
         h=8.3,
     )
     keys = ["new_change_pp", "new_change_pp", "new_nll_gain", "old_change_pp"]
-    heads = ["相对原模型的新分变化  /  pp", "新题分差  /  pp", "新 NLL 降幅差  /  nat", "旧题净分差  /  pp"]
+    heads = ["新题得分变化  /  pp", "新题分差  /  pp", "新题 NLL 降幅差  /  nat", "旧题净分差  /  pp"]
     ys = [3 * (i // 2) + i % 2 for i in range(8)]
     for i, (metric, title) in enumerate(zip(keys, heads, strict=True)):
         x = [0.265, 0.48, 0.663, 0.842][i]

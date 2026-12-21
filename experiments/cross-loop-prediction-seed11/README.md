@@ -4,7 +4,11 @@
 
 本目录只执行冻结检查点的机制验证。两个底座均使用原有逐任务无 Fisher 的分支检查点，种子 11，TRACE 顺序 1 和 CRG 发布顺序，共 32 个相邻切换。没有优化器步、测试集搜索或新训练轨迹。开发集在前一项诊断中用过。
 
-已完成的固定激活和方向测量　[逐切换残差](report/figures/02-residuals.png) · [分层](report/figures/03-layers.png) · [提示与答案](report/figures/12-selectivity.png) · [历史压缩与输入方向](report/figures/09-comparison.png) · [梯度分解](report/gradient.md) · [题目重采样区间](report/energy_summary.csv)
+**主干预结果**　[四组总览](report/overview.md) · [18 页图册](report/figures/mechanism.pdf) · [真实配对和当前轮替代](report/figures/13-cache.png) · [TRACE 答案格式](report/figures/14-formatting.png) · [分母核验](report/audit.json)
+
+**逐切换报告**　[Ouro TRACE](report/ouro-trace.md) · [Ouro CRG](report/ouro-crg.md) · [Inkling TRACE](report/inkling-trace.md) · [Inkling CRG](report/inkling-crg.md)
+
+**固定激活和方向测量**　[逐切换残差](report/figures/02-residuals.png) · [分层](report/figures/03-layers.png) · [提示与答案](report/figures/12-selectivity.png) · [历史压缩与输入方向](report/figures/09-comparison.png) · [梯度分解](report/gradient.md) · [题目重采样区间](report/energy_summary.csv)
 
 ## 每一步读什么、写什么
 
@@ -120,6 +124,7 @@ study=experiments/cross-loop-prediction-seed11
 python "$study/gradient.py" --extract
 python -m experiments.cross-loop-prediction-seed11.summary
 python "$study/portable.py" --pack
+python "$study/selection.py" --pack
 python "$study/audit.py"
 python -m experiments.cross-loop-prediction-seed11.response --primary-only
 python -m experiments.cross-loop-prediction-seed11.resolution_report --initial-only
@@ -129,7 +134,8 @@ python "$study/figures.py"
 
 - [summary.py](summary.py) 核对标定区间、逐题重评所有主生成和拆批生成，按任务等权汇总并调用 [estimates.py](estimates.py) 计算配对区间。主分析和两个附加目标各自计算可达交集。
 - [portable.py](portable.py) 只在原始机器上需要 `--pack`。打包后在普通检出目录运行无参数版本，仅凭 NumPy 和仓库内匿名题次数据，独立复算实测旧 KL、生成得分变化、主要配对区间和逐项剔除范围。文件不含样本文本、模型输出文本、原始 ID 或权重。
+- [selection.py](selection.py) 归档三折标定代价、区间内的试点及顺序。在普通检出目录无参数运行即可用 Python 标准库复核所有选择。另列区间外更接近目标的点，原始选择不变。
 - [audit.py](audit.py) 核对分母、折数、每个任务和条件的实际生成数量、旧题丢分与增分、分层能量和曲线，同时生成逐切换的代价差绝对值汇总。[reading.py](reading.py) 和 [figures.py](figures.py) 生成 Markdown 表、PNG 与 PDF。绘图使用 Matplotlib，可用 `LOOPLORA_CJK_FONT` 指定中文字体的本机路径。
 - [response.py](response.py) 用 NumPy 和 pandas 重建四折均选正幅度的切换交集及其配对区间，并逐项核对原口径。只计算主报告时使用 `--primary-only`，补充实验完成后按[近零检查](resolution.md)无参数运行。两种口径都按已选幅度和切换集合计算区间。
 - [resolution_report.py](resolution_report.py) 带 `--initial-only` 时，只检查保留的初次运行记录与整组重新运行的差异，逐题核对题目顺序、文本、停止原因和得分。如没有独立的初次运行记录则跳过。
-- [tracking.py](tracking.py) 仅上传数值到 SwanLab 的 `loora` 项目。使用已登录的 SDK 环境，先运行 `python -m experiments.cross-loop-prediction-seed11.tracking send results`，再把 `send` 改为 `verify` 读回核验。历史标定阶段的末参数是 `calibration`。
+- [tracking.py](tracking.py) 仅上传数值到 SwanLab 的 `loora` 项目。使用已登录的 SDK 环境，先运行 `python -m experiments.cross-loop-prediction-seed11.tracking send results`，再把 `send` 改为 `verify` 读回核验。历史标定阶段的末参数是 `calibration`。[主干预读回记录](swanlab-results.json)包括四个运行的 2,966 个观测值。
