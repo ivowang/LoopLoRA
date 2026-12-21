@@ -25,7 +25,7 @@ def grid(f):
         "Inkling   /   零附近的旧题响应",
         "在 1/32 之前追加 11 个正幅度。纵轴为全部旧题的末轮 KL，先按题、再按任务等权。图中的点均为实测值。",
         "横轴为幅度的二进制指数。零幅度下 KL 均为 0。虚线标出选幅目标，图中曲线使用全部旧题，选幅只用三折。",
-        17,
+        19,
     )
     gs = fig.add_gridspec(2, 2, left=0.093, right=0.953, top=0.747, bottom=0.145, wspace=0.23, hspace=0.45)
     top = max(23, lines.old_kl.max() * 1100)
@@ -110,7 +110,7 @@ def routing(f):
         "Inkling   /   固定专家集合后的响应",
         "每行使用同一干预幅度。左、中列按旧题有效位置统计。右列固定专家索引并重算权重，观察末轮输出分布的变化。",
         "横轴在零附近为线性，其余为对数。右列的空心点固定专家，实心点自由选专家。每个基准的第一次切换为参照。",
-        18,
+        20,
         8.6,
     )
     gs = fig.add_gridspec(
@@ -229,7 +229,7 @@ def effects(f):
         "Inkling   /   选幅规则对新旧任务分差的影响",
         "真实配对减首轮只观察。正幅度口径要求两组四折都选中正幅度。灰色菱形给出把新题拆批后的分差。",
         "第 1 列分别画出两组实际代价。后三列是配对差和 95% 区间，按题重采样 2,000 次。幅度和切换集合在重采样中固定。",
-        19,
+        21,
     )
     grids = fig.add_gridspec(
         1,
@@ -333,7 +333,7 @@ def report(dpi=165):
     dest = s.REPORT / "resolution"
     meta = {"Title": "LoopLoRA    Inkling 补充诊断", "CreationDate": None, "ModDate": None}
     with p.PdfPages(dest / "supplement.pdf", metadata=meta) as pdf:
-        for no, fn in enumerate([grid, routing, effects], 17):
+        for no, fn in enumerate([grid, routing, effects], 19):
             fig = fn(f)
             fig.savefig(dest / f"{no}-{fn.__name__}.png", dpi=dpi)
             pdf.savefig(fig)

@@ -4,7 +4,7 @@ import numpy as np
 import pandas as pd
 
 from .reading import NAMES, REPORT, RULE, PRIMARY as RULES
-from .reading import delta, interval, select, single, table, val
+from .reading import CACHE_COLUMNS, cache_comparisons, delta, interval, select, single, table, val
 
 DOSES = (2.0**-20, 2.0**-10, 1 / 32)
 GRID = (
@@ -292,7 +292,7 @@ def overview(f):
         f"这 {len(new)} 折中，原有 {int((old.alpha == 0).sum())} 折选零，加密后有 {int((new.alpha == 0).sum())} 折选零。"
         "带内为旧题三折标定 KL 距 0.01 nat 不超过 2.5%。后三列为与目标的绝对偏差，单位 10⁻³ nat。各折等权。",
         table("切换|网格|正幅度|选零|未达|带内|标定均值|留出均值|留出最大值", diagnostic_rows(old, new)),
-        "![加密的固定幅度曲线](17-grid.png)",
+        "![加密的固定幅度曲线](19-grid.png)",
         "曲线在固定幅度下对全部旧题计算，标定与评价使用的折另行隔离。[逐折点](folds.csv) · [六种规则的完整网格](grid.csv) · [重复前向凭据](measurements.csv)",
         "## 2　新旧任务的成对结果",
         "下表覆盖 Inkling 全部切换。主对比为真实配对减首轮只观察。前两行分别使用原切换集合与双方四折均为正幅度的子集，后两行在加密后按同一标准重算。"
@@ -301,16 +301,24 @@ def overview(f):
             "底座与任务流|口径|切换|真 KL|对照 KL|新题分差 [95%]|新题 NLL 降幅差 [95%]|旧净分差|拆批新题分差",
             recipes,
         ),
-        "![原网格、严格正幅度和加密的比较](19-effects.png)",
+        "![原网格、严格正幅度和加密的比较](21-effects.png)",
         "以下只列触发加密的切换。正幅度折数按真实配对 / 首轮只观察列出。每一行的新题变化以本次运行内的零干预为参照。",
         table(
             "切换|新任务|网格|正幅度折数|真 KL|对照 KL|真新题变化|对照新题变化|新题分差|旧题净分差",
             switch_rows(f["response"], keys),
         ),
+        "### 加密后与只读当前轮对比",
+        "下表改用只读当前轮的线性变换作为对照。原规则列包含可达但选零的折，正幅度列要求双方四折都达到正幅度。两者都在加密后的网格上计算。",
+        table(
+            CACHE_COLUMNS,
+            cache_comparisons(
+                f["response_contrasts"][f["response_contrasts"].group.str.startswith("inkling-")], "expanded"
+            ),
+        ),
         "[各规则与五种对照](../response_contrasts.csv) · [逐切换](../response.csv)",
         "## 3　固定专家选择",
         "选取四个触发加密的切换，加上各基准首个切换。教师强制前向使用同一批旧题和同一参考前缀，分别自由选择专家，或固定零干预的专家索引并重算权重。两种运行均从同一旧模型出发。各次零干预的末轮答案隐藏状态逐元素相同。",
-        "![专家集合、投影写入和输出 KL](18-routing.png)",
+        "![专家集合、投影写入和输出 KL](20-routing.png)",
         "自由选择下，Q/V 改变率指本次写入使 BF16 存储值改变的坐标比例。专家集合改变率与未干预前向比较，忽略同一组专家的顺序。"
         "两列按有效位置池化，百分比的分母分别是每位置的 98,304 个投影坐标和 48 次门控调用。末轮 KL 先按题、再按旧任务等权，单位 10⁻³ nat。"
         "自由减固定包含专家索引变化后在后续层与轮次的全部影响，不能分配到单个专家。该对照仅在教师强制下进行。",

@@ -101,3 +101,21 @@ def test_half_batches_and_missing_folds_reconcile_in_every_row(selected):
     else:
         assert row["new_half_change_pp"] is row["new_change_pp"] is None
     assert bool(r.coverage[2]) == (len(selected) == 4)
+
+
+def test_format_counts_separate_unchanged_normalized_text_and_rest():
+    original = [" a", " b ", " c", "d"]
+    edited = ["a", " b ", "d ", "f"]
+    base = np.array([0.0, 0.0, 0.0, 1.0])
+    point = np.array([1.0, 0.0, 0.0, 0.0])
+    stripped = np.array([1.0, 0.0, 0.0, 0.0])
+    r = s.format_counts(original, edited, base, point, stripped)
+    assert r["boundary_changes"] == 1
+    assert r["same_stripped"] == 2 and r["same_text"] == 1
+    assert r["leading_or_trailing"] == 2
+    assert r["same_stripped_gain_pp"] == 25 and r["other_gain_pp"] == -25
+    assert r["score"] == 25
+    with pytest.raises(ValueError):
+        s.format_counts(original, edited, base, point[:2], stripped)
+    with pytest.raises(ValueError):
+        s.format_counts(original, edited, base, np.full(4, np.nan), stripped)

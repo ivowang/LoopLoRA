@@ -136,6 +136,33 @@ def stripped(task, rows, raw, valid, bench, scores):
     return result
 
 
+def format_counts(original, edited, base, score, stripped_score):
+    """Split the raw score movement by whether the normalized prediction changed."""
+    n = len(original)
+    if (
+        not n
+        or len(edited) != n
+        or any(a.shape != (n,) or not np.isfinite(a).all() for a in (base, score, stripped_score))
+    ):
+        raise ValueError("A complete new-task panel is required.")
+    same = np.array([a == b for a, b in zip(original, edited, strict=True)])
+    same_strip = np.array([a.strip() == b.strip() for a, b in zip(original, edited, strict=True)])
+    movement = score - base
+    if not np.allclose(movement[same], 0.0, atol=1e-12):
+        raise ValueError("The same prediction changed score on the same question.")
+    return dict(
+        questions=n,
+        score=100 * score.mean(),
+        stripped_score=100 * stripped_score.mean(),
+        leading_or_trailing=sum(v != v.strip() for v in edited),
+        same_text=int(same.sum()),
+        same_stripped=int(same_strip.sum()),
+        boundary_changes=int((same_strip & ~same).sum()),
+        same_stripped_gain_pp=100 * movement[same_strip].sum() / n,
+        other_gain_pp=100 * movement[~same_strip].sum() / n,
+    )
+
+
 class Report:
     def __init__(self, group):
         self.group = group
@@ -237,6 +264,12 @@ class Report:
         normalized = stripped(
             self.ntask, self.rows[self.ntask], new_items, np.isfinite(half), self.b, score[self.new]
         )
+        if self.b == "trace" and np.isfinite(half).all():
+            texts = [v["prediction"] for v in new_items]
+            if arm == "zero":
+                self.format_base = (texts, score[self.new])
+            origin, base = self.format_base
+            self.emit("format", arm=arm, **format_counts(origin, texts, base, score[self.new], normalized))
         main = inp.read(self.path / f"gen-{arm}.json")
         small = inp.read(self.path / f"half-{arm}.json")
         self.emit(

@@ -93,7 +93,7 @@ def reversals(a, b):
 
 
 def load(root):
-    names = "energy energy_summary switches arms grid contrasts paired anchors folds pair_costs secondary response_contrasts".split()
+    names = "energy energy_summary switches arms grid contrasts paired anchors folds pair_costs secondary response_contrasts format".split()
     tables = {k: pd.read_csv(root / f"{k}.csv", dtype={"switches": str}) for k in names}
     audit = json.loads((root / "audit.json").read_text())
     return {g: {k: select(x, group=g) for k, x in tables.items()} | {"audit": audit[g]} for g in NAMES}
@@ -142,6 +142,67 @@ def positive_row(g, contrasts):
         delta(single(z, metric="old_change_pp")["mean"]),
         delta(single(z, metric="new_half_change_pp")["mean"]),
     ]
+
+
+def format_rows(data, arms=("zero", "all", "state", "current", "paired")):
+    rows = []
+    for _, panel in data.groupby(["group", "i", "new"]):
+        base = single(panel, arm="zero")
+        for rule in arms:
+            r = single(panel, arm=rule)
+            if not (
+                0 <= r.same_text <= r.same_stripped <= r.questions == base.questions
+                and r.same_stripped - r.same_text == r.boundary_changes
+                and 0 <= r.leading_or_trailing <= r.questions
+                and np.isclose(
+                    r.score - base.score, r.same_stripped_gain_pp + r.other_gain_pp, atol=1e-10, rtol=0
+                )
+            ):
+                raise ValueError("Inconsistent TRACE formatting statistics.")
+            rows.append(
+                [
+                    NAMES[r.group],
+                    "未干预" if rule == "zero" else RULE[rule],
+                    r.questions,
+                    r.leading_or_trailing,
+                    r.boundary_changes,
+                    r.same_stripped,
+                    val(r.score),
+                    val(r.stripped_score),
+                    delta(r.same_stripped_gain_pp),
+                    delta(r.other_gain_pp),
+                ]
+            )
+    return rows
+
+
+def cache_comparisons(df, regime="primary"):
+    rows = []
+    for condition, name in (("original", "原规则"), ("positive", "仅正幅度")):
+        panel = select(df, foil="current", condition=condition, regime=regime)
+        for g in NAMES:
+            block = select(panel, group=g)
+            if block.empty:
+                continue
+            x = single(block, metric="new_change_pp")
+            rows.append(
+                [
+                    NAMES[g],
+                    name,
+                    f"{x.n}/{x.total}",
+                    delta(x.treatment),
+                    delta(x.control),
+                    interval(x),
+                    delta(single(block, metric="new_half_change_pp")["mean"]),
+                    delta(single(block, metric="new_nll_gain")["mean"], 1, 3),
+                    delta(single(block, metric="old_change_pp")["mean"]),
+                    delta(single(block, metric="old_kl")["mean"], 1e3),
+                ]
+            )
+    return rows
+
+
+CACHE_COLUMNS = "底座与基准|口径|切换|真实配对新题变化|只读当前轮新题变化|新题分差 [95%]|拆批新题分差|新 NLL 降幅差|旧净分差|旧 KL 差 ×10³"
 
 
 def overall(groups):
@@ -289,9 +350,15 @@ def overall(groups):
     def total(key):
         return sum(t["audit"][key] for t in groups.values())
 
+    cache = cache_comparisons(pd.concat([t["response_contrasts"] for t in groups.values()]))
+    all_format = pd.concat([t["format"] for t in groups.values()])
+    if len(all_format) != 98 or set(all_format.group) != {"ouro-trace", "inkling-trace"}:
+        raise ValueError("Missing TRACE responses.")
+    format_rows(all_format, ("zero", *PRIMARY))
+    form = format_rows(select(all_format, new="FOMC"))
     docs = [
         "# 跨轮预测能否分开新旧任务",
-        "[16 页图册](figures/mechanism.pdf) · [机制与对照](../../../docs/studies/cross-loop-prediction/README.md) · [复现和预检](../README.md) · [指标定义](../../../docs/studies/cross-loop-prediction/protocol.md)",
+        "[18 页图册](figures/mechanism.pdf) · [机制与对照](../../../docs/studies/cross-loop-prediction/README.md) · [复现和预检](../README.md) · [指标定义](../../../docs/studies/cross-loop-prediction/protocol.md)",
         "逐次切换详表　" + " · ".join(link(g) for g in groups),
         f"种子 11，在 32 个无 Fisher 旧检查点上独立施加干预。全程没有优化器更新。固定开发面板包含 18,340 个旧题题次和 3,922 个新题题次。"
         f"各条件合计得到 {total('main_anchor') + total('main_interventions'):,} 条主生成和 {total('half_anchor') + total('half_interventions'):,} 条新题分批复测生成。同一题会随切换和条件重复出现。",
@@ -340,12 +407,27 @@ def overall(groups):
         ),
         "![五组配对差](figures/05-forest.png)",
         "[逐任务得分差](figures/06-switches.png) · [逐项剔除数据](paired.csv) · [成对实测代价差](pair_costs.csv)",
+        "### 上一轮实际状态和当前轮线性替代",
+        "两组在首轮都只记录。真实配对的输入为 $z_d-Rz_{d-1}$。只读当前轮组用完整历史矩计算反向回归 $L$，得到 $(I-RL)z_d$。"
+        "两者使用同一个 $R$，各自从该规则的梯度构造方向并独立标定。比较的是两条完整规则，包含梯度和幅度的差异。"
+        "新题变化均相对零干预，差值为真实配对减只读当前轮。每行两组使用相同切换。",
+        table(CACHE_COLUMNS, cache),
+        "![真实配对与当前轮替代](figures/13-cache.png)",
         "## 4　换目标或推理批次时是否改变",
         "以下两表均比较真实配对与首轮只观察。0.005 与 0.02 nat 只用旧题三折确定网格区间，在该段插值留出旧题 KL 和新题 NLL 降幅。0.01 nat 使用独立实测值。各行的可达集合可能不同。没有插值得分。",
         table("底座与基准|KL 目标|覆盖|真 KL ×10³|对照 KL ×10³|新题 NLL 降幅差 [95%]", sensitivity),
         "vLLM 主生成按任务与折分批。补充检查将每个新题折再拆为两批，用相同幅度重做锚点与全部干预。翻转只计正负互换，零与非零之间的变化不计入。TRACE 的去空白复评分只移除生成首尾空白。",
         table("底座与基准|切换|主分差|拆批分差 [95%]|单次最大改变量|翻转次数|去空白分差", half),
         "[分批散点](figures/10-batch.png) · [原始尾部压力检查与固定续写检查](../README.md#数值核验记录)。三组原始末 8 token 的跨后端最大误差超过上限。固定续写检查均通过。Inkling CRG 在单条与混批间仍有较大数值差异。",
+        "### TRACE 的答案格式",
+        "首个切换的新任务是 FOMC。以下补充分解在查看原始与去空白评分差异后加入。每个输出都与同一题的未干预文本配对。"
+        "第 4 列统计本组带首尾空白的题数，第 5 列只统计两条文本不同但去掉首尾空白后相同的题数，第 6 列还包括两条文本原本就相同的题。",
+        table(
+            "底座与基准|规则|题数|有首尾空白|仅空白改变|去空白后相同|原分|去空白分|相同贡献|不同贡献", form
+        ),
+        "最后两列分别累加去空白后文本相同与不同的题在原评分下的变化，分母均为该任务全部题数，两列之和为该组相对原模型的原分变化。"
+        "去空白分仅修改预测文本的首尾空白并调用同一评分器，不改主分数。单位为百分点。",
+        "[全部 TRACE 切换的格式分解](figures/14-formatting.png) · [逐任务统计](format.csv)",
         "## 5　覆盖与复算",
         table(
             "底座与基准|完整曲线|可选幅度的折|非单调折|主锚点生成|主干预生成|新题拆批生成|主生成达长度上限",

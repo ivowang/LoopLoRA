@@ -455,7 +455,7 @@ def curves(data, group=None):
         panels = {
             f"{i + 1}  {label(t)}": select(rows, i=i) for i, t in zip(titles.i, titles.new, strict=True)
         }
-        number = 13 + GROUPS.index(group)
+        number = 15 + GROUPS.index(group)
         title = GROUP[group] + "  ·  每次切换的干预曲线"
         subtitle = "一条线对应一种写入规则。按幅度从 0 到 2 连线。虚线标出旧题 KL 目标 0.01 nat。"
         cols = 3
@@ -1044,6 +1044,157 @@ def selectivity(data):
     return fig
 
 
+def cache_rows(df):
+    rows = []
+    for g in GROUPS:
+        for cond in ["original", "positive"]:
+            data = select(df, regime="primary", group=g, condition=cond, foil="current")
+            fields = ("new_change_pp", "new_nll_gain", "old_change_pp", "new_half_change_pp")
+            if (
+                any(len(select(data, metric=k)) != 1 for k in fields)
+                or data.n.nunique() != 1
+                or data.n.iloc[0] < 1
+                or ("switches" in data and data.switches.nunique() != 1)
+            ):
+                raise ValueError("Incomplete current-only comparison.")
+            rows.append({k: select(data, metric=k).iloc[0] for k in fields})
+    return rows
+
+
+def cache(data):
+    rows = cache_rows(data["response_contrasts"])
+    fig = sheet(
+        "读取上一轮状态与从当前轮估计的比较",
+        "真实配对读上一轮实际状态，只读当前轮用历史线性回归估计上一轮。每组第一行按原规则，第二行要求双方四折幅度都大于 0。",
+        "后三列为真实配对减只读当前轮。线段为 95% 配对区间。菱形是拆批复测。两组各自用旧题标定，同一目标下的实际代价见表。",
+        13,
+        h=8.3,
+    )
+    keys = ["new_change_pp", "new_change_pp", "new_nll_gain", "old_change_pp"]
+    heads = ["相对原模型的新分变化  /  pp", "新题分差  /  pp", "新 NLL 降幅差  /  nat", "旧题净分差  /  pp"]
+    ys = [3 * (i // 2) + i % 2 for i in range(8)]
+    for i, (metric, title) in enumerate(zip(keys, heads, strict=True)):
+        x = [0.265, 0.48, 0.663, 0.842][i]
+        w = [0.165, 0.135, 0.127, 0.113][i]
+        ax = fig.add_axes([x, 0.149, w, 0.58])
+        ax.set_title(title, fontsize=10.8, pad=12)
+        ax.set_ylim(10.83, -0.85)
+        ax.set_yticks([])
+        ticks(ax, n=4)
+        ax.tick_params(axis="x", labelsize=9.0)
+        vals = [r[metric] for r in rows]
+        bounds = [v[name] for v in vals for name in (["treatment", "control"] if not i else ["lo", "hi"])]
+        if i == 1:
+            bounds += [r["new_half_change_pp"]["mean"] for r in rows]
+        if not i:
+            lo, hi = min(min(bounds), 0), max(max(bounds), 0.1)
+            ax.set_xlim(lo - 0.10 * (hi - lo), hi + 0.10 * (hi - lo))
+        else:
+            ax.set_xlim(span(bounds, 0.25, 0.01 if i == 2 else 0.1))
+        for v in [2, 5, 8]:
+            ax.axhline(v, lw=0.85, color=GRID)
+        for j, (y, r) in enumerate(zip(ys, vals, strict=True)):
+            if i == 0:
+                trans = ax.get_yaxis_transform()
+                if not j % 2:
+                    ax.text(
+                        -1.32,
+                        y - 0.04,
+                        GROUP[r.group].replace("  ·  ", " "),
+                        transform=trans,
+                        fontsize=10.1,
+                        va="center",
+                        fontweight=600,
+                    )
+                ax.text(
+                    -0.1,
+                    y,
+                    ("原规则" if not j % 2 else "仅正幅度") + f"  {r.n}/{r.total}",
+                    transform=trans,
+                    fontsize=9.6,
+                    va="center",
+                    ha="right",
+                    color=MUTED,
+                )
+                ax.plot([r.treatment, r.control], [y - 0.14, y + 0.14], lw=0.8, color=MUTED)
+                for arm, k, dy in (("paired", "treatment", -0.14), ("current", "control", 0.14)):
+                    ax.plot(r[k], y + dy, marker=MARK[arm], color=COL[arm], mec="white", mew=0.6, ms=6.5)
+                continue
+            v = r["mean"]
+            c = direction(v)
+            ax.plot([r.lo, r.hi], [y, y], lw=1.5, color=c)
+            ax.plot(v, y, "o", ms=5.5, c=c)
+            ax.annotate(
+                signed(v, 3 if i == 2 else 2),
+                (v, y),
+                xytext=(0, 7),
+                textcoords="offset points",
+                ha="center",
+                fontsize=9.0,
+                color=c,
+            )
+            if i == 1:
+                ax.plot(rows[j]["new_half_change_pp"]["mean"], y + 0.23, marker="D", color=MUTED, ms=4.5)
+    handles = [
+        Line2D([], [], ls="none", marker=MARK[k], ms=6.2, color=COL[k], label=AGENT[k])
+        for k in ("paired", "current")
+    ]
+    handles.append(Line2D([], [], ls="none", marker="D", ms=5, color=MUTED, label="拆批后的新题分差"))
+    fig.legend(
+        handles=handles, loc="center", bbox_to_anchor=(0.54, 0.813), ncol=3, frameon=False, fontsize=10.6
+    )
+    return fig
+
+
+def format_change(data, arm):
+    a, b = [
+        select(data, arm=k).set_index(["group", "i", "new", "questions"]).sort_index() for k in [arm, "zero"]
+    ]
+    if not len(a) or not a.index.is_unique or not a.index.equals(b.index):
+        raise ValueError("Require an identical panel for the two scoring rules.")
+    raw = a.score - b.score
+    if not np.allclose(raw, a.same_stripped_gain_pp + a.other_gain_pp, atol=1.0e-11, rtol=0):
+        raise ValueError("The score components do not sum to the actual gain.")
+    return np.column_stack(
+        [raw, a.stripped_score - b.stripped_score, a.same_stripped_gain_pp, a.other_gain_pp]
+    )
+
+
+def formatting(data):
+    frame = data["format"]
+    fig = sheet(
+        "TRACE   /   得分变化与首尾空白",
+        "按新任务比较真实配对和只读当前轮。每个值都是相对未干预检查点的得分变化，单位为百分点。原分为主评分，去空白为复评。",
+        "最后两列按去掉首尾空白后答案是否仍相同拆分原分变化，分母均为全任务题数，两列之和等于原分变化。颜色共用同一刻度。",
+        14,
+        8.2,
+    )
+    arms = ["paired", "current"]
+    groups = ["ouro-trace", "inkling-trace"]
+    panels = {(g, a): format_change(select(frame, group=g), a) for a in arms for g in groups}
+    bound = max(1, np.abs(np.stack(list(panels.values()))).max())
+    for j, (g, a) in enumerate((g, a) for g in groups for a in arms):
+        ax = fig.add_axes(
+            [0.148 + 0.48 * (j % 2), 0.505 if j < 2 else 0.115, 0.327, 0.232 if j < 2 else 0.265]
+        )
+        names = select(frame, arm=a, group=g).sort_values("i").new.tolist()
+        if len(names) != 7:
+            raise ValueError("All seven TRACE transitions must be present.")
+        gridlabels(ax, ["原分", "去空白", "相同贡献", "不同贡献"], names, 10.5, 10.0)
+        tiles(ax, panels[g, a], Normalize(-bound, bound), DIVERGE, lambda v: signed(v, 2), 10.0)
+        ax.text(
+            0,
+            1.19 if j < 2 else 1.165,
+            f"{GROUP[g]}    /    {AGENT[a]}",
+            transform=ax.transAxes,
+            fontsize=12.3,
+            va="bottom",
+            fontweight=600,
+            color=COL[a],
+        )
+    return fig
+
+
 def report(path=REPORT, dpi=165):
     style()
     dest = path / "figures"
@@ -1061,6 +1212,7 @@ def report(path=REPORT, dpi=165):
             "folds",
             "gradient",
             "energy_summary",
+            "response_contrasts",
         )
     }
     if (
@@ -1070,6 +1222,7 @@ def report(path=REPORT, dpi=165):
         or any(set(x.group) != set(GROUPS) for x in frames.values())
     ):
         raise ValueError("Expected the complete two-backbone, two-benchmark study.")
+    frames["format"] = read("format", path)
     quality = []
     for (group, arm), data in frames["folds"].groupby(["group", "arm"]):
         quality.append(
@@ -1094,6 +1247,8 @@ def report(path=REPORT, dpi=165):
                 batch,
                 gradient,
                 selectivity,
+                cache,
+                formatting,
             ),
             1,
         ):

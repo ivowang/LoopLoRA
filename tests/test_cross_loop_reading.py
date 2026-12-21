@@ -85,3 +85,28 @@ def test_comparison_of_changes_names_the_common_support_and_keeps_absolute_value
     rows[1]["n"] = 4
     with pytest.raises(ValueError):
         read.positive_row("inkling-trace", pd.DataFrame(rows))
+
+
+def test_format_table_requires_consistent_counts_and_decomposes_the_original_change():
+    fields = dict(
+        group="ouro-trace",
+        questions=128,
+        leading_or_trailing=6,
+        same_stripped=124,
+        boundary_changes=2,
+        same_text=122,
+        score=50,
+        stripped_score=64,
+        same_stripped_gain_pp=0,
+        other_gain_pp=0,
+    )
+    a = fields | dict(arm="zero", score=49.0, same_stripped=128, same_text=128, boundary_changes=0)
+    b = fields | dict(arm="paired", same_stripped_gain_pp=1.0)
+    c = fields | dict(arm="current", other_gain_pp=1.0)
+    for i in [a, b, c]:
+        i.update(new="FOMC", i=1)
+    rows = read.format_rows(pd.DataFrame([a, b, c]), ("zero", "paired", "current"))
+    assert len(rows) == 3
+    for change in [dict(boundary_changes=3), dict(other_gain_pp=1), dict(questions=98)]:
+        with pytest.raises(ValueError):
+            read.format_rows(pd.DataFrame([a, b | change, c]), ("zero", "paired", "current"))

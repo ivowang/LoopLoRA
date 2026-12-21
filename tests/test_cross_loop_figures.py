@@ -78,3 +78,53 @@ def test_prompt_answer_pairs_include_the_shuffle_contrast_and_reject_missing_con
     fig = f.selectivity({"energy_summary": data})
     assert len(fig.axes) == 2
     f.plt.close(fig)
+
+
+def test_cache_comparison_uses_current_on_the_original_grid_and_marks_eligibility():
+    data = pd.DataFrame(
+        [
+            dict(
+                group=g,
+                metric=k,
+                regime=regime,
+                condition=c,
+                foil="current",
+                n=4,
+                total=7,
+                treatment=1.0,
+                control=0.9,
+                mean=0.1 if regime == "primary" else -7.0,
+                lo=-1.0,
+                hi=1.0,
+            )
+            for g in f.GROUPS
+            for c in ("original", "positive")
+            for regime in ("primary", "expanded")
+            for k in ("new_change_pp", "new_nll_gain", "old_change_pp", "new_half_change_pp")
+        ]
+    )
+    rows = f.cache_rows(data)
+    assert len(rows) == 8 and all(r["new_change_pp"]["mean"] == 0.1 for r in rows)
+    with pytest.raises(ValueError):
+        f.cache_rows(data.iloc[1:])
+    fig = f.cache({"response_contrasts": data})
+    assert len(fig.axes) == 4
+    f.plt.close(fig)
+
+
+def test_format_change_partition_can_have_nonzero_terms_that_offset():
+    base = dict(group="inkling-trace", i=1, new="FOMC", questions=128)
+    data = pd.DataFrame(
+        [
+            base
+            | dict(arm="zero", score=0.0, stripped_score=55.0, same_stripped_gain_pp=0.0, other_gain_pp=0.0),
+            base
+            | dict(
+                arm="paired", score=51.0, stripped_score=54.0, same_stripped_gain_pp=53.0, other_gain_pp=-2.0
+            ),
+        ]
+    )
+    point = f.format_change(data, "paired")
+    assert point[0].tolist() == [51.0, -1.0, 53.0, -2.0]
+    with pytest.raises(ValueError):
+        f.format_change(data.assign(other_gain_pp=0.0), "paired")
