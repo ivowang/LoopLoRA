@@ -34,3 +34,19 @@ def test_actual_cost_and_complete_denominator_stay_separate():
     assert q["total"] == 4
     assert q["median_calibrated_abs"] == pytest.approx(0.001)
     assert q["max_held_abs"] == pytest.approx(0.004)
+
+
+def test_gradient_figure_requires_every_original_switch():
+    df = pd.DataFrame(
+        [
+            dict(group=m, projection="both", i=i, arm=a, outside=0.22, slope_ratio=0.65)
+            for m in f.GROUPS
+            for i in range(1, 8 if m.endswith("trace") else 10)
+            for a in ("current", "shuffle", "paired", "exact", "diff")
+        ]
+    )
+    with pytest.raises(ValueError):
+        f.gradient({"gradient": df.iloc[:-1]})
+    fig = f.gradient({"gradient": df})
+    assert len(fig.axes) == 2
+    f.plt.close(fig)

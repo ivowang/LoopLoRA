@@ -455,7 +455,7 @@ def curves(data, group=None):
         panels = {
             f"{i + 1}  {label(t)}": select(rows, i=i) for i, t in zip(titles.i, titles.new, strict=True)
         }
-        number = 11 + GROUPS.index(group)
+        number = 12 + GROUPS.index(group)
         title = GROUP[group] + "  ·  每次切换的干预曲线"
         subtitle = "一条线对应一种写入规则。按幅度从 0 到 2 连线。虚线标出旧题 KL 目标 0.01 nat。"
         cols = 3
@@ -869,13 +869,101 @@ def batch(data):
     return fig
 
 
+def gradient(data):
+    df = select(data["gradient"], projection="both")
+    arms = ("current", "shuffle", "paired", "exact", "diff")
+    samples = {}
+    for g in GROUPS:
+        n = 7 if g.endswith("trace") else 9
+        for arm in arms:
+            x = select(df, group=g, arm=arm).sort_values("i")
+            if (
+                list(x.i) != list(range(1, n + 1))
+                or not np.isfinite(x[["outside", "slope_ratio"]]).all().all()
+            ):
+                raise ValueError("Incomplete gradient panel.")
+            samples[g, arm] = x
+    fig = sheet(
+        "跨轮预测改变了多少梯度方向",
+        "左图看新分支梯度有多少能量落在当前轮梯度的列空间外。右图按原始 BA 范数对齐，比较训练损失的一阶下降预测。",
+        "小点为单次切换，菱形与数字为组内均值。右图首轮只观察为 1。固定初始化、训练题和旧检查点，未更新参数。此项为补充分析。",
+        11,
+        h=9.5,
+    )
+    for j, (key, title, x, w) in enumerate(
+        (
+            ("outside", "当前轮列空间外的梯度能量占比  (%)", 0.259, 0.287),
+            ("slope_ratio", "相对首轮只观察的一阶下降预测", 0.661, 0.231),
+        )
+    ):
+        ax = fig.add_axes([x, 0.133, w, 0.648])
+        ax.set_ylim(-0.85, 24)
+        ax.set_yticks([])
+        ticks(ax, zero=False)
+        ax.set_xlim((-0.02, 1.025) if j else (-1, max(51, 105 * df.outside.max())))
+        ax.set_xticks(np.arange(0, 1.01, 0.2) if j else np.arange(0, 51, 10))
+        if j:
+            ax.axvline(1, color=MUTED, ls="--", lw=1.0)
+        ax.set_title(title, fontsize=11.7, pad=14)
+        for boundary in (18, 12, 6):
+            ax.axhline(boundary, color=GRID, lw=0.8)
+        for k, ((g, a), frame) in enumerate(samples.items()):
+            y = 23 - k - k // 5
+            if not j:
+                if k % 5 == 2:
+                    fig.text(
+                        0.048,
+                        0.133 + 0.648 * (y + 0.85) / 24.85,
+                        GROUP[g].replace("  ·  ", "\n"),
+                        fontsize=11.6,
+                        va="center",
+                    )
+                ax.text(
+                    -0.06,
+                    y,
+                    AGENT[a],
+                    color=COL[a],
+                    ha="right",
+                    va="center",
+                    fontsize=10.5,
+                    transform=ax.get_yaxis_transform(),
+                )
+            x = frame[key].to_numpy() * (1 if j else 100)
+            ax.plot([x.min(), x.max()], [y, y], color=COL[a], alpha=0.34, lw=1)
+            ax.scatter(
+                x, np.linspace(y - 0.16, y + 0.16, len(x)), s=16, c=COL[a], alpha=0.52, linewidths=0, zorder=2
+            )
+            ax.scatter(x.mean(), y, s=48, c=COL[a], edgecolors="white", linewidths=0.8, marker="D", zorder=3)
+            ax.text(
+                1.035,
+                y,
+                fmt(x.mean(), 3 if j else 2),
+                ha="left",
+                va="center",
+                color=COL[a],
+                transform=ax.get_yaxis_transform(),
+                fontsize=10.3,
+            )
+    return fig
+
+
 def report(path=REPORT, dpi=165):
     style()
     dest = path / "figures"
     dest.mkdir(exist_ok=True)
     frames = {
         k: read(k, path)
-        for k in ("energy", "layer", "contrasts", "paired", "switches", "grid", "anchors", "folds")
+        for k in (
+            "energy",
+            "layer",
+            "contrasts",
+            "paired",
+            "switches",
+            "grid",
+            "anchors",
+            "folds",
+            "gradient",
+        )
     }
     if (
         len(frames["switches"]) != 192
@@ -895,7 +983,20 @@ def report(path=REPORT, dpi=165):
         metadata={"Title": "LoopLoRA · Frozen cross-loop diagnostics", "CreationDate": None, "ModDate": None},
     ) as pdf:
         for i, fn in enumerate(
-            (overview, residuals, layers, curves, forest, switches, costs, anchors, comparison, batch), 1
+            (
+                overview,
+                residuals,
+                layers,
+                curves,
+                forest,
+                switches,
+                costs,
+                anchors,
+                comparison,
+                batch,
+                gradient,
+            ),
+            1,
         ):
             fig = fn(frames)
             fig.savefig(dest / f"{i:02}-{fn.__name__}.png", dpi=dpi, facecolor="white")

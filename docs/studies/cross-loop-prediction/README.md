@@ -1,6 +1,6 @@
 # 跨轮预测残差 LoRA 实验方案
 
-**第一步机制验证进行中。** [实现与复算](../../../experiments/cross-loop-prediction-seed11/README.md)覆盖 32 个任务切换。第二步训练待讨论。Final Fisher 和 Multi-depth Fisher 仍为基线。
+**第一步机制验证进行中。** [实现与复算](../../../experiments/cross-loop-prediction-seed11/README.md)覆盖 32 个任务切换。[补充梯度分析与图](../../../experiments/cross-loop-prediction-seed11/report/gradient.md)已覆盖全部切换。第二步训练待讨论。Final Fisher 和 Multi-depth Fisher 仍为基线。
 
 [文档索引](../../README.md) · [预测器与评测协议](protocol.md) · [基线矩阵](../../README.md#主结果与阶段矩阵) · [既有冻结检查点干预](../../../experiments/loop-interventions-seed11/report/overview.md)
 

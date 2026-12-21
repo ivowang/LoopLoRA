@@ -77,3 +77,34 @@ done
 - 四组固定续写与缓存差满足方案的上限。所有预检都逐元素复核旧检查点投影权重和非零干预在真实混批输入上的输出。翻转其余请求的 token 顺序并保持每个请求长度不变，所检查请求的续写分数差为 0。相同布局下分别激活零干预、真实配对和全轮写入，再依次重载，各组缓存生成 token 一致，缓存步的分数最大差为 0。
 - Inkling CRG 在单条与混批间的变化仍超过 0.35，零干预和真配对均出现。该差异作为批次敏感性保留。原生引擎使用其既有设置，各组和未扰动锚点使用相同的逐任务、逐折请求划分。数值检查不能证明任意批量间的一致性。补充实验把各折新题再分为两半解码，检查方法差值对请求分组的敏感性，不改主测量。
 - 历史、方向和匹配分别有数据摘要与校验流程。使用两个模型各自的 Python 环境运行 `python -m experiments.cross-loop-prediction-seed11.inventory ouro` 或末参数改为 `inkling`。程序只用 CPU，按实际分词重建样本 ID 顺序、监督 token 和置换，读取原始二阶矩及探针文件的散列并校验各条件的分支尺度。[Ouro 清单](report/inventory-ouro.csv) · [Inkling 清单](report/inventory-inkling.csv) · [SwanLab 标定记录](swanlab-calibration.json)。
+
+
+## 梯度方向的补充检查
+
+[推导、图与 32 次切换的结果](report/gradient.md)使用已保存的探针。先还原同一批新任务训练题的梯度，再求每个物理投影上的最小二乘残差。它检验当前轮低秩特征的共享线性变换能否复现跨轮梯度。该分析在主实验开始后增加，不参与标定与选择。仓库中的压缩表只保存投影级平方和、内积及尺度。可以只用 NumPy 和 pandas 从表中重建汇总值。
+
+
+```bash
+export OPENBLAS_NUM_THREADS=1
+python experiments/cross-loop-prediction-seed11/gradient.py
+```
+
+## 生成主报告
+
+在仓库根执行，先按上文核验两个底座的清单。标定和生成所在的机器使用带有本项目 PyTorch 依赖的环境。以下过程不加载 GPU 模型。
+
+```bash
+export OPENBLAS_NUM_THREADS=1
+study=experiments/cross-loop-prediction-seed11
+python "$study/gradient.py" --extract
+python -m experiments.cross-loop-prediction-seed11.summary
+python "$study/portable.py" --pack
+python "$study/audit.py"
+python "$study/reading.py"
+python "$study/figures.py"
+```
+
+- [summary.py](summary.py) 核对标定区间、逐题重评所有主生成和拆批生成，按任务等权汇总并调用 [estimates.py](estimates.py) 计算配对区间。主分析和两个附加目标各自计算可达交集。
+- [portable.py](portable.py) 只在原始机器上需要 `--pack`。打包后在普通检出目录运行无参数版本，仅凭 NumPy 和仓库内匿名题次数据，独立复算实测旧 KL、生成得分变化、主要配对区间和逐项剔除范围。文件不含样本文本、模型输出文本、原始 ID 或权重。
+- [audit.py](audit.py) 核对分母、折数、每个任务和条件的实际生成数量、旧题丢分与增分、分层能量和曲线，同时生成逐切换的代价差绝对值汇总。[reading.py](reading.py) 和 [figures.py](figures.py) 生成 Markdown 表、PNG 与 PDF。绘图使用 Matplotlib，可用 `LOOPLORA_CJK_FONT` 指定中文字体的本机路径。
+- [tracking.py](tracking.py) 仅上传数值到 SwanLab 的 `loora` 项目。使用已登录的 SDK 环境，先运行 `python -m experiments.cross-loop-prediction-seed11.tracking send results`，再把 `send` 改为 `verify` 读回核验。历史标定阶段的末参数是 `calibration`。
