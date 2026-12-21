@@ -37,3 +37,13 @@ def test_log_grid_summary_has_measured_nll_and_uses_task_means():
     assert obs["old_responded"] == pytest.approx(0.5)
     assert obs["new_responded"] == pytest.approx(0.5)
     assert obs["new_nll_gain"] == pytest.approx(1.5)
+
+
+def test_preserved_partial_layout_compares_only_complete_generated_files(tmp_path):
+    for arm in ("state", "zero"):
+        (tmp_path / f"gen-{arm}.json").write_text("{}")
+    (tmp_path / "gen-paired.lock").touch()
+    assert m.archived_arms(tmp_path) == ["zero", "state"]
+    (tmp_path / "gen-unknown.json").write_text("{}")
+    with pytest.raises(ValueError):
+        m.archived_arms(tmp_path)

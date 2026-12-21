@@ -106,6 +106,8 @@ python "$study/gradient.py" --extract
 python -m experiments.cross-loop-prediction-seed11.summary
 python "$study/portable.py" --pack
 python "$study/audit.py"
+python -m experiments.cross-loop-prediction-seed11.response --primary-only
+python -m experiments.cross-loop-prediction-seed11.resolution_report --initial-only
 python "$study/reading.py"
 python "$study/figures.py"
 ```
@@ -113,4 +115,6 @@ python "$study/figures.py"
 - [summary.py](summary.py) 核对标定区间、逐题重评所有主生成和拆批生成，按任务等权汇总并调用 [estimates.py](estimates.py) 计算配对区间。主分析和两个附加目标各自计算可达交集。
 - [portable.py](portable.py) 只在原始机器上需要 `--pack`。打包后在普通检出目录运行无参数版本，仅凭 NumPy 和仓库内匿名题次数据，独立复算实测旧 KL、生成得分变化、主要配对区间和逐项剔除范围。文件不含样本文本、模型输出文本、原始 ID 或权重。
 - [audit.py](audit.py) 核对分母、折数、每个任务和条件的实际生成数量、旧题丢分与增分、分层能量和曲线，同时生成逐切换的代价差绝对值汇总。[reading.py](reading.py) 和 [figures.py](figures.py) 生成 Markdown 表、PNG 与 PDF。绘图使用 Matplotlib，可用 `LOOPLORA_CJK_FONT` 指定中文字体的本机路径。
+- [response.py](response.py) 用 NumPy 和 pandas 重建四折均选正幅度的切换交集及其配对区间，并逐项核对原口径。只计算主报告时使用 `--primary-only`，补充实验完成后按[近零检查](resolution.md)无参数运行。两种口径都按已选幅度和切换集合计算区间。
+- [resolution_report.py](resolution_report.py) 带 `--initial-only` 时，只检查保留的初次运行记录与整组重新运行的差异，逐题核对题目顺序、文本、停止原因和得分。如没有独立的初次运行记录则跳过。
 - [tracking.py](tracking.py) 仅上传数值到 SwanLab 的 `loora` 项目。使用已登录的 SDK 环境，先运行 `python -m experiments.cross-loop-prediction-seed11.tracking send results`，再把 `send` 改为 `verify` 读回核验。历史标定阶段的末参数是 `calibration`。

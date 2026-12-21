@@ -37,3 +37,21 @@ study=experiments/cross-loop-prediction-seed11
 ```
 
 [路由程序](routes.py)单独保存在数据盘的 routes 目录，近零幅度、教师强制与生成记录保存在 resolution 目录，均与 measurements 目录隔离。每个切换的原始主曲线和输入清单通过散列关联。门控与写入计数逐折按原始面板有效位置独立核对分母。
+
+### 汇总和独立复算
+
+先按[主报告](README.md#生成主报告)核对主干预。完成上述 GPU 测量后，在原机器上执行以下命令。第一步读取数据盘的原始响应，核对自由路由与加密网格的逐题 KL 和 NLL 是否相同，重新判分，核对零干预的文本和得分。后面三步只读仓库内的匿名数值。
+
+```bash
+export OPENBLAS_NUM_THREADS=1
+study=experiments.cross-loop-prediction-seed11
+python -m "$study.resolution_report"
+python -m "$study.response"
+python -m "$study.supplement"
+python -m "$study.resolution_figures"
+```
+
+- [resolution_report.py](resolution_report.py) 归档逐折选择、网格点、每种规则的匿名逐题结果、专家集合与写入计数和重复运行凭据。没有原始文本、题目 ID 或权重。
+- [response.py](response.py) 分别在原网格和追加网格上汇总。每种网格都列出原有可达规则和严格正幅度规则的五组成对对照。区间用相同的 2,000 次任务内配对抽样，逐项核对原网格与主分析的一致性。计算只需 NumPy 和 pandas。
+- [supplement.py](supplement.py) 检查加密触发和折分配、固定正幅度的重复观测、路由记录的分母以及各任务到总体的等权汇总。[resolution_figures.py](resolution_figures.py) 读取同一批文件绘图。
+- SwanLab 的补充阶段名为 `resolution`。在已登录环境中依次运行 `python -m "$study.tracking" send resolution` 和 `python -m "$study.tracking" verify resolution`。只记录两个 Inkling 任务流的观测值。主报告的记录独立保存。

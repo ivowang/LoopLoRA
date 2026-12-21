@@ -93,9 +93,7 @@ def reversals(a, b):
 
 
 def load(root):
-    names = (
-        "energy energy_summary switches arms grid contrasts paired anchors folds pair_costs secondary".split()
-    )
+    names = "energy energy_summary switches arms grid contrasts paired anchors folds pair_costs secondary response_contrasts".split()
     tables = {k: pd.read_csv(root / f"{k}.csv", dtype={"switches": str}) for k in names}
     audit = json.loads((root / "audit.json").read_text())
     return {g: {k: select(x, group=g) for k, x in tables.items()} | {"audit": audit[g]} for g in NAMES}
@@ -109,8 +107,46 @@ def link(g):
     return f"[{NAMES[g]}]({g}.md)"
 
 
+def selection_counts(folds, audit):
+    present = folds.alpha.notna()
+    npos = int((folds.alpha > 0).sum())
+    zero = int((folds.alpha == 0).sum())
+    nmiss = int((~present).sum())
+    band = int(((folds.calibrated - 0.01).abs() <= 0.00025).sum())
+    if (
+        not present.equals(folds.calibrated.notna())
+        or zero != audit["endpoint_zero"]
+        or len(folds) != audit["folds"]
+        or npos + zero != audit["valid_folds"]
+        or npos + zero + nmiss != len(folds)
+    ):
+        raise ValueError("Unexpected zero endpoint or calibration count.")
+    return npos, zero, nmiss, band
+
+
+def positive_row(g, contrasts):
+    z = select(contrasts, regime="primary", condition="positive", foil="state")
+    if any(z[col].nunique(dropna=False) != 1 for col in ("n", "total", "switches") if col in z):
+        raise ValueError("A comparison must use the same eligible switches throughout.")
+    score = single(z, metric="new_change_pp")
+    kl = single(z, metric="old_kl")
+    return [
+        link(g),
+        f"{score.n}/{score.total}",
+        val(kl.treatment, 2, 1000),
+        val(kl.control, 2, 1000),
+        delta(score.treatment),
+        delta(score.control),
+        interval(score),
+        delta(single(z, metric="new_nll_gain")["mean"], 1, 3),
+        delta(single(z, metric="old_change_pp")["mean"]),
+        delta(single(z, metric="new_half_change_pp")["mean"]),
+    ]
+
+
 def overall(groups):
     e, main, retention, checks, half, sensitivity, resources = [], [], [], [], [], [], []
+    selection, positive, timing, changes = [], [], [], []
     for g, t in groups.items():
         energy = select(t["energy_summary"], region="answer")
 
@@ -199,6 +235,44 @@ def overall(groups):
                 ]
             )
         r = t["audit"]
+        npos, zero, miss, band = selection_counts(t["folds"], r)
+        selection.append(
+            [
+                link(g),
+                r["folds"],
+                npos,
+                zero,
+                miss,
+                band,
+                val(r["median_calibration_error"], 2, 1e3),
+                val(r["median_held_error"], 2, 1e3),
+            ]
+        )
+        positive.append(positive_row(g, t["response_contrasts"]))
+        timing.append(
+            [
+                link(g),
+                *[
+                    val(r[key + "_seconds"], 2, 1 / 3600)
+                    for key in ("history", "probe", "curve", "generation", "half")
+                ],
+            ]
+        )
+        changes.append(
+            [
+                link(g),
+                f"{a.n}/{a.total}",
+                *[
+                    func(val_)
+                    for metric, func in [
+                        ("new_change_pp", delta),
+                        ("old_change_pp", delta),
+                        ("new_nll_gain", lambda x: delta(x, 1, 3)),
+                    ]
+                    for val_ in [comparison(t, metric).treatment, comparison(t, metric).control]
+                ],
+            ]
+        )
         resources.append(
             [
                 link(g),
@@ -237,12 +311,26 @@ def overall(groups):
             "底座与基准|覆盖|真 KL|对照 KL|平均绝对差|新题 NLL 降幅差 [95%]|新题得分差 [95%]|胜 / 平 / 负",
             main,
         ),
+        "两组各自相对零干预的变化如下。两列都是负数时，正的组间分差仅表示真实配对下降得较少。每行使用与上表相同的切换。",
+        table(
+            "底座与基准|覆盖|配对新分变化|对照新分变化|配对旧分变化|对照旧分变化|配对新 NLL 降幅|对照新 NLL 降幅",
+            changes,
+        ),
         "旧题净分等于逐题增分减丢分。旧题按任务等权，最近任务为刚学完的第 i 个任务。丢分差为正表示真实配对额外丢分。末列每次剔除一个切换，重算其余切换的新题得分差均值。",
         table(
             "底座与基准|旧题净分差 [95%]|旧题丢分差 [95%]|旧题增分差|最近任务净分差|新题逐项剔除范围",
             retention,
         ),
         "[旧题代价与新题 NLL 曲线](figures/04-curves.png) · [幅度标定误差](figures/07-costs.png) · [旧题锚点分数](figures/08-anchors.png)",
+        "### 零幅度与可比切换",
+        "目标为 0.01 nat。原规则在首个上穿区间和复测候选中选择最接近目标的已测点，其中包含零。区间覆盖只表示出现过上穿。选到零时该折对模型的增量为零，未达则没有该折干预结果。六个主条件都计入下表。带内指三折标定 KL 在目标的 ±2.5% 以内。两列误差为有选幅结果各折的绝对偏差中位数，单位 10⁻³ nat。",
+        table("底座与基准|总折数|正幅度|选零|未达|带内|标定误差|留出误差", selection),
+        "以下补充比较要求双方的四折都选中正幅度，仅依据标定结果筛选。覆盖和实测代价需同时读取。新分变化相对各自零干预，差值为真实配对减首轮只观察。旧 KL 以 10⁻³ nat 计。逐折加密网格的结果另存于[补充实验](../resolution.md)。",
+        table(
+            "底座与基准|切换|真 KL|对照 KL|真新分变化|对照新分变化|新题分差 [95%]|NLL 降幅差|旧净分差|拆批新分差",
+            positive,
+        ),
+        "[逐切换正幅度与零幅度计数](response.csv) · [五个对照的严格正幅度区间](response_contrasts.csv)",
         "## 3　真实配对与五种写入规则的比较",
         "全轮写入还在第 1 轮更新。固定差分直接减去上一轮。只读当前轮用反向预测的上一轮状态，检查当前状态的线性变换能否近似真实缓存。"
         "成对列比较双方共同完整的切换。核心列另要求真实配对、首轮只观察、固定差分和打乱配对均完整。每一行都是配对组减对应对照。",
@@ -264,6 +352,8 @@ def overall(groups):
             resources,
         ),
         "四折完整表示四次标定都能在网格中找到跨越目标的区间。表中分母包括六个主条件。找不到区间的折没有生成对应干预，不填零、不外推。部分可达的切换仍逐折保存，整次切换分差留空。",
+        "下表按各步骤成功落盘的记录累加耗时，单位为小时。不同切换在多张 GPU 上并行。未计入进程启动、锚点构建、预检、核验、中断重做与近零补充实验。",
+        table("底座与基准|历史统计|训练题梯度|曲线和额外干预|主生成|新题拆批", timing),
         "方括号为 2,000 次任务内配对题目重采样的 95% 百分位区间。生成与 NLL 的区间以已选幅度和切换集合为条件。"
         "所有结果来自单种子、单顺序和先前用过的开发面板。梯度基于给定输入因子，不能直接推断完整训练效果或测试集遗忘。",
         "[逐折](folds.csv) · [全部切换](switches.csv) · [按旧任务](tasks.csv) · [锚点](anchors.csv) · [固定幅度](grid.csv) · [配对区间](contrasts.csv) · [能量](energy.csv) · [分层数据](layer.csv.gz) · [生成凭据](receipts.csv) · [数量核对](audit.json) · [逐题复算](../portable.py)",
@@ -330,6 +420,7 @@ def switch_sheet(g, t):
                     title,
                     RULE[arm],
                     f"{r.matched_folds}/4",
+                    int((select(t["folds"], i=i, arm=arm).alpha == 0).sum()),
                     val(r.mean_alpha, 4),
                     val(r.calibrated, 2, 1e3),
                     val(r.old_kl, 2, 1e3),
@@ -434,7 +525,7 @@ def switch_sheet(g, t):
                 ),
                 "每种规则、每折独立选择幅度。α 和标定 KL 是四折均值，旧 KL 为留出题的实测均值。标定、实测 KL 以 10⁻³ nat 计。标定有缺折时只列折数，部分结果保留在逐折文件里。",
                 table(
-                    "切换与新任务|条件|折数|α|标定 KL|旧 KL|新 NLL 降幅|新分变化|旧净变|旧丢分|旧增分|最近净变|拆批新分变化",
+                    "切换与新任务|条件|折数|选零折数|α|标定 KL|旧 KL|新 NLL 降幅|新分变化|旧净变|旧丢分|旧增分|最近净变|拆批新分变化",
                     by_rule,
                 ),
                 "## 5　未干预检查点的任务得分",

@@ -163,7 +163,20 @@ def route_table(group, i, tables):
     pair, _, orig, _, index = get(group, i)
     route = routes.verify(pair, orig)
     hit = any(orig[0]["flags"])
-    digest = inp.sha(routes.destination(pair) / "route.json")
+    manifest = routes.destination(pair) / "route.json"
+    digest = inp.sha(manifest)
+    rec = inp.read(manifest)
+    tables["route_runs"].append(
+        dict(
+            group=group,
+            i=i,
+            triggered=int(hit),
+            receipt=digest,
+            seconds=rec["seconds"],
+            original_equal=rec["reference_equal"],
+            fixed_equal=rec["fixed_zero_equal"],
+        )
+    )
     for j, arm in enumerate(routes.RULES):
         if hit:
             _, fine = r.verify(r.destination(pair), arm, orig)
@@ -190,27 +203,46 @@ def route_table(group, i, tables):
                 )
 
 
+def archived_arms(path):
+    arms = {p.stem[4:] for p in path.glob("gen-*.json")}
+    if not arms or not arms <= set(gen.ARMS):
+        raise ValueError("Missing or unknown archived generation.")
+    return [a for a in gen.ARMS if a in arms]
+
+
 def archive_repeat():
-    pair, main, _, _, _ = get("ouro-crg", 1)
-    path = ROOT / "initial-generation" / "ouro-crg" / "01"
-    if not path.is_dir():
-        return
-    rows, fold, identity = gen.inputs(pair, main)
-    proof = gen.guard(pair.model, pair.bench)
     pairs = []
-    for arm in ("zero", "state", "paired"):
-        sig = gen.generation_id(main, arm, identity, proof)
-        a, b = [gen.validated(p, arm, sig, rows, fold) for p in (path, main)]
-        x, y = [inp.read(p / "predictions" / (arm + ".json")) for p in (path, main)]
-        pairs.append(
-            dict(
-                arm=arm,
-                initial=inp.sha(path / f"gen-{arm}.json"),
-                full=inp.sha(main / f"gen-{arm}.json"),
-                **diff(x, y, a, b),
+    for path in sorted((ROOT / "initial-generation").glob("*/*")):
+        if not path.is_dir():
+            continue
+        group, i = path.parent.name, int(path.name)
+        pair, main, _, _, _ = get(group, i)
+        rows, fold, identity = gen.inputs(pair, main)
+        proof = gen.guard(pair.model, pair.bench)
+        for arm in archived_arms(path):
+            sig = gen.generation_id(main, arm, identity, proof)
+            a, b = [gen.validated(p, arm, sig, rows, fold) for p in (path, main)]
+            x, y = [inp.read(p / "predictions" / (arm + ".json")) for p in (path, main)]
+            keep = np.isfinite(a)
+            if not np.array_equal(keep, np.isfinite(b)):
+                raise ValueError("Different archived and complete coverage.")
+            pairs.append(
+                dict(
+                    group=group,
+                    i=i,
+                    arm=arm,
+                    initial=inp.sha(path / f"gen-{arm}.json"),
+                    full=inp.sha(main / f"gen-{arm}.json"),
+                    **diff(
+                        [v for v, k in zip(x, keep, strict=True) if k],
+                        [v for v, k in zip(y, keep, strict=True) if k],
+                        a[keep],
+                        b[keep],
+                    ),
+                )
             )
-        )
-    table(REPORT / "first-ouro-repeat.csv", pairs)
+    if pairs:
+        table(REPORT / "initial-repeat.csv", pairs)
 
 
 def main():

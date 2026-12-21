@@ -43,3 +43,45 @@ def test_tables_enforce_schema_and_finite_values():
         read.table("a|b", [["x"]])
     with pytest.raises(ValueError):
         read.single(pd.DataFrame([dict(i=1), dict(i=1)]), i=1)
+
+
+def test_positive_summary_counts_zero_unmatched_and_band_separately():
+    folds = pd.DataFrame(
+        dict(
+            alpha=[0.1, 0.0, np.nan, 0.05, 0.02, 0.03, 0.04, 0.05],
+            calibrated=[0.0101, 0, np.nan, 0.011, 0.015, 0.01005, 0.01004, 0.01006],
+        )
+    )
+    audit = dict(folds=8, endpoint_zero=1, valid_folds=7)
+    assert read.selection_counts(folds, audit) == (6, 1, 1, 4)
+    with pytest.raises(ValueError):
+        read.selection_counts(folds, audit | {"endpoint_zero": 2})
+    with pytest.raises(ValueError):
+        read.selection_counts(folds.assign(alpha=0.1), audit)
+
+
+def test_comparison_of_changes_names_the_common_support_and_keeps_absolute_values():
+    values = dict(
+        regime="primary",
+        condition="positive",
+        foil="state",
+        n=3,
+        total=7,
+        treatment=1.2,
+        control=1.0,
+        mean=0.2,
+        lo=-0.1,
+        hi=0.5,
+    )
+    rows = [
+        values | dict(metric=k)
+        for k in ["new_change_pp", "old_kl", "new_nll_gain", "old_change_pp", "new_half_change_pp"]
+    ]
+    other = values | dict(regime="expanded", n=7, metric="new_change_pp")
+    row = read.positive_row("inkling-trace", pd.DataFrame([*rows, other]))
+    assert row[1] == "3/7"
+    assert "+1.20" in row and "+1.00" in row
+    assert "+0.20 [−0.10, +0.50]" in row
+    rows[1]["n"] = 4
+    with pytest.raises(ValueError):
+        read.positive_row("inkling-trace", pd.DataFrame(rows))
