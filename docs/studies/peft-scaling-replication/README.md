@@ -1,6 +1,6 @@
 # LoopLoRA 动机实验的跨模型与跨基准复现
 
-**原生实验已复核 27/30 档。** Ouro × TRACE 完成十档，Inkling × CRG 完成十档，Inkling × TRACE 完成七档。先前使用自定义算子训练的十档只作实现对照。[已批准的设计](https://github.com/ivowang/LoopLoRA/tree/f0899a3/docs/studies/peft-scaling-replication)与三份样本清单保留。[代码、工作记录和数值差异](../../../experiments/peft_replication/README.md)
+**原生实验已复核 28/30 档。** Ouro × TRACE 完成十档，Inkling × CRG 完成十档，Inkling × TRACE 完成八档。先前使用自定义算子训练的十档只作实现对照。[已批准的设计](https://github.com/ivowang/LoopLoRA/tree/f0899a3/docs/studies/peft-scaling-replication)与三份样本清单保留。[代码、工作记录和数值差异](../../../experiments/peft_replication/README.md)
 
 ## 已复核的结果
 
@@ -109,7 +109,9 @@ ScienceQA 调整后两组共同答对 227 题，各有 5 题仅自己答对。�
 
 **64k。** 两组各 4,053 步、3,721,640 个监督 token。混合 OP 为 67.06，串行为 65.64，串行低 1.42 个百分点。串行在 NumGLUE-ds 上多答对 5 题，另外七项分数较低。逐一剔除任一任务，其余七项的平均分差均为负。与 32k 相比，分差变动 −3.12 个百分点，其中 FOMC 从串行多答对 18 题变为少答对 10 题，NumGLUE-cm 从多答对 2 题变为少答对 1 题，两项对分差变动合计贡献 −2.28 个百分点。这两档的串行模型分别从底座独立训练。[分差变动与逐项剔除](../../../experiments/peft_replication/report/inkling-trace/comparison.csv)
 
-**同档对照。** 在 TRACE 上，Inkling 的串行组在 8k、16k 和 32k 分别高 0.55、0.81 和 1.70 个百分点。Ouro 在这三档分别低 0.94、0.74 和 1.34 个百分点。两模型在 1k 至 4k 和 64k 的混合组 OP 均更高。8k、16k 的高低次序对单项任务敏感。32k 时逐一剔除任一项后，两个模型的分差仍各自保持原来的方向。[同档汇总](../../../experiments/peft_replication/report/comparison-trace/README.md)
+**128k。** 两组各 8,092 步、7,444,267 个监督 token。混合 OP 为 65.67，串行为 66.00，串行高 0.33 个百分点。串行四项较高、三项较低，C-STANCE 均答对 144/256 题。NumGLUE-cm 上混合答对 34/41，串行答对 36/41，贡献 +0.61 个百分点。仅在剔除这项时，其余七项的平均差转为负值（−0.32）。调整评分空白或去掉重复提示后，分差仍约为 +0.33。第六项标定的回退已在另一张卡上[独立复核](../../../experiments/peft_replication/diagnostics/inkling-trace/cl128-06-replay.json)。
+
+**同档对照。** 在 TRACE 上，Inkling 的串行组在 8k、16k、32k 和 128k 分别高 0.55、0.81、1.70 和 0.33 个百分点。Ouro 在这四档分别低 0.94、0.74、1.34 和 3.18 个百分点。逐一移除任一任务后，只有 32k 仍始终保持两模型的分差方向相反。在 1k 至 4k 和 64k，两模型的混合组 OP 均更高。[同档汇总](../../../experiments/peft_replication/report/comparison-trace/README.md)
 
 ## 研究问题
 
