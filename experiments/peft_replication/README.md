@@ -320,6 +320,14 @@ CUDA_VISIBLE_DEVICES=6 python -m experiments.peft_replication.serial inkling-crg
 
 默认 `--evaluate both` 要求评测时已有相应混合检查点。只训练可用 `--evaluate none`，只评测串行终点可用 `--evaluate cl`。选用 `--evaluate available` 时，如果混合轨迹尚未达到该档，先对串行终点做主评与重放，并记录 `mixed_pending`。混合模型就绪后用同一档的 `serial --evaluate both` 补评，程序会复用已经完成的串行训练和评测。CRG 也可以单独运行 `inkling_decode --arm mixed`。TRACE 由 `serial` 调用 `trace_decode`，在续跑和补评时保持相同入口，使分段日志完整。任一方法未完成的档位都不进入配对报告。正式原机核验可加 `--archived`。
 
+**混合检查点先到时。** 可在另一张空闲卡上提前执行 Inkling 混合组的主评和重放。此时 `serial --evaluate mixed` 只读取已提交的混合检查点，不启动串行训练，也不读取仍在更新的串行恢复件。下面以 TRACE 256k 为例。
+
+```bash
+CUDA_VISIBLE_DEVICES=4 python -m experiments.peft_replication.serial inkling-trace --budget 256000 --evaluate mixed --archived
+```
+
+主评和重放仍由两个独立进程调用同一个解码入口。每个预算的生成日志在子进程执行期间加锁，避免多段加载及生成事件交错。若串行训练使用早期版本的调度程序，须在它开始评测前结束提前评测。随后 `--evaluate available` 或 `--evaluate both` 会核验已完成任务的来源、代码和文件摘要，复用混合结果并生成串行回答。只有两组各自通过重放及逐批审计后才纳入曲线。
+
 ### Inkling 在 TRACE 上的跨卡续训
 
 调整可用设备时，三条轨迹在任务内部暂停。每条轨迹单独保留最后一次完整提交的训练记录、恢复件和暂停前的日志。恢复件包含适配器参数、已经冻结的 Fisher 历史、当前任务的 AdamW 状态和 CPU、CUDA 随机数状态。混合组沿用同一个优化器。每次只从提交步的下一步开始，尚未提交的计算重做后只记一次。表内的步数是已完成的更新数。

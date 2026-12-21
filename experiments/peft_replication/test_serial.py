@@ -46,6 +46,8 @@ def test_only_native_ouro_trials(trials):
     prepare()
     with pytest.raises(ValueError, match="native Ouro"):
         serial.run("ouro-trace", [1000], "cl")
+    with pytest.raises(ValueError, match="native Ouro"):
+        serial.run("ouro-trace", [1000], "mixed")
     serial.run("ouro-trace", [1000, 2000], "available", archived=True)
     for i,n in enumerate([1000, 2000]):
         select = "both" if n == 1000 else "cl"
@@ -84,11 +86,11 @@ def test_inconsistent_receipts(trials, monkeypatch):
         serial.run("inkling-trace",[1000],"both")
 
 
-def test_child_keeps_device_lock(tmp_path,monkeypatch):
+def test_trace_child_keeps_device_and_log_locks(tmp_path,monkeypatch):
     """Use a tiny CPU child, not the training module, to test descriptor inheritance."""
     import fcntl
     monkeypatch.setenv("REP_ROOT",str(tmp_path))
-    monkeypatch.setenv("CUDA_VISIBLE_DEVICES","0")
+    monkeypatch.setenv("CUDA_VISIBLE_DEVICES","4")
     monkeypatch.setenv("CUDA_DEVICE_ORDER","PCI_BUS_ID")
     monkeypatch.setenv("PYTHONPATH",str(tmp_path))
     monkeypatch.setattr(serial,"idle",lambda gpu:None)
@@ -96,18 +98,50 @@ def test_child_keeps_device_lock(tmp_path,monkeypatch):
     module = tmp_path/"fixture_child"
     module.mkdir()
     (module/"__init__.py").write_text("")
-    (module/"check.py").write_text("""
+    (module/"trace_decode.py").write_text("""
 import os,sys,fcntl
 fd = int(sys.argv[1])
 assert os.fstat(fd).st_ino == os.stat(sys.argv[2]).st_ino
 fcntl.flock(fd,fcntl.LOCK_EX | fcntl.LOCK_NB)
+with open(sys.argv[3],"a") as other:
+    try:
+        fcntl.flock(other, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except BlockingIOError:
+        pass
+    else:
+        raise AssertionError("another decoder could interleave output")
+fcntl.flock(sys.stdout,fcntl.LOCK_EX | fcntl.LOCK_NB)
 print("inherited")
 """)
     mutex=tmp_path/"device.lock"
+    output=tmp_path/"logs"/"test.log"
     with mutex.open("a") as fp:
         fcntl.flock(fp,fcntl.LOCK_EX | fcntl.LOCK_NB)
-        serial.run_child(fp.fileno(),"check","test",str(fp.fileno()),str(mutex))
-    assert (tmp_path/"logs"/"test.log").read_text().strip()=="inherited"
+        serial.run_child(fp.fileno(),"trace_decode","test",str(fp.fileno()),str(mutex),str(output))
+    assert output.read_text().strip()=="inherited"
+    with output.open("a") as fp:
+        fcntl.flock(fp,fcntl.LOCK_EX | fcntl.LOCK_NB)
+
+
+def test_mixed_only_while_serial_training(trials, monkeypatch):
+    tag = "inkling-trace"
+    log_names = []
+    child = serial.run_child
+    def capture(fd, name, label, *args):
+        log_names.append(label)
+        child(fd, name, label, *args)
+    monkeypatch.setattr(serial, "run_child", capture)
+    with serial.lock(serial.directory(tag, "cl001")/"trial.lock"):
+        serial.run(tag, [1000], "mixed", archived=True)
+    assert trials == [("trace_decode",tag,"--budget","1000","--arm","mixed","--mode",kind)
+                      for kind in ("primary","replay")]
+    assert log_names == ["ink-decode-inkling-trace-cl001"]*2
+    with pytest.raises(ValueError, match="Missing mixed"):
+        serial.run(tag, [2000], "mixed")
+    assert len(trials) == 2
+    serial.run(tag, [1000], "both")
+    assert trials[2] == ("inkling",tag,"cl001")
+    assert log_names[-2:] == log_names[:2]
 
 
 def test_trace_uses_dedicated_vocabulary_placement(trials):
