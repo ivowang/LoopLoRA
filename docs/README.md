@@ -2,7 +2,7 @@
 
 以 main 分支上的论文草稿为写作入口。本页索引完整分数、方法定义、复现实验和运行日志。 [paper.md](../paper.md) · [60 条训练记录 CSV](results.csv) · [两种 Fisher 基线及推导](studies/shared-fisher-lora/method.md) · [指标定义](../paper.md#43-指标与矩阵) · [归档标识](#实验名称与归档标识)
 
-**待审核实验**　[跨轮预测残差 LoRA 的实验方案](studies/cross-loop-prediction/README.md) · [预测器、配对对照与评测细节](studies/cross-loop-prediction/protocol.md)。尚未启动，未计入论文结果。
+**冻结检查点诊断**　[跨轮预测残差 LoRA 的实验方案](studies/cross-loop-prediction/README.md) · [预测器、配对对照与评测细节](studies/cross-loop-prediction/protocol.md)。正在做第一步机制验证，尚未开始完整训练。
 
 ## 论文与数据索引
 

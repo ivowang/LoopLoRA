@@ -1,6 +1,6 @@
 # 跨轮预测残差 LoRA 实验方案
 
-**待审核，未启动。** 这份方案只提出实验，Final Fisher 和 Multi-depth Fisher 仍为基线。主表与论文数据保持原样。
+**第一步机制验证进行中。** [实现与复算](../../../experiments/cross-loop-prediction-seed11/README.md)覆盖 32 个任务切换。第二步训练待讨论。Final Fisher 和 Multi-depth Fisher 仍为基线。
 
 [文档索引](../../README.md) · [预测器与评测协议](protocol.md) · [基线矩阵](../../README.md#主结果与阶段矩阵) · [既有冻结检查点干预](../../../experiments/loop-interventions-seed11/report/overview.md)
 
@@ -84,8 +84,8 @@ $R_k$ 是用前 $k-1$ 个任务的相邻轮次统计量估出的 $8\times8$ 线�
 
 ### 审核顺序与交付
 
-1. 本轮仅审核方案。没有创建训练配置、作业、后台队列或 SwanLab 运行。
-2. 方案获准后，再实现获准部分。实机实验前由全新独立审查者分别核对方法与统计、训练梯度与历史状态、vLLM 与评测一致性，处理发现的问题后再做预检。
+1. 当前授权范围是第一步，冻结已有模型，计算干预方向、留出代价和生成得分。不启动第二步的训练。
+2. 机制实验按模块复核历史状态、方向梯度、折隔离、vLLM 与评测一致性。完整训练需要单独核对可微历史求解及状态恢复。
 3. 第一步交付四组逐切换表、旧新残差热图、旧 KL 对新任务收益曲线和配对差图。第二步交付 16 张完整矩阵、对照分差与旧题丢分和新增得分、资源表及复算索引。审核期间不将候选方法填入论文主表。
 
 [末轮实验归档](../../../experiments/trace-native-ce-seed11/README.md) · [Ouro CRG 归档](../../../experiments/trace-crg-shared-fisher-seed11/README.md) · [样本与监督 token](../../../experiments/mixed-lora-seed11/report/supervision.md) · [训练程序](../../../looplora/training.py) · [基线参数量](../../../experiments/trace-native-ce-seed11/report/comparison.md#peak-trainable-parameters)
