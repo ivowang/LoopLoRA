@@ -81,6 +81,10 @@ done
 - 历史、方向和匹配分别有数据摘要与校验流程。使用两个模型各自的 Python 环境运行 `python -m experiments.cross-loop-prediction-seed11.inventory ouro` 或末参数改为 `inkling`。程序只用 CPU，按实际分词重建样本 ID 顺序、监督 token 和置换，读取原始二阶矩及探针文件的散列并校验各条件的分支尺度。[Ouro 清单](report/inventory-ouro.csv) · [Inkling 清单](report/inventory-inkling.csv) · [SwanLab 标定记录](swanlab-calibration.json)。
 
 
+## 零端点与近零干预
+
+部分 Inkling 折在原始区间内没有比零幅度更接近目标的实测候选。原规则的四折完整统计保留这些折。[补充方案](resolution.md)逐折区分零幅度、正幅度和未达，另行检查加密网格与专家选择的影响。
+
 ## 梯度方向的补充检查
 
 [推导、图与 32 次切换的结果](report/gradient.md)使用已保存的探针。先还原同一批新任务训练题的梯度，再求每个物理投影上的最小二乘残差。它检验当前轮低秩特征的共享线性变换能否复现跨轮梯度。该分析在主实验开始后增加，不参与标定与选择。仓库中的压缩表只保存投影级平方和、内积及尺度。可以只用 NumPy 和 pandas 从表中重建汇总值。

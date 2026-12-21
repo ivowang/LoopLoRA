@@ -4,7 +4,7 @@ set -euo pipefail
 cd "$(dirname "$0")/../.."
 gpu=$1 model=$2 job=$3
 shift 3
-[[ $gpu =~ ^[0-3]$ && $model =~ ^(ouro|inkling)$ && $job =~ ^(history|probes|evaluate|generate|continuations|sensitivity|preflight)$ ]] || exit 2
+[[ $gpu =~ ^[0-3]$ && $model =~ ^(ouro|inkling)$ && $job =~ ^(history|probes|evaluate|generate|continuations|sensitivity|preflight|resolution|resolution_decode|routes)$ ]] || exit 2
 base=/data0/ziyi/looplora
 study="$base/cross-loop-prediction-seed11"
 export PYTHONUNBUFFERED=1 TOKENIZERS_PARALLELISM=false HF_HUB_OFFLINE=1
