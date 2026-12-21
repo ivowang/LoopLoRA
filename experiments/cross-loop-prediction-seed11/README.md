@@ -49,9 +49,13 @@ do
     "$study/launch.sh" 0 "$model" history
     "$study/launch.sh" 0 "$model" probes
     "$study/launch.sh" 0 "$model" evaluate
-    "$study/launch.sh" 0 "$model" generate
+    "$study/launch.sh" 0 "$model" sensitivity
 done
 ```
+
+[sensitivity.py](sensitivity.py) 在同一引擎内先调用完整的主生成，再做新题分批复测。单独运行 `generate` 只生成主结果。两个模型都完成后，用下文清单程序核验数据，在根目录执行 `OPENBLAS_NUM_THREADS=1 python -m experiments.cross-loop-prediction-seed11.summary`，重评分、汇总并做配对重采样。
+
+旧题与新题的循环前向分批计算。输出头按 128 个答案位置投影，旧题单独复测和整折评分时末块长度可能不同。幅度选择只使用旧题的三折代价。若选中已有格点，汇总时逐题核对该格点与留出折复测结果。
 
 小规模预检和完整测量分目录，前者的分数不计入报告。正式运行通过配置、检查点、输入清单、源码和输出文件摘要校验，不能用旧版部分产物覆盖其他阶段。
 
