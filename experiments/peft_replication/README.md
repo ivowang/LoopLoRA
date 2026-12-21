@@ -340,6 +340,8 @@ python -m experiments.peft_replication.resume_audit inspect mixed
 CUDA_VISIBLE_DEVICES=4 python -m experiments.peft_replication.resume_audit replay mixed
 ```
 
+三条轨迹在迁移前后均可比的七个日志点全部吻合。其中[混合组的独立复算](diagnostics/inkling-trace/mixed-restart.json)覆盖第 17,153–17,280 步，2,032 次样本暴露、118,516 个监督 token。GPU 4 与 GPU 6 的逐步记录相同，区间末尾的适配器、AdamW 和随机数状态逐位一致。
+
 ### TRACE 的词表暂存与评测复核
 
 1k 混合模型首次在 C-STANCE 第二批（118 行，补齐到 230 个 token，预填充分块 32）显存不足。换用 CUDA 异步分配器后在同一批仍然失败。两次都没有生成该任务的完整结果。将第一批唯一的完整记录移至独立检查目录，保留训练、分批、原生前向和生成参数。此后所有 Inkling × TRACE 主评和重放都从同一个[专用入口](trace_decode.py)启动。Accelerate 将冻结的输入词嵌入和输出头暂存于主机，使用时加载至 CUDA，程序仍调用原生模型计算。
@@ -400,9 +402,17 @@ CUDA_VISIBLE_DEVICES=6 python -m experiments.peft_replication.inkling_calibratio
 CUDA_VISIBLE_DEVICES=6 python -m experiments.peft_replication.inkling_calibration inkling-trace cl128 6
 ```
 
+### Inkling × TRACE 串行 512k 的 Py150 标定
+
+GPU 7 在第 18,319 步结束第四项。Fisher 压缩中，批内索引 10 的 72 × 2,304 矩阵触发一次 SVD 回退。保存此步恢复件，再用 GPU 4 从第 18,432 步恢复冻结的前四个分支。用同样的 128 条输入、1,872 个监督 token 和种子 101920 重算第四项，第 63/129 次求解复现相同回退。24 份历史矩阵均与第 18,319 步保存的原件逐位一致。[复算摘要](diagnostics/inkling-trace/cl512-04-replay.json)
+
+```bash
+CUDA_VISIBLE_DEVICES=4 python -m experiments.peft_replication.inkling_calibration inkling-trace cl512 4
+```
+
 ### Inkling 的 CPU 复算
 
-用[同一程序](fallback_threads.py)在 1、2、3 个 CPU 线程的独立进程中复算以上六次回退。六次捕获的秩 24 矩阵均在三个配置下逐位一致。记录列出输出摘要和逐元素检查结果，覆盖 CRG 的 [128k](diagnostics/inkling-crg/cl128-06-threads.json)、[256k](diagnostics/inkling-crg/cl256-08-threads.json)、[512k](diagnostics/inkling-crg/cl512-06-threads.json) 及 TRACE 的 [32k](diagnostics/inkling-trace/cl032-07-threads.json)、[128k](diagnostics/inkling-trace/cl128-06-threads.json)、[512k 首项](diagnostics/inkling-trace/cl512-01-threads.json)。
+用[同一程序](fallback_threads.py)在 1、2、3 个 CPU 线程的独立进程中复算以上七次回退。七次捕获的秩 24 矩阵均在三个配置下逐位一致。记录列出输出摘要和逐元素检查结果，覆盖 CRG 的 [128k](diagnostics/inkling-crg/cl128-06-threads.json)、[256k](diagnostics/inkling-crg/cl256-08-threads.json)、[512k](diagnostics/inkling-crg/cl512-06-threads.json) 及 TRACE 的 [32k](diagnostics/inkling-trace/cl032-07-threads.json)、[128k](diagnostics/inkling-trace/cl128-06-threads.json)、[512k 首项](diagnostics/inkling-trace/cl512-01-threads.json)、[512k 第四项](diagnostics/inkling-trace/cl512-04-threads.json)。
 
 ### 成绩和证据
 
