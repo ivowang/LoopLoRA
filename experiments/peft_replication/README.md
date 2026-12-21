@@ -372,9 +372,17 @@ CUDA_VISIBLE_DEVICES=5 python -m experiments.peft_replication.inkling_calibratio
 CUDA_VISIBLE_DEVICES=6 python -m experiments.peft_replication.inkling_calibration inkling-trace cl032 7
 ```
 
+### Inkling × TRACE 串行 128k 的 NumGLUE-cm 标定
+
+第 5,921 步完成第六项。GPU 3 在批内索引 1 的 72 × 2,304 矩阵触发一次 SVD 回退。另存阶段恢复件，在 GPU 6 从该步的六个冻结分支重算 128 条输入、294 个监督 token，种子 101922。第 21/129 次求解复现相同回退。24 份历史矩阵与第 5,921 步留存的原件及第 6,144 步的冻结历史逐位一致。[复算摘要](diagnostics/inkling-trace/cl128-06-replay.json)
+
+```bash
+CUDA_VISIBLE_DEVICES=6 python -m experiments.peft_replication.inkling_calibration inkling-trace cl128 6
+```
+
 ### Inkling 的 CPU 复算
 
-用[同一程序](fallback_threads.py)在 1、2、3 个 CPU 线程的独立进程中复算以上五次回退。五次捕获的秩 24 矩阵均在三个配置下逐位一致。记录列出输出摘要和逐元素检查结果，覆盖 CRG 的 [128k](diagnostics/inkling-crg/cl128-06-threads.json)、[256k](diagnostics/inkling-crg/cl256-08-threads.json)、[512k](diagnostics/inkling-crg/cl512-06-threads.json) 及 TRACE 的 [32k](diagnostics/inkling-trace/cl032-07-threads.json)、[512k 首项](diagnostics/inkling-trace/cl512-01-threads.json)。
+用[同一程序](fallback_threads.py)在 1、2、3 个 CPU 线程的独立进程中复算以上六次回退。六次捕获的秩 24 矩阵均在三个配置下逐位一致。记录列出输出摘要和逐元素检查结果，覆盖 CRG 的 [128k](diagnostics/inkling-crg/cl128-06-threads.json)、[256k](diagnostics/inkling-crg/cl256-08-threads.json)、[512k](diagnostics/inkling-crg/cl512-06-threads.json) 及 TRACE 的 [32k](diagnostics/inkling-trace/cl032-07-threads.json)、[128k](diagnostics/inkling-trace/cl128-06-threads.json)、[512k 首项](diagnostics/inkling-trace/cl512-01-threads.json)。
 
 ### 成绩和证据
 
