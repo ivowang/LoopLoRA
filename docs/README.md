@@ -2,6 +2,8 @@
 
 以 main 分支上的论文草稿为写作入口。本页索引完整分数、方法定义、复现实验和运行日志。 [paper.md](../paper.md) · [60 条训练记录 CSV](results.csv) · [两种 Fisher 基线及推导](studies/shared-fisher-lora/method.md) · [指标定义](../paper.md#43-指标与矩阵) · [归档标识](#实验名称与归档标识)
 
+**待审核实验**　[跨轮预测残差 LoRA 的实验方案](studies/cross-loop-prediction/README.md) · [预测器、配对对照与评测细节](studies/cross-loop-prediction/protocol.md)。尚未启动，未计入论文结果。
+
 ## 论文与数据索引
 
 [可筛选的结果表](results.csv)每条训练轨迹一行。用 `role` 筛选 32 条 `baseline` 与 4 条 `capacity` 即可得到论文表 1 的持续学习部分。`readout_control` 和 `path_control` 分别是标定读出与梯度路径、保留目标的额外对照。`offline` 是离线混合训练。
