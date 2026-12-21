@@ -4,7 +4,7 @@ set -euo pipefail
 cd "$(dirname "$0")/../.."
 gpu=$1 model=$2 job=$3
 shift 3
-[[ $gpu =~ ^[0-3]$ && $model =~ ^(ouro|inkling)$ && $job =~ ^(history|probes|evaluate|generate|continuations|sensitivity|preflight|resolution|resolution_decode|routes)$ ]] || exit 2
+[[ $gpu =~ ^[0-3]$ && $model =~ ^(ouro|inkling)$ && $job =~ ^(history|probes|evaluate|generate|continuations|sensitivity|preflight|resolution|resolution_decode|routes|matched_routes)$ ]] || exit 2
 base=/data0/ziyi/looplora
 study="$base/cross-loop-prediction-seed11"
 export PYTHONUNBUFFERED=1 TOKENIZERS_PARALLELISM=false HF_HUB_OFFLINE=1
@@ -40,4 +40,5 @@ PY
 export CUDA_VISIBLE_DEVICES="$ordinal"
 export LOOPLORA_PHYSICAL_GPU="$gpu"
 echo "$(date -Iseconds) GPU $gpu $model $job $*"
+if [[ $job == routes ]]; then job=route_jobs; fi
 exec "$python" -m "experiments.cross-loop-prediction-seed11.$job" "$model" "$@"
