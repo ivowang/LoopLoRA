@@ -14,6 +14,7 @@ from time import monotonic
 import numpy as np
 
 from . import estimates as es
+from .estimates import SIDES, conditional, quantiles
 from . import evaluate as ev, generate as gen, probes, sensitivity
 from .common import artifact, inp, op, run
 from .inventory import REPORT, table
@@ -39,7 +40,6 @@ ENERGY_NAMES = (
     "arch_exact",
 )
 DRAW_NAMES = ("paired", "diff", "shuffle", "current", "exact")
-SIDES = ("old", "recent", "new")
 STATS = ("kl", "nll_gain", "anchor", "score", "change_pp", "loss_pp", "gain_pp")
 CONTRASTS = (
     "old_kl",
@@ -52,7 +52,6 @@ CONTRASTS = (
     "new_half_change_pp",
     "new_stripped_change_pp",
 )
-QUANTILES = ("mean", "lo", "hi", "leave_min", "leave_max")
 
 
 def compact(name, rows, destination):
@@ -80,22 +79,6 @@ def plain(value):
 
 def scalar(values):
     return {name: plain(x) for name, x in values.items()}
-
-
-def quantiles(values):
-    return dict(zip(QUANTILES, es.describe(values), strict=True))
-
-
-def conditional(index, values, half):
-    """Observed estimates and paired prompt draws on the same set of questions."""
-    mat = np.stack(list(values.values()), axis=1)
-    result = {}
-    for side in SIDES:
-        agg = index.aggregate(mat, side)
-        for i, name in enumerate(values):
-            result[side + "_" + name] = agg[:, i]
-    result["new_half_score"] = index.weights[-1] @ (100 * half)
-    return result
 
 
 def energy_rows(index, pair, res, raw):

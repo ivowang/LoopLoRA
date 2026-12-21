@@ -5,8 +5,8 @@ from hashlib import sha256
 
 import numpy as np
 
-from .evaluate import cost, crossing
-from .mechanism import GRID
+SIDES = ("old", "recent", "new")
+QUANTILES = ("mean", "lo", "hi", "leave_min", "leave_max")
 
 DRAWS = 2000
 CORE = ("state", "paired", "shuffle", "diff")
@@ -110,8 +110,14 @@ def effects(base, treated, kl, gain):
     )
 
 
-def interpolate(kl, gain, task, fold, target, grid=GRID):
+def interpolate(kl, gain, task, fold, target, grid=None):
     """Use the first old-only crossing. No accuracy is estimated by interpolation."""
+    from .evaluate import cost, crossing
+
+    if grid is None:
+        from .mechanism import GRID
+
+        grid = GRID
     alpha = np.full(4, np.nan)
     x = np.full(len(task), np.nan)
     y = x.copy()
@@ -146,6 +152,22 @@ def describe(data):
         leave.min() if leave is not None else None,
         leave.max() if leave is not None else None,
     )
+
+
+def quantiles(values):
+    return dict(zip(QUANTILES, describe(values), strict=True))
+
+
+def conditional(index, values, half):
+    """Observed estimates and paired prompt draws on the same set of questions."""
+    mat = np.stack(list(values.values()), axis=1)
+    result = {}
+    for side in SIDES:
+        agg = index.aggregate(mat, side)
+        for i, name in enumerate(values):
+            result[side + "_" + name] = agg[:, i]
+    result["new_half_score"] = index.weights[-1] @ (100 * half)
+    return result
 
 
 def paired_indices(coverage, foil, scope):

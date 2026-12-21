@@ -5,7 +5,7 @@ import csv
 import fcntl
 from importlib import import_module
 import json
-from math import isfinite
+from math import isfinite, isclose
 from pathlib import Path
 
 from experiments import swanlab_tracking as online
@@ -47,20 +47,75 @@ def calibration(group, rows, fields=FIELDS):
     return result
 
 
+RULES = ("paired", "state", "diff", "all", "current", "shuffle")
+QUALITY = ("positive_folds", "zero_folds", "unreachable_folds", "within_band")
+PERFORMANCE = ("old_kl", "new_nll_gain", "new_change_pp", "old_change_pp", "new_half_change_pp")
+RESOLUTION_GROUPS = ("inkling-trace", "inkling-crg")
+
+
+def measures(rows):
+    if len(rows) != len(RULES) or {r["arm"] for r in rows} != set(RULES):
+        raise ValueError("Incomplete rule list.")
+    result = {}
+    for row in rows:
+        counts = [int(row[k]) for k in QUALITY]
+        if min(counts) < 0 or sum(counts[:3]) != 4 or counts[3] > 4:
+            raise ValueError("Invalid number of folds.")
+        keys = QUALITY if counts[2] else (*QUALITY, *PERFORMANCE)
+        for key in keys:
+            value = float(row[key])
+            if not isfinite(value):
+                raise ValueError("Invalid group result.")
+            result[row["arm"] + "/" + key] = value
+    return result
+
+
 def records(group, stage):
     model, b = group.split("-")
     if stage == "calibration":
         with (REPORT / f"inventory-{model}.csv").open() as f:
             return calibration(group, [r for r in csv.DictReader(f) if r["bench"] == b])
-    data = json.loads((REPORT / "metrics.json").read_bytes())[group]
-    if len(data) != (7 if b == "trace" else 9):
-        raise ValueError("Missing switches in validated results.")
-    result = []
-    for i, values in enumerate(data, 1):
-        if not values or not all(map(isfinite, values.values())):
-            raise ValueError("Nonfinite or missing diagnostic.")
-        result.append(online.Point("diagnostic", i, values))
-    return result
+    supplement = stage == "resolution"
+    if supplement and group not in RESOLUTION_GROUPS:
+        raise ValueError("Only the two Inkling groups have near-zero controls.")
+    tag = "expanded" if supplement else "primary"
+    with (REPORT / "response.csv").open() as f:
+        response = [r for r in csv.DictReader(f) if r["group"] == group and r["regime"] == tag]
+    if supplement:
+        with (REPORT / "resolution" / "routes.csv").open() as f:
+            routes = [r for r in csv.DictReader(f) if r["group"] == group and r["side"] == "old"]
+        data = {i: {} for i in sorted({int(r["i"]) for r in routes})}
+        for i, values in data.items():
+            checks = [r for r in routes if int(r["i"]) == i]
+            if len(checks) != 6:
+                raise ValueError("Missing routing measurements.")
+            for row in checks:
+                level = {2.0**-20: "2m20", 2.0**-10: "2m10", 1 / 32: "2m5"}[float(row["alpha"])]
+                for k in ("kl", "fixed_kl", "fraction_expert_sets", "fraction_qv"):
+                    values["route_" + row["arm"] + "/" + level + "_" + k] = float(row[k])
+            if len(values) != 24:
+                raise ValueError("Invalid route panel.")
+            if not int(checks[0]["triggered"]):
+                continue
+            values.update(measures([r for r in response if int(r["i"]) == i]))
+    else:
+        data = dict(enumerate(json.loads((REPORT / "metrics.json").read_bytes())[group], 1))
+        if len(data) != (7 if b == "trace" else 9):
+            raise ValueError("Missing switches in validated results.")
+        with (REPORT / "gradient.csv").open() as f:
+            gradients = [r for r in csv.DictReader(f) if r["group"] == group and r["projection"] == "both"]
+        for i, values in data.items():
+            for k, v in measures([r for r in response if int(r["i"]) == i]).items():
+                if k in values and not isclose(values[k], v, abs_tol=1.0e-11):
+                    raise ValueError("Different online measurement.")
+                values.setdefault(k, v)
+            for row in gradients:
+                if int(row["i"]) == i:
+                    for k in ("outside", "slope_ratio"):
+                        values["gradient/" + row["arm"] + "_" + k] = float(row[k])
+    if not data or any(not values or not all(map(isfinite, values.values())) for values in data.values()):
+        raise ValueError("Nonfinite or missing diagnostic.")
+    return [online.Point(stage, i, values) for i, values in data.items()]
 
 
 def send(group, stage, folder, points):
@@ -108,11 +163,12 @@ def send(group, stage, folder, points):
 def main():
     cli = ArgumentParser(description=__doc__)
     cli.add_argument("action", choices=("send", "verify"))
-    cli.add_argument("stage", choices=("calibration", "results"))
+    cli.add_argument("stage", choices=("calibration", "results", "resolution"))
     cli.add_argument("--group", choices=prior.design.GROUPS)
     args = cli.parse_args()
     receipts = {}
-    for group in [args.group] if args.group else prior.design.GROUPS:
+    groups = RESOLUTION_GROUPS if args.stage == "resolution" else prior.design.GROUPS
+    for group in [args.group] if args.group else groups:
         m, b = group.split("-")
         folder = ROOT / m / (b + "-" + args.stage)
         folder.mkdir(exist_ok=True, parents=True)
