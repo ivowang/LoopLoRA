@@ -4,7 +4,7 @@
 
 ## 正式训练与实现对照
 
-Ouro × TRACE 正式曲线使用 [ouro_native.py](ouro_native.py)。计划从头运行 1 条混合轨迹和 10 次独立串行训练，统一使用原生补齐 SDPA。两组共 96,903 次更新。此前采用自定义融合算子的[完整十档](report/ouro-trace-packed/README.md)只作实现对照。其[跨模型表](report/comparison-trace-packed/README.md)保留切换时的四档记录。
+Ouro × TRACE 正式曲线使用 [ouro_native.py](ouro_native.py)。1 条混合轨迹和 10 次独立串行训练均已从底座跑完，统一使用原生补齐 SDPA。两组共 96,903 次更新，[正式十档](report/ouro-trace/README.md)的 33,660 条主评与同量重放回答逐题 token 相同。此前采用自定义融合算子的[完整十档](report/ouro-trace-packed/README.md)只作实现对照。其[跨模型表](report/comparison-trace-packed/README.md)保留切换时的四档记录。
 
 两种路径各自使用一个 `REP_ROOT`。原生入口在新目录创建 `native-ouro.json`，拒绝复用已有训练、评测或预检。核算会检查训练清单中的源码摘要、预检和每步微批数。正式报告写入 `report/ouro-trace`，实现对照写入 `report/ouro-trace-packed`。两套评分表的 `training_path` 分别为 `native-sdpa` 和 `packed`。跨模型报告和离线页只读前一套。
 
@@ -420,17 +420,24 @@ CUDA_VISIBLE_DEVICES=6 python -m experiments.peft_replication.inkling_calibratio
 
 ### 在另一台机器上复核十档成绩
 
-[Inkling × CRG 原始记录](report/inkling-crg/records.zip)含 11 条训练轨迹的 834 份分步记录、20 个端点的主评与重放、两次生成的分批记录和输出 token。无需自行解压。原始底座、适配器权重、优化器状态、数据集和输入提示都不在压缩包内。
+每个压缩包包含 11 条训练轨迹、20 个端点的主评与重放、两次生成的分批记录和输出 token。无需自行解压。原始底座、适配器权重、优化器状态、数据集和输入提示都不在压缩包内。
+
+| 原始记录 | 更新步数 | 分步记录文件 | 主评回答 | 重放回答 |
+| --- | ---: | ---: | ---: | ---: |
+| [Ouro × TRACE 原生](report/ouro-trace/records.zip) | 96,903 | 840 | 33,660 | 33,660 |
+| [Inkling × CRG](report/inkling-crg/records.zip) | 95,930 | 834 | 51,200 | 51,200 |
 
 使用上文对应模型的 Python 环境和分词器。设置 `REP_DATA` 指向原有输入目录，Inkling 另需 `INKLING_SNAPSHOT`，Ouro 另需 `LOOPLORA_OURO_SNAPSHOT`。每项任务都需 `dev.jsonl` 和 `test.jsonl`。程序按清单核对两个切分的摘要，使用测试题提示过滤开发集中的重合提示。测试题不计分。以下命令无需 GPU、`REP_ROOT` 或训练权重。
 
 ```bash
+# 在各自的 Transformers 环境下分开执行
+CUDA_VISIBLE_DEVICES="" python -m experiments.peft_replication.records verify ouro-trace
 CUDA_VISIBLE_DEVICES="" python -m experiments.peft_replication.records verify inkling-crg
 ```
 
 [核验程序](records.py)在临时目录中按 11 份训练清单逐步重建有效批、样本数、微批数、监督 token 数和标定索引，核对各步所在记录的父摘要与公开的 `training.csv`。随后用固定分词器核对两次生成，逐题重新判分，在临时目录重建分数、逐项分差、宏平均、首次达到及回落、适用的空白检查和报告正文，逐文件对照已发表版本。
 
-存档核验只能检查权重摘要。原机另用 `report --final` 与 `ledger --final --archived` 核对实际模型、恢复件、训练环境和标定重放。两项核验通过后，在对应的原生实验目录环境执行 `python -m experiments.peft_replication.records pack inkling-crg` 可重建压缩包。打包程序只在十档完整且重建的报告与原文件相同时发布。
+存档核验只能检查权重摘要。原机另用 `report --final` 与 `ledger --final --archived` 核对实际模型、恢复件、训练环境和标定重放。两项核验通过后，在对应的原生实验目录环境将上面命令的 `verify` 换成 `pack` 可重建压缩包。打包程序只在十档完整且重建的报告与原文件相同时发布。
 
 ### 回答格式与首个 token 检查
 

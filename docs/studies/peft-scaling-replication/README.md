@@ -1,6 +1,6 @@
 # LoopLoRA 动机实验的跨模型与跨基准复现
 
-**原生实验已复核 26/30 档。** Ouro × TRACE 完成九档，Inkling × CRG 完成十档，Inkling × TRACE 完成七档。先前使用自定义算子训练的十档只作实现对照。[已批准的设计](https://github.com/ivowang/LoopLoRA/tree/f0899a3/docs/studies/peft-scaling-replication)与三份样本清单保留。[代码、工作记录和数值差异](../../../experiments/peft_replication/README.md)
+**原生实验已复核 27/30 档。** Ouro × TRACE 完成十档，Inkling × CRG 完成十档，Inkling × TRACE 完成七档。先前使用自定义算子训练的十档只作实现对照。[已批准的设计](https://github.com/ivowang/LoopLoRA/tree/f0899a3/docs/studies/peft-scaling-replication)与三份样本清单保留。[代码、工作记录和数值差异](../../../experiments/peft_replication/README.md)
 
 ## 已复核的结果
 
@@ -14,6 +14,8 @@
 **原始 Ouro × CRG 的缓存复评。** 十档混合与串行共 20 份权重均已用 Transformers 内置的 `dynamic_full` 重新评测，沿用原始分批。新主评与独立合并后的重放逐题 token 一致。与原先的 51,200 条主评记录相比，回答文本、生成长度、终止原因、格式和正误均无变化。旧记录未保存完整 token 序列。原曲线与各项分数保持不变。[核验方法与原始生成记录](../../../experiments/peft_replication/README.md#复核-ouro-在-crg-上的生成缓存) · [逐项对照](../../../experiments/peft_replication/diagnostics/ouro-crg-dynamic/comparison.csv)
 
 ### A　Ouro × TRACE 原生训练
+
+[正式十档曲线与 OP](../../../experiments/peft_replication/report/ouro-trace/README.md) · [原始记录压缩包](../../../experiments/peft_replication/report/ouro-trace/records.zip) · [无需 GPU 的复算步骤](../../../experiments/peft_replication/README.md#在另一台机器上复核十档成绩)
 
 使用固定的官方 Ouro 权重和模型代码，原生补齐 SDPA 完成监督更新和 Fisher 标定。混合从底座开始连续训练一次，串行逐档重启，原生贪心评测并在独立合并后重放。[专用训练入口](../../../experiments/peft_replication/ouro_native.py)与[计划微批量](../../../experiments/peft_replication/diagnostics/ouro-trace-native/cost.csv)单独归档。两组[原生预检](../../../experiments/peft_replication/README.md#原生预检)均通过恢复、独立合并及压力批检查。正式表只收录完成全部任务和两轮独立生成核验的配对。
 
@@ -33,7 +35,13 @@
 
 **128k。** 两组各 8,092 步、7,987,981 个监督 token。混合 OP 为 56.75，串行为 53.56，按未舍入分数计算，串行低 3.18 个百分点。与 64k 相比，串行减混合的分差变动 −1.69 个百分点，其中 −1.52 来自 NumGLUE-cm。该项混合答对 24/41，串行答对 18/41，两组相差 6 题，64k 时相差 1 题。剔除这项后，128k 其余七项的平均分仍为混合高 1.55 个百分点。FOMC 上串行多答对 14 题，C-STANCE 上少答对 18 题。[分差与逐题配对计数](../../../experiments/peft_replication/report/ouro-trace/comparison.csv)
 
-**256k。** 两组各 16,163 步、15,981,753 个监督 token。混合 OP 为 57.30，串行为 52.67，按未舍入分数计算，串行低 4.64 个百分点。与 128k 相比，分差扩大 1.45 个百分点。两项 NumGLUE 的答对题数之差都未变，变化最大的是 MeetingBank。该项混合与串行的 ROUGE-L 差距从 6.10 分扩大到 12.71 分，对 OP 差距增加贡献 0.83 个百分点。两组各有 16 和 28 条回答达到生成上限。逐一剔除任一项，其余七项平均分仍为混合更高。[逐任务得分与生成长度](../../../experiments/peft_replication/report/ouro-trace/scores.csv) · [第七项标定的跨卡重算](../../../experiments/peft_replication/README.md#原生-ouro-串行-256k-的-numglue-ds-标定)
+**256k。** 两组各 16,163 步、15,981,753 个监督 token。混合 OP 为 57.30，串行为 52.67，按未舍入分数计算，串行低 4.64 个百分点。与 128k 相比，分差扩大 1.45 个百分点。两项 NumGLUE 的答对题数之差都未变，变化最大的是 MeetingBank。该项混合与串行的 ROUGE-L 差距从 6.10 分扩大到 12.71 分，对 OP 差距增加贡献 0.83 个百分点。在 MeetingBank 的 256 题中，混合组有 16 条、串行组有 28 条回答因达到生成上限而停止。逐一剔除任一项，其余七项平均分仍为混合更高。[逐任务得分与生成长度](../../../experiments/peft_replication/report/ouro-trace/scores.csv) · [第七项标定的跨卡重算](../../../experiments/peft_replication/README.md#原生-ouro-串行-256k-的-numglue-ds-标定)
+
+**512k。** 两组各 32,292 步、31,953,510 个监督 token。混合 OP 为 57.96，串行为 54.98，串行低 2.98 个百分点。两组各有四个任务更高。MeetingBank 的 ROUGE-L 分别为 54.43 和 40.34，NumGLUE-cm 分别答对 27/41 和 22/41。这两项合计贡献 −3.28 个百分点，其余六项合计贡献 +0.30 个百分点。调整评分空白后分差不变，去重后为 −3.06。[逐项分差](../../../experiments/peft_replication/report/ouro-trace/comparison.csv)
+
+**十档结果。** 混合组在十档的 OP 均更高，最小差距在 16k（0.74 点），最大差距在 1k（8.32 点）。逐一移除任务的 80 次复算中，只有 8k、16k 单独移除 NumGLUE-cm 会改变方向。任务之间的差异比均分更明显。FOMC 在九档上串行更高，只有 2k 混合更高。MeetingBank 和 NumGLUE-cm 在十档上均为混合更高。
+
+**达到相同任务分数的样本量。** 在 FOMC 上，以混合组在十档中的最高分 178/256 为参照，串行在 8k 首次达到，混合在 32k 首次达到。串行在 16k、64k 和 128k 又低于这个分数。NumGLUE-cm 上以串行组的最高分 22/41 为参照，混合在 64k 首次达到，串行在 512k 首次达到。两例均取两组最高分中较低的一个，便于比较。其他所有实测分数及后续回落均列于[首次达到表](../../../experiments/peft_replication/report/ouro-trace/thresholds.csv)。
 
 正式评测直接调用官方 `model.generate`，选用 Transformers 内置的 `dynamic_full`，按原方案对同一批题做四轮贪心生成。默认缓存与当前 Transformers 的掩码长度处理在左补齐批次上存在兼容问题。主评和独立重放逐题比对 token，并逐批核验 96 个循环层槽的长度。[掩码与缓存对照](../../../experiments/peft_replication/README.md#原生生成与缓存核验)同时给出关闭缓存的参考值。[CUDA 压力测试](../../../experiments/peft_replication/preflight/ouro-trace-native/cache-cuda.json)覆盖 Py150、MeetingBank 和 C-STANCE 的三个不等长批次，均生成至预定上限。
 

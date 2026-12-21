@@ -406,6 +406,18 @@ Inkling 只在 32k 时串行均分更高。该档两个底座的串行模型在 
 
 这一对照的正式训练和 Fisher 标定都使用官方 Ouro 模型及原生补齐 SDPA。推理直接调用官方贪心生成，使用 Transformers 内置的 `dynamic_full` 缓存，逐题比对独立重放生成的 token。[缓存与掩码核验](experiments/peft_replication/README.md#原生生成与缓存核验)
 
+![Ouro-1.4B Base 在 TRACE 上随监督样本暴露量变化的八项开发集分数](experiments/peft_replication/report/ouro-trace/curves.png)
+
+| 总暴露量 | 1k | 2k | 4k | 8k | 16k | 32k | 64k | 128k | 256k | 512k |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 混合 LoRA | 47.02 | 47.23 | 49.31 | 54.31 | 55.06 | 56.48 | 57.20 | 56.75 | 57.30 | 57.96 |
+| 串行 LoopLoRA | 38.70 | 41.63 | 48.16 | 53.37 | 54.32 | 55.13 | 55.70 | 53.56 | 52.67 | 54.98 |
+| 串行减混合（百分点） | −8.32 | −5.61 | −1.15 | −0.94 | −0.74 | −1.34 | −1.50 | −3.18 | −4.64 | −2.98 |
+
+Ouro 在 TRACE 上十档均为混合组 OP 较高。两组最接近的一档是 16k，相差 0.74 个百分点。逐一去掉八项中的任一项，只有在 8k 和 16k 去掉 NumGLUE-cm 后，剩余七项的均分才转为串行更高。512k 时两组各有四项得分更高，但各项的分差大小不同。MeetingBank 和 NumGLUE-cm 合计使串行 OP 低 3.28 个百分点，其余六项合计使串行 OP 高 0.30 个百分点。[十档成绩与逐项剔除](experiments/peft_replication/report/ouro-trace/README.md)
+
+同一模型在不同任务上，哪种训练方式以更少的样本达到相同分数？我们用两个例子说明，每项都取两组实测最高分中较低的一个作参照。FOMC 在十档中有九档是串行组得分更高。要在 256 题中至少答对 178 题，串行组在 8k 首次达到，混合组在 32k 首次达到。NumGLUE-cm 的十档均为混合组得分更高。要在 41 题中至少答对 22 题，混合组在 64k 首次达到，串行组在 512k 首次达到。首次达到不保证后续档位维持该分数。例如 FOMC 的串行分数在 16k、64k 和 128k 都低于这一参照。所有比较均限于实际测量的十档。[各任务所有实测分数的首次达到和后续回落](experiments/peft_replication/report/ouro-trace/thresholds.csv)
+
 早期的实现对照使用去补齐的变长注意力、融合投影和自定义算子。两条路径在相同初始化下抽查的四个实际批次中，LoRA 梯度余弦相似度为 0.6019 至 0.9985。实现对照的十档分数单独归档，不进入原生训练表。各次串行训练只评最终状态，曲线无法直接测量先前任务的遗忘量。[跨模型实验记录](docs/studies/peft-scaling-replication/README.md) · [实现对照及十档成绩](docs/studies/peft-scaling-replication/packed-ouro.md) · [计算路径核对](experiments/peft_replication/README.md#初始数值核对)
 
 ## 5. 实验范围与重复计量
