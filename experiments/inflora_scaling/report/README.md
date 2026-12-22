@@ -4,7 +4,7 @@
 
 | 底座与基准 | A 训练量 | B 任务数 | 去重配对 | 已评 InfLoRA | 已评新增 LoRA |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| [Ouro-1.4B Base × CRG](ouro-crg/README.md) | 7/9 | 0/20 | 7/27 | 7/27 | 4/18 |
+| [Ouro-1.4B Base × CRG](ouro-crg/README.md) | 7/9 | 2/20 | 9/27 | 9/27 | 4/18 |
 | [Ouro-1.4B Base × TRACE](ouro-trace/README.md) | 4/9 | 0/16 | 4/23 | 4/23 | 0/14 |
 | [Inkling 2 Mini Base × CRG](inkling-crg/README.md) | 5/9 | 0/20 | 5/27 | 5/27 | 0/18 |
 | [Inkling 2 Mini Base × TRACE](inkling-trace/README.md) | 2/9 | 0/16 | 2/23 | 2/23 | 0/14 |
@@ -35,3 +35,12 @@
 | Inkling × CRG | 16k | 45.08 | 44.45 | −0.62 |
 | Inkling × TRACE | 1k | 52.81 | 26.39 | −26.42 |
 | Inkling × TRACE | 2k | 60.52 | 28.19 | −32.32 |
+
+## B　前 k 项已见任务的宏平均
+
+完整预算是串行训练学完全部任务时的暴露量。每对模型使用同一组前 k 项及相同的实际暴露量。
+
+| 底座与基准 | 完整预算 | k | 实际暴露 | 混合 LoRA | 串行 InfLoRA | 差值 |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Ouro × CRG | 128k | 1 | 12,800 | 6.64 | 5.86 | −0.78 |
+| Ouro × CRG | 128k | 2 | 25,600 | 37.50 | 23.05 | −14.45 |

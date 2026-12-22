@@ -1,6 +1,6 @@
 # Ouro-1.4B Base × CRG
 
-原生 d=4，seed 101。按开发集逐任务等权计分。已核对 7/27 对不同终点。差值均为 InfLoRA 减混合 LoRA，单位为百分点，用原始分数相减后舍入。
+原生 d=4，seed 101。按开发集逐任务等权计分。已核对 9/27 对不同终点。差值均为 InfLoRA 减混合 LoRA，单位为百分点，用原始分数相减后舍入。
 
 [方案与任务顺序](../../../../docs/studies/inflora-scaling/README.md) · [原全任务混合对照](../../controls/ouro-crg.csv) · [均分和分解](averages.csv) · [逐项分数](tasks.csv) · [核验记录](../../evidence/ouro-crg/) · [完整轨迹的逐题回答](../../records/ouro-crg/)
 
@@ -28,8 +28,17 @@
 
 ### 完整序列 128k
 
-已核对 0/10 个阶段。
+已核对 2/10 个阶段。
+
+| k | 第 k 项 | 已暴露 | 步数 | 混合 LoRA | 串行 InfLoRA | 差值 |
+| ---: | --- | ---: | ---: | ---: | ---: | ---: |
+| 1 | base_conversion | 12,800 | 800 | 6.64 | 5.86 | −0.78 |
+| 2 | binary_alternation | 25,600 | 1,600 | 37.50 | 23.05 | −14.45 |
 
 ### 完整序列 256k
 
 已核对 0/10 个阶段。
+
+![每个任务前缀的两组已见任务均分](prefix.png)
+
+[双图 PDF](prefix.pdf)

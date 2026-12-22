@@ -70,6 +70,17 @@ A 报告全部任务的等权均分。B 的主比较是前 $k$ 项已见任务�
 
 [四组配对表](../../../experiments/inflora_scaling/report/README.md)汇总完成的终点，逐任务图、均分和原始生成记录分组保留在 [Ouro × CRG](../../../experiments/inflora_scaling/report/ouro-crg/README.md)、[Ouro × TRACE](../../../experiments/inflora_scaling/report/ouro-trace/README.md)、[Inkling × CRG](../../../experiments/inflora_scaling/report/inkling-crg/README.md)、[Inkling × TRACE](../../../experiments/inflora_scaling/report/inkling-trace/README.md)。只有一侧完成的点不计算分差。
 
+**如何读任务数曲线。** 以 [Ouro × CRG 的 128k 轨迹](../../../experiments/inflora_scaling/report/ouro-crg/prefix.png)为例。第一个点两边各训练 12,800 条次 base_conversion。第二个点的 InfLoRA 接着训练 12,800 条次 binary_alternation。对应的 LoRA 从底座重新训练，每个有效批都包含这两项。两组在第二个点均累计 25,600 条次、1,600 步、88,304 个监督 token。以下列出[同一批开发题的命中数](../../../experiments/inflora_scaling/report/ouro-crg/tasks.csv)，每项 256 题。表中只展示已见任务。
+
+| 已训练任务数 | 训练方法 | base_conversion | binary_alternation | 已见任务均分 |
+| ---: | --- | ---: | ---: | ---: |
+| 1 | 单任务 LoRA | 17 | — | 6.64 |
+| 1 | 串行 InfLoRA | 15 | — | 5.86 |
+| 2 | 混合 LoRA | 18 | 174 | 37.50 |
+| 2 | 串行 InfLoRA | 13 | 105 | 23.05 |
+
+第二个点的均分差为 −14.45 个百分点。两组在第一项相差 5 题，在第二项相差 69 题。单看串行轨迹，第一项从 15 题降到 13 题。这个例子区分了同一阶段的两种方法之差与同一模型对旧任务的保留情况。
+
 **TRACE 对空白的敏感性。** 观察到 Inkling × TRACE 的 1k 结果后，我们沿用旧版的[空白复算规则](../../../experiments/peft_replication/audit.py)，对两个底座、两个训练方案和所有归档配对做相同的补充检查。ScienceQA 的原指标读取生成回答的第一个字符，空格或换行也占一个字符。复算时先去掉开头空白。C-STANCE、FOMC 和两项 NumGLUE 在复算时先去掉首尾空白，仍要求全文精确匹配。其余三项分数不动。没有从长回答中提取数字或重新生成。曲线和均分表保留原指标。
 
 在 Inkling × TRACE 的 1k 终点，串行 InfLoRA 的 ScienceQA 回答中，188 条以空格开头，68 条以换行开头，原始计分答对 0/256，复算答对 231/256。混合 LoRA 两次均为 232/256。串行组 NumGLUE-cm 和 NumGLUE-ds 的原始命中均为 0，复算分别为 9/41 和 1/162。八项均分的原始差值为 −26.42 个百分点，补充检查中为 −12.31 个百分点。因而不能把原始分差全部归为先前任务知识的遗忘。
