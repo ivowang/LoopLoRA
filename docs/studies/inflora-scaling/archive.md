@@ -2,7 +2,13 @@
 
 本页保存本分支上原第 4.9 节的实验及结论。记录来自提交 [d2e90e3](https://github.com/ivowang/LoopLoRA/blob/d2e90e3/paper.md)。原图、逐题记录、分数和代码仍在各自原路径。旧串行方法使用多读出 Fisher，不能代替新版的静态 InfLoRA。
 
-旧版 [Ouro × CRG](../crg-peft-scaling/README.md) 和 [其他三组](../peft-scaling-replication/README.md) 单独保留。原生 Inkling × TRACE 在 256k 已完成两组训练及 mixed 的评测。512k 进程已停止，保留最后核验过的 mixed 第 21,120 步及串行第 19,584 步恢复件，两者都没有 512k 结果。原生 mixed 的 1k 至 256k 检查点仍用作[新实验](README.md)的全任务对照。
+旧版 [Ouro × CRG](../crg-peft-scaling/README.md) 和 [其他三组](../peft-scaling-replication/README.md) 单独保留。原生 Inkling × TRACE 的 512k 进程已停止，保留最后核验过的 mixed 第 21,120 步及串行第 19,584 步恢复件，两者都没有 512k 结果。原生 mixed 的 1k 至 256k 检查点仍用作[新实验](README.md)的全任务对照。
+
+## 归档补记
+
+切换方案时，旧版 Inkling × TRACE 的 256k 训练已经结束，串行模型尚在评测。该次评测与独立重放现已完成。两组各训练 16,163 步、14,893,787 个监督 token，分别在同一套 1,683 道开发题上生成。八项等权均分为混合 LoRA 65.42、串行 LoopLoRA 63.75，按未舍入分数计算相差 −1.68 个百分点。旧稿和原图保持归档时的版本，表中最后一档见此补记。
+
+[256k 逐项分数与回执摘要](archive-inkling-trace-256k.csv) · [旧串行九档训练日志与逐题记录](archive-inkling-trace.zip) · [混合九档训练日志与逐题记录](../../../experiments/inflora_scaling/controls/inkling-trace.zip)
 
 ## 原稿中的实验记录
 
