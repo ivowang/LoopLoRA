@@ -49,7 +49,6 @@ python -m "$study.measure" --source "$SOURCE" --native "$WORK/native" \
 
 每个进程选择一个底座和基准，按清单的 `method/budget` 列出该组待跑的全部预算。四个组名为 `ouro-trace`、`inkling-trace`、`ouro-crg` 和 `inkling-crg`。可按 `--part acquisition` 和 `--part final` 拆分非末项即时与完整终点评测。Inkling 额外按原生分批保存生成 token。重启时只复用完整且通过摘要校验的结果。评完全部单元后，在对应模型的 Transformers 环境内逐套复算。复算还会在 CPU 上按原始分词器和批次检查 token、解码文本和停止条件。
 
-
 ## 汇总与复算
 
 在与模型匹配的环境内分别设置 `TAG`，运行以下命令。四组复核完毕后才执行合并。
@@ -58,8 +57,11 @@ python -m "$study.measure" --source "$SOURCE" --native "$WORK/native" \
 CUDA_VISIBLE_DEVICES='' python -m "$study.measure" --source "$SOURCE" \
   --native "$WORK/native" --output "$WORK/items" --tag "$TAG"
 cd "$repo"
+python -m "$study.combine" --items "$WORK/items" --archive-only
 python -m "$study.combine" --items "$WORK/items"
 python -m "$study.analysis"
+python -m "$study.diagnostics"
+python -m "$study.figures"
 ```
 
 [combine.py](combine.py) 按已核验的 56 条轨迹和[开发题清单](report/splits.csv)逐项对齐。同一条训练轨迹内，所有末阶段评测共用同一份合并权重。不同方法复用的混合对照必须逐题一致。单元回执保留当前任务、累计和后续监督样本暴露量。`seen` 是截至当前阶段的累计量，`later_examples` 只计之后的更新。最后一项回答同时作为即时和终点观测。
@@ -70,3 +72,13 @@ python -m "$study.analysis"
 - `contrasts.csv` 和 `by-task.csv` 均按高预算减低预算计算。`dominance` 为 $\Delta F+\Delta A$，仅当即时分下降且净遗忘增加时用于比较两项负贡献的大小。`loo_*` 给出逐任务剔除后的重新平均值。
 - `common-correct.csv` 仅统计二值评分旧任务。对每对预算，固定两个即时模型都能答对的题目，再比较两次终点失答数。共同答对数为零时比例留空。
 - 配对区间采用 20,000 次任务内提示分组重采样，基础种子为 101。对照项共用分组抽样序列。`trim_*` 沿用正式指标，仅对精确匹配任务去除两端空白，对 ScienceQA 去除开头空白。`unique_*` 在每个规范化提示内仅保留首条。原始均分计入每道题。
+
+[原机串行和混合曲线](report/archived.csv)在补评完成前即固定。正式表要求全部预算和每个原始终点分数匹配。`analysis` 与 `diagnostics` 的 `--preview --report 独立目录` 仅供检查阶段性结果，不能写入正式报告目录，不会重选参照点或运行留出选峰。相邻档严格要求预算翻倍。
+
+[diagnostics.py](diagnostics.py) 输出以下检查。
+
+- `common-summary.csv` 同时报告二值旧任务失答率变化的任务等权均分与按题合并值。合并值的区间重采样分子和分母，仅在至少 99% 的重采样有定义时给出。`common-loo.csv` 逐项剔除后重算。
+- `uncapped.csv` 仅保留跨两个预算和两个评测时点均自然停止的题目，按任务列出数量和分数变化。部分任务的固定生成上限很短，子集可能为空。
+- `held-out.csv` 和 `selection.csv` 分别记录提示分组留出后的均值与选择次数。2,000 次划分，每次双向交换。在目标之前用原机串行分数选档，保留同分时的最早一档。
+- [figures.py](figures.py) 使用 Matplotlib 和 Droid Sans Fallback 将表格渲染为 PDF 和 PNG。图中的保留贡献为净遗忘变化的相反数，区间端点也同时取负并交换。
+- [tracking.py](tracking.py) 在 SwanLab 的 `loora` 项目按底座、基准、方法记录数值。横轴使用实际监督暴露次数。完成后运行 `python -m "$study.tracking" send` 和 `python -m "$study.tracking" verify` 可提交并逐点回读。原始答案与用户凭证不提交。

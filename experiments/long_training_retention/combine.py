@@ -113,6 +113,41 @@ def match_scores(rows, receipts, n):
     require(len(archived) <= 1, "Inconsistent archived projections")
 
 
+def archive(items, report):
+    """Freeze all original endpoints before looking at acquisition scores."""
+    from statistics import fmean
+
+    entries = manifest(REPORT / "weights.jsonl")
+    splits = read_csv(REPORT / "splits.csv")
+    out = []
+    for slug, ref in entries.items():
+        rows = read_csv(items / slug / "archived.csv")
+        names = [(r["task"], int(r["dev_rows"])) for r in splits if ref["tag"].endswith(r["benchmark"])]
+        require(len(rows) == 2 * len(names), "Incomplete archive pair")
+        for row in rows:
+            verify_identity(ref, row)
+        summary = {k: ref[k] for k in ("method", "tag", "budget")}
+        for flag, key in enumerate(("S", "M")):
+            part = [r for r in rows if int(r["mixed"]) == flag]
+            require([(r["task"], int(r["n"])) for r in part] == names, "Archive split identity")
+            summary[key] = fmean(float(r["score"]) for r in part)
+        out.append(summary)
+    write_csv(report / "archived.csv", out)
+
+
+def archived_peaks(report):
+    scores = {}
+    registered = set(manifest(REPORT / "weights.jsonl"))
+    for row in read_csv(report / "archived.csv"):
+        method, tag, budget = row["method"], row["tag"], int(row["budget"])
+        slug = Run(method, tag, budget).slug
+        require(slug in registered, "Unknown or duplicate original measurement")
+        registered.remove(slug)
+        scores.setdefault((method, tag), {})[budget // 1000] = float(row["S"])
+    require(not registered, "Missing archived endpoints")
+    return {group: max(sorted(series), key=series.get) for group, series in scores.items()}
+
+
 def combine(items, report, registry=REPORT / "weights.jsonl"):
     splits = read_csv(REPORT / "splits.csv")
     cells, observations = [], []
@@ -142,5 +177,10 @@ if __name__ == "__main__":
     cli = argparse.ArgumentParser(description=__doc__)
     cli.add_argument("--items", type=Path, required=True)
     cli.add_argument("--report", type=Path, default=REPORT)
+    cli.add_argument("--archive-only", action="store_true")
     args = cli.parse_args()
-    print("cells, paired questions, generated answers", combine(args.items, args.report))
+    if args.archive_only:
+        archive(args.items, args.report)
+        print(archived_peaks(args.report))
+    else:
+        print("cells, paired questions, generated answers", combine(args.items, args.report))

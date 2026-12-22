@@ -7,7 +7,8 @@ from pathlib import Path
 
 import numpy as np
 
-from .catalog import require
+from .catalog import read_csv, require
+from .combine import REPORT, archived_peaks
 from .measure import write_csv
 
 SEED = 101
@@ -115,14 +116,14 @@ def conditional(a, b):
 
 def intervals(grid, peak):
     """Inputs here are measured in thousands of exposures."""
-    require(grid == sorted(set(grid)) and peak in grid, "Invalid budget grid")
+    require(grid == sorted(set(grid)) and peak > 0, "Invalid budget grid")
     result = {}
     for i, b in enumerate(grid):
         for a in grid[:i]:
             why = []
             if a == peak:
                 why.append("peak")
-            if a == grid[i - 1]:
+            if b == 2 * a:
                 why.append("adjacent")
             if (a, b) == (128, 256):
                 why.append("fixed")
@@ -131,6 +132,25 @@ def intervals(grid, peak):
             if why:
                 result[a, b] = "+".join(why)
     return result
+
+
+def require_grid(panels, registry, *, partial=False, publish=False):
+    """A sanctioned preview may use a subset, never overwrite the published tables."""
+    require(not (publish and partial), "No preview in the release directory")
+    archived = {
+        (r["method"], r["tag"], int(r["budget"]) // 1000): r for r in read_csv(registry / "archived.csv")
+    }
+    keys = {(*group, k) for group, panel in panels.items() for k in panel}
+    require(
+        keys and (keys <= archived.keys() if partial else keys == archived.keys()),
+        "Incomplete or unknown budget grid",
+    )
+    for group, panel in panels.items():
+        for k, table in panel.items():
+            target = archived[(*group, k)]
+            for col, label in enumerate(("S", "M"), 2):
+                means = [np.mean([r[col] for r in task]) for task in table.values()]
+                require(means and abs(np.mean(means) - float(target[label])) < EPS, "Changed archived scores")
 
 
 def load_table(path):
@@ -172,7 +192,7 @@ def qbounds(array, keys):
     return out
 
 
-def analysis(group, panel, n=DRAWS):
+def analysis(group, panel, n=DRAWS, *, peak=None):
     method, tag = group
     ctx = dict(method=method, tag=tag)
     grid = sorted(panel)
@@ -213,7 +233,8 @@ def analysis(group, panel, n=DRAWS):
             output["tasks"].append(item)
     task_means = np.stack(task_means, axis=1)
     full = summary(task_means, t)
-    peak = grid[int(np.argmax(full["S"]))]
+    if peak is None:
+        peak = grid[int(np.argmax(full["S"]))]
     macro = []
     for j, k in enumerate(grid):
         result = summary(task_means[j], t)
@@ -276,6 +297,8 @@ def analysis(group, panel, n=DRAWS):
                 loo_F_max=loo[:, 4].max(),
                 loo_P_min=loo[:, 1].min(),
                 loo_P_max=loo[:, 1].max(),
+                loo_dominance_min=(loo[:, 0] + loo[:, 4]).min(),
+                loo_dominance_max=(loo[:, 0] + loo[:, 4]).max(),
             )
         )
         for i, task in enumerate(order):
@@ -293,6 +316,7 @@ def analysis(group, panel, n=DRAWS):
                     loo_A=loo[i, 0],
                     loo_P=loo[i, 1],
                     loo_F=loo[i, 4],
+                    loo_dominance=loo[i, 0] + loo[i, 4],
                     case=classify(d["A"], d["P"], d["F"]),
                 )
             )
@@ -303,10 +327,13 @@ def analysis(group, panel, n=DRAWS):
     return output
 
 
-def build(source, directory, n=DRAWS):
+def build(source, directory, n=DRAWS, *, partial=False):
     all_rows = defaultdict(list)
-    for group, panel in sorted(load_table(source).items()):
-        for table, rows in analysis(group, panel, n).items():
+    panels = load_table(source)
+    peaks = archived_peaks(REPORT)
+    require_grid(panels, REPORT, partial=partial, publish=directory.resolve() == REPORT.resolve())
+    for group, panel in sorted(panels.items()):
+        for table, rows in analysis(group, panel, n, peak=peaks[group]).items():
             all_rows[table].extend(rows)
     for table, rows in all_rows.items():
         write_csv(directory / (table + ".csv"), rows)
@@ -318,6 +345,7 @@ if __name__ == "__main__":
 
     cli = argparse.ArgumentParser(description=__doc__)
     cli.add_argument("--report", type=Path, default=Path(__file__).resolve().parent / "report")
+    cli.add_argument("--preview", action="store_true")
     opt = cli.parse_args()
-    for table, rows in build(opt.report / "observations.csv.gz", opt.report).items():
+    for table, rows in build(opt.report / "observations.csv.gz", opt.report, partial=opt.preview).items():
         print(table, len(rows))

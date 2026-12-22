@@ -410,3 +410,115 @@ def test_online_points_have_real_budget_coordinates_and_only_scalars(tmp_path):
     write_csv(tmp_path / "tasks.csv", tasks[:-1])
     with pytest.raises(ValueError):
         records(tmp_path, **group)
+
+
+def test_peak_diagnostic_has_no_overlap_or_final_budget_in_selection():
+    import numpy as np
+    from experiments.long_training_retention.diagnostics import split_masks, choose
+
+    # Duplicate prompts must stay together. A/D are averaged over rows, not clusters.
+    ids = np.array([0, 0, 1, 2, 3])
+    left, right = split_masks(ids, n=10, seed=11)
+    assert np.all(left[:, 0] == left[:, 1]) and np.all(right[:, 0] == right[:, 1])
+    assert np.all((left > 0) == (right == 0))
+    assert np.allclose(left.sum(1), 1) and np.allclose(right.sum(1), 1)
+    scores = np.array([[90, 10, 100], [20, 30, 100], [30, 30, 5]])
+    assert choose(scores, 2).tolist() == [0, 1, 0]
+    with pytest.raises(ValueError):
+        choose(scores, 0)
+
+
+def test_selection_uses_only_the_archived_curve_and_validation_scores_are_held_out():
+    import numpy as np
+    from experiments.long_training_retention.diagnostics import held_out
+    from experiments.long_training_retention.analysis import LABELS
+
+    base = np.zeros((2, 3, len(LABELS)))
+    base[:, :, 2] = [[10, 90, 100], [90, 10, 100]]
+    base[:, :, 0] = [[0, 40, 90], [20, 0, 90]]
+    base[:, :, 1] = [[10, 70, 80], [80, 20, 90]]
+    base[:, :, 4] = base[:, :, 0] - base[:, :, 1]
+    picked, delta = held_out(base, base[::-1], 2)
+    assert list(picked) == [1, 0]
+    assert list(delta[:, 0]) == [90, 90]
+    assert list(delta[:, 1]) == [70, 70]
+    assert list(delta[:, 2]) == [90, 90]
+    assert np.allclose(delta[:, 4], 20)
+
+
+def test_no_truncation_check_requires_all_four_generations_and_reports_empty():
+    import numpy as np
+    from experiments.long_training_retention.diagnostics import uncapped
+
+    x = np.array([[[40.0, 35.0], [45.0, 20.0]], [[100.0, 100.0], [50.0, 10.0]]])
+    flags = np.array([[0, 0], [0, 1]])
+    out = uncapped(x, flags, flags * 0, 0, 1)
+    assert out == dict(stopped=1, delta_A=5, delta_P=-15, delta_F=20)
+    assert uncapped(x, flags + 1, flags, 0, 1)["delta_P"] is None
+
+
+def test_common_loss_interval_uses_paired_questions_and_handles_empty_support():
+    import numpy as np
+    from experiments.long_training_retention.diagnostics import pooled
+
+    counts = np.array([[[2.0, 1.0], [4.0, -2.0]], [[2.0, 1.0], [3.0, 0.0]]])
+    out = pooled(counts)
+    assert out["defined_draws"] == 2
+    assert out["pooled_rate_lo"] == pytest.approx(-15.75)
+    assert out["pooled_rate_hi"] == pytest.approx(100 * (0.975 / 5 - 0.025 / 6))
+    assert pooled(np.zeros_like(counts))["pooled_rate_hi"] is None
+
+
+def test_signed_retention_plot_negates_and_reverses_uncertainty_limits():
+    from experiments.long_training_retention.figures import effect
+
+    entry = {"delta_F": 2.5, "delta_F_lo": -0.5, "delta_F_hi": 6.0}
+    assert effect(entry, "-F") == (-2.5, -6.0, 0.5)
+    assert effect(entry, "F") == (2.5, -0.5, 6.0)
+
+
+def test_plot_headlines_include_last_recovery_and_no_missing_peak_claim():
+    from experiments.long_training_retention.figures import headline
+
+    rows = [
+        dict(method="fisher", tag="ouro-trace", low="64000", high=str(k), reason="peak")
+        for k in (128000, 256000, 512000)
+    ]
+    rows.append(dict(method="fisher", tag="ouro-crg", low="128000", high="256000", reason="adjacent+fixed"))
+    rows.append(dict(method="fisher", tag="ouro-crg", low="256000", high="512000", reason="adjacent"))
+    rows.append(dict(method="inflora", tag="ouro-trace", low="1000", high="2000", reason="adjacent"))
+    assert [r["high"] for _, items in headline(rows) for _, r in items] == [
+        "128000",
+        "256000",
+        "512000",
+        "256000",
+    ]
+
+
+def test_no_compressed_adjacency_and_no_post_peak_selection_on_partial_runs():
+    from experiments.long_training_retention.analysis import intervals, require_grid
+    from experiments.long_training_retention.combine import REPORT
+
+    assert "adjacent" not in intervals([64, 256], 64)[(64, 256)]
+    with pytest.raises(ValueError):
+        require_grid({("fisher", "ouro-trace"): {64: {}, 256: {}}}, REPORT)
+    with pytest.raises(ValueError):
+        require_grid({("fisher", "ouro-trace"): {64: {}, 256: {}}}, REPORT, partial=True, publish=True)
+
+
+def test_archive_matched_budgets_come_before_stage_analysis():
+    from experiments.long_training_retention.combine import archived_peaks, REPORT
+
+    peaks = archived_peaks(REPORT)
+    assert len(peaks) == 8
+    assert peaks["fisher", "ouro-trace"] == 64 and peaks["fisher", "inkling-trace"] == 32
+    assert peaks["fisher", "ouro-crg"] == 512 and peaks["fisher", "inkling-crg"] == 256
+
+
+def test_no_implied_peak_when_original_peak_is_absent():
+    from experiments.long_training_retention.analysis import intervals
+    from experiments.long_training_retention.diagnostics import selection
+
+    pairs = intervals([128, 256], 64)
+    assert pairs[128, 256] == "adjacent+fixed"
+    assert selection(("fisher", "ouro-trace"), {64: {}, 256: {}}) == ([], [])
