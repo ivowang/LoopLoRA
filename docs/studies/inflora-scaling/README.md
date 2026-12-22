@@ -70,7 +70,14 @@ A 报告全部任务的等权均分。B 的主比较是前 $k$ 项已见任务�
 
 [四组配对表](../../../experiments/inflora_scaling/report/README.md)汇总完成的终点，逐任务图、均分和原始生成记录分组保留在 [Ouro × CRG](../../../experiments/inflora_scaling/report/ouro-crg/README.md)、[Ouro × TRACE](../../../experiments/inflora_scaling/report/ouro-trace/README.md)、[Inkling × CRG](../../../experiments/inflora_scaling/report/inkling-crg/README.md)、[Inkling × TRACE](../../../experiments/inflora_scaling/report/inkling-trace/README.md)。只有一侧完成的点不计算分差。
 
-各组另列串行训练的逐阶段分数，可沿一行追踪同一任务。以 [Ouro × CRG 的 128k 轨迹](../../../experiments/inflora_scaling/report/ouro-crg/serial.md)为例，十次评测中每次都覆盖全部 2,560 道开发题。累计 128,000 条次时，十项均分为混合 LoRA 50.98、串行 InfLoRA 50.23。该终点同时用于 A 和 B，只计一对。
+**Ouro × CRG 的九档终点。** [逐任务曲线](../../../experiments/inflora_scaling/report/ouro-crg/exposure.png)和[均分表](../../../experiments/inflora_scaling/report/ouro-crg/README.md)覆盖 1k 至 256k。8k 时串行 InfLoRA 比混合 LoRA 高 1.88 个百分点，其余八档低 0.31 至 5.82 个百分点。以下两档的终点同时用于 A 和 B，每档只计一对。宏平均差按未舍入的分数计算。
+
+| 总暴露量 | 每项遍数 | 混合 LoRA 命中 / 2,560 | 串行 InfLoRA 命中 / 2,560 | 混合均分 | 串行均分 | 差值 |
+| ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 128k | 8 | 1,305 | 1,286 | 50.98 | 50.23 | −0.74 |
+| 256k | 16 | 1,413 | 1,405 | 55.20 | 54.88 | −0.31 |
+
+两条[串行轨迹](../../../experiments/inflora_scaling/report/ouro-crg/serial.md)各评十次，每次都覆盖 2,560 道开发题。对前九项分别取训练刚结束时的正确数，和学完全部任务时同一项的正确数比较。128k 与 256k 时，前九项的合计正确数分别净减少 6 题和 3 题（共 2,304 题）。净变化会抵消不同任务上的增减，也不能表示最初学到了多少。例如 caesar_cipher 在两条轨迹上的正确数始终为零。
 
 **如何读任务数曲线。** 以 [Ouro × CRG 的 128k 轨迹](../../../experiments/inflora_scaling/report/ouro-crg/prefix.png)为例。第一个点两边各训练 12,800 条次 base_conversion。第二个点的 InfLoRA 接着训练 12,800 条次 binary_alternation。对应的 LoRA 从底座重新训练，每个有效批都包含这两项。两组在第二个点均累计 25,600 条次、1,600 步、88,304 个监督 token。以下列出[同一批开发题的命中数](../../../experiments/inflora_scaling/report/ouro-crg/tasks.csv)，每项 256 题。表中只展示已见任务。
 
@@ -89,12 +96,13 @@ A 报告全部任务的等权均分。B 的主比较是前 $k$ 项已见任务�
 
 在 Inkling × TRACE 的 1k 终点，串行 InfLoRA 的 ScienceQA 回答中，188 条以空格开头，68 条以换行开头，原始计分答对 0/256，复算答对 231/256。混合 LoRA 两次均为 232/256。串行组 NumGLUE-cm 和 NumGLUE-ds 的原始命中均为 0，复算分别为 9/41 和 1/162。八项均分的原始差值为 −26.42 个百分点，补充检查中为 −12.31 个百分点。因而不能把原始分差全部归为先前任务知识的遗忘。
 
-下表列出 Inkling × TRACE 前三档串行模型的原始与去空白命中数，最后两列是八项均分差（串行减混合，百分点）。这三档的混合组命中数均未因复算改变。4k 时，ScienceQA 有 183 条串行回答以空白开头，去掉开头空白后，两组都答对 235 题。
+下表列出 Inkling × TRACE 前四档串行模型的原始与去空白命中数，最后两列是八项均分差（串行减混合，百分点）。这四档的混合组命中数均未因复算改变。4k 时，ScienceQA 有 183 条串行回答以空白开头，去掉开头空白后，两组都答对 235 题。8k 时两组均无 ScienceQA 回答以空白开头，两种计分下都各答对 233 题。
 
 | 暴露量 | ScienceQA（256 题） | NumGLUE-cm（41 题） | NumGLUE-ds（162 题） | 原始差值 | 复算差值 |
 | ---: | ---: | ---: | ---: | ---: | ---: |
 | 1k | 0 → 231 | 0 → 9 | 0 → 1 | −26.42 | −12.31 |
 | 2k | 0 → 233 | 0 → 21 | 22 → 70 | −32.32 | −10.84 |
 | 4k | 71 → 235 | 21 → 29 | 97 → 97 | −13.44 | −2.99 |
+| 8k | 233 → 233 | 30 → 30 | 103 → 103 | −1.73 | −1.73 |
 
 [Ouro 的复算表](../../../experiments/inflora_scaling/report/ouro-trace/format.md) · [Inkling 的复算表](../../../experiments/inflora_scaling/report/inkling-trace/format.md) · [逐题复算程序](../../../experiments/inflora_scaling/trace_formats.py)
