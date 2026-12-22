@@ -1011,7 +1011,9 @@ $$
 
 $A$ 平均不同任务刚学完时的得分，$P$ 是最终模型的宏平均。$F$ 表示后续任务学习造成的净分差，负值表示后续学习后得分提高。最后一项的差为零。仅对旧任务平均时的净遗忘为 $TF/(T-1)$。用高预算减低预算，各组差值满足 $\Delta P=\Delta A-\Delta F$。
 
-原始终点来自 RTX 5090。用各任务边界保留的 Q/V 因子摘要核验权重前缀，在 A800 上以原生贪心生成同时复测即时与终点表现，无训练更新。以原机串行终点选择参照预算。下文以 $S$ 表示原机串行终点，分解采用同一评测环境的 $A,P$。按任务分层重采样提示簇 20,000 次，两个预算和评测时点共享抽样，方括号中列出配对差分的 95% 分位区间。区间对应给定训练轨迹与参照预算的开发题抽样变化。
+原始终点来自 RTX 5090。用各任务边界保留的 Q/V 因子摘要核验权重前缀，在 A800 上以原生贪心生成同时复测即时与终点表现，无训练更新。复测包含 39 条 Multi-depth Fisher 轨迹和 17 条静态 InfLoRA 轨迹。连同其中 9 条轨迹的中间阶段，合计 1,217 个阶段与任务组合、294,301 条回答。另有两条静态 InfLoRA 轨迹直接使用原机的完整阶段记录，列于本节末尾。
+
+以原机串行终点选择参照预算。下文以 $S$ 表示原机串行终点，分解采用同一评测环境的 $A,P$。按任务分层重采样提示簇 20,000 次，两个预算和评测时点共享抽样，方括号中列出配对差分的 95% 分位区间。区间对应给定训练轨迹与参照预算的开发题抽样变化。
 
 **训练预算与分差。** TRACE 分别以原串行曲线各自的最高点为参照，列出之后的所有实测预算。CRG 统一比较 256k 与 512k。Ouro 在 CRG 的最高点为 512k，未观测到该点之后的预算。ΔF 为正表示旧任务的净保留变差。
 
@@ -1027,6 +1029,16 @@ $A$ 平均不同任务刚学完时的得分，$P$ 是最终模型的宏平均。
 | Inkling × CRG | 256k → 512k | −0.66 | −0.23 [−1.52, 1.02] | +1.33 [0.12, 2.54] | +1.56 [0.51, 2.62] |
 
 从 256k 到 512k，Ouro 在 TRACE 的即时得分从 54.17 上升至 58.32，净遗忘从 1.03 增至 3.70，终点得分从 53.14 上升至 54.62。Inkling 在 CRG 的净遗忘从 −0.82 变为 +0.74。把逐题得分相对即时得分的减少和增加分开统计，该组的丢分增加 0.74 分，得分减少 0.82 分。
+
+在两组 TRACE 从各自最高点至 256k 的比较中，净遗忘增加量与即时分下降量之差为 $\Delta F+\Delta A$。Ouro 为 −1.00 [−4.04, 2.00]，Inkling 为 −0.74 [−3.66, 2.13]。
+
+**留出题上的分差。** 在每个任务内按提示簇随机对半划分，用一半题在目标预算之前的实测档位中按原机串行分数选最高点，在另一半题计算目标与所选档位的分差。划分 2,000 次，每次交换两半，报告 4,000 个方向的平均值。这些划分共享开发题。下表列出 TRACE，[全部七组](docs/studies/long-training-retention/README.md#用一半题选峰在另一半题测量变化)同时包含 CRG。
+
+| 底座 | 目标预算 | 最常选的参照（次数） | 原机 ΔS | 本机 ΔP | 即时 ΔA | 净遗忘 ΔF |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Ouro | 256k | 64k（2,588） | −2.24 | −1.96 | −1.23 | +0.73 |
+| Ouro | 512k | 64k（2,586） | +0.07 | −0.48 | +2.92 | +3.40 |
+| Inkling | 256k | 32k（3,047） | −2.49 | −3.05 | −1.99 | +1.06 |
 
 [完整预算曲线](experiments/long_training_retention/report/figures/all-budgets.pdf)中，Ouro CRG 的净遗忘在 8k 达到 3.40 分。该预算的 binary_matrix 即时为 59.77，最终为 19.14，107 题由对转错、3 题由错转对。该任务在 16k、32k、64k 的净遗忘分别为 29.30、1.56、−2.73 分。
 
@@ -1067,7 +1079,7 @@ $A$ 平均不同任务刚学完时的得分，$P$ 是最终模型的宏平均。
 
 **静态 InfLoRA 的单独归档。** [Ouro CRG 两个预算的完整阶段表](experiments/long_training_retention/report/inflora-ouro-crg/README.md)来自后续发布的原机逐题评测与独立重放。128k 到 256k，静态 InfLoRA 的即时分从 50.47 到 55.00，终点从 50.23 到 54.88，净遗忘从 0.23 到 0.12。对应变化分别为 +4.53 [3.24, 5.78]、+4.65 [3.36, 5.90]、−0.12 [−0.82, 0.59]。这两档从即时答对转为最终答错的有 22 和 26 题，反向变化有 16 和 23 题。256k 是该组实测最高点和最后一档。
 
-[比较区间与阶段测量](docs/studies/long-training-retention/README.md) · [固定题失答率](experiments/long_training_retention/report/figures/fixed-cohort.pdf) · [推理与统计代码](experiments/long_training_retention/README.md) · [TRACE 逐任务分解](experiments/long_training_retention/report/figures/trace-tasks.pdf) · [Ouro 末档](experiments/long_training_retention/report/figures/trace-last.pdf) · [CRG 逐任务分解](experiments/long_training_retention/report/figures/crg-tasks.pdf)
+[完整预算与阶段表](experiments/long_training_retention/report/overview.md) · [比较区间与阶段测量](docs/studies/long-training-retention/README.md) · [固定题失答率](experiments/long_training_retention/report/figures/fixed-cohort.pdf) · [推理与统计代码](experiments/long_training_retention/README.md) · [TRACE 逐任务分解](experiments/long_training_retention/report/figures/trace-tasks.pdf) · [Ouro 末档](experiments/long_training_retention/report/figures/trace-last.pdf) · [CRG 逐任务分解](experiments/long_training_retention/report/figures/crg-tasks.pdf)
 
 ## 5. 实验范围与重复计量
 

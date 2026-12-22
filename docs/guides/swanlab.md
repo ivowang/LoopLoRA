@@ -1,6 +1,6 @@
 # 用 SwanLab 查看 TRACE 与 CRG 实验日志
 
-项目 `loora` 中与[论文结果](../../paper.md)对应的 60 条训练运行均已结束，包括 36 条持续学习主表记录、20 条额外对照和 [4 条普通 LoRA 离线混合训练](../../experiments/mixed-lora-seed11/README.md#swanlab)。另有[旧任务漂移测量记录](#预测与细化漂移)和[冻结检查点干预](#冻结检查点干预)。下方链接按[顺序训练主表与消融](../README.md#主结果与阶段矩阵)的顺序排列。每格打开一条独立记录。可从[四套持续学习实验汇总](../../experiments/trace-native-ce-seed11/report/comparison.md)查阅各方法的五项指标和训练资源。
+项目 `loora` 中与[论文结果](../../paper.md)对应的 60 条训练运行均已结束，包括 36 条持续学习主表记录、20 条额外对照和 [4 条普通 LoRA 离线混合训练](../../experiments/mixed-lora-seed11/README.md#swanlab)。另有[旧任务漂移测量记录](#预测与细化漂移)、[冻结检查点干预](#冻结检查点干预)和[长程训练的旧任务保留](#长程训练的旧任务保留)。下方链接按[顺序训练主表与消融](../README.md#主结果与阶段矩阵)的顺序排列。每格打开一条独立记录。可从[四套持续学习实验汇总](../../experiments/trace-native-ce-seed11/report/comparison.md)查阅各方法的五项指标和训练资源。
 
 2026 年 12 月 16 日核对时，38 条在线运行的状态均为 `FINISHED`。本轮 27 条轨迹的 1,920 项指标最新值及步数与本地日志一致。另 11 条 Ouro CRG 记录的最终 pass@1 和 BWT 与归档矩阵一致。
 
@@ -73,6 +73,19 @@
 | [Ouro CRG](https://swanlab.cn/@ziyiwang/loora/runs/looplora_065805cf63466978cba8) | 9 | 331 | 2,979 |
 | [Inkling TRACE](https://swanlab.cn/@ziyiwang/loora/runs/looplora_caf4f67aa114dd18641c) | 7 | 315 | 2,205 |
 | [Inkling CRG](https://swanlab.cn/@ziyiwang/loora/runs/looplora_518e4d551b251c654d4f) | 9 | 315 | 2,835 |
+
+## 长程训练的旧任务保留
+
+2026 年 12 月 23 日，[长程训练研究](../studies/long-training-retention/README.md)的 9 条测量记录均为 `FINISHED`。共计 663 条指标序列、3,106 个标量点。已按横轴和数值[逐点回读核验](../../experiments/long_training_retention/report/swanlab.json)。这些记录使用开发集与种子 101，独立于前述 60 条训练记录。
+
+每个链接为一组预算曲线。横轴为监督样本暴露次数。对照[预算与阶段表](../../experiments/long_training_retention/report/overview.md)读取 `mean/A`、`mean/P` 和 `mean/F`，分别表示刚学完的均分、终点均分及净遗忘。前两列来自同一批本机复测。第三列是原机上的独立完整阶段评测。
+
+| 设置 | Multi-depth Fisher | 静态 InfLoRA | 静态 InfLoRA 原机 128k 与 256k |
+| --- | ---: | ---: | ---: |
+| Ouro × TRACE | [508 点](https://swanlab.cn/@ziyiwang/loora/runs/looplora_d946487322aad892ef40) | [120 点](https://swanlab.cn/@ziyiwang/loora/runs/looplora_e83e488f9aabd47f543b) | — |
+| Inkling × TRACE | [432 点](https://swanlab.cn/@ziyiwang/loora/runs/looplora_6f83f840577a47465c35) | [80 点](https://swanlab.cn/@ziyiwang/loora/runs/looplora_372a276bb110919d89e3) | — |
+| Ouro × CRG | [570 点](https://swanlab.cn/@ziyiwang/loora/runs/looplora_a27c296597dcb90b67d4) | [322 点](https://swanlab.cn/@ziyiwang/loora/runs/looplora_293ba243667d21de994c) | [274 点](https://swanlab.cn/@ziyiwang/loora/runs/looplora_90b43ecac9f96621e5e8) |
+| Inkling × CRG | [570 点](https://swanlab.cn/@ziyiwang/loora/runs/looplora_65ba874d3191ec1411ec) | [230 点](https://swanlab.cn/@ziyiwang/loora/runs/looplora_6c1664a5396bc4dff680) | — |
 
 ## 记录口径
 

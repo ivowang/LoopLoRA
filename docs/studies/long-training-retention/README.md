@@ -1,10 +1,12 @@
 # 长程训练的终点下降发生在哪里
 
-[计算和补评入口](../../../experiments/long_training_retention/README.md) · [动机实验的固定版本](https://github.com/ivowang/LoopLoRA/tree/bcfc63a029d1437ba89c3d098034365983acb817/docs/studies/inflora-scaling) · [已核验权重清单](../../../experiments/long_training_retention/report/weights.jsonl)
+[全部预算、阶段表与图](../../../experiments/long_training_retention/report/overview.md) · [离线复算和补评](../../../experiments/long_training_retention/README.md) · [动机实验的固定版本](https://github.com/ivowang/LoopLoRA/tree/bcfc63a029d1437ba89c3d098034365983acb817/docs/studies/inflora-scaling) · [已核验权重清单](../../../experiments/long_training_retention/report/weights.jsonl) · [SwanLab](../../guides/swanlab.md#长程训练的旧任务保留)
 
 ## 研究问题
 
 把每项任务训练得更久以后，串行模型学完最后一项时的分数有时会下降。可能是各项任务刚学完的开发集得分下降，也可能是后续更新使旧任务的保留变差。这里在各预算自己的训练轨迹内分别测量两项，再做预算间的差分。
+
+原始终点曲线只能给出最后的总分变化。我们用已有权重重建各任务边界，补评 56 条串行轨迹的即时和终点得分，并对其中 9 条补齐所有中间阶段的旧任务得分。合计核验本机 1,217 个评测单元、294,301 条回答。另两条已在原机测完全矩阵的静态 InfLoRA 轨迹仅作归档复算。全部测量沿用现有训练结果。
 
 ## 主要区间的观测
 
@@ -104,11 +106,29 @@ $$
 
 ## 回顾性敏感性分析
 
+### 用一半题选峰，在另一半题测量变化
+
 对 256k、512k 两个有足够早期预算的目标点，按任务把开发题的提示簇随机对半分。用一半题目上原机的串行分数在目标之前的所有实测预算中选最高点，同分取最早一档。在另一半题目上评估选中预算到目标预算的变化。交换两半的角色，共重复 2,000 次划分。4,000 个方向共享数据，计数只用于衡量换一批题目时选峰及分解的变化。它们无法替代独立实验。各自候选预算不同，留出结果和固定参照结果分列。
 
-另在每个任务四次生成均正常停止的同一批题目上重算变化，并列出子集大小。条件答对子集的比例按任务等权和按题合并两种方式列出。后者单独给出配对区间与剔除每个二值旧任务的结果。各项诊断共享原有数据。
+下表报告 Multi-depth Fisher。每次都从选定的早期档位计算到目标档的分差，表内分差是 4,000 个方向的平均。最常选档位后的次数仅表示该档的选择频数。最后一列计数的条件为 $\Delta P<0$ 且 $\Delta F>-\Delta A$，包括即时分提高但被增加的净遗忘抵消的情形。
+
+| 组别 | 目标 | 最常选的早期档（次数） | 即时 ΔA | 净遗忘 ΔF | 本机 ΔP | 原机 ΔS | 本机下降次数 | 其中 ΔF > −ΔA |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Ouro × TRACE | 256k | 64k（2,588） | −1.23 | +0.73 | −1.96 | −2.24 | 3,751 | 1,305 |
+| Ouro × TRACE | 512k | 64k（2,586） | +2.92 | +3.40 | −0.48 | +0.07 | 2,723 | 2,720 |
+| Inkling × TRACE | 256k | 32k（3,047） | −1.99 | +1.06 | −3.05 | −2.49 | 3,973 | 1,170 |
+| Ouro × CRG | 256k | 128k（4,000） | +1.91 | +1.37 | +0.55 | +0.62 | 672 | 672 |
+| Ouro × CRG | 512k | 256k（3,330） | +0.12 | −0.42 | +0.54 | +0.84 | 734 | 44 |
+| Inkling × CRG | 256k | 128k（4,000） | −2.07 | −1.33 | −0.74 | +0.27 | 3,458 | 0 |
+| Inkling × CRG | 512k | 256k（2,612） | +0.76 | +1.09 | −0.33 | −0.34 | 2,632 | 1,836 |
+
+TRACE 到 256k，两套模型的留出平均均表现为即时分下降且净遗忘增加。Ouro TRACE 到 512k，4,000 个方向中有 3,988 次净遗忘增加。原机终点的留出平均变化为 +0.07，固定全开发集 64k 参照的分差为 −0.73。Ouro CRG 到 512k 是目标与较早档位的比较，目标本身是全开发集的最高点。
+
+[各项留出均值与次数](../../../experiments/long_training_retention/report/held-out.csv) · [每个候选预算的选择频数](../../../experiments/long_training_retention/report/selection.csv)
 
 ### 原机与本机、空白与生成长度
+
+另在每个任务四次生成均正常停止的同一批题目上重算变化，并列出子集大小。条件答对子集的比例按任务等权和按题合并两种方式列出。后者单独给出配对区间与剔除每个二值旧任务的结果。各项诊断共享原有数据。
 
 39 条 Multi-depth Fisher 轨迹中，各组原机与本机的宏平均终点绝对分差最大值依次为 Ouro TRACE 0.51、Inkling TRACE 0.57、Ouro CRG 0.47 和 Inkling CRG 0.74 分。以各预算中逐题评分有差异的记录数计，范围分别为 160 到 461、280 到 569、16 到 48、28 到 125。TRACE 包含部分给分任务，评分变化的题数不等于转错的题数。
 
@@ -206,6 +226,10 @@ $$
 十项任务各 256 题。两档的净失答数分别为 6 和 3。终点答对数由 1,286 增至 1,405，其中 binary_alternation 从 103 增至 198，贡献 119 道净新增答对题中的 95 道。串行减混合的差距从 −0.74 变为 −0.31，变化为 +0.43 [−1.21, 1.99] 分。256k 是九档的最高点，也是最后一档。没有更高预算可以在这一组上测量峰后变化。
 
 [两张完整的训练阶段与评测任务表](../../../experiments/long_training_retention/report/inflora-ouro-crg/README.md) · [归档逐题数值](../../../experiments/long_training_retention/report/inflora-ouro-crg/observations.csv.gz) · [原机核验方式](../../../experiments/long_training_retention/README.md#原机静态-inflora-补充对照)
+
+### 原分支后续进度与本研究的范围
+
+[原分支 8f428df 的固定任务数实验](https://github.com/ivowang/LoopLoRA/blob/8f428df0447c31c9dec845647ba439ebf79fa041/experiments/inflora_scaling/report/README.md)又发布了若干早期预算的静态 InfLoRA 终点。Ouro TRACE、Inkling TRACE、Ouro CRG、Inkling CRG 的已发布末档依次为 32k、8k、256k 和 64k。四组各自的串行终点最高分都在对应的末档。首批 17 条本机补评与两条完整原机归档的范围保持固定。这里没有把后续新发布的早期档位拼入本机曲线，也没有将不同任务数的曲线纳入比较。
 
 ## 解释范围
 

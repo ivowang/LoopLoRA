@@ -1,6 +1,27 @@
 # 长程训练的即时表现与净遗忘
 
-[问题、指标与比较区间](../../docs/studies/long-training-retention/README.md) · [冻结权重与各阶段摘要](report/weights.jsonl) · [原始实验分支的固定版本](https://github.com/ivowang/LoopLoRA/tree/bcfc63a029d1437ba89c3d098034365983acb817)
+[完整表格与 11 张图](report/overview.md) · [问题、指标与比较区间](../../docs/studies/long-training-retention/README.md) · [冻结权重与各阶段摘要](report/weights.jsonl) · [原始实验分支的固定版本](https://github.com/ivowang/LoopLoRA/tree/bcfc63a029d1437ba89c3d098034365983acb817)
+
+## 从主分支离线复算
+
+在仓库根目录运行以下命令。需要 Python 3.11 和 NumPy，验证环境为 Python 3.11.15、NumPy 2.4.6。仅复算数值和表格时，无需网络、模型、原机训练目录或 GPU。
+
+```bash
+OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1 OMP_NUM_THREADS=1 python -m experiments.long_training_retention.verify
+```
+
+[verify.py](verify.py) 在临时目录读取[主分析逐题数值](report/observations.csv.gz)、[中间阶段逐题数值](report/intermediate-items.csv.gz)和对应回执，复算 56 条轨迹的各项均分、配对区间、留出选峰、共同答对题和阶段分差。它将 16 份派生 CSV 逐字段比对、9 页 Markdown 逐字节比对，并从[原机静态 InfLoRA](report/inflora-ouro-crg/observations.csv.gz)重算另两条轨迹的分解与配对区间。运行不会改写仓库文件。这一检查的起点是已评分记录。核验原始文本、生成和模型权重的步骤见下文。
+
+如需直接刷新仓库内的报告，可依次运行以下命令。最后一步重画图，使用 Matplotlib 3.10.8 和 Droid Sans Fallback 字体。
+
+```bash
+study=experiments.long_training_retention
+python -m "$study.analysis"
+python -m "$study.diagnostics"
+python -m "$study.trajectory" build
+python -m "$study.tables"
+python -m "$study.figures"
+```
 
 ## 输入与成本
 
@@ -10,6 +31,17 @@
 - [native.py](native.py) 每次从冻结底座加载对应前缀。Fisher 横向拼接各项输出因子、纵向拼接输入因子，一次 FP32 矩阵乘法得到增量。InfLoRA 按任务顺序逐个 FP32 累加。两者都一次性加回原始权重再转回底座精度，逐张量对比独立构造的 Q/V 权重。推理只读冻结模型。每次撤销适配器后检查底座权重的版本计数。
 - [measure.py](measure.py) 用原生评分器逐题复算，核对开发题顺序、检查点、终止信息和已发布分数。两种训练预算按同一开发题配对。原机的串行和混合终点来自归档，补评的即时与终点来自同一设备类型下的原生生成。原始文本保留所有空白。
 - 每条训练轨迹补齐 $2T-1$ 个单元。末任务的即时和最终分数复用同一批输出。TRACE 每条轨迹补 1,483 条旧任务即时回答，CRG 补 2,304 条。另在本机复测每条轨迹的 1,683 或 2,560 条终点回答。首批合计 109,320 条旧任务即时回答和 122,312 条本机终点回答。逐题核验与独立合并检查不计作第二次生成。
+
+| 本机评测部分 | 轨迹数 | 阶段与任务组合数 | 纳入的回答数 |
+| --- | ---: | ---: | ---: |
+| 除末任务之外的即时读出 | 56 | 456 | 109,320 |
+| 终点读出，含末任务即时读出 | 56 | 512 | 122,312 |
+| 中间阶段的旧任务读出 | 其中 9 条 | 249 | 62,669 |
+| 合计 | 56 条不同轨迹 | 1,217 | 294,301 |
+
+首批 39 条为 Multi-depth Fisher，17 条为静态 InfLoRA。中间阶段补评均为前者。[即时与终点回执](report/receipts.csv)和[中间阶段回执](report/intermediate.csv)分别保存各单元的预算、累计暴露量、权重摘要、推理环境和得分。部分作业从已核验的批次恢复，表中仅统计纳入分析的输出。另两条原机静态 InfLoRA 轨迹单列，未计入本机生成量。
+
+[SwanLab 的 9 条测量记录](../../docs/guides/swanlab.md#长程训练的旧任务保留)均已结束。按预算和数值核对了 663 条指标序列、3,106 个标量点。[回读结果](report/swanlab.json)
 
 ## 准备原版依赖
 
@@ -80,7 +112,7 @@ python -m "$study.figures"
 - `common-summary.csv` 同时报告二值旧任务失答率变化的任务等权均分与按题合并值。合并值的区间重采样分子和分母，仅在至少 99% 的重采样有定义时给出。`common-loo.csv` 逐项剔除后重算。
 - `fixed-cohort.csv` 在每个模型和基准各自的 32k 至末档中，固定每档即时均答对的二值旧题。逐任务列给出该题集的本机失答数与原机串行、混合终点错题数。`fixed_F` 将每项失答分数除以该任务完整题数和总任务数。`fixed-contribution.csv` 按原提示簇重采样，核对固定题和其余题的贡献复原整体净遗忘差及其区间。
 - `uncapped.csv` 仅保留跨两个预算和两个评测时点均自然停止的题目，按任务列出数量和分数变化。部分任务的固定生成上限很短，子集可能为空。
-- `held-out.csv` 和 `selection.csv` 分别记录提示分组留出后的均值与选择次数。2,000 次划分，每次双向交换。在目标之前用原机串行分数选档，保留同分时的最早一档。
+- `held-out.csv` 和 `selection.csv` 分别记录提示分组留出后的均值与选择次数。2,000 次划分，每次双向交换。在目标之前用原机串行分数选档，保留同分时的最早一档。`count_lower_and_larger_F` 统计 $\Delta P<0$ 且 $\Delta F>-\Delta A$ 的方向数。两项判定的零值容差均为 $10^{-9}$。
 - [figures.py](figures.py) 使用 Matplotlib 和 Droid Sans Fallback 将表格渲染为 PDF 和 PNG。图中的保留贡献为净遗忘变化的相反数，区间端点也同时取负并交换。
 - [tracking.py](tracking.py) 在 SwanLab 的 `loora` 项目按底座、基准、方法记录数值。横轴使用实际监督暴露次数。完成后运行 `python -m "$study.tracking" send` 和 `python -m "$study.tracking" verify` 可提交并逐点回读。原始答案与用户凭证不提交。
 

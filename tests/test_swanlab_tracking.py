@@ -9,10 +9,13 @@ from experiments import swanlab_tracking as tracker
 TASKS = ("C-STANCE", "FOMC", "MeetingBank", "Py150", "ScienceQA", "NumGLUE-cm", "NumGLUE-ds", "20Minuten")
 
 
-def test_swanlab_guide_links_baselines_then_fisher_controls_then_frozen_interventions():
+def test_swanlab_guide_links_training_interventions_and_long_training_in_report_order():
     from hashlib import sha256
+    from importlib import import_module
     from pathlib import Path
     import re
+
+    from experiments.long_training_retention import tracking as retention
 
     root = Path(tracker.__file__).resolve().parents[1]
     current = tracker.read_json(root / "experiments/trace-native-ce-seed11/swanlab-runs.json")
@@ -65,6 +68,29 @@ def test_swanlab_guide_links_baselines_then_fisher_controls_then_frozen_interven
         assert f"]({run['url']})" in guide
         ids.append(run["id"])
     assert len(set(ids)) == 64
+    digest = import_module("experiments.loop-interventions-seed11.tracking").digest
+    runs = tracker.read_json(retention.REPORT / "swanlab.json")
+    assert len(runs) == 9
+    for tag in ("ouro-trace", "inkling-trace", "ouro-crg", "inkling-crg"):
+        methods = ["fisher", "inflora"] + (["inflora-archive-5090"] if tag == "ouro-crg" else [])
+        for method in methods:
+            run = runs[f"{method}/{tag}"]
+            folder = "multi-depth-fisher" if method == "fisher" else method
+            path = retention.ROOT / "tracking" / tag / folder
+            if method == "inflora-archive-5090":
+                data = retention.archive_records(retention.REPORT / "inflora-ouro-crg")
+            else:
+                data = retention.records(retention.REPORT, method, tag)
+            assert run["id"] == "looplora_" + sha256(str(path).encode()).hexdigest()[:20]
+            assert run["state"] == "FINISHED" and run["project"] == "loora" and run["mode"] == "online"
+            assert run["digest"] == digest(data)
+            assert run["metrics"] == len({k for point in data for k in point.values})
+            assert run["points"] == sum(len(point.values) for point in data)
+            assert f"[{run['points']} 点]({run['url']})" in guide
+            ids.append(run["id"])
+    assert len(set(ids)) == 73
+    assert sum(r["metrics"] for r in runs.values()) == 663
+    assert sum(r["points"] for r in runs.values()) == 3106
     assert re.findall(r"/loora/runs/(looplora_[0-9a-f]{20})\)", guide) == ids
 
 

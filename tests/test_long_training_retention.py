@@ -915,3 +915,26 @@ def test_old_task_scaling_also_applies_to_simultaneous_intervals():
     )
     got = boundary(lo, hi, 2, stage)
     assert (got["family_loss_lo"], got["family_loss_hi"]) == (-4, 54)
+
+
+@pytest.mark.parametrize(
+    "changed",
+    [
+        "method,score\nA,1.1\n",
+        "name,score\nA,1\n",
+        "method,score\nB,1\n",
+        "method,score\nA\n",
+        "method,score\nA,1,2\n",
+        "method,score\n",
+    ],
+)
+def test_offline_rebuild_requires_the_same_numeric_tables(tmp_path, changed):
+    from experiments.long_training_retention.verify import check_csv
+
+    expected, new = tmp_path / "expected.csv", tmp_path / "rebuilt.csv"
+    expected.write_text("method,score\nA,1\n")
+    new.write_text("method,score\nA,1.000000000001\n")
+    check_csv(expected, new)
+    new.write_text(changed)
+    with pytest.raises(ValueError, match="expected.csv"):
+        check_csv(expected, new)
