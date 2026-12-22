@@ -1,5 +1,7 @@
 # 在相同的 CRG 数据量下比较混合 LoRA 与串行 LoopLoRA
 
+> **旧版实验归档。** 串行组使用 LoopLoRA。当前动机实验使用[静态 InfLoRA 与按任务集合匹配的混合 LoRA](../inflora-scaling/README.md)。
+
 [论文第 4.9 节](../../../paper.md#49-混合训练与串行训练的数据量曲线) · [逐任务分数表](../../../experiments/ouro_peft_scaling/report/summary.md) · [论文插图 PDF](../../../experiments/ouro_peft_scaling/report/paper.pdf) · [离线交互图](../../../experiments/ouro_peft_scaling/report/curves.html) · [可编辑 Excel](../../../experiments/ouro_peft_scaling/report/curves.xlsx)
 
 假设十项任务从一开始就能共同训练，按任务分阶段学习是否仍有价值？我们在同一底座上对齐每项任务的训练样本与顺序，观察两种方案在各个监督数据预算下的表现。横轴统计输入监督训练的样本次数，重复出现的样本重复计数。纵轴使用相同的开发题，十项各 256 题，贪心生成一次。每项多答对 1 题对应 0.390625 个任务百分点，也对应 0.0390625 个宏平均百分点。

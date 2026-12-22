@@ -1,5 +1,7 @@
 # LoopLoRA 动机实验的跨模型与跨基准复现
 
+> **旧版实验归档。** 串行组使用 LoopLoRA。当前动机实验使用[静态 InfLoRA 与按任务集合匹配的混合 LoRA](../inflora-scaling/README.md)。
+
 **原生实验已复核 28/30 档。** Ouro × TRACE 完成十档，Inkling × CRG 完成十档，Inkling × TRACE 完成八档。先前使用自定义算子训练的十档只作实现对照。[已批准的设计](https://github.com/ivowang/LoopLoRA/tree/f0899a3/docs/studies/peft-scaling-replication)与三份样本清单保留。[代码、工作记录和数值差异](../../../experiments/peft_replication/README.md)
 
 ## 已复核的结果
