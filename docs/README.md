@@ -11,7 +11,8 @@
 | 五项指标与训练资源 | [四套实验汇总](../experiments/trace-native-ce-seed11/report/comparison.md) · [参数量](../experiments/trace-native-ce-seed11/report/comparison.md#peak-trainable-parameters) · [末阶段状态大小](../experiments/trace-native-ce-seed11/report/comparison.md#final-adapter-state-in-mib) · [精确指标与校验摘要](../experiments/trace-native-ce-seed11/report/comparison.json) |
 | 方法定义 | [共享权重梯度与读出混合](../paper.md#32-共享权重的多读出-fisher) · [第三个任务的正则项](../paper.md#33-历史正则与合并) |
 | 即时分数与后续变化 | [同秩分差分解](../paper.md#47-同秩的-looplora-与-inflora) · [逐阶段变化图](../experiments/trace-native-ce-seed11/report/stage-transfer.md) |
-| CRG 开发集训练量曲线（1k 至 512k） | [论文第 4.9 节](../paper.md#49-混合训练与串行训练的数据量曲线) · [开发集曲线与逐题分差](studies/crg-peft-scaling/README.md) · [两幅图的可编辑工作簿](../experiments/ouro_peft_scaling/report/curves.xlsx) |
+| 持续学习动机实验（InfLoRA） | [论文第 4.9 节](../paper.md#49-混合训练与串行训练的数据量曲线) · [训练量与任务数的配对方案](studies/inflora-scaling/README.md) |
+| 旧版 LoopLoRA 曲线归档（1k 至 512k） | [原稿与四组记录](studies/inflora-scaling/archive.md) · [开发集曲线与逐题分差](studies/crg-peft-scaling/README.md) · [两幅图的可编辑工作簿](../experiments/ouro_peft_scaling/report/curves.xlsx) |
 | 计分与核验 | [TRACE 空白敏感性](../experiments/trace-native-ce-seed11/report/trace-whitespace.md) · [CRG 逐题比较](../experiments/trace-native-ce-seed11/report/crg-pairs.md) · [实验范围与重复计量](../paper.md#5-实验范围与重复计量) |
 
 ## 主结果与阶段矩阵
