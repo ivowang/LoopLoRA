@@ -5,8 +5,8 @@
 | 底座与基准 | A 训练量 | B 任务数 | 去重配对 | 已评 InfLoRA | 已评新增 LoRA |
 | --- | ---: | ---: | ---: | ---: | ---: |
 | [Ouro-1.4B Base × CRG](ouro-crg/README.md) | 9/9 | 14/20 | 21/27 | 27/27 | 12/18 |
-| [Ouro-1.4B Base × TRACE](ouro-trace/README.md) | 6/9 | 0/16 | 6/23 | 6/23 | 0/14 |
-| [Inkling 2 Mini Base × CRG](inkling-crg/README.md) | 7/9 | 0/20 | 7/27 | 7/27 | 0/18 |
+| [Ouro-1.4B Base × TRACE](ouro-trace/README.md) | 7/9 | 0/16 | 7/23 | 7/23 | 0/14 |
+| [Inkling 2 Mini Base × CRG](inkling-crg/README.md) | 7/9 | 0/20 | 7/27 | 8/27 | 0/18 |
 | [Inkling 2 Mini Base × TRACE](inkling-trace/README.md) | 5/9 | 0/16 | 5/23 | 5/23 | 0/14 |
 
 两条线共用每组 128k、256k 完整任务终点。分母合计为 100 对不同终点。配对前逐一核对主评和独立重放，单臂到达的阶段在另一臂完成后计入配对。另有 36 个原生全任务混合快照已全部复核。
@@ -32,6 +32,7 @@
 | Ouro × TRACE | 8k | 54.31 | 49.52 | −4.79 |
 | Ouro × TRACE | 16k | 55.06 | 51.44 | −3.62 |
 | Ouro × TRACE | 32k | 56.48 | 57.01 | +0.54 |
+| Ouro × TRACE | 64k | 57.20 | 57.60 | +0.40 |
 | Inkling × CRG | 1k | 20.39 | 14.22 | −6.17 |
 | Inkling × CRG | 2k | 22.89 | 21.91 | −0.98 |
 | Inkling × CRG | 4k | 32.27 | 31.48 | −0.78 |
