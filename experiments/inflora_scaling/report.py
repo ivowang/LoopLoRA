@@ -170,6 +170,16 @@ def generate(tag,final):
         lines[-1] += f" · [核验记录](../../evidence/{tag}/)"
     if any((HERE/"records"/tag).glob("*.zip")):
         lines[-1] += f" · [完整轨迹的逐题回答](../../records/{tag}/)"
+    if bench=="trace" and (dest/"format.md").is_file():
+        by_key = {(r["budget"],r["k"]):r for r in overview}
+        paired_ids = {(r["budget"],r["k"]):(r["mixed_model"],r["inflora_model"]) for r in detail}
+        for v in read_csv(dest/"format.csv"):
+            key = int(v["budget"]),int(v["k"])
+            check(v["tag"]==tag and key in by_key and paired_ids[key]==(v["mixed_model"],v["inflora_model"])
+                  and all(float(v[f"{s}_raw_{a}"])==by_key[key][f"{s}_{a}"]
+                          for s in ("all","seen") for a in ("inflora","mixed")),
+                  "Stale format results. Rebuild trace_formats first.")
+        lines[-1] += " · [空白敏感性核查](format.md)"
     lines.extend(["","## A　固定任务数","",
                   f"完整训练 {t} 项，已核对 {len(full)}/9 档。横轴按样本暴露量翻倍。",""])
     if full:

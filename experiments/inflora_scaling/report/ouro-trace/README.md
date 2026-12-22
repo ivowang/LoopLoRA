@@ -2,7 +2,7 @@
 
 原生 d=4，seed 101。按开发集逐任务等权计分。已核对 1/23 对不同终点。差值均为 InfLoRA 减混合 LoRA，单位为百分点，用原始分数相减后舍入。
 
-[方案与任务顺序](../../../../docs/studies/inflora-scaling/README.md) · [原全任务混合对照](../../controls/ouro-trace.csv) · [均分和分解](averages.csv) · [逐项分数](tasks.csv) · [核验记录](../../evidence/ouro-trace/) · [完整轨迹的逐题回答](../../records/ouro-trace/)
+[方案与任务顺序](../../../../docs/studies/inflora-scaling/README.md) · [原全任务混合对照](../../controls/ouro-trace.csv) · [均分和分解](averages.csv) · [逐项分数](tasks.csv) · [核验记录](../../evidence/ouro-trace/) · [完整轨迹的逐题回答](../../records/ouro-trace/) · [空白敏感性核查](format.md)
 
 ## A　固定任务数
 

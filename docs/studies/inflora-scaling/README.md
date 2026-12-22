@@ -65,3 +65,13 @@ CRG 十项依次为 base_conversion、binary_alternation、binary_matrix、caesa
 A 报告全部任务的等权均分。B 的主比较是前 $k$ 项已见任务的等权均分，并列出逐项分数与全任务均分，区分旧任务、新任务和未见任务。CRG 用 pass@1，TRACE 用各项原指标的等权平均，保留原始回答空白与固定开发集中重复的提示。均分转为百分制，差值为 InfLoRA 减混合 LoRA 的百分点数，先相减再舍入。阶段评测是同一串行模型的纵向观测，混合组跨 $k$ 来自不同训练，不能据此计算混合组的遗忘。
 
 观察到的分差反映两套完整配方，同时受到累计容量、历史约束、学习率、优化器切换和每批损失权重的影响。随 $k$ 增长，总预算和任务组成也会改变。均分变化不能单独说明遗忘或任务数的因果效应。单种子、单顺序，不预设成功标准。
+
+## 进度和评分核查
+
+[四组配对表](../../../experiments/inflora_scaling/report/README.md)汇总完成的终点，逐任务图、均分和原始生成记录分组保留在 [Ouro × CRG](../../../experiments/inflora_scaling/report/ouro-crg/README.md)、[Ouro × TRACE](../../../experiments/inflora_scaling/report/ouro-trace/README.md)、[Inkling × CRG](../../../experiments/inflora_scaling/report/inkling-crg/README.md)、[Inkling × TRACE](../../../experiments/inflora_scaling/report/inkling-trace/README.md)。只有一侧完成的点不计算分差。
+
+**TRACE 对空白的敏感性。** 观察到 Inkling × TRACE 的 1k 结果后，我们沿用旧版的[空白复算规则](../../../experiments/peft_replication/audit.py)，对两个底座、两个训练方案和所有归档配对做相同的补充检查。ScienceQA 的原指标读取生成回答的第一个字符，空格或换行也占一个字符。复算时先去掉开头空白。C-STANCE、FOMC 和两项 NumGLUE 在复算时先去掉首尾空白，仍要求全文精确匹配。其余三项分数不动。没有从长回答中提取数字或重新生成。曲线和均分表保留原指标。
+
+在 Inkling × TRACE 的 1k 终点，串行 InfLoRA 的 ScienceQA 回答中，188 条以空格开头，68 条以换行开头，原始计分答对 0/256，复算答对 231/256。混合 LoRA 两次均为 232/256。串行组 NumGLUE-cm 和 NumGLUE-ds 的原始命中均为 0，复算分别为 9/41 和 1/162。八项均分的原始差值为 −26.42 个百分点，补充检查中为 −12.31 个百分点。因而不能把原始分差全部归为先前任务知识的遗忘。
+
+[Ouro 的复算表](../../../experiments/inflora_scaling/report/ouro-trace/format.md) · [Inkling 的复算表](../../../experiments/inflora_scaling/report/inkling-trace/format.md) · [逐题复算程序](../../../experiments/inflora_scaling/trace_formats.py)

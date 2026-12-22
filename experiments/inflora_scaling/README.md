@@ -96,3 +96,7 @@ python -B -m experiments.inflora_scaling.control_records inkling-trace
 ```
 
 Ouro × CRG 复用[训练凭据](../ouro_peft_scaling/report/records.zip)和[原生缓存重评的 token 块](../peft_replication/diagnostics/ouro-crg-dynamic/receipts.zip)。[Ouro × TRACE](../peft_replication/report/ouro-trace/records.zip) 与 [Inkling × CRG](../peft_replication/report/inkling-crg/records.zip) 读取原有压缩包中混合训练的部分。[Inkling × TRACE](controls/inkling-trace.zip) 单独保存至 256k 的混合训练记录、逐题回答、token 和词表暂存回执。其源清单列的是旧训练总步数，此处只核算至第 16,163 步。原目录中 512k 的未完成部分不打包。
+
+## TRACE 的格式核查
+
+用原生主评和独立重放的压缩包及锁定数据执行 `python -B -m experiments.inflora_scaling.trace_formats`，再运行 report 更新链接。复算只涉及两侧轨迹均已归档的点。--final 检查 TRACE 两组共 46 个不同终点。format.csv 分别列前 k 项与全任务的原分和复算分，whitespace.csv 列逐项空白、命中与变化计数。[规则与首批检查](../../docs/studies/inflora-scaling/README.md#进度和评分核查)
