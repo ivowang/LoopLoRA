@@ -1051,6 +1051,8 @@ $A$ 平均不同任务刚学完时的得分，$P$ 是最终模型的宏平均。
 
 **固定长程题集。** 在上述两两比较之后，另取同一底座和基准从 32k 到末档、每档即时均能答对的二值旧题。Ouro TRACE 的 464 题从 64k 到 256k 的失答数从 7 增至 18，512k 时为 22。Inkling TRACE 的 576 题从 32k 到 256k 的失答数从 5 增至 20。按各任务完整题数与总任务数折算，这两组到 256k 的固定题失答对 $\Delta F$ 分别贡献 +0.54 [0.15, 0.98] 与 +1.27 [0.47, 2.32] 分。两组同题在原机归档串行终点的错题数分别从 7 增至 16、从 2 增至 17。CRG 从 256k 到 512k 的本机失答数在 Ouro 的 823 题上从 5 增至 6，在 Inkling 的 789 题上从 3 增至 8。各组按本机即时分单独选题。
 
+**相邻任务边界。** 在看到终点对比后，对选定预算补评中间阶段的已学任务。在 Ouro TRACE 的前七项任务上，训练最后一项 20Minuten 前后，64k 的均分为 58.01 → 58.04，256k 为 57.16 → 55.16，512k 为 59.60 → 56.73。与 64k 比，最后一项训练前后的旧任务净损失分别增加 2.03 [0.03, 4.05] 和 2.89 [0.46, 5.36] 分。各差值按前七项平均，未将 20Minuten 自身分数计入。任务顺序保持不变。
+
 [比较区间与阶段测量](docs/studies/long-training-retention/README.md) · [固定题失答率](experiments/long_training_retention/report/figures/fixed-cohort.pdf) · [推理与统计代码](experiments/long_training_retention/README.md) · [TRACE 逐任务分解](experiments/long_training_retention/report/figures/trace-tasks.pdf) · [Ouro 末档](experiments/long_training_retention/report/figures/trace-last.pdf) · [CRG 逐任务分解](experiments/long_training_retention/report/figures/crg-tasks.pdf)
 
 ## 5. 实验范围与重复计量

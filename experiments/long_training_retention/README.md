@@ -99,4 +99,4 @@ python -m "$study.figures"
 python -m "$study.tables"
 ```
 
-使用与主分析一致的四个组名和环境。每组完成生成和核验后再合并。`intermediate.csv` 和 `intermediate-items.csv.gz` 只记录新增单元，`path.csv` 记录所有已学任务得分，`transitions.csv` 按阶段和旧任务列出相邻分差，`stages.csv` 按总任务数归一化。`trajectory build` 逐次验证阶段分差求和与主分析的配对抽样一致。最后一条命令刷新逐方法的预算与阶段表。
+使用与主分析一致的四个组名和环境。每组完成生成和核验后再合并。`intermediate.csv` 和 `intermediate-items.csv.gz` 只记录新增单元，`path.csv` 记录所有已学任务得分，`transitions.csv` 按阶段和旧任务列出相邻分差，`stages.csv` 按总任务数归一化。`trajectory build` 逐次验证阶段分差求和与主分析的配对抽样一致。最后一条命令刷新逐方法的预算与阶段表，并输出 `last-stage.csv`。该表仅平均前 $T-1$ 项，在加入最后一项的前后分别评测。末阶段净损失的配对变化和区间均按 $T/(T-1)$ 调整。

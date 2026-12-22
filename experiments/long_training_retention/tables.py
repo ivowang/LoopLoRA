@@ -224,6 +224,66 @@ def trajectories(root, tag, order):
     return blocks
 
 
+def boundary(low, high, n, stage):
+    """Same T-1 old tasks immediately before and after the last training stage."""
+    from statistics import fmean
+
+    require(n > 1, "No old task")
+    scale = n / (n - 1)
+    out = {}
+    for label, matrix_ in (("low", low), ("high", high)):
+        before, after = (fmean(matrix_[k, i] for i in range(1, n)) for k in (n - 1, n))
+        out["before_" + label] = before
+        out["after_" + label] = after
+        out["loss_" + label] = before - after
+        require(abs(before - after - scale * float(stage[label + "_F"])) < 1e-8, "Stage loss mismatch")
+    for key in ("before", "after", "loss"):
+        out["delta_" + key] = out[key + "_high"] - out[key + "_low"]
+    require(abs(out["delta_loss"] - scale * float(stage["delta_F"])) < 1e-8, "Boundary loss mismatch")
+    for suffix in ("lo", "hi"):
+        out["delta_loss_" + suffix] = float(stage["delta_F_" + suffix]) * scale
+    return out
+
+
+def boundary_report(report):
+    from .measure import write_csv
+
+    paths = read_csv(report / "path.csv")
+    stages = read_csv(report / "stages.csv")
+    rows, data = [], []
+    for tag, (a, b) in windows():
+        order = TRACE if tag.endswith("trace") else CRG
+        n = len(order)
+        mats = [
+            matrix([r for r in paths if r["tag"] == tag and int(r["budget"]) == budget], order)
+            for budget in (a, b)
+        ]
+        (stage,) = [
+            r
+            for r in stages
+            if r["tag"] == tag and (int(r["low"]), int(r["high"]), int(r["stage"])) == (a, b, n)
+        ]
+        scores = boundary(*mats, n, stage)
+        data.append(dict(tag=tag, low=a, high=b, last_task=order[-1], old_tasks=n - 1, **scores))
+        rows.append(
+            [
+                title(tag),
+                window(stage),
+                *[
+                    num(scores["before_" + key]) + " → " + num(scores["after_" + key])
+                    for key in ("low", "high")
+                ],
+                num(scores["delta_before"], True),
+                num(scores["delta_after"], True),
+                interval(scores, "delta_loss"),
+            ]
+        )
+    write_csv(report / "last-stage.csv", data)
+    return table(
+        ["组别", "预算", "低档训练前 → 后", "高档训练前 → 后", "训练前分差", "训练后分差", "净损失变化"], rows
+    )
+
+
 def build(report):
     registry = manifest(REPORT / "weights.jsonl")
     scores = read_csv(report / "budgets.csv")
@@ -248,6 +308,11 @@ def build(report):
         "共 56 条分别训练的串行轨迹。每条预算曲线使用种子 101。各页含完整预算表、即时表现、终点表现、净遗忘、预算差分和共同答对子集。"
         "Multi-depth Fisher 页另含各选定预算的阶段表。静态 InfLoRA 在本次快照中尚无峰后预算。",
         table(["模型及基准", "串行方法一", "串行方法二", "补评中间阶段的预算"], names),
+        "## 最后一项训练前后，同一批旧任务的表现",
+        "TRACE 的最后一项为 20Minuten，CRG 为 ab。两次均分只取前 7 或 9 项。分差为高预算减低预算。"
+        "净损失变化等于训练前分差减训练后分差，亦等于末阶段旧项损失变化乘 T/(T−1)。"
+        "方括号为提示簇配对 95% 区间。[未舍入数值](last-stage.csv)",
+        boundary_report(report),
         "## 图与数值文件",
         " · ".join(
             f"[{title}](figures/{name}.pdf)"

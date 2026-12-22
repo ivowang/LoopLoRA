@@ -790,3 +790,20 @@ def test_change_in_serial_advantage_pairs_both_methods_per_prompt():
     assert row["delta_advantage_lo"] == pytest.approx(10)
     assert row["delta_advantage_hi"] == pytest.approx(10)
     assert row["delta_P"] == row["delta_F"] == 0
+
+
+def test_same_old_tasks_at_last_boundary_and_rescaled_stage_interval():
+    from experiments.long_training_retention.tables import boundary
+
+    # The new task has an extreme score and is excluded from both means.
+    low = {(2, 1): 60, (2, 2): 70, (3, 1): 50, (3, 2): 80, (3, 3): 0}
+    high = {(2, 1): 72, (2, 2): 68, (3, 1): 57, (3, 2): 65, (3, 3): 100}
+    stage = dict(low_F=0, high_F=6, delta_F=6, delta_F_lo=-2, delta_F_hi=10)
+    result = boundary(low, high, 3, stage)
+    assert result["before_low"] == result["after_low"] == 65
+    assert result["before_high"] == 70
+    assert result["after_high"] == 61
+    assert (result["delta_before"], result["delta_after"], result["delta_loss"]) == (5, -4, 9)
+    assert result["delta_loss_lo"] == -3 and result["delta_loss_hi"] == 15
+    with pytest.raises(ValueError):
+        boundary(low, high, 3, stage | {"delta_F": 9})
