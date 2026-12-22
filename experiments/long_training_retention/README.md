@@ -94,6 +94,7 @@ CUDA_VISIBLE_DEVICES='' python -m "$study.trajectory" audit --tag "$TAG" --home 
 cd "$repo"
 python -m "$study.trajectory" combine --home "$WORK"
 python -m "$study.trajectory" build
+python -m "$study.figures"
 python -m "$study.tables"
 ```
 

@@ -113,9 +113,11 @@ def forest(plt, groups, out, name, title, note, *, gross=False):
         if gross
         else (("A", "即时表现   ΔA"), ("-F", "保留贡献   −ΔF"), ("P", "终点变化   ΔP"))
     )
+    if name.endswith("-stages"):
+        cols = (("A", "新任务即时贡献"), ("-F", "旧任务保留贡献"), ("P", "该阶段合计"))
     entries = [row for _, rows in groups for _, row in rows]
     xmax = max(abs(x) for r in entries for key, _ in cols for x in effect(r, key))
-    unit = max(1, ceil(xmax / 2))
+    unit = max(0.25, ceil(xmax * 2) / 4) if xmax < 4 else max(1, ceil(xmax / 2))
     n = len(entries) + 1.22 * len(groups)
     h = n * 0.365 + 2.02
     fig = plt.figure(figsize=(14.2, h))
@@ -282,6 +284,22 @@ def curves(plt, rows, out, method, minimum, label):
     save(plt, fig, out, label)
 
 
+def stage_groups(rows, bench):
+    groups = defaultdict(list)
+    for r in rows:
+        if r["tag"].endswith(bench):
+            groups[(r["tag"], int(r["low"]), int(r["high"]))].append(r)
+    result = []
+    for key in sorted(groups, key=lambda x: (list(TITLES).index(x[0]), *x[1:])):
+        tag = key[0]
+        cohort = sorted(groups[key], key=lambda r: int(r["stage"]))
+        n = 8 if bench == "trace" else 10
+        require([int(r["stage"]) for r in cohort] == list(range(1, n + 1)), "Incomplete stage comparison")
+        title = TITLES[tag] + "    " + span(cohort[0])
+        result.append((title, [(r["learned"].replace("_", " "), r) for r in cohort]))
+    return result
+
+
 def build(report, out):
     plt = setup()
     contrasts = read_csv(report / "contrasts.csv")
@@ -315,6 +333,25 @@ def build(report, out):
         ("crg", "CRG 各任务从 256k 到 512k 的变化", [("ouro-crg", 256, 512), ("inkling-crg", 256, 512)]),
     ]:
         forest(plt, tasks(contrasts, detail, focus), out, bench + "-tasks", title, intro)
+    forest(
+        plt,
+        tasks(contrasts, detail, [("ouro-trace", 64, 512)]),
+        out,
+        "trace-last",
+        "Ouro × TRACE 的最高点预算与末档对比",
+        intro,
+    )
+    if (report / "stages.csv").is_file():
+        steps = read_csv(report / "stages.csv")
+        for bench in ("trace", "crg"):
+            forest(
+                plt,
+                stage_groups(steps, bench),
+                out,
+                bench + "-stages",
+                bench.upper() + " 每个训练阶段对终点分差的贡献",
+                "每行是学新任务时的即时分差与旧任务保留贡献，均除以任务总数。同一组内逐列求和得到整体分解。",
+            )
     curves(plt, rows, out, "fisher", 1, "all-budgets")
     curves(plt, rows, out, "fisher", 16, "long-budgets")
     curves(plt, rows, out, "inflora", 1, "inflora-budgets")

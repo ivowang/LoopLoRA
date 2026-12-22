@@ -652,3 +652,36 @@ def test_report_keeps_the_shared_trajectory_once_and_shows_both_comparisons(tmp_
     blocks = trajectories(tmp_path, "ouro-trace", ["a"])
     assert sum("刚学完 |" in v for v in blocks) == 3
     assert sum("旧项损失变化 |" in v for v in blocks) == 2
+
+
+def test_stage_plot_separates_overlapping_contrasts_and_has_every_stage():
+    from experiments.long_training_retention.figures import stage_groups
+
+    rows = [
+        dict(tag="ouro-trace", low=64000, high=b, stage=i + 1, learned=f"t{i}")
+        for b in [256000, 512000]
+        for i in range(8)
+    ]
+    grouped = stage_groups(rows, "trace")
+    assert len(grouped) == 2 and [len(values) for label, values in grouped] == [8, 8]
+    assert "256k" in grouped[0][0] and "512k" in grouped[1][0]
+    with pytest.raises(ValueError):
+        stage_groups(rows[:-1], "trace")
+
+
+def test_stage_tracking_publishes_only_seen_tasks_and_validates_anchors():
+    from experiments.long_training_retention.tracking import trajectory_points
+
+    tag = "ouro-trace"
+    rows = [
+        dict(tag=tag, budget=b, stage=k, position=i, task=str(i), score=20 + k - i)
+        for b in [64000, 256000, 512000]
+        for k in range(1, 9)
+        for i in range(1, k + 1)
+    ]
+    series = trajectory_points(tag, rows)
+    assert list(series) == [64000, 256000, 512000]
+    assert len(series[64000]) == 36 and "stage_02/3" not in series[64000]
+    assert series[256000]["stage_07/3"] == 24
+    with pytest.raises(ValueError):
+        trajectory_points(tag, rows[1:])

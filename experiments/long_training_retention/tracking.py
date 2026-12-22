@@ -32,6 +32,24 @@ METRICS = (
 )
 
 
+def trajectory_points(tag, rows):
+    from .trajectory import targets
+
+    n = 8 if tag.endswith("trace") else 10
+    subset = [r for r in rows if r["tag"] == tag]
+    result = {b: {} for b in targets(tag)}
+    cells = {(b, k, i) for b in result for k in range(1, n + 1) for i in range(1, k + 1)}
+    for row in subset:
+        b, k, i = (int(row[v]) for v in ("budget", "stage", "position"))
+        require((b, k, i) in cells, "Duplicate or out of scope stage")
+        cells.remove((b, k, i))
+        key = f"stage_{k:02d}/" + row["task"]
+        require(key not in result[b], "Duplicate task")
+        result[b][key] = float(row["score"])
+    require(not cells, "Missing stage")
+    return result
+
+
 def records(report, method, tag):
     def sample(table):
         return [r for r in read_csv(report / (table + ".csv")) if r["tag"] == tag and r["method"] == method]
@@ -50,6 +68,7 @@ def records(report, method, tag):
         and len(tasks) == len(names) * len(expected),
         "Incomplete exposure grid",
     )
+    path = trajectory_points(tag, read_csv(report / "path.csv")) if method == "fisher" else {}
     points = []
     for entry in sorted(summary, key=lambda r: int(r["budget"])):
         b = int(entry["budget"])
@@ -59,6 +78,7 @@ def records(report, method, tag):
         for row in group:
             for k, label in zip("APF", ("immediate", "final", "net_forgetting"), strict=True):
                 values[label + "/" + row["task"]] = float(row[k])
+        values.update(path.get(b, {}))
         require(all(map(isfinite, values.values())), "Nonfinite score")
         points.append(online.Point("exposures", b, values))
     return points
