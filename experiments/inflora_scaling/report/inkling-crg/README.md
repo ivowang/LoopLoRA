@@ -1,13 +1,16 @@
 # Inkling 2 Mini Base × CRG
 
-原生 d=3，seed 101。按开发集逐任务等权计分。已核对 0/27 对不同终点。差值均为 InfLoRA 减混合 LoRA，单位为百分点，用原始分数相减后舍入。
+原生 d=3，seed 101。按开发集逐任务等权计分。已核对 1/27 对不同终点。差值均为 InfLoRA 减混合 LoRA，单位为百分点，用原始分数相减后舍入。
 
-[方案与任务顺序](../../../../docs/studies/inflora-scaling/README.md) · [原全任务混合对照](../../controls/inkling-crg.csv)
+[方案与任务顺序](../../../../docs/studies/inflora-scaling/README.md) · [原全任务混合对照](../../controls/inkling-crg.csv) · [均分和分解](averages.csv) · [逐项分数](tasks.csv) · [核验记录](../../evidence/inkling-crg/) · [完整轨迹的逐题回答](../../records/inkling-crg/)
 
 ## A　固定任务数
 
-完整训练 10 项，已核对 0/9 档。横轴按样本暴露量翻倍。
+完整训练 10 项，已核对 1/9 档。横轴按样本暴露量翻倍。
 
+| 暴露 | 步数 | 监督 token | 混合 LoRA | 串行 InfLoRA | 差值 |
+| ---: | ---: | ---: | ---: | ---: | ---: |
+| 1k | 60 | 17,384 | 20.39 | 14.22 | −6.17 |
 
 ## B　增加已训练任务数
 
