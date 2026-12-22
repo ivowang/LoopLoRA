@@ -164,9 +164,85 @@ def support(group, panel, n=DRAWS, *, peak):
     return outputs, stopped, excluding
 
 
+def fixed_cohort(tag, panel, *, peak, n=DRAWS):
+    """Trace one fixed set of learned binary items across the whole long-budget tail."""
+    from .analysis import qbounds
+
+    grid = [32, 64, 128, 256] + ([] if tag == "inkling-trace" else [512])
+    require(sorted(k for k in panel if k >= 32) == grid, "Incomplete long-budget cohort")
+    order = TRACE if tag.endswith("trace") else CRG
+    t = len(order)
+    curve, contrasts = [], []
+    totals = np.zeros((len(grid), 2))
+    boot = np.zeros((n, len(grid), 2))
+    losses = np.zeros((len(grid), 3), dtype=int)
+    eligible = common = 0
+
+    def trace(task, count, kept, lost, points):
+        for b, (missed, stored, mixed), score in zip(grid, lost, points, strict=True):
+            curve.append(
+                dict(
+                    method="fisher",
+                    tag=tag,
+                    budget=b * 1000,
+                    task=task,
+                    eligible=count,
+                    common=kept,
+                    lost=int(missed),
+                    wrong_S=int(stored),
+                    wrong_M=int(mixed),
+                    rate=100 * missed / kept if kept else None,
+                    fixed_F=score,
+                )
+            )
+
+    for i, task in enumerate(order):
+        x, clusters, _ = extract(panel, task, grid)
+        fixed = np.zeros(x.shape[:2])
+        if task in BINARY and i < t - 1:
+            require(np.isin(x[:, :, :4], [0, 100]).all(), "Nonbinary question in fixed cohort")
+            keep = (x[:, :, 0] == 100).all(axis=1)
+            fixed[keep] = 100 - x[keep, :, 1]
+            lost = np.count_nonzero(x[keep, :, 1:4] == 0, axis=0)
+            trace(task, len(x), int(keep.sum()), lost, fixed.mean(axis=0) / t)
+            common += int(keep.sum())
+            eligible += len(x)
+            losses += lost
+        # Retain every original task denominator, including tasks outside this subset.
+        components = np.stack([fixed, x[:, :, 4] - fixed], axis=2)
+        totals += components.mean(axis=0) / t
+        boot += clustered(components, clusters, n=n, seed=SEED * 100 + 10 * t + i) / t
+    trace("all", eligible, common, losses, totals[:, 0])
+    for (low, high), reason in intervals(grid, peak).items():
+        j, k = grid.index(low), grid.index(high)
+        change = totals[k] - totals[j]
+        distribution = boot[:, k] - boot[:, j]
+        draws = {
+            "delta_fixed_F": distribution[:, 0],
+            "delta_rest_F": distribution[:, 1],
+            "delta_F": distribution.sum(1),
+        }
+        contrasts.append(
+            dict(
+                method="fisher",
+                tag=tag,
+                low=low * 1000,
+                high=high * 1000,
+                reason=reason,
+                delta_fixed_F=change[0],
+                delta_rest_F=change[1],
+                delta_F=change.sum(),
+                **qbounds(draws, draws),
+            )
+        )
+    return curve, contrasts
+
+
 def build(report, *, partial=False):
     summary = []
     selection_counts = []
+    fixed = []
+    contributions = []
     common = []
     loo = []
     stopped = []
@@ -175,6 +251,10 @@ def build(report, *, partial=False):
     peaks = archived_peaks(REPORT)
     for group, panel in sorted(panels.items()):
         a, b = ([], []) if partial else selection(group, panel)
+        if not partial and group[0] == "fisher":
+            curve, differences = fixed_cohort(group[1], panel, peak=peaks[group])
+            fixed.extend(curve)
+            contributions.extend(differences)
         summary.extend(a)
         selection_counts.extend(b)
         within, no_length, other = support(group, panel, peak=peaks[group])
@@ -186,6 +266,21 @@ def build(report, *, partial=False):
     write_csv(report / "common-loo.csv", loo)
     if not summary:
         return []
+    from .catalog import read_csv
+
+    overall = {
+        (r["tag"], int(r["low"]), int(r["high"])): r
+        for r in read_csv(report / "contrasts.csv")
+        if r["method"] == "fisher"
+    }
+    for r in contributions:
+        other = overall[r["tag"], r["low"], r["high"]]
+        require(
+            all(abs(float(other[k]) - r[k]) < 1e-8 for k in ("delta_F", "delta_F_lo", "delta_F_hi")),
+            "Fixed subset and remainder must recover the all-task contrast",
+        )
+    write_csv(report / "fixed-cohort.csv", fixed)
+    write_csv(report / "fixed-contribution.csv", contributions)
     write_csv(report / "held-out.csv", summary)
     write_csv(report / "selection.csv", selection_counts)
     return summary

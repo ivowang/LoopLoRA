@@ -147,6 +147,32 @@ def budget_tables(root, method, tag, order):
     return blocks
 
 
+def fixed_table(rows, tag):
+    from .figures import cohort_rows
+
+    scope = cohort_rows(rows, tag)
+    text = (
+        f"从 32k 起，固定各档刚学完都答对的 {scope[0]['common']} / {scope[0]['eligible']} 道二值旧题。"
+        "每道失答对 F 的贡献按所在任务的全部题数和总任务数折算。原机只统计终点错题。"
+        "题目按本机串行即时表现筛选，混合模型的错题数不表示遗忘，不能用于两种方法的整体排名。"
+    )
+    result = table(
+        ["预算", "本机失答", "失答率 %", "对 F 的贡献", "原串行错题", "原混合错题"],
+        [
+            [
+                dose(r["budget"]),
+                str(r["lost"]),
+                num(r["rate"]),
+                num(r["fixed_F"]),
+                str(r["wrong_S"]),
+                str(r["wrong_M"]),
+            ]
+            for r in scope
+        ],
+    )
+    return "\n\n".join(["## 固定各档都学会的题目", text, result])
+
+
 def trajectories(root, tag, order):
     rows = [r for r in read_csv(root / "path.csv") if r["tag"] == tag]
     pairs = [r for r in read_csv(root / "stages.csv") if r["tag"] == tag]
@@ -196,6 +222,7 @@ def build(report):
         for method in METHODS:
             txt = budget_tables(report, method, tag, order)
             if method == "fisher":
+                txt.append(fixed_table(read_csv(report / "fixed-cohort.csv"), tag))
                 txt.extend(trajectories(report, tag, order))
             name = f"{tag}-{method}.md"
             links.append(f"[{METHODS[method]}]({name})")
@@ -204,7 +231,7 @@ def build(report):
     lines = [
         "# 长程训练的开发集分数与阶段轨迹",
         "[方法与读图](../../../docs/studies/long-training-retention/README.md) · [复算步骤](../README.md) · [原始曲线](archived.csv)",
-        "共 56 条独立串行训练轨迹。每条预算曲线使用种子 101。各页含完整预算表、即时表现、终点表现、净遗忘、预算差分和共同答对子集。"
+        "共 56 条分别训练的串行轨迹。每条预算曲线使用种子 101。各页含完整预算表、即时表现、终点表现、净遗忘、预算差分和共同答对子集。"
         "Multi-depth Fisher 页另含各选定预算的阶段表。静态 InfLoRA 在本次快照中尚无峰后预算。",
         table(["模型及基准", "串行方法一", "串行方法二", "补评中间阶段的预算"], names),
         "## 图与数值文件",
@@ -212,6 +239,7 @@ def build(report):
             f"[{title}](figures/{name}.pdf)"
             for name, title in [
                 ("changes", "峰后分解"),
+                ("fixed-cohort", "固定题目的失答"),
                 ("loss-gain", "丢分与得分"),
                 ("trace-tasks", "TRACE 分任务"),
                 ("crg-tasks", "CRG 分任务"),
@@ -225,6 +253,7 @@ def build(report):
         ),
         "[预算均分](budgets.csv) · [逐任务](tasks.csv) · [两档差分](contrasts.csv) · [剔除任务](by-task.csv) · "
         "[共同答对](common-correct.csv) · [失答率](common-summary.csv) · [失答剔除](common-loo.csv) · [自然停止子集](uncapped.csv)",
+        "[固定题目](fixed-cohort.csv) · [固定题目的净遗忘贡献](fixed-contribution.csv) · "
         "[留出检验](held-out.csv) · [选峰计数](selection.csv) · [阶段得分](path.csv) · [逐次转移](transitions.csv) · [阶段贡献](stages.csv)",
         "[权重](weights.jsonl) · [开发题摘要](splits.csv) · [主分析回执](receipts.csv) · [主分析逐题数值](observations.csv.gz) · "
         "[新增阶段回执](intermediate.csv) · [新增阶段逐题数值](intermediate-items.csv.gz)",

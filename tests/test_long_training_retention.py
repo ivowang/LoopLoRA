@@ -687,3 +687,86 @@ def test_stage_tracking_publishes_only_seen_tasks_and_validates_anchors():
     assert series[256000]["stage_07/3"] == 24
     with pytest.raises(ValueError):
         trajectory_points(tag, rows[1:])
+
+
+def test_long_budget_cohort_uses_all_immediate_answers_and_preserves_macro_weights():
+    from experiments.long_training_retention.analysis import MORE, TRACE
+    from experiments.long_training_retention.diagnostics import fixed_cohort
+
+    panel = {}
+    for b in (16, 32, 64, 128, 256):
+        panel[b] = {}
+        for task in TRACE:
+            n = {"NumGLUE-cm": 41, "NumGLUE-ds": 162, "20Minuten": 200}.get(task, 256)
+            group = []
+            for j in range(n):
+                # Row 1 fails at only the middle budget and never joins the common subset.
+                a = 100 if task == "NumGLUE-cm" and b > 16 and (j == 0 or (j == 1 and b != 64)) else 0
+                p = a
+                if b == 256 and task == "NumGLUE-cm" and j in (0, 1):
+                    p = 0
+                if task == "MeetingBank":
+                    a, p = 80, 75 if b == 256 else 80
+                cluster = j % 160 if task == "NumGLUE-ds" else j
+                group.append([a, p, 0, 0] + [0] * len(MORE) + [cluster])
+            panel[b][task] = group
+    curve, contrasts = fixed_cohort("inkling-trace", panel, peak=32, n=64)
+    all_rows = [r for r in curve if r["task"] == "all"]
+    assert [r["budget"] for r in all_rows] == [32000, 64000, 128000, 256000]
+    assert {r["common"] for r in all_rows} == {1}
+    assert {r["eligible"] for r in all_rows} == {256 * 3 + 41 + 162}
+    assert [r["lost"] for r in all_rows] == [0, 0, 0, 1]
+    assert all_rows[-1]["rate"] == 100
+    # Both archived endpoint series are referenced to the same A-defined subset, even for mixed.
+    assert [r["wrong_S"] for r in all_rows] == [1] * 4
+    assert [r["wrong_M"] for r in all_rows] == [1] * 4
+    assert all_rows[0]["wrong_S"] != all_rows[0]["lost"]
+    assert all_rows[-1]["fixed_F"] == pytest.approx(100 / 41 / 8)
+    assert all(r["rate"] is None for r in curve if r["task"] == "FOMC")
+    last = next(r for r in contrasts if (r["low"], r["high"]) == (32000, 256000))
+    assert last["delta_fixed_F"] == pytest.approx(100 / 41 / 8)
+    assert last["delta_rest_F"] == pytest.approx((100 / 41 + 5) / 8)
+    assert last["delta_F"] == pytest.approx((200 / 41 + 5) / 8)
+    del panel[64]
+    with pytest.raises(ValueError):
+        fixed_cohort("inkling-trace", panel, peak=32, n=64)
+
+
+def test_fixed_cohort_figure_requires_same_question_counts_and_real_budget_grid():
+    from experiments.long_training_retention.figures import cohort_rows
+
+    rows = [
+        dict(tag="inkling-trace", task="all", budget=b * 1000, common=50, eligible=100, lost=2, wrong_S=3)
+        for b in (32, 64, 128, 256)
+    ]
+    assert cohort_rows(rows[::-1], "inkling-trace") == rows
+    with pytest.raises(ValueError):
+        cohort_rows(rows, "ouro-trace")
+    with pytest.raises(ValueError):
+        cohort_rows([dict(rows[0], common=49), *rows[1:]], "inkling-trace")
+    with pytest.raises(ValueError):
+        cohort_rows([*rows[:-1], dict(rows[-1], wrong_S=51)], "inkling-trace")
+
+
+def test_fixed_cohort_table_separates_endpoint_errors_from_later_loss():
+    from experiments.long_training_retention.tables import fixed_table
+
+    rows = [
+        dict(
+            tag="inkling-trace",
+            task="all",
+            budget=b,
+            common="300",
+            eligible="971",
+            lost=2,
+            wrong_S=3,
+            wrong_M=7,
+            rate=2 / 3,
+            fixed_F=0.23,
+        )
+        for b in (32000, 64000, 128000, 256000)
+    ]
+    text = fixed_table(rows, "inkling-trace")
+    assert "300 / 971" in text
+    assert "| 32k | 2 | 0.67 | 0.23 | 3 | 7 |" in text
+    assert "512k" not in text

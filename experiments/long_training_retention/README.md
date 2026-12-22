@@ -78,6 +78,7 @@ python -m "$study.figures"
 [diagnostics.py](diagnostics.py) 输出以下检查。
 
 - `common-summary.csv` 同时报告二值旧任务失答率变化的任务等权均分与按题合并值。合并值的区间重采样分子和分母，仅在至少 99% 的重采样有定义时给出。`common-loo.csv` 逐项剔除后重算。
+- `fixed-cohort.csv` 在每个模型和基准各自的 32k 至末档中，固定每档即时均答对的二值旧题。逐任务列给出该题集的本机失答数与原机串行、混合终点错题数。`fixed_F` 将每项失答分数除以该任务完整题数和总任务数。`fixed-contribution.csv` 按原提示簇重采样，核对固定题和其余题的贡献复原整体净遗忘差及其区间。
 - `uncapped.csv` 仅保留跨两个预算和两个评测时点均自然停止的题目，按任务列出数量和分数变化。部分任务的固定生成上限很短，子集可能为空。
 - `held-out.csv` 和 `selection.csv` 分别记录提示分组留出后的均值与选择次数。2,000 次划分，每次双向交换。在目标之前用原机串行分数选档，保留同分时的最早一档。
 - [figures.py](figures.py) 使用 Matplotlib 和 Droid Sans Fallback 将表格渲染为 PDF 和 PNG。图中的保留贡献为净遗忘变化的相反数，区间端点也同时取负并交换。

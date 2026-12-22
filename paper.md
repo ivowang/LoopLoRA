@@ -1047,7 +1047,9 @@ $A$ 平均不同任务刚学完时的得分，$P$ 是最终模型的宏平均。
 
 在 MeetingBank 上，Ouro 从 64k 到 256k 的即时分变化为 −2.39，净遗忘变化为 +7.59 [4.99, 10.20]。Inkling 从 32k 到 256k 的即时分变化为 −0.13，净遗忘变化为 +4.29 [2.22, 6.35]。各自去掉 MeetingBank 并对其他七项重新平均，净遗忘变化分别为 −0.19 和 +1.00。
 
-[比较区间与阶段测量](docs/studies/long-training-retention/README.md) · [推理与统计代码](experiments/long_training_retention/README.md) · [TRACE 逐任务分解](experiments/long_training_retention/report/figures/trace-tasks.pdf) · [Ouro 末档](experiments/long_training_retention/report/figures/trace-last.pdf) · [CRG 逐任务分解](experiments/long_training_retention/report/figures/crg-tasks.pdf)
+**固定长程题集。** 在上述两两比较之后，另取同一底座和基准从 32k 到末档、每档即时均能答对的二值旧题。Ouro TRACE 的 464 题从 64k 到 256k 的失答数从 7 增至 18，512k 时为 22。Inkling TRACE 的 576 题从 32k 到 256k 的失答数从 5 增至 20。按各任务完整题数与总任务数折算，这两组到 256k 的固定题失答对 $\Delta F$ 分别贡献 +0.54 [0.15, 0.98] 与 +1.27 [0.47, 2.32] 分。两组同题在原机归档串行终点的错题数分别从 7 增至 16、从 2 增至 17。CRG 从 256k 到 512k 的本机失答数在 Ouro 的 823 题上从 5 增至 6，在 Inkling 的 789 题上从 3 增至 8。各组按本机即时分单独选题。
+
+[比较区间与阶段测量](docs/studies/long-training-retention/README.md) · [固定题失答率](experiments/long_training_retention/report/figures/fixed-cohort.pdf) · [推理与统计代码](experiments/long_training_retention/README.md) · [TRACE 逐任务分解](experiments/long_training_retention/report/figures/trace-tasks.pdf) · [Ouro 末档](experiments/long_training_retention/report/figures/trace-last.pdf) · [CRG 逐任务分解](experiments/long_training_retention/report/figures/crg-tasks.pdf)
 
 ## 5. 实验范围与重复计量
 

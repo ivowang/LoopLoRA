@@ -301,6 +301,79 @@ def stage_groups(rows, bench):
     return result
 
 
+def cohort_rows(rows, tag):
+    panel = sorted(
+        (r for r in rows if r["tag"] == tag and r["task"] == "all"), key=lambda r: int(r["budget"])
+    )
+    budgets = [32000, 64000, 128000, 256000] + ([] if tag == "inkling-trace" else [512000])
+    require(
+        [int(r["budget"]) for r in panel] == budgets
+        and len({(r["common"], r["eligible"]) for r in panel}) == 1
+        and all(0 < int(r["common"]) <= int(r["eligible"]) for r in panel)
+        and all(0 <= int(r[k]) <= int(r["common"]) for r in panel for k in ("lost", "wrong_S")),
+        "Missing long budget, changing cohort, or invalid error count",
+    )
+    return panel
+
+
+def cohort_plot(plt, rows, out):
+    from matplotlib.ticker import PercentFormatter
+
+    fig, axes = plt.subplots(2, 2, figsize=(13.1, 8.0))
+    fig.subplots_adjust(left=0.073, right=0.965, top=0.813, bottom=0.123, wspace=0.2, hspace=0.49)
+    fig.text(0.047, 0.937, "固定已学会的题目后，终点答错的比例", fontsize=20)
+    fig.text(
+        0.047,
+        0.891,
+        "分别取从 32k 到末档、各档刚学完均答对的二值旧任务题目。标注为本机失答题数。",
+        color=MUTED,
+    )
+    series = [cohort_rows(rows, tag) for tag in TITLES]
+    ymax = ceil(
+        max(100 * int(r[k]) / int(r["common"]) for rows in series for r in rows for k in ("lost", "wrong_S"))
+    )
+    for ax, title, panel in zip(axes.flat, TITLES.values(), series, strict=True):
+        count = int(panel[0]["common"])
+        ax.set_title(
+            f"{title}     {count:,} / {int(panel[0]['eligible']):,} 题", loc="left", fontsize=13, pad=9
+        )
+        x = np.arange(len(panel))
+        p = 100 * np.array([int(row["lost"]) for row in panel]) / count
+        s = 100 * np.array([int(row["wrong_S"]) for row in panel]) / count
+        ax.plot(x, p, marker="o", lw=2.2, color=BLUE, ms=6, label="本机终点 P")
+        ax.plot(
+            x, s, marker="D", color=GOLD, ls="--", lw=1.3, markerfacecolor="none", ms=7, label="原机终点 S"
+        )
+        for i, r in enumerate(panel):
+            ax.text(
+                i, max(p[i], s[i]) + 0.25, str(r["lost"]), ha="center", va="bottom", fontsize=11, color=BLUE
+            )
+        if len(panel) == 4:
+            ax.text(4, 0.5, "未测", color=MUTED, ha="center", va="center", fontsize=10)
+        ax.set_xticks(range(5), ["32k", "64k", "128k", "256k", "512k"])
+        ax.set_xlim(-0.2, 4.2)
+        ax.set_ylim(-0.07, ymax + 0.7)
+        ax.set_yticks(range(ymax + 1))
+        ax.yaxis.set_major_formatter(PercentFormatter(xmax=100, decimals=0))
+        ax.grid(axis="y", color=GRID, lw=0.75)
+        ax.tick_params(axis="both", length=0, pad=7)
+    fig.legend(
+        *axes.flat[0].get_legend_handles_labels(),
+        ncol=2,
+        loc="upper right",
+        bbox_to_anchor=(0.98, 0.975),
+        frameon=False,
+    )
+    fig.text(
+        0.047,
+        0.033,
+        "Multi-depth Fisher   /   横轴为监督样本暴露次数。题目按本机即时得分固定，原机仅用于复核终点。各面板独立选题。",
+        color=MUTED,
+        fontsize=10.5,
+    )
+    save(plt, fig, out, "fixed-cohort")
+
+
 def build(report, out):
     plt = setup()
     contrasts = read_csv(report / "contrasts.csv")
@@ -353,6 +426,8 @@ def build(report, out):
                 bench.upper() + " 每个训练阶段对终点分差的贡献",
                 "每行是学新任务时的即时分差与旧任务保留贡献，均除以任务总数。同一组内逐列求和得到整体分解。",
             )
+    if (report / "fixed-cohort.csv").is_file():
+        cohort_plot(plt, read_csv(report / "fixed-cohort.csv"), out)
     curves(plt, rows, out, "fisher", 1, "all-budgets")
     curves(plt, rows, out, "fisher", 16, "long-budgets")
     curves(plt, rows, out, "inflora", 1, "inflora-budgets")
