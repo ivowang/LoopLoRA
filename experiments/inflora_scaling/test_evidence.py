@@ -41,3 +41,10 @@ def test_reject_mixed_and_serial_swap():
     for key in ("score","projection_sha256","rows_sha256","texts"):
         with pytest.raises(ValueError):
             match(a,dict(b,**{key:"corrupt"}))
+
+
+def test_decoder_pins():
+    from .evaluate import code_id
+    from .report import decoder
+    from experiments.ouro_crg_full_sft.common import digest
+    assert digest(code_id())==decoder()

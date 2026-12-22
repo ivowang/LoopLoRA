@@ -1,6 +1,6 @@
 # 静态 InfLoRA 与混合 LoRA 的长程训练实验
 
-[实验方案、两条横轴与配对清单](../../docs/studies/inflora-scaling/README.md) · [旧曲线归档](../../docs/studies/inflora-scaling/archive.md)
+[结果与逐项分数](report/README.md) · [实验方案、两条横轴与配对清单](../../docs/studies/inflora-scaling/README.md) · [旧曲线归档](../../docs/studies/inflora-scaling/archive.md)
 
 本目录独立于主实验。运行目录由 INF_ROOT 指定，按方法、底座、基准、完整暴露量或任务前缀分开。模型和数据沿用[已核验的原生环境](../peft_replication/README.md#输入与环境)。设置 REP_DATA、LOOPLORA_OURO_SNAPSHOT、INKLING_SNAPSHOT 与 REP_CACHE。复核原始 Ouro CRG 开发题时同时设置 E1_INPUT_ROOT。每个训练或生成进程只使用指定的一张卡。
 
@@ -9,6 +9,7 @@
 ```bash
 python -m experiments.inflora_scaling.protocol
 python -m experiments.inflora_scaling.prefix
+python -m experiments.inflora_scaling.workload
 ```
 
 ## 原生训练
@@ -59,3 +60,28 @@ python -B -m "$study.audit" "$tag" --budget 128000
 python -B -m "$study.audit" "$tag" --prefix 2
 python -B -m pytest -q tests/test_inflora.py experiments/inflora_scaling
 ```
+
+## 生成曲线与分数表
+
+可只用仓库中的清单、controls 和 evidence 在 CPU 上重新生成。画图环境需要 Matplotlib。四组结果各自位于 [report](report/README.md) 下的同名子目录。运行过程中只发布两侧均已核验的配对，等待中的点保留为空。最后再以 --final 检查 100 对是否齐全。
+
+```bash
+python -B -m experiments.inflora_scaling.report
+for tag in ouro-crg ouro-trace inkling-crg inkling-trace; do
+    python -B -m experiments.inflora_scaling.figure "$tag"
+done
+```
+
+- averages.csv 的每行为一对模型，以完整预算 budget 和已学任务数 k 为键。examples 为实际暴露量。seen、old、new、future、all 分别对应前 k 项、前 k−1 项、第 k 项、未见项及全部任务。空集合不计分。tasks.csv 保留完整开发集上的逐项结果和两份检查点的摘要。
+- A 取已学任务数等于任务总数的行，B 取完整预算为 128k 和 256k 的行。A 的两张逐任务图分别输出 mixed、inflora，合并版为 exposure。B 用 prefix 展示两个完整预算的已见任务均分。每类图至少有两个配对点才生成，输出 PNG、PDF 和 SVG，不跨缺失点连线。
+
+## 复核训练日志和逐题回答
+
+一条轨迹的所有评测点通过核验后，可用 records 在 CPU 上打包。pack 先核验推理张量和最终恢复件，随后仅保存训练配置、预检、按步记录、主评和重放的回执、输出及 token 记录。压缩包不含底座、适配器权重、优化器或训练集。verify 在单独的临时目录中重建训练日志和开发集分数，逐字段比对仓库中的 evidence。复查需要同版本软件、代码、开发数据、分词器、配置和已锁定的长度表，无需 GPU 或原始运行目录。
+
+```bash
+python -B -m experiments.inflora_scaling.records pack ouro-crg --budget 1000
+python -B -m experiments.inflora_scaling.records verify ouro-crg --budget 1000
+```
+
+前缀模型用 --prefix k。每个压缩包对应 [trials.csv](../../docs/studies/inflora-scaling/trials.csv) 中的一行。旧 mixed 对照保留在原实验下，独立复核用 baseline 命令。

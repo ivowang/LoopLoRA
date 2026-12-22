@@ -1,0 +1,100 @@
+"""Regression tests for denominators and display gaps. Synthetic data never leave tests."""
+from math import isnan
+
+import pytest
+
+from .protocol import GRID, TAGS, settings
+from .report import controls, gather, planned, summarize
+
+
+@pytest.mark.parametrize("tag",TAGS)
+def test_task_count_denominators(tag):
+    tasks = settings(tag)[2]
+    rows = controls(tag)[128000,len(tasks),"lora"]
+    left = [dict(v,score=5.) for v in rows]
+    right = [dict(v,score=(20 if i==0 else 50 if i==1 else 80)) for i,v in enumerate(rows)]
+    total,by_task = summarize(tag,128000,2,planned(tag)[128000,2],left,right)
+    assert total["seen_inflora"]==35 and total["seen_delta_pp"]==30
+    assert total["old_inflora"]==20 and total["new_inflora"]==50 and total["future_inflora"]==80
+    assert sum(v["seen"] for v in by_task)==2 and total["all_inflora"]>total["seen_inflora"]
+    first,_ = summarize(tag,128000,1,planned(tag)[128000,1],left,right)
+    assert first["old_delta_pp"] is None and first["new_inflora"]==first["seen_inflora"]
+    last,_ = summarize(tag,128000,len(tasks),planned(tag)[128000,len(tasks)],left,right)
+    assert last["future_inflora"] is None and last["all_inflora"]==last["seen_inflora"]
+
+
+@pytest.mark.parametrize("tag",TAGS)
+def test_native_endpoint_keys(tag):
+    expected,arms = gather(tag)
+    t = len(settings(tag)[2])
+    assert set((n,t,"lora") for n in GRID)<=set(arms)
+    assert len(expected)==7+2*t
+
+
+@pytest.mark.parametrize("tag",TAGS)
+def test_missing_observations_are_gaps(tag):
+    mpl = pytest.importorskip("matplotlib")
+    mpl.use("Agg")
+    from matplotlib import pyplot as plt
+    from .figure import exposures,prefixes
+    tasks = settings(tag)[2]
+    t = len(tasks)
+    modes = ("mixed","inflora")
+    paired = {(n,k):{"seen_"+mode:v for mode in modes}
+              for n,k,v in [(1000,t,10.),(4000,t,40.),(128000,1,10.),(128000,3,30.)]}
+    scores = {(n,k,name):{mode:row["seen_"+mode] for mode in modes}
+              for (n,k),row in paired.items() for name in tasks}
+    for arms in [modes,modes[0:1]]:
+        fig = exposures(tag,paired,scores,arms)
+        for a in fig.axes:
+            assert len(a.lines)==t+1
+            for line in a.lines[1:]:
+                assert list(line.get_xdata())==list(GRID)
+                y = line.get_ydata()
+                assert y[0]==10 and isnan(y[1]) and y[2]==40
+        bounds = fig.legends[0].get_window_extent().transformed(fig.transFigure.inverted())
+        assert .01<bounds.x0 and bounds.x1<.99 and bounds.y0>.045
+        plt.close(fig)
+    fig = prefixes(tag,paired)
+    for line in fig.axes[0].lines:
+        assert list(line.get_xdata())==list(range(1,t+1))
+        assert isnan(line.get_ydata()[1]) and line.get_ydata()[2]==30.
+    plt.close(fig)
+
+
+def test_matching_uses_a_single_run_for_both_stops():
+    from experiments.ouro_crg_full_sft.common import sha
+    from .report import check_trajectories, decoder
+    from .protocol import DOC, HERE, read_csv
+    tag = "inkling-trace"
+    last = next(x for x in read_csv(DOC/"prefixes.csv") if x["tag"]==tag
+                and x["budget"]=="256000" and x["k"]=="2")
+    a = dict(budget=128000,k=2,method="lora",training="one",schedule=last["mixed_sha256"],
+             trainer=sha(HERE/"train.py"),model="a",calibration=[],decoder=decoder())
+    run = next(x for x in read_csv(DOC/"trials.csv") if x["tag"]==tag and x["prefix"]=="2")
+    b = dict(a,budget=256000,model="b",microbatches=int(run["train_microbatches"]))
+    check_trajectories(tag,[a,b])
+    for field,value in (("training","other"),("k",1),("schedule",last["inflora_sha256"]),
+                        ("microbatches",0),("decoder","old")):
+        with pytest.raises(ValueError):
+            check_trajectories(tag,[a,dict(b,**{field:value})])
+
+
+def test_stale_files_and_cross_model_data(monkeypatch,tmp_path):
+    from . import report,figure
+    from .protocol import csv_file
+    tag = "inkling-crg"
+    dest = tmp_path/tag
+    dest.mkdir()
+    monkeypatch.setattr(figure,"REPORT",tmp_path)
+    monkeypatch.setattr(report,"REPORT",tmp_path)
+    wrong = [{"tag":"ouro-crg"}]
+    for name in ("averages.csv","tasks.csv"):
+        csv_file(dest/name,wrong)
+    monkeypatch.setattr(figure,"paired",lambda _:(None,None,[{"tag":tag}],[]))
+    with pytest.raises(ValueError,match="Wrong suite"):
+        figure.load(tag)
+    (dest/"exposure.pdf").write_bytes(b"old")
+    monkeypatch.setattr(report,"paired",lambda _:({},{},[],[]))
+    report.generate(tag,False)
+    assert {p.name for p in dest.iterdir()}=={"README.md"}

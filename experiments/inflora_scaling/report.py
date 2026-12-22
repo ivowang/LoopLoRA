@@ -1,0 +1,233 @@
+"""Join validated scores. Each (suite, complete budget, k) has exactly one comparison."""
+from argparse import ArgumentParser
+from collections import defaultdict
+from statistics import fmean
+
+from experiments.ouro_crg_full_sft.common import atomic, digest, read, sha
+from .protocol import DOC, GRID, HERE, LONG, REPO, TAGS, check, csv_file, read_csv, settings, stages
+
+REPORT = HERE/"report"
+TITLES = {"ouro":"Ouro-1.4B Base", "inkling":"Inkling 2 Mini Base"}
+
+
+def fmt(x,delta=False):
+    return (f"{x:+.2f}" if delta else f"{x:.2f}").replace("-","−")
+
+
+def planned(tag):
+    total = len(settings(tag)[2])
+    result = {}
+    for r in read_csv(DOC/"budgets.csv"):
+        if r["tag"]==tag:
+            n = int(r["budget"])
+            result[n,total] = (n,int(r["steps"]),int(r["target_tokens"]))
+    for r in read_csv(DOC/"prefixes.csv"):
+        if r["tag"]==tag:
+            key = int(r["budget"]),int(r["k"])
+            spec = int(r["actual_examples"]),int(r["updates"]),int(r["target_tokens"])
+            if key in result:
+                check(result[key]==spec,"Different full-set budgets")
+            result[key] = spec
+    check(set(result)=={(n,k) for n in GRID for k in stages(tag,n)},"Missing planned endpoint")
+    return result
+
+
+def controls(tag):
+    t = len(settings(tag)[2])
+    data = defaultdict(list)
+    for r in read_csv(HERE/"controls"/(tag+".csv")):
+        n = int(r["budget"])
+        data[n,t,"lora"].append(r)
+    check(set(data)=={(n,t,"lora") for n in GRID},"Missing controls")
+    return data
+
+
+def check_scores(tag,n,rows,spec):
+    _,bench,tasks,_ = settings(tag)
+    exposures,steps,tokens = spec
+    dev = {v["task"]:v for v in read_csv(DOC.parent/"peft-scaling-replication/splits.csv")
+           if v["benchmark"]==bench}
+    check([r["task"] for r in rows]==list(tasks) and len({r["model"] for r in rows})==1,
+          "Incomplete stage or mixed checkpoints")
+    for r in rows:
+        task = r["task"]
+        check(r["tag"]==tag and (int(r["budget"]),int(r["step"]),int(r["tokens"]))==(n,steps,tokens)
+              and r["ids"]==dev[task]["dev_ids_sha256"] and int(r["rows"])==int(dev[task]["dev_rows"])
+              and 0<=float(r["score"])<=100 and len(r["model"])==64, "Unmatched evaluation row")
+
+
+def decoder():
+    sources = read(HERE/"preflight/decoder.json")
+    check(all(sha(REPO/file)==key for file,key in sources.items()),"Changed decoder source")
+    return digest(sources)
+
+
+def check_trajectories(tag,records):
+    """Tie the two mixed stops to one stream, and each serial stage to its own full budget."""
+    runs = {(r["method"],int(r["budget"] or r["prefix"])):r for r in read_csv(DOC/"trials.csv")
+            if r["tag"]==tag}
+    stages_by_key = {(int(r["budget"]),int(r["stage"])):r for r in read_csv(DOC/"stages.csv")
+                     if r["tag"]==tag}
+    trainer,version = sha(HERE/"train.py"),decoder()
+    seen = {}
+    for r in records:
+        n,k,arm = r["budget"],r["k"],r["method"]
+        is_cl = arm=="inflora"
+        key = (arm,n if is_cl else k)
+        run = runs[key]
+        check(r["trainer"]==trainer and r["decoder"]==version and r["schedule"]==run["schedule_sha256"]
+              and seen.setdefault(key,r["training"])==r["training"],"Changed trainer, schedule or trajectory")
+        if (is_cl and k==len(settings(tag)[2])) or (not is_cl and n==LONG[-1]):
+            check(r["microbatches"]==int(run["train_microbatches"]), "Wrong total number of microbatches")
+        for j,c in enumerate(r["calibration"],1):
+            ref = stages_by_key[n,j]
+            check((c["stage"],c["task"],c["indices"],c["rows"])==
+                  (j,ref["task"],ref["calibration_sha256"],int(ref["rows_per_calibration"])),
+                  "Wrong calibration prefix")
+    check(len(set(seen.values()))==len(seen),"Shared training manifest across independent runs")
+
+
+def gather(tag):
+    expected = planned(tag)
+    arms = controls(tag)
+    t = len(settings(tag)[2])
+    records = []
+    for f in sorted((HERE/"evidence"/tag).glob("*.json")):
+        r = read(f)
+        n,k,arm = r["budget"],r["k"],r["method"]
+        check(arm in ("inflora","lora") and r["tag"]==tag and (n,k,arm) not in arms and
+              f.name==f"{arm}-{n}-{k:02}.json" and
+              (r["examples"],r["step"],r["tokens"])==expected[n,k] and
+              (arm=="inflora" or k<t) and len(r["calibration"])==(k if arm=="inflora" else 0)
+              and all(x["model"]==r["model"] for x in r["scores"]), "Invalid checkpoint evidence")
+        arms[n,k,arm] = r["scores"]
+        records.append(r)
+    check_trajectories(tag,records)
+    for (n,k,_),rows in arms.items():
+        check_scores(tag,n,rows,expected[n,k])
+    return expected,arms
+
+
+def summarize(tag,n,k,spec,left,right):
+    tasks = settings(tag)[2]
+    examples,steps,tokens = spec
+    common = dict(tag=tag,budget=n,k=k,examples=examples,steps=steps,target_tokens=tokens)
+    detail = []
+    for i,(task,l,r) in enumerate(zip(tasks,left,right,strict=True),1):
+        check(l["ids"]==r["ids"] and l["metric"]==r["metric"] and l["task"]==r["task"]==task,
+              "Unmatched tasks")
+        a,b = float(l["score"]),float(r["score"])
+        detail.append(dict(**common,task=task,position=i,seen=int(i<=k),metric=l["metric"],
+                           rows=int(l["rows"]),mixed=a,inflora=b,delta_pp=b-a,
+                           mixed_model=l["model"],inflora_model=r["model"]))
+    summary = dict(**common,last_task=tasks[k-1])
+    for name,rows in (("seen",detail[:k]),("old",detail[:k-1]),("new",[detail[k-1]]),
+                      ("future",detail[k:]),("all",detail)):
+        for key in ("mixed","inflora","delta_pp"):
+            summary[name+"_"+key] = fmean(x[key] for x in rows) if rows else None
+    return summary,detail
+
+
+def paired(tag):
+    expected,arms = gather(tag)
+    overview,detail = [],[]
+    for (n,k),spec in sorted(expected.items()):
+        if (n,k,"lora") not in arms or (n,k,"inflora") not in arms:
+            continue
+        summary,items = summarize(tag,n,k,spec,arms[n,k,"lora"],arms[n,k,"inflora"])
+        overview.append(summary)
+        detail.extend(items)
+    return expected,arms,overview,detail
+
+
+def generate(tag,final):
+    expected,arms,overview,detail = paired(tag)
+    model,bench,tasks,depth = settings(tag)
+    t = len(tasks)
+    check(not final or len(overview)==len(expected),"Missing pair at finalization")
+    dest = REPORT/tag
+    full = [r for r in overview if r["k"]==t]
+    long = [r for r in overview if r["budget"] in LONG]
+    if overview:
+        csv_file(dest/"averages.csv",overview)
+        csv_file(dest/"tasks.csv",detail)
+    else:
+        for name in ("averages.csv","tasks.csv"):
+            (dest/name).unlink(missing_ok=True)
+    for points,names in ((full,("exposure","mixed","inflora")),(long,("prefix",))):
+        if len(points)<2:
+            for name in names:
+                for ext in ("pdf","png","svg"):
+                    (dest/f"{name}.{ext}").unlink(missing_ok=True)
+    lines = [f"# {TITLES[model]} × {bench.upper()}","",
+             f"原生 d={depth}，seed 101。按开发集逐任务等权计分。已核对 {len(overview)}/{len(expected)} 对不同终点。"
+             "差值均为 InfLoRA 减混合 LoRA，单位为百分点，用原始分数相减后舍入。","",
+             "[方案与任务顺序](../../../../docs/studies/inflora-scaling/README.md) · "
+             f"[原全任务混合对照](../../controls/{tag}.csv)"]
+    if overview:
+        lines[-1] += " · [均分和分解](averages.csv) · [逐项分数](tasks.csv)"
+    if (HERE/"evidence"/tag).is_dir():
+        lines[-1] += f" · [核验记录](../../evidence/{tag}/)"
+    if any((HERE/"records"/tag).glob("*.zip")):
+        lines[-1] += f" · [完整轨迹的逐题回答](../../records/{tag}/)"
+    lines.extend(["","## A　固定任务数","",
+                  f"完整训练 {t} 项，已核对 {len(full)}/9 档。横轴按样本暴露量翻倍。",""])
+    if full:
+        lines.extend(["| 暴露 | 步数 | 监督 token | 混合 LoRA | 串行 InfLoRA | 差值 |",
+                      "| ---: | ---: | ---: | ---: | ---: | ---: |"])
+        for r in full:
+            lines.append(f'| {r["budget"]//1000}k | {r["steps"]:,} | {r["target_tokens"]:,} | '
+                         f'{fmt(r["all_mixed"])} | {fmt(r["all_inflora"])} | {fmt(r["all_delta_pp"],True)} |')
+        if len(full)>=2:
+            lines.extend(["","![逐任务分数随总样本暴露量的变化](exposure.png)","",
+                          "[双图 PDF](exposure.pdf) · [混合 LoRA](mixed.png) · [串行 InfLoRA](inflora.png)"])
+    lines.extend(["","## B　增加已训练任务数","",
+                  "主比较采用前 k 项开发集的等权均分。每个 k 的混合模型只用这 k 项训练，"
+                  "完整序列预算与当前实际训练量分列。全部任务完成时的端点与 A 共用同一对模型。",""])
+    for n in LONG:
+        group = [r for r in long if r["budget"]==n]
+        lines.extend([f"### 完整序列 {n//1000}k","","已核对 "+str(len(group))+f"/{t} 个阶段。",""])
+        if group:
+            lines.extend(["| k | 第 k 项 | 已暴露 | 步数 | 混合 LoRA | 串行 InfLoRA | 差值 |",
+                          "| ---: | --- | ---: | ---: | ---: | ---: | ---: |"])
+            for r in group:
+                lines.append(f'| {r["k"]} | {r["last_task"]} | {r["examples"]:,} | {r["steps"]:,} | '
+                             f'{fmt(r["seen_mixed"])} | {fmt(r["seen_inflora"])} | '
+                             f'{fmt(r["seen_delta_pp"],True)} |')
+            lines.append("")
+    if len(long)>=2:
+        lines.extend(["![每个任务前缀的两组已见任务均分](prefix.png)","","[双图 PDF](prefix.pdf)",""])
+    with atomic(dest/"README.md") as tmp:
+        tmp.write_text("\n".join(lines).strip()+"\n",encoding="utf-8")
+    return dict(tag=tag,points=len(overview),total=len(expected),exposure=len(full),prefix=len(long),
+                inflora=sum(arm=="inflora" for n,k,arm in arms),
+                new_mixed=sum(arm=="lora" and k<t for n,k,arm in arms))
+
+
+def run(final=False):
+    counts = [generate(tag,final) for tag in TAGS]
+    lines = ["# 静态 InfLoRA 和混合 LoRA 的配对结果","",
+             "[设计、指标和预算清单](../../../docs/studies/inflora-scaling/README.md)","",
+             "| 底座与基准 | A 训练量 | B 任务数 | 去重配对 | 已评 InfLoRA | 已评新增 LoRA |",
+             "| --- | ---: | ---: | ---: | ---: | ---: |"]
+    for c in counts:
+        tag = c["tag"]
+        model,bench,tasks,_ = settings(tag)
+        t = len(tasks)
+        lines.append(f'| [{TITLES[model]} × {bench.upper()}]({tag}/README.md) | {c["exposure"]}/9 | '
+                     f'{c["prefix"]}/{2*t} | {c["points"]}/{c["total"]} | '
+                     f'{c["inflora"]}/{c["total"]} | {c["new_mixed"]}/{2*(t-1)} |')
+    lines.extend(["","两条线共用每组 128k、256k 完整任务终点。分母合计为 100 对不同终点。"
+                  "配对前逐一核对主评和独立重放，单臂到达的阶段在另一臂完成后计入配对。"
+                  "另有 36 个原生全任务混合快照已全部复核。"])
+    with atomic(REPORT/"README.md") as tmp:
+        tmp.write_text("\n".join(lines)+"\n",encoding="utf-8")
+    csv_file(REPORT/"progress.csv",counts)
+    print(sum(c["points"] for c in counts),"of 100 pairs complete")
+    return counts
+
+
+if __name__=="__main__":
+    parser = ArgumentParser()
+    parser.add_argument("--final",action="store_true")
+    run(parser.parse_args().final)

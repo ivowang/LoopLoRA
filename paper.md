@@ -373,7 +373,7 @@ InfLoRA 固定输入因子，LoopLoRA 同时学习输入、输出因子。单任
 - **增加每项任务的训练量。** 固定完整任务序列，在 1k 至 256k 的九个总样本暴露量下比较开发集终点成绩。每个串行点从底座独立训练，混合点来自同一条训练轨迹。
 - **增加已训练的任务数。** 在完整预算为 128k、256k 的两条串行轨迹上，每完成一项任务便记录模型。训练到第 $k$ 项时，对照模型只混合相同的前 $k$ 项，逐项匹配实际样本、重复次数与任务内顺序。主要报告这 $k$ 项的等权均分，并保存所有任务逐阶段的开发集分数。
 
-Ouro 和 Inkling 分别使用原生四轮和三轮，种子均为 101。每对模型匹配更新数、有效批大小分布与监督 token 总数。InfLoRA 每任务固定输入方向、训练输出因子并更新 DualGPM。两种方案在优化器状态、学习率、累计容量和批内损失权重上也有差异。这组对照不能单独识别训练顺序、循环或任务数的因果效应。[方案与预算](docs/studies/inflora-scaling/README.md) · [旧版 LoopLoRA 曲线归档](docs/studies/inflora-scaling/archive.md)
+Ouro 和 Inkling 分别使用原生四轮和三轮，种子均为 101。每对模型匹配更新数、有效批大小分布与监督 token 总数。InfLoRA 每任务固定输入方向、训练输出因子并更新 DualGPM。两种方案在优化器状态、学习率、累计容量和批内损失权重上也有差异。这组对照不能单独识别训练顺序、循环或任务数的因果效应。[两条曲线的均分表与逐项结果](experiments/inflora_scaling/report/README.md) · [方案与预算](docs/studies/inflora-scaling/README.md) · [旧版 LoopLoRA 曲线归档](docs/studies/inflora-scaling/archive.md)
 
 ## 5. 实验范围与重复计量
 
