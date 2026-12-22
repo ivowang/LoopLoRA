@@ -280,6 +280,26 @@ python -m "$study.dependencies" "$tag"
 
 TRACE 使用原生相对位置偏置后，直接常驻全部词表权重的试跑在长序列反传时显存不足。用 Accelerate 管理两块冻结权重后通过。训练预检末尾的小样生成会触发 Transformers 对首个参数暂存在 meta 设备的告警。实际执行层按钩子调回 CUDA，两种合并结果及生成 token 相同。初次生成压力检查和 CRG 评测均让词表权重常驻显存。TRACE 正式评测沿用训练时的词表暂存。两组的短卷积均使用当前 Transformers 自带的 PyTorch 回退实现。
 
+### 用两张卡展开官方 Inkling 权重
+
+[对照程序](inkling_reference.py)在独立进程中调用仓库的[双卡加载器](../../looplora/inkling.py)。Transformers 的 `Inkling2LoopForCausalLM.from_pretrained` 直接读取发布快照。两张卡合计存放 48.60 GiB 的完整文本权重，保留各张量原始 BF16 与 FP32 类型。先对 693 个张量逐个计算摘要，再与单卡程序使用的官方权重清单核对。此路径不调用单卡的专家投影展开或残差复制函数。
+
+训练对照从底座在内存中重做 1k 档。单卡和双卡分别与正式记录逐步核对批次、监督量、激活分支、交叉熵、正则项、梯度范数和微批数，在每个提交点核对任务内优化器步数与分支权重。串行组还核对每项标定记录和最终保存的全部 Fisher 历史。原混合轨迹的早期 AdamW 动量未长期保留。
+
+两次重做另外记录每步裁剪前的完整梯度、更新后的可训练参数和 AdamW 状态的 SHA-256。[独立核对程序](inkling_reference_check.py)比较两个进程每一步的三个摘要，排除两份回执各自通过日志检查、但中间张量不同的情形。逐步张量的比较限于这两次重做。
+
+生成对照从正式适配器独立合并 Q、V 权重。每次按正式批次重新生成，核对每道题的 token ID，包含出现的第一个 EOS。两种存储方式使用相同的 Transformers 版本、原生算子、分批和生成配置。单卡与双卡回执分别写入 `REP_ROOT/diagnostics/<组合>/compact/` 和 `expanded/`，不修改正式检查点、回答或成绩。以下命令以 TRACE 1k 为例。若双卡显存不足，可加 `--stage-vocab` 在主机暂存词嵌入与输出头，回执会记录该设置。
+
+```bash
+study=experiments.peft_replication
+for arm in mixed cl; do
+  CUDA_VISIBLE_DEVICES=4 python -m "$study.inkling_reference" inkling-trace train "$arm" --budget 1000 --compact
+  CUDA_VISIBLE_DEVICES=4,5 python -m "$study.inkling_reference" inkling-trace train "$arm" --budget 1000
+  CUDA_VISIBLE_DEVICES=4,5 python -m "$study.inkling_reference" inkling-trace generate "$arm" --budget 1000
+done
+CUDA_VISIBLE_DEVICES="" python -m "$study.inkling_reference_check" inkling-trace --live --train --budget 1000
+```
+
 ### 仅保留的数值诊断
 
 [直接读取压缩码的专家乘法](inkling_gemm.py)与[在同一行的副本上并行做三个探针](inkling_probes.py)只用于数值诊断。四个训练批次均从首阶段同一初始化进行一次更新。批次名称仅标记日程来源。两个对照都采用仓库的相对位置偏置优化。以下比较同时更换专家乘法与门控的联合原型和原生 `grouped_mm` 与原生门控。梯度余弦差异无法单独归因于某一项替换。
