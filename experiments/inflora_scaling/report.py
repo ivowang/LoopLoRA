@@ -140,6 +140,56 @@ def paired(tag):
     return expected,arms,overview,detail
 
 
+def serial_stages(tag,expected,arms):
+    """Expose audited stages along each actual serial run without imputing controls."""
+    model,bench,tasks,_ = settings(tag)
+    dest = REPORT/tag
+    rows = []
+    for (n,k),(examples,steps,tokens) in sorted(expected.items()):
+        if n not in LONG or (n,k,"inflora") not in arms:
+            continue
+        results = arms[n,k,"inflora"]
+        scores = {v["task"]:float(v["score"]) for v in results}
+        check(list(scores)==list(tasks),"Unexpected evaluation order")
+        row = dict(tag=tag,budget=n,k=k,examples=examples,steps=steps,target_tokens=tokens,
+                   last_task=tasks[k-1],model=results[0]["model"],
+                   seen_mean=fmean(scores[t] for t in tasks[:k]),all_mean=fmean(scores.values()))
+        rows.append({**row,**scores})
+    if not rows:
+        for ext in ("md","csv"):
+            (dest/("serial."+ext)).unlink(missing_ok=True)
+        return False
+    csv_file(dest/"serial.csv",rows)
+    lines = [f"# {TITLES[model]} × {bench.upper()} 串行 InfLoRA 逐阶段分数","",
+             "同一张表的各列来自同一次训练。第 k 列是学完第 k 项后在全部开发题上的原始得分（百分制）。"
+             "横向读一行可以追踪同一任务。**粗体**表示刚学完该项，*斜体*表示该项尚未训练，"
+             "破折号表示还没有核验数据。已见均分只包含前 k 项。","",
+             "本页可先于对应的 mixed 对照发布。两侧都通过核验后才进入[配对结果](README.md)。"
+             " [分数、累计训练量与检查点摘要](serial.csv)",""]
+    for n in LONG:
+        cols = {r["k"]:r for r in rows if r["budget"]==n}
+        if not cols:
+            continue
+        ks = stages(tag,n)
+        lines.extend([f"## 完整序列 {n//1000}k","",
+                      "| 任务 | "+" | ".join(f"k={k}" for k in ks)+" |",
+                      "| --- |"+" ---: |"*len(ks)])
+        for i,task in enumerate(tasks,1):
+            values = []
+            for k in ks:
+                mark = "**" if k==i else "*" if k<i else ""
+                values.append(mark+fmt(cols[k][task])+mark if k in cols else "—")
+            lines.append(f"| {task} | "+" | ".join(values)+" |")
+        for label,key in (("已见均分","seen_mean"),("全部均分","all_mean"),("累计暴露","examples")):
+            cells = ["—" if k not in cols else f'{cols[k][key]:,}' if key=="examples"
+                     else fmt(cols[k][key]) for k in ks]
+            lines.append(f"| {label} | "+" | ".join(cells)+" |")
+        lines.append("")
+    with atomic(dest/"serial.md") as tmp:
+        tmp.write_text("\n".join(lines),encoding="utf-8")
+    return True
+
+
 def generate(tag,final):
     expected,arms,overview,detail = paired(tag)
     model,bench,tasks,depth = settings(tag)
@@ -194,9 +244,13 @@ def generate(tag,final):
     lines.extend(["","## B　增加已训练任务数","",
                   "主比较采用前 k 项开发集的等权均分。每个 k 的混合模型只用这 k 项训练，"
                   "完整序列预算与当前实际训练量分列。全部任务完成时的端点与 A 共用同一对模型。",""])
+    if serial_stages(tag,expected,arms):
+        lines.extend(["[查看串行 InfLoRA 逐阶段分数，包括等待配对的阶段](serial.md)",""])
     for n in LONG:
         group = [r for r in long if r["budget"]==n]
-        lines.extend([f"### 完整序列 {n//1000}k","","已核对 "+str(len(group))+f"/{t} 个阶段。",""])
+        serial = sum((n,k,"inflora") in arms for k in stages(tag,n))
+        lines.extend([f"### 完整序列 {n//1000}k","",
+                      f"串行评测已核验 {serial}/{t} 个阶段，已完成双侧配对 {len(group)}/{t} 个阶段。",""])
         if group:
             lines.extend(["| k | 第 k 项 | 已暴露 | 步数 | 混合 LoRA | 串行 InfLoRA | 差值 |",
                           "| ---: | --- | ---: | ---: | ---: | ---: | ---: |"])

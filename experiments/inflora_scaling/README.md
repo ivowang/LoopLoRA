@@ -73,6 +73,7 @@ done
 ```
 
 - averages.csv 的每行为一对模型，以完整预算 budget 和已学任务数 k 为键。examples 为实际暴露量。seen、old、new、future、all 分别对应前 k 项、前 k−1 项、第 k 项、未见项及全部任务。空集合不计分。tasks.csv 保留完整开发集上的逐项结果和两份检查点的摘要。
+- serial.md 和 serial.csv 只列出 128k、256k 的串行阶段。每个阶段通过核验后即可查看，包括尚未拿到对应 mixed 成绩的阶段。Markdown 表中每行是一项任务，每列是一次阶段评测。CSV 每行是一个阶段，任务名为列名，seen_mean 与 all_mean 分别是已见和全部任务均分。未配对的阶段不进 averages.csv、tasks.csv 或配对图。
 - A 取已学任务数等于任务总数的行，B 取完整预算为 128k 和 256k 的行。A 的两张逐任务图分别输出 mixed、inflora，合并版为 exposure。B 用 prefix 展示两个完整预算的已见任务均分。每类图至少有两个配对点才生成，输出 PNG、PDF 和 SVG，不跨缺失点连线。
 
 ## 复核训练日志和逐题回答

@@ -70,6 +70,8 @@ A 报告全部任务的等权均分。B 的主比较是前 $k$ 项已见任务�
 
 [四组配对表](../../../experiments/inflora_scaling/report/README.md)汇总完成的终点，逐任务图、均分和原始生成记录分组保留在 [Ouro × CRG](../../../experiments/inflora_scaling/report/ouro-crg/README.md)、[Ouro × TRACE](../../../experiments/inflora_scaling/report/ouro-trace/README.md)、[Inkling × CRG](../../../experiments/inflora_scaling/report/inkling-crg/README.md)、[Inkling × TRACE](../../../experiments/inflora_scaling/report/inkling-trace/README.md)。只有一侧完成的点不计算分差。
 
+各组另列串行训练的逐阶段分数，可沿一行追踪同一任务。以 [Ouro × CRG 的 128k 轨迹](../../../experiments/inflora_scaling/report/ouro-crg/serial.md)为例，十次评测中每次都覆盖全部 2,560 道开发题。累计 128,000 条次时，十项均分为混合 LoRA 50.98、串行 InfLoRA 50.23。该终点同时用于 A 和 B，只计一对。
+
 **如何读任务数曲线。** 以 [Ouro × CRG 的 128k 轨迹](../../../experiments/inflora_scaling/report/ouro-crg/prefix.png)为例。第一个点两边各训练 12,800 条次 base_conversion。第二个点的 InfLoRA 接着训练 12,800 条次 binary_alternation。对应的 LoRA 从底座重新训练，每个有效批都包含这两项。两组在第二个点均累计 25,600 条次、1,600 步、88,304 个监督 token。以下列出[同一批开发题的命中数](../../../experiments/inflora_scaling/report/ouro-crg/tasks.csv)，每项 256 题。表中只展示已见任务。
 
 | 已训练任务数 | 训练方法 | base_conversion | binary_alternation | 已见任务均分 |

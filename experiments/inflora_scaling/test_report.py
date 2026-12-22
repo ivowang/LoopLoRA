@@ -89,7 +89,7 @@ def test_stale_files_and_cross_model_data(monkeypatch,tmp_path):
     monkeypatch.setattr(figure,"REPORT",tmp_path)
     monkeypatch.setattr(report,"REPORT",tmp_path)
     wrong = [{"tag":"ouro-crg"}]
-    for name in ("averages.csv","tasks.csv"):
+    for name in ("averages.csv","tasks.csv","serial.csv","serial.md"):
         csv_file(dest/name,wrong)
     monkeypatch.setattr(figure,"paired",lambda _:(None,None,[{"tag":tag}],[]))
     with pytest.raises(ValueError,match="Wrong suite"):
@@ -98,6 +98,32 @@ def test_stale_files_and_cross_model_data(monkeypatch,tmp_path):
     monkeypatch.setattr(report,"paired",lambda _:({},{},[],[]))
     report.generate(tag,False)
     assert {p.name for p in dest.iterdir()}=={"README.md"}
+
+
+@pytest.mark.parametrize("tag",TAGS)
+def test_a_serial_stage_without_a_control_is_only_in_the_serial_table(tag,monkeypatch,tmp_path):
+    from . import report
+    from .protocol import read_csv
+    tasks = settings(tag)[2]
+    t = len(tasks)
+    expected = planned(tag)
+    arms = controls(tag)
+    for n,k,base in ((128000,1,10),(128000,3,20),(256000,1,30)):
+        arms[n,k,"inflora"] = [dict(r,score=base+i) for i,r in enumerate(arms[n,t,"lora"])]
+    monkeypatch.setattr(report,"gather",lambda _: (expected,arms))
+    monkeypatch.setattr(report,"REPORT",tmp_path)
+    info = report.generate(tag,False)
+    assert info["inflora"]==3 and info["points"]==info["prefix"]==0
+    dest = tmp_path/tag
+    assert not (dest/"averages.csv").exists() and not (dest/"tasks.csv").exists()
+    table = read_csv(dest/"serial.csv")
+    assert [(r["budget"],r["k"],r["seen_mean"]) for r in table]==[
+        ("128000","1","10.0"),("128000","3","21.0"),("256000","1","30.0")]
+    assert int(table[1]["examples"])==expected[128000,3][0] and table[1]["last_task"]==tasks[2]
+    assert float(table[1]["all_mean"])==20+(t-1)/2
+    page = (dest/"serial.md").read_text()
+    assert f"| {tasks[0]} | **10.00** | — | 20.00 |" in page
+    assert f"| {tasks[2]} | *12.00* | — | **22.00** |" in page
 
 
 def test_full_summary_and_shared_endpoints(monkeypatch,tmp_path):
@@ -121,6 +147,12 @@ def test_full_summary_and_shared_endpoints(monkeypatch,tmp_path):
     table = read_csv(tmp_path/"means.csv")
     assert len({(r["tag"],r["budget"],r["k"]) for r in table})==len(table)==100
     assert sum(len(read_csv(tmp_path/t/"tasks.csv")) for t in TAGS)==908
+    stages = [r for tag in TAGS for r in read_csv(tmp_path/tag/"serial.csv")]
+    matched = {(r["tag"],r["budget"],r["k"]):r for r in table}
+    assert len(stages)==72
+    for r in stages:
+        pair = matched[r["tag"],r["budget"],r["k"]]
+        assert pair["seen_inflora"]==r["seen_mean"] and pair["all_inflora"]==r["all_mean"]
     page = (tmp_path/"README.md").read_text()
     assert "| Ouro × CRG | 128k | 2 | 25,600 | 50.00 | 10.00 | −40.00 |" in page
     assert "| Inkling × TRACE | 256k | 50.00 | 13.75 | −36.25 |" in page
