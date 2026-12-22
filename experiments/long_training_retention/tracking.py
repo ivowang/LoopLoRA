@@ -84,6 +84,41 @@ def records(report, method, tag):
     return points
 
 
+def archive_records(folder):
+    """Keep the paired original-machine archive outside the frozen local reruns."""
+    from statistics import fmean
+    from .analysis import CRG
+
+    path = read_csv(folder / "path.csv")
+    summary = read_csv(folder / "budgets.csv")
+    require([int(r["budget"]) for r in summary] == [128000, 256000], "Incomplete archive pair")
+    require(len(path) == 2 * len(CRG) ** 2, "Incomplete archived predictions")
+    points = []
+    for r in summary:
+        b = int(r["budget"])
+        values = {"mean/" + k: float(r[k]) for k in ("A", "P", "M", "F", "loss", "gain", "advantage")}
+        cells = {(k, i): name for k in range(1, 11) for i, name in enumerate(CRG, 1)}
+        for row in path:
+            if int(row["budget"]) != b:
+                continue
+            k, i = int(row["stage"]), int(row["position"])
+            require(cells.pop((k, i), None) == row["task"], "Different or repeated archived task")
+            score = float(row["score"])
+            require(0 <= score <= 100, "Invalid archived score")
+            values[f"stage_{k:02d}/" + row["task"]] = score
+        require(not cells and all(map(isfinite, values.values())), "Missing archived task")
+        for i, task in enumerate(CRG, 1):
+            a, p = values[f"stage_{i:02d}/" + task], values["stage_10/" + task]
+            values["immediate/" + task] = a
+            values["final/" + task] = p
+            values["net_forgetting/" + task] = a - p
+        for metric, series in (("A", "immediate"), ("P", "final"), ("F", "net_forgetting")):
+            estimate = fmean(values[series + "/" + t] for t in CRG)
+            require(abs(estimate - values["mean/" + metric]) < 1e-8, "Different archived mean")
+        points.append(online.Point("exposures", b, values))
+    return points
+
+
 def send(prior, folder, tag, method, points):
     import swanlab
 
@@ -131,8 +166,13 @@ if __name__ == "__main__":
     prior = import_module("experiments.loop-interventions-seed11.tracking")
     receipts = {}
     for tag in [args.tag] if args.tag else TAGS:
-        for method in ("fisher", "inflora"):
-            points = records(REPORT, method, tag)
+        methods = ["fisher", "inflora"] + (["inflora-archive-5090"] if tag == "ouro-crg" else [])
+        for method in methods:
+            points = (
+                archive_records(REPORT / "inflora-ouro-crg")
+                if method == "inflora-archive-5090"
+                else records(REPORT, method, tag)
+            )
             folder = ROOT / "tracking" / tag / ("multi-depth-fisher" if method == "fisher" else method)
             folder.mkdir(exist_ok=True, parents=True)
             with (folder / "tracker.lock").open("a") as f:

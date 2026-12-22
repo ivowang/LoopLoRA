@@ -1053,6 +1053,8 @@ $A$ 平均不同任务刚学完时的得分，$P$ 是最终模型的宏平均。
 
 **相邻任务边界。** 在看到终点对比后，对选定预算补评中间阶段的已学任务。在 Ouro TRACE 的前七项任务上，训练最后一项 20Minuten 前后，64k 的均分为 58.01 → 58.04，256k 为 57.16 → 55.16，512k 为 59.60 → 56.73。与 64k 比，最后一项训练前后的旧任务净损失分别增加 2.03 [0.03, 4.05] 和 2.89 [0.46, 5.36] 分。各差值按前七项平均，未将 20Minuten 自身分数计入。任务顺序保持不变。
 
+**静态 InfLoRA 的单独归档。** [Ouro CRG 两个预算的完整阶段表](experiments/long_training_retention/report/inflora-ouro-crg/README.md)来自后续发布的原机逐题评测与独立重放。128k 到 256k，静态 InfLoRA 的即时分从 50.47 到 55.00，终点从 50.23 到 54.88，净遗忘从 0.23 到 0.12。对应变化分别为 +4.53 [3.24, 5.78]、+4.65 [3.36, 5.90]、−0.12 [−0.82, 0.59]。这两档从即时答对转为最终答错的有 22 和 26 题，反向变化有 16 和 23 题。256k 是该组实测最高点和最后一档。
+
 [比较区间与阶段测量](docs/studies/long-training-retention/README.md) · [固定题失答率](experiments/long_training_retention/report/figures/fixed-cohort.pdf) · [推理与统计代码](experiments/long_training_retention/README.md) · [TRACE 逐任务分解](experiments/long_training_retention/report/figures/trace-tasks.pdf) · [Ouro 末档](experiments/long_training_retention/report/figures/trace-last.pdf) · [CRG 逐任务分解](experiments/long_training_retention/report/figures/crg-tasks.pdf)
 
 ## 5. 实验范围与重复计量

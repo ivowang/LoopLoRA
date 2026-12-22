@@ -100,3 +100,26 @@ python -m "$study.tables"
 ```
 
 使用与主分析一致的四个组名和环境。每组完成生成和核验后再合并。`intermediate.csv` 和 `intermediate-items.csv.gz` 只记录新增单元，`path.csv` 记录所有已学任务得分，`transitions.csv` 按阶段和旧任务列出相邻分差，`stages.csv` 按总任务数归一化。`trajectory build` 逐次验证阶段分差求和与主分析的配对抽样一致。最后一条命令刷新逐方法的预算与阶段表，并输出 `last-stage.csv`。该表仅平均前 $T-1$ 项，在加入最后一项的前后分别评测。末阶段净损失的配对变化和区间均按 $T/(T-1)$ 调整。
+
+## 原机静态 InfLoRA 补充对照
+
+[原机归档分解](report/inflora-ouro-crg/README.md)使用后续提交的 Ouro CRG 128k 和 256k 两档。每档有 10 个阶段，每个阶段评测全部 10 个任务。主评与独立重放各 51,200 条。它们已经在原机生成。此处对照两份固定提交的 Git 文件核验训练归档和阶段证据，只用 CPU 重建原生分词与批次，逐题对照两份输出和训练记录链，校验全部 200 个单元，再取对角线与末行做配对分解。首批本机补评仍保留原来的 56 条轨迹。
+
+复算时保留前文的 `SOURCE` 和 Ouro 环境。以下目录只提供新增加的记录。复核仍使用首批固定提交的训练协议、分词器及评分器。
+
+```bash
+cd "$repo"
+revision=cd0ec307011a1999d6a2ba616d51f9dfc33c68d4
+extra="$WORK/archive-$revision"
+mkdir -p "$extra"
+git archive "$revision" docs/studies/peft-scaling-replication/splits.csv \
+  experiments/inflora_scaling/evidence/ouro-crg \
+  experiments/inflora_scaling/records/ouro-crg/inflora-128000.zip \
+  experiments/inflora_scaling/records/ouro-crg/inflora-256000.zip | tar -x -C "$extra"
+cd "$WORK"
+CUDA_VISIBLE_DEVICES='' python -m "$study.inflora_archive" \
+  --snapshot "$extra" --revision "$revision" \
+  --output "$repo/experiments/long_training_retention/report/inflora-ouro-crg"
+```
+
+[原机数据源](report/inflora-ouro-crg/source.json)记录两个串行归档和一份混合对照归档的 SHA-256。此处 `path.csv` 的 `is_seen` 表示该任务是否已学，`seen` 为累计暴露量。`stages.csv` 的损失沿用总任务数 10 作分母。`observations.csv.gz` 有 5,120 行，每行对应一个训练预算和一道开发题。A、P、M 分别为串行即时、串行最终和混合最终的逐题得分。

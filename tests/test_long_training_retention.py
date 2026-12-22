@@ -807,3 +807,80 @@ def test_same_old_tasks_at_last_boundary_and_rescaled_stage_interval():
     assert result["delta_loss_lo"] == -3 and result["delta_loss_hi"] == 15
     with pytest.raises(ValueError):
         boundary(low, high, 3, stage | {"delta_F": 9})
+
+
+def test_inf_archive_boundary_requires_committed_record_and_model():
+    from experiments.long_training_retention.inflora_archive import check_record
+
+    stage = dict(step=128, stage=2, model="x", signature="train", tokens=512, examples=256, closed={})
+    proof = dict(step=128, k=2, model="x", training="train", record="digest", tokens=512, examples=256)
+    check_record(stage, proof, "digest")
+    for key, value in (("stage", 1), ("tokens", 511), ("model", "y"), ("closed", None)):
+        with pytest.raises(ValueError):
+            check_record(stage | {key: value}, proof, "digest")
+    with pytest.raises(ValueError):
+        check_record(stage, proof, "different")
+
+
+def test_inf_archive_same_backend_contrast_excludes_unseen_and_closes_at_last():
+    import numpy as np
+    from experiments.long_training_retention.inflora_archive import compare
+
+    # task a is learned in both, but lost in the longer run. Terminal b also improves.
+    low = np.array([[100, 100, 25], [0, 0, 25]])
+    high = np.array([[100, 0, 35], [100, 100, 35]])
+    data = {
+        (128000, "a"): (low[:1], [0]),
+        (128000, "b"): (low[1:], [0]),
+        (256000, "a"): (high[:1], [0]),
+        (256000, "b"): (high[1:], [0]),
+    }
+    budgets, change = compare(data, ("a", "b"), n=64)
+    assert [b["F"] for b in budgets] == [0, 50]
+    assert change["delta_P"] == 0
+    assert change["delta_M"] == 10
+    assert change["delta_A"] == change["delta_F"] == change["delta_F_lo"] == 50
+    data[256000, "b"] = (np.array([[100, 0, 35]]), [0])
+    with pytest.raises(ValueError):
+        compare(data, ("a", "b"), n=64)
+
+
+def test_inf_archive_numeric_tracking_covers_every_seen_and_future_task(tmp_path):
+    from experiments.long_training_retention.analysis import CRG
+    from experiments.long_training_retention.measure import write_csv
+    from experiments.long_training_retention.tracking import archive_records
+
+    summary, path = [], []
+    for b in (128000, 256000):
+        summary.append(dict(budget=b, A=60, P=60, M=58, F=0, loss=3, gain=3, advantage=2))
+        for k in range(1, 11):
+            for i, task in enumerate(CRG, 1):
+                path.append(dict(budget=b, stage=k, task=task, position=i, score=60 if i <= k else 20))
+    write_csv(tmp_path / "budgets.csv", summary)
+    write_csv(tmp_path / "path.csv", path)
+    points = archive_records(tmp_path)
+    assert [p.step for p in points] == [128000, 256000]
+    assert points[0].values["stage_01/ab"] == 20
+    assert points[1].values["stage_10/ab"] == 60
+    assert points[0].values["mean/F"] == 0
+    write_csv(tmp_path / "path.csv", path[:-1])
+    with pytest.raises(ValueError):
+        archive_records(tmp_path)
+
+
+def test_inf_archive_rejects_inputs_that_do_not_match_pinned_git_content(tmp_path, monkeypatch):
+    from experiments.long_training_retention import inflora_archive as extra
+    import subprocess
+
+    def record(cmd):
+        assert cmd[-1] == "a" * 40 + ":data/pair.zip"
+        return b"old"
+
+    monkeypatch.setattr(subprocess, "check_output", record)
+    path = tmp_path / "data" / "pair.zip"
+    path.parent.mkdir()
+    path.write_bytes(b"old")
+    extra.check_blob(tmp_path, path, "a" * 40)
+    path.write_bytes(b"new")
+    with pytest.raises(ValueError):
+        extra.check_blob(tmp_path, path, "a" * 40)
