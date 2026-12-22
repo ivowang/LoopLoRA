@@ -69,7 +69,7 @@ python -m "$study.figures"
 [analysis.py](analysis.py) 可单独在主分支上从数值记录复算，使用 NumPy 和 Python 标准库。`observations.csv.gz` 以轨迹、任务和题号为键。$A,P$ 分别为本机即时与终点分，$S,M$ 分别为原机串行与混合终点分。`length_*` 标记触及生成上限，`valid_*` 只对 CRG 定义，`token_change` 在原始记录未提供 token 时为 $-1$。`drift` 是复测差 $P-S$。这里的分数和分差均采用百分制。
 
 - `tasks.csv` 和 `budgets.csv` 列出每项得分及等权宏平均。即时到终点的逐题丢分和得分先分开求均值，两者之差等于净遗忘。
-- `contrasts.csv` 和 `by-task.csv` 均按高预算减低预算计算。`dominance` 为 $\Delta F+\Delta A$，仅当即时分下降且净遗忘增加时用于比较两项负贡献的大小。`loo_*` 给出逐任务剔除后的重新平均值。
+- `contrasts.csv` 和 `by-task.csv` 均按高预算减低预算计算。`delta_advantage` 为原机上串行减混合的分差变化，四项分数在相同提示上配对。`dominance` 为 $\Delta F+\Delta A$，仅当即时分下降且净遗忘增加时用于比较两项负贡献的大小。`loo_*` 给出逐任务剔除后的重新平均值。
 - `common-correct.csv` 仅统计二值评分旧任务。对每对预算，固定两个即时模型都能答对的题目，再比较两次终点失答数。共同答对数为零时比例留空。
 - 配对区间采用 20,000 次任务内提示分组重采样，基础种子为 101。对照项共用分组抽样序列。`trim_*` 沿用正式指标，仅对精确匹配任务去除两端空白，对 ScienceQA 去除开头空白。`unique_*` 在每个规范化提示内仅保留首条。原始均分计入每道题。
 

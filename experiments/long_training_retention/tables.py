@@ -124,6 +124,20 @@ def budget_tables(root, method, tag, order):
             ),
         ]
     )
+    blocks.extend(
+        [
+            "## 串行和混合的相对变化",
+            "S 和 M 来自同一次归档，按同一批开发题配对。Δ(S − M) 为负表示串行减混合的有符号分差降低。"
+            "它既可能来自串行分数下降，也可能来自混合分数上升。P − S 衡量同一串行权重的终点复测差。",
+            table(
+                ["预算", "原串行 ΔS", "原混合 ΔM", "相对分差 Δ(S − M)", "复测差变化 Δ(P − S)"],
+                [
+                    [window(r), *[interval(r, "delta_" + k) for k in ("S", "M", "advantage", "drift")]]
+                    for r in contrasts
+                ],
+            ),
+        ]
+    )
     common = select("common-summary.csv")
     blocks.extend(
         [

@@ -266,6 +266,8 @@ def analysis(group, panel, n=DRAWS, *, peak=None):
         ds = difference(macro[j], macro[k])
         bdiff = draws[:, k, :] - draws[:, j, :]
         boot = {"delta_" + name: bdiff[:, a] for a, name in enumerate(LABELS)}
+        boot["delta_advantage"] = boot["delta_S"] - boot["delta_M"]
+        ds["delta_advantage"] = ds["delta_S"] - ds["delta_M"]
         boot["dominance"] = boot["delta_A"] + boot["delta_F"]
         ds["dominance"] = ds["delta_A"] + ds["delta_F"]
         bounds = qbounds(
@@ -278,6 +280,7 @@ def analysis(group, panel, n=DRAWS, *, peak=None):
                 "delta_gain",
                 "delta_S",
                 "delta_M",
+                "delta_advantage",
                 "delta_drift",
                 "dominance",
             ),

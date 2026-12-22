@@ -770,3 +770,23 @@ def test_fixed_cohort_table_separates_endpoint_errors_from_later_loss():
     assert "300 / 971" in text
     assert "| 32k | 2 | 0.67 | 0.23 | 3 | 7 |" in text
     assert "512k" not in text
+
+
+def test_change_in_serial_advantage_pairs_both_methods_per_prompt():
+    from experiments.long_training_retention.analysis import CRG, MORE, analysis
+
+    # Both methods gain different amounts on every prompt, with a constant 10-point difference.
+    panel = {}
+    for b in (128, 256):
+        panel[b] = {}
+        for task in CRG:
+            panel[b][task] = [
+                [100, 100, 0 if b == 128 else 10 + j % 80, 0 if b == 128 else j % 80] + [0] * len(MORE) + [j]
+                for j in range(256)
+            ]
+    result = analysis(("fisher", "ouro-crg"), panel, n=64)
+    row = result["contrasts"][0]
+    assert row["delta_advantage"] == pytest.approx(10)
+    assert row["delta_advantage_lo"] == pytest.approx(10)
+    assert row["delta_advantage_hi"] == pytest.approx(10)
+    assert row["delta_P"] == row["delta_F"] == 0
