@@ -613,3 +613,42 @@ def test_new_task_and_old_task_stage_terms_share_one_denominator_and_paired_draw
     changes[2, 0] = 3
     with pytest.raises(ValueError):
         complete_flows([low, high], order, flows, changes, draws)
+
+
+def test_exploratory_last_point_reuses_same_64k_path_and_excludes_earlier_unplanned_points():
+    from experiments.long_training_retention.trajectory import FOCUS, windows, targets, intermediate
+
+    assert list(windows()) == list(FOCUS.items()) + [("ouro-trace", (64000, 512000))]
+    assert targets("ouro-trace") == [64000, 256000, 512000]
+    assert sum(len(targets(tag)) for tag in FOCUS) == 9
+    assert (
+        sum(len(targets(tag)) * len(list(intermediate(8 if tag.endswith("trace") else 10))) for tag in FOCUS)
+        == 249
+    )
+
+
+def test_report_keeps_the_shared_trajectory_once_and_shows_both_comparisons(tmp_path):
+    from experiments.long_training_retention.tables import trajectories
+    from experiments.long_training_retention.measure import write_csv
+
+    rows = [
+        dict(tag="ouro-trace", budget=b, stage=1, position=1, learned="a", task="a", score=20)
+        for b in [64000, 256000, 512000]
+    ]
+    write_csv(tmp_path / "path.csv", rows)
+    stages = [
+        dict(
+            tag="ouro-trace",
+            low=64000,
+            high=b,
+            learned="a",
+            low_F=0,
+            high_F=0,
+            **{f"delta_{k}{s}": 0 for k in "AFP" for s in ("", "_lo", "_hi")},
+        )
+        for b in (256000, 512000)
+    ]
+    write_csv(tmp_path / "stages.csv", stages)
+    blocks = trajectories(tmp_path, "ouro-trace", ["a"])
+    assert sum("刚学完 |" in v for v in blocks) == 3
+    assert sum("旧项损失变化 |" in v for v in blocks) == 2

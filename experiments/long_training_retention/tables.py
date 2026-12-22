@@ -6,7 +6,7 @@ from pathlib import Path
 from .analysis import TRACE, CRG
 from .catalog import read_csv, require
 from .combine import REPORT, manifest
-from .trajectory import FOCUS, matrix
+from .trajectory import FOCUS, matrix, targets, windows
 
 METHODS = {"fisher": "Multi-depth Fisher", "inflora": "InfLoRA"}
 
@@ -154,15 +154,22 @@ def trajectories(root, tag, order):
         "## 已学任务的阶段轨迹",
         "每行对应刚学完的任务，每列对应评测任务。横线表示尚未学习，没有在该单元推理。",
     ]
-    for b in FOCUS[tag]:
+    for b in targets(tag):
         blocks.extend(["### " + dose(b), path_table([r for r in rows if int(r["budget"]) == b], order)])
-    blocks.extend(
-        [
-            "### 各训练阶段的分差",
-            "头两个数字是该阶段全部旧任务的净损失除以总任务数。即时贡献是新任务两档即时分差除以总任务数。"
-            "终点贡献等于即时贡献减去旧项损失变化。三列分别加总得到 ΔA、ΔF 和 ΔP。",
+    blocks.append("### 各训练阶段的分差")
+    blocks.append(
+        "头两个数字是该阶段全部旧任务的净损失除以总任务数。即时贡献是新任务两档即时分差除以总任务数。"
+        "终点贡献等于即时贡献减去旧项损失变化。三列分别加总得到 ΔA、ΔF 和 ΔP。"
+    )
+    for group, pair in windows():
+        if tag != group:
+            continue
+        chosen = [r for r in pairs if (int(r["low"]), int(r["high"])) == pair]
+        require(len(chosen) == len(order), "Incomplete stage contributions")
+        blocks.append("#### " + window(chosen[0]) + ("（补充末档）" if pair != FOCUS[tag] else ""))
+        blocks.append(
             table(
-                ["新任务", *[dose(b) for b in FOCUS[tag]], "即时贡献", "旧项损失变化", "终点贡献"],
+                ["新任务", *[dose(b) for b in pair], "即时贡献", "旧项损失变化", "终点贡献"],
                 [
                     [
                         r["learned"],
@@ -170,11 +177,10 @@ def trajectories(root, tag, order):
                         num(r["high_F"], True),
                         *[interval(r, "delta_" + k) for k in "AFP"],
                     ]
-                    for r in pairs
+                    for r in chosen
                 ],
-            ),
-        ]
-    )
+            )
+        )
     return blocks
 
 
@@ -194,12 +200,12 @@ def build(report):
             name = f"{tag}-{method}.md"
             links.append(f"[{METHODS[method]}]({name})")
             (report / name).write_text("\n\n".join(txt) + "\n", encoding="utf-8")
-        names.append([title(tag), *links, " → ".join(map(dose, FOCUS[tag]))])
+        names.append([title(tag), *links, "、".join(map(dose, targets(tag)))])
     lines = [
         "# 长程训练的开发集分数与阶段轨迹",
         "[方法与读图](../../../docs/studies/long-training-retention/README.md) · [复算步骤](../README.md) · [原始曲线](archived.csv)",
         "共 56 条独立串行训练轨迹。每条预算曲线使用种子 101。各页含完整预算表、即时表现、终点表现、净遗忘、预算差分和共同答对子集。"
-        "Multi-depth Fisher 页另含两张阶段表。静态 InfLoRA 在本次快照中尚无峰后预算。",
+        "Multi-depth Fisher 页另含各选定预算的阶段表。静态 InfLoRA 在本次快照中尚无峰后预算。",
         table(["模型及基准", "串行方法一", "串行方法二", "补评中间阶段的预算"], names),
         "## 图与数值文件",
         " · ".join(

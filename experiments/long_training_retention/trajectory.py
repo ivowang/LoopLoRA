@@ -20,6 +20,16 @@ FOCUS = {
 }
 
 
+def windows():
+    # Additional last-budget comparison after seeing the paired Ouro TRACE recovery.
+    yield from FOCUS.items()
+    yield "ouro-trace", (64000, 512000)
+
+
+def targets(tag):
+    return sorted({b for group, pair in windows() if group == tag for b in pair})
+
+
 def intermediate(n):
     for k in range(2, n):
         for i in range(1, k):
@@ -151,7 +161,7 @@ def audit(opts, ev, jobs):
 def combine(home, report):
     receipts, items = [], []
     for tag in TAGS:
-        for b in FOCUS[tag]:
+        for b in targets(tag):
             folder = home / "path-items" / Run("fisher", tag, b).slug
             cells = read_csv(folder / "cells.csv")
             with gzip.open(folder / "items.csv.gz", "rt", encoding="utf-8", newline="") as f:
@@ -161,7 +171,7 @@ def combine(home, report):
             )
             receipts.extend(cells)
             items.extend(answers)
-    require(len(receipts) == 228 and len(items) == 57508, "Unexpected intermediate coverage")
+    require(len(receipts) == 249 and len(items) == 62669, "Unexpected intermediate coverage")
     write_csv(report / "intermediate.csv", receipts)
     write_csv(report / "intermediate-items.csv.gz", items)
 
@@ -224,7 +234,9 @@ def build(report):
             by_key[row["tag"], int(row["budget"]), int(row["stage"]), int(row["position"])].append(row)
     contrasts = read_csv(report / "contrasts.csv")
     stages, contributions, table = [], [], []
-    for tag, pair in FOCUS.items():
+    used = set()
+    recorded = set()
+    for tag, pair in windows():
         order = TRACE if tag.endswith("trace") else CRG
         n = len(order)
         series = panels["fisher", tag]
@@ -249,6 +261,9 @@ def build(report):
                     "Different model, sample or decoder",
                 )
             for (k, i), score in sorted(values.items()):
+                if (tag, b, k, i) in recorded:
+                    continue
+                recorded.add((tag, b, k, i))
                 table.append(
                     dict(
                         tag=tag,
@@ -273,7 +288,8 @@ def build(report):
                     if k == i or k == n:
                         scores = x[:, j, 0 if k == i else 1]
                     else:
-                        entries = by_key.pop((tag, b, k, i))
+                        entries = by_key[tag, b, k, i]
+                        used.add((tag, b, k, i))
                         require(
                             len(entries) == len(x)
                             and all(
@@ -330,7 +346,14 @@ def build(report):
                 ),
                 "Path not consistent with primary paired contrasts",
             )
-    require(not by_key and len(more) == 228, "Unused item evidence")
+    require(
+        used == set(by_key)
+        and len(used) == len(more) == 249
+        and len(table) == 400
+        and len(stages) == 44
+        and len(contributions) == 174,
+        "Unexpected trajectory coverage",
+    )
     write_csv(report / "path.csv", table)
     write_csv(report / "stages.csv", stages)
     write_csv(report / "transitions.csv", contributions)
@@ -364,12 +387,12 @@ def main():
         "Native decoder changed",
     )
     require(
-        opts.tag in FOCUS and (not opts.budgets or set(opts.budgets) <= set(FOCUS[opts.tag])),
+        opts.tag in FOCUS and (not opts.budgets or set(opts.budgets) <= set(targets(opts.tag))),
         "Unregistered follow-up",
     )
     opts.storage = opts.storage or opts.home / "remote"
     opts.output = opts.home / "path-native"
-    jobs = [Run("fisher", opts.tag, b) for b in (opts.budgets or FOCUS[opts.tag])]
+    jobs = [Run("fisher", opts.tag, b) for b in (opts.budgets or targets(opts.tag))]
     if opts.action == "generate":
         generate(opts, ev, jobs)
     else:

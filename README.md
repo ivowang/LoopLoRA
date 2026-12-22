@@ -4,6 +4,8 @@
 
 本仓库研究循环语言模型的持续学习。写作以 main 分支为准。现有实验分为持续学习基线、容量和机制对照，以及离线混合训练。[原始运行标识](docs/README.md#实验名称与归档标识)可用于查找检查点和日志。
 
+**长程训练的即时表现与净遗忘**　[论文 §4.13](paper.md#413-训练暴露量与旧任务保留) · [比较与指标](docs/studies/long-training-retention/README.md) · [原机终点曲线](experiments/long_training_retention/report/archived.csv) · [权重核验与补评](experiments/long_training_retention/README.md)
+
 **跨轮预测机制验证**　[32 次相邻切换](experiments/cross-loop-prediction-seed11/report/overview.md) · [18 页主图](experiments/cross-loop-prediction-seed11/report/figures/mechanism.pdf) · [Inkling 近零干预与专家选择](experiments/cross-loop-prediction-seed11/report/resolution/overview.md) · [6 页补充图](experiments/cross-loop-prediction-seed11/report/resolution/supplement.pdf) · [方法与实验协议](docs/studies/cross-loop-prediction/README.md)。此项在冻结检查点上进行，独立于 60 条训练记录。
 
 ## 实验结果
