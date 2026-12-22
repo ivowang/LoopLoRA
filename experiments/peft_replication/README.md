@@ -350,6 +350,8 @@ CUDA_VISIBLE_DEVICES=4 python -m experiments.peft_replication.resume_audit repla
 
 三条轨迹在迁移前后均可比的七个日志点全部吻合。其中[混合组的独立复算](diagnostics/inkling-trace/mixed-restart.json)覆盖第 17,153–17,280 步，2,032 次样本暴露、118,516 个监督 token。GPU 4 与 GPU 6 的逐步记录相同，区间末尾的适配器、AdamW 和随机数状态逐位一致。
 
+[512k 串行复算](diagnostics/inkling-trace/cl512-restart.json)覆盖第四项的第 15,745–15,872 步，2,032 次样本暴露、29,061 个监督 token。任务内的 AdamW 从第 2,005 步走到第 2,133 步。GPU 4 复算与 GPU 7 正式续训的 128 步记录完全相同，末尾的适配器、前三项 Fisher 历史、优化器及随机数状态逐位一致。
+
 ### TRACE 的词表暂存与评测复核
 
 1k 混合模型首次在 C-STANCE 第二批（118 行，补齐到 230 个 token，预填充分块 32）显存不足。换用 CUDA 异步分配器后在同一批仍然失败。两次都没有生成该任务的完整结果。将第一批唯一的完整记录移至独立检查目录，保留训练、分批、原生前向和生成参数。此后所有 Inkling × TRACE 主评和重放都从同一个[专用入口](trace_decode.py)启动。Accelerate 将冻结的输入词嵌入和输出头暂存于主机，使用时加载至 CUDA，程序仍调用原生模型计算。
