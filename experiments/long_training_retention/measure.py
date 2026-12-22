@@ -116,7 +116,8 @@ def archive_rows(source, run, ref, dev, mixed):
     arm = "mixed" if mixed else run.arm
     names = tasks(source, run.tag)
     info_path = evidence(source, run, len(names))
-    scores = None if mixed or run.method == "fisher" else json.loads(info_path.read_text())["scores"]
+    evidence_row = None if mixed or run.method == "fisher" else json.loads(info_path.read_text())
+    scores = evidence_row["scores"] if evidence_row else None
     with ZipFile(path) as z:
         for i, (task, refs) in enumerate(zip(names, dev, strict=True)):
             meta = json.loads(z.read(f"{folder}/{task}.json"))
@@ -145,6 +146,7 @@ def archive_rows(source, run, ref, dev, mixed):
             if scores is None:
                 expected = native_scores(source, run.tag)[run.budget, arm, task]
             else:
+                require(meta["projection_sha256"] == evidence_row["merged"], "Different archived projection")
                 row = scores[i]
                 require(
                     row["model"] == model and row["task"] == task and row["ids"] == src["ids"],
@@ -159,6 +161,8 @@ def archive_rows(source, run, ref, dev, mixed):
 
 
 def local(directory, ref, position, k, task, dev, decoder):
+    from experiments.inflora_scaling import evaluate as ev
+
     folder = directory / f"stage-{k:02d}"
     info = json.loads((folder / (task + ".json")).read_text())
     src = info["source"]
@@ -176,10 +180,12 @@ def local(directory, ref, position, k, task, dev, decoder):
         step=ref["steps"][k - 1],
         study=digest(ref),
         decoder=decoder,
+        cap=ev.EVAL_TOKENS[task],
         ids=digest([r["id"] for r in dev]),
     )
     require(all(src[key] == v for key, v in expected.items()), f"Stale local receipt {folder}/{task}")
-    rows = unpack(info, (folder / (task + ".jsonl.gz")).read_bytes())
+    verified, rows = ev.verified(folder, expected, dev, digest(ref))
+    require(info == verified, "Changed during CPU audit")
     return info, rows, grade(task, dev, rows, info["score"])
 
 
@@ -189,11 +195,38 @@ def token_key(row):
     return row.get("token_ids_sha256")
 
 
+def schedule(events, budget):
+    """Taskwise exposure and subsequent updates at each evaluation boundary."""
+    require(events and events[-1]["examples"] == budget, "Incomplete exposure history")
+    spans = []
+    seen = steps = 0
+    for row in events:
+        examples, step = row["examples"], row["step"]
+        require(
+            examples > seen and step > steps and row["optimizer_step"] == step - steps, "Training boundary"
+        )
+        spans.append(
+            dict(
+                seen=examples,
+                current_examples=examples - seen,
+                later_examples=budget - examples,
+                current_updates=step - steps,
+                later_updates=events[-1]["step"] - step,
+            )
+        )
+        seen, steps = examples, step
+    return spans
+
+
 def observations(run, source, root, dev, decoder):
     ref = run.reference(source)
     names = tasks(source, run.tag)
     n = len(names)
+    exposures = schedule(run.boundaries(source), run.budget)
     folder = root / run.slug
+    archived_projection = (
+        json.loads(evidence(source, run, n).read_text())["merged"] if run.method == "inflora" else None
+    )
     archived = archive_rows(source, run, ref, dev, False)
     controls = archive_rows(source, run, ref, dev, True)
     receipts, rows = [], []
@@ -211,6 +244,7 @@ def observations(run, source, root, dev, decoder):
                     tag=run.tag,
                     budget=run.budget,
                     stage=stage,
+                    **exposures[stage - 1],
                     position=i,
                     task=task,
                     count=len(refs),
@@ -219,6 +253,8 @@ def observations(run, source, root, dev, decoder):
                     model=ref["model"],
                     history=info["source"]["history"],
                     projection=info["projection_sha256"],
+                    archived_projection=archived_projection if stage == n else None,
+                    score=100 * info["score"],
                     texts=info["texts"],
                     predictions=info["rows_sha256"],
                     ids=info["source"]["ids"],
@@ -298,6 +334,10 @@ def main():
     ]
     if args.only:
         require({r.slug for r in selected} == set(args.only), "Unknown run")
+    require(
+        args.archive_only or len({r.tag.split("-")[0] for r in selected}) == 1,
+        "Choose one model with its own Transformers version for token verification",
+    )
     dev = {tag: inputs(tag, "dev") for tag in {r.tag for r in selected}}
     code = decoder()
     for run in selected:

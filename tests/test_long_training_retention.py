@@ -164,3 +164,249 @@ def test_prefix_merge_uses_unmodified_bfloat16_base_and_restores_on_error(method
                 )
                 raise RuntimeError("interrupt")
         assert torch.equal(model[0].weight, base)
+
+
+def test_signed_identities_and_terminal_normalization():
+    import numpy as np
+    from experiments.long_training_retention.analysis import features, summary, difference
+
+    # A = 60, P = 55 in both cases would obscure positive and negative transfers.
+    earlier = features(np.array([[60.0, 50.0, 52.0, 56.0], [60.0, 60.0, 58.0, 62.0]]))
+    later = features(np.array([[70.0, 40.0, 48.0, 55.0], [70.0, 70.0, 62.0, 61.0]]))
+    before, after = summary(earlier, 2), summary(later, 2)
+    assert before["A"] == 60 and before["P"] == 55 and before["F"] == 5
+    assert before["F_old"] == 10 and after["F_old"] == 30
+    change = difference(before, after)
+    assert change["delta_A"] == 10 and change["delta_P"] == 0 and change["delta_F"] == 10
+    assert change["delta_loss"] == 10 and change["delta_gain"] == 0
+
+
+@pytest.mark.parametrize(
+    "a,p,f,case",
+    [
+        (0, -4, 4, "retention"),
+        (-1, -4, 3, "both"),
+        (-5, -4, -1, "immediate"),
+        (-4, -4, 0, "immediate"),
+        (-1, 1, -2, "no_drop"),
+    ],
+)
+def test_no_attribution_by_construction(a, p, f, case):
+    from experiments.long_training_retention.analysis import classify
+
+    assert classify(a, p, f) == case
+    with pytest.raises(ValueError):
+        classify(a, p, f + 1)
+
+
+def test_disappearing_backward_gain_is_not_an_increase_in_gross_loss():
+    import numpy as np
+    from experiments.long_training_retention.analysis import features, summary
+
+    x = summary(features(np.array([[50, 90, 90, 90], [60, 60, 60, 60]])), 2)
+    assert x["F"] == -20 and x["loss"] == 0 and x["gain"] == 20
+
+
+def test_same_items_and_clusters_resampled_across_all_columns_and_budgets():
+    import numpy as np
+    from experiments.long_training_retention.analysis import clustered
+
+    values = np.array([[[10, 20], [50, 60]], [[20, 30], [60, 70]], [[20, 30], [60, 70]]])
+    bs = clustered(values, np.array([0, 1, 1]), n=256, seed=101)
+    assert bs.shape == (256, 2, 2)
+    assert np.allclose(bs[:, 1] - bs[:, 0], 40)
+    assert np.allclose(bs[:, :, 1] - bs[:, :, 0], 10)
+    assert sorted(set(np.round(bs[:, 0, 0], 3))) == [10.0, 16.667, 20.0]
+
+
+def test_fixed_question_pool_is_the_intersection_of_acquired_answers():
+    import numpy as np
+    from experiments.long_training_retention.analysis import conditional
+
+    a = np.array([[100, 100], [100, 0], [0, 0], [100, 100]], float)
+    b = np.array([[100, 0], [100, 0], [100, 0], [0, 0]], float)
+    r = conditional(a, b)
+    assert (r["common"], r["lost_at_low"], r["lost_at_high"], r["extra_losses"]) == (2, 1, 2, 1)
+    assert r["delta_loss_rate"] == 50
+    assert conditional(a * 0, b)["delta_loss_rate"] is None
+
+
+def test_contrasts_keep_original_peak_and_all_post_peak_intervals():
+    from experiments.long_training_retention.analysis import intervals
+
+    all_pairs = intervals([16, 32, 64, 128, 256, 512], 64)
+    assert {b for (a, b), reason in all_pairs.items() if "peak" in reason} == {128, 256, 512}
+    assert "fixed" in all_pairs[128, 256]
+    assert "adjacent" in all_pairs[16, 32]
+    assert not any("peak" in v for v in intervals([1, 2, 4], 4).values())
+
+
+def test_registry_uses_every_frozen_checkpoint_once():
+    from experiments.long_training_retention.combine import manifest, REPORT
+
+    refs = manifest(REPORT / "weights.jsonl")
+    assert len(refs) == 56
+    assert sum(len(r["steps"]) for r in refs.values()) == 512
+    assert set(refs) >= {"fisher/inkling-trace/256000", "inflora/ouro-crg/64000"}
+
+
+def test_duplicate_weight_file_entry_is_an_error(tmp_path):
+    from experiments.long_training_retention.combine import manifest, REPORT
+
+    ref = (REPORT / "weights.jsonl").read_text().splitlines()[0]
+    path = tmp_path / "weights.jsonl"
+    path.write_text(ref + "\n" + ref + "\n")
+    with pytest.raises(ValueError, match="Duplicate"):
+        manifest(path)
+
+
+def test_collection_must_include_both_observations_of_each_old_task():
+    from experiments.long_training_retention.combine import verify_cells
+
+    ref = dict(method="fisher", tag="ouro-trace", budget=1000, model="model", hashes=["a", "b"], steps=[1, 2])
+    split = [dict(task=x, dev_rows=2, dev_ids_sha256="test" + x) for x in ("old", "last")]
+    receipts = [
+        dict(
+            method="fisher",
+            tag="ouro-trace",
+            budget=1000,
+            model="model",
+            history=ref["hashes"][k - 1],
+            stage=k,
+            position=i,
+            task=split[i - 1]["task"],
+            count=2,
+            ids=split[i - 1]["dev_ids_sha256"],
+            projection=str(k),
+            elapsed=2,
+            peak=100,
+        )
+        for k, i in [(1, 1), (2, 1), (2, 2)]
+    ]
+    verify_cells(ref, receipts, split)
+    for broken in [
+        receipts[1:],
+        receipts + [receipts[-1]],
+        [dict(receipts[0], history="b"), *receipts[1:]],
+        [*receipts[:2], dict(receipts[2], projection="1")],
+        [*receipts[:2], dict(receipts[2], ids="testold")],
+    ]:
+        with pytest.raises(ValueError):
+            verify_cells(ref, broken, split)
+
+
+def test_collect_fails_on_nonzero_terminal_forgetting_and_cross_budget_id_drift():
+    from experiments.long_training_retention.combine import verify_scores
+
+    ref = dict(method="fisher", tag="ouro-trace", budget=1000)
+    split = [dict(task="last", dev_rows=2, unique_normalized_dev_prompts=2)]
+    items = [
+        dict(
+            **ref,
+            position=1,
+            task="last",
+            item=j,
+            cluster=j,
+            A=100,
+            P=100,
+            S=100,
+            M=0,
+            trim_A=100,
+            trim_P=100,
+            trim_S=100,
+            trim_M=0,
+            tokens_A=2,
+            tokens_P=2,
+            valid_A=-1,
+            valid_P=-1,
+            length_A=0,
+            length_P=0,
+        )
+        for j in [0, 1]
+    ]
+    clusters, controls = {}, {}
+    verify_scores(ref, items, split, clusters, controls)
+    for broken in [
+        items[1:],
+        items[::-1],
+        [dict(items[0], A=0), items[1]],
+        [dict(items[0], cluster=3), items[1]],
+        [dict(items[0], M=100), items[1]],
+    ]:
+        with pytest.raises(ValueError):
+            verify_scores(ref, broken, split, clusters, controls)
+
+
+def test_receipts_must_match_the_actual_item_means_and_archived_projection():
+    from experiments.long_training_retention.combine import match_scores
+
+    rows = [dict(position=1, A=100, P=p) for p in [100, 0]] + [dict(position=2, A=100, P=100)]
+    receipts = [
+        dict(stage=1, position=1, score=100, archived_projection="", method="inflora"),
+        dict(stage=2, position=1, score=50, archived_projection="key", method="inflora"),
+        dict(stage=2, position=2, score=100, archived_projection="key", method="inflora"),
+    ]
+    match_scores(rows, receipts, 2)
+    with pytest.raises(ValueError):
+        match_scores([dict(rows[0], A=0), *rows[1:]], receipts, 2)
+    with pytest.raises(ValueError):
+        match_scores(rows, [*receipts[:2], dict(receipts[2], archived_projection="other")], 2)
+
+
+def test_end_to_end_macro_mean_peak_uses_original_and_equal_task_weights():
+    from experiments.long_training_retention.analysis import TRACE, MORE, analysis
+
+    panel = {}
+    for k in (64, 128, 256):
+        panel[k] = {}
+        for i, name in enumerate(TRACE):
+            n = {"NumGLUE-cm": 41, "NumGLUE-ds": 162, "20Minuten": 200}.get(name, 256)
+            # Original peak at 64k. New local endpoint peaks at 128k. Only 41-row task changes afterwards.
+            p = 100 if (k == 128 or i != 5) else 0
+            s = 100 if k == 64 else 0
+            panel[k][name] = [
+                [100, p, s, 0] + [0] * len(MORE) + [j % (160 if i == 6 else n)] for j in range(n)
+            ]
+    result = analysis(("fisher", "ouro-trace"), panel, n=64)
+    assert [r["archived_peak"] for r in result["budgets"]] == [1, 0, 0]
+    assert [r["P"] for r in result["budgets"]] == [87.5, 100, 87.5]
+    assert [r["F"] for r in result["budgets"]] == [12.5, 0, 12.5]
+    assert [r["delta_F"] for r in result["contrasts"]] == [-12.5, 0, 12.5]
+    assert [r["delta_P"] for r in result["contrasts"]] == [12.5, 0, -12.5]
+    assert result["contrasts"][-1]["loo_F_min"] == 0
+    assert result["contrasts"][-1]["reason"] == "adjacent+fixed"
+    assert len(result["common-correct"]) == 15
+
+
+def test_exposure_records_are_cumulative_and_updates_are_task_local():
+    from experiments.long_training_retention.measure import schedule
+
+    rows = [dict(step=2, optimizer_step=2, examples=31), dict(step=3, optimizer_step=1, examples=42)]
+    spans = schedule(rows, 42)
+    assert spans[0] == dict(
+        seen=31, current_examples=31, later_examples=11, current_updates=2, later_updates=1
+    )
+    assert spans[1]["current_examples"] == 11 and spans[1]["later_examples"] == 0
+    for wrong in (dict(optimizer_step=3), dict(step=2), dict(examples=33)):
+        with pytest.raises(ValueError):
+            schedule([rows[0], rows[1] | wrong], 42)
+
+
+def test_online_points_have_real_budget_coordinates_and_only_scalars(tmp_path):
+    from experiments.long_training_retention.measure import write_csv
+    from experiments.long_training_retention.tracking import records, METRICS
+    from experiments.long_training_retention.analysis import TRACE
+
+    group = dict(method="inflora", tag="inkling-trace")
+    rows = [dict(**group, budget=b, **dict.fromkeys(METRICS, 0.5), ignored="private") for b in (2000, 1000)]
+    tasks = [dict(**group, budget=b, task=t, A=2, P=1, F=1) for b in (1000, 2000) for t in TRACE]
+    write_csv(tmp_path / "budgets.csv", rows)
+    write_csv(tmp_path / "tasks.csv", tasks)
+    pts = records(tmp_path, **group)
+    assert [p.step for p in pts] == [1000, 2000]
+    assert len(pts[0].values) == len(METRICS) + 3 * len(TRACE)
+    assert all(isinstance(x, float) for x in pts[0].values.values())
+    assert "ignored" not in str(pts)
+    write_csv(tmp_path / "tasks.csv", tasks[:-1])
+    with pytest.raises(ValueError):
+        records(tmp_path, **group)

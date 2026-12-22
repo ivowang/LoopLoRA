@@ -47,4 +47,26 @@ python -m "$study.measure" --source "$SOURCE" --native "$WORK/native" \
   --output "$WORK/items" --only fisher/ouro-trace/64000 fisher/ouro-trace/256000
 ```
 
-每个进程选择一个底座和基准，按清单的 `method/budget` 列出该组待跑的全部预算。四个组名为 `ouro-trace`、`inkling-trace`、`ouro-crg` 和 `inkling-crg`。可按 `--part acquisition` 和 `--part final` 拆分非末项即时与完整终点评测。Inkling 额外按原生分批保存生成 token。重启时只复用完整且通过摘要校验的结果。评完全部单元后，去掉 `measure` 的 `--only` 即可逐套复算。
+每个进程选择一个底座和基准，按清单的 `method/budget` 列出该组待跑的全部预算。四个组名为 `ouro-trace`、`inkling-trace`、`ouro-crg` 和 `inkling-crg`。可按 `--part acquisition` 和 `--part final` 拆分非末项即时与完整终点评测。Inkling 额外按原生分批保存生成 token。重启时只复用完整且通过摘要校验的结果。评完全部单元后，在对应模型的 Transformers 环境内逐套复算。复算还会在 CPU 上按原始分词器和批次检查 token、解码文本和停止条件。
+
+
+## 汇总与复算
+
+在与模型匹配的环境内分别设置 `TAG`，运行以下命令。四组复核完毕后才执行合并。
+
+```bash
+CUDA_VISIBLE_DEVICES='' python -m "$study.measure" --source "$SOURCE" \
+  --native "$WORK/native" --output "$WORK/items" --tag "$TAG"
+cd "$repo"
+python -m "$study.combine" --items "$WORK/items"
+python -m "$study.analysis"
+```
+
+[combine.py](combine.py) 按已核验的 56 条轨迹和[开发题清单](report/splits.csv)逐项对齐。同一条训练轨迹内，所有末阶段评测共用同一份合并权重。不同方法复用的混合对照必须逐题一致。单元回执保留当前任务、累计和后续监督样本暴露量。`seen` 是截至当前阶段的累计量，`later_examples` 只计之后的更新。最后一项回答同时作为即时和终点观测。
+
+[analysis.py](analysis.py) 可单独在主分支上从数值记录复算，使用 NumPy 和 Python 标准库。`observations.csv.gz` 以轨迹、任务和题号为键。$A,P$ 分别为本机即时与终点分，$S,M$ 分别为原机串行与混合终点分。`length_*` 标记触及生成上限，`valid_*` 只对 CRG 定义，`token_change` 在原始记录未提供 token 时为 $-1$。`drift` 是复测差 $P-S$。这里的分数和分差均采用百分制。
+
+- `tasks.csv` 和 `budgets.csv` 列出每项得分及等权宏平均。即时到终点的逐题丢分和得分先分开求均值，两者之差等于净遗忘。
+- `contrasts.csv` 和 `by-task.csv` 均按高预算减低预算计算。`dominance` 为 $\Delta F+\Delta A$，仅当即时分下降且净遗忘增加时用于比较两项负贡献的大小。`loo_*` 给出逐任务剔除后的重新平均值。
+- `common-correct.csv` 仅统计二值评分旧任务。对每对预算，固定两个即时模型都能答对的题目，再比较两次终点失答数。共同答对数为零时比例留空。
+- 配对区间采用 20,000 次任务内提示分组重采样，基础种子为 101。对照项共用分组抽样序列。`trim_*` 沿用正式指标，仅对精确匹配任务去除两端空白，对 ScienceQA 去除开头空白。`unique_*` 在每个规范化提示内仅保留首条。原始均分计入每道题。
