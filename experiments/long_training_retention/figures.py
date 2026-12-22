@@ -174,7 +174,9 @@ def forest(plt, groups, out, name, title, note, *, gross=False):
     fig.text(
         0.035,
         0.16 / h,
-        "Multi-depth Fisher   /   开发集分数差   /   线段为按提示分组的配对 95% 区间，仅反映题目抽样变化。",
+        "Multi-depth Fisher   /   线段为提示簇配对的逐项 95% 区间。各阶段旧项损失变化的同时区间另列于 stages.csv。"
+        if name.endswith("-stages")
+        else "Multi-depth Fisher   /   开发集分数差   /   线段为按提示分组的配对 95% 区间，仅反映题目抽样变化。",
         fontsize=10,
         color=MUTED,
     )

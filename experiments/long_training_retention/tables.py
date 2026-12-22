@@ -242,6 +242,8 @@ def boundary(low, high, n, stage):
     require(abs(out["delta_loss"] - scale * float(stage["delta_F"])) < 1e-8, "Boundary loss mismatch")
     for suffix in ("lo", "hi"):
         out["delta_loss_" + suffix] = float(stage["delta_F_" + suffix]) * scale
+        if "family_F_" + suffix in stage:
+            out["family_loss_" + suffix] = float(stage["family_F_" + suffix]) * scale
     return out
 
 
@@ -276,11 +278,22 @@ def boundary_report(report):
                 num(scores["delta_before"], True),
                 num(scores["delta_after"], True),
                 interval(scores, "delta_loss"),
+                "[" + num(scores["family_loss_lo"]) + ", " + num(scores["family_loss_hi"]) + "]",
             ]
         )
     write_csv(report / "last-stage.csv", data)
     return table(
-        ["组别", "预算", "低档训练前 → 后", "高档训练前 → 后", "训练前分差", "训练后分差", "净损失变化"], rows
+        [
+            "组别",
+            "预算",
+            "低档训练前 → 后",
+            "高档训练前 → 后",
+            "训练前分差",
+            "训练后分差",
+            "净损失变化",
+            "39 项同时区间",
+        ],
+        rows,
     )
 
 
@@ -313,7 +326,7 @@ def build(report):
         "## 最后一项训练前后，同一批旧任务的表现",
         "TRACE 的最后一项为 20Minuten，CRG 为 ab。两次均分只取前 7 或 9 项。分差为高预算减低预算。"
         "净损失变化等于训练前分差减训练后分差，亦等于末阶段旧项损失变化乘 T/(T−1)。"
-        "方括号为提示簇配对 95% 区间。[未舍入数值](last-stage.csv)",
+        "净损失变化后的方括号为逐项配对 95% 区间，末列为全部 39 项非首阶段旧任务损失变化的同时 95% 区间。[未舍入数值](last-stage.csv)",
         boundary_report(report),
         "## 图与数值文件",
         " · ".join(

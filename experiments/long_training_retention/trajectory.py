@@ -217,6 +217,38 @@ def complete_flows(mats, order, flows, macro, direct):
     return result
 
 
+def simultaneous(center, draws):
+    """Paired max statistic, scaled by each stage's bootstrap standard deviation."""
+    import numpy as np
+
+    require(
+        center.ndim == 1
+        and draws.ndim == 2
+        and draws.shape[1] == len(center) > 0
+        and len(draws) > 1
+        and np.isfinite(draws).all()
+        and np.isfinite(center).all(),
+        "Misaligned stage uncertainty",
+    )
+    se = draws.std(axis=0, ddof=1)
+    require((se > 1e-12).all(), "Stage with no sampling variation")
+    q = np.quantile(np.max(np.abs(draws - center) / se, axis=1), 0.95)
+    return dict(q=q, lo=center - q * se, hi=center + q * se)
+
+
+def stage_family(stages, blocks):
+    """All five windows share the same prompt draw within each benchmark and task."""
+    import numpy as np
+
+    selected = [r for r in stages if r["stage"] > 1]
+    require(len(selected) == 39, "Expected all nontrivial stages in five contrasts")
+    band = simultaneous(np.array([r["delta_F"] for r in selected]), np.column_stack(blocks))
+    for r in stages:
+        r.update(family_size=len(selected), family_q=band["q"], family_F_lo=None, family_F_hi=None)
+    for r, lo, hi in zip(selected, band["lo"], band["hi"], strict=True):
+        r.update(family_F_lo=lo, family_F_hi=hi)
+
+
 def build(report):
     from collections import defaultdict
     import numpy as np
@@ -233,7 +265,7 @@ def build(report):
         for row in csv.DictReader(stream):
             by_key[row["tag"], int(row["budget"]), int(row["stage"]), int(row["position"])].append(row)
     contrasts = read_csv(report / "contrasts.csv")
-    stages, contributions, table = [], [], []
+    stages, contributions, table, blocks = [], [], [], []
     used = set()
     recorded = set()
     for tag, pair in windows():
@@ -325,6 +357,7 @@ def build(report):
                         boot[:, r["stage"] - i - 1], [0.025, 0.975]
                     )
         flows = complete_flows(mats, order, flows, macro, direct)
+        blocks.append(macro)
         stages.extend(dict(**ctx, **r) for r in flows)
         contributions.extend(dict(**ctx, **r) for r in by_task)
         (contrast,) = [
@@ -354,6 +387,7 @@ def build(report):
         and len(contributions) == 174,
         "Unexpected trajectory coverage",
     )
+    stage_family(stages, blocks)
     write_csv(report / "path.csv", table)
     write_csv(report / "stages.csv", stages)
     write_csv(report / "transitions.csv", contributions)

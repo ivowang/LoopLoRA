@@ -884,3 +884,34 @@ def test_inf_archive_rejects_inputs_that_do_not_match_pinned_git_content(tmp_pat
     path.write_bytes(b"new")
     with pytest.raises(ValueError):
         extra.check_blob(tmp_path, path, "a" * 40)
+
+
+def test_stage_band_uses_maximum_over_the_same_paired_draw():
+    import numpy as np
+    from experiments.long_training_retention.trajectory import simultaneous
+
+    draws = np.array([[1, 0], [0, -2], [-1, 0], [0, 2]], dtype=float)
+    center = np.array([4, -5])
+    result = simultaneous(center, draws + center)
+    assert np.allclose(result["lo"], [3, -7])
+    assert np.allclose(result["hi"], [5, -3])
+    # Matching rows, not combining maximum quantiles of individual components.
+    varied = np.eye(40)
+    shared = np.tile(varied[:, 0:1], (1, 40))
+    assert simultaneous(np.zeros(40), varied)["q"] > simultaneous(np.zeros(40), shared)["q"]
+    with pytest.raises(ValueError):
+        simultaneous(center, draws[:, :1])
+    with pytest.raises(ValueError):
+        simultaneous(center, np.zeros_like(draws))
+
+
+def test_old_task_scaling_also_applies_to_simultaneous_intervals():
+    from experiments.long_training_retention.tables import boundary
+
+    lo = {(1, 1): 40, (2, 1): 45}
+    hi = {(1, 1): 50, (2, 1): 30}
+    stage = dict(
+        low_F=-2.5, high_F=10, delta_F=12.5, delta_F_lo=6, delta_F_hi=19, family_F_lo=-2, family_F_hi=27
+    )
+    got = boundary(lo, hi, 2, stage)
+    assert (got["family_loss_lo"], got["family_loss_hi"]) == (-4, 54)
