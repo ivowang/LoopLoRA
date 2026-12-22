@@ -4,7 +4,7 @@
 
 | 底座与基准 | A 训练量 | B 任务数 | 去重配对 | 已评 InfLoRA | 已评新增 LoRA |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| [Ouro-1.4B Base × CRG](ouro-crg/README.md) | 8/9 | 3/20 | 10/27 | 17/27 | 4/18 |
+| [Ouro-1.4B Base × CRG](ouro-crg/README.md) | 8/9 | 4/20 | 11/27 | 17/27 | 6/18 |
 | [Ouro-1.4B Base × TRACE](ouro-trace/README.md) | 5/9 | 0/16 | 5/23 | 5/23 | 0/14 |
 | [Inkling 2 Mini Base × CRG](inkling-crg/README.md) | 6/9 | 0/20 | 6/27 | 6/27 | 0/18 |
 | [Inkling 2 Mini Base × TRACE](inkling-trace/README.md) | 3/9 | 0/16 | 3/23 | 3/23 | 0/14 |
@@ -48,4 +48,5 @@
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
 | Ouro × CRG | 128k | 1 | 12,800 | 6.64 | 5.86 | −0.78 |
 | Ouro × CRG | 128k | 2 | 25,600 | 37.50 | 23.05 | −14.45 |
+| Ouro × CRG | 128k | 3 | 38,400 | 48.96 | 48.18 | −0.78 |
 | Ouro × CRG | 128k | 10 | 128,000 | 50.98 | 50.23 | −0.74 |
