@@ -98,3 +98,29 @@ def test_stale_files_and_cross_model_data(monkeypatch,tmp_path):
     monkeypatch.setattr(report,"paired",lambda _:({},{},[],[]))
     report.generate(tag,False)
     assert {p.name for p in dest.iterdir()}=={"README.md"}
+
+
+def test_full_summary_and_shared_endpoints(monkeypatch,tmp_path):
+    from . import report
+    from .protocol import read_csv
+
+    def sample(tag):
+        t = len(settings(tag)[2])
+        rows = controls(tag)[1000,t,"lora"]
+        right = [dict(row,score=5 if i==0 else 15) for i,row in enumerate(rows)]
+        left = [dict(row,score=50) for row in rows]
+        expected = planned(tag)
+        arms = {(n,k,a):side for (n,k) in expected for a,side in (("inflora",right),("lora",left))}
+        return expected,arms
+
+    monkeypatch.setattr(report,"gather",sample)
+    monkeypatch.setattr(report,"REPORT",tmp_path)
+    totals = report.run(final=True)
+    assert [sum(c[key] for c in totals) for key in ("points","exposure","prefix","inflora","new_mixed")]==[
+        100,36,72,100,64]
+    table = read_csv(tmp_path/"means.csv")
+    assert len({(r["tag"],r["budget"],r["k"]) for r in table})==len(table)==100
+    assert sum(len(read_csv(tmp_path/t/"tasks.csv")) for t in TAGS)==908
+    page = (tmp_path/"README.md").read_text()
+    assert "| Ouro × CRG | 128k | 2 | 25,600 | 50.00 | 10.00 | −40.00 |" in page
+    assert "| Inkling × TRACE | 256k | 50.00 | 13.75 | −36.25 |" in page

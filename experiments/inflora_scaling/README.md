@@ -77,11 +77,22 @@ done
 
 ## 复核训练日志和逐题回答
 
-一条轨迹的所有评测点通过核验后，可用 records 在 CPU 上打包。pack 先核验推理张量和最终恢复件，随后仅保存训练配置、预检、按步记录、主评和重放的回执、输出及 token 记录。压缩包不含底座、适配器权重、优化器或训练集。verify 在单独的临时目录中重建训练日志和开发集分数，逐字段比对仓库中的 evidence。复查需要同版本软件、代码、开发数据、分词器、配置和已锁定的长度表，无需 GPU 或原始运行目录。
+一条轨迹的所有评测点通过核验后，可用 records 在 CPU 上打包。pack 先核验推理张量和最终恢复件，随后仅保存训练配置、预检、按步记录、主评和重放的回执、输出及 token 记录。压缩包不含底座、适配器权重、优化器或训练集。verify 在单独的临时目录中重建训练日志和开发集分数，逐字段比对仓库中的 evidence。复查使用同版本软件、分词器、快照配置、锁定的代码与长度表。每个任务需要 dev.jsonl 和 test.jsonl。后者用于核对切分并滤去与开发集重叠的提示，测试集不计分。Ouro × CRG 同时设置 E1_INPUT_ROOT。Ouro × TRACE 还要校验快照中的 modeling_ouro.py。离线核对无需 GPU、模型权重或原始运行目录。
 
 ```bash
 python -B -m experiments.inflora_scaling.records pack ouro-crg --budget 1000
 python -B -m experiments.inflora_scaling.records verify ouro-crg --budget 1000
 ```
 
-前缀模型用 --prefix k。每个压缩包对应 [trials.csv](../../docs/studies/inflora-scaling/trials.csv) 中的一行。旧 mixed 对照保留在原实验下，独立复核用 baseline 命令。
+前缀模型用 --prefix k。每个压缩包对应 [trials.csv](../../docs/studies/inflora-scaling/trials.csv) 中的一行。原始运行目录在本机可用时，旧 mixed 对照可直接用 baseline 复核。
+
+已有 mixed 模型的 36 份全任务分数也可只用 CPU 从归档重建。使用对应模型的运行环境分别执行下列命令，代码会逐项检查输出和 controls 表中每一列。
+
+```bash
+python -B -m experiments.inflora_scaling.control_records ouro-crg
+python -B -m experiments.inflora_scaling.control_records ouro-trace
+python -B -m experiments.inflora_scaling.control_records inkling-crg
+python -B -m experiments.inflora_scaling.control_records inkling-trace
+```
+
+Ouro × CRG 复用[训练凭据](../ouro_peft_scaling/report/records.zip)和[原生缓存重评的 token 块](../peft_replication/diagnostics/ouro-crg-dynamic/receipts.zip)。[Ouro × TRACE](../peft_replication/report/ouro-trace/records.zip) 与 [Inkling × CRG](../peft_replication/report/inkling-crg/records.zip) 读取原有压缩包中混合训练的部分。[Inkling × TRACE](controls/inkling-trace.zip) 单独保存至 256k 的混合训练记录、逐题回答、token 和词表暂存回执。其源清单列的是旧训练总步数，此处只核算至第 16,163 步。原目录中 512k 的未完成部分不打包。

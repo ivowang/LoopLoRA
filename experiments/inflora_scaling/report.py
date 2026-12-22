@@ -204,6 +204,46 @@ def generate(tag,final):
                 new_mixed=sum(arm=="lora" and k<t for n,k,arm in arms))
 
 
+def comparison(counts):
+    """Combine reports without counting shared endpoints twice or averaging across suites."""
+    rows = [r for c in counts if c["points"] for r in read_csv(REPORT/c["tag"]/"averages.csv")]
+    if not rows:
+        (REPORT/"means.csv").unlink(missing_ok=True)
+        return []
+    full,series = [],[]
+    for r in rows:
+        tag = r["tag"]
+        model,bench,tasks,_ = settings(tag)
+        n,k = int(r["budget"]),int(r["k"])
+        suite = f"{model.capitalize()} × {bench.upper()}"
+        if k==len(tasks):
+            full.append((suite,n,r))
+        if n in LONG:
+            series.append((suite,n,k,r))
+    check(len(rows)==sum(c["points"] for c in counts) and len(full)==sum(c["exposure"] for c in counts)
+          and len(series)==sum(c["prefix"] for c in counts),"Mismatched overview")
+    csv_file(REPORT/"means.csv",rows)
+    result = ["","[四组配对均分与分解 CSV](means.csv)。表中均为开发集百分制得分。"
+              "差值为串行 InfLoRA 减混合 LoRA 的百分点数，先相减再舍入。只展示已通过核验的配对。"]
+    if full:
+        result.extend(["","## A　全部任务的宏平均","",
+                       "| 底座与基准 | 暴露 | 混合 LoRA | 串行 InfLoRA | 差值 |",
+                       "| --- | ---: | ---: | ---: | ---: |"])
+        for suite,n,r in full:
+            result.append(f'| {suite} | {n//1000}k | {fmt(float(r["all_mixed"]))} | '
+                          f'{fmt(float(r["all_inflora"]))} | {fmt(float(r["all_delta_pp"]),True)} |')
+    if series:
+        result.extend(["","## B　前 k 项已见任务的宏平均","",
+                       "完整预算是串行训练学完全部任务时的暴露量。每对模型使用同一组前 k 项及相同的实际暴露量。","",
+                       "| 底座与基准 | 完整预算 | k | 实际暴露 | 混合 LoRA | 串行 InfLoRA | 差值 |",
+                       "| --- | ---: | ---: | ---: | ---: | ---: | ---: |"])
+        for suite,n,k,r in series:
+            result.append(f'| {suite} | {n//1000}k | {k} | {int(r["examples"]):,} | '
+                          f'{fmt(float(r["seen_mixed"]))} | {fmt(float(r["seen_inflora"]))} | '
+                          f'{fmt(float(r["seen_delta_pp"]),True)} |')
+    return result
+
+
 def run(final=False):
     counts = [generate(tag,final) for tag in TAGS]
     lines = ["# 静态 InfLoRA 和混合 LoRA 的配对结果","",
@@ -220,6 +260,7 @@ def run(final=False):
     lines.extend(["","两条线共用每组 128k、256k 完整任务终点。分母合计为 100 对不同终点。"
                   "配对前逐一核对主评和独立重放，单臂到达的阶段在另一臂完成后计入配对。"
                   "另有 36 个原生全任务混合快照已全部复核。"])
+    lines.extend(comparison(counts))
     with atomic(REPORT/"README.md") as tmp:
         tmp.write_text("\n".join(lines)+"\n",encoding="utf-8")
     csv_file(REPORT/"progress.csv",counts)
