@@ -35,3 +35,27 @@ python -B -m "$study.train" "$tag" --prefix 2
 - InfLoRA 的恢复件包含已合并的历史因子、DualGPM 基底、未完成任务的固定输入和可训练输出、优化器、随机数状态与标定记录。每 128 步及所有阶段末原子提交。训练内核不调用 Fisher。每次标定时单独核对每层的非补齐循环输入总数、方向正交性、历史投影以及更新后的能量覆盖率。
 - 普通 LoRA 在同一 k 上只创建一次 AdamW。保存 128k 匹配点后继续，既不重新初始化也不重复计入这段训练量。日志中的 k 是固定任务集合大小，优化器阶段一直是 1。
 - 重复执行相同命令时，只从最后一次提交的恢复件继续。可用 --stop 指定一次主动暂停的全局步数。模型快照仅含推理用的低秩因子。每次评测使用独立进程重新加载底座，不读取下一阶段的参数或优化器。
+
+## 完整运行与独立核验
+
+在每个预检通过的环境内，series 将训练、主评、独立重放和 CPU 核算放在独立进程。单卡一次运行一个命令。例如在 CRG 上，以下命令分别覆盖一条含十个评测点的串行轨迹，以及仅混合前两项的两个配对点。
+
+```bash
+python -B -m "$study.series" ouro-crg --budget 128000
+python -B -m "$study.series" ouro-crg --prefix 2
+```
+
+已有训练用 --mode evaluate 重用检查点。可在另一张空闲卡上用 --mode cut --only 128000 2 核验并评测已写入的第二阶段。--mode train 单独训练并核对全部恢复状态。重放采用裸投影上的独立 FP32 重建，在生成前先比对全部合并 Q/V 权重的摘要。两个进程分别从原生生成重新取 token 对照，每题使用固定的批次和长度上限。主评和重放都检查样本 ID、token、文本、EOS、分数与源检查点。评测任务不会向训练进程传入模型、生成结果或随机状态。
+
+- [preflight](preflight/) 保存八份预检记录。Inkling 的初版试跑连续两次载入模型，在第二次加载时超出显存。正式入口中预检和每次模型加载均使用新进程。重新运行验收后，四个 InfLoRA 和四个 LoRA 预检全部通过。
+- [baseline.py](baseline.py) 在原来的原生 REP_ROOT 上逐题核对 [controls](controls/) 的 36 个全任务混合快照。Ouro × CRG 同时需要原始 SCALE_RUN、SCALE_STORE 和原生 dynamic_full 重评记录。四组共 76,374 题，旧串行分数不进入新表。
+- [ledger.py](ledger.py) 按已提交的日志逐步检查样本、监督 token、微批、任务边界、激活覆盖和历史不变性。--final 同时核对最后恢复件。核算环境沿用生成所用的 Transformers 版本。
+- [audit.py](audit.py) 对两份原始输出独立重判，校验全部题目与生成摘要，将合格的逐任务记录写入 evidence。审计不读未提交的训练状态。每个阶段的预算字段表示完整序列预算，实际工作量使用 examples、step 和 tokens。
+
+```bash
+python -B -m "$study.baseline" "$tag"
+python -B -m "$study.ledger" "$tag" --budget 128000 --final
+python -B -m "$study.audit" "$tag" --budget 128000
+python -B -m "$study.audit" "$tag" --prefix 2
+python -B -m pytest -q tests/test_inflora.py experiments/inflora_scaling
+```

@@ -1,0 +1,108 @@
+{
+  "actions": [
+    {
+      "initial": "963c8f4b26dabdb31fad31439adb5e855aa3e80ddd61bd09f54a7ea03c4ef32b",
+      "parameters": 835584,
+      "seconds": 0.020868692081421614
+    }
+  ],
+  "code": {
+    "code": {
+      "experiments/inflora_scaling/engine.py": "93cdb1656d5930351b81fc58d4de2be795d7c399024c4db6816b2a6b2c93f6b3",
+      "experiments/inflora_scaling/prefix.py": "9514d967275501f8d69df457b5eb73501a68f1e9117c741af7f2a31ae648fa1f",
+      "experiments/inflora_scaling/preflight.py": "5e1b80d1b1ee22a75c178710f4294510e6f84202e08947c932989e09c0d01fb9",
+      "experiments/inflora_scaling/protocol.py": "7081c472dd70e2d6685ce639204fb471adc9c15cdc930676cf74242888ac4320",
+      "experiments/ouro_crg_full_sft/model.py": "3637b0ba22e326663be2aa3e167f9e395cdcf6519756b8eec0195fe0b42c7e2c",
+      "experiments/ouro_peft_order/train.py": "d3dea7e2ad6ee18dca0f5a739706c9a17c568768dfa0fed6fdb94573d0abbb3f",
+      "experiments/ouro_peft_scaling/protocol.py": "463d8ed491d91b67f1537cf5b1e78424ffe8ad9dba3e2cc86d7aff0507fddc78",
+      "experiments/peft_replication/engine.py": "34dbeaa0b7ba6547d15601e3c93d69e7eaf30804a43e8baee686d877f805595d",
+      "experiments/peft_replication/inkling.py": "974df882608774317dc7577784d9e9a8f206baa972ed2f8bd2ca81957cc7f1c4",
+      "experiments/peft_replication/native_generation.py": "6da0d558611664c3062e2846505d9ba70aa3d9725d157370af607e02dc7fce12",
+      "experiments/peft_replication/ouro_native.py": "fbc327343339180bcea1896001e9347789bfd7bd2775015877b151d2d7a76f20",
+      "experiments/peft_replication/protocol.py": "75a47d8e524df3ff6c2ef30aefa0de12428701c3962a8c466bebcdd5cfa805e6",
+      "experiments/peft_replication/train.py": "6f3470c5c1c047e82799cedd1a408df434a8dab8e37a7a6e2ad0989a21538fef",
+      "experiments/trace-native-ce-seed11/inkling_storage.py": "5d3195219caff6caa91b6d4878569e66445f781677806e22c5e9efe63b897a17",
+      "experiments/trace-native-ce-seed11/packed_experts.py": "403ef0884eceafad903d02c6c9040533b51344193aa091004adcade2e434a05f",
+      "looplora/adapters.py": "a4ee81cdb3738ceb667b1533a44431c6d0d56fe3cfbfc6647ece54e26fc890ff",
+      "looplora/crg_scoring.py": "013956ffa13b495ecdebf69067eddcdba803e82de50db7a8eec50a8a50e7fc10",
+      "looplora/lora.py": "322a60214ab2d51c6bffd66ba7efde6774229514fb01e636428539a6c09c0a0d",
+      "looplora/run.py": "24b6d103dbe50d2f69f9416b29cd5f18b99e1b74f47a7d89e7acf12189ed58d5",
+      "looplora/scoring.py": "cabbe8c1537568d312c5ac192dd3532f058b433addc02ffc6a3a82b947a6686e"
+    },
+    "materialize": "3b52d2f491301bdfbecb77108c759bd7c7e5771b11007ebe2dd513f38d359612",
+    "recipe": {
+      "auxiliary_depth_weight": 0.0,
+      "benchmark": "trace",
+      "calibration": "current training prefix, before and after merge",
+      "calibration_batch": 1,
+      "calibration_cap": 128,
+      "effective_batch": 16,
+      "learning_rate": 0.0005,
+      "main": "5d7cff222163a39564138e41935c6a34f3872115",
+      "max_length": 2048,
+      "method": "inflora",
+      "micro_batch": 8,
+      "micro_rows": 8,
+      "microbatch_tokens": 2080,
+      "model": "inkling",
+      "order": [
+        "C-STANCE",
+        "FOMC",
+        "MeetingBank",
+        "Py150",
+        "ScienceQA",
+        "NumGLUE-cm",
+        "NumGLUE-ds",
+        "20Minuten"
+      ],
+      "rank": 8,
+      "seed": 101,
+      "sources": {
+        "backends": "2e96ef10253e09cf7dd8b82a1d9d0d13f9b040a6762ba7d3bdebcd75a2ad6a61",
+        "inflora": "b174a233d6c6d5fd9aa1b1a1e8e3e97c65acc054a46649a8acbb387df2999acf",
+        "inflora_layer": "8954a636ad81e8b302bdfe1be9d6c262c0097c030e14981697a76d0acd0faebc",
+        "inkling": "9ac56b4531d5ae5a5402e42d0ed5a9b37ecad9954519bbb02b5091d71d708914",
+        "training": "1aedb14a177bc31f55ba0eac9a9a55c0c793b0ad16459d182959c5f62c7a76b3"
+      },
+      "strength": 0.0,
+      "train_depth": 3
+    },
+    "reference": "84c6fe3ed54b8a664030fd944de0b33984740a01aae90431d8c29718026a7cf5"
+  },
+  "context": 2048,
+  "gpu": "4",
+  "longest_answer": 920,
+  "merge_identical": true,
+  "mixed": true,
+  "peak": 31449641472,
+  "restart_identical": true,
+  "seconds": 150.2002404059749,
+  "stage": 1,
+  "steps": [
+    {
+      "ce": 1.5235947334235949,
+      "micro": 9,
+      "norm": 0.08086124062538147,
+      "tokens": 854
+    },
+    {
+      "ce": 1.5051036693431712,
+      "micro": 7,
+      "norm": 0.16892100870609283,
+      "tokens": 540
+    },
+    {
+      "ce": 1.5051036693431712,
+      "micro": 7,
+      "norm": 0.16892100870609283,
+      "tokens": 540
+    },
+    {
+      "ce": 0.9927048117427503,
+      "micro": 2,
+      "norm": 0.17350903153419495,
+      "tokens": 944
+    }
+  ],
+  "tag": "inkling-trace"
+}
