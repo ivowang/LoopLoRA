@@ -1,0 +1,230 @@
+"""Render numeric diagnostics as human-readable task tables on main."""
+
+from argparse import ArgumentParser
+from pathlib import Path
+
+from .analysis import TRACE, CRG
+from .catalog import read_csv, require
+from .combine import REPORT, manifest
+from .trajectory import FOCUS, matrix
+
+METHODS = {"fisher": "Multi-depth Fisher", "inflora": "InfLoRA"}
+
+
+def title(tag):
+    m, b = tag.split("-")
+    return f"{m.capitalize()} × {b.upper()}"
+
+
+def table(header, rows):
+    def line(vals):
+        require(len(header) == len(vals), "Wrong column count")
+        return "| " + " | ".join(vals) + " |"
+
+    return "\n".join(
+        [line(header), line(["---"] + ["---:"] * (len(header) - 1)), *(line(row) for row in rows)]
+    )
+
+
+def num(x, signed=False):
+    if x in ("", None):
+        return "—"
+    v = float(x)
+    if abs(v) < 0.005:
+        return "0.00"
+    return f"{v:+.2f}" if signed else f"{v:.2f}"
+
+
+def dose(b):
+    return f"{int(b) // 1000}k"
+
+
+def window(r):
+    return dose(r["low"]) + " → " + dose(r["high"])
+
+
+def interval(r, key):
+    return f"{num(r[key], True)} [{num(r[key + '_lo'])}, {num(r[key + '_hi'])}]"
+
+
+def path_table(rows, order):
+    values = matrix(rows, order)
+    n = len(order)
+    return table(
+        ["刚学完", *order],
+        [[order[k - 1], *[num(values.get((k, i))) for i in range(1, n + 1)]] for k in range(1, n + 1)],
+    )
+
+
+def budget_tables(root, method, tag, order):
+    def select(file):
+        return [r for r in read_csv(root / file) if r["method"] == method and r["tag"] == tag]
+
+    curves = select("budgets.csv")
+    all_tasks = select("tasks.csv")
+    tasks = {(r["budget"], r["task"]): r for r in all_tasks}
+    require(len(tasks) == len(all_tasks) == len(curves) * len(order), "Missing observations")
+    rows = []
+    for r in curves:
+        peak = " *" if int(r["archived_peak"]) else ""
+        rows.append(
+            [
+                dose(r["budget"]) + peak,
+                *[num(r[k]) for k in ("S", "M", "P", "A", "F", "F_old", "loss", "gain")],
+                num(r["drift"], True),
+            ]
+        )
+    blocks = [
+        "# " + title(tag) + " · " + METHODS[method],
+        "[分析总览](overview.md) · [指标与协议](../../../docs/studies/long-training-retention/README.md)",
+        "## 按任务等权的开发集得分",
+        "星号标在原机串行得分最高的训练预算。S 和 M 是原机串行与混合终点。A 和 P 分别取本机即时与终点。"
+        "F = A − P，最后任务的差为零。旧项 F 只平均非末任务。丢分与得分为即时到终点逐题分差的正负两部分的绝对值均值。",
+        table(
+            [
+                "预算",
+                "原串行 S",
+                "原混合 M",
+                "终点 P",
+                "即时 A",
+                "净遗忘 F",
+                "旧项 F",
+                "丢分",
+                "得分",
+                "P − S",
+            ],
+            rows,
+        ),
+    ]
+    for key, heading in (("A", "各项刚学完时的表现"), ("P", "学完全部任务后的表现"), ("F", "净遗忘")):
+        blocks.extend(
+            [
+                f"## {heading} {key}",
+                table(
+                    ["预算", *order],
+                    [
+                        [dose(r["budget"]), *[num(tasks[r["budget"], t][key], key == "F") for t in order]]
+                        for r in curves
+                    ],
+                ),
+            ]
+        )
+    contrasts = select("contrasts.csv")
+    blocks.extend(
+        [
+            "## 预算变化的配对分解",
+            "每格为高预算减低预算，方括号内为按提示簇配对的 95% 区间。保留变差时 ΔF 为正。各行满足 ΔP = ΔA − ΔF。"
+            "D = ΔF + ΔA 只在 ΔP < 0、ΔA < 0、ΔF > 0 时用于比较两项损失的大小。",
+            table(
+                ["预算", "ΔP", "ΔA", "ΔF", "D"],
+                [
+                    [window(r), *[interval(r, k) for k in ("delta_P", "delta_A", "delta_F", "dominance")]]
+                    for r in contrasts
+                ],
+            ),
+        ]
+    )
+    common = select("common-summary.csv")
+    blocks.extend(
+        [
+            "## 刚学完时都答对的二值题",
+            "仅含二值评分旧任务。两列失答统计各预算从即时答对到终点答错的题数。新增和恢复按两次终点的相反方向变化计算。"
+            "合并率以共同答对题目数为分母，变化为百分点。等权列忽略无共同答对题的任务。空集保留为横线。",
+            table(
+                ["预算", "题数", "低档失答", "高档失答", "新增", "恢复", "合并率变化", "等权变化"],
+                [
+                    [
+                        window(r),
+                        *[r[k] for k in ("common", "lost_at_low", "lost_at_high", "new_losses", "recovered")],
+                        interval(r, "pooled_rate") if r["pooled_rate_lo"] else num(r["pooled_rate"], True),
+                        num(r["macro_rate"], True),
+                    ]
+                    for r in common
+                ],
+            ),
+        ]
+    )
+    return blocks
+
+
+def trajectories(root, tag, order):
+    rows = [r for r in read_csv(root / "path.csv") if r["tag"] == tag]
+    pairs = [r for r in read_csv(root / "stages.csv") if r["tag"] == tag]
+    blocks = [
+        "## 已学任务的阶段轨迹",
+        "每行对应刚学完的任务，每列对应评测任务。横线表示尚未学习，没有在该单元推理。",
+    ]
+    for b in FOCUS[tag]:
+        blocks.extend(["### " + dose(b), path_table([r for r in rows if int(r["budget"]) == b], order)])
+    blocks.extend(
+        [
+            "### 各训练阶段的分差",
+            "头两个数字是该阶段全部旧任务的净损失除以总任务数。即时贡献是新任务两档即时分差除以总任务数。"
+            "终点贡献等于即时贡献减去旧项损失变化。三列分别加总得到 ΔA、ΔF 和 ΔP。",
+            table(
+                ["新任务", *[dose(b) for b in FOCUS[tag]], "即时贡献", "旧项损失变化", "终点贡献"],
+                [
+                    [
+                        r["learned"],
+                        num(r["low_F"], True),
+                        num(r["high_F"], True),
+                        *[interval(r, "delta_" + k) for k in "AFP"],
+                    ]
+                    for r in pairs
+                ],
+            ),
+        ]
+    )
+    return blocks
+
+
+def build(report):
+    registry = manifest(REPORT / "weights.jsonl")
+    scores = read_csv(report / "budgets.csv")
+    keys = {f"{r['method']}/{r['tag']}/{r['budget']}" for r in scores}
+    require(len(scores) == len(registry) and keys == registry.keys(), "Cannot publish incomplete cohort")
+    names = []
+    for tag in FOCUS:
+        links = []
+        order = TRACE if tag.endswith("trace") else CRG
+        for method in METHODS:
+            txt = budget_tables(report, method, tag, order)
+            if method == "fisher":
+                txt.extend(trajectories(report, tag, order))
+            name = f"{tag}-{method}.md"
+            links.append(f"[{METHODS[method]}]({name})")
+            (report / name).write_text("\n\n".join(txt) + "\n", encoding="utf-8")
+        names.append([title(tag), *links, " → ".join(map(dose, FOCUS[tag]))])
+    lines = [
+        "# 长程训练的开发集分数与阶段轨迹",
+        "[方法与读图](../../../docs/studies/long-training-retention/README.md) · [复算步骤](../README.md) · [原始曲线](archived.csv)",
+        "共 56 条独立串行训练轨迹。每条预算曲线使用种子 101。各页含完整预算表、即时表现、终点表现、净遗忘、预算差分和共同答对子集。"
+        "Multi-depth Fisher 页另含两张阶段表。静态 InfLoRA 在本次快照中尚无峰后预算。",
+        table(["模型及基准", "串行方法一", "串行方法二", "补评中间阶段的预算"], names),
+        "## 图与数值文件",
+        " · ".join(
+            f"[{title}](figures/{name}.pdf)"
+            for name, title in [
+                ("changes", "峰后分解"),
+                ("loss-gain", "丢分与得分"),
+                ("trace-tasks", "TRACE 分任务"),
+                ("crg-tasks", "CRG 分任务"),
+                ("all-budgets", "完整预算"),
+                ("long-budgets", "长程区间"),
+                ("inflora-budgets", "InfLoRA"),
+            ]
+        ),
+        "[预算均分](budgets.csv) · [逐任务](tasks.csv) · [两档差分](contrasts.csv) · [剔除任务](by-task.csv) · "
+        "[共同答对](common-correct.csv) · [失答率](common-summary.csv) · [失答剔除](common-loo.csv) · [自然停止子集](uncapped.csv)",
+        "[留出检验](held-out.csv) · [选峰计数](selection.csv) · [阶段得分](path.csv) · [逐次转移](transitions.csv) · [阶段贡献](stages.csv)",
+        "[权重](weights.jsonl) · [开发题摘要](splits.csv) · [主分析回执](receipts.csv) · [主分析逐题数值](observations.csv.gz) · "
+        "[新增阶段回执](intermediate.csv) · [新增阶段逐题数值](intermediate-items.csv.gz)",
+    ]
+    (report / "overview.md").write_text("\n\n".join(lines) + "\n", encoding="utf-8")
+
+
+if __name__ == "__main__":
+    cli = ArgumentParser(description=__doc__)
+    cli.add_argument("--report", type=Path, default=REPORT)
+    opt = cli.parse_args()
+    build(opt.report)

@@ -522,3 +522,94 @@ def test_no_implied_peak_when_original_peak_is_absent():
     pairs = intervals([128, 256], 64)
     assert pairs[128, 256] == "adjacent+fixed"
     assert selection(("fisher", "ouro-trace"), {64: {}, 256: {}}) == ([], [])
+
+
+def test_retrospective_followup_completes_only_seen_tasks():
+    from experiments.long_training_retention.trajectory import intermediate, FOCUS
+    from experiments.long_training_retention.native import cells
+
+    assert list(intermediate(4)) == [(2, 1), (3, 1), (3, 2)]
+    assert FOCUS == {
+        "ouro-trace": (64000, 256000),
+        "inkling-trace": (32000, 256000),
+        "ouro-crg": (256000, 512000),
+        "inkling-crg": (256000, 512000),
+    }
+    for n in (8, 10):
+        assert set(intermediate(n)).isdisjoint(cells(n))
+        assert set(intermediate(n)) | set(cells(n)) == {
+            (k, i) for k in range(1, n + 1) for i in range(1, k + 1)
+        }
+
+
+def test_stagewise_forgetting_differences_telescope_and_use_the_full_denominator():
+    from experiments.long_training_retention.trajectory import matrix, stage_contrasts
+
+    order = ("a", "b", "c")
+    scores = [[[30], [50, 60], [25, 50, 75]], [[40], [50, 65], [20, 35, 78]]]
+    tables = []
+    for tri in scores:
+        rows = [
+            dict(stage=k, position=i, task=order[i - 1], score=x)
+            for k, vals in enumerate(tri, 1)
+            for i, x in enumerate(vals, 1)
+        ]
+        tables.append(matrix(rows, order))
+        with pytest.raises(ValueError):
+            matrix(rows[:-1], order)
+        with pytest.raises(ValueError):
+            matrix(rows + [rows[0]], order)
+    flows, by_task = stage_contrasts(*tables, order)
+    # Old gaps at endpoint: low 5,10,0 and high 20,30,0.
+    assert sum(r["delta_F"] for r in flows) == pytest.approx(35 / 3)
+    assert flows[0]["delta_F"] == pytest.approx(10 / 3)
+    assert flows[1]["delta_F"] == pytest.approx(25 / 3)
+    assert sum(r["delta_F"] for r in by_task if r["task"] == "a") == 15
+    assert sum(r["delta_F"] for r in by_task if r["task"] == "b") == 20
+
+
+def test_intermediate_paired_draws_reconstruct_terminal_change_exactly():
+    from experiments.long_training_retention.trajectory import per_stage
+    import numpy as np
+
+    # Three stage scores for task 1, two budgets. First change to the gap is +2, second is -4.
+    paths = np.array([[[12, 10, 5], [16, 12, 11]], [[10, 8, 3], [12, 8, 7]]], float)
+    runs = per_stage(paths, np.array([0, 1]), n=64, seed=11)
+    assert runs.shape == (64, 2)
+    assert np.allclose(runs, np.array([2, -4]))
+
+
+def test_report_does_not_substitute_zero_for_unseen_tasks():
+    from experiments.long_training_retention.tables import path_table
+
+    rows = [
+        dict(stage=1, position=1, learned="a", task="a", score=0),
+        dict(stage=2, position=1, learned="b", task="a", score=10),
+        dict(stage=2, position=2, learned="b", task="b", score=20),
+    ]
+    txt = path_table(rows, ["a", "b"])
+    assert "0.00 | —" in txt and "10.00 | 20.00" in txt
+    with pytest.raises(ValueError):
+        path_table(rows[:-1], ["a", "b"])
+
+
+def test_new_task_and_old_task_stage_terms_share_one_denominator_and_paired_draws():
+    from experiments.long_training_retention.trajectory import complete_flows
+    import numpy as np
+
+    order = ["first", "last"]
+    low = {(1, 1): 30, (2, 1): 10, (2, 2): 10}
+    high = {(1, 1): 40, (2, 1): 20, (2, 2): 30}
+    flows = [dict(stage=2, learned="last", low_F=10, high_F=10, delta_F=0)]
+    draws = np.zeros((4, 2, 3))
+    draws[:, :, 0] = [[5, 10]] * 4
+    draws[:, :, 1] = draws[:, :, 0]
+    changes = np.zeros((4, 1))
+    final = complete_flows([low, high], order, flows, changes, draws)
+    assert len(final) == 2 and final[0]["delta_F"] == 0
+    assert [r["delta_A"] for r in final] == [5, 10]
+    assert sum(r["delta_P"] for r in final) == 15
+    assert final[0]["delta_P_hi"] == 5
+    changes[2, 0] = 3
+    with pytest.raises(ValueError):
+        complete_flows([low, high], order, flows, changes, draws)

@@ -82,3 +82,19 @@ python -m "$study.figures"
 - `held-out.csv` 和 `selection.csv` 分别记录提示分组留出后的均值与选择次数。2,000 次划分，每次双向交换。在目标之前用原机串行分数选档，保留同分时的最早一档。
 - [figures.py](figures.py) 使用 Matplotlib 和 Droid Sans Fallback 将表格渲染为 PDF 和 PNG。图中的保留贡献为净遗忘变化的相反数，区间端点也同时取负并交换。
 - [tracking.py](tracking.py) 在 SwanLab 的 `loora` 项目按底座、基准、方法记录数值。横轴使用实际监督暴露次数。完成后运行 `python -m "$study.tracking" send` 和 `python -m "$study.tracking" verify` 可提交并逐点回读。原始答案与用户凭证不提交。
+
+## 补充的阶段轨迹
+
+[trajectory.py](trajectory.py) 对预先列明的 8 条 Multi-depth Fisher 轨迹补齐下三角。TRACE 每条补 21 个单元、5,161 个回答。CRG 每条补 36 个单元、9,216 个回答。总共补 228 个单元、57,508 个回答。原有单元全部复用。每个阶段的底座、训练前缀、合并 Q/V 摘要与对应的即时评测相同。补充结果使用独立目录和原有 GPU 锁。
+
+```bash
+cd "$WORK"
+CUDA_VISIBLE_DEVICES=0 python -m "$study.trajectory" generate --tag "$TAG" --home "$WORK" --source "$SOURCE" --storage "$WEIGHTS"
+CUDA_VISIBLE_DEVICES='' python -m "$study.trajectory" audit --tag "$TAG" --home "$WORK" --source "$SOURCE"
+cd "$repo"
+python -m "$study.trajectory" combine --home "$WORK"
+python -m "$study.trajectory" build
+python -m "$study.tables"
+```
+
+使用与主分析一致的四个组名和环境。每组完成生成和核验后再合并。`intermediate.csv` 和 `intermediate-items.csv.gz` 只记录新增单元，`path.csv` 记录所有已学任务得分，`transitions.csv` 按阶段和旧任务列出相邻分差，`stages.csv` 按总任务数归一化。`trajectory build` 逐次验证阶段分差求和与主分析的配对抽样一致。最后一条命令刷新逐方法的预算与阶段表。
