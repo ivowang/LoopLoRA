@@ -74,4 +74,6 @@ A 报告全部任务的等权均分。B 的主比较是前 $k$ 项已见任务�
 
 在 Inkling × TRACE 的 1k 终点，串行 InfLoRA 的 ScienceQA 回答中，188 条以空格开头，68 条以换行开头，原始计分答对 0/256，复算答对 231/256。混合 LoRA 两次均为 232/256。串行组 NumGLUE-cm 和 NumGLUE-ds 的原始命中均为 0，复算分别为 9/41 和 1/162。八项均分的原始差值为 −26.42 个百分点，补充检查中为 −12.31 个百分点。因而不能把原始分差全部归为先前任务知识的遗忘。
 
+2k 时，Inkling × TRACE 的 ScienceQA 串行回答仍全部以空白开头。复算时命中由 0 增至 233/256。NumGLUE-cm 由 0 增至 21/41，NumGLUE-ds 由 22 增至 70/162。该档两组的原始均分差为 −32.32 个百分点，复算后为 −10.84 个百分点。Ouro × TRACE 在 1k 和 2k 的均分均未因同一复算改变。
+
 [Ouro 的复算表](../../../experiments/inflora_scaling/report/ouro-trace/format.md) · [Inkling 的复算表](../../../experiments/inflora_scaling/report/inkling-trace/format.md) · [逐题复算程序](../../../experiments/inflora_scaling/trace_formats.py)
