@@ -74,9 +74,10 @@ def headline(rows):
             if r["method"] != "fisher" or r["tag"] != tag:
                 continue
             peak = "peak" in r["reason"]
-            if peak or "fixed" in r["reason"]:
+            if peak or "fixed" in r["reason"] or (int(r["low"]), int(r["high"])) == (256000, 512000):
                 entries.append((span(r) + ("   *" if peak else ""), r))
         if entries:
+            entries.sort(key=lambda x: (not x[0].endswith("*"), int(x[1]["low"]), int(x[1]["high"])))
             out.append((TITLES[tag], entries))
     return out
 
@@ -313,7 +314,7 @@ def build(report, out):
         out,
         "changes",
         "增加训练量后的终点变化分解",
-        "星号表示以原机串行最高点为参照。各组另列固定的 128k → 256k。即时表现与保留贡献相加得到终点变化。",
+        "星号表示以原机串行最高点为参照。另列 128k → 256k 和可用的 256k → 512k。即时表现与保留贡献相加得到终点变化。",
     )
     forest(
         plt,

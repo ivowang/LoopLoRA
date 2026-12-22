@@ -20,6 +20,12 @@
 
 图中间一列取 **−ΔF**，负值表示保留变差。左列与中列相加得到右列。各格独立舍入。点与横线为估计值及配对区间。
 
+![峰后与固定预算区间的分解](../../../experiments/long_training_retention/report/figures/changes.png)
+
+[逐题丢分和得分的预算差分](../../../experiments/long_training_retention/report/figures/loss-gain.png) · [全部对照的矢量图](../../../experiments/long_training_retention/report/figures/changes.pdf)
+
+**相邻预算与峰值参照。** Ouro TRACE 在 64k、128k、256k、512k 的净遗忘依次为 0.25、0.61、1.03、3.70 分。Inkling TRACE 在 32k、64k、128k、256k 的相应值为 −0.07、0.67、1.28、1.34 分。从 128k 到 256k，Inkling 的即时得分下降 2.67 分，净遗忘增加 0.06 分。从 256k 到 512k，Ouro 的即时得分增加 4.15 分，净遗忘增加 2.67 分，终点回升 1.48 分。两组的即时分与最终分均未随预算单调下降。
+
 ![TRACE 逐任务分差](../../../experiments/long_training_retention/report/figures/trace-tasks.png)
 
 [Ouro TRACE 末档分解](../../../experiments/long_training_retention/report/figures/trace-last.png) · [CRG 两个底座逐任务分解](../../../experiments/long_training_retention/report/figures/crg-tasks.png)

@@ -492,7 +492,9 @@ def test_plot_headlines_include_last_recovery_and_no_missing_peak_claim():
         "256000",
         "512000",
         "256000",
+        "512000",
     ]
+    assert not any("*" in label for label, _ in headline(rows)[1][1])
 
 
 def test_no_compressed_adjacency_and_no_post_peak_selection_on_partial_runs():
