@@ -70,6 +70,18 @@ def measures(rows):
     return result
 
 
+def selected_routes(rows):
+    if len(rows) != 4 or {(v["arm"], v["side"]) for v in rows} != {
+        (a, s) for a in ("paired", "state") for s in ("old", "new")
+    }:
+        raise ValueError("Missing selected-amplitude experts or panel.")
+    fields = ["kl", "fixed_kl", "gain", "fixed_gain", "fraction_expert_sets", "fraction_qv"]
+    logs = {"selected_" + r["arm"] + "/" + r["side"] + "_" + k: float(r[k]) for r in rows for k in fields}
+    if not all(map(isfinite, logs.values())):
+        raise ValueError("Invalid routing response.")
+    return logs
+
+
 def records(group, stage):
     model, b = group.split("-")
     if stage == "calibration":
@@ -84,6 +96,10 @@ def records(group, stage):
     if supplement:
         with (REPORT / "resolution" / "routes.csv").open() as f:
             routes = [r for r in csv.DictReader(f) if r["group"] == group and r["side"] == "old"]
+        with (REPORT / "resolution" / "matched.csv").open() as f:
+            measured = [r for r in csv.DictReader(f) if r["group"] == group]
+        if {int(r["i"]) for r in measured} != {int(r["i"]) for r in routes if int(r["triggered"])}:
+            raise ValueError("Selected routing switches do not match the list of follow-ups.")
         data = {i: {} for i in sorted({int(r["i"]) for r in routes})}
         for i, values in data.items():
             checks = [r for r in routes if int(r["i"]) == i]
@@ -98,6 +114,7 @@ def records(group, stage):
             if not int(checks[0]["triggered"]):
                 continue
             values.update(measures([r for r in response if int(r["i"]) == i]))
+            values.update(selected_routes([r for r in measured if int(r["i"]) == i]))
     else:
         data = dict(enumerate(json.loads((REPORT / "metrics.json").read_bytes())[group], 1))
         if len(data) != (7 if b == "trace" else 9):

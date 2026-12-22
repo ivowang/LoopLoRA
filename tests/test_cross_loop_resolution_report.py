@@ -47,3 +47,13 @@ def test_preserved_partial_layout_compares_only_complete_generated_files(tmp_pat
     (tmp_path / "gen-unknown.json").write_text("{}")
     with pytest.raises(ValueError):
         m.archived_arms(tmp_path)
+
+
+def test_text_difference_includes_whitespace_but_never_prompt_contents():
+    x = [dict(id="a", prediction=" 12"), dict(id="b", prediction="12")]
+    y = [x[0] | dict(prediction="12"), x[1]]
+    mask = m.text_difference(x, y)
+    assert mask.dtype == np.bool_ and mask.tolist() == [True, False]
+    for z in [y[::-1], y[:1], [y[0], None], [y[0], y[1] | dict(prediction=None)]]:
+        with pytest.raises(ValueError):
+            m.text_difference(x, z)

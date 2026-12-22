@@ -1,6 +1,6 @@
 # 跨轮预测能否分开新旧任务
 
-[18 页图册](figures/mechanism.pdf) · [机制与对照](../../../docs/studies/cross-loop-prediction/README.md) · [复现和预检](../README.md) · [指标定义](../../../docs/studies/cross-loop-prediction/protocol.md)
+[18 页图册](figures/mechanism.pdf) · [六页补充图](resolution/supplement.pdf) · [机制与对照](../../../docs/studies/cross-loop-prediction/README.md) · [复现和预检](../README.md) · [指标定义](../../../docs/studies/cross-loop-prediction/protocol.md)
 
 逐次切换详表　[Ouro TRACE](ouro-trace.md) · [Ouro CRG](ouro-crg.md) · [Inkling TRACE](inkling-trace.md) · [Inkling CRG](inkling-crg.md)
 
@@ -69,7 +69,7 @@
 | [Inkling TRACE](inkling-trace.md) | 168 | 104 | 64 | 0 | 48 | 4.08 | 6.26 |
 | [Inkling CRG](inkling-crg.md) | 216 | 191 | 17 | 8 | 128 | 0.19 | 1.31 |
 
-以下补充比较要求双方的四折都选中正幅度，仅依据标定结果筛选。覆盖和实测代价需同时读取。新分变化相对各自零干预，差值为真实配对减首轮只观察。旧 KL 以 10⁻³ nat 计。逐折加密网格的结果另存于[补充实验](../resolution.md)。
+以下补充比较要求双方的四折都选中正幅度，仅依据标定结果筛选。覆盖和实测代价需同时读取。新分变化相对各自零干预，差值为真实配对减首轮只观察。旧 KL 以 10⁻³ nat 计。[近零干预](resolution/overview.md)记录了细化网格复测、固定专家索引和各旧任务的实测响应。[补充协议](../resolution.md)另列触发规则。
 
 | 底座与基准 | 切换 | 真 KL | 对照 KL | 真新分变化 | 对照新分变化 | 新题分差 [95%] | NLL 降幅差 | 旧净分差 | 拆批新分差 |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |

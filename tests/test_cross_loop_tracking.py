@@ -45,3 +45,29 @@ def test_only_numerical_response_fields_can_be_uploaded():
     ]:
         with pytest.raises(ValueError):
             track.measures(y)
+
+
+def test_selected_routing_logs_both_sides_without_exposing_run_metadata():
+    rows = [
+        dict(
+            arm=a,
+            side=side,
+            kl=0.01,
+            gain=-0.002,
+            fixed_kl=0.005,
+            fixed_gain=-0.03,
+            fraction_expert_sets=0.08,
+            fraction_qv=0.001,
+            questions=80,
+            receipt="omitted",
+        )
+        for a in ["paired", "state"]
+        for side in ["old", "new"]
+    ]
+    x = track.selected_routes(rows)
+    assert len(x) == 24
+    assert x["selected_paired/old_fixed_kl"] == 0.005
+    assert x["selected_state/new_gain"] == -0.002
+    for bad in [rows[:-1], rows + [rows[1]], rows[1:] + [rows[0] | dict(kl="nan")]]:
+        with pytest.raises(ValueError):
+            track.selected_routes(bad)

@@ -6,9 +6,36 @@
 
 **主干预结果**　[四组总览](report/overview.md) · [18 页图册](report/figures/mechanism.pdf) · [真实配对和当前轮替代](report/figures/13-cache.png) · [TRACE 答案格式](report/figures/14-formatting.png) · [分母核验](report/audit.json)
 
+**补充结果**　[Inkling 小幅度响应与专家选择](report/resolution/overview.md) · [残差与得分的逐次对照](report/resolution/24-joint.png) · [6 页图册](report/resolution/supplement.pdf) · [逐任务 KL 和丢分](report/resolution/22-tasks.png) · [实际幅度下的专家选择](report/resolution/23-matched.png) · [SwanLab 读回](swanlab-resolution.json)
+
 **逐切换报告**　[Ouro TRACE](report/ouro-trace.md) · [Ouro CRG](report/ouro-crg.md) · [Inkling TRACE](report/inkling-trace.md) · [Inkling CRG](report/inkling-crg.md)
 
 **固定激活和方向测量**　[逐切换残差](report/figures/02-residuals.png) · [分层](report/figures/03-layers.png) · [提示与答案](report/figures/12-selectivity.png) · [历史压缩与输入方向](report/figures/09-comparison.png) · [梯度分解](report/gradient.md) · [题目重采样区间](report/energy_summary.csv)
+
+## 在普通检出目录复算
+
+只需本目录内的匿名数据即可重算分差和重绘图表。以下命令从仓库根目录执行，使用 Python 3.11、NumPy 2.4.6、pandas 3.0.1 和 Matplotlib 3.10.8 验证。重绘需要中文 TrueType 字体，可用 `LOOPLORA_CJK_FONT` 指定路径。以下步骤无须权重、样本文本、数据盘、GPU 或联网。三折选幅重放只使用 Python 标准库。
+
+```bash
+set -e
+export OPENBLAS_NUM_THREADS=1
+study=experiments.cross-loop-prediction-seed11
+python -m "$study.selection"
+python -m "$study.selection" --supplement
+python -m "$study.portable"
+python -m "$study.gradient"
+python -m "$study.audit"
+python -m "$study.response"
+python -m "$study.reading"
+python -m "$study.matched_report"
+python -m "$study.supplement"
+python -m "$study.figures"
+python -m "$study.resolution_figures"
+```
+
+原始网格与补充网格的结果共存于 [response.csv](report/response.csv) 和 [response_contrasts.csv](report/response_contrasts.csv)。`regime=primary` 是原网格，`regime=expanded` 只替换触发补充检查的折。`condition=original` 要求比较双方四折均有首个上穿区间，`condition=positive` 另要求选定的幅度全为正。每个分差都按真实配对减对照计算，任务内配对重采样的区间固定了切换集合和所选幅度。
+
+匿名包支持从逐题数值重算统计量。重新分词、从输出文本判分和运行冻结检查点需要原机器上的权重、标定样本、开发面板和生成记录。对应命令见下文。
 
 ## 每一步读什么、写什么
 
@@ -102,7 +129,7 @@ done
 
 ## 零端点与近零干预
 
-部分 Inkling 折在原始区间内没有比零幅度更接近目标的实测候选。原规则的四折完整统计保留这些折。[补充方案](resolution.md)逐折区分零幅度、正幅度和未达，另行检查加密网格与专家选择的影响。
+部分 Inkling 折在原始区间内没有比零幅度更接近目标的实测候选。原规则的四折完整统计保留这些折。[补充方案](resolution.md)逐折区分零幅度、正幅度和未达，另行检查细化网格与专家选择的影响。
 
 ## 梯度方向的补充检查
 

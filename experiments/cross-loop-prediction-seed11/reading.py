@@ -178,7 +178,10 @@ def format_rows(data, arms=("zero", "all", "state", "current", "paired")):
 
 def cache_comparisons(df, regime="primary"):
     rows = []
-    for condition, name in (("original", "原规则"), ("positive", "仅正幅度")):
+    for condition, name in (
+        ("original", "四折可达" if regime == "expanded" else "原规则"),
+        ("positive", "仅正幅度"),
+    ):
         panel = select(df, foil="current", condition=condition, regime=regime)
         for g in NAMES:
             block = select(panel, group=g)
@@ -358,7 +361,7 @@ def overall(groups):
     form = format_rows(select(all_format, new="FOMC"))
     docs = [
         "# 跨轮预测能否分开新旧任务",
-        "[18 页图册](figures/mechanism.pdf) · [机制与对照](../../../docs/studies/cross-loop-prediction/README.md) · [复现和预检](../README.md) · [指标定义](../../../docs/studies/cross-loop-prediction/protocol.md)",
+        "[18 页图册](figures/mechanism.pdf) · [六页补充图](resolution/supplement.pdf) · [机制与对照](../../../docs/studies/cross-loop-prediction/README.md) · [复现和预检](../README.md) · [指标定义](../../../docs/studies/cross-loop-prediction/protocol.md)",
         "逐次切换详表　" + " · ".join(link(g) for g in groups),
         f"种子 11，在 32 个无 Fisher 旧检查点上独立施加干预。全程没有优化器更新。固定开发面板包含 18,340 个旧题题次和 3,922 个新题题次。"
         f"各条件合计得到 {total('main_anchor') + total('main_interventions'):,} 条主生成和 {total('half_anchor') + total('half_interventions'):,} 条新题分批复测生成。同一题会随切换和条件重复出现。",
@@ -392,7 +395,7 @@ def overall(groups):
         "### 零幅度与可比切换",
         "目标为 0.01 nat。原规则只在首个上穿区间的两个端点和区间内复测点中选择最接近目标的候选。如果第一个区间就上穿，零也在候选中。区间覆盖只表示出现过上穿。选到零时该折对模型的增量为零，未达则没有该折干预结果。六个主条件都计入下表。带内指三折标定 KL 在目标的 ±2.5% 以内。两列误差为有选幅结果各折的绝对偏差中位数，单位 10⁻³ nat。",
         table("底座与基准|总折数|正幅度|选零|未达|带内|标定误差|留出误差", selection),
-        "以下补充比较要求双方的四折都选中正幅度，仅依据标定结果筛选。覆盖和实测代价需同时读取。新分变化相对各自零干预，差值为真实配对减首轮只观察。旧 KL 以 10⁻³ nat 计。逐折加密网格的结果另存于[补充实验](../resolution.md)。",
+        "以下补充比较要求双方的四折都选中正幅度，仅依据标定结果筛选。覆盖和实测代价需同时读取。新分变化相对各自零干预，差值为真实配对减首轮只观察。旧 KL 以 10⁻³ nat 计。[近零干预](resolution/overview.md)记录了细化网格复测、固定专家索引和各旧任务的实测响应。[补充协议](../resolution.md)另列触发规则。",
         table(
             "底座与基准|切换|真 KL|对照 KL|真新分变化|对照新分变化|新题分差 [95%]|NLL 降幅差|旧净分差|拆批新分差",
             positive,

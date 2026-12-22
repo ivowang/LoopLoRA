@@ -2,7 +2,7 @@
 
 以 main 分支上的论文草稿为写作入口。本页索引完整分数、方法定义、复现实验和运行日志。 [paper.md](../paper.md) · [60 条训练记录 CSV](results.csv) · [两种 Fisher 基线及推导](studies/shared-fisher-lora/method.md) · [指标定义](../paper.md#43-指标与矩阵) · [归档标识](#实验名称与归档标识)
 
-**跨轮预测的冻结检查点诊断**　[32 次切换总览](../experiments/cross-loop-prediction-seed11/report/overview.md) · [18 页图册](../experiments/cross-loop-prediction-seed11/report/figures/mechanism.pdf) · [实验方案](studies/cross-loop-prediction/README.md) · [评测协议](studies/cross-loop-prediction/protocol.md)。主干预和拆批复测已完成，尚未进行第二步训练。
+**跨轮预测的冻结检查点诊断**　[32 次切换总览](../experiments/cross-loop-prediction-seed11/report/overview.md) · [18 页主图](../experiments/cross-loop-prediction-seed11/report/figures/mechanism.pdf) · [6 页补充图](../experiments/cross-loop-prediction-seed11/report/resolution/supplement.pdf) · [实验方案](studies/cross-loop-prediction/README.md) · [评测协议](studies/cross-loop-prediction/protocol.md)。主干预、拆批和近零复测均已完成。第二步训练尚未启动。
 
 ## 论文与数据索引
 
@@ -21,7 +21,7 @@
 | 即时分数与后续变化 | [Fisher 基线的分差分解](../paper.md#47-fisher-基线的分差分解) · [逐阶段变化图](../experiments/trace-native-ce-seed11/report/stage-transfer.md) |
 | 历史检查点的分布变化 | [漂移结果、图和矩阵](#预测与细化漂移) · [Multi-depth Fisher 两个秩与六基线的 48 组比较](../experiments/refinement-drift-seed11/report/baselines.md) |
 | 冻结检查点干预 | [论文 §4.11](../paper.md#411-冻结检查点上的输入方向与循环干预) · [旧题变化与新题增益](../experiments/loop-interventions-seed11/report/overview.md) · [六种位移的比较](../experiments/loop-interventions-seed11/report/transfer-scores.md) · [跨轮效应](../experiments/loop-interventions-seed11/report/cross-calls.md) · [图集 PDF](../experiments/loop-interventions-seed11/report/figures/interventions.pdf) · [协议与复算](../experiments/loop-interventions-seed11/README.md) |
-| 跨轮预测残差 | [论文 §4.12](../paper.md#412-同一-token-的跨轮预测残差) · [旧题和新题的表现](../experiments/cross-loop-prediction-seed11/report/overview.md) · [当前状态与跨轮梯度](../experiments/cross-loop-prediction-seed11/report/gradient.md) · [近零干预与路由检查](../experiments/cross-loop-prediction-seed11/resolution.md) |
+| 跨轮预测残差 | [论文 §4.12](../paper.md#412-同一-token-的跨轮预测残差) · [旧题和新题的表现](../experiments/cross-loop-prediction-seed11/report/overview.md) · [当前状态与跨轮梯度](../experiments/cross-loop-prediction-seed11/report/gradient.md) · [近零干预与路由检查](../experiments/cross-loop-prediction-seed11/report/resolution/overview.md) · [旧题分解](../experiments/cross-loop-prediction-seed11/report/resolution/22-tasks.png) · [补充协议](../experiments/cross-loop-prediction-seed11/resolution.md) |
 | 计分与核验 | [TRACE 空白敏感性](../experiments/trace-native-ce-seed11/report/trace-whitespace.md) · [CRG 逐题比较](../experiments/trace-native-ce-seed11/report/crg-pairs.md) · [实验范围与重复计量](../paper.md#5-实验范围与重复计量) |
 
 ## 主结果与阶段矩阵

@@ -1,6 +1,6 @@
 # 跨轮预测残差 LoRA 实验方案
 
-**第一步的主干预和拆批复测已完成。** [结果总览](../../../experiments/cross-loop-prediction-seed11/report/overview.md) · [18 页图册](../../../experiments/cross-loop-prediction-seed11/report/figures/mechanism.pdf) · [梯度分解](../../../experiments/cross-loop-prediction-seed11/report/gradient.md) · [实现与复算](../../../experiments/cross-loop-prediction-seed11/README.md)。第二步训练待讨论。Final Fisher 和 Multi-depth Fisher 仍为基线。
+**第一步已完成。** [结果总览](../../../experiments/cross-loop-prediction-seed11/report/overview.md) · [18 页主图](../../../experiments/cross-loop-prediction-seed11/report/figures/mechanism.pdf) · [6 页补充图](../../../experiments/cross-loop-prediction-seed11/report/resolution/supplement.pdf) · [梯度分解](../../../experiments/cross-loop-prediction-seed11/report/gradient.md) · [实现与复算](../../../experiments/cross-loop-prediction-seed11/README.md)。第二步训练待讨论。Final Fisher 和 Multi-depth Fisher 仍为基线。
 
 [文档索引](../../README.md) · [预测器与评测协议](protocol.md) · [基线矩阵](../../README.md#主结果与阶段矩阵) · [既有冻结检查点干预](../../../experiments/loop-interventions-seed11/report/overview.md)
 
@@ -59,7 +59,8 @@ $R_k$ 是用前 $k-1$ 个任务的相邻轮次统计量估出的 $8\times8$ 线�
 
 - [真实配对与只读当前轮的比较](../../../experiments/cross-loop-prediction-seed11/report/figures/13-cache.png)区分上一轮的实际状态和由当前轮反向回归得到的替代。图中同时给出严格正幅度子集，避免将选到零的折当作有效更新。
 - [拆批](../../../experiments/cross-loop-prediction-seed11/report/figures/10-batch.png)和 [TRACE 文本格式](../../../experiments/cross-loop-prediction-seed11/report/figures/14-formatting.png)分别检查推理布局和首尾空白。原评分和主生成独立保留。
-- [补充实验](../../../experiments/cross-loop-prediction-seed11/resolution.md)针对主测量后发现的零幅度问题，检查小幅度响应与 Inkling 的专家集合变化。
+- [补充结果](../../../experiments/cross-loop-prediction-seed11/report/resolution/overview.md)单列 Inkling 四次切换上细化网格后的[分差](../../../experiments/cross-loop-prediction-seed11/report/resolution/21-effects.png)、[各旧任务的 KL 和丢分](../../../experiments/cross-loop-prediction-seed11/report/resolution/22-tasks.png)，以及六次切换上的[固定专家对照](../../../experiments/cross-loop-prediction-seed11/report/resolution/20-routing.png)。[按实际选定幅度固定专家](../../../experiments/cross-loop-prediction-seed11/report/resolution/23-matched.png)另做四次切换的直接对照。[触发规则](../../../experiments/cross-loop-prediction-seed11/resolution.md)及原始测量分别保留。
+- [逐次对照](../../../experiments/cross-loop-prediction-seed11/report/resolution/24-joint.png)把答案位置的残差保留率与主生成、拆批得分放在同一列，每列对应一次切换。
 
 ## 第二步，完整持续学习（未启动）
 

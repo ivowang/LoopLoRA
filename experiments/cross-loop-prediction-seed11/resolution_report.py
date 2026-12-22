@@ -14,6 +14,24 @@ from .mechanism import PRIMARY, TARGET
 OUT = REPORT / "resolution"
 
 
+def text_difference(base, probe):
+    """Store only a boolean per question after verifying same-layout response IDs."""
+    if (
+        not base
+        or len(base) != len(probe)
+        or any(
+            a is None
+            or b is None
+            or a["id"] != b["id"]
+            or not isinstance(a["prediction"], str)
+            or not isinstance(b["prediction"], str)
+            for a, b in zip(base, probe, strict=True)
+        )
+    ):
+        raise ValueError("Expected complete predictions on the same questions.")
+    return np.asarray([a["prediction"] != b["prediction"] for a, b in zip(base, probe, strict=True)])
+
+
 def diff(base, rerun, score, new_score):
     if (
         not len(base)
@@ -88,6 +106,7 @@ def collect(group, i, tables):
     zero = gen.generation_id(main, "zero", identity, proof)
     before = measured(main, "zero", zero, rows, fold, new)
     answers = defaultdict(list)
+    raw_anchor = inp.read(src / "predictions" / "zero.json")
     for arm in ("zero", *portable.ARMS):
         values = measured(src, arm, requested[arm], rows, fold, new)
         for label, prefix, a, b in zip(("gen", "half"), ("", "half-"), before, values, strict=True):
@@ -112,6 +131,9 @@ def collect(group, i, tables):
         )
         if arm == "zero":
             continue
+        answers["text_difference"].append(
+            text_difference(raw_anchor, inp.read(src / "predictions" / f"{arm}.json"))
+        )
         item = tag | dict(arm=arm)
         receipt, x = r.verify(base, arm, orig)
         answers["held_kl"].append(x["held_kl"])
