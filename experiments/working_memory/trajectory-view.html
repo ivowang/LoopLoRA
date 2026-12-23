@@ -1,0 +1,221 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>跨轮工作记忆 · 逐任务结果</title>
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fafaf7,#181c1d);--paper:light-dark(#fff,#1c2225);--ink:light-dark(#17232d,#f1f5f6);--muted:light-dark(#525f69,#b4bfc6);--line:light-dark(#dbe1df,#3b484b);--exp:light-dark(#075d86,#74cdfa);--base:light-dark(#9d5807,#fdbe64);--pos:light-dark(#057054,#78d6b9);--neg:light-dark(#ac393e,#ff9398);--tint:color-mix(in srgb,var(--exp) 7%,var(--paper));font-family:"Inter","Noto Sans CJK SC","PingFang SC","Microsoft YaHei",system-ui,sans-serif;font-size:15px;line-height:1.5}
+*{box-sizing:border-box}
+body{margin:0;color:var(--ink);background:var(--bg);font-variant-numeric:tabular-nums}
+main{max-width:1060px;margin:0 auto;padding:clamp(12px,3vw,32px)}
+header{margin-bottom:1.5rem}
+.kicker{font-size:12px;color:var(--exp);font-weight:650;text-transform:uppercase;letter-spacing:.09em}
+h1,h2,p{margin:0}
+h1{font-size:clamp(22px,4vw,32px);letter-spacing:-.03em;margin:.2em 0}
+h2{font-size:17px;font-weight:650;margin:.2rem 0}
+p,label,footer{color:var(--muted);font-size:13px}
+.item{display:grid;gap:5px;min-width:0;flex:1}
+.flex{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px}
+select,button{font:inherit;color:var(--ink)}
+select{font-size:15px;font-weight:500;min-width:0;width:100%;padding:9px 6px;border:1px solid var(--line);border-radius:6px;background:var(--paper)}
+section{border:1px solid var(--line);border-radius:10px;background:var(--paper);padding:clamp(9px,2.4vw,24px);margin:1rem 0}
+.metrics{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));margin:20px 0;gap:8px}
+.metric>span{display:block;color:var(--muted);font-size:13px}
+.metric>strong{font-size:clamp(18px,4vw,30px);font-weight:600;line-height:1.5}
+.plus{color:var(--pos)}.minus{color:var(--neg)}
+.fighead{font-size:13px;display:flex;flex-wrap:wrap;gap:14px}
+.exp{color:var(--exp)}.base{color:var(--base)}
+.chart{width:100%;height:222px}
+svg{width:100%;height:100%;overflow:visible}
+svg text{font:12px system-ui,sans-serif;fill:var(--muted)}
+svg .grid{stroke:var(--line);stroke-width:1}
+#task-label{max-width:315px;flex-basis:50%}
+#task-note{min-height:1.5em}
+table{width:100%;border-collapse:collapse;font-size:14px}
+td,th{padding:8px 6px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap}
+th{font-size:13px;font-weight:500;color:var(--muted)}
+th:first-child,td:first-child{text-align:left;white-space:normal;overflow-wrap:anywhere}
+tfoot td{font-weight:600;border-bottom:0}
+th button,td button{background:transparent;text-align:left;border:0;cursor:pointer;min-height:26px;padding:0;overflow-wrap:anywhere}
+button[aria-pressed=true]{color:var(--exp);font-weight:600;text-decoration:underline;text-underline-offset:4px}
+tr[data-active=true]{background:var(--tint)}
+.bar{width:26%;padding:0 5px;position:relative}
+.scale{position:relative;height:13px;background:linear-gradient(90deg,transparent 0% 49.6%,var(--muted) 49.6% 50.4%,transparent 50.4% 100%)}
+.bar i{position:absolute;height:9px;top:2px;background:currentColor}
+#parts{margin:.25rem 0 .8rem}
+#summary{margin:8px 0 0;font-size:14px}
+footer{padding:4px 2px 16px}
+@media(max-width:680px){.filters .item{flex-basis:100%}#task-label{max-width:none;flex-basis:100%}th,td{font-size:12px;padding:6px 3px}.bar{display:none}.metric>span{font-size:12px}.metrics{gap:3px;margin:14px 0}table{table-layout:fixed}th:first-child{width:33%}.omit{display:none}select{font-size:16px}.chart{height:208px}}
+@media(max-width:400px){th:first-child{width:31%}td,th{font-size:11px}.metric>span{font-size:11px}.metric>strong{font-size:17px}h2{font-size:16px}}
+@media(pointer:coarse){select,td button{min-height:44px}}
+@media print{section{break-inside:avoid}main{padding:0}body{background:var(--paper)}}
+</style>
+</head>
+<body>
+<main>
+<header>
+<div class="kicker">LoopLoRA &nbsp; / &nbsp; Working memory &nbsp;·&nbsp; seed 11</div>
+<h1>刚学完和全部学完，差多少分？</h1>
+<p>原生末轮监督与测试。TRACE 采用顺序 1 的严格 OP，CRG Algorithmic 采用 pass@1。两个对照均为 vLLM eager。</p>
+</header>
+<div class="flex filters">
+<label class="item">底座与基准<select id="setting">
+<option value="ouro-trace">Ouro · TRACE · D = 4</option>
+<option value="ouro-crg">Ouro · CRG · D = 4</option>
+<option value="inkling-trace">Inkling · TRACE · D = 3</option>
+<option value="inkling-crg">Inkling · CRG · D = 3</option>
+</select></label>
+<label class="item">实验组与对照组<select id="pair">
+<option value="wm-inflora/inflora">Ours + InfLoRA 与 InfLoRA</option>
+<option value="wm-lora/lora">Ours + LoRA 与 LoRA</option>
+<option value="wm/inflora">Ours 与 InfLoRA</option>
+<option value="wm/lora">Ours 与 LoRA</option>
+</select></label>
+</div>
+<section>
+<h2>最终总分的来源</h2>
+<div id="summary" aria-live="polite"></div>
+<div class="metrics" id="metrics" aria-live="polite"></div>
+<p id="parts"></p>
+<table aria-label="逐任务实验组减对照组分差">
+<thead><tr><th>任务</th><th>即时差</th><th>后续差</th><th class="bar">最终分差</th><th>最终差</th></tr></thead>
+<tbody id="rows"></tbody><tfoot id="average"></tfoot>
+</table>
+</section>
+<section>
+<div class="flex">
+<div><h2>单项任务的测试轨迹</h2><p>横轴为训练阶段，竖线标记该任务刚学完的时刻。</p></div>
+<label class="item" id="task-label">测试任务<select id="task"></select></label>
+</div>
+<div class="fighead" id="legend" style="margin:1rem 0 .2rem"></div>
+<div class="chart" id="chart"></div>
+<div id="task-note" aria-live="polite"></div>
+</section>
+<footer>各项任务等权，精确分数按未舍入数计算。后续差是两组从即时到最终的分数变化之差，末项为零。Ouro 对照复用原权重重新生成，Inkling 对照沿用原始 eager 记录。联合训练比对应基线多一个控制器。</footer>
+</main>
+<script type="application/json" id="records">__RECORDS__</script>
+<script>
+"use strict";
+const byId = s => document.getElementById(s);
+const data = JSON.parse(byId("records").textContent);
+const model = byId("setting"), pair = byId("pair"), task = byId("task");
+const fmt = x => x.toFixed(model.value.endsWith("trace") ? 2 : 3);
+const cls = x => Math.abs(x)<1e-9 ? "" : (x>0 ? "plus":"minus");
+const signed = x => (Number(fmt(Math.abs(x)))===0 ? "" : x>0 ? "+" : "−") + fmt(Math.abs(x));
+function selection() {
+  const run = data.runs[model.value];
+  const [a,b] = pair.value.split("/");
+  return {order:run.order,left:run.series[a],right:run.series[b],a:data.labels[a],b:data.labels[b]};
+}
+function element(kind, text, css) {
+  const el=document.createElement(kind);
+  if(text!==undefined) el.textContent=text;
+  if(css) el.className=css;
+  return el;
+}
+function caption(a,b,left,right) {
+  const line=document.createDocumentFragment();
+  line.append(element("b", "● " + a + "  " + fmt(left), "exp"), "　", element("b", "◆ " + b + "  " + fmt(right), "base"));
+  return line;
+}
+function drawTable(reset) {
+  const {order,left,right,a,b}=selection();
+  const end=order.length-1;
+  const rows=order.map((name,i)=>{
+    const initial=left.rows[i][i]-right.rows[i][i], last=left.rows[end][i]-right.rows[end][i];
+    return {name,initial,later:last-initial,last};
+  });
+  const total = {name:"宏平均",initial:left.immediate-right.immediate,
+                 later:(left.bwt-right.bwt)*end/order.length,last:left.average-right.average};
+  const max = Math.max(1,...rows.map(r=>Math.abs(r.last)));
+  byId("summary").replaceChildren(caption(a,b,left.average,right.average));
+  const cards = [["即时分差",total.initial],["后续变化贡献",total.later],["最终分差",total.last]];
+  byId("metrics").replaceChildren(...cards.map(([title,x])=>{
+    const card=element("div",undefined,"metric");
+    card.append(element("span",title),element("strong",signed(x),cls(x)));
+    return card;
+  }));
+  byId("parts").textContent="各列均为实验组减对照组，单位为百分点。即时分差加后续变化贡献等于最终分差。后续变化贡献等于 BWT 差（"+signed(left.bwt-right.bwt)+"）× "+end+"/"+order.length+"。";
+  if(reset) {
+    task.replaceChildren(...order.map((name,i)=>new Option(String(i+1)+" · "+name,String(i))));
+    task.value="0";
+  }
+  function row(r,i) {
+    const tr=element("tr"), cell=element("td");
+    if(i===undefined) cell.textContent=r.name;
+    else {
+      const button=element("button",String(i+1)+" · "+r.name);
+      button.type="button";button.setAttribute("aria-controls","chart");
+      button.addEventListener("click",()=>{task.value=String(i);detail();});
+      cell.append(button);
+    }
+    const bar=element("td",undefined,"bar");
+    bar.setAttribute("aria-hidden","true");
+    const bg=element("div",undefined,"scale");
+    const fill=element("i",undefined,cls(r.last)), width=50*Math.abs(r.last)/max;
+    fill.style.left=String(r.last>0?50:50-width)+"%";fill.style.width=width+"%";
+    bg.append(fill);bar.append(bg);
+    tr.append(cell,element("td",signed(r.initial),cls(r.initial)),element("td",signed(r.later),cls(r.later)),bar,element("td",signed(r.last),cls(r.last)));
+    return tr;
+  }
+  byId("rows").replaceChildren(...rows.map(row));
+  byId("average").replaceChildren(row(total));
+  detail();
+}
+function detail() {
+  const i=Number(task.value), {order,left,right,a,b}=selection();
+  const j=order.length-1;
+  Array.from(byId("rows").rows).forEach((r,k)=>{
+    r.dataset.active=String(i===k);r.querySelector("button").setAttribute("aria-pressed",String(i===k));
+  });
+  byId("legend").replaceChildren(element("b","● "+a,"exp"),element("b","◆ "+b,"base"));
+  const box=byId("task-note");box.replaceChildren();
+  for(const [r,name,mark,color] of [[left,a,"●","exp"],[right,b,"◆","base"]]) {
+    const text=element("p");text.append(element("b",mark+" "+name+"　",color),
+      "刚学完 "+fmt(r.rows[i][i])+"　最终 "+fmt(r.rows[j][i])+"　后续变化 "+signed(r.rows[j][i]-r.rows[i][i]));
+    box.append(text);
+  }
+  chart();
+}
+function chart() {
+  const {order,left,right,a,b}=selection();
+  const selected=Number(task.value), host=byId("chart"), W=host.clientWidth,H=host.clientHeight;
+  const L=37,T=15,R=14,B=28,n=order.length;
+  const x=k=>L+(W-L-R)*k/(n-1), y=v=>T+(100-v)*(H-T-B)/100;
+  const NS="http://www.w3.org/2000/svg",svg=document.createElementNS(NS,"svg");
+  svg.setAttribute("role","img");svg.setAttribute("aria-label",order[selected]+" 各阶段百分制得分");
+  function draw(tag,props,text) {
+    const el=document.createElementNS(NS,tag);
+    for(const [name,val] of Object.entries(props))el.setAttribute(name,val);
+    if(text!==undefined) el.textContent=text;
+    svg.append(el);return el;
+  }
+  for(const v of [0,25,50,75,100]) {
+    draw("line",{x1:L,y1:y(v),x2:W-R,y2:y(v),class:"grid"});
+    draw("text",{x:L-8,y:y(v)+4,"text-anchor":"end"},v);
+  }
+  for(let k=0;k<n;k++) {
+    draw("text",{x:x(k),y:H-7,"text-anchor":"middle","font-weight":k===selected?"bold":"normal"},k+1);
+  }
+  draw("line",{x1:x(selected),y1:T,x2:x(selected),y2:H-B,stroke:"var(--muted)","stroke-dasharray":"4 4"});
+  for(const [r,name,color,primary] of [[right,b,"var(--base)",false],[left,a,"var(--exp)",true]]) {
+    const points=r.rows.map((row,k)=>[x(k),y(row[selected])]);
+    draw("polyline",{fill:"none",stroke:color,"stroke-width":2.25,"stroke-linejoin":"round","stroke-dasharray":primary?"none":"6 3",points:points.map(p=>p.join(",")).join(" ")});
+    points.forEach(([u,v],k)=>{
+      const marker=primary?draw("circle",{cx:u,cy:v,r:3.45,fill:color}):
+        draw("path",{d:"M"+u+" "+(v-5)+" l5 5 -5 5 -5 -5Z",fill:color});
+      const t=document.createElementNS(NS,"title");
+      t.textContent=name+" · "+(k+1)+" "+order[k]+" · "+fmt(r.rows[k][selected]);marker.append(t);
+    });
+  }
+  host.replaceChildren(svg);
+}
+model.addEventListener("change",()=>drawTable(true));
+pair.addEventListener("change",()=>drawTable(false));
+task.addEventListener("change",detail);
+drawTable(true);
+new ResizeObserver(chart).observe(byId("chart"));
+</script>
+</body>
+</html>

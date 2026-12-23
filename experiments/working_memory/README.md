@@ -61,4 +61,19 @@ py=/root/miniconda3/envs/sea/bin/python
 "$py" -m experiments.working_memory.replay report
 ```
 
-两项报告都完成后，执行 `"$py" -m experiments.working_memory.report publish` 重建总表。汇总步骤逐条检查缓存数据的模型、方法、任务、ID、训练预算，按矩阵重算分数。它把相对于原始主表的差值和相对于同模式对照的差值分开保存在报告中。后一项同时导出为 `report/matched.csv` 和 `report/matched.json`。两次推理都沿用历史冻结底座的分数来计算净习得与 FWT。最终分、即时分和 BWT 不使用冻结行。
+正式轨迹和 Ouro 复测的两项报告都完成后，执行 `"$py" -m experiments.working_memory.report publish` 重建总表。汇总步骤逐条检查缓存数据的模型、方法、任务、ID、训练预算，按矩阵重算分数。它把相对于原始主表的差值和相对于同模式对照的差值分开保存在报告中。后一项同时导出为 `report/matched.csv` 和 `report/matched.json`。两次推理都沿用历史冻结底座的分数来计算净习得与 FWT。最终分、即时分和 BWT 不使用冻结行。
+
+### 逐任务配对比较与格式复核
+
+完成组合组与推理对照的复核后运行以下命令。前两步读取数据盘的逐题预测、训练键和阶段检查点。最后一步只依赖仓库中的矩阵摘要和 Matplotlib，可离线运行。
+
+```bash
+"$py" -m experiments.working_memory.breakdown
+"$py" -m experiments.working_memory.diagnostics
+/root/miniconda3/bin/python -m experiments.working_memory.figures
+```
+
+- `report/pairs.csv` 以同一模型、同一基准、同一测试任务配对。每套设置分别比较独立控制器与两种适配器、两种联合训练与各自的单独适配器。共 144 次逐任务比较。所有分差均为实验组减对照组。
+- `report/format.md` 对 TRACE 单列去除首尾空白后的离线重评分，对 CRG 区分答案格式是否通过校验与答案是否正确。该项不重新生成答案，也不改动主表。
+- `report/trajectories.json` 保存 12 张工作记忆矩阵和 8 张推理模式一致的适配器对照矩阵。百分制、无展示舍入。生成的 `trajectories.html` 可在浏览器本地打开，`immediate-final.pdf` 和同名 PNG 包含各配置即时与最终得分的对照。
+- `report/controller.md` 单列控制器在训练提示上的分量、投影步频率和历史可行集下界。用各轨迹末阶段的同一个控制器比较不同任务，按任务等权将控制量均方划分为公共、任务间和任务内三部分。该计算只读取存档，既不生成文本也不改动模型。
