@@ -8,8 +8,8 @@
 
 **Tech Stack:** PyTorch, Transformers, vLLM, SwanLab, pytest.
 
-- [ ] Specify causal masking, first-step gradients and exact projection with failing tests in `tests/test_working_memory.py`. Implement `looplora/memory/controller.py`, compare direct risk and sufficient statistics, verify KKT stationarity, null directions and restore.
-- [ ] Check HF loop sites, frozen keys, trainable parameter counts and stage seeds under `experiments/working_memory/`. Test split identity, prompt truncation, no cross-token carry, continuing LoRA and InfLoRA calibration. Run focused pytest after implementation.
-- [ ] Specify mixed prefill and decode ordering in a runner test, add the two vLLM bindings and validate against the same recurrence. Implement the four-device queue and immutable handoff from training to evaluation.
+- [x] Specify causal masking, first-step gradients and exact projection with failing tests in `tests/test_working_memory.py`. Implement `looplora/memory/controller.py`, compare direct risk and sufficient statistics, verify KKT stationarity, null directions and restore.
+- [x] Check HF loop sites, frozen keys, trainable parameter counts and stage seeds under `experiments/working_memory/`. Test split identity, prompt truncation, no cross-token carry, continuing LoRA and InfLoRA calibration. Run focused pytest after implementation.
+- [x] Specify mixed prefill and decode ordering in a runner test, add the two vLLM bindings and validate against the same recurrence. Implement the four-device queue and immutable handoff from training to evaluation.
 - [ ] Obtain independent reviews of training, inference and protocol. Resolve findings, test pinned models with development prompts, then run complete trajectories. Preserve stage artifacts, telemetry and retry evidence.
 - [ ] Recompute scores from item predictions, check 12 matrices, compare with published controls, refresh the writing index and paper, run regression checks and sync main.
