@@ -23,10 +23,13 @@ def verify_development(directory, files):
     matches = {}
     for mode in ("zero", "nonzero"):
         d = report["details"][mode]
+        if (any(len(row) != 2 for row in d["tokens"])
+                or any(len(set(row)) != 10 or len(row) != 10 for row in d["top"])):
+            raise ValueError("Malformed prediction or candidate list in the development probe.")
         matches[mode] = [row[0] for row in d["tokens"]]
         comparisons = [row[1] in top for row, first, top in zip(
             d["tokens"], probe["expected"][mode], probe["next"][mode], strict=True)
-            if len(row) >= 2 and row[0] == first[0]]
+            if row[0] == first[0]]
         if (len(comparisons) < 2 or sum(comparisons) < .8 * len(comparisons)
                 or (sum(comparisons), len(comparisons)) != (d["second_top10"], d["second_total"])
                 or d["reached"] != len(probe["prompts"])):
