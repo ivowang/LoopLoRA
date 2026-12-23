@@ -87,3 +87,14 @@ py=/root/miniconda3/envs/sea/bin/python
 ```bash
 CUDA_VISIBLE_DEVICES="" /root/.cache/looplora/swanlab-venv/bin/python -m experiments.working_memory.tracking_audit
 ```
+
+### 真实权重推理核验
+
+在正式队列和 Ouro 复测完成后运行。四个组合各用一张空闲 GPU，所用设备仍限 0–3。可用 `queue --only inkling-crg` 等形式单独核验一个设置。每一步使用独立进程。
+
+```bash
+"$py" -m experiments.working_memory.trained_probe queue
+"$py" -m experiments.working_memory.trained_probe report
+```
+
+[开发集核验规则](../../docs/studies/working-memory/README.md#末阶段检查点的跨引擎复核)涵盖每个任务的四条开发提示，比较原生模型和 vLLM 的两次选择。核验不更新权重或测试集计分文件。
