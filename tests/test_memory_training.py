@@ -63,3 +63,36 @@ def test_restart_and_joint_update(arm):
         torch.testing.assert_close(a, b, rtol=0., atol=0.)
     assert trainer.history.risk(trainer.controller.weight) <= .02**2
 
+
+
+def test_final_stage_can_be_finalized_without_reentering_model(tmp_path):
+    from experiments.working_memory.train import finalize
+    import json
+    marker = {"runtime": {"version": 1}, "statistics": {"task": "x"}, "stage": 1}
+    stages = {"1": marker["statistics"]}
+    finalize(tmp_path, "abc", stages, marker)
+    row = json.loads((tmp_path / "training.json").read_text())
+    assert row == {"runtime": marker["runtime"], "signature": "abc", "stages": stages}
+
+
+def test_all_published_calibration_and_terminal_token_budgets_checked():
+    from experiments.working_memory.protocol import recipe, reference
+    from experiments.working_memory.train import verify_budget
+    cfg = recipe("ouro", "trace", "wm-inflora")
+    row = reference("ouro", "trace", "inflora")[1]["training"]["1"]
+    stats = row | {"epochs": [{"tokens": n} for n in row["target_tokens_by_epoch"]],
+                   "trainable_parameters": row["trainable_parameters"] + 3 * 2048 * 256}
+    verify_budget(cfg, "trace", "wm-inflora", 1, stats)
+    for key in ("initialize_tokens", "memory_tokens", "threshold"):
+        with pytest.raises(ValueError):
+            verify_budget(cfg, "trace", "wm-inflora", 1, stats | {"inflora": row["inflora"] | {key: 0}})
+    with pytest.raises(ValueError):
+        verify_budget(cfg, "trace", "wm-inflora", 1, stats | {"epochs": [{"tokens": 1}]})
+
+
+def test_restart_discards_uncommitted_training_tail(tmp_path):
+    from experiments.working_memory.train import repair_updates
+    path = tmp_path / "updates.jsonl"
+    path.write_text('{"stage":1,"update":1}\n{"stage":2,"update":1}\n{"stage":2,"update":')
+    repair_updates(path, 1)
+    assert path.read_text() == '{"stage":1,"update":1}\n'

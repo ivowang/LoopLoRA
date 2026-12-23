@@ -26,9 +26,11 @@ def points(directory, config):
     journal = directory / "updates.jsonl"
     if journal.exists():
         with journal.open() as stream:
-            for i, line in enumerate(stream, start=1):
+            for line in stream:
                 if line.endswith("\n"):
-                    data[f"train-{i}"] = values("train", json.loads(line))
+                    record = json.loads(line)
+                    step = record.get("optimizer_update", record["update"])
+                    data[f"train-{step}"] = values("train", record)
     for stage in range(1, len(config["order"]) + 1):
         path = directory / f"stage-{stage}.json"
         if path.is_file():
@@ -78,7 +80,7 @@ def follow(path):
             rows, done = points(directory, config)
             for key, data in rows.items():
                 if key not in seen:
-                    run.log(data, step=len(seen) + 1)
+                    run.log(data, step=int(key.split("-")[-1]))
                     seen.add(key)
             if done:
                 break

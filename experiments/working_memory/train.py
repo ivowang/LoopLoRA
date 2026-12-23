@@ -17,6 +17,7 @@ from looplora.memory.runtime import TrainingHooks
 from looplora.training import (AdapterBank, METHODS, _autocast, batch_groups, microbatches, pack_examples,
                                readout_losses)
 from . import features
+from .integrity import training_weights
 from .protocol import (LR, MODELS, RADIUS, check_data, device_load, digest, native_backend, order, read,
                        recipe, reference, sources, spec)
 
@@ -171,6 +172,12 @@ def verify_budget(cfg, bench, arm, stage, stats):
     for key in ("task", "train_examples", "example_exposures", "updates", "tokens", "padded_tokens"):
         if stats[key] != expected[key]:
             raise ValueError(f"Budget mismatch at {stage} {key}: {stats[key]} vs {expected[key]}")
+    if [e["tokens"] for e in stats["epochs"]] != expected["target_tokens_by_epoch"]:
+        raise ValueError("Different answer-token count per epoch.")
+    if arm == "wm-inflora":
+        for key in ("initialize_tokens", "memory_tokens", "threshold"):
+            if stats["inflora"][key] != expected["inflora"][key]:
+                raise ValueError(f"Different InfLoRA calibration {key}.")
     params = 3 * math.prod(MODELS[cfg.model][:2])
     if arm != "wm":
         params += expected["trainable_parameters"]
@@ -192,8 +199,33 @@ def signature(cfg, bench, arm, files):
     return digest({"config": spec(cfg, bench, arm), "feature_identity": digest(files["signature"]),
                    "training_keys": {k: v for k, v in files["files"].items() if k.endswith("-train.pt")
                                      or arm == "wm-inflora" and k.endswith("-calibration.pt")},
-                   "base_sources": run.source_hash(), "training": sources("train"),
+                   "base_sources": run.source_hash(), "training": sources("train", "integrity"),
                    "runtime": run.dataset_hash(Path(__file__).parents[2] / "looplora/memory/runtime.py")})
+
+
+def finalize(directory, seal, stages, last_marker):
+    meta = last_marker["runtime"]
+    if "preflight_sha256" in meta:
+        from importlib import import_module
+        runtime = import_module("experiments.trace-native-ce-seed11.relative_runtime")
+        runtime.verify_binding(meta, meta["preflight_sha256"])
+    if stages[str(last_marker["stage"])] != last_marker["statistics"]:
+        raise ValueError("Uncommitted final stage.")
+    run.write_json(directory / "training.json", {"signature": seal, "runtime": meta, "stages": stages})
+
+
+def repair_updates(path, done):
+    """Only committed stages are restored. Archive a failed attempt outside the live journal."""
+    if not path.exists():
+        return
+    original = path.read_bytes()
+    valid = b"".join(line for line in original.splitlines(keepends=True)
+                     if line.endswith(b"\n") and json.loads(line)["stage"] <= done)
+    if valid != original:
+        path.with_name(f"interrupted-{time.time_ns()}.jsonl").write_bytes(original)
+        temporary = path.with_suffix(".recovered")
+        temporary.write_bytes(valid)
+        temporary.replace(path)
 
 
 def train(model, bench, arm, dev):
@@ -215,7 +247,9 @@ def train(model, bench, arm, dev):
             break
         _, marker = checkpoint(directory, i, seal)
         stages[str(i)] = marker["statistics"]
-    if len(stages) == len(tasks) and (directory / "training.json").exists():
+    repair_updates(directory / "updates.jsonl", len(stages))
+    if len(stages) == len(tasks):
+        finalize(directory, seal, stages, marker)
         return
     with native_backend(cfg, training=True) as (backend, meta):
         learner = Learner(backend, cfg, arm)
@@ -223,6 +257,7 @@ def train(model, bench, arm, dev):
             learner.restore(checkpoint(directory, len(stages), seal)[0])
 
         def report(row):
+            row["optimizer_update"] = row["update"] + sum(item["updates"] for item in stages.values())
             run.event("training", **row)
             with (directory / "updates.jsonl").open("a") as out:
                 print(json.dumps(row, allow_nan=False), file=out)
@@ -239,9 +274,10 @@ def train(model, bench, arm, dev):
             stages[str(i)] = stats
             path = directory / f"stage-{i}.pt"
             run.write_weights(path, learner.export())
-            marker = {"signature": seal, "stage": i, "sha256": run.dataset_hash(path), "statistics": stats}
+            marker = {"signature": seal, "stage": i, "sha256": run.dataset_hash(path), "statistics": stats,
+                      "folded_qv": training_weights(learner.bank), "runtime": meta}
             run.write_json(path.with_suffix(".json"), marker)
             run.event("stage_complete", stage=i, **stats)
         learner.hooks.remove()
-    run.write_json(directory / "training.json", {"signature": seal, "runtime": meta, "stages": stages})
+    finalize(directory, seal, stages, marker)
 

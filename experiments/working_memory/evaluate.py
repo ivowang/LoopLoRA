@@ -8,6 +8,7 @@ import torch
 from looplora import run
 from looplora.memory.vllm import build_engine
 from . import features, probe
+from .integrity import worker_weights
 from .protocol import (MODELS, check_data, digest, order, read, recipe, reference, sources)
 from .train import checkpoint, signature
 
@@ -39,6 +40,12 @@ def verify_probe(expected, actual):
     return stats
 
 
+def verify_cached(second):
+    if len(second) < 2 or sum(second) < .8 * len(second):
+        raise ValueError("Missing or inconsistent cached generation under a matching HF prefix.")
+    return sum(second)
+
+
 def canary(cfg, engine, router, files):
     path = features.folder(cfg) / "probe.json"
     if run.dataset_hash(path) != files["probe_sha256"]:
@@ -54,9 +61,7 @@ def canary(cfg, engine, router, files):
         second = [row[1] in ref for row, first, ref in zip(tokens, data["expected"][name],
                                                           data["next"][name], strict=True)
                   if len(row) == 2 and row[0] == first[0]]
-        if second and sum(second) < .8 * len(second):
-            raise ValueError("Cached generation inconsistent with full HF continuation.")
-        details[name].update(second_top10=sum(second), second_total=len(second), tokens=tokens)
+        details[name].update(second_top10=verify_cached(second), second_total=len(second), tokens=tokens)
     stats = verify_probe(data["expected"], actual)
     run.event("development_control_check", **stats, details=details)
     return stats | {"details": details}
@@ -102,6 +107,13 @@ def evaluate(model, bench, arm, dev, selected):
             raise ValueError("Adapter mismatch.")
         if state["bank"] is not None:
             engine.restore(state["bank"])
+            runner = engine.engine.llm_engine.model_executor.driver_worker.worker.model_runner
+            folded = worker_weights(runner, cfg.model)
+            if folded != trained["folded_qv"]:
+                mismatched = [name for name in folded if folded[name] != trained["folded_qv"].get(name)]
+                raise ValueError(f"Worker Q/V mismatch at stage {stage}: {mismatched}")
+        elif trained["folded_qv"]:
+            raise ValueError("Unexpected standalone Q/V update.")
         matrix = state["controller"].to(cfg.device)
         del state
         rows_dir = directory / "predictions" / f"stage-{stage}"
@@ -131,7 +143,7 @@ def evaluate(model, bench, arm, dev, selected):
         for task in tasks:
             if run.dataset_hash(rows_dir / f"{task}.json") != scores[task]["predictions_sha256"]:
                 raise ValueError("Changed item predictions.")
-        summary = {"binding": identity, "scores": scores, "routing": routing, "seconds": time.monotonic() - start}
+        summary = {"binding": identity, "verified_qv": len(trained["folded_qv"]), "scores": scores, "routing": routing, "seconds": time.monotonic() - start}
         run.write_json(marker, summary)
         run.event("evaluation_complete", stage=stage, seconds=summary["seconds"],
                   average=100. * sum(x["score"] for x in scores.values()) / len(tasks))

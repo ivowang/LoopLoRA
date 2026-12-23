@@ -1,5 +1,6 @@
 """Request-aware working memory for the pinned single-process vLLM engines."""
 
+from collections import deque
 from functools import partial
 import os
 from unittest.mock import patch
@@ -25,21 +26,27 @@ class RequestMemory:
         self.lookup = {}
         self.controls = controls
         self.lengths = torch.tensor(list(map(len, prompts)), device=controls.device)
-        self.requests = {}
+        self.requests, self.registered = {}, {}
         self.count = len(prompts)
         self.forwards = self.consumed = 0
         self.active = torch.zeros((), device=controls.device, dtype=torch.int64)
+        self.boundaries = torch.zeros(len(prompts), device=controls.device, dtype=torch.int32)
         for index, prompt in enumerate(prompts):
-            previous = self.lookup.setdefault(tuple(prompt), index)
-            if previous != index and not torch.equal(controls[previous], controls[index]):
+            slots = self.lookup.setdefault(tuple(prompt), deque())
+            if slots and not torch.equal(controls[slots[0]], controls[index]):
                 raise ValueError("Identical prompts require identical controls.")
+            slots.append(index)
 
     def register(self, request, prompt):
-        index = self.lookup.get(tuple(prompt))
-        if index is None:
+        slots = self.lookup.get(tuple(prompt))
+        if request in self.requests:
+            if slots is not self.registered[request]:
+                raise ValueError("Request ID reused with different token IDs.")
+            return
+        if not slots:
             raise ValueError("vLLM prompt tokens do not match the frozen keys.")
-        if self.requests.setdefault(request, index) != index:
-            raise ValueError("Request ID reused with different token IDs.")
+        self.registered[request] = slots
+        self.requests[request] = slots.popleft()
 
     def prepare(self, requests, offsets):
         if self.pending is not None or self.memory is not None:
@@ -62,8 +69,10 @@ class RequestMemory:
             raise ValueError("Scheduled token count exceeds model input.")
         if n < len(positions):
             rows = torch.nn.functional.pad(rows, (0, len(positions) - n))
-        active = positions >= self.lengths.index_select(0, rows) - 1
+        last_prompt = self.lengths.index_select(0, rows) - 1
+        active = positions >= last_prompt
         active[n:] = False
+        self.boundaries.index_add_(0, rows, (active & (last_prompt == positions)).int())
         self.active.add_(active.sum())
         self.memory = LoopMemory(self.controls.index_select(0, rows), active, self.depth - 1)
         self.forwards += 1
@@ -76,10 +85,11 @@ class RequestMemory:
 
     def validate(self):
         active = int(self.active)
+        reached = int((self.boundaries > 0).sum())
         if (self.memory is not None or self.pending is not None or len(self.requests) != self.count
-                or active < self.count):
+                or active < self.count or reached != self.count):
             raise RuntimeError("Incomplete working memory dispatch.")
-        return {"requests": len(self.requests), "forwards": self.forwards, "active_tokens": active,
+        return {"requests": len(self.requests), "reached": reached, "forwards": self.forwards, "active_tokens": active,
                 "scheduled_tokens": self.consumed}
 
 

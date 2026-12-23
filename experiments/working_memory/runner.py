@@ -112,6 +112,8 @@ def complete(root, dev):
                     return False
                 if dev and not read(directory / "canary.json").get("changed"):
                     return False
+    from .audit import verify_all
+    verify_all(dev)
     return True
 
 
@@ -151,6 +153,7 @@ def schedule(dev):
                     continue
                 job = ready.pop(0)
                 args, env = worker(job, uuid, dev)
+                env["LOOPLORA_JOB_LEASE"] = str(lease.fileno())
                 with (root / "logs" / f"{job.tag}.log").open("a") as stream:
                     print(time.strftime("%FT%T%z"), gpu, job.tag, file=stream, flush=True)
                     process = subprocess.Popen(args, cwd=REPO, env=env, stdout=stream, stderr=subprocess.STDOUT,
@@ -169,6 +172,10 @@ def main():
     parser.add_argument("stages", type=int, nargs="*")
     parser.add_argument("--dev", action="store_true")
     opt = parser.parse_args()
+    if opt.kind != "queue":
+        fd = int(os.environ.get("LOOPLORA_JOB_LEASE", "-1"))
+        if fd < 0 or Path(f"/proc/self/fd/{fd}").resolve() not in [GPU_LOCKS / f"{i}.lock" for i in GPU_IDS]:
+            parser.error("Run the queue to acquire a GPU lease and validate preflight.")
     if opt.kind == "queue":
         schedule(opt.dev)
     elif opt.kind == "keys":

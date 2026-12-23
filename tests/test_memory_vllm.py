@@ -41,3 +41,16 @@ def test_router_rejects_wrong_prompt_unwritten_memory_and_inconsistent_duplicate
     with pytest.raises(RuntimeError):
         router.finish()
 
+
+
+def test_duplicate_prompts_need_independent_active_boundaries():
+    router = RequestMemory(2)
+    router.configure([[1, 2], [1, 2]], torch.zeros(2, 3))
+    router.register("one", [1, 2])
+    router.register("two", [1, 2])
+    router.prepare(["one", "two"], np.array([0, 2, 3]))
+    router.begin(torch.tensor([1, 2, 0]))
+    router.memory.write(torch.ones(3, 1))
+    router.finish()
+    with pytest.raises(RuntimeError):
+        router.validate()

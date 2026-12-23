@@ -78,7 +78,7 @@ def order(cfg, bench):
 
 def sources(*names):
     paths = [HERE / f"{name}.py" for name in names]
-    paths += [HERE / "protocol.py", HERE / "features.py", HERE.parents[1] / "looplora/memory/controller.py"]
+    paths += [HERE / "protocol.py", HERE / "features.py", HERE / "probe.py", HERE.parents[1] / "looplora/memory/controller.py"]
     return {str(p.relative_to(HERE.parents[1])): run.dataset_hash(p) for p in paths}
 
 
@@ -98,6 +98,10 @@ def check_data(cfg, bench, splits):
     for task in order(cfg, bench):
         for split in splits:
             run.verify_split_hash(manifest, data, task, split)
+            if split in ("train", "test"):
+                expected = reference(cfg.model, bench, cfg.method)[0]["samples"][task][f"{split}_sha256"]
+                if run.dataset_hash(manifest.parent / task / f"{split}.jsonl") != expected:
+                    raise ValueError(f"{task}/{split} differs from the published data.")
 
 
 def device_load(path, device="cpu"):
