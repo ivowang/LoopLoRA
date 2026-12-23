@@ -48,3 +48,39 @@ def test_decoder_pins():
     from .report import decoder
     from experiments.ouro_crg_full_sft.common import digest
     assert digest(code_id())==decoder()
+
+
+def test_complete_suite_requires_every_archive(monkeypatch,tmp_path):
+    from . import verify_suite, records
+    monkeypatch.setattr(verify_suite,"HERE",tmp_path)
+    monkeypatch.setattr(records,"HERE",tmp_path)
+    with pytest.raises(ValueError,match="run archive"):
+        verify_suite.verify("ouro-crg")
+
+
+def test_offline_comparison_checks_unpaired_and_stale_rows(monkeypatch,tmp_path):
+    from . import report, verify_suite
+    from .protocol import csv_file
+    tag = "ouro-crg"
+    t = len(settings(tag)[2])
+    monkeypatch.setattr(report,"REPORT",tmp_path)
+    arms = report.controls(tag)
+    plan = report.planned(tag)
+    monkeypatch.setattr(report,"gather",lambda _: (plan,arms))
+    with pytest.raises(ValueError,match="Missing pair"):
+        verify_suite.tables(tag)
+    for n,k in plan:
+        for arm in ("lora","inflora"):
+            arms[n,k,arm] = arms[n,t,"lora"]
+    counts = report.generate(tag,True)
+    csv_file(tmp_path/"progress.csv",[counts])
+    report.comparison([counts])
+    assert verify_suite.tables(tag)==counts
+    for name in ("means.csv","progress.csv",tag+"/tasks.csv",tag+"/serial.md"):
+        path = tmp_path/name
+        previous = path.read_bytes()
+        path.write_bytes(b"stale\n")
+        with pytest.raises(ValueError,match="Stale"):
+            verify_suite.tables(tag)
+        assert path.read_bytes()==b"stale\n"
+        path.write_bytes(previous)

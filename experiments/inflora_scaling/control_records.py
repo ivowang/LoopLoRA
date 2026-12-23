@@ -1,6 +1,5 @@
 """Offline CPU reconstruction of the 36 fixed full-curriculum LoRA references."""
 from argparse import ArgumentParser
-import json
 import os
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -19,15 +18,34 @@ INK = "inkling-trace"
 SUPPLEMENT = HERE/"controls"/"inkling-trace.zip"
 
 
-def ouro_crg(dev):
-    """Read only the mixed rows from the original archive and the paired native token files."""
-    tag = "ouro-crg"
-    code = crg_receipts.recipe()
-    with (ZipFile(crg_receipts.REF/"records.zip") as raw,
-          ZipFile(crg_receipts.DEST/"receipts.zip") as native):
+def ouro_crg_training():
+    """Audit the original mixed chain, including its continuation, and select nine stops."""
+    from experiments.ouro_peft_scaling import audit as original
+
+    with TemporaryDirectory() as tmp:
+        root = Path(tmp)
+        unpack(crg_receipts.REF/"records.zip",root)
+        ref = read(root/"train"/crg.MIX/"manifest.json")["environment"]
+        weights = read(root/"weights.json")
+        original.check_continuity(root,ref,weights,partial=False)
+        _,updates,models = original.train_records(root,crg.MIX,ref,original.load_lengths(root),
+                                                  weights[crg.MIX],partial=False)
+        selected = {}
         for n in GRID:
             step = crg.STEPS[n]
-            model = json.loads(raw.read(f"train/mixed/{step:04}.json"))["sha256"]
+            check(models[step]["examples"]==n and
+                  sum(u["tokens"] for u in updates[:step])==target("ouro-crg",n),"Old CRG budget")
+            selected[n] = models[step]["sha256"]
+        return selected
+
+
+def ouro_crg(dev):
+    """Rejudge only selected mixed checkpoints using the paired native token files."""
+    tag = "ouro-crg"
+    code = crg_receipts.recipe()
+    with ZipFile(crg_receipts.DEST/"receipts.zip") as native:
+        for n,model in ouro_crg_training().items():
+            step = crg.STEPS[n]
             for task,rows in zip(settings(tag)[2],dev,strict=True):
                 source = dict(arm="mixed",examples=n,step=step,task=task,model=model,code=code,
                               ids=digest([x["id"] for x in rows]))

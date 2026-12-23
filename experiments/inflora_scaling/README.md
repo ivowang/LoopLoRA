@@ -101,3 +101,9 @@ Ouro × CRG 复用[训练凭据](../ouro_peft_scaling/report/records.zip)和[原
 ## TRACE 的格式核查
 
 用原生主评和独立重放的压缩包及锁定数据执行 `python -B -m experiments.inflora_scaling.trace_formats`，再运行 report 更新链接。复算只涉及两侧轨迹均已归档的点。--final 检查 TRACE 两组共 46 个不同终点。format.csv 分别列前 k 项与全任务的原分和复算分，whitespace.csv 列逐项空白、命中与变化计数。[规则与首批检查](../../docs/studies/inflora-scaling/README.md#进度和评分核查)
+
+## 整组离线复核
+
+同一底座与基准的所有配对归档后，在对应模型的软件环境下执行 `python -B -m experiments.inflora_scaling.verify_suite ouro-crg`，其余三组将参数换成对应 tag。无需 GPU。该命令从归档逐步核对混合对照和新增轨迹的训练记录，重判两遍评测。旧 Ouro × CRG 还需 E1_INPUT_ROOT 中的训练切分。原档案含过去延续到 512k 的混合训练日志，复用原核验程序检查其完整性，只选取 1k 至 256k 的九个快照判分。
+
+程序在临时目录重新生成逐阶段分数、配对表和 TRACE 空白复算表，逐文件核对分组结果，并比对汇总 CSV 中属于该组的行。缺少任一轨迹或结果过期时停止，不改写已发布文件。CRG 每组 27 对、每遍 138,240 条回答，TRACE 每组 23 对、每遍 77,418 条回答，均含两种方法。
