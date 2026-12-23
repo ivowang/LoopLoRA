@@ -2,7 +2,9 @@
 
 [论文草稿](paper.md) · [写作与结果索引](docs/README.md) · [60 条训练记录 CSV](docs/results.csv) · [两种 Fisher 基线及推导](docs/studies/shared-fisher-lora/method.md)
 
-本仓库研究循环语言模型的持续学习。写作以 main 分支为准。现有实验分为持续学习基线、容量和机制对照，以及离线混合训练。[原始运行标识](docs/README.md#实验名称与归档标识)可用于查找检查点和日志。
+本仓库研究循环语言模型的持续学习。写作以 main 分支为准。主方法为跨轮工作记忆，另有持续学习基线、容量和机制对照，以及离线混合训练。[原始运行标识](docs/README.md#实验名称与归档标识)可用于查找检查点和日志。
+
+**跨轮工作记忆（Ours）**　[方法定义](docs/studies/working-memory/method.md) · [三组实验设置](docs/studies/working-memory/README.md) · [复现代码与预检](experiments/working_memory/README.md)
 
 **长程训练的即时表现与净遗忘**　[论文 §4.13](paper.md#413-训练暴露量与旧任务保留) · [预算、阶段表与 11 张图](experiments/long_training_retention/report/overview.md) · [同题失答与留出选峰](docs/studies/long-training-retention/README.md) · [原机终点曲线](experiments/long_training_retention/report/archived.csv) · [离线复算与补评](experiments/long_training_retention/README.md)
 

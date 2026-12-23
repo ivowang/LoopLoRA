@@ -1,12 +1,16 @@
-# 循环语言模型的持续学习基线与实验结果
+# 循环语言模型持续学习中的跨轮工作记忆
 
 ## 摘要
+
+本文研究提示条件化的跨轮工作记忆（Working Memory）。冻结的首轮提示表示生成每个输入的控制向量。在同一 token 的多轮计算中，模型累积通道状态，并把记忆读出加回下一轮的输入。任务切换时保留控制向量在历史提示上的二阶统计量，每次参数更新后约束累计输出漂移。工作记忆单独使用或与 LoRA、InfLoRA 联合训练。
 
 本文在两个循环语言模型上比较八种持续学习基线。六种基线为 LoRA、O-LoRA、SD-LoRA、InfLoRA、HiDe-Prompt 和 CODA-Prompt。另两种基线 Final Fisher 和 Multi-depth Fisher 在冻结循环核的 Q/V 投影上逐任务增加 LoRA 分支，各轮复用同一组权重。两者分别用末轮和多个读出估计共享权重的输入侧 Fisher，约束后续任务相对历史检查点的累计权重位移。对多读出配置，读出深度与下一 token 的联合分布相对熵可分为平均预测的变化和候选 token 在各深度间相对支持度的变化。
 
 实验使用 Ouro-1.4B 和 Inkling 2 Mini Base，在 TRACE 官方顺序 1 与 CRG Algorithmic 发布顺序上分别训练和评测。训练种子为 11。各方法仅在原生末轮计算任务交叉熵，并在末轮贪心解码。两种 Fisher 基线均采用每任务秩 8，Multi-depth Fisher 另列每任务秩 32 的容量对照。每个底座和基准另有两组标定读出对照、三组梯度路径与保留目标对照及一组离线混合 LoRA。
 
 ## 实验结果汇总
+
+[跨轮工作记忆的定义](#21-跨轮工作记忆) · [工作记忆的三组实验设置](docs/studies/working-memory/README.md) · [基线与对照的逐阶段矩阵](docs/README.md#主结果与阶段矩阵)
 
 ### 表 1 两个底座上的最终表现
 
@@ -88,6 +92,37 @@ TRACE 报告 8 项任务的平均分 OP，CRG 报告 10 项任务的平均 pass@
 LoRA 冻结底座并以低秩因子学习矩阵增量。O-LoRA 正则化新旧任务输入因子间的重叠。InfLoRA 用 DualGPM 保存历史输入空间，并从其正交补选择当前任务的输入方向。SD-LoRA 冻结历史低秩方向并继续学习共享幅度。 [LoRA](https://arxiv.org/abs/2106.09685) · [O-LoRA](https://arxiv.org/abs/2310.14152) · [InfLoRA](https://arxiv.org/abs/2404.00228) · [SD-LoRA](https://proceedings.iclr.cc/paper_files/paper/2025/file/92f43b1d33fae4aa1958f75317f0cec1-Paper-Conference.pdf)
 
 EWC 用 Fisher 信息度量对历史任务敏感的参数变化。本文将采用逐任务 LoRA 和输入侧 Fisher 摘要的两种配置分别记为 Final Fisher 与 Multi-depth Fisher。HiDe-Prompt 和 CODA-Prompt 则通过可扩展的输入提示适配任务。实验使用 TRACE 的生成式持续学习任务流与 CRG Algorithmic 的逐题可验证算法任务。 [EWC](https://doi.org/10.1073/pnas.1611835114) · [HiDe-Prompt](https://arxiv.org/abs/2310.07234) · [CODA-Prompt](https://arxiv.org/abs/2211.13218) · [TRACE](https://arxiv.org/abs/2310.06762) · [CRG Algorithmic](https://arxiv.org/html/2608.18574v3#A1)
+
+### 2.1 跨轮工作记忆
+
+**提示条件。** 设 $P$ 为实际送入模型的提示序列，$h$ 为隐藏维度。用冻结底座单独运行首轮循环，得到各位置的出口状态 $u_t$。令 $s(u)=\max(10^{-6},\|u\|_2/\sqrt h)$。将归一化的提示状态逐元素变换、平均，通过固定的高斯随机矩阵 $G\in\mathbb R^{p\times h}$ 投影，并将其归一化至单位长度。
+
+$$
+k(P)=\operatorname{normalize}_2\left(G\frac1{|P|}\sum_{t\in P}\tanh\frac{u_t}{s(u_t)}\right),\qquad
+[b\,;a\,;\ell]=M k(P),\qquad \rho=\sigma(\ell).
+$$
+
+$M\in\mathbb R^{3h\times p}$ 从零初始化，沿整条任务流更新。$b,a,\rho$ 分别给出加性偏置、记忆读出系数与逐通道保留率。同一提示在生成期间复用这三个量，无需任务编号。提取 $k(P)$ 时关闭所有适配器，仅用提示 token。组合配置在预测路径的每一轮应用相应的 Q/V 适配器。
+
+**跨轮状态。** 在提示最后一个位置及其之后，对每个 token 独立初始化 $r_{0,t}=0$。令 $h_{d,t}$ 为第 $d$ 轮的传递状态。对 $d=1,\ldots,D-1$，计算
+
+$$
+r_{d,t}=\rho\odot r_{d-1,t}+(1-\rho)\odot\frac{h_{d,t}}{s(h_{d,t})},\qquad
+\tilde h_{d,t}=h_{d,t}+s(h_{d,t})(b+a\odot r_{d,t}).
+$$
+
+在 $\tilde h_{d,t}$ 的加性项中，第 $i$ 轮归一化状态在通道 $j$ 上的系数为 $a_j(1-\rho_j)\rho_j^{d-i}$，整体再乘以 $s(h_{d,t})$。Ouro 使用循环出口归一化后的隐藏状态，将 $\tilde h_{d,t}$ 送入下一轮。Inkling 使用循环核最后一个部分块的出口，将更新后的向量与其他原生块向量一起供下一轮 12 层读取。每个位置在 Ouro 和 Inkling 中分别写入 3 次和 2 次，均只在末轮读出计算任务交叉熵。
+
+**历史控制量的约束。** 设 $M_i$ 为完成任务 $i$ 时的控制器，$C_i=\mathbb E_{P\in i}[k(P)k(P)^\top]$，期望对该任务的训练提示取样本均值。阶段 $t$ 的每次 AdamW 更新得到候选控制器 $Y$，再对控制器作欧氏投影
+
+$$
+M^+=\arg\min_M\|M-Y\|_F^2,\quad
+\text{s.t.}\quad R_t(M)=\frac1{3h}\sum_{i<t}\mathbb E_{P\in i}\|(M-M_i)k(P)\|_2^2\leq \epsilon^2.
+$$
+
+以 $C=\sum_{i<t}C_i$、$S=\sum_{i<t}M_iC_i$ 和 $c=\sum_{i<t}\operatorname{tr}(M_iC_iM_i^\top)$ 表示历史，则 $3h R_t(M)=\operatorname{tr}(MCM^\top)-2\langle M,S\rangle_F+c$。可行候选保持原值。对超出预算的候选，$M^+=(Y+\tau S)(I+\tau C)^{-1}$，其中 $\tau>0$ 由 $R_t(M^+)=\epsilon^2$ 确定。完成当前任务后累加三项统计量，所需存储量与历史任务数无关。投影仅限制控制器在历史提示上的平均输出变化，组合方案的 Q/V 更新沿用原方法。 [投影推导](docs/studies/working-memory/method.md)
+
+**训练配置。** 单独使用工作记忆时仅训练 $M$，另两组分别联合训练秩 8 LoRA 或 InfLoRA。Ouro 取 $p=256$，Inkling 取 $p=120$，对应 1,572,864 和 829,440 个控制器参数。控制器学习率为 $3\times10^{-4}$，累计均方根预算为 $\epsilon=0.02$。所有任务共享这一固定预算。LoRA 与 InfLoRA 分别使用原基线学习率和阶段更新规则。三组均需一次独立的冻结提示前向，特征可按输入缓存。 [实验协议](docs/studies/working-memory/README.md) · [复现与验证](experiments/working_memory/README.md)
 
 ## 3. 两种 Fisher 基线
 
