@@ -77,3 +77,28 @@ def test_preflight_summary_counts_each_development_prompt_once():
     assert row["second_top10"] == 14 and row["second_total"] == 15
     with pytest.raises(ValueError):
         diagnostic_row([report, report, report | {"greedy_changed": 0}])
+
+
+def test_full_table_teacher_independent_principal_fields():
+    from experiments.working_memory.report import overview, flat_results
+    from experiments.working_memory.protocol import MODELS, BENCHES, ARMS
+    cases = {}
+    for model in MODELS:
+        for bench in BENCHES:
+            data, ref = reference(model, bench, "lora")
+            for arm in ARMS:
+                cases[model, bench, arm] = {
+                    "metrics": ref["metrics"], "order": data["order"], "matrix": ref["matrix"],
+                    "predictions": sum(r["count"] for row in ref["matrix"].values() for r in row.values()),
+                    "stages": {k: {"training": v} for k, v in ref["training"].items()},
+                }
+    flat = flat_results(cases)
+    assert len(flat) == 12
+    assert {r["arm"] for r in flat} == set(ARMS)
+    assert sum(r["predictions"] for r in flat) == 614112
+    assert sum(r["target_tokens"] for r in flat) == 17921316
+    page = overview(cases)
+    assert "Ours + InfLoRA" in page and "Ours + LoRA" in page and "614,112" in page
+    cases.popitem()
+    with pytest.raises(ValueError):
+        flat_results(cases)

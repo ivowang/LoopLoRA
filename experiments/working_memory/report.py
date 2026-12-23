@@ -259,3 +259,108 @@ def development():
     ])
     (OUTPUT / "preflight.md").write_text(doc + "\n")
 
+
+
+def flat_results(cases):
+    expected = {(m, b, a) for m in MODELS for b in BENCHES for a in ARMS}
+    if set(cases) != expected:
+        raise ValueError("Required 12 complete working-memory treatments.")
+    rows = []
+    for (model, bench, arm), record in cases.items():
+        training = [s["training"] for s in record["stages"].values()]
+        rows.append({"model": model, "benchmark": bench, "arm": arm, "method": LABEL[arm], "seed": 11,
+                     "depth": MODELS[model][2], "qv_rank": "" if arm == "wm" else 8,
+                     "trainable": max(s["trainable_parameters"] for s in training),
+                     "updates": sum(s["updates"] for s in training), "target_tokens": sum(s["tokens"] for s in training),
+                     "predictions": record["predictions"], **{k: record["metrics"][k] * 100 for k in FIELDS},
+                     "matrix": f"{model}-{bench}/{arm}.md"})
+    for k, count in (("updates", 31320), ("target_tokens", 17921316), ("predictions", 614112)):
+        if sum(r[k] for r in rows) != count:
+            raise ValueError(f"Incorrect total {k} in working memory studies.")
+    return rows
+
+
+def overview(cases):
+    data = flat_results(cases)
+    header = ["方法"] + [f"{NAMES[m]} {BENCH_LABEL[b]}" for m in MODELS for b in BENCHES]
+    controls = (("lora", "LoRA"), ("inflora", "InfLoRA"), ("ours-rank8", "Multi-depth Fisher，秩 8"))
+    values, summary, deltas = [], [], []
+    for a, text in (*controls, *LABEL.items()):
+        row = [text]
+        for m in MODELS:
+            for b in BENCHES:
+                fmt = 2 if b == "trace" else 3
+                if a in ARMS:
+                    stats = cases[m, b, a]["metrics"]
+                    row.append(f"[{stats['average']*100:.{fmt}f}]({m}-{b}/{a}.md)")
+                    link = f"[{text}]({m}-{b}/{a}.md)"
+                    summary.append([f"{NAMES[m]} {BENCH_LABEL[b]}", link, *scores(stats, b)])
+                    if a != "wm":
+                        control = a.removeprefix("wm-")
+                        base = reference(m, b, control)[1]["metrics"]
+                        diff = decomposition(stats, base, len(cases[m, b, a]["order"]))
+                        deltas.append([f"{NAMES[m]} {BENCH_LABEL[b]}", text.removeprefix("Ours + "),
+                                       *(f"{diff[k]:+.{fmt}f}" for k in ("average", "immediate", "subsequent", "bwt"))])
+                else:
+                    stats = reference(m, b, a)[1]["metrics"]
+                    row.append(f"{stats['average']*100:.{fmt}f}")
+        values.append(row)
+    volume = sum(r["predictions"] for r in data)
+    return "\n\n".join([
+        "# 跨轮工作记忆的主结果",
+        "[方法](../../../docs/studies/working-memory/method.md) · [实验协议](../../../docs/studies/working-memory/README.md) · "
+        "[12 条训练记录](results.csv) · [跨后端预检](preflight.md) · [基线](../../../docs/README.md#主结果与阶段矩阵)",
+        "## 最终分数与矩阵入口",
+        "TRACE 使用官方顺序 1 的八任务严格 OP，CRG 使用十任务平均 pass@1，均为百分制。每个分数链接到训练阶段 × 测试任务矩阵。"
+        "对照取此前同种子、同监督方式的完整记录。组合配置增加了可训练参数。",
+        table(header, values), "## 即时习得和跨任务变化",
+        "即时分为矩阵对角线均值。净习得为每项任务刚学完时减去学习前的分数，再对任务取平均。"
+        "BWT 不含最后一项任务，FWT 不含第一项任务，均按百分点计。",
+        table(["底座和基准", "方法", "最终", "即时", "净习得", "BWT", "FWT"], sorted(summary), 2),
+        "## 加入工作记忆后的分差",
+        "差值为组合配置减对应的原始基线。后续变化贡献为 BWT 差乘以旧任务数占比，即 TRACE 的 7/8 和 CRG 的 9/10。"
+        "总分差等于即时分差加上后续变化贡献。最后一列给出未乘比例的 BWT 差。",
+        table(["底座和基准", "对照", "最终差", "即时差", "后续变化贡献", "BWT 差"], sorted(deltas), 2),
+        "## 复算范围",
+        f"12 条轨迹完成 108 个阶段、31,320 次更新和 17,921,316 个监督 token。复核了 {volume:,} 条预测、"
+        "对应的样本 ID、评分和加载后的 Q/V 权重。历史控制漂移在每个阶段用此前各任务的冻结键二阶矩和控制器分别重建。"
+        "预检数据、历史对照与额外推理复测未计入该预算。"
+    ]) + "\n"
+
+
+def publish():
+    cases = {(m, b, a): read(OUTPUT / f"{m}-{b}/{a}.json") for m in MODELS for b in BENCHES for a in ARMS}
+    csv_file(OUTPUT / "results.csv", flat_results(cases))
+    (OUTPUT / "overview.md").write_text(overview(cases))
+    rows = []
+    for (m, b, a), case in cases.items():
+        for stage, trained in enumerate(case["order"], start=1):
+            for task in case["order"]:
+                point = case["matrix"][str(stage)][task]
+                rows.append({"model": m, "benchmark": b, "arm": a, "stage": stage, "trained": trained,
+                             "evaluated": task, "score_pct": point["score"] * 100, "count": point["count"],
+                             "ids_sha256": point["ids_sha256"], "predictions_sha256": point["predictions_sha256"]})
+    csv_file(OUTPUT / "cells.csv", rows)
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser()
+    parser.add_argument("command", choices=("preflight", "all", "trajectory", "publish"))
+    parser.add_argument("model", nargs="?", choices=MODELS)
+    parser.add_argument("bench", nargs="?", choices=BENCHES)
+    parser.add_argument("arm", nargs="?", choices=ARMS)
+    args = parser.parse_args()
+    if args.command == "preflight":
+        development()
+    elif args.command == "trajectory":
+        aggregate(args.model, args.bench, args.arm)
+    elif args.command == "publish":
+        publish()
+    else:
+        verify_all(False)
+        for model in MODELS:
+            for bench in BENCHES:
+                for arm in ARMS:
+                    aggregate(model, bench, arm)
+        publish()
+

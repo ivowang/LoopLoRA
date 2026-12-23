@@ -39,3 +39,24 @@ CUDA_VISIBLE_DEVICES="" /root/.cache/looplora/swanlab-venv/bin/python -m experim
 - 相同提示的多个请求各有独立槽位。路由要覆盖每个请求的末提示位置，不能由另一个请求的生成位置抵消漏写。未完成阶段重启时保留异常记录，从上一个已完成阶段恢复。重新使用预检结果前核验代码、数据和阶段摘要。
 - 开发集诊断每个底座、基准使用 8 个提示。HF 和 vLLM 使用相同的零控制与固定随机非零控制。每种条件首 token 的 top-1 一致率至少为 50%，vLLM 选择落入 HF 前 10 的比例至少为 87.5%。对首 token 相同的前缀，要求不少于 2 条可比较的缓存续写，第二个 token 落入 HF 全前缀重算前 10 的比例至少为 80%。
 - 在 Inkling CRG 上，HF 原始与干预后的首 token 均相同，前 10 名排序在所有 8 个提示上变化。因而从检查首个贪心选择是否改变，改为比较控制量引起的排序变化。将每条提示的前 10 个候选按名次倒数赋值，未入选记零。分别在两套引擎上计算非零控制减零控制的变化，沿提示和词表展开后，要求变化向量的余弦相似度至少为 0.5。只有预检探针固定生成两步并取候选排序，正式评测继续使用原任务终止条件和贪心输出。
+
+## 正式结果复核
+
+用与原始 TRACE 评分器相同的 Python 运行环境。复核步骤读取每条预测并重新计分，核对历史键统计与预算、任务顺序、激活标定次数、每阶段权重和注入位置。单条轨迹可先调用 `report trajectory ouro trace wm`。汇总会要求 12 条轨迹均有完整训练和评测记录。
+
+```bash
+export PYTHONPATH="$PWD:/root/.cache/looplora/vendor:/data0/ziyi/looplora/crg-deps"
+export CUDA_VISIBLE_DEVICES=""
+py=/root/miniconda3/envs/sea/bin/python
+"$py" -m experiments.working_memory.report preflight
+"$py" -m experiments.working_memory.report all
+```
+
+### Ouro 推理执行模式对照
+
+原 Ouro 主表使用 vLLM 默认执行模式，工作记忆使用 eager。为区分执行路径与联合训练带来的变化，在相同的 eager 路径中固定 $M=0$，加载原始 LoRA 和 InfLoRA 的 36 个已归档检查点。保持输入、分批、解码约束、阶段分组和评分器与工作记忆评测一致。逐投影核对由归档因子独立还原的权重，逐题比较两次生成。该项不更新参数，额外产生 204,704 条预测，独立计数。Inkling 的原始基线使用同一套 eager 运行方式。
+
+```bash
+"$py" -m experiments.working_memory.replay queue
+"$py" -m experiments.working_memory.replay report
+```
