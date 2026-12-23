@@ -12,4 +12,4 @@
 - [x] Check HF loop sites, frozen keys, trainable parameter counts and stage seeds under `experiments/working_memory/`. Test split identity, prompt truncation, no cross-token carry, continuing LoRA and InfLoRA calibration. Run focused pytest after implementation.
 - [x] Specify mixed prefill and decode ordering in a runner test, add the two vLLM bindings and validate against the same recurrence. Implement the four-device queue and immutable handoff from training to evaluation.
 - [x] Obtain independent reviews of training, inference and protocol. Resolve findings, test pinned models with development prompts, then run complete trajectories. Preserve stage artifacts, telemetry and retry evidence.
-- [ ] Recompute scores from item predictions, check 12 matrices, compare with published controls, refresh the writing index and paper, run regression checks and sync main.
+- [x] Recompute scores from item predictions, check 12 matrices, compare with published controls, refresh the writing index and paper, run regression checks and sync main.

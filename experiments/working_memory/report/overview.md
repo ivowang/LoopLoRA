@@ -16,7 +16,7 @@ TRACE 使用官方顺序 1 的八任务严格 OP，CRG 使用十任务平均 pas
 | Ours + LoRA | [36.16](ouro-trace/wm-lora.md) | [31.600](ouro-crg/wm-lora.md) | [25.85](inkling-trace/wm-lora.md) | [28.750](inkling-crg/wm-lora.md) |
 | Ours + InfLoRA | [55.98](ouro-trace/wm-inflora.md) | [45.275](ouro-crg/wm-inflora.md) | [63.59](inkling-trace/wm-inflora.md) | [48.325](inkling-crg/wm-inflora.md) |
 
-[旧任务和末任务](old-tasks.md) · [逐任务分差](pairs.csv) · [配对区间和答题变化](paired.md) · [控制器与历史约束](controller.md) · [格式复核](format.md) · [离线交互图](trajectories.html) · [即时与最终分 PDF](immediate-final.pdf) · [联合训练的分差与区间 PDF](joint-effects.pdf) · [逐单元格记录](cells.csv) · [SwanLab 核验](swanlab.csv)
+[旧任务和末任务](old-tasks.md) · [逐任务分差](pairs.csv) · [配对区间和答题变化](paired.md) · [控制器与历史约束](controller.md) · [格式复核](format.md) · [离线交互图](trajectories.html) · [即时与最终分 PDF](immediate-final.pdf) · [联合训练的分差与区间 PDF](joint-effects.pdf) · [逐单元格记录](cells.csv) · [末阶段跨引擎复核](trained-probe.md) · [SwanLab 核验](swanlab.csv)
 
 ![即时与最终分数](immediate-final.png)
 

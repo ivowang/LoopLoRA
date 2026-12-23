@@ -4,7 +4,7 @@
 
 ## 仅用仓库中的记录复核
 
-从仓库根目录执行 `python -m experiments.working_memory.archive`。该命令只用标准库和仓库内的指标函数，核对 12 条轨迹、训练日志、原始基线与 4 个 Ouro 复测的权重摘要、全部 984 个单元格及 8 组同模式分差。无需 GPU、模型或原始预测。逐题重评分另见下文的[正式结果复核](#正式结果复核)。
+从仓库根目录执行 `python -m experiments.working_memory.archive`。该命令只用标准库和仓库内的指标函数，核对 12 条轨迹、训练日志的步数、全部 984 个单元格及 8 组同模式分差。对 4 条 Ouro 复测，将每个检查点的摘要与原始基线归档对照。合并后权重和阶段日志仅检查摘要格式，其内容由读取原始数据的复测程序核实。无需 GPU、模型或原始预测。逐题重评分另见下文的[正式结果复核](#正式结果复核)。
 
 ## 代码和数据
 
@@ -89,13 +89,15 @@ LOOPLORA_INKLING_SNAPSHOT=/data0/ziyi/looplora/models/inkling-2-mini-base "$py" 
 
 ### 在线日志校验
 
-在已有登录和读取权限的环境中执行以下只读命令。逐指标核对训练、阶段和测试数据的步数、数值、点数和在线完成状态。单个已完成运行可追加 `--run inkling-crg-wm-inflora`。不指定运行时检查全部 12 条并导出 `report/swanlab.csv`。逐题复算和论文图表生成不依赖在线账号。
+在已有登录和读取权限的环境中执行以下只读命令。逐指标核对训练、阶段和测试数据的步数、数值、点数和在线完成状态。单个已完成运行可追加 `--run inkling-crg-wm-inflora`。不指定运行时检查全部 12 条并导出 `report/swanlab.csv`。逐题复算和论文图表生成不依赖在线账号。 [12 条运行的回读核验](report/swanlab.csv)
 
 ```bash
 CUDA_VISIBLE_DEVICES="" /root/.cache/looplora/swanlab-venv/bin/python -m experiments.working_memory.tracking_audit
 ```
 
 ### 真实权重推理核验
+
+[12 个末阶段检查点的核验结果](report/trained-probe.md) · [逐位置候选、控制量摘要与权重摘要](report/trained-probe.json)
 
 正式训练和评测结束后运行。四个组合各用一张空闲 GPU，所用设备仍限 0–3。可以按设置拆开调度，例如 `queue --only inkling-crg`。本次在 Ouro 额外复测释放各设备时分别启动对应设置。每一步使用独立进程。
 

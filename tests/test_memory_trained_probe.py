@@ -53,3 +53,35 @@ def test_must_route_both_decisions_and_each_boundary_once():
             check_route(route | {k: route[k]-1}, 2, 11)
     with pytest.raises(ValueError):
         check_route(route | {"boundaries": [0, 2]}, 2, 11)
+
+
+def test_published_deployment_probe_matches_every_final_checkpoint_and_token():
+    from collections import Counter
+    from experiments.working_memory.archive import REPORT
+    from experiments.working_memory.protocol import ARMS, BENCHES, MODELS, read, digest
+
+    audit = read(REPORT / "trained-probe.json")
+    ranks, ties = Counter(), 0
+    assert len(audit) == 12
+    for model in MODELS:
+        for bench in BENCHES:
+            keyfiles = set()
+            for arm in ARMS:
+                record = audit[f"{model}/{bench}/{arm}"]
+                native, dec = record["native"], record["vllm"]
+                cfg = read(REPORT / f"{model}-{bench}" / f"{arm}.json")
+                checkpoint = cfg["stages"][str(len(cfg["order"]))]["weight_sha256"]
+                binding = native["binding"]
+                assert binding == dec["binding"] and binding["arm"] == arm
+                assert binding["checkpoint"] == checkpoint
+                keyfiles.add(binding["input"]["sha256"])
+                assert digest(dec) == native["decode_sha256"]
+                assert dec["tokens"] == [r["tokens"] for r in native["records"]]
+                assert native["summary"] == summarize(native["records"])
+                assert dec["route"]["boundaries"] == [1] * (4 * len(cfg["order"]))
+                for row in native["records"]:
+                    for chosen, top, gap in zip(row["tokens"], row["top"], row["gaps"], strict=True):
+                        ranks[top.index(chosen) + 1] += 1
+                        ties += int(chosen != top[0] and gap == 0)
+            assert len(keyfiles) == 1
+    assert ranks == {1: 840, 2: 20, 3: 4} and ties == 3
