@@ -1,10 +1,22 @@
 # 用 SwanLab 查看 TRACE 与 CRG 实验日志
 
-项目 `loora` 中与[论文结果](../../paper.md)对应的 60 条训练运行均已结束，包括 36 条持续学习主表记录、20 条额外对照和 [4 条普通 LoRA 离线混合训练](../../experiments/mixed-lora-seed11/README.md#swanlab)。另有[旧任务漂移测量记录](#预测与细化漂移)、[冻结检查点干预](#冻结检查点干预)和[长程训练的旧任务保留](#长程训练的旧任务保留)。下方链接按[顺序训练主表与消融](../README.md#主结果与阶段矩阵)的顺序排列。每格打开一条独立记录。可从[四套持续学习实验汇总](../../experiments/trace-native-ce-seed11/report/comparison.md)查阅各方法的五项指标和训练资源。
+项目 `loora` 中已归档的 60 条[早期实验](../../paper.md)训练记录均已结束，包括 36 条持续学习主表记录、20 条额外对照和 [4 条普通 LoRA 离线混合训练](../../experiments/mixed-lora-seed11/README.md#swanlab)。另有[旧任务漂移测量记录](#预测与细化漂移)、[冻结检查点干预](#冻结检查点干预)和[长程训练的旧任务保留](#长程训练的旧任务保留)。下方链接按[顺序训练主表与消融](../README.md#主结果与阶段矩阵)的顺序排列。每格打开一条独立记录。可从[四套持续学习实验汇总](../../experiments/trace-native-ce-seed11/report/comparison.md)查阅各方法的五项指标和训练资源。
 
 2026 年 12 月 16 日核对时，38 条在线运行的状态均为 `FINISHED`。本轮 27 条轨迹的 1,920 项指标最新值及步数与本地日志一致。另 11 条 Ouro CRG 记录的最终 pass@1 和 BWT 与归档矩阵一致。
 
 2026 年 12 月 17 日核对时，四条混合训练记录的状态均为 `FINISHED`。每条 TRACE 记录包含 39 个指标、3,094 个标量点，每条 CRG 记录包含 67 个指标、4,237 个标量点。合计 14,662 个标量点的步数和值通过[逐点核验](../../experiments/mixed-lora-seed11/README.md#swanlab)。训练和评测曲线使用累计优化步数，`final/*` 的横坐标是原生推理深度。
+
+## 跨轮工作记忆
+
+[方法](../studies/working-memory/method.md) · [三组实验协议](../studies/working-memory/README.md) · [复现与追踪命令](../../experiments/working_memory/README.md)
+
+每条训练轨迹独立记录。`train/` 使用累计优化步，记录每阶段第 1 步及其后每 10 步的训练损失、梯度范数、历史预算和投影情况。`stage/` 汇总每项任务的训练统计。`eval/` 和 `test/` 按训练阶段记录末轮生成分数。阶段训练日志在相应轨迹训练结束后导出，完整的评测指标在全部阶段的推理完成后写齐。
+
+| 方法 | Ouro TRACE | Ouro CRG | Inkling TRACE | Inkling CRG |
+| --- | ---: | ---: | ---: | ---: |
+| Ours | 待启动 | 待启动 | [SwanLab](https://swanlab.cn/@ziyiwang/loora/runs/looplora_c31f931654eb4438a448) | 待启动 |
+| Ours + LoRA | 待启动 | 待启动 | [SwanLab](https://swanlab.cn/@ziyiwang/loora/runs/looplora_34f24b7df0e1c2c8878d) | 待启动 |
+| Ours + InfLoRA | [SwanLab](https://swanlab.cn/@ziyiwang/loora/runs/looplora_ae29f50e002300eed068) · [训练日志](../../experiments/working_memory/report/ouro-trace/wm-inflora-training.csv) | [SwanLab](https://swanlab.cn/@ziyiwang/loora/runs/looplora_c0f1dd6b72a98d2d644e) · [训练日志](../../experiments/working_memory/report/ouro-crg/wm-inflora-training.csv) | [SwanLab](https://swanlab.cn/@ziyiwang/loora/runs/looplora_35948df412e9d67c7b60) | [SwanLab](https://swanlab.cn/@ziyiwang/loora/runs/looplora_21f21a155c54649b80d5) |
 
 ## 主实验
 
