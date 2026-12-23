@@ -90,7 +90,7 @@
 
 ## 长程训练的旧任务保留
 
-2026 年 12 月 23 日，[长程训练研究](../studies/long-training-retention/README.md)的 9 条测量记录均为 `FINISHED`。共计 663 条指标序列、3,106 个标量点。已按横轴和数值[逐点回读核验](../../experiments/long_training_retention/report/swanlab.json)。这些记录使用开发集与种子 101，独立于前述 60 条训练记录。
+2026 年 12 月 23 日，[长程训练研究](../studies/long-training-retention/README.md)的 9 条测量记录均为 `FINISHED`。共计 663 条指标序列、3,106 个标量点。已按横轴和数值[逐点回读核验](../../experiments/long_training_retention/report/swanlab.json)。这些记录使用开发集与种子 101，独立于前述 72 条训练记录。
 
 每个链接为一组预算曲线。横轴为监督样本暴露次数。对照[预算与阶段表](../../experiments/long_training_retention/report/overview.md)读取 `mean/A`、`mean/P` 和 `mean/F`，分别表示刚学完的均分、终点均分及净遗忘。前两列来自同一批本机复测。第三列是原机上的独立完整阶段评测。
 

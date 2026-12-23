@@ -266,7 +266,7 @@ Final Fisher 和 Multi-depth Fisher 的训练与标定见 [§3](#3-两种-fisher
 
 顺序 LoRA 在每个 Q/V 投影上维护一组秩 8 的因子，第一次以 Kaiming-uniform 初始化输入因子，输出因子置零。取 $\alpha=r$，每轮使用同一个 $BA$ 增量。各阶段从上一阶段的适配器权重开始，在当前任务上继续更新同一组因子。 [LoRA](https://arxiv.org/abs/2106.09685) · [顺序训练设置](docs/studies/spectral-looplora/baselines.md#顺序-lora)
 
-**LoRA + mixed training** 使用与顺序 LoRA 相同的秩 8 因子、初始化和学习率。在各基准内将全部任务的训练样本分层混合，每轮无放回采样。TRACE 每轮 7,047 条，5 轮共 35,235 次样本使用、2,220 个优化步。每轮 444 个有效批中，290 批覆盖七项任务，154 批覆盖全部八项任务。CRG 每轮 16,000 条，3 轮共 48,000 次样本使用、3,000 个优化步，每批均覆盖十项任务。两套底座共享样本分组。先混合任务构造有效批，再按长度拆成微批累积梯度。单个微批可只含一项任务。每步按有效批内全部答案 token 数归一化交叉熵。联合训练始终保留 AdamW 状态，顺序 LoRA 在切换任务时重建优化器。 [分批与预算](experiments/mixed-lora-seed11/README.md)
+**LoRA + mixed training** 使用与顺序 LoRA 相同的秩 8 因子、初始化和学习率。在各基准内将全部任务的训练样本分层混合，每轮无放回采样。TRACE 每轮 7,047 条，5 轮共 35,235 次样本使用、2,220 个优化步。每轮 444 个有效批中，290 批覆盖七项任务，154 批覆盖全部八项任务。CRG 每轮 16,000 条，3 轮共 48,000 次样本使用、3,000 个优化步，每批均覆盖十项任务。两套底座共享样本分组。先混合任务构造有效批，再按长度拆成微批累积梯度。单个微批可只含一项任务。每步按有效批内全部答案 token 数归一化交叉熵。离线混合训练始终保留 AdamW 状态，顺序 LoRA 在切换任务时重建优化器。 [分批与预算](experiments/mixed-lora-seed11/README.md)
 
 O-LoRA 保存每个任务的输入、输出因子，训练当前任务时冻结已归档分支。每个投影在所有轮次使用各分支之和 $\sum_{i\le k}(32/8)B_{i,\ell}A_{i,\ell}$。采用发布实现的输入 dropout 0.1，并对新旧输入因子的交叉积加入逐元素 L1 损失，系数为 0.5。历史损失按旧任务与投影求和。发布版使用 L1，论文 Eq. 8 写为平方形式。 [O-LoRA 论文](https://arxiv.org/abs/2310.14152) · [发布版损失](https://github.com/cmnfriend/O-LoRA/blob/07117e1fc4a5f5ad9308a815a42cee8f46502dc8/src/uie_trainer_lora.py#L90-L109)
 
@@ -288,7 +288,7 @@ HiDe-Prompt 首阶段直接训练新提示。后续阶段用上一个提示初�
 
 在持续学习实验中，每学完一项任务，用该阶段的检查点评测全部任务，包括序列中尚未训练的任务。矩阵的第 $k$ 行对应训练完第 $k$ 项任务的检查点，第 $i$ 列对应第 $i$ 项任务的固定测试集。阶段 0 是同一底座、同一任务流各方法共享的冻结参照。
 
-离线混合训练在相同累计优化步数保存检查点，逐次评测全部测试任务。各任务从训练开始即可访问，因此联合训练只报告各检查点的逐任务分数和宏平均，不计算即时表现、净习得、BWT 和 FWT。
+离线混合训练在相同累计优化步数保存检查点，逐次评测全部测试任务。各任务从训练开始即可访问，因此离线混合训练只报告各检查点的逐任务分数和宏平均，不计算即时表现、净习得、BWT 和 FWT。
 
 TRACE 每项任务沿用其相应指标并缩放至 0–100，等权平均得到总体分数 OP。主结果在 C-STANCE、FOMC、NumGLUE-cm 和 NumGLUE-ds 上采用 TRACE 发布的严格字符串匹配。对这四项任务另报告去首尾空白后的敏感性分析。CRG 用固定的格式与答案校验器判定单个生成，在任务内求 pass@1，再对任务取宏平均。 [TRACE 空白敏感性分析](experiments/trace-native-ce-seed11/report/trace-whitespace.md)
 
@@ -310,7 +310,7 @@ $$
 
 ### 4.4 Ouro-1.4B 主结果
 
-两套基准都只在第 4 轮计算任务交叉熵。Ouro 在每套基准上各有 12 条持续学习主实验轨迹。TRACE 在 96 个阶段检查点上合计评测 748,224 条输入。CRG 在 120 个阶段检查点上合计评测 480,000 条输入。 [九种基线和容量配置的指标与资源](experiments/trace-native-ce-seed11/report/comparison.md) · [TRACE 末轮监督的复现设置](experiments/trace-native-ce-seed11/README.md)
+两套基准都只在第 4 轮计算任务交叉熵。Ouro 在每套基准上各有 12 条持续学习主实验轨迹。TRACE 在 96 个阶段检查点上合计评测 748,224 条输入。CRG 在 120 个阶段检查点上合计评测 480,000 条输入。 [八种基线及秩 32 对照的指标与资源](experiments/trace-native-ce-seed11/report/comparison.md) · [TRACE 末轮监督的复现设置](experiments/trace-native-ce-seed11/README.md)
 
 #### TRACE 官方顺序 1
 
@@ -368,7 +368,7 @@ CODA-Prompt 学完第三项任务 MeetingBank 后，C-STANCE 上输出单个合�
 | Ours + InfLoRA | 45.275 | 44.925 | +39.175 | +0.389 | +6.389 |
 | LoRA + mixed training（离线） | 46.725 | — | — | — | — |
 
-CRG 上，秩 8 和秩 32 Multi-depth Fisher 与 InfLoRA 的最终 pass@1 分差分别为 +4.700 和 +6.400 个百分点，即时分差分别为 +4.325 和 +6.325 个百分点。秩 8 Multi-depth Fisher 在 `ab` 和 `binary_alternation` 上相对 InfLoRA 的分差分别为 +35.50 和 +15.25 个百分点。 [九种配置的阶段矩阵](docs/README.md#主结果与阶段矩阵)
+CRG 上，秩 8 和秩 32 Multi-depth Fisher 与 InfLoRA 的最终 pass@1 分差分别为 +4.700 和 +6.400 个百分点，即时分差分别为 +4.325 和 +6.325 个百分点。秩 8 Multi-depth Fisher 在 `ab` 和 `binary_alternation` 上相对 InfLoRA 的分差分别为 +35.50 和 +15.25 个百分点。 [12 种配置的阶段矩阵](docs/README.md#主结果与阶段矩阵)
 
 前九个任务共 3,600 道题。秩 8 Multi-depth Fisher 即时答对 1,581 道，其中 52 道在最终阶段答错，另有 54 道从错变对。InfLoRA 即时答对 1,550 道，其中 29 道在最终阶段答错，另有 16 道从错变对。 [CRG 逐题比较](experiments/trace-native-ce-seed11/report/crg-pairs.md)
 
@@ -1135,7 +1135,7 @@ $A$ 平均不同任务刚学完时的得分，$P$ 是最终模型的宏平均。
 
 ### 4.14 跨轮工作记忆与适配器联合训练
 
-三种配置在两个底座、两个基准上分别从冻结底座与零初始化的 $M$ 开始训练。联合配置同步更新控制器与当期 Q/V 适配器。工作记忆的历史约束只作用于控制器。相同的训练样本、批次和任务顺序下，联合训练比单独训练适配器多 1,572,864 个可训练参数（Ouro）或 829,440 个可训练参数（Inkling），另需一次冻结的提示特征提取。12 条轨迹共含 108 个训练阶段、31,320 次优化和 17,921,316 个监督 token。按每个训练阶段评测全部任务，共计 984 个单元格，逐题复算 614,112 条生成记录。 [阶段矩阵](experiments/working_memory/report/overview.md) · [逐项成绩](experiments/working_memory/report/cells.csv) · [训练预算](experiments/working_memory/report/results.csv)
+三种配置在两个底座、两个基准上分别从冻结底座与零初始化的 $M$ 开始训练。联合配置同步更新控制器与当期 Q/V 适配器。工作记忆的历史约束只作用于控制器。相同的训练样本、批次和任务顺序下，联合训练比单独训练适配器多 1,572,864 个可训练参数（Ouro）或 829,440 个可训练参数（Inkling），另需一次冻结的提示特征提取。工作记忆各组和 Inkling 的原始基线均采用 vLLM eager 模式。Ouro 原始基线使用 vLLM 默认执行模式。表 1 保留原始基线的归档成绩。12 条轨迹共含 108 个训练阶段、31,320 次优化和 17,921,316 个监督 token。按每个训练阶段评测全部任务，共计 984 个单元格，逐题复算 614,112 条生成记录。 [阶段矩阵](experiments/working_memory/report/overview.md) · [逐项成绩](experiments/working_memory/report/cells.csv) · [训练预算](experiments/working_memory/report/results.csv)
 
 下表每格按即时分、BWT 的顺序列出。前者为各任务刚学完时的平均分。后者为前 $T-1$ 个任务从各自刚学完到最终阶段的平均变化，单位为百分点。表 1 的最终分为两者按 $F=I+(T-1)\mathrm{BWT}/T$ 合成的结果，差值均由未舍入记录计算。
 

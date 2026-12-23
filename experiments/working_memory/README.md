@@ -65,16 +65,18 @@ py=/root/miniconda3/envs/sea/bin/python
 
 ### 逐任务配对比较与格式复核
 
-完成组合组与推理对照的复核后运行以下命令。前两步读取数据盘的逐题预测、训练键和阶段检查点。第三步只依赖仓库中的矩阵摘要和 Matplotlib，可离线运行。第四步更新总览中的图表链接。
+完成组合组与推理对照的复核后运行以下命令。前三步读取数据盘的逐题预测、冻结键和阶段检查点。配对计算用模型快照的 tokenizer 还原提示簇，并核对截断后的实际 token 摘要。绘图只依赖仓库中的矩阵摘要和 Matplotlib，可离线运行。最后一步更新总览中的图表链接。
 
 ```bash
 "$py" -m experiments.working_memory.breakdown
 "$py" -m experiments.working_memory.diagnostics
+LOOPLORA_INKLING_SNAPSHOT=/data0/ziyi/looplora/models/inkling-2-mini-base "$py" -m experiments.working_memory.paired
 /root/miniconda3/bin/python -m experiments.working_memory.figures
 "$py" -m experiments.working_memory.report publish
 ```
 
 - `report/pairs.csv` 以同一模型、同一基准、同一测试任务配对。每套设置分别比较独立控制器与两种适配器、两种联合训练与各自的单独适配器。共 144 次逐任务比较。所有分差均为实验组减对照组。
+- `report/paired.md` 复用 §4.10 的逐题配对抽样和按提示聚类的抽样过程。导出 16 项对照各自的最终分、即时分和 BWT 差的区间，以及 CRG 的同一方法不同阶段、同一阶段不同方法两类对错变化。
 - `report/format.md` 对 TRACE 单列去除首尾空白后的离线重评分，对 CRG 区分答案格式是否通过校验与答案是否正确。该项不重新生成答案，也不改动主表。
 - `report/trajectories.json` 保存 12 张工作记忆矩阵和 8 张推理模式一致的适配器对照矩阵。百分制、无展示舍入。生成的 `trajectories.html` 可在浏览器本地打开，`immediate-final.pdf` 和同名 PNG 包含各配置即时与最终得分的对照。
 - `report/controller.md` 单列控制器在训练提示上的分量、投影步频率和历史可行集下界。用各轨迹末阶段的同一个控制器比较不同任务，按任务等权将控制量均方划分为公共、任务间和任务内三部分。该计算只读取存档，既不生成文本也不改动模型。

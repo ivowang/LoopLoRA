@@ -418,7 +418,8 @@ def overview(cases, matched=None):
                     row.append(f"{stats['average']*100:.{fmt}f}")
         values.append(row)
     volume = sum(r["predictions"] for r in data)
-    links = {"old-tasks.md": "旧任务和末任务", "pairs.csv": "逐任务分差", "controller.md": "控制器与历史约束",
+    links = {"old-tasks.md": "旧任务和末任务", "pairs.csv": "逐任务分差", "paired.md": "配对区间和答题变化",
+             "controller.md": "控制器与历史约束",
              "format.md": "格式复核", "trajectories.html": "离线交互图", "immediate-final.pdf": "论文图 PDF",
              "cells.csv": "逐单元格记录", "trained-probe.md": "末阶段跨引擎复核", "swanlab.csv": "SwanLab 核验"}
     extras = " · ".join(f"[{title}]({path})" for path, title in links.items() if (OUTPUT / path).is_file())
@@ -429,7 +430,7 @@ def overview(cases, matched=None):
         "[方法](../../../docs/studies/working-memory/method.md) · [实验协议](../../../docs/studies/working-memory/README.md) · "
         "[12 条训练记录](results.csv) · [跨后端预检](preflight.md) · [基线](../../../docs/README.md#主结果与阶段矩阵)",
         "## 最终分数与矩阵入口",
-        "TRACE 使用官方顺序 1 的八任务严格 OP，CRG 使用十任务平均 pass@1，均为百分制。每个分数链接到训练阶段 × 测试任务矩阵。"
+        "TRACE 使用官方顺序 1 的八任务严格 OP，CRG 使用十任务平均 pass@1，均为百分制。工作记忆三组的分数链接到训练阶段 × 测试任务矩阵。"
         "对照取此前同种子、同监督方式的完整记录。组合配置增加了可训练参数。",
         table(header, values), extras, "## 即时习得和跨任务变化",
         "即时分为矩阵对角线均值。净习得为每项任务刚学完时减去学习前的分数，再对任务取平均。"
@@ -437,7 +438,8 @@ def overview(cases, matched=None):
         "最终分、即时分及 BWT 均不使用该冻结行。",
         table(["底座和基准", "方法", "最终", "即时", "净习得", "BWT", "FWT"], sorted(summary), 2),
         "## 相对归档基线的分差",
-        "差值为组合配置减对应的原始基线。后续变化贡献为 BWT 差乘以旧任务数占比，即 TRACE 的 7/8 和 CRG 的 9/10。"
+        "差值为组合配置减对应的原始基线。Ouro 的原始基线采用 vLLM 默认执行模式，组合配置采用 eager。Inkling 两者均为 eager。"
+        "后续变化贡献为 BWT 差乘以旧任务数占比，即 TRACE 的 7/8 和 CRG 的 9/10。"
         "总分差等于即时分差加上后续变化贡献。最后一列给出未乘比例的 BWT 差。",
         table(["底座和基准", "对照", "最终差", "即时差", "后续变化贡献", "BWT 差"], sorted(deltas), 2),
         matched_section(matched),
