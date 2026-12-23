@@ -101,11 +101,14 @@ def prepare(model, bench, dev):
     with native_backend(cfg, training=False) as (backend, meta):
         G = prompt_matrix(*MODELS[model][:2], cfg.seed).to(cfg.device)
         info["weights"] = meta
+        probe_prompts = []
         for task in order(cfg, bench):
             for split in splits:
                 if split == cfg.eval_split:
                     rows = run.evaluation_records(cfg, Path(cfg.manifest), task, cfg.train_depth)
                     ids = eval_inputs(backend.tokenizer, cfg, task, rows)
+                    if dev:
+                        probe_prompts.extend(ids[:4])
                 else:
                     cap = cfg.train_cap if split == "train" else cfg.calibration_cap
                     examples = run.encode_split(backend, Path(cfg.manifest), task, split, cap, cfg.max_length)
@@ -117,6 +120,10 @@ def prepare(model, bench, dev):
                                             "count": len(ids), "unique": store["unique"]}
                 run.event("frozen_keys", task=task, split=split, seconds=round(time.monotonic() - start, 2),
                           count=len(ids), distinct=store["unique"])
+        if dev:
+            from .probe import native
+            native(backend, cfg, probe_prompts, MODELS[model][0])
+            info["probe_sha256"] = run.dataset_hash(out / "probe.json")
     info["seconds"] = time.monotonic() - start
     run.write_json(out / "receipt.json", info)
     return info
