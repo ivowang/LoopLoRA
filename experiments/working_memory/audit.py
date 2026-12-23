@@ -31,7 +31,8 @@ def verify_development(directory, files):
                 or (sum(comparisons), len(comparisons)) != (d["second_top10"], d["second_total"])
                 or d["reached"] != len(probe["prompts"])):
             raise ValueError("Missing or inconclusive cached prediction checks.")
-    if verify_probe(probe["expected"], matches) != {k: v for k, v in report.items() if k != "details"}:
+    ranked = {name: report["details"][name]["top"] for name in matches}
+    if verify_probe(probe["expected"], matches, ranked) != {k: v for k, v in report.items() if k != "details"}:
         raise ValueError("Inconsistent development metrics.")
 
 

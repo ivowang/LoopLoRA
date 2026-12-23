@@ -25,11 +25,37 @@ def verify_rows(expected, rows, routing):
             raise ValueError(f"Score, test sample or request identity mismatch for {task}.")
 
 
-def verify_probe(expected, actual):
-    changed = sum(a != b for a, b in zip(actual["zero"], actual["nonzero"], strict=True))
-    if not changed:
-        raise ValueError("The nonzero control intervention did not change any vLLM predictions.")
-    stats = {"changed": changed}
+def rank_effect(ranked):
+    """Concatenate changes in reciprocal rank, retaining task-example identity."""
+    result = {}
+    for sign, mode in ((-1, "zero"), (1, "nonzero")):
+        for row, tokens in enumerate(ranked[mode]):
+            for rank, token in enumerate(tokens, 1):
+                key = (row, token)
+                result[key] = result.get(key, 0.) + sign / rank
+    return result
+
+
+def verify_probe(expected, actual, ranked=None):
+    greedy = sum(a != b for a, b in zip(actual["zero"], actual["nonzero"], strict=True))
+    stats = {"greedy_changed": greedy, "changed": greedy}
+    if ranked is not None:
+        # A stable argmax is compatible with a changed distribution. Require that the *direction*
+        # of the change agrees across backends on the same prompt, including lower-ranked tokens.
+        for mode in ranked:
+            for row, token, ref in zip(ranked[mode], actual[mode], expected[mode], strict=True):
+                if len(row) != len(ref) or token not in row:
+                    raise ValueError("Incomplete vLLM candidate list.")
+        observed = rank_effect(ranked)
+        ref = rank_effect(expected)
+        energy = sum(v*v for v in observed.values()) * sum(v*v for v in ref.values())
+        cosine = sum(v * ref.get(k, 0.) for k, v in observed.items()) / max(energy ** .5, 1e-30)
+        if cosine < .5:
+            raise ValueError(f"Unmatched control effect on candidate ranks: {cosine}.")
+        stats["rank_delta_cosine"] = cosine
+        stats["changed"] = sum(a != b for a, b in zip(ranked["zero"], ranked["nonzero"], strict=True))
+    if not stats["changed"]:
+        raise ValueError("No response to the nonzero control intervention.")
     for mode in ("zero", "nonzero"):
         pairs = list(zip(expected[mode], actual[mode], strict=True))
         top1 = sum(row[0] == v for row, v in pairs)
@@ -52,17 +78,24 @@ def canary(cfg, engine, router, files):
         raise ValueError("Changed HF control probe.")
     data = read(path)
     prompts = data["prompts"]
-    actual, details = {}, {}
+    actual, details, ranked = {}, {}, {}
     for name, ctrl in probe.controls(prompts, MODELS[cfg.model][0], cfg.device).items():
         router.configure(prompts, ctrl)
-        tokens = engine.generate_tokens(prompts, 2)
+        sampling = engine.sampling_params(temperature=0., max_tokens=2, detokenize=False,
+                                          ignore_eos=True, logprobs=10)
+        outputs = engine.engine.generate([{"prompt_token_ids": row} for row in prompts], sampling, use_tqdm=False)
+        if [out.prompt_token_ids for out in outputs] != prompts:
+            raise ValueError("Development prompts reordered.")
+        tokens = [list(out.outputs[0].token_ids) for out in outputs]
+        tables = [out.outputs[0].logprobs[0] for out in outputs]
+        ranked[name] = [sorted(table, key=lambda tok: -table[tok].logprob)[:10] for table in tables]
         actual[name] = [row[0] for row in tokens]
         details[name] = router.validate()
         second = [row[1] in ref for row, first, ref in zip(tokens, data["expected"][name],
                                                           data["next"][name], strict=True)
                   if len(row) == 2 and row[0] == first[0]]
-        details[name].update(second_top10=verify_cached(second), second_total=len(second), tokens=tokens)
-    stats = verify_probe(data["expected"], actual)
+        details[name].update(second_top10=verify_cached(second), second_total=len(second), tokens=tokens, top=ranked[name])
+    stats = verify_probe(data["expected"], actual, ranked)
     run.event("development_control_check", **stats, details=details)
     return stats | {"details": details}
 

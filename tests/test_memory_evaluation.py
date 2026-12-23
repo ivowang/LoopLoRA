@@ -62,3 +62,14 @@ def test_modified_checkpoint_or_probes_cannot_pass_whole_run_validation():
             verify_binding(marker, expected | {key: "different"}, 2)
     with pytest.raises(ValueError):
         verify_binding(marker, expected, 4)
+
+
+def test_rank_alignment_detects_effect_when_greedy_token_is_unchanged():
+    expected = {"zero": [[5, 6, 7]] * 4, "nonzero": [[5, 7, 6]] * 4}
+    actual = {"zero": [5] * 4, "nonzero": [5] * 4}
+    stats = verify_probe(expected, actual, expected)
+    assert stats["greedy_changed"] == 0 and stats["changed"] == 4 and stats["rank_delta_cosine"] > .99
+    with pytest.raises(ValueError):
+        verify_probe(expected, actual, {k: expected["zero"] for k in actual})
+    with pytest.raises(ValueError):
+        verify_probe(expected, actual, {"zero": expected["nonzero"], "nonzero": expected["zero"]})
