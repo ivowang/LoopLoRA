@@ -15,8 +15,8 @@
 | 方法 | Ouro TRACE | Ouro CRG | Inkling TRACE | Inkling CRG |
 | --- | ---: | ---: | ---: | ---: |
 | Ours | 待启动 | 待启动 | [SwanLab](https://swanlab.cn/@ziyiwang/loora/runs/looplora_c31f931654eb4438a448) | 待启动 |
-| Ours + LoRA | 待启动 | 待启动 | [SwanLab](https://swanlab.cn/@ziyiwang/loora/runs/looplora_34f24b7df0e1c2c8878d) | 待启动 |
-| Ours + InfLoRA | [SwanLab](https://swanlab.cn/@ziyiwang/loora/runs/looplora_ae29f50e002300eed068) · [训练日志](../../experiments/working_memory/report/ouro-trace/wm-inflora-training.csv) | [SwanLab](https://swanlab.cn/@ziyiwang/loora/runs/looplora_c0f1dd6b72a98d2d644e) · [训练日志](../../experiments/working_memory/report/ouro-crg/wm-inflora-training.csv) | [SwanLab](https://swanlab.cn/@ziyiwang/loora/runs/looplora_35948df412e9d67c7b60) | [SwanLab](https://swanlab.cn/@ziyiwang/loora/runs/looplora_21f21a155c54649b80d5) |
+| Ours + LoRA | 待启动 | 待启动 | [SwanLab](https://swanlab.cn/@ziyiwang/loora/runs/looplora_34f24b7df0e1c2c8878d) | [SwanLab](https://swanlab.cn/@ziyiwang/loora/runs/looplora_8dd70fa2992f6082ca2b) |
+| Ours + InfLoRA | [SwanLab](https://swanlab.cn/@ziyiwang/loora/runs/looplora_ae29f50e002300eed068) · [训练日志](../../experiments/working_memory/report/ouro-trace/wm-inflora-training.csv) | [SwanLab](https://swanlab.cn/@ziyiwang/loora/runs/looplora_c0f1dd6b72a98d2d644e) · [训练日志](../../experiments/working_memory/report/ouro-crg/wm-inflora-training.csv) | [SwanLab](https://swanlab.cn/@ziyiwang/loora/runs/looplora_35948df412e9d67c7b60) | [SwanLab](https://swanlab.cn/@ziyiwang/loora/runs/looplora_21f21a155c54649b80d5) · [训练日志](../../experiments/working_memory/report/inkling-crg/wm-inflora-training.csv) |
 
 ## 主实验
 
