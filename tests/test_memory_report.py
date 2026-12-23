@@ -64,3 +64,16 @@ def test_summary_rows_separate_acquisition_from_backward_transfer():
     assert diff["subsequent"] == pytest.approx(7.)
     with pytest.raises(ValueError):
         decomposition(first, base, 10)
+
+
+def test_preflight_summary_counts_each_development_prompt_once():
+    from experiments.working_memory.report import diagnostic_row
+    report = {"changed": 6, "greedy_changed": 2, "rank_delta_cosine": .93,
+              "zero": {"top1": 8, "topk": 8, "total": 8}, "nonzero": {"top1": 7, "topk": 8, "total": 8},
+              "details": {"zero": {"second_total": 8, "second_top10": 8},
+                          "nonzero": {"second_total": 7, "second_top10": 6}}}
+    row = diagnostic_row([report] * 3)
+    assert row["top1"] == 15 and row["total"] == 16
+    assert row["second_top10"] == 14 and row["second_total"] == 15
+    with pytest.raises(ValueError):
+        diagnostic_row([report, report, report | {"greedy_changed": 0}])

@@ -31,6 +31,8 @@ CUDA_VISIBLE_DEVICES="" /root/.cache/looplora/swanlab-venv/bin/python -m experim
 
 ## 独立审查与预检
 
+[四套跨引擎数值对照](report/preflight.md) · [各检查点摘要](report/preflight.json)
+
 三位独立审查者分别检查了训练和投影、生成路径、实验协议。预检前加入了以下核验。
 
 - 训练时按历史基线逐阶段核对每轮答案 token、总填充量、优化步数和 InfLoRA 两次标定 token 数及阈值。每阶段在 HF 侧合并 Q/V，记录实际矩阵的字节摘要，加载到单卡 vLLM 后逐投影比较。

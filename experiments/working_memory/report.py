@@ -206,3 +206,56 @@ def trajectory_markdown(record):
         table(["任务", "样本", "优化步", "监督 token", "训练参数", "投影步", "最大 RMS", "末步 RMS", "训练", "评测"], budgets)
     ]) + "\n"
 
+
+
+def diagnostic_row(reports):
+    if len(reports) != len(ARMS):
+        raise ValueError("Missing development comparator.")
+    rows = []
+    for report in reports:
+        summary = {key: sum(report[k][key] for k in ("zero", "nonzero")) for key in ("top1", "topk", "total")}
+        summary.update({key: sum(report["details"][k][key] for k in ("zero", "nonzero"))
+                        for key in ("second_total", "second_top10")})
+        summary.update({k: report[k] for k in ("greedy_changed", "changed", "rank_delta_cosine")})
+        rows.append(summary)
+    if any(row != rows[0] for row in rows[1:]):
+        raise ValueError("Do not conflate different development canary results.")
+    return rows[0]
+
+
+def development():
+    verify_all(True)
+    rows, cases, probes = [], {}, {}
+    for model in MODELS:
+        for bench in BENCHES:
+            reports = []
+            for arm in ARMS:
+                directory = Path(recipe(model, bench, arm, dev=True).run_dir)
+                key = f"{model}/{bench}/{arm}"
+                results = [read(stage_path(directory, i)) for i in (1, 2)]
+                reports.append(read(directory / "canary.json"))
+                cases[key] = {"training_signature": read(directory / "training.json")["signature"],
+                              "controller_check_sha256": run.dataset_hash(directory / "canary.json"),
+                              "verified_qv_per_stage": [r["verified_qv"] for r in results],
+                              "checkpoints": [r["binding"]["checkpoint_sha256"] for r in results],
+                              "requests": sum(sum(m["requests"] for m in r["routing"].values()) for r in results)}
+            summary = diagnostic_row(reports)
+            probes[f"{model}/{bench}"] = summary
+            rows.append([NAMES[model], BENCH_LABEL[bench], summary["greedy_changed"],
+                         f"{summary['top1']}/{summary['total']}", f"{summary['topk']}/{summary['total']}",
+                         f"{summary['second_top10']}/{summary['second_total']}", f"{summary['rank_delta_cosine']:.3f}"])
+    OUTPUT.mkdir(parents=True, exist_ok=True)
+    run.write_json(OUTPUT / "preflight.json", {"cases": cases, "probes": probes, "status": "passed",
+                                               "evaluation": results[0]["binding"]["inference_sources"]})
+    doc = "\n\n".join([
+        "# 跨轮工作记忆的真实模型预检", "[方法与检查规则](../README.md) · [按配置查看校验摘要](preflight.json)",
+        "12 组独立配置均完成前两阶段训练、每阶段两项开发集评测和权重核验。合计 24 个检查点、288 条开发集预测。"
+        "组合版在每个阶段逐位核对训练端与 vLLM 侧的循环核 Q/V 投影，每个 Ouro 阶段 48 个，Inkling 阶段 24 个。",
+        "另取每套底座和基准的 8 条开发提示。对冻结底座分别用零控制和固定随机非零控制，产生 16 个首 token 对照。"
+        "三次独立启动时测得的指标相同，表中每组只统计一次。第一项计数表示 vLLM 控制干预后首选 token 变化的提示数。"
+        "余弦比较两套引擎上干预前后的候选倒数名次变化。缓存续写只比较首 token 相同的前缀。",
+        table(["底座", "基准", "首选改变 / 8", "首选相同", "首选在 HF 前十", "续写在 HF 前十", "变化余弦"], rows, 2),
+        "首 token 不一致的情况保留在统计中。正式评测使用各任务原生生成上限、EOS 和全量测试集。以上开发集生成与检查点均不计入主表。"
+    ])
+    (OUTPUT / "preflight.md").write_text(doc + "\n")
+
