@@ -2,6 +2,8 @@
 
 以 main 分支上的论文草稿为写作入口。本页索引完整分数、方法定义、复现实验和运行日志。 [paper.md](../paper.md) · [60 条训练记录 CSV](results.csv) · [两种 Fisher 基线及推导](studies/shared-fisher-lora/method.md) · [指标定义](../paper.md#43-指标与矩阵) · [归档标识](#实验名称与归档标识)
 
+**跨轮工作记忆（Ours）**　[方法与投影推导](studies/working-memory/method.md) · [三组实验协议](studies/working-memory/README.md)
+
 **长程训练中的遗忘**　[即时表现与净遗忘的分解](studies/long-training-retention/README.md) · [按模型、任务和预算查看全部表格与图](../experiments/long_training_retention/report/overview.md) · [离线复算与补推理](../experiments/long_training_retention/README.md) · [SwanLab](guides/swanlab.md#长程训练的旧任务保留)。这项研究使用种子 101 与固定开发集，单独记录在主实验之外。
 
 **跨轮预测的冻结检查点诊断**　[32 次切换总览](../experiments/cross-loop-prediction-seed11/report/overview.md) · [18 页主图](../experiments/cross-loop-prediction-seed11/report/figures/mechanism.pdf) · [6 页补充图](../experiments/cross-loop-prediction-seed11/report/resolution/supplement.pdf) · [实验方案](studies/cross-loop-prediction/README.md) · [评测协议](studies/cross-loop-prediction/protocol.md)。主干预、拆批和近零复测均已完成。第二步训练尚未启动。
