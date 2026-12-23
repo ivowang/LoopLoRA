@@ -6,7 +6,7 @@
 | --- | ---: | ---: | ---: | ---: | ---: |
 | [Ouro-1.4B Base × CRG](ouro-crg/README.md) | 9/9 | 18/20 | 25/27 | 27/27 | 16/18 |
 | [Ouro-1.4B Base × TRACE](ouro-trace/README.md) | 7/9 | 0/16 | 7/23 | 7/23 | 0/14 |
-| [Inkling 2 Mini Base × CRG](inkling-crg/README.md) | 8/9 | 2/20 | 9/27 | 17/27 | 2/18 |
+| [Inkling 2 Mini Base × CRG](inkling-crg/README.md) | 8/9 | 3/20 | 10/27 | 17/27 | 4/18 |
 | [Inkling 2 Mini Base × TRACE](inkling-trace/README.md) | 5/9 | 0/16 | 5/23 | 5/23 | 2/14 |
 
 两条线共用每组 128k、256k 完整任务终点。分母合计为 100 对不同终点。配对前逐一核对主评和独立重放，单臂到达的阶段在另一臂完成后计入配对。另有 36 个原生全任务混合快照已全部复核。
@@ -72,4 +72,5 @@
 | Ouro × CRG | 256k | 8 | 204,800 | 50.44 | 51.22 | +0.78 |
 | Ouro × CRG | 256k | 10 | 256,000 | 55.20 | 54.88 | −0.31 |
 | Inkling × CRG | 128k | 1 | 12,800 | 6.64 | 7.42 | +0.78 |
+| Inkling × CRG | 128k | 2 | 25,600 | 22.85 | 23.44 | +0.59 |
 | Inkling × CRG | 128k | 10 | 128,000 | 52.03 | 50.59 | −1.45 |
