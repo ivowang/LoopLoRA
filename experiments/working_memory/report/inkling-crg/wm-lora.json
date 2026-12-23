@@ -1,0 +1,3374 @@
+{
+  "arm": "wm-lora",
+  "benchmark": "crg",
+  "config": {
+    "arm": "wm-lora",
+    "baseline_sha256": "8db0c9e78ea83938b87aad26e5cf118b6e999b96da3bed32ae12a1a8cd3755c7",
+    "benchmark": "crg",
+    "controller_lr": 0.0003,
+    "hidden": 2304,
+    "manifest_sha256": "9eaa74307f5e7cbb7e6092d2bbe7e38146e198b6b06fad571b306ba7ddc5d068",
+    "native_recipe": {
+      "activation_checkpointing": true,
+      "auxiliary_depth_weight": 0.0,
+      "cache_dir": "/root/.cache/looplora/hf/hub",
+      "calibration_batch": 1,
+      "calibration_cap": 128,
+      "continuation": "last",
+      "deferred_evaluation": true,
+      "depth_gain_lr": 0.0,
+      "depths": [
+        3
+      ],
+      "device": "cuda",
+      "dtype": "bfloat16",
+      "effective_batch": 16,
+      "epochs": 3,
+      "eval_all_stages": false,
+      "eval_backend": "vllm",
+      "eval_batch": 64,
+      "eval_cache_gib": 12.0,
+      "eval_cap": 0,
+      "eval_seed": 3417,
+      "eval_split": "test",
+      "exclude_test_prompt_duplicates": false,
+      "frozen_reference": "/data0/ziyi/looplora/inkling-mini-trace-crg-seed11/crg/frozen-reference.json",
+      "full_task_grid": true,
+      "half_life": 2.0,
+      "initial_stage_checkpoint": null,
+      "keep_stages": true,
+      "learning_rate": 0.0003,
+      "manifest": "/data0/ziyi/looplora/crg-algorithmic-seed11-20261212-v2/data/manifest.json",
+      "max_length": 2048,
+      "max_new_tokens": 0,
+      "method": "lora",
+      "micro_batch": 16,
+      "microbatch_tokens": 2080,
+      "model": "inkling",
+      "order": "algorithmic",
+      "panel_all_stages": false,
+      "panel_cap": 0,
+      "primary_depths": [
+        3
+      ],
+      "probe_width": 8,
+      "rank": 8,
+      "residual_learning_rate": 0.0,
+      "residual_rank": 2,
+      "residual_warmup": 0.2,
+      "response_budget": 0.02,
+      "response_coefficient_lr": 0.005,
+      "response_radius": 3.5,
+      "response_sketch_width": 16,
+      "run_dir": "/data0/ziyi/looplora/working-memory-seed11/inkling/crg/wm-lora",
+      "sd_amplitude_lr": 0.0,
+      "seed": 11,
+      "shared_fisher_rank": 24,
+      "shared_fisher_readouts": [
+        2,
+        3,
+        4
+      ],
+      "spectral_fisher_depths": [
+        2,
+        4
+      ],
+      "spectral_gamma": 1.0,
+      "spectral_history_rank": 24,
+      "spectral_ramp": 0.1,
+      "spectral_route_lr": 0.0,
+      "spectral_sigma_lr_scale": 20.0,
+      "spectral_warmup": 0.1,
+      "stage_limit": 0,
+      "strength": 0.0,
+      "survival": 0.5,
+      "toy_checkpoint": null,
+      "train_cap": 1600,
+      "train_depth": 3,
+      "vllm_gpu_memory_utilization": 0.85,
+      "vllm_max_num_batched_tokens": 8192,
+      "vllm_max_num_seqs": 128
+    },
+    "order": [
+      "base_conversion",
+      "binary_alternation",
+      "binary_matrix",
+      "caesar_cipher",
+      "cryptarithm",
+      "isomorphic_strings",
+      "jugs",
+      "rotate_matrix",
+      "string_manipulation",
+      "ab"
+    ],
+    "qv": "lora",
+    "radius": 0.02,
+    "signature": "d82f112ca0dda0498e438d95e1d7e33dd581d0541b970b1b7eb242b859af1259",
+    "width": 120
+  },
+  "deltas_pp": {
+    "final-fisher": {
+      "average": -19.05,
+      "bwt": -20.166666666666668,
+      "immediate": -0.8999999999999952,
+      "subsequent": -18.15
+    },
+    "inflora": {
+      "average": -19.175000000000004,
+      "bwt": -20.083333333333336,
+      "immediate": -1.0999999999999954,
+      "subsequent": -18.075000000000003
+    },
+    "lora": {
+      "average": -1.8750000000000044,
+      "bwt": -0.6111111111111123,
+      "immediate": -1.3249999999999984,
+      "subsequent": -0.550000000000001
+    },
+    "ours-rank8": {
+      "average": -19.1,
+      "bwt": -19.861111111111114,
+      "immediate": -1.2249999999999983,
+      "subsequent": -17.875000000000004
+    }
+  },
+  "feature_receipt_sha256": "39e0ea40d5090d84f5ced989d2972e5dd61c680f502a96698741e3baef47a0b6",
+  "frozen": {
+    "ab": {
+      "correct": 0,
+      "count": 400,
+      "format_valid": 0,
+      "ids_sha256": "8a929ef76a1bf7433a4e3a27fef5dc931ef79ebdf3348406c4f2426d15cc0b0e",
+      "predictions_sha256": "cfb0b34c22113d1f69e6cd8fb924a86c757f7ba3a344f02bb70b9981c0c1205c",
+      "score": 0.0,
+      "seconds": 80.25487807393074
+    },
+    "base_conversion": {
+      "correct": 0,
+      "count": 400,
+      "format_valid": 0,
+      "ids_sha256": "94172eae2c05ca904f3ce6ae114a1751fa647cf77796e61c03580530ba9d1db8",
+      "predictions_sha256": "39be6573284a8bf614c049d71491d2650a7d2a1387d1e4ca937730d270cb4f24",
+      "score": 0.0,
+      "seconds": 15.719685848802328
+    },
+    "binary_alternation": {
+      "correct": 0,
+      "count": 400,
+      "format_valid": 0,
+      "ids_sha256": "9e6a046d4c0a1b97154fcbc1aff1d3b5616b9becd9c8aba5832c90aba4f99252",
+      "predictions_sha256": "75e02503470ba49547f1dcdee1c5fd9695ee9f5c56c26752105bddbbc076dc00",
+      "score": 0.0,
+      "seconds": 9.661154754459858
+    },
+    "binary_matrix": {
+      "correct": 0,
+      "count": 400,
+      "format_valid": 0,
+      "ids_sha256": "e29941e3324eba44ac440b6a1feca0a9b2a9ad90e1ed575a26161c0821cdd973",
+      "predictions_sha256": "8779fef69c0137a6d4f44fdada5d9af154333125c1d18beb661581ad2c6e7954",
+      "score": 0.0,
+      "seconds": 99.84942420199513
+    },
+    "caesar_cipher": {
+      "correct": 0,
+      "count": 400,
+      "format_valid": 0,
+      "ids_sha256": "6d9561bf8d6dce1c4ab5e6279ed1cc577d98023eb8a5958fc777c99d2f5112dd",
+      "predictions_sha256": "21b53754cef8e0b7bdd59e0590f541f267908e82b5919fcc9c148572286be434",
+      "score": 0.0,
+      "seconds": 63.14998426660895
+    },
+    "cryptarithm": {
+      "correct": 0,
+      "count": 400,
+      "format_valid": 0,
+      "ids_sha256": "60d5d70b9faca54e589f77bd5f424fd5039cc4d4b37d50ec086457e0d8f4fb28",
+      "predictions_sha256": "09e93ea295f66793cabe409430c1803f76b2513fde1735bd5662bc45f2183b10",
+      "score": 0.0,
+      "seconds": 5.5063357055187225
+    },
+    "isomorphic_strings": {
+      "correct": 0,
+      "count": 400,
+      "format_valid": 0,
+      "ids_sha256": "207fcda87320c6b82c7da79d266c58ff1ac4ce89a6f256c6418f390a6a3b4026",
+      "predictions_sha256": "43bef7a28265186fa900721b193506ecf313eabf685a814138c14cdd6e8537d2",
+      "score": 0.0,
+      "seconds": 9.297131404280663
+    },
+    "jugs": {
+      "correct": 0,
+      "count": 400,
+      "format_valid": 0,
+      "ids_sha256": "4f4ab20ca5c9cb3ebc3f972d6ce096d6cad922aeef06f61b58d4e4493956dd8d",
+      "predictions_sha256": "e49ba96b37f005c1abfde23fa1df03c354ed12b9f3b96253a825b72ab397e41d",
+      "score": 0.0,
+      "seconds": 98.82020626217127
+    },
+    "rotate_matrix": {
+      "correct": 0,
+      "count": 400,
+      "format_valid": 0,
+      "ids_sha256": "d98268313ac2f6c5cae5d17d5c3aba5747e2603c4d6c0414a337a4bb720f5888",
+      "predictions_sha256": "e0d28435fae0c35e96a793c000ff9f003f75c673987517e6ac8b2377302cc647",
+      "score": 0.0,
+      "seconds": 117.84459270909429
+    },
+    "string_manipulation": {
+      "correct": 0,
+      "count": 400,
+      "format_valid": 0,
+      "ids_sha256": "160aa30850e9ad5c72de86391321f6a9c7b5f579f290f994b1b9cb9c2cbfc49d",
+      "predictions_sha256": "54d1c291f7389d0cb37a79687425d267ce7745359b4ae423665193ac4c0d80ae",
+      "score": 0.0,
+      "seconds": 64.74680529907346
+    }
+  },
+  "inference_sources": {
+    "experiments/working_memory/evaluate.py": "4a872c5e6b8440025ad862ba454283994270ca6c3818fd7dcacf3b937eba611f",
+    "experiments/working_memory/features.py": "cc6efb97da6c63363a0f721f44706ce0c153b383433dc8035bd3ae1c394a1308",
+    "experiments/working_memory/probe.py": "effca56c9d3084b665564bdb6756116d635692eb6a332c88182de8656e522590",
+    "experiments/working_memory/protocol.py": "67b9f676d9197a369581d17b2d0ca54e56484f596b877444d604210740e86e2d",
+    "looplora/memory/controller.py": "cbb84279083f6e8d36d3be5d341b0a2c655913827c6747f6bf6e5a3860cbaf64",
+    "vllm_memory": "2283ed246080acec309047744719bee151c7648bc344421c6d7739721aba2bf0"
+  },
+  "matrix": {
+    "1": {
+      "ab": {
+        "correct": 2,
+        "count": 400,
+        "format_valid": 400,
+        "ids_sha256": "8a929ef76a1bf7433a4e3a27fef5dc931ef79ebdf3348406c4f2426d15cc0b0e",
+        "predictions_sha256": "0e106255dad26a99f3602f36c0fe7d87dd30a802df7edc48049803a9e908666b",
+        "score": 0.005,
+        "seconds": 35.99738264083862
+      },
+      "base_conversion": {
+        "correct": 34,
+        "count": 400,
+        "format_valid": 395,
+        "ids_sha256": "94172eae2c05ca904f3ce6ae114a1751fa647cf77796e61c03580530ba9d1db8",
+        "predictions_sha256": "7075391f9646c19279f7bc9b3f09429efb69dbe4b1e83040ae5eaa3edb5698aa",
+        "score": 0.085,
+        "seconds": 5.260014828294516
+      },
+      "binary_alternation": {
+        "correct": 54,
+        "count": 400,
+        "format_valid": 400,
+        "ids_sha256": "9e6a046d4c0a1b97154fcbc1aff1d3b5616b9becd9c8aba5832c90aba4f99252",
+        "predictions_sha256": "ade90e59f61922d8347dc735da622a053002e3c74dc5e134bada2158b271854f",
+        "score": 0.135,
+        "seconds": 4.559202317148447
+      },
+      "binary_matrix": {
+        "correct": 12,
+        "count": 400,
+        "format_valid": 212,
+        "ids_sha256": "e29941e3324eba44ac440b6a1feca0a9b2a9ad90e1ed575a26161c0821cdd973",
+        "predictions_sha256": "8ee6fa6b96176523a6189ec97c96b1a75f099f6a427069836a70cb344e7d3f31",
+        "score": 0.03,
+        "seconds": 46.069891933351755
+      },
+      "caesar_cipher": {
+        "correct": 0,
+        "count": 400,
+        "format_valid": 78,
+        "ids_sha256": "6d9561bf8d6dce1c4ab5e6279ed1cc577d98023eb8a5958fc777c99d2f5112dd",
+        "predictions_sha256": "f27a3713d0f907bee4fdca817ff08d28c1c6e341e2e9a733e037975726dfaf06",
+        "score": 0.0,
+        "seconds": 20.380265790969133
+      },
+      "cryptarithm": {
+        "correct": 0,
+        "count": 400,
+        "format_valid": 118,
+        "ids_sha256": "60d5d70b9faca54e589f77bd5f424fd5039cc4d4b37d50ec086457e0d8f4fb28",
+        "predictions_sha256": "2a3dafff6121502ab21350a2c948467f655991efa2af9e557485ad12a0f396d7",
+        "score": 0.0,
+        "seconds": 58.616532523185015
+      },
+      "isomorphic_strings": {
+        "correct": 154,
+        "count": 400,
+        "format_valid": 336,
+        "ids_sha256": "207fcda87320c6b82c7da79d266c58ff1ac4ce89a6f256c6418f390a6a3b4026",
+        "predictions_sha256": "699a968b3f3d708ec4fdcfd9370103bdf5be9f11a5102f44877f7dd49f753bf5",
+        "score": 0.385,
+        "seconds": 3.7036676295101643
+      },
+      "jugs": {
+        "correct": 13,
+        "count": 400,
+        "format_valid": 337,
+        "ids_sha256": "4f4ab20ca5c9cb3ebc3f972d6ce096d6cad922aeef06f61b58d4e4493956dd8d",
+        "predictions_sha256": "8a803d098385cb27ae5577c7f4446a383f59335f8bc4374feba2af5e0103a9de",
+        "score": 0.0325,
+        "seconds": 85.43813951313496
+      },
+      "rotate_matrix": {
+        "correct": 109,
+        "count": 400,
+        "format_valid": 386,
+        "ids_sha256": "d98268313ac2f6c5cae5d17d5c3aba5747e2603c4d6c0414a337a4bb720f5888",
+        "predictions_sha256": "7bd3bdf5f5f7711bc0c170bc0da9f54b5c79371e928cb35cb9be11c959198695",
+        "score": 0.2725,
+        "seconds": 26.77623800560832
+      },
+      "string_manipulation": {
+        "correct": 5,
+        "count": 400,
+        "format_valid": 400,
+        "ids_sha256": "160aa30850e9ad5c72de86391321f6a9c7b5f579f290f994b1b9cb9c2cbfc49d",
+        "predictions_sha256": "091b0c7069880fa39ec5f6de906473c9db7d0aebe3c18f1fd21a12632c44dc5a",
+        "score": 0.0125,
+        "seconds": 13.863807082176208
+      }
+    },
+    "10": {
+      "ab": {
+        "correct": 278,
+        "count": 400,
+        "format_valid": 400,
+        "ids_sha256": "8a929ef76a1bf7433a4e3a27fef5dc931ef79ebdf3348406c4f2426d15cc0b0e",
+        "predictions_sha256": "c9e9674e48fcfaa5aef33922e17064af8ae0ef54677ba635688a5f50cbb9194f",
+        "score": 0.695,
+        "seconds": 18.323555521667004
+      },
+      "base_conversion": {
+        "correct": 19,
+        "count": 400,
+        "format_valid": 387,
+        "ids_sha256": "94172eae2c05ca904f3ce6ae114a1751fa647cf77796e61c03580530ba9d1db8",
+        "predictions_sha256": "d7903a58a5ac2cd455687f10e2eb5ae058d1ae1e79f1d41150285eb8bbfde56f",
+        "score": 0.0475,
+        "seconds": 4.986428070813417
+      },
+      "binary_alternation": {
+        "correct": 106,
+        "count": 400,
+        "format_valid": 400,
+        "ids_sha256": "9e6a046d4c0a1b97154fcbc1aff1d3b5616b9becd9c8aba5832c90aba4f99252",
+        "predictions_sha256": "210879b506aaec36b52b110f359dc3e0972248c62fd2aeea68454a6444d332b2",
+        "score": 0.265,
+        "seconds": 4.513057738542557
+      },
+      "binary_matrix": {
+        "correct": 9,
+        "count": 400,
+        "format_valid": 386,
+        "ids_sha256": "e29941e3324eba44ac440b6a1feca0a9b2a9ad90e1ed575a26161c0821cdd973",
+        "predictions_sha256": "5b66cf0b157da5d0dff5381ffbae982277c6c7d8619e52cc564e77ae9fb8bfa1",
+        "score": 0.0225,
+        "seconds": 31.401797026395798
+      },
+      "caesar_cipher": {
+        "correct": 0,
+        "count": 400,
+        "format_valid": 281,
+        "ids_sha256": "6d9561bf8d6dce1c4ab5e6279ed1cc577d98023eb8a5958fc777c99d2f5112dd",
+        "predictions_sha256": "9e89374f29c45f34c12a7146baf0309955c42499bde51a42ffef88b102d635db",
+        "score": 0.0,
+        "seconds": 20.175215877592564
+      },
+      "cryptarithm": {
+        "correct": 0,
+        "count": 400,
+        "format_valid": 281,
+        "ids_sha256": "60d5d70b9faca54e589f77bd5f424fd5039cc4d4b37d50ec086457e0d8f4fb28",
+        "predictions_sha256": "18a41b812169eb91e326941874d7f21df744285a11d168211e6a8bb29e842212",
+        "score": 0.0,
+        "seconds": 36.84557796269655
+      },
+      "isomorphic_strings": {
+        "correct": 213,
+        "count": 400,
+        "format_valid": 372,
+        "ids_sha256": "207fcda87320c6b82c7da79d266c58ff1ac4ce89a6f256c6418f390a6a3b4026",
+        "predictions_sha256": "48eae6bb91d7839a831faa4167726858a529489d08e209b8a89085753a6c5b2a",
+        "score": 0.5325,
+        "seconds": 4.272867523133755
+      },
+      "jugs": {
+        "correct": 26,
+        "count": 400,
+        "format_valid": 240,
+        "ids_sha256": "4f4ab20ca5c9cb3ebc3f972d6ce096d6cad922aeef06f61b58d4e4493956dd8d",
+        "predictions_sha256": "1b73519087818a7279f808ff7c23f4de8420c6e44390f9850a291cb4ec5b5839",
+        "score": 0.065,
+        "seconds": 25.743339896202087
+      },
+      "rotate_matrix": {
+        "correct": 323,
+        "count": 400,
+        "format_valid": 397,
+        "ids_sha256": "d98268313ac2f6c5cae5d17d5c3aba5747e2603c4d6c0414a337a4bb720f5888",
+        "predictions_sha256": "3557107cb5f969bc4974fd14ae7b8f8101e8e74c78197c5a8db56eb05abd9014",
+        "score": 0.8075,
+        "seconds": 25.585687916725874
+      },
+      "string_manipulation": {
+        "correct": 176,
+        "count": 400,
+        "format_valid": 400,
+        "ids_sha256": "160aa30850e9ad5c72de86391321f6a9c7b5f579f290f994b1b9cb9c2cbfc49d",
+        "predictions_sha256": "9f5b35768691b2beb240f5518d2ac21163cd43cb7d4903059cc1bd10f09765bd",
+        "score": 0.44,
+        "seconds": 12.640449866652489
+      }
+    },
+    "2": {
+      "ab": {
+        "correct": 1,
+        "count": 400,
+        "format_valid": 399,
+        "ids_sha256": "8a929ef76a1bf7433a4e3a27fef5dc931ef79ebdf3348406c4f2426d15cc0b0e",
+        "predictions_sha256": "db535d3514f46fe1e94c5977f29eea73aa48a2d32b02033fd73d669972732d2d",
+        "score": 0.0025,
+        "seconds": 27.086463283747435
+      },
+      "base_conversion": {
+        "correct": 31,
+        "count": 400,
+        "format_valid": 387,
+        "ids_sha256": "94172eae2c05ca904f3ce6ae114a1751fa647cf77796e61c03580530ba9d1db8",
+        "predictions_sha256": "d6e22b25210ebb1cf8dd9aec905a98c4ae8eea9aa81b281dd3ec945452ba60c9",
+        "score": 0.0775,
+        "seconds": 7.491759859025478
+      },
+      "binary_alternation": {
+        "correct": 136,
+        "count": 400,
+        "format_valid": 400,
+        "ids_sha256": "9e6a046d4c0a1b97154fcbc1aff1d3b5616b9becd9c8aba5832c90aba4f99252",
+        "predictions_sha256": "96b317cd8ed59885c9bae10c8ad8e939e962b4786f32486970b047eec1c26182",
+        "score": 0.34,
+        "seconds": 4.587413381785154
+      },
+      "binary_matrix": {
+        "correct": 27,
+        "count": 400,
+        "format_valid": 370,
+        "ids_sha256": "e29941e3324eba44ac440b6a1feca0a9b2a9ad90e1ed575a26161c0821cdd973",
+        "predictions_sha256": "a1d09e750b484e02483662b1a2143e4853c5377edddd214456ca287a68a8ffa4",
+        "score": 0.0675,
+        "seconds": 32.64802214503288
+      },
+      "caesar_cipher": {
+        "correct": 0,
+        "count": 400,
+        "format_valid": 55,
+        "ids_sha256": "6d9561bf8d6dce1c4ab5e6279ed1cc577d98023eb8a5958fc777c99d2f5112dd",
+        "predictions_sha256": "56f0551c60f89989feeecc7f93434ae889e7c4bce40dbdc2cc8f61ce8ffec6ba",
+        "score": 0.0,
+        "seconds": 18.358321100473404
+      },
+      "cryptarithm": {
+        "correct": 0,
+        "count": 400,
+        "format_valid": 120,
+        "ids_sha256": "60d5d70b9faca54e589f77bd5f424fd5039cc4d4b37d50ec086457e0d8f4fb28",
+        "predictions_sha256": "17dea740cc94954769943647607514ea56f0e198ac1599c6693229a55d870746",
+        "score": 0.0,
+        "seconds": 27.96540307253599
+      },
+      "isomorphic_strings": {
+        "correct": 213,
+        "count": 400,
+        "format_valid": 400,
+        "ids_sha256": "207fcda87320c6b82c7da79d266c58ff1ac4ce89a6f256c6418f390a6a3b4026",
+        "predictions_sha256": "53af461598cfba52513a8cdfb236b8c02eb4351ea185b1c626e7dc9715986c90",
+        "score": 0.5325,
+        "seconds": 3.532464951276779
+      },
+      "jugs": {
+        "correct": 21,
+        "count": 400,
+        "format_valid": 377,
+        "ids_sha256": "4f4ab20ca5c9cb3ebc3f972d6ce096d6cad922aeef06f61b58d4e4493956dd8d",
+        "predictions_sha256": "9edd7d2b1402d190de935916c9cef924af4c91af740e5517fd25032cfd07ac07",
+        "score": 0.0525,
+        "seconds": 80.9716200530529
+      },
+      "rotate_matrix": {
+        "correct": 134,
+        "count": 400,
+        "format_valid": 309,
+        "ids_sha256": "d98268313ac2f6c5cae5d17d5c3aba5747e2603c4d6c0414a337a4bb720f5888",
+        "predictions_sha256": "7d87c54b8dcf314393430071d093ed70c80546b921c3c2b43320c20981e9186e",
+        "score": 0.335,
+        "seconds": 30.332288332283497
+      },
+      "string_manipulation": {
+        "correct": 0,
+        "count": 400,
+        "format_valid": 390,
+        "ids_sha256": "160aa30850e9ad5c72de86391321f6a9c7b5f579f290f994b1b9cb9c2cbfc49d",
+        "predictions_sha256": "9210dbc0bd168056696a621812aa924c935d88ea29b18f5daf0daa1b0d31369c",
+        "score": 0.0,
+        "seconds": 11.996364038437605
+      }
+    },
+    "3": {
+      "ab": {
+        "correct": 0,
+        "count": 400,
+        "format_valid": 275,
+        "ids_sha256": "8a929ef76a1bf7433a4e3a27fef5dc931ef79ebdf3348406c4f2426d15cc0b0e",
+        "predictions_sha256": "8f843ebb99e709ece71d64ac7cf9dfb652081534f494a5149cc61426c6e5b39e",
+        "score": 0.0,
+        "seconds": 79.01381080597639
+      },
+      "base_conversion": {
+        "correct": 24,
+        "count": 400,
+        "format_valid": 353,
+        "ids_sha256": "94172eae2c05ca904f3ce6ae114a1751fa647cf77796e61c03580530ba9d1db8",
+        "predictions_sha256": "3e4233975a62e6aee23809a5aaa4791f5eb04b4f620c7636b79bb8180eec0f01",
+        "score": 0.06,
+        "seconds": 15.42665283754468
+      },
+      "binary_alternation": {
+        "correct": 138,
+        "count": 400,
+        "format_valid": 400,
+        "ids_sha256": "9e6a046d4c0a1b97154fcbc1aff1d3b5616b9becd9c8aba5832c90aba4f99252",
+        "predictions_sha256": "012f3ddf0c6cf9810a98619a3a7e810b92bc04caa31c0fd0baaa6b5360ac8cfb",
+        "score": 0.345,
+        "seconds": 4.601639434695244
+      },
+      "binary_matrix": {
+        "correct": 385,
+        "count": 400,
+        "format_valid": 400,
+        "ids_sha256": "e29941e3324eba44ac440b6a1feca0a9b2a9ad90e1ed575a26161c0821cdd973",
+        "predictions_sha256": "07e2dcd738ced12ea50679e0cec44a4741f51f5d57576752e001f53246b7fbc7",
+        "score": 0.9625,
+        "seconds": 31.968931309878826
+      },
+      "caesar_cipher": {
+        "correct": 0,
+        "count": 400,
+        "format_valid": 6,
+        "ids_sha256": "6d9561bf8d6dce1c4ab5e6279ed1cc577d98023eb8a5958fc777c99d2f5112dd",
+        "predictions_sha256": "9d9f20448090aa1ce038e43db030e4ce3548880135d6af3e30dc84c35ca3bf1a",
+        "score": 0.0,
+        "seconds": 27.80922583863139
+      },
+      "cryptarithm": {
+        "correct": 0,
+        "count": 400,
+        "format_valid": 159,
+        "ids_sha256": "60d5d70b9faca54e589f77bd5f424fd5039cc4d4b37d50ec086457e0d8f4fb28",
+        "predictions_sha256": "d426668d327eb4f78ad69d613c65e3a058bfcb0811916e267573225b77bf547f",
+        "score": 0.0,
+        "seconds": 53.16369631513953
+      },
+      "isomorphic_strings": {
+        "correct": 170,
+        "count": 400,
+        "format_valid": 386,
+        "ids_sha256": "207fcda87320c6b82c7da79d266c58ff1ac4ce89a6f256c6418f390a6a3b4026",
+        "predictions_sha256": "774b2354811924a184445f98f0c4f383f5686db3ebcf4bc07182d535a03655d5",
+        "score": 0.425,
+        "seconds": 5.680335622280836
+      },
+      "jugs": {
+        "correct": 0,
+        "count": 400,
+        "format_valid": 0,
+        "ids_sha256": "4f4ab20ca5c9cb3ebc3f972d6ce096d6cad922aeef06f61b58d4e4493956dd8d",
+        "predictions_sha256": "98bf3f334820dd80ac8d2bfeec112ee8d71a3183766e241b2e9054b6a260445a",
+        "score": 0.0,
+        "seconds": 116.20041608065367
+      },
+      "rotate_matrix": {
+        "correct": 152,
+        "count": 400,
+        "format_valid": 388,
+        "ids_sha256": "d98268313ac2f6c5cae5d17d5c3aba5747e2603c4d6c0414a337a4bb720f5888",
+        "predictions_sha256": "1491c0edfab96f7ffecf35afae40a465f74c4c486d37823985d11d776f94d714",
+        "score": 0.38,
+        "seconds": 26.308583430945873
+      },
+      "string_manipulation": {
+        "correct": 2,
+        "count": 400,
+        "format_valid": 395,
+        "ids_sha256": "160aa30850e9ad5c72de86391321f6a9c7b5f579f290f994b1b9cb9c2cbfc49d",
+        "predictions_sha256": "ca63c6ab22521be6f4aef2334df04a8b6097fcce0eb8c568ef9834990cd68147",
+        "score": 0.005,
+        "seconds": 21.597352154552937
+      }
+    },
+    "4": {
+      "ab": {
+        "correct": 0,
+        "count": 400,
+        "format_valid": 216,
+        "ids_sha256": "8a929ef76a1bf7433a4e3a27fef5dc931ef79ebdf3348406c4f2426d15cc0b0e",
+        "predictions_sha256": "2e3ea454d4c7f881a7154cea608444ee03bd1210fda622a37f15faa452ac0dd9",
+        "score": 0.0,
+        "seconds": 66.74786746874452
+      },
+      "base_conversion": {
+        "correct": 15,
+        "count": 400,
+        "format_valid": 391,
+        "ids_sha256": "94172eae2c05ca904f3ce6ae114a1751fa647cf77796e61c03580530ba9d1db8",
+        "predictions_sha256": "04caba59054a8d8f9b4fa8ed24c306dcf32f5e179c27a4bd3d8214411dec8b81",
+        "score": 0.0375,
+        "seconds": 4.607350822538137
+      },
+      "binary_alternation": {
+        "correct": 18,
+        "count": 400,
+        "format_valid": 400,
+        "ids_sha256": "9e6a046d4c0a1b97154fcbc1aff1d3b5616b9becd9c8aba5832c90aba4f99252",
+        "predictions_sha256": "dd429eccd530954dd4a2f22b0ce356326f99320bd5cc3269900231a2a57d8be0",
+        "score": 0.045,
+        "seconds": 4.527918826788664
+      },
+      "binary_matrix": {
+        "correct": 197,
+        "count": 400,
+        "format_valid": 400,
+        "ids_sha256": "e29941e3324eba44ac440b6a1feca0a9b2a9ad90e1ed575a26161c0821cdd973",
+        "predictions_sha256": "b128d5300ecc49918ba4e7a011621b4e0cfea78ccb75cd38f5b41785debc7540",
+        "score": 0.4925,
+        "seconds": 31.562661170959473
+      },
+      "caesar_cipher": {
+        "correct": 0,
+        "count": 400,
+        "format_valid": 395,
+        "ids_sha256": "6d9561bf8d6dce1c4ab5e6279ed1cc577d98023eb8a5958fc777c99d2f5112dd",
+        "predictions_sha256": "8c0f199ada659a8a1ffb4e50af31af09a24594b19e2d80a99902db69af376616",
+        "score": 0.0,
+        "seconds": 12.355805195868015
+      },
+      "cryptarithm": {
+        "correct": 0,
+        "count": 400,
+        "format_valid": 18,
+        "ids_sha256": "60d5d70b9faca54e589f77bd5f424fd5039cc4d4b37d50ec086457e0d8f4fb28",
+        "predictions_sha256": "179be746bfac11583716bde6ef55243071912ec2d81a97fe282e2874c488ba2d",
+        "score": 0.0,
+        "seconds": 87.7517376281321
+      },
+      "isomorphic_strings": {
+        "correct": 186,
+        "count": 400,
+        "format_valid": 370,
+        "ids_sha256": "207fcda87320c6b82c7da79d266c58ff1ac4ce89a6f256c6418f390a6a3b4026",
+        "predictions_sha256": "522ab308612d9cd3d039f1f03e7c47cf0cdc95ce90cf05e2cf62681a7d94896a",
+        "score": 0.465,
+        "seconds": 5.4775254018604755
+      },
+      "jugs": {
+        "correct": 11,
+        "count": 400,
+        "format_valid": 287,
+        "ids_sha256": "4f4ab20ca5c9cb3ebc3f972d6ce096d6cad922aeef06f61b58d4e4493956dd8d",
+        "predictions_sha256": "705a28405e3dc01436c07fb8e58a7183081ea8d0dbf7c9d80e2fb89b86daedb7",
+        "score": 0.0275,
+        "seconds": 115.24531149119139
+      },
+      "rotate_matrix": {
+        "correct": 33,
+        "count": 400,
+        "format_valid": 395,
+        "ids_sha256": "d98268313ac2f6c5cae5d17d5c3aba5747e2603c4d6c0414a337a4bb720f5888",
+        "predictions_sha256": "03b293a173a521ec45c75eb5e3313107e46f2a44c3d9b7bb250131032332e53d",
+        "score": 0.0825,
+        "seconds": 25.690658438950777
+      },
+      "string_manipulation": {
+        "correct": 36,
+        "count": 400,
+        "format_valid": 391,
+        "ids_sha256": "160aa30850e9ad5c72de86391321f6a9c7b5f579f290f994b1b9cb9c2cbfc49d",
+        "predictions_sha256": "858eb93daa5ff1c6fa2a31644717871d273bc533c9bdd63176dea8795e4b698a",
+        "score": 0.09,
+        "seconds": 36.069444704800844
+      }
+    },
+    "5": {
+      "ab": {
+        "correct": 0,
+        "count": 400,
+        "format_valid": 400,
+        "ids_sha256": "8a929ef76a1bf7433a4e3a27fef5dc931ef79ebdf3348406c4f2426d15cc0b0e",
+        "predictions_sha256": "239bf06eaabbd6041455e1b9fb46f2ea3fcb74f1ed3aeb367a199b5802daede6",
+        "score": 0.0,
+        "seconds": 43.94365205988288
+      },
+      "base_conversion": {
+        "correct": 24,
+        "count": 400,
+        "format_valid": 385,
+        "ids_sha256": "94172eae2c05ca904f3ce6ae114a1751fa647cf77796e61c03580530ba9d1db8",
+        "predictions_sha256": "634a677444208d776c6975f86b60e590699f11dfa7ea4562105dcf2a6c1830e6",
+        "score": 0.06,
+        "seconds": 4.7151851281523705
+      },
+      "binary_alternation": {
+        "correct": 49,
+        "count": 400,
+        "format_valid": 399,
+        "ids_sha256": "9e6a046d4c0a1b97154fcbc1aff1d3b5616b9becd9c8aba5832c90aba4f99252",
+        "predictions_sha256": "086dcfcbf9be03244692bec218d4e3b3672fc5e16726ab898eae802b98634621",
+        "score": 0.1225,
+        "seconds": 5.303600482642651
+      },
+      "binary_matrix": {
+        "correct": 61,
+        "count": 400,
+        "format_valid": 225,
+        "ids_sha256": "e29941e3324eba44ac440b6a1feca0a9b2a9ad90e1ed575a26161c0821cdd973",
+        "predictions_sha256": "5042ab50d1d32b81efb45a6f52f7a875fa07387173a608824a699c90909e8261",
+        "score": 0.1525,
+        "seconds": 30.62404251471162
+      },
+      "caesar_cipher": {
+        "correct": 0,
+        "count": 400,
+        "format_valid": 392,
+        "ids_sha256": "6d9561bf8d6dce1c4ab5e6279ed1cc577d98023eb8a5958fc777c99d2f5112dd",
+        "predictions_sha256": "837d5a180bbf8e8b7aea3648b2177e3776fb07ac0331fca6528bd94633fe669a",
+        "score": 0.0,
+        "seconds": 16.594623781740665
+      },
+      "cryptarithm": {
+        "correct": 0,
+        "count": 400,
+        "format_valid": 381,
+        "ids_sha256": "60d5d70b9faca54e589f77bd5f424fd5039cc4d4b37d50ec086457e0d8f4fb28",
+        "predictions_sha256": "fa32af5ea83ba9f232e15f314b58c2589b3a4658a04d128f3de3af64e4b10c29",
+        "score": 0.0,
+        "seconds": 25.00249044969678
+      },
+      "isomorphic_strings": {
+        "correct": 201,
+        "count": 400,
+        "format_valid": 399,
+        "ids_sha256": "207fcda87320c6b82c7da79d266c58ff1ac4ce89a6f256c6418f390a6a3b4026",
+        "predictions_sha256": "e53670ec710d237e5b37d7e1f41fdc6dca0500280db22b67357f7412b8ac2c7e",
+        "score": 0.5025,
+        "seconds": 3.527437597513199
+      },
+      "jugs": {
+        "correct": 12,
+        "count": 400,
+        "format_valid": 400,
+        "ids_sha256": "4f4ab20ca5c9cb3ebc3f972d6ce096d6cad922aeef06f61b58d4e4493956dd8d",
+        "predictions_sha256": "e98328b0a8a8db92e2fab89cfe6ae0b5ff7b0161fcaf7f9d5c6b88ed40330ac6",
+        "score": 0.03,
+        "seconds": 39.14996763691306
+      },
+      "rotate_matrix": {
+        "correct": 56,
+        "count": 400,
+        "format_valid": 377,
+        "ids_sha256": "d98268313ac2f6c5cae5d17d5c3aba5747e2603c4d6c0414a337a4bb720f5888",
+        "predictions_sha256": "386e649ddb73c99d45d30aa4025845b6da45eba8ea8b80470a69ad1d5e23b44f",
+        "score": 0.14,
+        "seconds": 25.743588786572218
+      },
+      "string_manipulation": {
+        "correct": 3,
+        "count": 400,
+        "format_valid": 399,
+        "ids_sha256": "160aa30850e9ad5c72de86391321f6a9c7b5f579f290f994b1b9cb9c2cbfc49d",
+        "predictions_sha256": "0e71558bee0f32e68c7fedd6bf361fe0fe5d4c496c9bdb1f11a5674ceb56520f",
+        "score": 0.0075,
+        "seconds": 11.990971818566322
+      }
+    },
+    "6": {
+      "ab": {
+        "correct": 0,
+        "count": 400,
+        "format_valid": 400,
+        "ids_sha256": "8a929ef76a1bf7433a4e3a27fef5dc931ef79ebdf3348406c4f2426d15cc0b0e",
+        "predictions_sha256": "0b91a67f200054cfbccadbee39aab465d26d97ced5403b60bc72ab24dcfe7dd5",
+        "score": 0.0,
+        "seconds": 36.36157834157348
+      },
+      "base_conversion": {
+        "correct": 23,
+        "count": 400,
+        "format_valid": 390,
+        "ids_sha256": "94172eae2c05ca904f3ce6ae114a1751fa647cf77796e61c03580530ba9d1db8",
+        "predictions_sha256": "0407323023bfa916e09f6b3ebfd46766c0c981170b0cfd6617928b4a25de5526",
+        "score": 0.0575,
+        "seconds": 5.083894457668066
+      },
+      "binary_alternation": {
+        "correct": 10,
+        "count": 400,
+        "format_valid": 400,
+        "ids_sha256": "9e6a046d4c0a1b97154fcbc1aff1d3b5616b9becd9c8aba5832c90aba4f99252",
+        "predictions_sha256": "3551a0002f53b7ab093edab338be319d8124919beac3e05fe569ad061f2fadf9",
+        "score": 0.025,
+        "seconds": 4.528505973517895
+      },
+      "binary_matrix": {
+        "correct": 36,
+        "count": 400,
+        "format_valid": 252,
+        "ids_sha256": "e29941e3324eba44ac440b6a1feca0a9b2a9ad90e1ed575a26161c0821cdd973",
+        "predictions_sha256": "84a841d45f70798072cac8fe49dd7ca1520f96462cbec1840317e19a034f129e",
+        "score": 0.09,
+        "seconds": 31.8558208681643
+      },
+      "caesar_cipher": {
+        "correct": 0,
+        "count": 400,
+        "format_valid": 399,
+        "ids_sha256": "6d9561bf8d6dce1c4ab5e6279ed1cc577d98023eb8a5958fc777c99d2f5112dd",
+        "predictions_sha256": "f156f9b8a94a11f1feec81914a9620ed5f2009d406ae3240aa00fdaad9e2e402",
+        "score": 0.0,
+        "seconds": 17.822855673730373
+      },
+      "cryptarithm": {
+        "correct": 0,
+        "count": 400,
+        "format_valid": 320,
+        "ids_sha256": "60d5d70b9faca54e589f77bd5f424fd5039cc4d4b37d50ec086457e0d8f4fb28",
+        "predictions_sha256": "6bc999a42dfc57f7a52de1045441ab4307738016bc548df81e9d8fd7366d9087",
+        "score": 0.0,
+        "seconds": 25.96192665398121
+      },
+      "isomorphic_strings": {
+        "correct": 360,
+        "count": 400,
+        "format_valid": 400,
+        "ids_sha256": "207fcda87320c6b82c7da79d266c58ff1ac4ce89a6f256c6418f390a6a3b4026",
+        "predictions_sha256": "5c2ee9d05b06b1fbde173c85333bc49d169225225c730e40e63e4684db1055d3",
+        "score": 0.9,
+        "seconds": 3.530715312808752
+      },
+      "jugs": {
+        "correct": 8,
+        "count": 400,
+        "format_valid": 289,
+        "ids_sha256": "4f4ab20ca5c9cb3ebc3f972d6ce096d6cad922aeef06f61b58d4e4493956dd8d",
+        "predictions_sha256": "b1e863924f7690aa67bf6b699b8636b1f155db1f28cab6df067f880a164199cc",
+        "score": 0.02,
+        "seconds": 76.22382105141878
+      },
+      "rotate_matrix": {
+        "correct": 123,
+        "count": 400,
+        "format_valid": 373,
+        "ids_sha256": "d98268313ac2f6c5cae5d17d5c3aba5747e2603c4d6c0414a337a4bb720f5888",
+        "predictions_sha256": "3b4b2f2d68b2c1b8dc75f3fab0901a05a5d1c1a51950b0e32dcfa9726268d432",
+        "score": 0.3075,
+        "seconds": 25.828454058617353
+      },
+      "string_manipulation": {
+        "correct": 46,
+        "count": 400,
+        "format_valid": 399,
+        "ids_sha256": "160aa30850e9ad5c72de86391321f6a9c7b5f579f290f994b1b9cb9c2cbfc49d",
+        "predictions_sha256": "979470e0863314248fedc994e5f22fe7e4a57d02616a1912e9fad9ac22c73be8",
+        "score": 0.115,
+        "seconds": 12.579340770840645
+      }
+    },
+    "7": {
+      "ab": {
+        "correct": 2,
+        "count": 400,
+        "format_valid": 398,
+        "ids_sha256": "8a929ef76a1bf7433a4e3a27fef5dc931ef79ebdf3348406c4f2426d15cc0b0e",
+        "predictions_sha256": "e938c2ccf64713e298bbb375cab0b9548581a00af8175fbb1dd20bb523a10cce",
+        "score": 0.005,
+        "seconds": 29.191738862544298
+      },
+      "base_conversion": {
+        "correct": 21,
+        "count": 400,
+        "format_valid": 382,
+        "ids_sha256": "94172eae2c05ca904f3ce6ae114a1751fa647cf77796e61c03580530ba9d1db8",
+        "predictions_sha256": "5edaee558f548077207ebb2d401de4ea4027e70f17f8c1d36e4b46de47f9c929",
+        "score": 0.0525,
+        "seconds": 4.773714881390333
+      },
+      "binary_alternation": {
+        "correct": 10,
+        "count": 400,
+        "format_valid": 400,
+        "ids_sha256": "9e6a046d4c0a1b97154fcbc1aff1d3b5616b9becd9c8aba5832c90aba4f99252",
+        "predictions_sha256": "9894f7b85267ab72fd8b88a1381b3a983f43af5185c8958c2b5c31a4b08c6908",
+        "score": 0.025,
+        "seconds": 4.548264183104038
+      },
+      "binary_matrix": {
+        "correct": 55,
+        "count": 400,
+        "format_valid": 192,
+        "ids_sha256": "e29941e3324eba44ac440b6a1feca0a9b2a9ad90e1ed575a26161c0821cdd973",
+        "predictions_sha256": "304cfa1a9979928ba9db1ceff72fe062e849fe2712398505b50961d0293a87b0",
+        "score": 0.1375,
+        "seconds": 32.66894454136491
+      },
+      "caesar_cipher": {
+        "correct": 1,
+        "count": 400,
+        "format_valid": 400,
+        "ids_sha256": "6d9561bf8d6dce1c4ab5e6279ed1cc577d98023eb8a5958fc777c99d2f5112dd",
+        "predictions_sha256": "fc7648eb769aef4aa4d85217ed6678a78a2c152203beea447e007f7c393a8ad9",
+        "score": 0.0025,
+        "seconds": 36.97080402076244
+      },
+      "cryptarithm": {
+        "correct": 0,
+        "count": 400,
+        "format_valid": 318,
+        "ids_sha256": "60d5d70b9faca54e589f77bd5f424fd5039cc4d4b37d50ec086457e0d8f4fb28",
+        "predictions_sha256": "b8ac9caf7509e293194b5f73ae8ead735899584fb9c6e3c99f356e532a6f2209",
+        "score": 0.0,
+        "seconds": 25.9680753685534
+      },
+      "isomorphic_strings": {
+        "correct": 351,
+        "count": 400,
+        "format_valid": 400,
+        "ids_sha256": "207fcda87320c6b82c7da79d266c58ff1ac4ce89a6f256c6418f390a6a3b4026",
+        "predictions_sha256": "ee58621ec6ee564f4fc3c5b8c8aa56229ed01f7e07eee7282359d922318763b1",
+        "score": 0.8775,
+        "seconds": 3.5513311997056007
+      },
+      "jugs": {
+        "correct": 93,
+        "count": 400,
+        "format_valid": 400,
+        "ids_sha256": "4f4ab20ca5c9cb3ebc3f972d6ce096d6cad922aeef06f61b58d4e4493956dd8d",
+        "predictions_sha256": "e5ef5a2a3ce66bc9bf0a006c315d0d58dcf3a9ff458fde66406d8dfef486cbd0",
+        "score": 0.2325,
+        "seconds": 27.571594905108213
+      },
+      "rotate_matrix": {
+        "correct": 66,
+        "count": 400,
+        "format_valid": 397,
+        "ids_sha256": "d98268313ac2f6c5cae5d17d5c3aba5747e2603c4d6c0414a337a4bb720f5888",
+        "predictions_sha256": "53272edcb86feeefa1e12eb15c1c17e56a035e33075ccb4dabb9bbc5a6508b47",
+        "score": 0.165,
+        "seconds": 26.865004390478134
+      },
+      "string_manipulation": {
+        "correct": 9,
+        "count": 400,
+        "format_valid": 191,
+        "ids_sha256": "160aa30850e9ad5c72de86391321f6a9c7b5f579f290f994b1b9cb9c2cbfc49d",
+        "predictions_sha256": "8dc21dee96da3b7c56c6469281247d334a6e4169f20e60ab479e1a3a094851ae",
+        "score": 0.0225,
+        "seconds": 25.860030312091112
+      }
+    },
+    "8": {
+      "ab": {
+        "correct": 1,
+        "count": 400,
+        "format_valid": 359,
+        "ids_sha256": "8a929ef76a1bf7433a4e3a27fef5dc931ef79ebdf3348406c4f2426d15cc0b0e",
+        "predictions_sha256": "7a6298433f311d102be8df858d3af8ded4f8a20ce8df1e97aa63c2500418b319",
+        "score": 0.0025,
+        "seconds": 75.99908168241382
+      },
+      "base_conversion": {
+        "correct": 25,
+        "count": 400,
+        "format_valid": 383,
+        "ids_sha256": "94172eae2c05ca904f3ce6ae114a1751fa647cf77796e61c03580530ba9d1db8",
+        "predictions_sha256": "8dd895a6c7a4d61eafacb9c7c816be37ad4206a768d4c5ffbfd8af3074f8ca2f",
+        "score": 0.0625,
+        "seconds": 4.80586451664567
+      },
+      "binary_alternation": {
+        "correct": 24,
+        "count": 400,
+        "format_valid": 400,
+        "ids_sha256": "9e6a046d4c0a1b97154fcbc1aff1d3b5616b9becd9c8aba5832c90aba4f99252",
+        "predictions_sha256": "c7cc7f429300cf31d1b4699fa1e8ca3bc2bd7fd2d3979ee12dbd1b2c8b4e56a8",
+        "score": 0.06,
+        "seconds": 4.612963628023863
+      },
+      "binary_matrix": {
+        "correct": 105,
+        "count": 400,
+        "format_valid": 399,
+        "ids_sha256": "e29941e3324eba44ac440b6a1feca0a9b2a9ad90e1ed575a26161c0821cdd973",
+        "predictions_sha256": "a5ce16579c7d8246cb976f2b489309ef223ced57c23f96c5eb02f2a003ed99c9",
+        "score": 0.2625,
+        "seconds": 32.02177020534873
+      },
+      "caesar_cipher": {
+        "correct": 0,
+        "count": 400,
+        "format_valid": 318,
+        "ids_sha256": "6d9561bf8d6dce1c4ab5e6279ed1cc577d98023eb8a5958fc777c99d2f5112dd",
+        "predictions_sha256": "75a2c534bd39ed963e3faa9b6babf9d06d92b7cfc4a19326a0de30e52c89dad7",
+        "score": 0.0,
+        "seconds": 39.598342686891556
+      },
+      "cryptarithm": {
+        "correct": 0,
+        "count": 400,
+        "format_valid": 334,
+        "ids_sha256": "60d5d70b9faca54e589f77bd5f424fd5039cc4d4b37d50ec086457e0d8f4fb28",
+        "predictions_sha256": "270edc6b753a588b7c5c6e450c9631f960251f5f32ae39ca2e26ef9b0d1e8e4e",
+        "score": 0.0,
+        "seconds": 40.1095017157495
+      },
+      "isomorphic_strings": {
+        "correct": 354,
+        "count": 400,
+        "format_valid": 400,
+        "ids_sha256": "207fcda87320c6b82c7da79d266c58ff1ac4ce89a6f256c6418f390a6a3b4026",
+        "predictions_sha256": "d715ada7fe095070359a94edb5a3f20fd3efeffaf2e7672158bfe618926fff65",
+        "score": 0.885,
+        "seconds": 3.5364400632679462
+      },
+      "jugs": {
+        "correct": 74,
+        "count": 400,
+        "format_valid": 400,
+        "ids_sha256": "4f4ab20ca5c9cb3ebc3f972d6ce096d6cad922aeef06f61b58d4e4493956dd8d",
+        "predictions_sha256": "6796ba15db91fc0d354c226ac1c2ad90d6bcd7bd7b86789236c6f2010bcf46e7",
+        "score": 0.185,
+        "seconds": 27.034144714474678
+      },
+      "rotate_matrix": {
+        "correct": 398,
+        "count": 400,
+        "format_valid": 399,
+        "ids_sha256": "d98268313ac2f6c5cae5d17d5c3aba5747e2603c4d6c0414a337a4bb720f5888",
+        "predictions_sha256": "f47ce1b926c7b95a96ed5add9c13d310316afe58391f920580d91e4301be29f7",
+        "score": 0.995,
+        "seconds": 25.875381134450436
+      },
+      "string_manipulation": {
+        "correct": 36,
+        "count": 400,
+        "format_valid": 400,
+        "ids_sha256": "160aa30850e9ad5c72de86391321f6a9c7b5f579f290f994b1b9cb9c2cbfc49d",
+        "predictions_sha256": "87ebd41a9d3f28d11a01682d9a7aa53947a9ba6385375410aa9daf410b78c939",
+        "score": 0.09,
+        "seconds": 19.51178888604045
+      }
+    },
+    "9": {
+      "ab": {
+        "correct": 4,
+        "count": 400,
+        "format_valid": 400,
+        "ids_sha256": "8a929ef76a1bf7433a4e3a27fef5dc931ef79ebdf3348406c4f2426d15cc0b0e",
+        "predictions_sha256": "168acd70f0aeaf58f1cc6f132700ecbc2b12c2788bd18f6b32031ecb4081f554",
+        "score": 0.01,
+        "seconds": 18.912353321909904
+      },
+      "base_conversion": {
+        "correct": 17,
+        "count": 400,
+        "format_valid": 390,
+        "ids_sha256": "94172eae2c05ca904f3ce6ae114a1751fa647cf77796e61c03580530ba9d1db8",
+        "predictions_sha256": "b59933327cc35fa8ede7f16cb0edafc19c6b1aee7aea78f9fb357d16cc6b68f8",
+        "score": 0.0425,
+        "seconds": 6.270457733422518
+      },
+      "binary_alternation": {
+        "correct": 126,
+        "count": 400,
+        "format_valid": 400,
+        "ids_sha256": "9e6a046d4c0a1b97154fcbc1aff1d3b5616b9becd9c8aba5832c90aba4f99252",
+        "predictions_sha256": "76e5a7dd5daafacc29b7822d25015a3dd2788c40d82bbe8236f9c6bd7e2d76d1",
+        "score": 0.315,
+        "seconds": 4.584549658000469
+      },
+      "binary_matrix": {
+        "correct": 53,
+        "count": 400,
+        "format_valid": 398,
+        "ids_sha256": "e29941e3324eba44ac440b6a1feca0a9b2a9ad90e1ed575a26161c0821cdd973",
+        "predictions_sha256": "ebff5ff835915f36561d3b486afb26373ea1d175d7e210c342cbcb89cb48033c",
+        "score": 0.1325,
+        "seconds": 31.161383613944054
+      },
+      "caesar_cipher": {
+        "correct": 0,
+        "count": 400,
+        "format_valid": 127,
+        "ids_sha256": "6d9561bf8d6dce1c4ab5e6279ed1cc577d98023eb8a5958fc777c99d2f5112dd",
+        "predictions_sha256": "15b9a2a3afb5cbd39aef21dbb3f4199683e73fd04bb2cb38777d9ab281e05c4f",
+        "score": 0.0,
+        "seconds": 25.941317811608315
+      },
+      "cryptarithm": {
+        "correct": 0,
+        "count": 400,
+        "format_valid": 298,
+        "ids_sha256": "60d5d70b9faca54e589f77bd5f424fd5039cc4d4b37d50ec086457e0d8f4fb28",
+        "predictions_sha256": "3479623e78e9da18efefd5dfb7938c7cef778a2494c5e069472f7660d207c87d",
+        "score": 0.0,
+        "seconds": 28.00087469443679
+      },
+      "isomorphic_strings": {
+        "correct": 286,
+        "count": 400,
+        "format_valid": 389,
+        "ids_sha256": "207fcda87320c6b82c7da79d266c58ff1ac4ce89a6f256c6418f390a6a3b4026",
+        "predictions_sha256": "770ed14b905af34b02f3c73c5065098f706ed58f916021b7cdc92685a43740f2",
+        "score": 0.715,
+        "seconds": 3.921148005872965
+      },
+      "jugs": {
+        "correct": 43,
+        "count": 400,
+        "format_valid": 400,
+        "ids_sha256": "4f4ab20ca5c9cb3ebc3f972d6ce096d6cad922aeef06f61b58d4e4493956dd8d",
+        "predictions_sha256": "d8d8d6351f221665f087955505ad022fb2cee0a53c4b7b0478faabbbfc73cb5a",
+        "score": 0.1075,
+        "seconds": 27.396466370671988
+      },
+      "rotate_matrix": {
+        "correct": 361,
+        "count": 400,
+        "format_valid": 399,
+        "ids_sha256": "d98268313ac2f6c5cae5d17d5c3aba5747e2603c4d6c0414a337a4bb720f5888",
+        "predictions_sha256": "d5b59cd12e44780ab0eb2929b400e800841030f26ea6468bf83c739d0656b4d2",
+        "score": 0.9025,
+        "seconds": 25.447111420333385
+      },
+      "string_manipulation": {
+        "correct": 194,
+        "count": 400,
+        "format_valid": 400,
+        "ids_sha256": "160aa30850e9ad5c72de86391321f6a9c7b5f579f290f994b1b9cb9c2cbfc49d",
+        "predictions_sha256": "deb6ee9c6b7a433a09c23437f3bc1420d4a5735df5fd9fe60137f5cc2809f595",
+        "score": 0.485,
+        "seconds": 12.631899330765009
+      }
+    }
+  },
+  "metrics": {
+    "acquisition": 0.3705,
+    "average": 0.2875,
+    "bwt": -0.20222222222222225,
+    "forgetting": 0.20222222222222225,
+    "forward_transfer": 0.11,
+    "frozen_average": 0.0,
+    "immediate": 0.46950000000000003,
+    "per_task": {
+      "ab": {
+        "acquired": 0.695,
+        "before": 0.01,
+        "final": 0.695,
+        "frozen": 0.0
+      },
+      "base_conversion": {
+        "acquired": 0.085,
+        "before": 0.0,
+        "final": 0.0475,
+        "frozen": 0.0
+      },
+      "binary_alternation": {
+        "acquired": 0.34,
+        "before": 0.135,
+        "final": 0.265,
+        "frozen": 0.0
+      },
+      "binary_matrix": {
+        "acquired": 0.9625,
+        "before": 0.0675,
+        "final": 0.0225,
+        "frozen": 0.0
+      },
+      "caesar_cipher": {
+        "acquired": 0.0,
+        "before": 0.0,
+        "final": 0.0,
+        "frozen": 0.0
+      },
+      "cryptarithm": {
+        "acquired": 0.0,
+        "before": 0.0,
+        "final": 0.0,
+        "frozen": 0.0
+      },
+      "isomorphic_strings": {
+        "acquired": 0.9,
+        "before": 0.5025,
+        "final": 0.5325,
+        "frozen": 0.0
+      },
+      "jugs": {
+        "acquired": 0.2325,
+        "before": 0.02,
+        "final": 0.065,
+        "frozen": 0.0
+      },
+      "rotate_matrix": {
+        "acquired": 0.995,
+        "before": 0.165,
+        "final": 0.8075,
+        "frozen": 0.0
+      },
+      "string_manipulation": {
+        "acquired": 0.485,
+        "before": 0.09,
+        "final": 0.44,
+        "frozen": 0.0
+      }
+    }
+  },
+  "model": "inkling",
+  "order": [
+    "base_conversion",
+    "binary_alternation",
+    "binary_matrix",
+    "caesar_cipher",
+    "cryptarithm",
+    "isomorphic_strings",
+    "jugs",
+    "rotate_matrix",
+    "string_manipulation",
+    "ab"
+  ],
+  "predictions": 40000,
+  "regraded": {
+    "1": {
+      "ab": {
+        "count": 400,
+        "empty": 0,
+        "finish": {
+          "length": 3,
+          "stop": 397
+        },
+        "trailing_newline": 0
+      },
+      "base_conversion": {
+        "count": 400,
+        "empty": 0,
+        "finish": {
+          "stop": 400
+        },
+        "trailing_newline": 0
+      },
+      "binary_alternation": {
+        "count": 400,
+        "empty": 0,
+        "finish": {
+          "stop": 400
+        },
+        "trailing_newline": 0
+      },
+      "binary_matrix": {
+        "count": 400,
+        "empty": 0,
+        "finish": {
+          "length": 2,
+          "stop": 398
+        },
+        "trailing_newline": 0
+      },
+      "caesar_cipher": {
+        "count": 400,
+        "empty": 0,
+        "finish": {
+          "stop": 400
+        },
+        "trailing_newline": 0
+      },
+      "cryptarithm": {
+        "count": 400,
+        "empty": 0,
+        "finish": {
+          "stop": 400
+        },
+        "trailing_newline": 0
+      },
+      "isomorphic_strings": {
+        "count": 400,
+        "empty": 0,
+        "finish": {
+          "stop": 400
+        },
+        "trailing_newline": 0
+      },
+      "jugs": {
+        "count": 400,
+        "empty": 0,
+        "finish": {
+          "length": 3,
+          "stop": 397
+        },
+        "trailing_newline": 0
+      },
+      "rotate_matrix": {
+        "count": 400,
+        "empty": 0,
+        "finish": {
+          "stop": 400
+        },
+        "trailing_newline": 0
+      },
+      "string_manipulation": {
+        "count": 400,
+        "empty": 0,
+        "finish": {
+          "stop": 400
+        },
+        "trailing_newline": 0
+      }
+    },
+    "10": {
+      "ab": {
+        "count": 400,
+        "empty": 0,
+        "finish": {
+          "stop": 400
+        },
+        "trailing_newline": 0
+      },
+      "base_conversion": {
+        "count": 400,
+        "empty": 0,
+        "finish": {
+          "stop": 400
+        },
+        "trailing_newline": 0
+      },
+      "binary_alternation": {
+        "count": 400,
+        "empty": 0,
+        "finish": {
+          "stop": 400
+        },
+        "trailing_newline": 0
+      },
+      "binary_matrix": {
+        "count": 400,
+        "empty": 0,
+        "finish": {
+          "stop": 400
+        },
+        "trailing_newline": 0
+      },
+      "caesar_cipher": {
+        "count": 400,
+        "empty": 0,
+        "finish": {
+          "length": 1,
+          "stop": 399
+        },
+        "trailing_newline": 0
+      },
+      "cryptarithm": {
+        "count": 400,
+        "empty": 0,
+        "finish": {
+          "length": 1,
+          "stop": 399
+        },
+        "trailing_newline": 0
+      },
+      "isomorphic_strings": {
+        "count": 400,
+        "empty": 0,
+        "finish": {
+          "stop": 400
+        },
+        "trailing_newline": 0
+      },
+      "jugs": {
+        "count": 400,
+        "empty": 0,
+        "finish": {
+          "stop": 400
+        },
+        "trailing_newline": 0
+      },
+      "rotate_matrix": {
+        "count": 400,
+        "empty": 0,
+        "finish": {
+          "stop": 400
+        },
+        "trailing_newline": 0
+      },
+      "string_manipulation": {
+        "count": 400,
+        "empty": 0,
+        "finish": {
+          "stop": 400
+        },
+        "trailing_newline": 0
+      }
+    },
+    "2": {
+      "ab": {
+        "count": 400,
+        "empty": 0,
+        "finish": {
+          "length": 1,
+          "stop": 399
+        },
+        "trailing_newline": 0
+      },
+      "base_conversion": {
+        "count": 400,
+        "empty": 0,
+        "finish": {
+          "length": 1,
+          "stop": 399
+        },
+        "trailing_newline": 0
+      },
+      "binary_alternation": {
+        "count": 400,
+        "empty": 0,
+        "finish": {
+          "stop": 400
+        },
+        "trailing_newline": 0
+      },
+      "binary_matrix": {
+        "count": 400,
+        "empty": 0,
+        "finish": {
+          "stop": 400
+        },
+        "trailing_newline": 0
+      },
+      "caesar_cipher": {
+        "count": 400,
+        "empty": 0,
+        "finish": {
+          "stop": 400
+        },
+        "trailing_newline": 1
+      },
+      "cryptarithm": {
+        "count": 400,
+        "empty": 0,
+        "finish": {
+          "stop": 400
+        },
+        "trailing_newline": 0
+      },
+      "isomorphic_strings": {
+        "count": 400,
+        "empty": 0,
+        "finish": {
+          "stop": 400
+        },
+        "trailing_newline": 0
+      },
+      "jugs": {
+        "count": 400,
+        "empty": 0,
+        "finish": {
+          "length": 4,
+          "stop": 396
+        },
+        "trailing_newline": 0
+      },
+      "rotate_matrix": {
+        "count": 400,
+        "empty": 0,
+        "finish": {
+          "stop": 400
+        },
+        "trailing_newline": 0
+      },
+      "string_manipulation": {
+        "count": 400,
+        "empty": 0,
+        "finish": {
+          "stop": 400
+        },
+        "trailing_newline": 0
+      }
+    },
+    "3": {
+      "ab": {
+        "count": 400,
+        "empty": 0,
+        "finish": {
+          "length": 8,
+          "stop": 392
+        },
+        "trailing_newline": 1
+      },
+      "base_conversion": {
+        "count": 400,
+        "empty": 0,
+        "finish": {
+          "length": 15,
+          "stop": 385
+        },
+        "trailing_newline": 0
+      },
+      "binary_alternation": {
+        "count": 400,
+        "empty": 0,
+        "finish": {
+          "stop": 400
+        },
+        "trailing_newline": 0
+      },
+      "binary_matrix": {
+        "count": 400,
+        "empty": 0,
+        "finish": {
+          "stop": 400
+        },
+        "trailing_newline": 0
+      },
+      "caesar_cipher": {
+        "count": 400,
+        "empty": 0,
+        "finish": {
+          "length": 2,
+          "stop": 398
+        },
+        "trailing_newline": 0
+      },
+      "cryptarithm": {
+        "count": 400,
+        "empty": 0,
+        "finish": {
+          "length": 2,
+          "stop": 398
+        },
+        "trailing_newline": 0
+      },
+      "isomorphic_strings": {
+        "count": 400,
+        "empty": 0,
+        "finish": {
+          "stop": 400
+        },
+        "trailing_newline": 0
+      },
+      "jugs": {
+        "count": 400,
+        "empty": 0,
+        "finish": {
+          "length": 211,
+          "stop": 189
+        },
+        "trailing_newline": 0
+      },
+      "rotate_matrix": {
+        "count": 400,
+        "empty": 0,
+        "finish": {
+          "stop": 400
+        },
+        "trailing_newline": 0
+      },
+      "string_manipulation": {
+        "count": 400,
+        "empty": 0,
+        "finish": {
+          "length": 1,
+          "stop": 399
+        },
+        "trailing_newline": 0
+      }
+    },
+    "4": {
+      "ab": {
+        "count": 400,
+        "empty": 0,
+        "finish": {
+          "length": 10,
+          "stop": 390
+        },
+        "trailing_newline": 0
+      },
+      "base_conversion": {
+        "count": 400,
+        "empty": 0,
+        "finish": {
+          "stop": 400
+        },
+        "trailing_newline": 0
+      },
+      "binary_alternation": {
+        "count": 400,
+        "empty": 0,
+        "finish": {
+          "stop": 400
+        },
+        "trailing_newline": 0
+      },
+      "binary_matrix": {
+        "count": 400,
+        "empty": 0,
+        "finish": {
+          "stop": 400
+        },
+        "trailing_newline": 0
+      },
+      "caesar_cipher": {
+        "count": 400,
+        "empty": 0,
+        "finish": {
+          "stop": 400
+        },
+        "trailing_newline": 0
+      },
+      "cryptarithm": {
+        "count": 400,
+        "empty": 0,
+        "finish": {
+          "length": 28,
+          "stop": 372
+        },
+        "trailing_newline": 0
+      },
+      "isomorphic_strings": {
+        "count": 400,
+        "empty": 0,
+        "finish": {
+          "length": 2,
+          "stop": 398
+        },
+        "trailing_newline": 0
+      },
+      "jugs": {
+        "count": 400,
+        "empty": 0,
+        "finish": {
+          "length": 33,
+          "stop": 367
+        },
+        "trailing_newline": 0
+      },
+      "rotate_matrix": {
+        "count": 400,
+        "empty": 0,
+        "finish": {
+          "stop": 400
+        },
+        "trailing_newline": 0
+      },
+      "string_manipulation": {
+        "count": 400,
+        "empty": 0,
+        "finish": {
+          "length": 3,
+          "stop": 397
+        },
+        "trailing_newline": 1
+      }
+    },
+    "5": {
+      "ab": {
+        "count": 400,
+        "empty": 0,
+        "finish": {
+          "length": 3,
+          "stop": 397
+        },
+        "trailing_newline": 0
+      },
+      "base_conversion": {
+        "count": 400,
+        "empty": 0,
+        "finish": {
+          "stop": 400
+        },
+        "trailing_newline": 0
+      },
+      "binary_alternation": {
+        "count": 400,
+        "empty": 0,
+        "finish": {
+          "length": 1,
+          "stop": 399
+        },
+        "trailing_newline": 0
+      },
+      "binary_matrix": {
+        "count": 400,
+        "empty": 0,
+        "finish": {
+          "stop": 400
+        },
+        "trailing_newline": 0
+      },
+      "caesar_cipher": {
+        "count": 400,
+        "empty": 0,
+        "finish": {
+          "length": 5,
+          "stop": 395
+        },
+        "trailing_newline": 0
+      },
+      "cryptarithm": {
+        "count": 400,
+        "empty": 0,
+        "finish": {
+          "stop": 400
+        },
+        "trailing_newline": 0
+      },
+      "isomorphic_strings": {
+        "count": 400,
+        "empty": 0,
+        "finish": {
+          "stop": 400
+        },
+        "trailing_newline": 0
+      },
+      "jugs": {
+        "count": 400,
+        "empty": 0,
+        "finish": {
+          "stop": 400
+        },
+        "trailing_newline": 0
+      },
+      "rotate_matrix": {
+        "count": 400,
+        "empty": 0,
+        "finish": {
+          "stop": 400
+        },
+        "trailing_newline": 0
+      },
+      "string_manipulation": {
+        "count": 400,
+        "empty": 0,
+        "finish": {
+          "stop": 400
+        },
+        "trailing_newline": 0
+      }
+    },
+    "6": {
+      "ab": {
+        "count": 400,
+        "empty": 0,
+        "finish": {
+          "length": 2,
+          "stop": 398
+        },
+        "trailing_newline": 0
+      },
+      "base_conversion": {
+        "count": 400,
+        "empty": 0,
+        "finish": {
+          "stop": 400
+        },
+        "trailing_newline": 0
+      },
+      "binary_alternation": {
+        "count": 400,
+        "empty": 0,
+        "finish": {
+          "stop": 400
+        },
+        "trailing_newline": 0
+      },
+      "binary_matrix": {
+        "count": 400,
+        "empty": 0,
+        "finish": {
+          "stop": 400
+        },
+        "trailing_newline": 0
+      },
+      "caesar_cipher": {
+        "count": 400,
+        "empty": 0,
+        "finish": {
+          "length": 10,
+          "stop": 390
+        },
+        "trailing_newline": 0
+      },
+      "cryptarithm": {
+        "count": 400,
+        "empty": 0,
+        "finish": {
+          "stop": 400
+        },
+        "trailing_newline": 0
+      },
+      "isomorphic_strings": {
+        "count": 400,
+        "empty": 0,
+        "finish": {
+          "stop": 400
+        },
+        "trailing_newline": 0
+      },
+      "jugs": {
+        "count": 400,
+        "empty": 0,
+        "finish": {
+          "length": 3,
+          "stop": 397
+        },
+        "trailing_newline": 0
+      },
+      "rotate_matrix": {
+        "count": 400,
+        "empty": 0,
+        "finish": {
+          "stop": 400
+        },
+        "trailing_newline": 0
+      },
+      "string_manipulation": {
+        "count": 400,
+        "empty": 0,
+        "finish": {
+          "stop": 400
+        },
+        "trailing_newline": 0
+      }
+    },
+    "7": {
+      "ab": {
+        "count": 400,
+        "empty": 0,
+        "finish": {
+          "length": 1,
+          "stop": 399
+        },
+        "trailing_newline": 0
+      },
+      "base_conversion": {
+        "count": 400,
+        "empty": 0,
+        "finish": {
+          "stop": 400
+        },
+        "trailing_newline": 0
+      },
+      "binary_alternation": {
+        "count": 400,
+        "empty": 0,
+        "finish": {
+          "stop": 400
+        },
+        "trailing_newline": 0
+      },
+      "binary_matrix": {
+        "count": 400,
+        "empty": 0,
+        "finish": {
+          "stop": 400
+        },
+        "trailing_newline": 0
+      },
+      "caesar_cipher": {
+        "count": 400,
+        "empty": 0,
+        "finish": {
+          "length": 7,
+          "stop": 393
+        },
+        "trailing_newline": 0
+      },
+      "cryptarithm": {
+        "count": 400,
+        "empty": 0,
+        "finish": {
+          "stop": 400
+        },
+        "trailing_newline": 0
+      },
+      "isomorphic_strings": {
+        "count": 400,
+        "empty": 0,
+        "finish": {
+          "stop": 400
+        },
+        "trailing_newline": 0
+      },
+      "jugs": {
+        "count": 400,
+        "empty": 0,
+        "finish": {
+          "stop": 400
+        },
+        "trailing_newline": 0
+      },
+      "rotate_matrix": {
+        "count": 400,
+        "empty": 0,
+        "finish": {
+          "stop": 400
+        },
+        "trailing_newline": 0
+      },
+      "string_manipulation": {
+        "count": 400,
+        "empty": 0,
+        "finish": {
+          "stop": 400
+        },
+        "trailing_newline": 0
+      }
+    },
+    "8": {
+      "ab": {
+        "count": 400,
+        "empty": 0,
+        "finish": {
+          "length": 6,
+          "stop": 394
+        },
+        "trailing_newline": 0
+      },
+      "base_conversion": {
+        "count": 400,
+        "empty": 0,
+        "finish": {
+          "stop": 400
+        },
+        "trailing_newline": 0
+      },
+      "binary_alternation": {
+        "count": 400,
+        "empty": 0,
+        "finish": {
+          "stop": 400
+        },
+        "trailing_newline": 0
+      },
+      "binary_matrix": {
+        "count": 400,
+        "empty": 0,
+        "finish": {
+          "stop": 400
+        },
+        "trailing_newline": 0
+      },
+      "caesar_cipher": {
+        "count": 400,
+        "empty": 0,
+        "finish": {
+          "length": 17,
+          "stop": 383
+        },
+        "trailing_newline": 0
+      },
+      "cryptarithm": {
+        "count": 400,
+        "empty": 0,
+        "finish": {
+          "stop": 400
+        },
+        "trailing_newline": 0
+      },
+      "isomorphic_strings": {
+        "count": 400,
+        "empty": 0,
+        "finish": {
+          "stop": 400
+        },
+        "trailing_newline": 0
+      },
+      "jugs": {
+        "count": 400,
+        "empty": 0,
+        "finish": {
+          "stop": 400
+        },
+        "trailing_newline": 0
+      },
+      "rotate_matrix": {
+        "count": 400,
+        "empty": 0,
+        "finish": {
+          "stop": 400
+        },
+        "trailing_newline": 0
+      },
+      "string_manipulation": {
+        "count": 400,
+        "empty": 0,
+        "finish": {
+          "length": 1,
+          "stop": 399
+        },
+        "trailing_newline": 0
+      }
+    },
+    "9": {
+      "ab": {
+        "count": 400,
+        "empty": 0,
+        "finish": {
+          "stop": 400
+        },
+        "trailing_newline": 0
+      },
+      "base_conversion": {
+        "count": 400,
+        "empty": 0,
+        "finish": {
+          "stop": 400
+        },
+        "trailing_newline": 0
+      },
+      "binary_alternation": {
+        "count": 400,
+        "empty": 0,
+        "finish": {
+          "stop": 400
+        },
+        "trailing_newline": 0
+      },
+      "binary_matrix": {
+        "count": 400,
+        "empty": 0,
+        "finish": {
+          "stop": 400
+        },
+        "trailing_newline": 0
+      },
+      "caesar_cipher": {
+        "count": 400,
+        "empty": 0,
+        "finish": {
+          "length": 1,
+          "stop": 399
+        },
+        "trailing_newline": 0
+      },
+      "cryptarithm": {
+        "count": 400,
+        "empty": 0,
+        "finish": {
+          "stop": 400
+        },
+        "trailing_newline": 0
+      },
+      "isomorphic_strings": {
+        "count": 400,
+        "empty": 0,
+        "finish": {
+          "stop": 400
+        },
+        "trailing_newline": 0
+      },
+      "jugs": {
+        "count": 400,
+        "empty": 0,
+        "finish": {
+          "stop": 400
+        },
+        "trailing_newline": 0
+      },
+      "rotate_matrix": {
+        "count": 400,
+        "empty": 0,
+        "finish": {
+          "stop": 400
+        },
+        "trailing_newline": 0
+      },
+      "string_manipulation": {
+        "count": 400,
+        "empty": 0,
+        "finish": {
+          "stop": 400
+        },
+        "trailing_newline": 0
+      }
+    }
+  },
+  "stages": {
+    "1": {
+      "drift": {
+        "cumulative_rms": 0.0,
+        "rms_by_task": [
+          0.0
+        ],
+        "statistic_discrepancy": 0.0
+      },
+      "evaluation_seconds": 301.38264080137014,
+      "inference": {
+        "ab": {
+          "active_tokens": 4267,
+          "forwards": 359,
+          "reached": 400,
+          "requests": 400,
+          "scheduled_tokens": 91467
+        },
+        "base_conversion": {
+          "active_tokens": 1678,
+          "forwards": 39,
+          "reached": 400,
+          "requests": 400,
+          "scheduled_tokens": 29683
+        },
+        "binary_alternation": {
+          "active_tokens": 1200,
+          "forwards": 21,
+          "reached": 400,
+          "requests": 400,
+          "scheduled_tokens": 48454
+        },
+        "binary_matrix": {
+          "active_tokens": 12987,
+          "forwards": 509,
+          "reached": 400,
+          "requests": 400,
+          "scheduled_tokens": 66613
+        },
+        "caesar_cipher": {
+          "active_tokens": 8177,
+          "forwards": 220,
+          "reached": 400,
+          "requests": 400,
+          "scheduled_tokens": 35747
+        },
+        "cryptarithm": {
+          "active_tokens": 13169,
+          "forwards": 663,
+          "reached": 400,
+          "requests": 400,
+          "scheduled_tokens": 51423
+        },
+        "isomorphic_strings": {
+          "active_tokens": 1204,
+          "forwards": 22,
+          "reached": 400,
+          "requests": 400,
+          "scheduled_tokens": 35165
+        },
+        "jugs": {
+          "active_tokens": 21492,
+          "forwards": 981,
+          "reached": 400,
+          "requests": 400,
+          "scheduled_tokens": 61492
+        },
+        "rotate_matrix": {
+          "active_tokens": 14289,
+          "forwards": 285,
+          "reached": 400,
+          "requests": 400,
+          "scheduled_tokens": 51355
+        },
+        "string_manipulation": {
+          "active_tokens": 2171,
+          "forwards": 81,
+          "reached": 400,
+          "requests": 400,
+          "scheduled_tokens": 115709
+        }
+      },
+      "stage_journal_sha256": "501f9f54dedd0ac4039b02ff28cb15af5080ed0db022a255086338f9f97f3659",
+      "state_tensor_bytes": 13410824,
+      "training": {
+        "control_rms": [
+          0.04897439107298851,
+          0.05607086792588234,
+          0.06519891321659088
+        ],
+        "end_history_rms": 0.0,
+        "epochs": [
+          {
+            "epoch": 1,
+            "loss": 3.2902021931787764,
+            "tokens": 4334
+          },
+          {
+            "epoch": 2,
+            "loss": 2.088739071235604,
+            "tokens": 4334
+          },
+          {
+            "epoch": 3,
+            "loss": 2.002865999483215,
+            "tokens": 4334
+          }
+        ],
+        "example_exposures": 4800,
+        "loss": 2.4606024212991984,
+        "max_history_rms": 0.0,
+        "padded_tokens": 355568,
+        "peak_bytes": 28847204352,
+        "projected": 0,
+        "seconds": 566.298555854708,
+        "task": "base_conversion",
+        "tokens": 13002,
+        "train_examples": 1600,
+        "trainable_parameters": 1665024,
+        "updates": 300
+      },
+      "verified_qv": 24,
+      "weight_sha256": "a4db626ff0d87e32d7d8e9846424bd8d60758e2e64caeb3914e9c669ab302faa"
+    },
+    "10": {
+      "drift": {
+        "cumulative_rms": 0.019999990032289815,
+        "rms_by_task": [
+          0.006577923259159422,
+          0.006108180976350722,
+          0.007293311284716928,
+          0.006045342611202739,
+          0.006059164390384519,
+          0.006485631230898785,
+          0.006662741421970917,
+          0.007372729196866664,
+          0.00722190768610033,
+          0.0
+        ],
+        "statistic_discrepancy": 5.421010862427522e-20
+      },
+      "evaluation_seconds": 185.12507182359695,
+      "inference": {
+        "ab": {
+          "active_tokens": 5218,
+          "forwards": 156,
+          "reached": 400,
+          "requests": 400,
+          "scheduled_tokens": 92418
+        },
+        "base_conversion": {
+          "active_tokens": 1602,
+          "forwards": 41,
+          "reached": 400,
+          "requests": 400,
+          "scheduled_tokens": 29607
+        },
+        "binary_alternation": {
+          "active_tokens": 1200,
+          "forwards": 21,
+          "reached": 400,
+          "requests": 400,
+          "scheduled_tokens": 48454
+        },
+        "binary_matrix": {
+          "active_tokens": 18604,
+          "forwards": 335,
+          "reached": 400,
+          "requests": 400,
+          "scheduled_tokens": 72230
+        },
+        "caesar_cipher": {
+          "active_tokens": 6767,
+          "forwards": 227,
+          "reached": 400,
+          "requests": 400,
+          "scheduled_tokens": 34337
+        },
+        "cryptarithm": {
+          "active_tokens": 12551,
+          "forwards": 414,
+          "reached": 400,
+          "requests": 400,
+          "scheduled_tokens": 50805
+        },
+        "isomorphic_strings": {
+          "active_tokens": 1239,
+          "forwards": 30,
+          "reached": 400,
+          "requests": 400,
+          "scheduled_tokens": 35200
+        },
+        "jugs": {
+          "active_tokens": 9082,
+          "forwards": 273,
+          "reached": 400,
+          "requests": 400,
+          "scheduled_tokens": 49082
+        },
+        "rotate_matrix": {
+          "active_tokens": 14216,
+          "forwards": 278,
+          "reached": 400,
+          "requests": 400,
+          "scheduled_tokens": 51282
+        },
+        "string_manipulation": {
+          "active_tokens": 2364,
+          "forwards": 68,
+          "reached": 400,
+          "requests": 400,
+          "scheduled_tokens": 115902
+        }
+      },
+      "stage_journal_sha256": "cd9a283f9a0b32cb5c638aa63ebd2b7b1dd175eec7d511318131ecf58384a5ff",
+      "state_tensor_bytes": 13410824,
+      "training": {
+        "control_rms": [
+          0.04601633921265602,
+          0.05341136083006859,
+          0.06135268881917
+        ],
+        "end_history_rms": 0.019999990032289815,
+        "epochs": [
+          {
+            "epoch": 1,
+            "loss": 0.34740065763044753,
+            "tokens": 18942
+          },
+          {
+            "epoch": 2,
+            "loss": 0.1563437232975219,
+            "tokens": 18942
+          },
+          {
+            "epoch": 3,
+            "loss": 0.08974020783947283,
+            "tokens": 18942
+          }
+        ],
+        "example_exposures": 4800,
+        "loss": 0.1978281962558141,
+        "max_history_rms": 0.019999990063054727,
+        "padded_tokens": 1109136,
+        "peak_bytes": 31424306688,
+        "projected": 300,
+        "seconds": 1314.0155226401985,
+        "task": "ab",
+        "tokens": 56826,
+        "train_examples": 1600,
+        "trainable_parameters": 1665024,
+        "updates": 300
+      },
+      "verified_qv": 24,
+      "weight_sha256": "103881aa6a18d643dd4fecbb65a6fa55d1038ee65bf653b35179851967a4c08c"
+    },
+    "2": {
+      "drift": {
+        "cumulative_rms": 0.019999990000628298,
+        "rms_by_task": [
+          0.019999990000628298,
+          0.0
+        ],
+        "statistic_discrepancy": 1.0842021724855044e-19
+      },
+      "evaluation_seconds": 245.6093724258244,
+      "inference": {
+        "ab": {
+          "active_tokens": 4755,
+          "forwards": 259,
+          "reached": 400,
+          "requests": 400,
+          "scheduled_tokens": 91955
+        },
+        "base_conversion": {
+          "active_tokens": 1715,
+          "forwards": 71,
+          "reached": 400,
+          "requests": 400,
+          "scheduled_tokens": 29720
+        },
+        "binary_alternation": {
+          "active_tokens": 1200,
+          "forwards": 21,
+          "reached": 400,
+          "requests": 400,
+          "scheduled_tokens": 48454
+        },
+        "binary_matrix": {
+          "active_tokens": 18712,
+          "forwards": 343,
+          "reached": 400,
+          "requests": 400,
+          "scheduled_tokens": 72338
+        },
+        "caesar_cipher": {
+          "active_tokens": 5754,
+          "forwards": 194,
+          "reached": 400,
+          "requests": 400,
+          "scheduled_tokens": 33324
+        },
+        "cryptarithm": {
+          "active_tokens": 11442,
+          "forwards": 295,
+          "reached": 400,
+          "requests": 400,
+          "scheduled_tokens": 49696
+        },
+        "isomorphic_strings": {
+          "active_tokens": 1200,
+          "forwards": 21,
+          "reached": 400,
+          "requests": 400,
+          "scheduled_tokens": 35161
+        },
+        "jugs": {
+          "active_tokens": 20748,
+          "forwards": 909,
+          "reached": 400,
+          "requests": 400,
+          "scheduled_tokens": 60748
+        },
+        "rotate_matrix": {
+          "active_tokens": 14524,
+          "forwards": 328,
+          "reached": 400,
+          "requests": 400,
+          "scheduled_tokens": 51590
+        },
+        "string_manipulation": {
+          "active_tokens": 1825,
+          "forwards": 59,
+          "reached": 400,
+          "requests": 400,
+          "scheduled_tokens": 115363
+        }
+      },
+      "stage_journal_sha256": "06ea05e9370e786e6964fd23d6504cdeadcbcb03017366e37bd04d7fbe564820",
+      "state_tensor_bytes": 13410824,
+      "training": {
+        "control_rms": [
+          0.05108819901943207,
+          0.05961490795016289,
+          0.06727413088083267
+        ],
+        "end_history_rms": 0.019999990000628295,
+        "epochs": [
+          {
+            "epoch": 1,
+            "loss": 0.9104720168092453,
+            "tokens": 3365
+          },
+          {
+            "epoch": 2,
+            "loss": 0.8045309421034837,
+            "tokens": 3365
+          },
+          {
+            "epoch": 3,
+            "loss": 0.7655931005151984,
+            "tokens": 3365
+          }
+        ],
+        "example_exposures": 4800,
+        "loss": 0.8268653531426424,
+        "max_history_rms": 0.0199999900098908,
+        "padded_tokens": 583232,
+        "peak_bytes": 31279936512,
+        "projected": 219,
+        "seconds": 651.2988942824304,
+        "task": "binary_alternation",
+        "tokens": 10095,
+        "train_examples": 1600,
+        "trainable_parameters": 1665024,
+        "updates": 300
+      },
+      "verified_qv": 24,
+      "weight_sha256": "3805dcdd5641b23baeaf8d2f748ab1effaa7bd8c251ca49f99ed72aa6f77a1e9"
+    },
+    "3": {
+      "drift": {
+        "cumulative_rms": 0.019999990000313564,
+        "rms_by_task": [
+          0.0143531970474238,
+          0.01392786180755924,
+          0.0
+        ],
+        "statistic_discrepancy": 1.5178830414797062e-18
+      },
+      "evaluation_seconds": 382.40929955244064,
+      "inference": {
+        "ab": {
+          "active_tokens": 15424,
+          "forwards": 883,
+          "reached": 400,
+          "requests": 400,
+          "scheduled_tokens": 102624
+        },
+        "base_conversion": {
+          "active_tokens": 2177,
+          "forwards": 163,
+          "reached": 400,
+          "requests": 400,
+          "scheduled_tokens": 30182
+        },
+        "binary_alternation": {
+          "active_tokens": 1200,
+          "forwards": 21,
+          "reached": 400,
+          "requests": 400,
+          "scheduled_tokens": 48454
+        },
+        "binary_matrix": {
+          "active_tokens": 18826,
+          "forwards": 335,
+          "reached": 400,
+          "requests": 400,
+          "scheduled_tokens": 72452
+        },
+        "caesar_cipher": {
+          "active_tokens": 7282,
+          "forwards": 310,
+          "reached": 400,
+          "requests": 400,
+          "scheduled_tokens": 34852
+        },
+        "cryptarithm": {
+          "active_tokens": 12860,
+          "forwards": 599,
+          "reached": 400,
+          "requests": 400,
+          "scheduled_tokens": 51114
+        },
+        "isomorphic_strings": {
+          "active_tokens": 1263,
+          "forwards": 47,
+          "reached": 400,
+          "requests": 400,
+          "scheduled_tokens": 35224
+        },
+        "jugs": {
+          "active_tokens": 57403,
+          "forwards": 1344,
+          "reached": 400,
+          "requests": 400,
+          "scheduled_tokens": 97403
+        },
+        "rotate_matrix": {
+          "active_tokens": 14286,
+          "forwards": 287,
+          "reached": 400,
+          "requests": 400,
+          "scheduled_tokens": 51352
+        },
+        "string_manipulation": {
+          "active_tokens": 2405,
+          "forwards": 175,
+          "reached": 400,
+          "requests": 400,
+          "scheduled_tokens": 115943
+        }
+      },
+      "stage_journal_sha256": "0683f5d8503df0101ae34c3f27cb9a4226b323f0746d9c0134479dac036967db",
+      "state_tensor_bytes": 13410824,
+      "training": {
+        "control_rms": [
+          0.049834053963422775,
+          0.056994907557964325,
+          0.06496263295412064
+        ],
+        "end_history_rms": 0.019999990000313526,
+        "epochs": [
+          {
+            "epoch": 1,
+            "loss": 0.03993964545610356,
+            "tokens": 73766
+          },
+          {
+            "epoch": 2,
+            "loss": 0.006274995431226458,
+            "tokens": 73766
+          },
+          {
+            "epoch": 3,
+            "loss": 0.0028353400757713857,
+            "tokens": 73766
+          }
+        ],
+        "example_exposures": 4800,
+        "loss": 0.016349993654367134,
+        "max_history_rms": 0.019999990008491585,
+        "padded_tokens": 878660,
+        "peak_bytes": 31496556544,
+        "projected": 299,
+        "seconds": 1170.7666223458946,
+        "task": "binary_matrix",
+        "tokens": 221298,
+        "train_examples": 1600,
+        "trainable_parameters": 1665024,
+        "updates": 300
+      },
+      "verified_qv": 24,
+      "weight_sha256": "5c7da710b5dd7ab9393dc83e54030dbdae0538d57105a9d2d87830559822b823"
+    },
+    "4": {
+      "drift": {
+        "cumulative_rms": 0.01999999000639824,
+        "rms_by_task": [
+          0.01190862698424843,
+          0.010905641172168398,
+          0.011800474322245066,
+          0.0
+        ],
+        "statistic_discrepancy": 2.8189256484623115e-18
+      },
+      "evaluation_seconds": 390.673206936568,
+      "inference": {
+        "ab": {
+          "active_tokens": 9859,
+          "forwards": 714,
+          "reached": 400,
+          "requests": 400,
+          "scheduled_tokens": 97059
+        },
+        "base_conversion": {
+          "active_tokens": 1621,
+          "forwards": 38,
+          "reached": 400,
+          "requests": 400,
+          "scheduled_tokens": 29626
+        },
+        "binary_alternation": {
+          "active_tokens": 1200,
+          "forwards": 21,
+          "reached": 400,
+          "requests": 400,
+          "scheduled_tokens": 48454
+        },
+        "binary_matrix": {
+          "active_tokens": 18826,
+          "forwards": 335,
+          "reached": 400,
+          "requests": 400,
+          "scheduled_tokens": 72452
+        },
+        "caesar_cipher": {
+          "active_tokens": 4978,
+          "forwards": 124,
+          "reached": 400,
+          "requests": 400,
+          "scheduled_tokens": 32548
+        },
+        "cryptarithm": {
+          "active_tokens": 16501,
+          "forwards": 1025,
+          "reached": 400,
+          "requests": 400,
+          "scheduled_tokens": 54755
+        },
+        "isomorphic_strings": {
+          "active_tokens": 1268,
+          "forwards": 44,
+          "reached": 400,
+          "requests": 400,
+          "scheduled_tokens": 35229
+        },
+        "jugs": {
+          "active_tokens": 23362,
+          "forwards": 1344,
+          "reached": 400,
+          "requests": 400,
+          "scheduled_tokens": 63362
+        },
+        "rotate_matrix": {
+          "active_tokens": 14253,
+          "forwards": 278,
+          "reached": 400,
+          "requests": 400,
+          "scheduled_tokens": 51319
+        },
+        "string_manipulation": {
+          "active_tokens": 2825,
+          "forwards": 344,
+          "reached": 400,
+          "requests": 400,
+          "scheduled_tokens": 116363
+        }
+      },
+      "stage_journal_sha256": "776b5fa3c3e3d5dec490ac1bdbb8b3483c746117e3ee9db70082ce5d223b85ad",
+      "state_tensor_bytes": 13410824,
+      "training": {
+        "control_rms": [
+          0.04436944052577019,
+          0.05239422246813774,
+          0.059213366359472275
+        ],
+        "end_history_rms": 0.01999999000639822,
+        "epochs": [
+          {
+            "epoch": 1,
+            "loss": 2.5614393080411864,
+            "tokens": 20395
+          },
+          {
+            "epoch": 2,
+            "loss": 1.7805654968575948,
+            "tokens": 20395
+          },
+          {
+            "epoch": 3,
+            "loss": 1.1872624669656007,
+            "tokens": 20395
+          }
+        ],
+        "example_exposures": 4800,
+        "loss": 1.8430890906214608,
+        "max_history_rms": 0.019999990010735595,
+        "padded_tokens": 415584,
+        "peak_bytes": 31134878208,
+        "projected": 300,
+        "seconds": 594.5421560630202,
+        "task": "caesar_cipher",
+        "tokens": 61185,
+        "train_examples": 1600,
+        "trainable_parameters": 1665024,
+        "updates": 300
+      },
+      "verified_qv": 24,
+      "weight_sha256": "29b68bf2df43ef8acaea9789763e244e537c670e34e380630e2ea5e63b7c17cf"
+    },
+    "5": {
+      "drift": {
+        "cumulative_rms": 0.01999999001005711,
+        "rms_by_task": [
+          0.009781003887382055,
+          0.010021667580750158,
+          0.010636939921480544,
+          0.009526450092513798,
+          0.0
+        ],
+        "statistic_discrepancy": 1.4094628242311558e-18
+      },
+      "evaluation_seconds": 207.23341795429587,
+      "inference": {
+        "ab": {
+          "active_tokens": 5858,
+          "forwards": 464,
+          "reached": 400,
+          "requests": 400,
+          "scheduled_tokens": 93058
+        },
+        "base_conversion": {
+          "active_tokens": 1658,
+          "forwards": 39,
+          "reached": 400,
+          "requests": 400,
+          "scheduled_tokens": 29663
+        },
+        "binary_alternation": {
+          "active_tokens": 1209,
+          "forwards": 30,
+          "reached": 400,
+          "requests": 400,
+          "scheduled_tokens": 48463
+        },
+        "binary_matrix": {
+          "active_tokens": 16546,
+          "forwards": 325,
+          "reached": 400,
+          "requests": 400,
+          "scheduled_tokens": 70172
+        },
+        "caesar_cipher": {
+          "active_tokens": 4400,
+          "forwards": 178,
+          "reached": 400,
+          "requests": 400,
+          "scheduled_tokens": 31970
+        },
+        "cryptarithm": {
+          "active_tokens": 12660,
+          "forwards": 271,
+          "reached": 400,
+          "requests": 400,
+          "scheduled_tokens": 50914
+        },
+        "isomorphic_strings": {
+          "active_tokens": 1200,
+          "forwards": 21,
+          "reached": 400,
+          "requests": 400,
+          "scheduled_tokens": 35161
+        },
+        "jugs": {
+          "active_tokens": 13730,
+          "forwards": 440,
+          "reached": 400,
+          "requests": 400,
+          "scheduled_tokens": 53730
+        },
+        "rotate_matrix": {
+          "active_tokens": 13680,
+          "forwards": 278,
+          "reached": 400,
+          "requests": 400,
+          "scheduled_tokens": 50746
+        },
+        "string_manipulation": {
+          "active_tokens": 1816,
+          "forwards": 60,
+          "reached": 400,
+          "requests": 400,
+          "scheduled_tokens": 115354
+        }
+      },
+      "stage_journal_sha256": "a615bc86745e4efbb578a899c38e5ef970458a4c29435deb2505d4e15235a57e",
+      "state_tensor_bytes": 13410824,
+      "training": {
+        "control_rms": [
+          0.0459865964949131,
+          0.05343881994485855,
+          0.060285091400146484
+        ],
+        "end_history_rms": 0.019999990010057124,
+        "epochs": [
+          {
+            "epoch": 1,
+            "loss": 0.4797924391621291,
+            "tokens": 49500
+          },
+          {
+            "epoch": 2,
+            "loss": 0.448086223872021,
+            "tokens": 49500
+          },
+          {
+            "epoch": 3,
+            "loss": 0.44019491238064234,
+            "tokens": 49500
+          }
+        ],
+        "example_exposures": 4800,
+        "loss": 0.45602452513826414,
+        "max_history_rms": 0.019999990019669348,
+        "padded_tokens": 616586,
+        "peak_bytes": 31480827904,
+        "projected": 300,
+        "seconds": 890.3810107633471,
+        "task": "cryptarithm",
+        "tokens": 148500,
+        "train_examples": 1600,
+        "trainable_parameters": 1665024,
+        "updates": 300
+      },
+      "verified_qv": 24,
+      "weight_sha256": "84086e67c4c24617d8a6085a2fda67d3e514c9f20c8a0c9c2719137085cb537d"
+    },
+    "6": {
+      "drift": {
+        "cumulative_rms": 0.019999990013063056,
+        "rms_by_task": [
+          0.009183871125994586,
+          0.00942345433550672,
+          0.009174008953164706,
+          0.008079143203947623,
+          0.00879884224587106,
+          0.0
+        ],
+        "statistic_discrepancy": 2.1141942363467336e-18
+      },
+      "evaluation_seconds": 240.48896130546927,
+      "inference": {
+        "ab": {
+          "active_tokens": 4200,
+          "forwards": 371,
+          "reached": 400,
+          "requests": 400,
+          "scheduled_tokens": 91400
+        },
+        "base_conversion": {
+          "active_tokens": 1629,
+          "forwards": 40,
+          "reached": 400,
+          "requests": 400,
+          "scheduled_tokens": 29634
+        },
+        "binary_alternation": {
+          "active_tokens": 1200,
+          "forwards": 21,
+          "reached": 400,
+          "requests": 400,
+          "scheduled_tokens": 48454
+        },
+        "binary_matrix": {
+          "active_tokens": 17200,
+          "forwards": 335,
+          "reached": 400,
+          "requests": 400,
+          "scheduled_tokens": 70826
+        },
+        "caesar_cipher": {
+          "active_tokens": 3980,
+          "forwards": 193,
+          "reached": 400,
+          "requests": 400,
+          "scheduled_tokens": 31550
+        },
+        "cryptarithm": {
+          "active_tokens": 12368,
+          "forwards": 271,
+          "reached": 400,
+          "requests": 400,
+          "scheduled_tokens": 50622
+        },
+        "isomorphic_strings": {
+          "active_tokens": 1200,
+          "forwards": 21,
+          "reached": 400,
+          "requests": 400,
+          "scheduled_tokens": 35161
+        },
+        "jugs": {
+          "active_tokens": 12474,
+          "forwards": 876,
+          "reached": 400,
+          "requests": 400,
+          "scheduled_tokens": 52474
+        },
+        "rotate_matrix": {
+          "active_tokens": 13598,
+          "forwards": 278,
+          "reached": 400,
+          "requests": 400,
+          "scheduled_tokens": 50664
+        },
+        "string_manipulation": {
+          "active_tokens": 1763,
+          "forwards": 66,
+          "reached": 400,
+          "requests": 400,
+          "scheduled_tokens": 115301
+        }
+      },
+      "stage_journal_sha256": "766b3b6496559a94bca311982fed162b283dad7aaf1ef733af7686d2894c2409",
+      "state_tensor_bytes": 13410824,
+      "training": {
+        "control_rms": [
+          0.05158884823322296,
+          0.0582415871322155,
+          0.06639833003282547
+        ],
+        "end_history_rms": 0.01999999001306311,
+        "epochs": [
+          {
+            "epoch": 1,
+            "loss": 0.2390040601271903,
+            "tokens": 3200
+          },
+          {
+            "epoch": 2,
+            "loss": 0.14483906879759162,
+            "tokens": 3200
+          },
+          {
+            "epoch": 3,
+            "loss": 0.10396249839192023,
+            "tokens": 3200
+          }
+        ],
+        "example_exposures": 4800,
+        "loss": 0.16260187577223406,
+        "max_history_rms": 0.019999990026630193,
+        "padded_tokens": 423792,
+        "peak_bytes": 29646406144,
+        "projected": 300,
+        "seconds": 573.7419039420784,
+        "task": "isomorphic_strings",
+        "tokens": 9600,
+        "train_examples": 1600,
+        "trainable_parameters": 1665024,
+        "updates": 300
+      },
+      "verified_qv": 24,
+      "weight_sha256": "e9c89e27a2a6acaa9d1f58a2676235ba3b39fd23f996d173d1f4d0ee44eecf70"
+    },
+    "7": {
+      "drift": {
+        "cumulative_rms": 0.019999990012345474,
+        "rms_by_task": [
+          0.007994332312939714,
+          0.008171970066448089,
+          0.008652686393164298,
+          0.007096788830981692,
+          0.007739718052651292,
+          0.009174558710518437,
+          0.0
+        ],
+        "statistic_discrepancy": 1.0842021724855044e-19
+      },
+      "evaluation_seconds": 218.62354316562414,
+      "inference": {
+        "ab": {
+          "active_tokens": 8065,
+          "forwards": 282,
+          "reached": 400,
+          "requests": 400,
+          "scheduled_tokens": 95265
+        },
+        "base_conversion": {
+          "active_tokens": 1625,
+          "forwards": 40,
+          "reached": 400,
+          "requests": 400,
+          "scheduled_tokens": 29630
+        },
+        "binary_alternation": {
+          "active_tokens": 1200,
+          "forwards": 21,
+          "reached": 400,
+          "requests": 400,
+          "scheduled_tokens": 48454
+        },
+        "binary_matrix": {
+          "active_tokens": 15936,
+          "forwards": 339,
+          "reached": 400,
+          "requests": 400,
+          "scheduled_tokens": 69562
+        },
+        "caesar_cipher": {
+          "active_tokens": 4036,
+          "forwards": 419,
+          "reached": 400,
+          "requests": 400,
+          "scheduled_tokens": 31606
+        },
+        "cryptarithm": {
+          "active_tokens": 12352,
+          "forwards": 275,
+          "reached": 400,
+          "requests": 400,
+          "scheduled_tokens": 50606
+        },
+        "isomorphic_strings": {
+          "active_tokens": 1200,
+          "forwards": 21,
+          "reached": 400,
+          "requests": 400,
+          "scheduled_tokens": 35161
+        },
+        "jugs": {
+          "active_tokens": 11593,
+          "forwards": 292,
+          "reached": 400,
+          "requests": 400,
+          "scheduled_tokens": 51593
+        },
+        "rotate_matrix": {
+          "active_tokens": 14233,
+          "forwards": 280,
+          "reached": 400,
+          "requests": 400,
+          "scheduled_tokens": 51299
+        },
+        "string_manipulation": {
+          "active_tokens": 2810,
+          "forwards": 224,
+          "reached": 400,
+          "requests": 400,
+          "scheduled_tokens": 116348
+        }
+      },
+      "stage_journal_sha256": "4aab56a10ebe414924177649ea94c4701f9fc8be073f164c4717fd11fd1760e3",
+      "state_tensor_bytes": 13410824,
+      "training": {
+        "control_rms": [
+          0.04817568138241768,
+          0.05538330599665642,
+          0.06324318051338196
+        ],
+        "end_history_rms": 0.01999999001234547,
+        "epochs": [
+          {
+            "epoch": 1,
+            "loss": 0.1447236721501689,
+            "tokens": 47627
+          },
+          {
+            "epoch": 2,
+            "loss": 0.10420216842639513,
+            "tokens": 47627
+          },
+          {
+            "epoch": 3,
+            "loss": 0.0920273823293269,
+            "tokens": 47627
+          }
+        ],
+        "example_exposures": 4800,
+        "loss": 0.11365107430196364,
+        "max_history_rms": 0.019999990036438247,
+        "padded_tokens": 629797,
+        "peak_bytes": 31430209024,
+        "projected": 300,
+        "seconds": 890.6990680210292,
+        "task": "jugs",
+        "tokens": 142881,
+        "train_examples": 1600,
+        "trainable_parameters": 1665024,
+        "updates": 300
+      },
+      "verified_qv": 24,
+      "weight_sha256": "a34e7a310e90ef4197fa99557bddb164cdb619681da2bafd0da530be478d2529"
+    },
+    "8": {
+      "drift": {
+        "cumulative_rms": 0.019999990030605905,
+        "rms_by_task": [
+          0.00748576846838119,
+          0.0074557332175882235,
+          0.008554618683511461,
+          0.006224267843587396,
+          0.0073750748936384294,
+          0.007994150136383263,
+          0.007625859738512455,
+          0.0
+        ],
+        "statistic_discrepancy": 1.2468324983583301e-18
+      },
+      "evaluation_seconds": 273.7368178665638,
+      "inference": {
+        "ab": {
+          "active_tokens": 10318,
+          "forwards": 861,
+          "reached": 400,
+          "requests": 400,
+          "scheduled_tokens": 97518
+        },
+        "base_conversion": {
+          "active_tokens": 1672,
+          "forwards": 40,
+          "reached": 400,
+          "requests": 400,
+          "scheduled_tokens": 29677
+        },
+        "binary_alternation": {
+          "active_tokens": 1200,
+          "forwards": 21,
+          "reached": 400,
+          "requests": 400,
+          "scheduled_tokens": 48454
+        },
+        "binary_matrix": {
+          "active_tokens": 18814,
+          "forwards": 335,
+          "reached": 400,
+          "requests": 400,
+          "scheduled_tokens": 72440
+        },
+        "caesar_cipher": {
+          "active_tokens": 7084,
+          "forwards": 453,
+          "reached": 400,
+          "requests": 400,
+          "scheduled_tokens": 34654
+        },
+        "cryptarithm": {
+          "active_tokens": 12893,
+          "forwards": 436,
+          "reached": 400,
+          "requests": 400,
+          "scheduled_tokens": 51147
+        },
+        "isomorphic_strings": {
+          "active_tokens": 1200,
+          "forwards": 21,
+          "reached": 400,
+          "requests": 400,
+          "scheduled_tokens": 35161
+        },
+        "jugs": {
+          "active_tokens": 11270,
+          "forwards": 294,
+          "reached": 400,
+          "requests": 400,
+          "scheduled_tokens": 51270
+        },
+        "rotate_matrix": {
+          "active_tokens": 14268,
+          "forwards": 279,
+          "reached": 400,
+          "requests": 400,
+          "scheduled_tokens": 51334
+        },
+        "string_manipulation": {
+          "active_tokens": 1737,
+          "forwards": 152,
+          "reached": 400,
+          "requests": 400,
+          "scheduled_tokens": 115275
+        }
+      },
+      "stage_journal_sha256": "330b1672310c0e00c094c3a105a333bdd785846f8b480dfad4dae39066a2d42d",
+      "state_tensor_bytes": 13410824,
+      "training": {
+        "control_rms": [
+          0.048000965267419815,
+          0.05559508129954338,
+          0.06349989771842957
+        ],
+        "end_history_rms": 0.019999990030605874,
+        "epochs": [
+          {
+            "epoch": 1,
+            "loss": 0.07217068532767043,
+            "tokens": 57658
+          },
+          {
+            "epoch": 2,
+            "loss": 0.0036975791924610956,
+            "tokens": 57658
+          },
+          {
+            "epoch": 3,
+            "loss": 0.0010734517042676592,
+            "tokens": 57658
+          }
+        ],
+        "example_exposures": 4800,
+        "loss": 0.025647238741466395,
+        "max_history_rms": 0.019999990037286954,
+        "padded_tokens": 644632,
+        "peak_bytes": 31448716800,
+        "projected": 299,
+        "seconds": 875.850784920156,
+        "task": "rotate_matrix",
+        "tokens": 172974,
+        "train_examples": 1600,
+        "trainable_parameters": 1665024,
+        "updates": 300
+      },
+      "verified_qv": 24,
+      "weight_sha256": "b4cb841badd46768a65ab7b20133989afc0757fc8aa73437a422464a94a7b87b"
+    },
+    "9": {
+      "drift": {
+        "cumulative_rms": 0.019999990038282452,
+        "rms_by_task": [
+          0.006770654289089983,
+          0.007136368323243886,
+          0.007863547489271141,
+          0.005630722914385751,
+          0.0066629261062105954,
+          0.0075417569236526545,
+          0.007183720431537916,
+          0.007537317062366028,
+          0.0
+        ],
+        "statistic_discrepancy": 5.421010862427522e-20
+      },
+      "evaluation_seconds": 184.9061120338738,
+      "inference": {
+        "ab": {
+          "active_tokens": 8284,
+          "forwards": 168,
+          "reached": 400,
+          "requests": 400,
+          "scheduled_tokens": 95484
+        },
+        "base_conversion": {
+          "active_tokens": 1706,
+          "forwards": 58,
+          "reached": 400,
+          "requests": 400,
+          "scheduled_tokens": 29711
+        },
+        "binary_alternation": {
+          "active_tokens": 1200,
+          "forwards": 21,
+          "reached": 400,
+          "requests": 400,
+          "scheduled_tokens": 48454
+        },
+        "binary_matrix": {
+          "active_tokens": 18804,
+          "forwards": 335,
+          "reached": 400,
+          "requests": 400,
+          "scheduled_tokens": 72430
+        },
+        "caesar_cipher": {
+          "active_tokens": 7728,
+          "forwards": 286,
+          "reached": 400,
+          "requests": 400,
+          "scheduled_tokens": 35298
+        },
+        "cryptarithm": {
+          "active_tokens": 12684,
+          "forwards": 295,
+          "reached": 400,
+          "requests": 400,
+          "scheduled_tokens": 50938
+        },
+        "isomorphic_strings": {
+          "active_tokens": 1213,
+          "forwards": 26,
+          "reached": 400,
+          "requests": 400,
+          "scheduled_tokens": 35174
+        },
+        "jugs": {
+          "active_tokens": 10184,
+          "forwards": 297,
+          "reached": 400,
+          "requests": 400,
+          "scheduled_tokens": 50184
+        },
+        "rotate_matrix": {
+          "active_tokens": 14254,
+          "forwards": 278,
+          "reached": 400,
+          "requests": 400,
+          "scheduled_tokens": 51320
+        },
+        "string_manipulation": {
+          "active_tokens": 2367,
+          "forwards": 69,
+          "reached": 400,
+          "requests": 400,
+          "scheduled_tokens": 115905
+        }
+      },
+      "stage_journal_sha256": "02aed4f1d6f8270a49991d993d7ab9e1702dc6ce00cedc7226d3270f10093b36",
+      "state_tensor_bytes": 13410824,
+      "training": {
+        "control_rms": [
+          0.047826144844293594,
+          0.05505703389644623,
+          0.06279074400663376
+        ],
+        "end_history_rms": 0.019999990038282452,
+        "epochs": [
+          {
+            "epoch": 1,
+            "loss": 0.8952437525167222,
+            "tokens": 7723
+          },
+          {
+            "epoch": 2,
+            "loss": 0.7258504340025979,
+            "tokens": 7723
+          },
+          {
+            "epoch": 3,
+            "loss": 0.643401268926075,
+            "tokens": 7723
+          }
+        ],
+        "example_exposures": 4800,
+        "loss": 0.7548318184817984,
+        "max_history_rms": 0.019999990059498825,
+        "padded_tokens": 1396582,
+        "peak_bytes": 31546303488,
+        "projected": 300,
+        "seconds": 1871.0823608227074,
+        "task": "string_manipulation",
+        "tokens": 23169,
+        "train_examples": 1600,
+        "trainable_parameters": 1665024,
+        "updates": 300
+      },
+      "verified_qv": 24,
+      "weight_sha256": "b29d73094d46c6f6afbc068e9f46c529400ab34630d7d34b312bb4b1135e54f8"
+    }
+  },
+  "updates_sha256": "ecd0d2006e084f36ee60201b301057c74ebb8f3f0ee2cad522891a150ecffd86"
+}
