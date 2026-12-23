@@ -1,7 +1,7 @@
 import pytest
 import torch
 
-from looplora.working_memory import (Budget, Controller, History, LoopMemory, make_keys, prompt_matrix,
+from looplora.memory.controller import (Budget, Controller, History, LoopMemory, make_keys, prompt_matrix,
                                      write_mask)
 
 
