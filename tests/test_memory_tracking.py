@@ -18,3 +18,15 @@ def test_tracking_skips_partial_json_and_waits_for_preceding_evaluations(tmp_pat
     assert done and data["eval-2"]["eval/mean"] == 50.
     assert data["train-1"]["train/loss"] == 2
 
+
+
+def test_compare_recorded_metrics_on_their_own_step_axes():
+    from experiments.working_memory.tracking_audit import point_list
+    data = {"train-10": {"train/grad": 2.}, "stage-1": {"stage/updates": 10},
+            "eval-1": {"test/task": 50.}}
+    expected = point_list(data, 3)
+    assert [(p.stream, p.step) for p in expected] == [("train", 10), ("stage", 1), ("eval", 1)]
+    assert expected[-1].values == {"test/task": 50.}
+    import pytest
+    with pytest.raises(ValueError):
+        point_list(data, 4)

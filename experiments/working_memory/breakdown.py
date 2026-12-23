@@ -40,6 +40,46 @@ def contribution_rows(order, treated, original):
     return rows
 
 
+def split_endpoint(rows):
+    if len(rows) < 2 or abs(rows[-1]["subsequent"]) > 1e-9:
+        raise ValueError("Expected a terminal task without subsequent training.")
+    old = rows[:-1]
+    immediate, bwt, endpoint = [mean(r[k] for r in old) for k in ("immediate_delta", "subsequent", "final_delta")]
+    over = sum(r["final_delta"] > 1e-9 for r in old)
+    under = sum(r["final_delta"] < -1e-9 for r in old)
+    last = rows[-1]["final_delta"]
+    total = mean(r["final_delta"] for r in rows)
+    if (abs(endpoint - immediate - bwt) > 1e-9
+            or abs(total - (endpoint*len(old) + last)/len(rows)) > 1e-9):
+        raise ValueError("The old and final tasks do not reconstruct the terminal change.")
+    return {"old_tasks": len(old), "old_immediate": immediate, "old_bwt": bwt,
+            "old_final": endpoint, "new_final": last, "all_final": total,
+            "improved": over, "unchanged": len(old)-over-under, "lower": under}
+
+
+def write_endpoint_page(records):
+    if len(records) != 16:
+        raise ValueError("Missing comparisons for old tasks.")
+    rows = []
+    for r in records:
+        digits = 2 if r["benchmark"] == "trace" else 3
+        rows.append([NAMES[r["model"]] + " " + r["benchmark"].upper(), SERIES[r["treatment"]],
+                     SERIES[r["baseline"]], *(f"{r[k]:+.{digits}f}" for k in
+                                              ("old_immediate", "old_bwt", "old_final", "new_final", "all_final")),
+                     f"{r['improved']} / {r['unchanged']} / {r['lower']}"])
+    csv_file(OUTPUT / "old-tasks.csv", records)
+    body = "\n\n".join([
+        "# 旧任务与末任务的最终分差",
+        "[主结果](overview.md) · [未舍入分差](old-tasks.csv) · [逐任务分差](pairs.csv) · [计分格式](format.md)",
+        "各列为实验组减对照组，单位为百分点。Ouro 采用零控制器的同路径 eager 复测，Inkling 采用归档 eager 结果。"
+        "TRACE 的旧任务为第 1–7 项，末任务为 20Minuten。CRG 的旧任务为第 1–9 项，末任务为 ab。",
+        "旧任务即时差和 BWT 差相加得到旧任务最终差。最后一项没有后续训练，末任务差即该项的即时差。"
+        "总分差按任务数对旧任务最终差与末任务差加权平均。最后一列统计末行旧任务得分更高、持平和更低的任务数。",
+        table(["模型与基准", "实验组", "对照组", "旧任务即时差", "BWT 差", "旧任务最终差", "末任务差", "总分差",
+               "旧任务高 / 平 / 低"], rows, 3)])
+    (OUTPUT / "old-tasks.md").write_text(body + "\n", encoding="utf8")
+
+
 def format_counts(row):
     result = {"count": 0, "correct": 0, "valid": 0}
     for cell in row.values():
@@ -120,6 +160,7 @@ def write_format_page(trace, crg):
 
 def main():
     results, sensitivities, pairs, tables = {}, {}, [], {b: [] for b in BENCHES}
+    endpoints = []
     for model in MODELS:
         for bench in BENCHES:
             data = reference(model, bench, "lora")[0]
@@ -139,9 +180,10 @@ def main():
                 tables[bench].append(row)
             for adapter in ADAPTERS:
                 for arm in ("wm", "wm-" + adapter):
-                    for row in contribution_rows(order, series[arm], series[adapter]):
-                        pairs.append({"model": model, "benchmark": bench, "treatment": arm,
-                                      "baseline": adapter} | row)
+                    key_fields = {"model": model, "benchmark": bench, "treatment": arm, "baseline": adapter}
+                    rows = contribution_rows(order, series[arm], series[adapter])
+                    endpoints.append(key_fields | split_endpoint(rows))
+                    pairs.extend(key_fields | row for row in rows)
             results[key] = {"order": order, "series": series}
     if len(pairs) != 144:
         raise ValueError("Missing task pairs.")
@@ -149,6 +191,7 @@ def main():
     run.write_json(OUTPUT / "format.json", sensitivities)
     run.write_json(OUTPUT / "trajectories.json", {"labels": SERIES, "runs": results})
     write_format_page(tables["trace"], tables["crg"])
+    write_endpoint_page(endpoints)
 
 
 if __name__ == "__main__":

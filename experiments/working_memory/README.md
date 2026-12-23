@@ -65,15 +65,25 @@ py=/root/miniconda3/envs/sea/bin/python
 
 ### 逐任务配对比较与格式复核
 
-完成组合组与推理对照的复核后运行以下命令。前两步读取数据盘的逐题预测、训练键和阶段检查点。最后一步只依赖仓库中的矩阵摘要和 Matplotlib，可离线运行。
+完成组合组与推理对照的复核后运行以下命令。前两步读取数据盘的逐题预测、训练键和阶段检查点。第三步只依赖仓库中的矩阵摘要和 Matplotlib，可离线运行。第四步更新总览中的图表链接。
 
 ```bash
 "$py" -m experiments.working_memory.breakdown
 "$py" -m experiments.working_memory.diagnostics
 /root/miniconda3/bin/python -m experiments.working_memory.figures
+"$py" -m experiments.working_memory.report publish
 ```
 
 - `report/pairs.csv` 以同一模型、同一基准、同一测试任务配对。每套设置分别比较独立控制器与两种适配器、两种联合训练与各自的单独适配器。共 144 次逐任务比较。所有分差均为实验组减对照组。
 - `report/format.md` 对 TRACE 单列去除首尾空白后的离线重评分，对 CRG 区分答案格式是否通过校验与答案是否正确。该项不重新生成答案，也不改动主表。
 - `report/trajectories.json` 保存 12 张工作记忆矩阵和 8 张推理模式一致的适配器对照矩阵。百分制、无展示舍入。生成的 `trajectories.html` 可在浏览器本地打开，`immediate-final.pdf` 和同名 PNG 包含各配置即时与最终得分的对照。
 - `report/controller.md` 单列控制器在训练提示上的分量、投影步频率和历史可行集下界。用各轨迹末阶段的同一个控制器比较不同任务，按任务等权将控制量均方划分为公共、任务间和任务内三部分。该计算只读取存档，既不生成文本也不改动模型。
+- `report/old-tasks.md` 把旧任务的最终分差拆解为旧任务即时差和 BWT 差，单列最后一项任务的分差。另附旧任务逐项比较计数。基线口径与 `pairs.csv` 一致。
+
+### 在线日志校验
+
+在已有登录和读取权限的环境中执行以下只读命令。逐指标核对训练、阶段和测试数据的步数、数值、点数和在线完成状态。单个已完成运行可追加 `--run inkling-crg-wm-inflora`。不指定运行时检查全部 12 条并导出 `report/swanlab.csv`。逐题复算和论文图表生成不依赖在线账号。
+
+```bash
+CUDA_VISIBLE_DEVICES="" /root/.cache/looplora/swanlab-venv/bin/python -m experiments.working_memory.tracking_audit
+```

@@ -418,6 +418,12 @@ def overview(cases, matched=None):
                     row.append(f"{stats['average']*100:.{fmt}f}")
         values.append(row)
     volume = sum(r["predictions"] for r in data)
+    links = {"old-tasks.md": "旧任务和末任务", "pairs.csv": "逐任务分差", "controller.md": "控制器与历史约束",
+             "format.md": "格式复核", "trajectories.html": "离线交互图", "immediate-final.pdf": "论文图 PDF",
+             "cells.csv": "逐单元格记录"}
+    extras = " · ".join(f"[{title}]({path})" for path, title in links.items() if (OUTPUT / path).is_file())
+    if (OUTPUT / "immediate-final.png").is_file():
+        extras += "\n\n![即时与最终分数](immediate-final.png)"
     return "\n\n".join([
         "# 跨轮工作记忆的主结果",
         "[方法](../../../docs/studies/working-memory/method.md) · [实验协议](../../../docs/studies/working-memory/README.md) · "
@@ -425,7 +431,7 @@ def overview(cases, matched=None):
         "## 最终分数与矩阵入口",
         "TRACE 使用官方顺序 1 的八任务严格 OP，CRG 使用十任务平均 pass@1，均为百分制。每个分数链接到训练阶段 × 测试任务矩阵。"
         "对照取此前同种子、同监督方式的完整记录。组合配置增加了可训练参数。",
-        table(header, values), "## 即时习得和跨任务变化",
+        table(header, values), extras, "## 即时习得和跨任务变化",
         "即时分为矩阵对角线均值。净习得为每项任务刚学完时减去学习前的分数，再对任务取平均。"
         "BWT 不含最后一项任务，FWT 不含第一项任务，均按百分点计。净习得和 FWT 沿用原归档的冻结底座分数，"
         "最终分、即时分及 BWT 均不使用该冻结行。",
@@ -451,7 +457,6 @@ def publish():
         csv_file(OUTPUT / "matched.csv", matched)
         run.write_json(OUTPUT / "matched.json", matched)
     csv_file(OUTPUT / "results.csv", flat_results(cases))
-    (OUTPUT / "overview.md").write_text(overview(cases, matched))
     rows = []
     for (m, b, a), case in cases.items():
         for stage, trained in enumerate(case["order"], start=1):
@@ -461,6 +466,7 @@ def publish():
                              "evaluated": task, "score_pct": point["score"] * 100, "count": point["count"],
                              "ids_sha256": point["ids_sha256"], "predictions_sha256": point["predictions_sha256"]})
     csv_file(OUTPUT / "cells.csv", rows)
+    (OUTPUT / "overview.md").write_text(overview(cases, matched))
 
 
 if __name__ == "__main__":
