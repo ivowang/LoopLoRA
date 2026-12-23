@@ -5,7 +5,7 @@ import json
 from collections import Counter
 import math
 from pathlib import Path
-from statistics import mean
+from functools import lru_cache
 
 import torch
 
@@ -24,6 +24,24 @@ NAMES = {"ouro": "Ouro", "inkling": "Inkling"}
 FIELDS = ("average", "immediate", "acquisition", "bwt", "forward_transfer")
 BENCH_LABEL = {"trace": "TRACE", "crg": "CRG"}
 UNITS = {"trace": "OP", "crg": "pass@1"}
+CONTROLS = {"lora": "LoRA", "inflora": "InfLoRA", "final-fisher": "Final Fisher，秩 8",
+            "ours-rank8": "Multi-depth Fisher，秩 8"}
+
+
+@lru_cache(maxsize=16)
+def control(model, bench, arm):
+    """Add the readout ablation to the three previously archived main-table controls."""
+    if arm != "final-fisher":
+        return reference(model, bench, arm)
+    data = reference(model, bench, "lora")[0]
+    if (model, bench) == ("ouro", "crg"):
+        return data, data["ablations"][arm]
+    directory = (f"inkling-fisher-ablation-seed11/report/{bench}" if model == "inkling"
+                 else "trace-native-ce-seed11/report/ouro-trace")
+    doc = read(HERE.parent / directory / "final-fisher.json")
+    if doc["order"] != data["order"] or doc["run"]["config"]["model"] != model or doc["benchmark"] != bench:
+        raise ValueError("Incorrect Final Fisher reference.")
+    return doc, doc["run"]
 
 
 def frozen(data):
@@ -39,6 +57,41 @@ def metrics(tasks, reference_row, matrix):
     if abs(identity - stats["average"]) > 1e-12:
         raise ArithmeticError("Acquisition-retention identity failed.")
     return stats
+
+
+def check_scores(stats, expected):
+    for field in FIELDS:
+        if not math.isclose(stats[field], expected[field], abs_tol=1e-10, rel_tol=0):
+            raise ValueError(f"Summary differs from recomputed {field}.")
+
+
+def check_cells(data, matrix):
+    tasks = data["order"]
+    if set(matrix) != {str(i) for i in range(1, len(tasks) + 1)}:
+        raise ValueError("Missing scored rows.")
+    count = 0
+    for row in matrix.values():
+        if set(row) != set(tasks):
+            raise ValueError("Missing scored columns.")
+        for task, cell in row.items():
+            if any(cell[key] != data["samples"][task][key] for key in ("ids_sha256", "count")):
+                raise ValueError(f"Different test panel for {task}.")
+            count += cell["count"]
+    return count
+
+
+def validate_cached(model, bench, arm, record):
+    data, base = reference(model, bench, "inflora" if arm == "wm-inflora" else "lora")
+    if ((model, bench, arm) != (record["model"], record["benchmark"], record["arm"])
+            or record["order"] != data["order"] or record["frozen"] != frozen(data)
+            or set(record["stages"]) != set(base["training"])
+            or check_cells(data, record["matrix"]) != record["predictions"]):
+        raise ValueError("Mislabeled cached treatment or incomplete test coverage.")
+    check_scores(metrics(record["order"], record["frozen"], record["matrix"]), record["metrics"])
+    for key, row in record["stages"].items():
+        if any(row["training"][field] != base["training"][key][field]
+               for field in ("task", "tokens", "updates", "train_examples", "padded_tokens")):
+            raise ValueError("Mismatched training record.")
 
 
 def regrade(task, samples, pred, expected):
@@ -137,12 +190,11 @@ def aggregate(model, bench, arm):
     if pred_count != (62352 if bench == "trace" else 40000):
         raise ValueError("Unexpected evaluation volume.")
     comparison = {}
-    for key in ("lora", "inflora", "ours-rank8"):
-        control, record = reference(model, bench, key)
-        base = metrics(tasks, frozen(control), record["matrix"])
-        for field in FIELDS:
-            if abs(base[field] - record["metrics"][field]) > 1e-10:
-                raise ValueError("Baseline summary differs from recomputed scores.")
+    for key in CONTROLS:
+        source, record = control(model, bench, key)
+        check_cells(data, record["matrix"])
+        base = metrics(tasks, frozen(source), record["matrix"])
+        check_scores(base, record["metrics"])
         comparison[key] = decomposition(stats, base, len(tasks))
     log = [json.loads(row) for row in (directory / "updates.jsonl").read_text().splitlines()]
     record = {"config": read(directory / "config.json"), "model": model, "benchmark": bench, "arm": arm,
@@ -280,12 +332,72 @@ def flat_results(cases):
     return rows
 
 
-def overview(cases):
+def checked_eager(directory, bench, adapter):
+    record = read(directory / f"{bench}-{adapter}.json")
+    data, archive = reference("ouro", bench, adapter)
+    hashes = {k: v["sha256"] for k, v in archive["artifacts"]["checkpoints"].items()}
+    if (data["order"] != record["order"]
+            or hashes != {k: v["checkpoint"] for k, v in record["bindings"].items()}):
+        raise ValueError("Mislabeled eager control or different archived weights.")
+    check_cells(data, record["matrix"])
+    check_scores(metrics(data["order"], frozen(data), record["matrix"]), record["metrics"])
+    check_scores(record["archived"], archive["metrics"])
+    return record
+
+
+def matched_pair(model, bench, adapter, treated, eager, count):
+    archive = reference(model, bench, adapter)[1]["metrics"]
+    difference = decomposition(treated, eager, count)
+    change = 100 * (eager["average"] - archive["average"])
+    original = 100 * (treated["average"] - archive["average"])
+    if abs(change + difference["average"] - original) > 1e-8:
+        raise ValueError("Unexplained score gap across inference paths.")
+    return {"model": model, "benchmark": bench, "adapter": adapter,
+            "archive": 100*archive["average"], "eager_control": 100*eager["average"],
+            "joint": 100*treated["average"], "execution_delta": change, "archive_delta": original,
+            "final_delta": difference["average"], "immediate_delta": difference["immediate"],
+            "subsequent": difference["subsequent"], "bwt_delta": difference["bwt"]}
+
+
+def matched_rows(cases):
+    rows = []
+    for model in MODELS:
+        for bench in BENCHES:
+            for adapter in ("lora", "inflora"):
+                eager = (checked_eager(OUTPUT / "ouro-eager", bench, adapter) if model == "ouro"
+                         else reference(model, bench, adapter)[1])
+                treatment = cases[model, bench, "wm-" + adapter]
+                rows.append(matched_pair(model, bench, adapter, treatment["metrics"], eager["metrics"],
+                                         len(treatment["order"])))
+    return rows
+
+
+def matched_section(matched):
+    if not matched:
+        return ""
+    values = []
+    for r in matched:
+        bench, m = r["benchmark"], r["model"]
+        d = 2 if bench == "trace" else 3
+        values.append([f"{NAMES[m]} {BENCH_LABEL[bench]}", CONTROLS[r["adapter"]],
+                       *(f"{r[k]:.{d}f}" for k in ("archive", "eager_control", "joint")),
+                       *(f"{r[k]:+.{d}f}" for k in ("execution_delta", "final_delta", "immediate_delta",
+                                                    "subsequent", "bwt_delta"))])
+    return "\n\n".join([
+        "## 相同推理模式下的组合比较",
+        "Ouro 的同模式对照是在工作记忆的 eager 路径中固定控制量为零，加载归档的 LoRA 或 InfLoRA 权重后重新生成。"
+        "Inkling 的原始基线已使用 eager，直接复用。执行差为同模式对照减原归档，组合差为联合训练减同模式对照。"
+        "后面三列也使用同模式对照。执行差涵盖调度和数值变化。"
+        " [Ouro 的四张复测矩阵](ouro-eager/README.md) · [未舍入分差](matched.csv)",
+        table(["底座和基准", "适配器", "归档", "同模式", "联合训练", "执行差", "组合差", "即时差", "后续贡献", "BWT 差"],
+              values, 2)])
+
+
+def overview(cases, matched=None):
     data = flat_results(cases)
     header = ["方法"] + [f"{NAMES[m]} {BENCH_LABEL[b]}" for m in MODELS for b in BENCHES]
-    controls = (("lora", "LoRA"), ("inflora", "InfLoRA"), ("ours-rank8", "Multi-depth Fisher，秩 8"))
     values, summary, deltas = [], [], []
-    for a, text in (*controls, *LABEL.items()):
+    for a, text in (*CONTROLS.items(), *LABEL.items()):
         row = [text]
         for m in MODELS:
             for b in BENCHES:
@@ -296,13 +408,13 @@ def overview(cases):
                     link = f"[{text}]({m}-{b}/{a}.md)"
                     summary.append([f"{NAMES[m]} {BENCH_LABEL[b]}", link, *scores(stats, b)])
                     if a != "wm":
-                        control = a.removeprefix("wm-")
-                        base = reference(m, b, control)[1]["metrics"]
+                        adapter = a.removeprefix("wm-")
+                        base = reference(m, b, adapter)[1]["metrics"]
                         diff = decomposition(stats, base, len(cases[m, b, a]["order"]))
                         deltas.append([f"{NAMES[m]} {BENCH_LABEL[b]}", text.removeprefix("Ours + "),
                                        *(f"{diff[k]:+.{fmt}f}" for k in ("average", "immediate", "subsequent", "bwt"))])
                 else:
-                    stats = reference(m, b, a)[1]["metrics"]
+                    stats = control(m, b, a)[1]["metrics"]
                     row.append(f"{stats['average']*100:.{fmt}f}")
         values.append(row)
     volume = sum(r["predictions"] for r in data)
@@ -315,12 +427,14 @@ def overview(cases):
         "对照取此前同种子、同监督方式的完整记录。组合配置增加了可训练参数。",
         table(header, values), "## 即时习得和跨任务变化",
         "即时分为矩阵对角线均值。净习得为每项任务刚学完时减去学习前的分数，再对任务取平均。"
-        "BWT 不含最后一项任务，FWT 不含第一项任务，均按百分点计。",
+        "BWT 不含最后一项任务，FWT 不含第一项任务，均按百分点计。净习得和 FWT 沿用原归档的冻结底座分数，"
+        "最终分、即时分及 BWT 均不使用该冻结行。",
         table(["底座和基准", "方法", "最终", "即时", "净习得", "BWT", "FWT"], sorted(summary), 2),
-        "## 加入工作记忆后的分差",
+        "## 相对归档基线的分差",
         "差值为组合配置减对应的原始基线。后续变化贡献为 BWT 差乘以旧任务数占比，即 TRACE 的 7/8 和 CRG 的 9/10。"
         "总分差等于即时分差加上后续变化贡献。最后一列给出未乘比例的 BWT 差。",
         table(["底座和基准", "对照", "最终差", "即时差", "后续变化贡献", "BWT 差"], sorted(deltas), 2),
+        matched_section(matched),
         "## 复算范围",
         f"12 条轨迹完成 108 个阶段、31,320 次更新和 17,921,316 个监督 token。复核了 {volume:,} 条预测、"
         "对应的样本 ID、评分和加载后的 Q/V 权重。历史控制漂移在每个阶段用此前各任务的冻结键二阶矩和控制器分别重建。"
@@ -330,8 +444,14 @@ def overview(cases):
 
 def publish():
     cases = {(m, b, a): read(OUTPUT / f"{m}-{b}/{a}.json") for m in MODELS for b in BENCHES for a in ARMS}
+    for key, record in cases.items():
+        validate_cached(*key, record)
+    matched = matched_rows(cases) if (OUTPUT / "ouro-eager/README.md").exists() else None
+    if matched:
+        csv_file(OUTPUT / "matched.csv", matched)
+        run.write_json(OUTPUT / "matched.json", matched)
     csv_file(OUTPUT / "results.csv", flat_results(cases))
-    (OUTPUT / "overview.md").write_text(overview(cases))
+    (OUTPUT / "overview.md").write_text(overview(cases, matched))
     rows = []
     for (m, b, a), case in cases.items():
         for stage, trained in enumerate(case["order"], start=1):

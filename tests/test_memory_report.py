@@ -102,3 +102,60 @@ def test_full_table_teacher_independent_principal_fields():
     cases.popitem()
     with pytest.raises(ValueError):
         flat_results(cases)
+
+
+@pytest.mark.parametrize("model,bench,expected", [
+    ("ouro", "trace", .5684934127977358), ("ouro", "crg", .44725),
+    ("inkling", "trace", .6588415847156952), ("inkling", "crg", .478),
+])
+def test_final_fisher_reference_is_independently_reconstructed(model, bench, expected):
+    from experiments.working_memory.report import control, CONTROLS
+    assert "final-fisher" in CONTROLS
+    data, run = control(model, bench, "final-fisher")
+    stats = metrics(data["order"], frozen(data), run["matrix"])
+    assert stats["average"] == pytest.approx(expected, abs=1e-12)
+    assert run["metrics"]["average"] == pytest.approx(expected, abs=1e-12)
+
+
+def test_eager_replay_is_bound_to_its_archived_baseline(tmp_path):
+    import json
+    from experiments.working_memory.report import checked_eager
+    data, ref = reference("ouro", "trace", "lora")
+    path = tmp_path / "trace-lora.json"
+    stats = ref["metrics"]
+    example = {"order": data["order"], "matrix": ref["matrix"], "archived": stats,
+               "metrics": stats, "bindings": {i: {"checkpoint": c["sha256"]}
+                                               for i, c in ref["artifacts"]["checkpoints"].items()}}
+    path.write_text(json.dumps(example))
+    assert checked_eager(tmp_path, "trace", "lora")["metrics"]["average"] == stats["average"]
+    example["bindings"]["1"]["checkpoint"] = "bad"
+    path.write_text(json.dumps(example))
+    with pytest.raises(ValueError):
+        checked_eager(tmp_path, "trace", "lora")
+
+
+def test_eager_comparison_separates_execution_change_from_joint_training():
+    from experiments.working_memory.report import matched_pair
+    data, original = reference("ouro", "trace", "lora")
+    _, treated = reference("ouro", "trace", "inflora")
+    _, alternate = reference("ouro", "trace", "ours-rank8")
+    row = matched_pair("ouro", "trace", "lora", treated["metrics"], alternate["metrics"], len(data["order"]))
+    assert row["eager_control"] == pytest.approx(100 * alternate["metrics"]["average"])
+    assert row["final_delta"] + row["execution_delta"] == pytest.approx(row["archive_delta"])
+    assert row["final_delta"] == pytest.approx(row["immediate_delta"] + row["subsequent"])
+    assert row["archive_delta"] == pytest.approx(100 * (treated["metrics"]["average"] - original["metrics"]["average"]))
+
+
+
+def test_cached_exports_reject_mislabeled_or_inconsistent_matrices():
+    from experiments.working_memory.report import validate_cached
+    data, record = reference("ouro", "crg", "lora")
+    example = {"model": "ouro", "benchmark": "crg", "arm": "wm-lora", "order": data["order"],
+               "predictions": 40000, "stages": {k: {"training": v} for k, v in record["training"].items()},
+               "frozen": frozen(data), "matrix": record["matrix"], "metrics": record["metrics"]}
+    validate_cached("ouro", "crg", "wm-lora", example)
+    for invalid in (example | {"arm": "wm-inflora"}, example | {"predictions": 39999},
+                    example | {"metrics": record["metrics"] | {"average": .2}},
+                    example | {"matrix": {"1": record["matrix"]["1"]}}):
+        with pytest.raises(ValueError):
+            validate_cached("ouro", "crg", "wm-lora", invalid)

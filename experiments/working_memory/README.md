@@ -60,3 +60,5 @@ py=/root/miniconda3/envs/sea/bin/python
 "$py" -m experiments.working_memory.replay queue
 "$py" -m experiments.working_memory.replay report
 ```
+
+两项报告都完成后，执行 `"$py" -m experiments.working_memory.report publish` 重建总表。汇总步骤逐条检查缓存数据的模型、方法、任务、ID、训练预算，按矩阵重算分数。它把相对于原始主表的差值和相对于同模式对照的差值分开保存在报告中。后一项同时导出为 `report/matched.csv` 和 `report/matched.json`。两次推理都沿用历史冻结底座的分数来计算净习得与 FWT。最终分、即时分和 BWT 不使用冻结行。
