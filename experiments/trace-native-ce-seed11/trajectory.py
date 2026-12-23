@@ -9,6 +9,7 @@ from pathlib import Path
 import re
 from unittest.mock import patch
 
+from experiments.working_memory import archive as working_memory
 from looplora.deferred import _read_json
 from looplora.report import _table
 from looplora.reproduce import write_if_unset
@@ -266,6 +267,8 @@ def publish(study, method, data, output=REPORT):
 
 
 def published(key, arm):
+    if arm in working_memory.LABELS:
+        return working_memory.published(key, arm)
     study = key.replace("_", "-")
     if arm == "lora-mixed":
         offline = import_module("experiments.mixed-lora-seed11.report")
@@ -309,7 +312,8 @@ def link(key, name, arm):
 
 
 def main_labels():
-    return {arm: LABELS[arm].replace("（", "，").replace("）", "") for arm in compare.TABLE_METHODS}
+    archive = {arm: LABELS[arm].replace("（", "，").replace("）", "") for arm in compare.TABLE_METHODS}
+    return archive | working_memory.LABELS
 
 
 def paper_text(text):
@@ -376,7 +380,9 @@ def index_text(text):
     count = replace_rows("主结果与阶段矩阵", main_labels(), compare.COLUMNS)
     replace_rows("离线混合训练", {"lora-mixed": JOINT_LABEL}, compare.COLUMNS)
     replace_rows("Ouro 秩 8 消融", ABLATIONS, compare.COLUMNS[:2])
-    text, changed = re.subn("已核验 [0-9]+ / 36 张主结果矩阵", f"已核验 {count} / 36 张主结果矩阵", text)
+    expected = len(main_labels()) * len(compare.COLUMNS)
+    text, changed = re.subn("已核验 [0-9]+ / [0-9]+ 张主结果矩阵",
+                            f"已核验 {count} / {expected} 张主结果矩阵", text)
     if changed != 1:
         raise ValueError("Missing or duplicated manuscript matrix count.")
     return text

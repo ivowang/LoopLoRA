@@ -420,7 +420,7 @@ def overview(cases, matched=None):
     volume = sum(r["predictions"] for r in data)
     links = {"old-tasks.md": "旧任务和末任务", "pairs.csv": "逐任务分差", "controller.md": "控制器与历史约束",
              "format.md": "格式复核", "trajectories.html": "离线交互图", "immediate-final.pdf": "论文图 PDF",
-             "cells.csv": "逐单元格记录"}
+             "cells.csv": "逐单元格记录", "trained-probe.md": "末阶段跨引擎复核", "swanlab.csv": "SwanLab 核验"}
     extras = " · ".join(f"[{title}]({path})" for path, title in links.items() if (OUTPUT / path).is_file())
     if (OUTPUT / "immediate-final.png").is_file():
         extras += "\n\n![即时与最终分数](immediate-final.png)"

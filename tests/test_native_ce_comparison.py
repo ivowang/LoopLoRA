@@ -366,7 +366,15 @@ def test_writing_index_links_every_score_to_its_stage_matrix():
         known += sum(cell != "—" for cell in cells)
         assert f"| {label} | " + " | ".join(cells) + " |" in index
     assert known == 36
-    assert f"已核验 {known} / 36 张主结果矩阵" in index
+    from experiments.working_memory import archive
+    for arm, label in archive.LABELS.items():
+        cells = []
+        for key, bench, _, _ in comparison.COLUMNS:
+            stats, link = archive.published(key, arm)
+            cells.append(f"[{comparison.display_score(stats['average'], bench)}]({link})")
+        assert f"| {label} | " + " | ".join(cells) + " |" in index
+        known += len(cells)
+    assert known == 48 and f"已核验 {known} / 48 张主结果矩阵" in index
     pairs = [("ours-rank8", "Multi-depth Fisher（2,3,4）"), ("without-fisher", "无 Fisher"),
              ("final-fisher", "Final Fisher（4）"), ("fisher24", "Fisher(2,4)")]
     for method, label in pairs:

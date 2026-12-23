@@ -14,19 +14,25 @@ def test_index_counts_and_published_matrices():
     text = index.render()
     assert text == index.OUTPUT.read_text()
     rows = list(csv.DictReader(io.StringIO(text)))
-    assert len({(r["model"], r["benchmark"], r["archive_key"]) for r in rows}) == 60
-    assert len({r["matrix"] for r in rows}) == 60
+    assert len({(r["model"], r["benchmark"], r["archive_key"]) for r in rows}) == 72
+    assert len({r["matrix"] for r in rows}) == 72
     assert Counter(r["role"] for r in rows) == {
-        "baseline": 32, "capacity": 4, "readout_control": 8, "path_control": 12, "offline": 4,
+        "baseline": 32, "capacity": 4, "ours": 4, "combination": 8,
+        "readout_control": 8, "path_control": 12, "offline": 4,
     }
     for r in rows:
         assert (index.ROOT / r["matrix"].split("#")[0]).is_file()
         assert r["depth"] == ("4" if r["model"] == "Ouro" else "3")
         assert r["seed"] == "11"
-        assert bool(r["lora_rank"]) == (r["method"] not in ("HiDe-Prompt", "CODA-Prompt"))
+        assert bool(r["lora_rank"]) == (r["method"] not in ("HiDe-Prompt", "CODA-Prompt", "Ours"))
         assert 0 < float(r["final"]) <= 100
-        for name in ["immediate", "acquisition", "bwt", "fwt", "prediction_mnat", "refinement_mnat", "terminal_kl_mnat"]:
+        for name in ["immediate", "acquisition", "bwt", "fwt"]:
             assert bool(r[name]) == (r["role"] != "offline")
+        for name in ["prediction_mnat", "refinement_mnat", "terminal_kl_mnat"]:
+            assert bool(r[name]) == (r["role"] not in ("offline", "ours", "combination"))
+        if r["role"] in ("ours", "combination"):
+            assert r["method"] == index.TRAJECTORY.working_memory.LABELS[r["archive_key"]]
+            assert r["lora_rank"] == ("" if r["role"] == "ours" else "8")
         if r["role"] != "offline":
             k = 8 if r["benchmark"] == "TRACE" else 10
             later = (k - 1) * float(r["bwt"]) / k

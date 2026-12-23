@@ -10,6 +10,7 @@ TASKS = ("C-STANCE", "FOMC", "MeetingBank", "Py150", "ScienceQA", "NumGLUE-cm", 
 
 
 def test_swanlab_guide_links_training_interventions_and_long_training_in_report_order():
+    import csv
     from hashlib import sha256
     from importlib import import_module
     from pathlib import Path
@@ -91,6 +92,27 @@ def test_swanlab_guide_links_training_interventions_and_long_training_in_report_
     assert len(set(ids)) == 73
     assert sum(r["metrics"] for r in runs.values()) == 663
     assert sum(r["points"] for r in runs.values()) == 3106
+    memory = root / "experiments/working_memory/report"
+    with (memory / "swanlab.csv").open(newline="") as stream:
+        receipts = list(csv.DictReader(stream))
+    assert len(receipts) == 12 and sum(int(r["metrics"]) for r in receipts) == 472
+    assert sum(int(r["scalar_points"]) for r in receipts) == 41628
+    by_case = {(r["model"], r["benchmark"], r["arm"]): r for r in receipts}
+    memory_ids = []
+    for arm in ("wm", "wm-lora", "wm-inflora"):
+        for panel in panels:
+            model, bench = panel.split("/")
+            receipt = by_case[model, bench, arm]
+            folder = memory / f"{model}-{bench}"
+            config = tracker.read_json(folder / f"{arm}.json")["config"]["native_recipe"]
+            identifier = "looplora_" + sha256(config["run_dir"].encode()).hexdigest()[:20]
+            assert receipt["state"] == "FINISHED" and receipt["url"].endswith(f"/loora/runs/{identifier}")
+            assert f"]({receipt['url']})" in guide
+            log = folder / f"{arm}-training.csv"
+            assert log.stat().st_size > 0 and f"](../../{log.relative_to(root).as_posix()})" in guide
+            memory_ids.append(identifier)
+    ids = memory_ids + ids
+    assert len(set(ids)) == 85
     assert re.findall(r"/loora/runs/(looplora_[0-9a-f]{20})\)", guide) == ids
 
 

@@ -1,4 +1,4 @@
-"""Export the 60 published trajectories once each, with paired old-task drift."""
+"""Export 72 published trajectories once each, including old-task drift where measured."""
 
 import argparse
 import csv
@@ -87,6 +87,7 @@ def render():
         controls = ("without-fisher", "fisher24" if model == "ouro" else "fisher2")
         roles = dict.fromkeys(TRAJECTORY.compare.TABLE_METHODS, "baseline")
         roles["ours-rank32"] = "capacity"
+        roles.update({"wm": "ours", "wm-lora": "combination", "wm-inflora": "combination"})
         roles.update(dict.fromkeys(controls, "readout_control"))
         roles.update(dict.fromkeys(PATHS, "path_control"))
         roles["lora-mixed"] = "offline"
@@ -100,11 +101,12 @@ def render():
                     raise ValueError(f"Missing trajectory for {key}/{arm}.")
                 matrix = address.removeprefix("../")
                 label = {"without-fisher": "No Fisher", "lora-mixed": "LoRA + mixed training"}.get(arm)
-                label = label or TRAJECTORY.LABELS[arm].split("（")[0]
-            rank = "" if arm.endswith("-prompt") else (32 if arm == "ours-rank32" else 8)
+                label = label or TRAJECTORY.working_memory.LABELS.get(arm) or TRAJECTORY.LABELS[arm].split("（")[0]
+            rank = "" if arm == "wm" or arm.endswith("-prompt") else (32 if arm == "ours-rank32" else 8)
             values = ([100 * metrics["average"]] + [None] * 4 if role == "offline"
                       else [100 * metrics[k] for k in SCORES])
-            drift = [None] * 3 if role == "offline" else endpoint(cells.pop((model, bench, arm)), metrics, order)
+            drift = ([None] * 3 if role in ("offline", "ours", "combination")
+                     else endpoint(cells.pop((model, bench, arm)), metrics, order))
             writer.writerow([title.split()[0], bench.upper(), role, label, rank, 11, depth,
                              *("" if v is None else f"{v:.6f}" for v in values + drift), arm, matrix])
     if cells:

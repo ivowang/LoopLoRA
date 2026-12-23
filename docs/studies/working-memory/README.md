@@ -1,6 +1,6 @@
 # Working Memory 实验协议
 
-[核验后的矩阵](../../../experiments/working_memory/report/overview.md) · [方法与投影推导](method.md) · [预检与跨引擎数值对照](../../../experiments/working_memory/report/preflight.md) · [复现入口](../../../experiments/working_memory/README.md) · [SwanLab 与训练日志](../../guides/swanlab.md#跨轮工作记忆) · [上一轮基线矩阵](../../README.md#主结果与阶段矩阵) · [论文](../../../paper.md)
+[核验后的矩阵](../../../experiments/working_memory/report/overview.md) · [方法与投影推导](method.md) · [预检与跨引擎数值对照](../../../experiments/working_memory/report/preflight.md) · [复现入口](../../../experiments/working_memory/README.md) · [SwanLab 与训练日志](../../guides/swanlab.md#跨轮工作记忆) · [主实验矩阵](../../README.md#主结果与阶段矩阵) · [论文](../../../paper.md)
 
 ## 固定比较
 

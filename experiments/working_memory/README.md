@@ -1,6 +1,6 @@
 # Working Memory · seed 11
 
-[方法](../../docs/studies/working-memory/method.md) · [实验设置与预算](../../docs/studies/working-memory/README.md) · [原基线](../../docs/README.md#主结果与阶段矩阵)
+[方法](../../docs/studies/working-memory/method.md) · [实验设置与预算](../../docs/studies/working-memory/README.md) · [原基线](../../docs/README.md#主结果与阶段矩阵) · [12 张完整矩阵](report/overview.md) · [逐格得分](report/cells.csv) · [训练记录](report/results.csv)
 
 ## 代码和数据
 
