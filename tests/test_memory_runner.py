@@ -32,3 +32,13 @@ def test_workers_have_one_visible_card_and_pinned_runtime():
         assert runtime in args[0] and env["CUDA_VISIBLE_DEVICES"] == "GPU-xyz"
         assert env["LOOPLORA_INKLING_SNAPSHOT"].endswith("inkling-2-mini-base")
 
+
+
+def test_vllm_ordinal_is_resolved_from_physical_bus_and_lease():
+    from experiments.working_memory.runner import visible_ordinal
+    listing = "0, GPU-b, 00000000:71:00.0\n1, GPU-a, 00000000:51:00.0\n"
+    assert visible_ordinal(listing, "GPU-b", 0) == "1"
+    assert visible_ordinal(listing, "GPU-a", 1) == "0"
+    import pytest
+    with pytest.raises(ValueError):
+        visible_ordinal(listing, "GPU-a", 0)

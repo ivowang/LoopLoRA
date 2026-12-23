@@ -89,6 +89,15 @@ def worker(job, uuid, dev):
     return args + (["--dev"] if dev else []), env
 
 
+def visible_ordinal(listing, uuid, leased):
+    devices = sorted((bus, int(index), identity) for line in listing.splitlines()
+                     for index, identity, bus in [line.split(", ")])
+    for ordinal, (_, index, identity) in enumerate(devices):
+        if (index, identity) == (leased, uuid) and leased in GPU_IDS:
+            return str(ordinal)
+    raise ValueError("Physical GPU does not match the lease.")
+
+
 def inventory():
     listing = subprocess.check_output(["nvidia-smi", "--query-gpu=index,uuid,memory.used",
                                        "--format=csv,noheader,nounits"], text=True)
@@ -176,6 +185,11 @@ def main():
         fd = int(os.environ.get("LOOPLORA_JOB_LEASE", "-1"))
         if fd < 0 or Path(f"/proc/self/fd/{fd}").resolve() not in [GPU_LOCKS / f"{i}.lock" for i in GPU_IDS]:
             parser.error("Run the queue to acquire a GPU lease and validate preflight.")
+        # vLLM 0.18 parses the visible list as integers. Resolve the UUID before initializing CUDA.
+        listing = subprocess.check_output(["nvidia-smi", "--query-gpu=index,uuid,pci.bus_id",
+                                           "--format=csv,noheader"], text=True)
+        leased = int(Path(f"/proc/self/fd/{fd}").resolve().stem)
+        os.environ["CUDA_VISIBLE_DEVICES"] = visible_ordinal(listing, os.environ["CUDA_VISIBLE_DEVICES"], leased)
     if opt.kind == "queue":
         schedule(opt.dev)
     elif opt.kind == "keys":
