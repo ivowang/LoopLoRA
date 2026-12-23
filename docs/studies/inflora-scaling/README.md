@@ -79,6 +79,8 @@ A 报告全部任务的等权均分。B 的主比较是前 $k$ 项已见任务�
 
 两条[串行轨迹](../../../experiments/inflora_scaling/report/ouro-crg/serial.md)各评十次，每次都覆盖 2,560 道开发题。对前九项分别取训练刚结束时的正确数，和学完全部任务时同一项的正确数比较。128k 与 256k 时，前九项的合计正确数分别净减少 6 题和 3 题（共 2,304 题）。净变化会抵消不同任务上的增减，也不能表示最初学到了多少。例如 caesar_cipher 在两条轨迹上的正确数始终为零。
 
+**Inkling × CRG 的 128k 终点。** [混合 LoRA 与串行 InfLoRA](../../../experiments/inflora_scaling/report/inkling-crg/README.md)分别答对 1,332 和 1,295 题，均分为 52.03 和 50.59，相差 37 题，其中 20 题来自最后一项 ab。沿[串行轨迹](../../../experiments/inflora_scaling/report/inkling-crg/serial.md)追踪，前九项各自刚学完时的正确数合计为 1,059，到第十阶段合计为 1,067，净增加 8 题。
+
 **如何读任务数曲线。** 以 [Ouro × CRG 的 128k 轨迹](../../../experiments/inflora_scaling/report/ouro-crg/prefix.png)为例。第一个点两边各训练 12,800 条次 base_conversion。第二个点的 InfLoRA 接着训练 12,800 条次 binary_alternation。对应的 LoRA 从底座重新训练，每个有效批都包含这两项。两组在第二个点均累计 25,600 条次、1,600 步、88,304 个监督 token。以下列出[同一批开发题的命中数](../../../experiments/inflora_scaling/report/ouro-crg/tasks.csv)，每项 256 题。表中只展示已见任务。
 
 | 已训练任务数 | 训练方法 | base_conversion | binary_alternation | 已见任务均分 |
