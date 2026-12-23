@@ -79,8 +79,10 @@ LOOPLORA_INKLING_SNAPSHOT=/data0/ziyi/looplora/models/inkling-2-mini-base "$py" 
 "$py" -m experiments.working_memory.report publish
 ```
 
+离线配对复算使用的 Transformers 在读取 Inkling tokenizer 时提示 Mistral 正则兼容性警告。本次维持原始配置。两个底座的 36 组测试提示 token 序列摘要均与各自正式推理使用的缓存一致。每个底座的 TRACE 有 7,794 题、7,639 个任务内提示簇，CRG 的 4,000 题对应 4,000 个簇。
+
 - `report/pairs.csv` 以同一模型、同一基准、同一测试任务配对。每套设置分别比较独立控制器与两种适配器、两种联合训练与各自的单独适配器。共 144 次逐任务比较。所有分差均为实验组减对照组。
-- `report/paired.md` 复用 §4.10 的逐题配对抽样和按提示聚类的抽样过程。导出 16 项对照各自的最终分、即时分和 BWT 差的区间，以及 CRG 的同一方法不同阶段、同一阶段不同方法两类对错变化。
+- `report/paired.md` 复用 §4.10 的逐题配对抽样和按提示聚类的抽样过程。导出 16 项对照各自的最终分、即时分和 BWT 差的区间，以及 CRG 的同一方法不同阶段、同一阶段不同方法两类对错变化。另附 [旧任务最终均分差区间](report/old-final-intervals.csv)，可与即时分差及 BWT 差分开查看。
 - `report/format.md` 对 TRACE 单列去除首尾空白后的离线重评分，对 CRG 区分答案格式是否通过校验与答案是否正确。该项不重新生成答案，也不改动主表。
 - `report/trajectories.json` 保存 12 张工作记忆矩阵和 8 张推理模式一致的适配器对照矩阵。百分制、无展示舍入。生成的 `trajectories.html` 可在浏览器本地打开，`immediate-final.pdf` 和同名 PNG 包含各配置即时与最终得分的对照。
 - `report/joint-effects.pdf` 和同名 PNG 以同模式对照为基准，标出每组联合训练的最终差、按提示聚类的 95% 区间、即时差与后续贡献。交互页面也显示当前比较的配对区间。

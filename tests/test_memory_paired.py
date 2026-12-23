@@ -47,3 +47,39 @@ def test_prompt_cluster_ids_match_the_actual_evaluated_token_lists():
     ids = [[2, 3], [2, 5], [2, 3]]
     labels = paired.uncertainty.analysis.clusters(ids)
     assert labels.tolist() == [0, 1, 0]
+
+
+def test_old_final_intervals_exclude_last_and_use_equal_task_weights():
+    older = {"one": np.array([[0., 1.], [0., 0.]]), "two": np.zeros((1, 2)), "end": np.ones((3, 2))}
+    reference = {task: np.zeros_like(values) for task, values in older.items()}
+    inputs = {arm: (older if arm == "wm-inflora" else reference) for arm in paired.SERIES}
+    clusters = [np.array([0, 0]), np.array([0]), np.array([0, 1, 2])]
+    result = paired.old_intervals(list(older), inputs, clusters)
+    info = result["wm-inflora/inflora"]
+    assert info["delta"] == 25.
+    assert info["lower"] == 0. and info["upper"] == 50.
+    assert info["prompt_lower"] == info["prompt_upper"] == 25.
+    older["end"][:] = 0.
+    assert paired.old_intervals(list(older), inputs, clusters) == result
+
+
+def test_published_old_intervals_match_the_unrounded_task_breakdown():
+    import csv
+    import json
+
+    def values(name):
+        with (paired.OUTPUT / name).open(newline="") as src:
+            rows = list(csv.DictReader(src))
+        assert len(rows) == 16
+        return {(r["model"], r["benchmark"], r["treatment"], r.get("control", r.get("baseline"))): r for r in rows}
+
+    old = values("old-tasks.csv")
+    bands = values("old-final-intervals.csv")
+    assert len(bands) == 16 and bands.keys() == old.keys()
+    data = json.loads((paired.OUTPUT / "paired.json").read_bytes())["settings"]
+    for key, r in bands.items():
+        m, b, a, base = key
+        term = data[f"{m}-{b}"]["old_final"][f"{a}/{base}"]
+        assert term == {k: float(r[k]) for k in term}
+        assert term["delta"] == pytest.approx(float(old[key]["old_final"]), abs=1e-9)
+        assert term["lower"] <= term["upper"] and term["prompt_lower"] <= term["prompt_upper"]

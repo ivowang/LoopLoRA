@@ -32,6 +32,29 @@
 | Inkling TRACE | 7794 | 7639 |
 | Inkling CRG | 4000 | 4000 |
 
+## 旧任务最终均分的配对区间
+
+这里比较前七项 TRACE 或前九项 CRG 任务在末阶段的分数，排除末任务。各任务等权。BWT 差另见上表，它包含两组各自刚学完时的分数。 [旧任务逐题与聚类区间](old-final-intervals.csv) · [旧任务即时差与 BWT 差的分解](old-tasks.md)
+
+| 设置 | 实验组 | 对照组 | 旧任务最终差 | 2.5% 分位数 | 97.5% 分位数 |
+| --- | --- | --- | ---: | ---: | ---: |
+| Ouro TRACE | Ours | LoRA | +0.72 | -1.53 | +2.91 |
+| Ouro TRACE | Ours + LoRA | LoRA | -6.85 | -8.87 | -4.81 |
+| Ouro TRACE | Ours | InfLoRA | -15.21 | -17.32 | -12.98 |
+| Ouro TRACE | Ours + InfLoRA | InfLoRA | -0.05 | -1.52 | +1.45 |
+| Ouro CRG | Ours | LoRA | -3.750 | -5.000 | -2.556 |
+| Ouro CRG | Ours + LoRA | LoRA | +1.139 | +0.138 | +2.250 |
+| Ouro CRG | Ours | InfLoRA | -22.722 | -23.972 | -21.499 |
+| Ouro CRG | Ours + InfLoRA | InfLoRA | -0.778 | -1.667 | +0.139 |
+| Inkling TRACE | Ours | LoRA | +8.95 | +8.12 | +9.77 |
+| Inkling TRACE | Ours + LoRA | LoRA | +3.34 | +2.92 | +3.78 |
+| Inkling TRACE | Ours | InfLoRA | -38.39 | -40.19 | -36.49 |
+| Inkling TRACE | Ours + InfLoRA | InfLoRA | -0.85 | -1.89 | +0.16 |
+| Inkling CRG | Ours | LoRA | -6.194 | -7.528 | -4.889 |
+| Inkling CRG | Ours + LoRA | LoRA | +0.389 | -0.972 | +1.750 |
+| Inkling CRG | Ours | InfLoRA | -26.861 | -28.111 | -25.694 |
+| Inkling CRG | Ours + InfLoRA | InfLoRA | -0.472 | -1.222 | +0.278 |
+
 ## CRG 同一方法在两个阶段的答题变化
 
 前九个任务共 3,600 题。即时为各任务刚学完的答对数，最终为学完 ab 后的答对数。BWT 等于错转对减对转错，再除以 3,600 并换算为百分点。
