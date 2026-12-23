@@ -104,3 +104,106 @@ def published(key, arm):
     if actual != expected:
         raise ValueError(f"Incomplete training log for {key}/{arm}.")
     return stats, "../" + page.relative_to(REPORT.parents[2]).as_posix()
+
+
+def control_metrics(bench, adapter, doc):
+    baseline, ref, frozen = _baseline("ouro", bench, adapter)
+    tasks = baseline["order"]
+    stages = {str(i + 1) for i in range(len(tasks))}
+    if doc["order"] != tasks or set(doc["bindings"]) != stages or set(doc["matrix"]) != stages:
+        raise ValueError("Incomplete execution-mode control.")
+    for key, row in doc["matrix"].items():
+        binding = doc["bindings"][key]
+        if (binding["checkpoint"] != ref["artifacts"]["checkpoints"][key]["sha256"]
+                or any(len(bytes.fromhex(binding[field])) != 32 for field in ("weights", "stage"))
+                or set(row) != set(tasks)):
+            raise ValueError("Unmatched eager checkpoint or test grid.")
+        for task, cell in row.items():
+            if (not 0 <= cell["score"] <= 1 or any(cell[k] != baseline["samples"][task][k]
+                                                    for k in ("count", "ids_sha256"))
+                    or bench == "crg" and cell["score"] != cell["correct"] / cell["count"]):
+                raise ValueError("Different test panel in the execution-mode control.")
+    scores = {"0": frozen, **doc["matrix"]}
+    metrics = summarize_depth({k: {"4": row} for k, row in scores.items()}, tasks, 4)
+    if metrics != doc["metrics"]:
+        raise ValueError("Incorrect execution-mode summary.")
+    return metrics
+
+
+def _rows(name, keys):
+    with (REPORT / name).open(encoding="utf8", newline="") as stream:
+        rows = list(csv.DictReader(stream))
+    indexed = {tuple(row[k] for k in keys): row for row in rows}
+    if len(indexed) != len(rows):
+        raise ValueError(f"Duplicate entries in {name}.")
+    return indexed
+
+
+def _compare(row, expected):
+    for k, value in expected.items():
+        if isinstance(value, float):
+            if math.isclose(float(row[k]), value, rel_tol=0, abs_tol=1e-10):
+                continue
+        elif row[k] == str(value):
+            continue
+        raise ValueError(f"Published CSV value differs for {k}.")
+
+
+def check():
+    """Recompute all stage metrics and the eight paired contrasts from the portable archive."""
+    keys = ("model", "benchmark", "arm")
+    results = _rows("results.csv", keys)
+    grid = _rows("cells.csv", (*keys, "stage", "evaluated"))
+    pairs = _rows("matched.csv", ("model", "benchmark", "adapter"))
+    counts = {"trajectories": len(results), "stages": 0, "cells": len(grid), "predictions": 0,
+              "optimizer_steps": 0, "target_tokens": 0, "eager_predictions": 0, "comparisons": len(pairs)}
+    for model in SIZES:
+        for bench in ("trace", "crg"):
+            for arm, label in LABELS.items():
+                stats, _ = published(f"{model}_{bench}", arm)
+                doc = _read(REPORT / f"{model}-{bench}/{arm}.json")
+                n = len(doc["order"])
+                training = [v["training"] for v in doc["stages"].values()]
+                steps = sum(v["updates"] for v in training)
+                tokens = sum(v["tokens"] for v in training)
+                counts["optimizer_steps"] += steps
+                counts["target_tokens"] += tokens
+                counts["predictions"] += doc["predictions"]
+                counts["stages"] += n
+                row = results.pop((model, bench, arm))
+                _compare(row, {"method": label, "qv_rank": "" if arm == "wm" else 8, "seed": 11,
+                               "depth": SIZES[model][0], "matrix": f"{model}-{bench}/{arm}.md",
+                               "updates": steps, "target_tokens": tokens, "predictions": doc["predictions"],
+                               "trainable": max(v["trainable_parameters"] for v in training),
+                               **{k: stats[k] * 100 for k in ("average", "immediate", "acquisition", "bwt",
+                                                              "forward_transfer")}})
+                for stage, data in doc["matrix"].items():
+                    for task, cell in data.items():
+                        _compare(grid.pop((model, bench, arm, stage, task)),
+                                 {"trained": doc["order"][int(stage)-1], "score_pct": cell["score"] * 100,
+                                  **{k: cell[k] for k in ("ids_sha256", "predictions_sha256", "count")}})
+                if arm == "wm":
+                    continue
+                adapter = arm.removeprefix("wm-")
+                original = _baseline(model, bench, adapter)[1]["metrics"]
+                base = original
+                if model == "ouro":
+                    replay = _read(REPORT / "ouro-eager" / f"{bench}-{adapter}.json")
+                    base = control_metrics(bench, adapter, replay)
+                    counts["eager_predictions"] += sum(v["count"] for r in replay["matrix"].values()
+                                                       for v in r.values())
+                delta = {k: 100 * (stats[k] - base[k]) for k in ("average", "immediate", "bwt")}
+                _compare(pairs.pop((model, bench, adapter)),
+                         {"archive": 100 * original["average"], "eager_control": 100 * base["average"],
+                          "joint": 100 * stats["average"], "final_delta": delta["average"],
+                          "immediate_delta": delta["immediate"], "bwt_delta": delta["bwt"],
+                          "subsequent": delta["average"] - delta["immediate"],
+                          "execution_delta": 100 * (base["average"] - original["average"]),
+                          "archive_delta": 100 * (stats["average"] - original["average"])})
+    if results or grid or pairs:
+        raise ValueError("Unexpected rows in the published tables.")
+    return counts
+
+
+if __name__ == "__main__":
+    print(json.dumps(check(), sort_keys=True))

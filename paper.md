@@ -1145,6 +1145,35 @@ $A$ 平均不同任务刚学完时的得分，$P$ 是最终模型的宏平均。
 | Ours + LoRA | 58.26 / −25.26 | 49.900 / −20.333 | 65.38 / −45.18 | 46.950 / −20.222 |
 | Ours + InfLoRA | 56.42 / −0.50 | 44.925 / +0.389 | 63.47 / +0.13 | 48.225 / +0.111 |
 
+#### 同一推理模式下的联合训练分差
+
+Ouro 复用 LoRA 和 InfLoRA 原有的 36 个训练检查点，将工作记忆控制器固定为零，使用与联合组相同的 vLLM eager 评测路径重新生成 204,704 条预测。未重新训练适配器。复测相对原始归档的最终分差介于 −0.072 和 +0.050 个百分点之间。Inkling 直接使用原有 eager 结果。 [四张复测矩阵与文本变化](experiments/working_memory/report/ouro-eager/README.md) · [相对原归档与同模式对照的分差](experiments/working_memory/report/matched.csv)
+
+表中差值均为联合训练减单独训练适配器，单位为百分点。后续贡献为 $(T-1)\Delta\mathrm{BWT}/T$，与即时差相加得到最终差。旧任务最终差只对前 $T-1$ 项任务在最后一个检查点上的分差取平均。每项任务内按截断后相同的提示 token 序列聚类，保持各方法和时点的配对关系，重抽 2,000 次。方括号内为最终差的 2.5% 与 97.5% 分位数。区间固定当前任务流、训练检查点与生成结果，未校正多重比较。
+
+| 底座和基准 | 适配器 | 单独训练 | 联合训练 | 最终差 [95% 区间] | 即时差 | 后续贡献 | 旧任务最终差 |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Ouro TRACE | LoRA | 42.136 | 36.161 | −5.975 [−7.767, −4.191] | +0.369 | −6.344 | −6.846 |
+| Ouro TRACE | InfLoRA | 55.962 | 55.983 | +0.021 [−1.274, +1.359] | +0.267 | −0.246 | −0.047 |
+| Ouro CRG | LoRA | 26.750 | 31.600 | +4.850 [+3.800, +5.950] | +4.575 | +0.275 | +1.139 |
+| Ouro CRG | InfLoRA | 43.650 | 45.275 | +1.625 [+0.650, +2.675] | +1.250 | +0.375 | −0.778 |
+| Inkling TRACE | LoRA | 22.888 | 25.845 | +2.957 [+2.564, +3.365] | +0.056 | +2.901 | +3.344 |
+| Inkling TRACE | InfLoRA | 64.242 | 63.592 | −0.650 [−1.561, +0.255] | −0.523 | −0.127 | −0.854 |
+| Inkling CRG | LoRA | 30.625 | 28.750 | −1.875 [−3.200, −0.575] | −1.325 | −0.550 | +0.389 |
+| Inkling CRG | InfLoRA | 47.925 | 48.325 | +0.400 [−0.425, +1.225] | +0.175 | +0.225 | −0.472 |
+
+[分差与区间图](experiments/working_memory/report/joint-effects.pdf) · [即时分和最终分图](experiments/working_memory/report/immediate-final.pdf) · [逐任务轨迹](experiments/working_memory/report/trajectories.html) · [即时分差及 BWT 差的区间](experiments/working_memory/report/paired.md)
+
+#### 末任务和旧任务
+
+在 CRG 上，Ours + InfLoRA 相对 InfLoRA 的最终答对题数在 Ouro 上增加 65 题，其中最后一项 ab 增加 93 题，前九项合计减少 28 题。Inkling 上共增加 16 题，ab 增加 33 题，前九项合计减少 17 题。各任务测试题数均为 400。
+
+固定前九项任务的 3,600 道题，比较每个方法自身刚学完和最终的答题状态。Ouro 上 InfLoRA 有 18 题由对变错、17 题由错变对，Ours + InfLoRA 分别为 27 题和 41 题。Inkling 上 InfLoRA 分别为 26 题和 21 题，Ours + InfLoRA 分别为 25 题和 29 题。 [两种比较的逐题统计](experiments/working_memory/report/paired.md) · [旧任务和末任务分解](experiments/working_memory/report/old-tasks.md)
+
+#### TRACE 的整串匹配
+
+在四个整串匹配任务的 2,902 道题中，Ours + LoRA 最终生成以换行结尾的题数在 Ouro 和 Inkling 上分别为 1,416 和 2,024。对这四项任务的预测和参考答案去掉首尾空白，保持其余四项任务计分不变。Ouro 上 LoRA 与 Ours + LoRA 的最终 OP 分别由 42.14、36.16 变为 46.25、48.61。Inkling 上分别由 22.89、25.85 变为 53.90、53.92。两种底座的 InfLoRA 与 Ours + InfLoRA 的最终 OP 均未改变。表 1 和本节的配对区间使用原始严格计分。 [格式敏感性及完整计数](experiments/working_memory/report/format.md)
+
 #### 历史约束与控制器输出
 
 从第二项任务开始，12 条轨迹共 27,630 次参数更新，其中 26,797 次（96.99%）将候选控制器投影回约束集。各轨迹的投影比例在 88.9% 到 99.6% 之间。用每个历史任务的训练键二阶矩和对应阶段的控制器分别复算，96 个有历史的阶段在末步均使用了超过 99.99% 的平方预算，且未超过上限。该预算度量 $b,a,\ell$ 的累计漂移。 [逐阶段投影、预算和系数](experiments/working_memory/report/controller.csv)

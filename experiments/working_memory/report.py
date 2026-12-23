@@ -420,11 +420,17 @@ def overview(cases, matched=None):
     volume = sum(r["predictions"] for r in data)
     links = {"old-tasks.md": "旧任务和末任务", "pairs.csv": "逐任务分差", "paired.md": "配对区间和答题变化",
              "controller.md": "控制器与历史约束",
-             "format.md": "格式复核", "trajectories.html": "离线交互图", "immediate-final.pdf": "论文图 PDF",
+             "format.md": "格式复核", "trajectories.html": "离线交互图", "immediate-final.pdf": "即时与最终分 PDF",
+             "joint-effects.pdf": "联合训练的分差与区间 PDF",
              "cells.csv": "逐单元格记录", "trained-probe.md": "末阶段跨引擎复核", "swanlab.csv": "SwanLab 核验"}
     extras = " · ".join(f"[{title}]({path})" for path, title in links.items() if (OUTPUT / path).is_file())
     if (OUTPUT / "immediate-final.png").is_file():
         extras += "\n\n![即时与最终分数](immediate-final.png)"
+    if matched and (OUTPUT / "joint-effects.png").is_file():
+        matched_plot = ("\n\n![联合训练相对适配器的分差和提示聚类区间](joint-effects.png)"
+                        "\n\n[按提示配对区间的计算及逐题答题变化](paired.md) · [矢量图](joint-effects.pdf)")
+    else:
+        matched_plot = ""
     return "\n\n".join([
         "# 跨轮工作记忆的主结果",
         "[方法](../../../docs/studies/working-memory/method.md) · [实验协议](../../../docs/studies/working-memory/README.md) · "
@@ -442,7 +448,7 @@ def overview(cases, matched=None):
         "后续变化贡献为 BWT 差乘以旧任务数占比，即 TRACE 的 7/8 和 CRG 的 9/10。"
         "总分差等于即时分差加上后续变化贡献。最后一列给出未乘比例的 BWT 差。",
         table(["底座和基准", "对照", "最终差", "即时差", "后续变化贡献", "BWT 差"], sorted(deltas), 2),
-        matched_section(matched),
+        matched_section(matched) + matched_plot,
         "## 复算范围",
         f"12 条轨迹完成 108 个阶段、31,320 次更新和 17,921,316 个监督 token。复核了 {volume:,} 条预测、"
         "对应的样本 ID、评分和加载后的 Q/V 权重。历史控制漂移在每个阶段用此前各任务的冻结键二阶矩和控制器分别重建。"

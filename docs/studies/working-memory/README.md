@@ -2,6 +2,8 @@
 
 [核验后的矩阵](../../../experiments/working_memory/report/overview.md) · [方法与投影推导](method.md) · [预检与跨引擎数值对照](../../../experiments/working_memory/report/preflight.md) · [复现入口](../../../experiments/working_memory/README.md) · [SwanLab 与训练日志](../../guides/swanlab.md#跨轮工作记忆) · [主实验矩阵](../../README.md#主结果与阶段矩阵) · [论文](../../../paper.md)
 
+[同模式组合差](../../../experiments/working_memory/report/matched.csv) · [Ouro 同权重复测](../../../experiments/working_memory/report/ouro-eager/README.md) · [逐任务轨迹](../../../experiments/working_memory/report/trajectories.html) · [按提示配对区间](../../../experiments/working_memory/report/paired.md) · [输出格式复核](../../../experiments/working_memory/report/format.md) · [历史约束与控制量](../../../experiments/working_memory/report/controller.md)
+
 ## 固定比较
 
 在 Ouro-1.4B 与 Inkling 2 Mini Base 上分别跑 Ours、Ours + LoRA、Ours + InfLoRA。每组完整经历 TRACE 顺序 1 和 CRG Algorithmic，训练种子 11。每条轨迹从原始底座和零控制器开始。组合组不复用已经训好的基线权重。原有 LoRA、InfLoRA、Final Fisher 和 Multi-depth Fisher 的相同种子结果用于比较。

@@ -1,6 +1,10 @@
 # Working Memory · seed 11
 
-[方法](../../docs/studies/working-memory/method.md) · [实验设置与预算](../../docs/studies/working-memory/README.md) · [原基线](../../docs/README.md#主结果与阶段矩阵) · [12 张完整矩阵](report/overview.md) · [逐格得分](report/cells.csv) · [训练记录](report/results.csv)
+[方法](../../docs/studies/working-memory/method.md) · [实验设置与预算](../../docs/studies/working-memory/README.md) · [原基线](../../docs/README.md#主结果与阶段矩阵) · [12 张完整矩阵](report/overview.md) · [同模式配对](report/matched.csv) · [Ouro 复测](report/ouro-eager/README.md) · [逐格得分](report/cells.csv) · [训练记录](report/results.csv)
+
+## 仅用仓库中的记录复核
+
+从仓库根目录执行 `python -m experiments.working_memory.archive`。该命令只用标准库和仓库内的指标函数，核对 12 条轨迹、训练日志、原始基线与 4 个 Ouro 复测的权重摘要、全部 984 个单元格及 8 组同模式分差。无需 GPU、模型或原始预测。逐题重评分另见下文的[正式结果复核](#正式结果复核)。
 
 ## 代码和数据
 
@@ -79,6 +83,7 @@ LOOPLORA_INKLING_SNAPSHOT=/data0/ziyi/looplora/models/inkling-2-mini-base "$py" 
 - `report/paired.md` 复用 §4.10 的逐题配对抽样和按提示聚类的抽样过程。导出 16 项对照各自的最终分、即时分和 BWT 差的区间，以及 CRG 的同一方法不同阶段、同一阶段不同方法两类对错变化。
 - `report/format.md` 对 TRACE 单列去除首尾空白后的离线重评分，对 CRG 区分答案格式是否通过校验与答案是否正确。该项不重新生成答案，也不改动主表。
 - `report/trajectories.json` 保存 12 张工作记忆矩阵和 8 张推理模式一致的适配器对照矩阵。百分制、无展示舍入。生成的 `trajectories.html` 可在浏览器本地打开，`immediate-final.pdf` 和同名 PNG 包含各配置即时与最终得分的对照。
+- `report/joint-effects.pdf` 和同名 PNG 以同模式对照为基准，标出每组联合训练的最终差、按提示聚类的 95% 区间、即时差与后续贡献。交互页面也显示当前比较的配对区间。
 - `report/controller.md` 单列控制器在训练提示上的分量、投影步频率和历史可行集下界。用各轨迹末阶段的同一个控制器比较不同任务，按任务等权将控制量均方划分为公共、任务间和任务内三部分。该计算只读取存档，既不生成文本也不改动模型。
 - `report/old-tasks.md` 把旧任务的最终分差拆解为旧任务即时差和 BWT 差，单列最后一项任务的分差。另附旧任务逐项比较计数。基线口径与 `pairs.csv` 一致。
 
@@ -92,7 +97,7 @@ CUDA_VISIBLE_DEVICES="" /root/.cache/looplora/swanlab-venv/bin/python -m experim
 
 ### 真实权重推理核验
 
-在正式队列和 Ouro 复测完成后运行。四个组合各用一张空闲 GPU，所用设备仍限 0–3。可用 `queue --only inkling-crg` 等形式单独核验一个设置。每一步使用独立进程。
+正式训练和评测结束后运行。四个组合各用一张空闲 GPU，所用设备仍限 0–3。可以按设置拆开调度，例如 `queue --only inkling-crg`。本次在 Ouro 额外复测释放各设备时分别启动对应设置。每一步使用独立进程。
 
 ```bash
 "$py" -m experiments.working_memory.trained_probe queue

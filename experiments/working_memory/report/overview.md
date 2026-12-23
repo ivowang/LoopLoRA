@@ -16,7 +16,9 @@ TRACE 使用官方顺序 1 的八任务严格 OP，CRG 使用十任务平均 pas
 | Ours + LoRA | [36.16](ouro-trace/wm-lora.md) | [31.600](ouro-crg/wm-lora.md) | [25.85](inkling-trace/wm-lora.md) | [28.750](inkling-crg/wm-lora.md) |
 | Ours + InfLoRA | [55.98](ouro-trace/wm-inflora.md) | [45.275](ouro-crg/wm-inflora.md) | [63.59](inkling-trace/wm-inflora.md) | [48.325](inkling-crg/wm-inflora.md) |
 
-[控制器与历史约束](controller.md) · [逐单元格记录](cells.csv) · [SwanLab 核验](swanlab.csv)
+[旧任务和末任务](old-tasks.md) · [逐任务分差](pairs.csv) · [配对区间和答题变化](paired.md) · [控制器与历史约束](controller.md) · [格式复核](format.md) · [离线交互图](trajectories.html) · [即时与最终分 PDF](immediate-final.pdf) · [联合训练的分差与区间 PDF](joint-effects.pdf) · [逐单元格记录](cells.csv) · [SwanLab 核验](swanlab.csv)
+
+![即时与最终分数](immediate-final.png)
 
 ## 即时习得和跨任务变化
 
@@ -52,7 +54,24 @@ TRACE 使用官方顺序 1 的八任务严格 OP，CRG 使用十任务平均 pas
 | Ouro TRACE | InfLoRA | -0.05 | +0.36 | -0.41 | -0.47 |
 | Ouro TRACE | LoRA | -5.93 | +0.46 | -6.39 | -7.31 |
 
+## 相同推理模式下的组合比较
 
+Ouro 的同模式对照是在工作记忆的 eager 路径中固定控制量为零，加载归档的 LoRA 或 InfLoRA 权重后重新生成。Inkling 的原始基线已使用 eager，直接复用。执行差为同模式对照减原归档，组合差为联合训练减同模式对照。后面三列也使用同模式对照。执行差涵盖调度和数值变化。 [Ouro 的四张复测矩阵](ouro-eager/README.md) · [未舍入分差](matched.csv)
+
+| 底座和基准 | 适配器 | 归档 | 同模式 | 联合训练 | 执行差 | 组合差 | 即时差 | 后续贡献 | BWT 差 |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Ouro TRACE | LoRA | 42.09 | 42.14 | 36.16 | +0.05 | -5.97 | +0.37 | -6.34 | -7.25 |
+| Ouro TRACE | InfLoRA | 56.03 | 55.96 | 55.98 | -0.07 | +0.02 | +0.27 | -0.25 | -0.28 |
+| Ouro CRG | LoRA | 26.775 | 26.750 | 31.600 | -0.025 | +4.850 | +4.575 | +0.275 | +0.306 |
+| Ouro CRG | InfLoRA | 43.600 | 43.650 | 45.275 | +0.050 | +1.625 | +1.250 | +0.375 | +0.417 |
+| Inkling TRACE | LoRA | 22.89 | 22.89 | 25.85 | +0.00 | +2.96 | +0.06 | +2.90 | +3.32 |
+| Inkling TRACE | InfLoRA | 64.24 | 64.24 | 63.59 | +0.00 | -0.65 | -0.52 | -0.13 | -0.15 |
+| Inkling CRG | LoRA | 30.625 | 30.625 | 28.750 | +0.000 | -1.875 | -1.325 | -0.550 | -0.611 |
+| Inkling CRG | InfLoRA | 47.925 | 47.925 | 48.325 | +0.000 | +0.400 | +0.175 | +0.225 | +0.250 |
+
+![联合训练相对适配器的分差和提示聚类区间](joint-effects.png)
+
+[按提示配对区间的计算及逐题答题变化](paired.md) · [矢量图](joint-effects.pdf)
 
 ## 复算范围
 

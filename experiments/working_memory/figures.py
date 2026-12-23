@@ -1,7 +1,7 @@
 """Build the paper figure and offline explorer from the checked task panel. Uses no weights."""
 import argparse
 import json
-from math import isclose
+from math import ceil, isclose, isfinite
 from pathlib import Path
 from statistics import mean
 
@@ -88,8 +88,8 @@ def figure(data, out):
             ax.scatter([final], [y], s=23, marker="o", color=color, lw=0, zorder=4)
             ax.text(117, y, f"{final:.{decimals}f}", ha="right", va="center", color=INK, fontsize=8.6)
             ax.text(134, y, f"{item['bwt']:+.2f}", ha="right", va="center", color=MUTED, fontsize=8.6)
-    fig.text(.03, .044, "TRACE: strict OP, 8 tasks.   CRG: pass@1, 10 tasks.   "
-             "BWT averages final minus immediate scores over all except the last task (points).",
+    fig.text(.03, .044, "TRACE uses strict OP over 8 tasks.   CRG uses pass@1 over 10 tasks.   "
+             "BWT averages final minus immediate scores for all but the last task (points).",
              color=MUTED, fontsize=9)
     for extension in ("pdf", "png"):
         meta = {"Creator": "LoopLoRA", "CreationDate": None, "ModDate": None} if extension == "pdf" else {}
@@ -97,12 +97,96 @@ def figure(data, out):
     plt.close(fig)
 
 
+def interval_row(panel, adapter, effect, *, treatment=None):
+    """Bind the estimated interval and contributions to the two displayed trajectories."""
+    joint, base = (panel["series"][arm] for arm in (treatment or "wm-" + adapter, adapter))
+    n = len(panel["order"])
+    final, instant, bwt = (joint[k] - base[k] for k in ("average", "immediate", "bwt"))
+    later = bwt * (n - 1) / n
+    lo, hi = (effect["A"][k] for k in ("prompt_lower", "prompt_upper"))
+    if (not (isfinite(lo) and isfinite(hi) and lo <= hi)
+            or not isclose(instant + later, final, abs_tol=1e-9, rel_tol=0.)
+            or any(not isclose(effect[k]["delta"], v, abs_tol=1e-9, rel_tol=0.)
+                   for k, v in (("A", final), ("I", instant), ("BWT", bwt)))):
+        raise ValueError("Invalid paired interval or mismatched comparison.")
+    return lo, hi, final, instant, later
+
+
+def intervals(data, paired):
+    if paired["draws"] != 2000 or paired["seed"] != 11:
+        raise ValueError("Different resampling design.")
+    result = {}
+    for key in PANELS:
+        item = paired["settings"][key]
+        panel = data["runs"][key]
+        if panel["order"] != item["order"]:
+            raise ValueError("Paired differences use a different task order.")
+        result[key] = {}
+        for adapter in ("inflora", "lora"):
+            for arm in ("wm-" + adapter, "wm"):
+                pair = f"{arm}/{adapter}"
+                result[key][pair] = interval_row(panel, adapter, item["intervals"][pair], treatment=arm)
+    return result
+
+
+def comparison(data, out):
+    import matplotlib.pyplot as plt
+
+    rows = []
+    for adapter in ("inflora", "lora"):
+        for key, title in PANELS.items():
+            rows.append((data["labels"][adapter], title, data["intervals"][key][f"wm-{adapter}/{adapter}"]))
+    limit = 2 * max(1, ceil(max(abs(x) for _, _, row in rows for x in row[:3]) / 2))
+    fig, ax = plt.subplots(figsize=(11.8, 6.65))
+    fig.subplots_adjust(left=.24, right=.58, top=.785, bottom=.195)
+    fig.text(.032, .927, "Final score change after adding working memory", weight="bold", fontsize=16)
+    fig.text(.032, .883, "Joint training minus the same adapter alone   /   Matched vLLM eager   /   Percentage points",
+             color=MUTED, fontsize=10)
+    ax.set_xlim(-limit, limit)
+    ax.set_ylim(-.6, 8.55)
+    ax.set_yticks([])
+    ticks = [i * limit / 4 for i in range(-4, 5)]
+    ax.set_xticks(ticks, [f"{v:+g}" if v else "0" for v in ticks])
+    ax.tick_params(axis="x", length=0, labelsize=9)
+    ax.vlines(ticks, -.43, 8.35, color=GRID, lw=.7, zorder=0)
+    ax.vlines(0, -.43, 8.35, color=MUTED, lw=1.0, zorder=1)
+    ax.axhline(4, -.61, 2.14, lw=.8, color=GRID, clip_on=False)
+    trans = ax.get_yaxis_transform()
+    for x, label, ha in [(-.61, "Adapter", "left"), (-.385, "Setting", "left"),
+                         (.5, "Final difference", "center"), (1.32, "Estimate  [95% interval]", "center"),
+                         (1.87, "Immediate", "right"), (2.15, "Later", "right")]:
+        ax.text(x, 9.02, label, weight="bold", color=INK, ha=ha, fontsize=9.5, transform=trans)
+    for i, (name, title, (lo, hi, delta, instant, later)) in enumerate(rows):
+        y = 8 - i - (i >= 4)
+        color = "#007260" if delta >= 0 else "#b23a42"
+        if i % 4 == 0:
+            ax.text(-.61, y, name, color=INK, weight="bold", va="center", fontsize=10, transform=trans)
+        ax.text(-.385, y, title, color=INK, va="center", fontsize=9.1, transform=trans)
+        ax.hlines(y, lo, hi, color=color, lw=1.55, zorder=2)
+        ax.vlines([lo, hi], y-.105, y+.105, color=color, lw=1.25, zorder=2)
+        ax.scatter(delta, y, s=39, color=color, lw=0, zorder=3)
+        ax.text(1.32, y, f"{delta:+.3f}  [{lo:+.3f}, {hi:+.3f}]", color=INK, fontsize=9.3,
+                ha="center", va="center", transform=trans)
+        for x, v in ((1.87, instant), (2.15, later)):
+            ax.text(x, y, f"{v:+.3f}", color=MUTED, ha="right", va="center", fontsize=9.3, transform=trans)
+    fig.text(.032, .089, "Final difference = immediate difference + later contribution.  "
+             "Later is the BWT difference weighted by 7/8 on TRACE and 9/10 on CRG.", color=MUTED, fontsize=9)
+    fig.text(.032, .052, "95% paired intervals resample prompt clusters within tasks (2,000 draws).  "
+             "Checkpoints and decoded answers are fixed.  Training seed 11.", color=MUTED, fontsize=9)
+    for ext in ("pdf", "png"):
+        meta = {"Creator": "LoopLoRA", "CreationDate": None, "ModDate": None} if ext == "pdf" else {}
+        fig.savefig(out / f"joint-effects.{ext}", dpi=200, metadata=meta)
+    plt.close(fig)
+
+
 def main(out):
     data = json.loads((out / "trajectories.json").read_bytes())
     validate(data)
+    data["intervals"] = intervals(data, json.loads((out / "paired.json").read_bytes()))
     page = html(data)
     (out / "trajectories.html").write_text(page, encoding="utf8")
     figure(data, out)
+    comparison(data, out)
 
 
 if __name__ == "__main__":

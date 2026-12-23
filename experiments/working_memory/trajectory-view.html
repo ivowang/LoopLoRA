@@ -12,7 +12,7 @@ main{max-width:1060px;margin:0 auto;padding:clamp(12px,3vw,32px)}
 header{margin-bottom:1.5rem}
 .kicker{font-size:12px;color:var(--exp);font-weight:650;text-transform:uppercase;letter-spacing:.09em}
 h1,h2,p{margin:0}
-h1{font-size:clamp(22px,4vw,32px);letter-spacing:-.03em;margin:.2em 0}
+h1{font-size:clamp(22px,4vw,32px);letter-spacing:-.03em;margin:.2em 0;text-wrap:balance}
 h2{font-size:17px;font-weight:650;margin:.2rem 0}
 p,label,footer{color:var(--muted);font-size:13px}
 .item{display:grid;gap:5px;min-width:0;flex:1}
@@ -44,10 +44,10 @@ tr[data-active=true]{background:var(--tint)}
 .scale{position:relative;height:13px;background:linear-gradient(90deg,transparent 0% 49.6%,var(--muted) 49.6% 50.4%,transparent 50.4% 100%)}
 .bar i{position:absolute;height:9px;top:2px;background:currentColor}
 #parts{margin:.25rem 0 .8rem}
-#summary{margin:8px 0 0;font-size:14px}
+#summary{display:flex;flex-wrap:wrap;gap:.25em 1em;margin:8px 0 0;font-size:14px}
 footer{padding:4px 2px 16px}
 @media(max-width:680px){.filters .item{flex-basis:100%}#task-label{max-width:none;flex-basis:100%}th,td{font-size:12px;padding:6px 3px}.bar{display:none}.metric>span{font-size:12px}.metrics{gap:3px;margin:14px 0}table{table-layout:fixed}th:first-child{width:33%}.omit{display:none}select{font-size:16px}.chart{height:208px}}
-@media(max-width:400px){th:first-child{width:31%}td,th{font-size:11px}.metric>span{font-size:11px}.metric>strong{font-size:17px}h2{font-size:16px}}
+@media(max-width:400px){.kicker{font-size:11px;letter-spacing:.035em}th:first-child{width:38%}td,th{font-size:11px}.metric>span{font-size:11px}.metric>strong{font-size:17px}h2{font-size:16px}}
 @media(pointer:coarse){select,td button{min-height:44px}}
 @media print{section{break-inside:avoid}main{padding:0}body{background:var(--paper)}}
 </style>
@@ -55,8 +55,8 @@ footer{padding:4px 2px 16px}
 <body>
 <main>
 <header>
-<div class="kicker">LoopLoRA &nbsp; / &nbsp; Working memory &nbsp;·&nbsp; seed 11</div>
-<h1>刚学完和全部学完，差多少分？</h1>
+<div class="kicker">LoopLoRA / Working memory · seed&nbsp;11</div>
+<h1>即时分和最终分差多少？</h1>
 <p>原生末轮监督与测试。TRACE 采用顺序 1 的严格 OP，CRG Algorithmic 采用 pass@1。两个对照均为 vLLM eager。</p>
 </header>
 <div class="flex filters">
@@ -77,6 +77,7 @@ footer{padding:4px 2px 16px}
 <h2>最终总分的来源</h2>
 <div id="summary" aria-live="polite"></div>
 <div class="metrics" id="metrics" aria-live="polite"></div>
+<p id="interval" aria-live="polite"></p>
 <p id="parts"></p>
 <table aria-label="逐任务实验组减对照组分差">
 <thead><tr><th>任务</th><th>即时差</th><th>后续差</th><th class="bar">最终分差</th><th>最终差</th></tr></thead>
@@ -116,7 +117,7 @@ function element(kind, text, css) {
 }
 function caption(a,b,left,right) {
   const line=document.createDocumentFragment();
-  line.append(element("b", "● " + a + "  " + fmt(left), "exp"), "　", element("b", "◆ " + b + "  " + fmt(right), "base"));
+  line.append(element("b", "● " + a + "  " + fmt(left), "exp"), element("b", "◆ " + b + "  " + fmt(right), "base"));
   return line;
 }
 function drawTable(reset) {
@@ -136,6 +137,8 @@ function drawTable(reset) {
     card.append(element("span",title),element("strong",signed(x),cls(x)));
     return card;
   }));
+  const [lo,hi]=data.intervals[model.value][pair.value];
+  byId("interval").textContent="最终分差的 95% 区间为 ["+signed(lo)+", "+signed(hi)+"] 个百分点。固定训练和生成结果，在各任务内按相同提示配对重抽 2,000 次。";
   byId("parts").textContent="各列均为实验组减对照组，单位为百分点。即时分差加后续变化贡献等于最终分差。后续变化贡献等于 BWT 差（"+signed(left.bwt-right.bwt)+"）× "+end+"/"+order.length+"。";
   if(reset) {
     task.replaceChildren(...order.map((name,i)=>new Option(String(i+1)+" · "+name,String(i))));

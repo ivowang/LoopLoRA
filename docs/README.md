@@ -4,6 +4,8 @@
 
 **跨轮工作记忆（Ours）**　[方法与投影推导](studies/working-memory/method.md) · [12 张矩阵与逐任务差异](../experiments/working_memory/report/overview.md) · [三组实验协议](studies/working-memory/README.md)
 
+[联合训练分差与区间](../experiments/working_memory/report/joint-effects.pdf) · [即时与最终得分](../experiments/working_memory/report/immediate-final.pdf) · [逐任务交互对比](../experiments/working_memory/report/trajectories.html) · [旧任务与末任务](../experiments/working_memory/report/old-tasks.md) · [配对统计](../experiments/working_memory/report/paired.md) · [格式复核](../experiments/working_memory/report/format.md) · [论文 §4.14](../paper.md#414-跨轮工作记忆与适配器联合训练)
+
 **长程训练中的遗忘**　[即时表现与净遗忘的分解](studies/long-training-retention/README.md) · [按模型、任务和预算查看全部表格与图](../experiments/long_training_retention/report/overview.md) · [离线复算与补推理](../experiments/long_training_retention/README.md) · [SwanLab](guides/swanlab.md#长程训练的旧任务保留)。这项研究使用种子 101 与固定开发集，单独记录在主实验之外。
 
 **跨轮预测的冻结检查点诊断**　[32 次切换总览](../experiments/cross-loop-prediction-seed11/report/overview.md) · [18 页主图](../experiments/cross-loop-prediction-seed11/report/figures/mechanism.pdf) · [6 页补充图](../experiments/cross-loop-prediction-seed11/report/resolution/supplement.pdf) · [实验方案](studies/cross-loop-prediction/README.md) · [评测协议](studies/cross-loop-prediction/protocol.md)。主干预、拆批和近零复测均已完成。第二步训练尚未启动。
@@ -157,10 +159,11 @@
 | 梯度路径与保留目标对照 | 3 | 12 | 108 | 984 | 614,112 |
 | 合计 | 17 | 68 | 612 | 5,576 | 3,479,968 |
 
-四条离线混合训练轨迹另计，共 36 个训练检查点、328 个检查点与任务组合、204,704 条生成记录。
+四条离线混合训练轨迹另计，共 36 个训练检查点、328 个检查点与任务组合、204,704 条生成记录。Ouro 单独复测了原始 LoRA 与 InfLoRA 的 36 个检查点，额外生成 204,704 条预测，未增加训练轨迹。
 
 | 在仓库根目录执行的 CPU 命令 | 核验范围 |
 | --- | --- |
+| `python -m experiments.working_memory.archive` | [跨轮工作记忆的 12 张矩阵](../experiments/working_memory/report/overview.md) · [Ouro 四张复测矩阵](../experiments/working_memory/report/ouro-eager/README.md) · [8 组同模式分差](../experiments/working_memory/report/matched.csv) |
 | `python -m experiments.result_index --check` | [72 条去重记录及已测量的末阶段漂移](results.csv) · [生成与核验代码](../experiments/result_index.py) |
 | `python -m experiments.trace-crg-shared-fisher-seed11.publication --check` | [Ouro 两套任务流的原始归档页](../experiments/trace-crg-shared-fisher-seed11/README.md) |
 | `python -m experiments.trace-native-ce-seed11.comparison --check-published` | [基线、容量对照与两底座的读出对照](../experiments/trace-native-ce-seed11/report/comparison.md) |
