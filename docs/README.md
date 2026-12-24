@@ -2,6 +2,8 @@
 
 以 main 分支上的论文草稿为写作入口。本页索引完整分数、方法定义、复现实验和运行日志。 [paper.md](../paper.md) · [72 条训练记录 CSV](results.csv) · [两种 Fisher 基线及推导](studies/shared-fisher-lora/method.md) · [指标定义](../paper.md#43-指标与矩阵) · [归档标识](#实验名称与归档标识)
 
+**下一步讨论稿，尚未开跑**　[跨轮 Q/V 适配与历史输出保护](studies/cross-loop-operators/README.md) · [失分分析](studies/cross-loop-operators/diagnosis.md) · [候选方法](studies/cross-loop-operators/method.md) · [实验设计](studies/cross-loop-operators/protocol.md) · [工程验收](studies/cross-loop-operators/checks.md)
+
 **跨轮工作记忆（Ours）**　[方法与投影推导](studies/working-memory/method.md) · [12 张矩阵与逐任务差异](../experiments/working_memory/report/overview.md) · [三组实验协议](studies/working-memory/README.md)
 
 [联合训练分差与区间](../experiments/working_memory/report/joint-effects.pdf) · [即时与最终得分](../experiments/working_memory/report/immediate-final.pdf) · [逐任务交互对比](../experiments/working_memory/report/trajectories.html) · [旧任务与末任务](../experiments/working_memory/report/old-tasks.md) · [配对统计](../experiments/working_memory/report/paired.md) · [格式复核](../experiments/working_memory/report/format.md) · [论文 §4.14](../paper.md#414-跨轮工作记忆与适配器联合训练)
