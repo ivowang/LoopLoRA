@@ -50,7 +50,12 @@ def fit_one(backend, cfg, arm, items, steps, compare):
         loss.backward()
         if compare and i == 2:
             saved = learner.hooks.blocks
-            direct = {k: (block, fn, False) for k, (block, fn, _) in saved.items()}
+            # All Inkling blocks would retain a separate BF16 reconstruction of
+            # the frozen experts at every call. Exercise all passes of one
+            # physical layer while the other packed layers stay checkpointed.
+            selected = [min(saved)] if cfg.model == "inkling" else sorted(saved)
+            direct = {k: (block, fn, False if k in selected else flag)
+                      for k, (block, fn, flag) in saved.items()}
             grad = _flatten(params, grad=True)
             learner.hooks.blocks = direct
             try:
@@ -59,7 +64,7 @@ def fit_one(backend, cfg, arm, items, steps, compare):
                 plain.backward()
                 del logits
                 delta = _flatten(params, grad=True)-grad
-                info["replay"] = {"ce_error": abs(float((plain-loss).detach())),
+                info["replay"] = {"direct_core_layers": selected, "ce_error": abs(float((plain-loss).detach())),
                                   "max_gradient_error": float(delta.abs().max()),
                                   "relative_gradient_error": float(delta.norm()/grad.norm().clamp_min(1e-10))}
                 if info["replay"]["ce_error"] > 1e-5 or info["replay"]["relative_gradient_error"] > 1e-4:
