@@ -1,8 +1,10 @@
-# 循环语言模型持续学习中的跨轮工作记忆
+# 循环语言模型持续学习中的跨轮适配
 
 ## 摘要
 
-本文研究提示条件化的跨轮工作记忆（Working Memory）。冻结的首轮提示表示生成每个输入的控制向量。在同一 token 的多轮计算中，模型累积通道状态，并把记忆读出加回下一轮的输入。任务切换时保留控制向量在历史提示上的二阶统计量，每次参数更新后约束累计输出漂移。工作记忆单独使用或与 LoRA、InfLoRA 联合训练。
+本文研究循环语言模型中同一 token 在多轮计算之间的状态传递。跨轮 Q/V 适配（Lag）在每个循环核投影上共享一套低秩因子，当前轮读入同一位置、同一物理投影的上一轮压缩表示。任务之间累计两轮输入的二阶统计，在后续训练中约束两路总映射相对阶段入口的变化。独立版与联合版均不向前向过程提供任务编号。
+
+另一组实验使用提示条件化的跨轮工作记忆（Working Memory）。冻结的首轮提示表示生成每个输入的控制向量。在同一 token 的多轮计算中，模型累积通道状态，并把记忆读出加回下一轮的输入。任务切换时保留控制向量在历史提示上的二阶统计量，每次参数更新后约束累计输出漂移。工作记忆单独使用或与 LoRA、InfLoRA 联合训练。
 
 本文在两个循环语言模型上比较八种持续学习基线。六种基线为 LoRA、O-LoRA、SD-LoRA、InfLoRA、HiDe-Prompt 和 CODA-Prompt。另两种基线 Final Fisher 和 Multi-depth Fisher 在冻结循环核的 Q/V 投影上逐任务增加 LoRA 分支，各轮复用同一组权重。两者分别用末轮和多个读出估计共享权重的输入侧 Fisher，约束后续任务相对历史检查点的累计权重位移。对多读出配置，读出深度与下一 token 的联合分布相对熵可分为平均预测的变化和候选 token 在各深度间相对支持度的变化。
 
@@ -11,6 +13,8 @@
 按 Ouro TRACE、Ouro CRG、Inkling TRACE、Inkling CRG 排列，独立工作记忆的最终分数依次为 42.57、18.275、30.32、16.050。与 LoRA 联合训练时为 36.16、31.600、25.85、28.750，与 InfLoRA 联合训练时为 55.98、45.275、63.59、48.325。TRACE 报告 OP，CRG 报告平均 pass@1，两者均为百分制。
 
 ## 实验结果汇总
+
+[跨轮 Q/V 适配的定义](#22-共享的跨轮-qv-适配) · [实验配置](experiments/shared_loop/README.md) · [SD-LoRA 的逐次切换干预](#415-同一-token-的跨轮-qv-适配) · [逐次变化图](experiments/shared_loop/report/sd-effects.pdf)
 
 [跨轮工作记忆的定义](#21-跨轮工作记忆) · [工作记忆的三组实验设置](docs/studies/working-memory/README.md) · [12 张工作记忆矩阵](experiments/working_memory/report/overview.md) · [全部持续学习配置的逐阶段矩阵](docs/README.md#主结果与阶段矩阵)
 
@@ -128,6 +132,40 @@ $$
 以 $C=\sum_{i<t}C_i$、$S=\sum_{i<t}M_iC_i$ 和 $c=\sum_{i<t}\operatorname{tr}(M_iC_iM_i^\top)$ 表示历史，则 $3h R_t(M)=\operatorname{tr}(MCM^\top)-2\langle M,S\rangle_F+c$。可行候选保持原值。对超出预算的候选，$M^+=(Y+\tau S)(I+\tau C)^{-1}$，其中 $\tau>0$ 由 $R_t(M^+)=\epsilon^2$ 确定。完成当前任务后累加三项统计量，所需存储量与历史任务数无关。投影仅限制控制器在历史提示上的平均输出变化，组合方案的 Q/V 更新沿用原方法。 [投影推导](docs/studies/working-memory/method.md)
 
 **训练配置。** 单独使用工作记忆时仅训练 $M$，另两组分别联合训练秩 8 LoRA 或 InfLoRA。Ouro 取 $p=256$，Inkling 取 $p=120$，对应 1,572,864 和 829,440 个控制器参数。控制器学习率为 $3\times10^{-4}$，累计均方根预算为 $\epsilon=0.02$。所有任务共享这一固定预算。LoRA 与 InfLoRA 分别使用原基线学习率和阶段更新规则。三组均需一次独立的冻结提示前向，特征可按输入缓存。 [实验协议](docs/studies/working-memory/README.md) · [复现与验证](experiments/working_memory/README.md)
+
+### 2.2 共享的跨轮 Q/V 适配
+
+**同一位置上的跨轮计算。** 对每个循环核 Q、V 投影分别学习 $A\in\mathbb{R}^{q\times h}$ 和 $B_0,B_1\in\mathbb{R}^{o\times q}$。$h,o$ 为该投影的输入与输出宽度。设 $x_d$ 为同一 token 在第 $d$ 轮实际送入该投影的输入，$H$ 表示联合训练的原方法的完整增量。独立使用时 $H=0$。省略层号与 token 位置，有
+
+$$
+z_d=Ax_d,\qquad z_0=0,\qquad
+y_d=(W_{\rm base}+H)x_d+B_0z_d+B_1z_{d-1}.
+$$
+
+所有轮次和任务共享同一套 $A,B_0,B_1$。第一轮仅读当前输入，此后每轮读出同一物理投影的上一轮 $z$，并用当前轮 $z$ 覆盖。每次原生末轮结束后释放该状态。训练时保留跨轮反向路径。所有请求都使用相同的映射，无任务专属选择器。
+
+**历史输出变化。** 记 $T_0=H+B_0A$、$T_1=B_1A$，$J_a=T_a-T_a^-$ 为相对本阶段入口的变化。取 $x^{(0)}=x_d$、$x^{(1)}=x_{d-1}$，$x_0=0$。固定历史输入时，单投影的输出变化为
+
+$$
+\mathbb E\Vert J_0x^{(0)}+J_1x^{(1)}\Vert_2^2
+=\sum_{a,b=0}^1\operatorname{tr}(J_a\Sigma_{ab}J_b^\top),
+\qquad\Sigma_{ab}=\mathbb E[x^{(a)}x^{(b)\top}].
+$$
+
+每段训练结束后，以本段标定数据估计 $\Gamma_{ab}=\operatorname{tr}(\Sigma_{ab})/h$。轮次、样本等权，样本内有效 token 等权。对历次标定的 $\Gamma$ 作按阶段等权的在线平均，每个物理投影保留三个标量。用 $\Gamma_{ab}I_h$ 近似 $\Sigma_{ab}$，相当于逐块最小化 $\|\Sigma_{ab}-cI_h\|_F^2$。该近似保留平均能量与跨轮内积，舍弃输入方向之间的差异。
+
+**优化目标。** 取 $G=\Gamma+0.0005\operatorname{tr}(\Gamma)I_2$。对分母为正的投影集合 $\mathcal P$，每次有效更新使用
+
+$$
+\mathcal L=\mathrm{CE}_D+\frac{\lambda}{|\mathcal P|}
+\sum_{\ell\in\mathcal P}
+\frac{G_{00}\|J_0\|_F^2+G_{11}\|J_1\|_F^2+2G_{01}\langle J_0,J_1\rangle_F}
+{G_{00}\|T_0^-\|_F^2+G_{11}\|T_1^-\|_F^2}.
+$$
+
+分式中的量均对应投影 $\ell$。首段无历史项。该目标约束单段内在固定输入上的近似变化。独立版外，组合组分别与原生 LoRA、SD-LoRA、InfLoRA 一起更新。原方法保留自己的方向选择、冻结和提交规则。另设只给 SD-LoRA 增加历史项的对照，取 $T_0=H,T_1=0$，上式分式简化为 $\|H-H^-\|_F^2/\|H^-\|_F^2$。
+
+**固定配方。** 每个新增模块取 $q=5$，初始两路输出因子为零，学习率 $3\times10^{-4}$，缩放为 1，$\lambda=1$。Ouro 和 Inkling 分别新增 1,474,560 和 768,000 个可训练参数，组合组另计原方法的参数。训练分界用于更新历史统计和重建优化器，组合组还执行原方法的分界操作。只在原生末轮监督答案及 EOS。[方法与推导](docs/studies/cross-loop-operators/method.md) · [原有方法的训练规则](docs/studies/cross-loop-operators/cooperation.md) · [实现与运行记录](experiments/shared_loop/README.md)
 
 ## 3. 两种 Fisher 基线
 
