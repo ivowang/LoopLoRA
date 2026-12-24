@@ -1,0 +1,62 @@
+from copy import deepcopy
+
+import pytest
+
+from experiments.shared_loop.protocol import digest
+
+
+def example():
+    packed = [[1, 2], "stop"]
+    reload = dict(original=[packed]*4, replay=[packed]*4, single=[packed], alternate=[packed]*4, single_match=True)
+    rank = list(range(10))
+    row = {"tokens":[0]*8, "top":[rank]*8, "gaps":[0.]*8}
+    v = dict(tokens=[row["tokens"]]*64, ranks=[row["top"]]*64,
+             calls={"projections":48, "forwards":10, "tokens":1500})
+    d = dict(reload=reload, records={"trained":v})
+    h = dict(passed=True, first_token_rank_cosine=None, records={"trained":[row]*64}, decode_sha256=digest(d),
+             summary={"trained":dict(n=512, top1=512, top10=512, outside_top10=0, max_gap=0., mean_gap=0.)})
+    return h,d
+
+
+@pytest.mark.parametrize("field", ["tampered", "tokens", "short", "counts", "gap", "empty", "duplicated", "calls"])
+def test_signed_raw_checks_fail_closed(field):
+    from experiments.shared_loop.acceptance import raw
+    h,d = example()
+    assert raw("ouro", "trace", "lag-lora", h, d) == ()
+    if field == "tampered":
+        h["passed"] = False
+    elif field == "tokens":
+        h["records"]["trained"][0] = deepcopy(h["records"]["trained"][0])
+        h["records"]["trained"][0]["tokens"][0] = 4
+    elif field == "short":
+        h["records"]["trained"][0]["gaps"].pop()
+    elif field == "counts":
+        h["summary"]["trained"]["top1"] -= 1
+    elif field == "gap":
+        h["records"]["trained"][0]["gaps"][0] = float("nan")
+    elif field == "empty":
+        h["records"]["trained"].clear()
+    elif field == "duplicated":
+        d["reload"]["original"][-1] = [[1,3],"stop"]
+        d["reload"]["replay"] = d["reload"]["original"]
+    else:
+        d["records"]["trained"]["calls"]["tokens"] = 0
+    h["decode_sha256"] = digest(d)
+    with pytest.raises(ValueError):
+        raw("ouro", "trace", "lag-lora", h, d)
+
+
+def test_paired_gap_alarms_are_not_declared_passed():
+    from experiments.shared_loop.acceptance import raw
+    from experiments.shared_loop.probe import checks
+    h,d = example()
+    h["records"]["trained"][0] = deepcopy(h["records"]["trained"][0])
+    r = h["records"]["trained"][0]
+    r["gaps"][1] = 1.3
+    r["top"][1] = [1, 0] + list(range(2,10))
+    h["summary"]["trained"] = checks(h["records"]["trained"])
+    h["passed"] = False
+    assert raw("ouro","trace","lag-lora", h,d) == ("gap",)
+    h["passed"] = True
+    with pytest.raises(ValueError):
+        raw("ouro", "trace", "lag-lora", h, d)

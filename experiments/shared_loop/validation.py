@@ -29,6 +29,7 @@ def check_gradients(probes, t, stage):
 
 
 def preflight(arms):
+    from .acceptance import close
     summary = {}
     for model in MODELS:
         for bench in BENCHES:
@@ -53,11 +54,9 @@ def preflight(arms):
                 common.add(digest(commit))
                 decode = read(path / "decode.json")
                 probe = read(path / "probe.json")
-                if (not probe["passed"] or any(r[1] not in ("stop", "length")
-                        for key in ("original", "alternate", "single", "replay") for r in decode["reload"][key])):
-                    raise ValueError("Failed probe or invalid native completion.")
                 cases[arm] = dict(steps=commit, reads=probe["summary"], cosine=probe["first_token_rank_cosine"],
-                                  singleton=decode["reload"]["single_match"], probe=digest(probe))
+                                  singleton=decode["reload"]["single_match"], probe=digest(probe),
+                                  verification=close(model, bench, arm, probe, decode))
             if len(common) != 1:
                 raise ValueError("Unequal preflight batch exposure.")
             summary[f"{model}-{bench}"] = {"fit": fit, "cases": cases}
@@ -107,6 +106,8 @@ def lock(arms):
         return dict(signature=signature(cfg, bench, arm), manifest=run.dataset_hash(Path(cfg.manifest)))
     data = dict(arms=arms, readout="native terminal CE only", inference=evaluation_sources(),
                 files=sources("experiments/shared_loop/validation.py", "experiments/shared_loop/runner.py",
+                              "experiments/shared_loop/acceptance.py", "experiments/shared_loop/layer_probe.py",
+                              "experiments/shared_loop/gap_probe.py", "experiments/shared_loop/replay_probe.py",
                               "experiments/shared_loop/controls.py", "experiments/shared_loop/panel.py",
                               "experiments/working_memory/report.py", "experiments/loop-interventions-seed11/inputs.py"),
                 references=references(), snapshots=snapshots(),

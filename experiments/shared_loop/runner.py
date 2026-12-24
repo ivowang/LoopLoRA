@@ -92,6 +92,7 @@ def candidates(root, phase, arms, running):
 
 
 def admit(arms):
+    from .acceptance import close
     from .probe import inputs
     from .fit import fit_signature
     from .protocol import treatment
@@ -105,13 +106,14 @@ def admit(arms):
             report = read(folder / "probe.json")
             decode = read(folder / "decode.json")
             training = read(folder / "training.json")
-            if (not report["passed"] or report["binding"] != binding
+            if (report["binding"] != binding
                     or report["decode_sha256"] != digest(decode)
                     or training["signature"] != binding["training"]
                     or set(training["stages"]) != {"1", "2", "3"}
                     or decode["reload"]["original"] != decode["reload"]["replay"]
                     or (arm == "lag" and set(report["summary"]) != {"zero", "nonzero", "trained"})):
                 raise ValueError(f"Missing matching development check for {model}/{bench}/{arm}.")
+            close(model, bench, arm, report, decode)
             for i in range(1, 4):
                 _, marker = checkpoint(folder, i, training["signature"])
                 stats = marker["statistics"]
