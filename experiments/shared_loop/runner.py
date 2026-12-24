@@ -9,6 +9,7 @@ import time
 from experiments.working_memory.runner import (COST, GPU_IDS, GPU_LOCKS, REPO, Job, inventory, log,
                                                 visible_ordinal, worker as native_worker)
 from .protocol import ARMS, BENCHES, CORE, MODELS, ROOT, digest, read, recipe, signature
+from .controls import LABELS, marker, replay_groups
 
 MODULE = "experiments.shared_loop.runner"
 
@@ -40,6 +41,11 @@ def candidates(root, phase, arms, running):
                 kind = "native" if (folder / "decode.json").is_file() else "decode"
                 jobs.append((1000 + row_time, Job(kind, model, bench, arm)))
                 continue
+            if not done:
+                continue
+            if not (folder / "audit.json").is_file():
+                jobs.append((row_time*2+1, Job("audit", model, bench, arm)))
+                continue
             size, width = (8, 2) if bench == "trace" else (10, 5)
             missing = [i for i in range(1, size+1) if (folder / f"stage-{i}.json").is_file()
                        and not (folder / "evaluation" / f"stage-{i}.json").is_file()]
@@ -51,6 +57,11 @@ def candidates(root, phase, arms, running):
                        and set(j.stages).intersection(group) for j in running):
                     continue
                 jobs.append((row_time*len(group), Job("evaluate", model, bench, arm, group)))
+    if phase == "formal" and set(arms) == set(CORE) and any(
+            (root / model / bench / arm / "audit.json").is_file() for model, bench in COST for arm in arms):
+        for bench, key, stages in replay_groups():
+            if not all(marker(bench, key, i).is_file() for i in stages):
+                jobs.append((0, Job("control", "ouro", bench, key, stages)))
     return [job for _, job in sorted(jobs, key=lambda item: -item[0]) if job not in running]
 
 
@@ -88,7 +99,7 @@ def admit(arms):
                             raise ValueError(f"Shared output branch {group} is inactive.")
 
 
-def verify_finished(phase, arms):
+def verify_finished(phase, arms, release=None):
     if phase == "preflight":
         admit(arms)
     elif phase == "sd":
@@ -98,10 +109,12 @@ def verify_finished(phase, arms):
     elif phase == "formal":
         from .evaluate import evaluation_sources, verify_rows
         from .protocol import order, reference, treatment
+        from .validation import verify_audit, verify_predictions
         from looplora import run
         for model, bench in COST:
             for arm in arms:
                 cfg = recipe(model, bench, arm)
+                verify_audit(cfg, bench, arm, release)
                 folder = Path(cfg.run_dir)
                 seal = signature(cfg, bench, arm)
                 if read(folder / "training.json")["signature"] != seal:
@@ -115,6 +128,10 @@ def verify_finished(phase, arms):
                             or bound["stage"] != i or run.dataset_hash(folder / f"stage-{i}.pt") != bound["checkpoint_sha256"]):
                         raise ValueError("Incompatible training or evaluation stage.")
                     verify_rows(ref, m["scores"], m["calls"], n)
+                    verify_predictions(folder / "predictions" / f"stage-{i}", cfg, m["scores"])
+        if set(arms) == set(CORE):
+            from .controls import verify
+            verify(release)
 
 
 def schedule(phase, arms):
@@ -123,8 +140,12 @@ def schedule(phase, arms):
     GPU_LOCKS.mkdir(parents=True, exist_ok=True)
     lock = (ROOT / "queue.lock").open("a")
     fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    release = None
     if phase == "formal":
+        from .validation import lock as freeze_wave
         admit(arms)
+        release = freeze_wave(arms)
+        log("release", release)
     live, failed = {}, set()
     while True:
         for gpu, (job, process, lease) in list(live.items()):
@@ -139,7 +160,7 @@ def schedule(phase, arms):
         if not ready and not live:
             if failed:
                 raise RuntimeError(f"Inspect failures before retrying: {failed}")
-            verify_finished(phase, arms)
+            verify_finished(phase, arms, release)
             log("complete", phase, arms)
             return
         if ready and len(live) < len(GPU_IDS):
@@ -155,6 +176,8 @@ def schedule(phase, arms):
                 job = ready.pop(0)
                 args, env = worker(job, uuid, phase == "preflight")
                 env["LOOPLORA_JOB_LEASE"] = str(lease.fileno())
+                if release is not None:
+                    env["LOOPLORA_RELEASE"] = release
                 with (root / "logs" / f"{job.tag}.log").open("a") as stream:
                     print(time.strftime("%FT%T%z"), gpu, job.tag, file=stream, flush=True)
                     process = subprocess.Popen(args, cwd=REPO, env=env, stdout=stream, stderr=subprocess.STDOUT,
@@ -166,10 +189,10 @@ def schedule(phase, arms):
 
 def main():
     p = argparse.ArgumentParser()
-    p.add_argument("kind", choices=("queue", "train", "fit", "evaluate", "decode", "native", "sd"))
+    p.add_argument("kind", choices=("queue", "train", "fit", "audit", "evaluate", "decode", "native", "sd", "control"))
     p.add_argument("model", nargs="?", choices=MODELS)
     p.add_argument("bench", nargs="?", choices=BENCHES)
-    p.add_argument("arm", nargs="?", choices=ARMS)
+    p.add_argument("arm", nargs="?", choices=(*ARMS, *LABELS))
     p.add_argument("stages", type=int, nargs="*")
     p.add_argument("--dev", action="store_true")
     p.add_argument("--phase", choices=("preflight", "formal", "sd"), default="formal")
@@ -195,10 +218,18 @@ def main():
         fit(o.model, o.bench)
     elif o.kind == "evaluate":
         from .evaluate import evaluate
+        from .validation import verify_audit
+        verify_audit(recipe(o.model, o.bench, o.arm), o.bench, o.arm, os.environ["LOOPLORA_RELEASE"])
         evaluate(o.model, o.bench, o.arm, o.stages)
+    elif o.kind == "audit":
+        from .validation import audit
+        audit(o.model, o.bench, o.arm, os.environ["LOOPLORA_RELEASE"])
     elif o.kind == "sd":
         from .sd_intervention import run_case
         run_case(o.model, o.bench)
+    elif o.kind == "control":
+        from .controls import evaluate
+        evaluate(o.bench, o.arm, o.stages, os.environ["LOOPLORA_RELEASE"])
     else:
         from . import probe
         getattr(probe, o.kind)(o.model, o.bench, o.arm, o.dev)

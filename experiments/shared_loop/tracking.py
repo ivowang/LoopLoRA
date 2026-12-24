@@ -36,9 +36,34 @@ def stream(directory, config):
     return data, done
 
 
+def finalized(points, attempt):
+    """Keep the canonical train namespace restricted to sealed stages."""
+    result = {}
+    for key, row in points.items():
+        if key.startswith("train-") and f"stage-{row['train/stage']}" not in points:
+            label = f"attempt{attempt}"
+            result[key.replace("train", label)] = {k.replace("train/", label+"/"): v for k, v in row.items()}
+        else:
+            result[key] = row
+    return result
+
+
+def sd_stream(stages):
+    records = {}
+    for stage, summary in stages.items():
+        data = values("stage", summary)
+        for part in ("old", "new"):
+            for subset in ("cells", "paired"):
+                for label, metrics in summary[part][subset].items():
+                    data.update(values(f"{part}/{label}", metrics))
+        records[f"sd-{stage}"] = data
+    return records
+
+
 def follow(path):
     import swanlab
     config = read(path)
+    diagnostic = path.name == "complete.json"
     name = "-".join(path.parent.relative_to(ROOT).parts)
     disk = ROOT / "swanlab" / name
     disk.mkdir(parents=True, exist_ok=True)
@@ -49,15 +74,21 @@ def follow(path):
         interactive=False, terminal={"proxy_type": "none"},
         probe={"hardware": False, "runtime": False, "requirements": False, "conda": False, "git": False,
                "swanlab": False, "monitor": False}, integration={"webhook": {"url": ""}})
+    params = ({"model": path.parent.parent.name, "bench": path.parent.name, "arm": "sd-intervention",
+               "signature": config["signature"]} if diagnostic else parameters(config))
     run = swanlab.init(project="loora", group=ROOT.name, experiment_name=f"Shared QV · {name}",
-                       config=parameters(config), mode="online", on_online_error="raise", logdir=str(disk),
+                       config=params, mode="online", on_online_error="raise", logdir=str(disk),
                        public=False, id=run_id, resume="allow", settings=settings)
     meta = {"project": "loora", "name": name, "id": run.id, "url": str(run.url), "signature": config["signature"]}
     (disk / "run.json").write_text(json.dumps(meta))
     seen = set()
     try:
         while True:
-            rows, done = stream(path.parent, config)
+            if diagnostic:
+                rows, done = sd_stream(config["stages"]), True
+            else:
+                rows, done = stream(path.parent, config)
+                rows = finalized(rows, 1+len(list(path.parent.glob("interrupted-*.jsonl"))))
             for key, data in rows.items():
                 if key not in seen:
                     run.log(data, step=int(key.split("-")[-1]))
@@ -72,14 +103,17 @@ def follow(path):
     (disk / "complete.json").write_text(json.dumps(meta | {"points": len(seen)}))
 
 
-def supervise(arms):
+def supervise(arms, sd):
     folder = ROOT / "swanlab"
     folder.mkdir(parents=True, exist_ok=True)
-    label = hashlib.sha256(json.dumps(sorted(arms)).encode()).hexdigest()[:12]
+    label = hashlib.sha256(json.dumps([sorted(arms), sd]).encode()).hexdigest()[:12]
     lock = (folder / f"{label}.lock").open("a")
     fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
     paths = [ROOT / m / b / a / "config.json" for a in arms
              for m in ("ouro", "inkling") for b in ("trace", "crg")]
+    if sd:
+        paths += [ROOT / "sd-diagnostic" / m / b / "complete.json"
+                  for m in ("ouro", "inkling") for b in ("trace", "crg")]
     children = {}
     while True:
         finished = 0
@@ -103,8 +137,9 @@ if __name__ == "__main__":
     p = argparse.ArgumentParser()
     p.add_argument("--arms", nargs="+", default=["lag-sd-lora", "lag", "lag-lora", "lag-inflora"])
     p.add_argument("--config", type=Path)
+    p.add_argument("--sd", action="store_true")
     opt = p.parse_args()
     if opt.config:
         follow(opt.config)
     else:
-        supervise(opt.arms)
+        supervise(opt.arms, opt.sd)

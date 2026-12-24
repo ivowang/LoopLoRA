@@ -13,6 +13,11 @@ def test_planner_never_reuses_a_gpu_or_schedules_uncommitted_weights(tmp_path):
         (folder / f"stage-{stage}.json").touch()
     ready = candidates(tmp_path, "formal", CORE, [first])
     assert first not in ready
+    assert not [j for j in ready if j.kind == "evaluate"]
+    (folder / "training.json").touch()
+    assert [j for j in candidates(tmp_path, "formal", CORE, []) if j.kind == "audit"]
+    (folder / "audit.json").touch()
+    ready = candidates(tmp_path, "formal", CORE, [])
     ev, = [j for j in ready if j.kind == "evaluate"]
     assert ev.stages == (1, 2)
     assert not any(j.kind == "evaluate" for j in candidates(tmp_path, "formal", CORE, [ev, first]))
@@ -52,3 +57,18 @@ def test_log_identity_and_privacy(tmp_path):
                                   batch_sha256="hidden")), file=out)
     points, complete = stream(tmp_path, settings)
     assert not complete and len(points) == 4 and "hidden" not in str(points)
+
+
+def test_tracking_separates_committed_rows_and_retry_telemetry(tmp_path):
+    from experiments.shared_loop.tracking import finalized, sd_stream
+    points = {"train-1":{"train/stage":1}, "train-2":{"train/stage":2},
+              "stage-1":{"stage/index":1}}
+    records = finalized(points, 1)
+    assert "train-1" in records and "train-2" not in records
+    assert "attempt1-2" in records and "attempt1/stage" in records["attempt1-2"]
+    obj = {"cells":{"current_on":{"score":42.0,"nll":.4}}, "paired":{"restore_on":{"score":2.0}}}
+    stats = {"2":{"old":obj,"new":obj, "stage":2, "rows":"hidden"}}
+    data = sd_stream(stats)
+    assert data["sd-2"]["old/current_on/score"] == 42.
+    assert data["sd-2"]["new/restore_on/score"] == 2.
+    assert "hidden" not in str(data)

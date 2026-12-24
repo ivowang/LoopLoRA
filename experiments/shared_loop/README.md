@@ -66,8 +66,14 @@ CUDA_VISIBLE_DEVICES="" "$py" -m experiments.shared_loop.panel join
 "$py" -m experiments.shared_loop.runner queue --phase formal
 ```
 
-主队列默认四条主线。追加对照时在预检和正式命令末尾都指定相同 `--arms` 列表，例如 `--arms protect-sd-lora single now2 protect-inflora`。首批已完成的 fit 检查在实现签名相同时复用。
+主队列默认四条主线。启动正式队列前锁定配置集合、源码、开发面板摘要和验收回执。同一套盲审名单在每条轨迹完整训练结束后用末阶段权重独立评估一次，先在全部任务中按提示 token 摘要混排，每题统一预留 192 个生成 token，再按外部任务归属计分。该条轨迹写入审计回执后才允许打开历史对齐的测试。未根据任何留出或测试输出选择配方。
+
+[同模式基线](controls.py)以原始检查点补测 Ouro 的 SD-LoRA、Final Fisher 和 Multi-depth Fisher，按 TRACE 每两行、CRG 每五行重建 vLLM。普通 LoRA 和 InfLoRA 的 Ouro 同模式结果复用[既有 eager 复测](../working_memory/report/ouro-eager/README.md)。Inkling 基线使用既有 eager 结果。完成后对全矩阵校验文件、原始样本 ID 和结束原因，再从逐题预测独立计分。
+
+追加对照时在预检和正式命令末尾都指定相同 `--arms` 列表，例如 `--arms protect-sd-lora single now2 protect-inflora`。首批已完成的 fit 检查在实现签名相同时复用。
 
 ```bash
-CUDA_VISIBLE_DEVICES="" /root/.cache/looplora/swanlab-venv/bin/python -m experiments.shared_loop.tracking
+CUDA_VISIBLE_DEVICES="" /root/.cache/looplora/swanlab-venv/bin/python -m experiments.shared_loop.tracking --sd
 ```
+
+SwanLab 主曲线使用已封存阶段的标量，尚在进行的阶段以单独的 attempt 编号显示。SD-LoRA 的诊断记录只上传各切换的新旧题汇总指标。
