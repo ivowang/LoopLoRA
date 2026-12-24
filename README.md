@@ -2,7 +2,9 @@
 
 [论文草稿](paper.md) · [写作与结果索引](docs/README.md) · [72 条训练记录 CSV](docs/results.csv) · [两种 Fisher 基线及推导](docs/studies/shared-fisher-lora/method.md)
 
-本仓库研究循环语言模型的持续学习。写作以 main 分支为准。主方法为跨轮工作记忆，另有持续学习基线、容量和机制对照，以及离线混合训练。[原始运行标识](docs/README.md#实验名称与归档标识)可用于查找检查点和日志。
+本仓库研究循环语言模型的持续学习。写作以 main 分支为准。当前研究同一 token 的跨轮 Q/V 适配及其与已有持续学习方法的组合。历史方法、基线、容量和机制对照以及离线混合训练分别归档。[原始运行标识](docs/README.md#实验名称与归档标识)可用于查找检查点和日志。
+
+**共享跨轮 Q/V 适配（Lag）**　[方法与推导](docs/studies/cross-loop-operators/method.md) · [联合训练](docs/studies/cross-loop-operators/cooperation.md) · [实验设置与进度](experiments/shared_loop/README.md) · [SD-LoRA 逐次切换](experiments/shared_loop/report/sd-interventions.md) · [论文 §4.15](paper.md#415-同一-token-的跨轮-qv-适配)
 
 **跨轮工作记忆（Ours）**　[方法定义](docs/studies/working-memory/method.md) · [三组实验设置](docs/studies/working-memory/README.md) · [12 张完整矩阵与逐任务对照](experiments/working_memory/report/overview.md) · [复现代码与预检](experiments/working_memory/README.md)
 

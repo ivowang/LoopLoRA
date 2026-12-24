@@ -87,7 +87,8 @@ CUDA_VISIBLE_DEVICES="" "$py" -m experiments.shared_loop.panel join
 
 ```bash
 "$py" -m experiments.shared_loop.runner queue --phase preflight
-"$py" -m experiments.shared_loop.runner queue --phase formal --arms lag-sd-lora protect-sd-lora lag-inflora lag-lora lag
+set -o pipefail
+"$py" -m experiments.shared_loop.runner queue --phase formal --arms lag-sd-lora protect-sd-lora lag-inflora lag-lora lag | tee -a "${LOOPLORA_SHARED_ROOT:-/data0/ziyi/looplora/shared-loop-seed11}/formal.queue.log"
 ```
 
 正式队列包含四条主线和只保护 SD-LoRA 的对照。启动正式队列前锁定配置集合、源码、模型和分词器文件摘要、20 份基线记录、开发面板摘要和验收回执。同一套审计名单在每条轨迹完整训练结束后用末阶段权重独立评估一次，先在全部任务中按提示 token 摘要混排，每题统一预留 192 个生成 token，再按外部任务归属计分。这里的摘要顺序是提交顺序。Inkling 服务端内部仍按长度分批、还原提交顺序，分批不读取任务编号。整批 20 条轨迹全部写入审计回执、逐阶段核对采样与有效预算、逐步复算 CE、核对权重摘要和梯度探针、确认同一设置五组的训练批次顺序一致后才开始历史对齐的测试和基线复测。未根据任何留出或测试输出选择配方。
@@ -170,4 +171,19 @@ CUDA_VISIBLE_DEVICES="" "$py" -m experiments.shared_loop.paired
 CUDA_VISIBLE_DEVICES="" "$py" -m experiments.shared_loop.stability
 CUDA_VISIBLE_DEVICES="" "$py" -m experiments.shared_loop.result_view
 CUDA_VISIBLE_DEVICES="" "$py" -m experiments.shared_loop.paper_figures
+```
+
+## 补充的开发集分支回退
+
+[实验协议与计数](../../docs/studies/cross-loop-operators/rollback.md) · [权重操作](rollback.py) · [固定队列](rollback_runner.py) · [分数复核](rollback_report.py) · [标量复核](rollback_tracking.py)
+
+复用主队列的已封存检查点。每次切换分别撤回原方法与共享模块的本段变化，SD-LoRA 还拆开旧方向幅度和新增方向。在末阶段分别关闭原方法、整个共享模块或上轮读取，比较同一批开发提示。只读调参片，和主测试、匿名开发审计分开。主队列完成后，沿用前述环境，按以下顺序执行。GPU 队列与主队列共用锁。跟踪进程只上传各切换的汇总分和末阶段分差。私有项目和主训练相同。
+
+启动前核对主队列日志 `formal.queue.log` 的发布摘要与最终验收标志。日志若另存，给第一条命令加 `--formal-log /path/to/formal.queue.log`。每次切换原子写入全部组合、各分支证据及内容摘要，恢复时逐阶段核验。每个模型和基准上传一条汇总记录，TRACE 570 个标量，CRG 710 个。四条记录共 2,560 个标量。
+
+```bash
+"$py" -m experiments.shared_loop.rollback_runner queue
+CUDA_VISIBLE_DEVICES="" "$py" -m experiments.shared_loop.rollback_report
+CUDA_VISIBLE_DEVICES="" "$track" -m experiments.shared_loop.rollback_tracking --upload
+CUDA_VISIBLE_DEVICES="" "$track" -m experiments.shared_loop.rollback_tracking
 ```
