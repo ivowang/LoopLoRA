@@ -2,7 +2,7 @@
 
 **2026-12-24 实施版**　[本批固定配方、检查与复现命令](../../../experiments/shared_loop/README.md)。不使用任务编号、提示路由或任务专属的共享模块。独立版在训练分界只更新统计并按基线重置优化器。既有实验见 [paper.md](../../../paper.md)。
 
-[方法与推导](method.md) · **[与 SD-LoRA 等方法联合训练](cooperation.md)** · [完整实验协议](protocol.md) · [实现验收](checks.md) · [旧 WM 诊断](diagnosis.md) · [文档索引](../../README.md)
+[方法与推导](method.md) · **[与 SD-LoRA 等方法联合训练](cooperation.md)** · [完整实验协议](protocol.md) · [实现验收](checks.md) · [固定输入检验](fixed-inputs.md) · [旧 WM 诊断](diagnosis.md) · [文档索引](../../README.md)
 
 ## 研究问题
 
