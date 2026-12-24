@@ -27,6 +27,14 @@ def candidates(root, phase, arms, running):
         for model, bench in COST for arm in arms for name in ("training.json", "audit.json"))
     for (model, bench), (train_time, row_time) in COST.items():
         base = root / model / bench
+        if phase == "layers":
+            folder = base / "lag"
+            if (folder / "probe.json").is_file():
+                for side in ("native", "served"):
+                    if not (folder / f"witness-{side}.json").is_file():
+                        jobs.append((train_time if side == "native" else row_time, Job(
+                            f"layer-{side}", model, bench, "lag")))
+            continue
         if phase == "sd":
             if not (ROOT / "sd-diagnostic" / model / bench / "complete.json").exists():
                 jobs.append((train_time, Job("sd", model, bench, "lag-sd-lora")))
@@ -39,7 +47,7 @@ def candidates(root, phase, arms, running):
             if not done:
                 jobs.append((train_time+1, Job("train", model, bench, arm)))
             if phase == "preflight":
-                if not done or (folder / "probe.json").is_file() and read(folder / "probe.json")["passed"]:
+                if not done or (folder / "probe.json").is_file():
                     continue
                 kind = "native" if (folder / "decode.json").is_file() else "decode"
                 jobs.append((1000 + row_time, Job(kind, model, bench, arm)))
@@ -106,6 +114,11 @@ def admit(arms):
 def verify_finished(phase, arms, release=None):
     if phase == "preflight":
         admit(arms)
+    elif phase == "layers":
+        from .layer_probe import folder, perform
+        for model, bench in COST:
+            if (folder(model, bench) / "probe.json").exists():
+                perform(model, bench)
     elif phase == "sd":
         from .sd_intervention import verify_case
         for model, bench in COST:
@@ -148,10 +161,12 @@ def verify_wave(arms, release):
 
 
 def schedule(phase, arms):
-    root = ROOT / "preflight" if phase == "preflight" else ROOT
+    root = ROOT / "preflight" if phase in ("layers", "preflight") else ROOT
     (root / "logs").mkdir(parents=True, exist_ok=True)
     GPU_LOCKS.mkdir(parents=True, exist_ok=True)
-    lock = (ROOT / "queue.lock").open("a")
+    # The SD intervention and instrumented forward passes only read sealed weights.
+    # All three streams still use the same exclusive GPU leases.
+    lock = (ROOT / (f"{phase}.lock" if phase in ("layers", "sd") else "queue.lock")).open("a")
     fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
     release = None
     wave_checked = False
@@ -196,7 +211,7 @@ def schedule(phase, arms):
                     lease.close()
                     continue
                 job = ready.pop(0)
-                args, env = worker(job, uuid, phase == "preflight")
+                args, env = worker(job, uuid, phase in ("layers", "preflight"))
                 env["LOOPLORA_JOB_LEASE"] = str(lease.fileno())
                 if release is not None:
                     env["LOOPLORA_RELEASE"] = release
@@ -211,13 +226,14 @@ def schedule(phase, arms):
 
 def main():
     p = argparse.ArgumentParser()
-    p.add_argument("kind", choices=("queue", "train", "fit", "audit", "evaluate", "decode", "native", "sd", "control"))
+    p.add_argument("kind", choices=("queue", "train", "fit", "audit", "evaluate", "decode", "native", "sd", "control",
+                                    "layer-native", "layer-served"))
     p.add_argument("model", nargs="?", choices=MODELS)
     p.add_argument("bench", nargs="?", choices=BENCHES)
     p.add_argument("arm", nargs="?", choices=(*ARMS, *LABELS))
     p.add_argument("stages", type=int, nargs="*")
     p.add_argument("--dev", action="store_true")
-    p.add_argument("--phase", choices=("preflight", "formal", "sd"), default="formal")
+    p.add_argument("--phase", choices=("preflight", "formal", "sd", "layers"), default="formal")
     p.add_argument("--arms", nargs="+", choices=ARMS, default=CORE)
     o = p.parse_args()
     if o.kind == "queue":
@@ -232,7 +248,12 @@ def main():
     listing = subprocess.check_output(["nvidia-smi", "--query-gpu=index,uuid,pci.bus_id",
                                        "--format=csv,noheader"], text=True)
     os.environ["CUDA_VISIBLE_DEVICES"] = visible_ordinal(listing, os.environ["CUDA_VISIBLE_DEVICES"], int(lease.stem))
-    if o.kind == "train":
+    if o.kind.startswith("layer-"):
+        from .layer_probe import collect
+        if not o.dev or o.arm != "lag":
+            raise ValueError("The layer diagnosis only uses the Lag development trajectory.")
+        collect(o.model, o.bench, o.kind.split("-")[1])
+    elif o.kind == "train":
         from .train import train
         train(o.model, o.bench, o.arm, o.dev)
     elif o.kind == "fit":

@@ -47,6 +47,18 @@ def test_preflight_order(tmp_path):
     assert cmd[2] == "experiments.shared_loop.runner" and "--dev" in cmd
 
 
+def test_extra_witness_only_uses_already_sealed_lag_probes(tmp_path):
+    assert candidates(tmp_path, "layers", CORE, []) == []
+    folder = tmp_path / "inkling" / "trace" / "lag"
+    folder.mkdir(parents=True)
+    (folder / "probe.json").touch()
+    jobs = candidates(tmp_path, "layers", CORE, [])
+    assert {j.kind for j in jobs} == {"layer-native", "layer-served"}
+    assert not candidates(tmp_path, "layers", CORE, jobs)
+    (folder / "witness-native.json").touch()
+    assert [j.kind for j in candidates(tmp_path, "layers", CORE, [])] == ["layer-served"]
+
+
 
 def test_log_identity_and_privacy(tmp_path):
     import json
