@@ -153,6 +153,7 @@ Inkling TRACE 的独立 Lag 预检在 64 个首位置的零到非零倒数秩变
 - [stability.py](stability.py) 对刚学完到末阶段的每一题分开统计曾经失答、后来恢复、最终失答、新增正确，以及连续分数的正负部分。另列去空白、格式与按评测列逐项剔除。训练数据和最终检查点保持不变。
 - [result_view.py](result_view.py) 复核 40 张矩阵、116 个方法对与 928 个旧题切换分差，按[逐次切换分解](../../docs/studies/cross-loop-operators/cooperation.md#5从完整矩阵拆解旧题变化)重建每个方法对的最终差值。生成可离线查看的 `report/trajectories.html` 和 `report/switch-contributions.csv`。在已安装 Node.js 和 Playwright 的环境中，执行 `node tests/shared_loop_browser.cjs` 可按四种屏幕宽度核对页面中的逐项数值和切换规则。
 - [optimization.py](optimization.py) 在固定输入复核后独立重建每次切换的实际保护项，包括入口统计、阻尼及分母。逐步核对裁剪判断，按参数组复算梯度及实际位移。另用相同的方向内积定义测量原生、仅保护、组合三种 SD-LoRA 的旧方向合成范数和余弦。详见[训练复核](../../docs/studies/cross-loop-operators/checks.md#6固定配方的训练复核)。
+- [local_sources.py](local_sources.py) 对旧任务和本段新任务分别复算同一冻结输入上的输出变化。报告共享分支相对原方法的幅度，以及 SD-LoRA 内部新增方向与旧幅度的分量。此项[探索性检验](../../docs/studies/cross-loop-operators/fixed-inputs.md#扩展到当期任务的分支变化)在看到部分训练权重后补充，独立于测试和选参。
 - [paper_figures.py](paper_figures.py) 使用同一批结果画三组图，分别呈现前 T−1 项刚学完与末阶段的分差、9 个重点方法对的配对区间，以及三种 SD-LoRA 在每次切换中的旧题分数与旧方向范数。前两张图中的净遗忘 L 与减少的遗忘 −ΔL 符号不同。
 
 使用上文相同的环境，从仓库根目录执行下列 CPU 复核。先完成 SD 干预，再运行前两条命令。独立审查通过后运行预检报告。固定输入检验须等正式训练全部完成，主报告及配对分析须等全部正式轨迹及同模式对照完成。
@@ -163,6 +164,7 @@ CUDA_VISIBLE_DEVICES="" "$py" -m experiments.shared_loop.figures --sd
 CUDA_VISIBLE_DEVICES="" "$py" -m experiments.shared_loop.preflight_report
 CUDA_VISIBLE_DEVICES="" "$py" -m experiments.shared_loop.fixed_inputs --workers 4
 CUDA_VISIBLE_DEVICES="" "$py" -m experiments.shared_loop.optimization
+CUDA_VISIBLE_DEVICES="" "$py" -m experiments.shared_loop.local_sources
 CUDA_VISIBLE_DEVICES="" "$py" -m experiments.shared_loop.report
 CUDA_VISIBLE_DEVICES="" "$py" -m experiments.shared_loop.paired
 CUDA_VISIBLE_DEVICES="" "$py" -m experiments.shared_loop.stability
