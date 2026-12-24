@@ -4,12 +4,13 @@
 
 本目录独立于主实验。运行目录由 INF_ROOT 指定，按方法、底座、基准、完整暴露量或任务前缀分开。模型和数据沿用[已核验的原生环境](../peft_replication/README.md#输入与环境)。设置 REP_DATA、LOOPLORA_OURO_SNAPSHOT、INKLING_SNAPSHOT 与 REP_CACHE。复核原始 Ouro CRG 开发题时同时设置 E1_INPUT_ROOT。每个训练或生成进程只使用指定的一张卡。
 
-在仓库根目录先做 CPU 核对。protocol 读取主实验正式配置，锁定静态方法与数据预算。prefix 检查每个前缀模型在两个预算下的样本顺序、批宽直方图和训练量。
+在仓库根目录先做 CPU 核对。protocol 读取主实验正式配置，锁定静态方法与数据预算。prefix 检查 128k、256k 的样本顺序、批宽直方图和训练量。extra.schedule 对补充的 4k、16k、64k 做同样核对，另检查逐任务的 ID 摘要。
 
 ```bash
 python -m experiments.inflora_scaling.protocol
 python -m experiments.inflora_scaling.prefix
 python -m experiments.inflora_scaling.workload
+python -m experiments.inflora_scaling.extra.schedule
 ```
 
 ## 原生训练
@@ -34,7 +35,7 @@ python -B -m "$study.train" "$tag" --prefix 2
 四个 tag 分别为 ouro-crg、ouro-trace、inkling-crg、inkling-trace。第一条训练命令按 [budgets.csv](../../docs/studies/inflora-scaling/budgets.csv) 中的九档总预算分别执行。第二条按 [prefixes.csv](../../docs/studies/inflora-scaling/prefixes.csv) 中 reused 为 0 的每个不同 k 执行一次，CRG 为 1 至 9，TRACE 为 1 至 7。同时生成 128k 和 256k 的两个匹配快照。
 
 - InfLoRA 的恢复件包含已合并的历史因子、DualGPM 基底、未完成任务的固定输入和可训练输出、优化器、随机数状态与标定记录。每 128 步及所有阶段末原子提交。训练内核不调用 Fisher。每次标定时单独核对每层的非补齐循环输入总数、方向正交性、历史投影以及更新后的能量覆盖率。
-- 普通 LoRA 在同一 k 上只创建一次 AdamW。保存 128k 匹配点后继续，既不重新初始化也不重复计入这段训练量。日志中的 k 是固定任务集合大小，优化器阶段一直是 1。
+- 普通 LoRA 在每条轨迹内只创建一次 AdamW。原计划保存 128k 匹配点后继续，既不重新初始化也不重复计入这段训练量。补充计划独立初始化。日志中的 k 是固定任务集合大小，优化器阶段一直是 1。
 - 重复执行相同命令时，只从最后一次提交的恢复件继续。可用 --stop 指定一次主动暂停的全局步数。模型快照仅含推理用的低秩因子。每次评测使用独立进程重新加载底座，不读取下一阶段的参数或优化器。
 
 ## 完整运行与独立核验
@@ -61,9 +62,34 @@ python -B -m "$study.audit" "$tag" --prefix 2
 python -B -m pytest -q tests/test_inflora.py experiments/inflora_scaling
 ```
 
+## 补充 4k、16k、64k 的任务数曲线
+
+先完成每一组对应三档原始 InfLoRA 训练及终点评测。保留原始 INF_ROOT 的提交日志、恢复件、模型和核验记录。切换到每组的模型环境，在 CPU 上做以下检查。示例以 Ouro × CRG 为例。第二条命令使用已完整导出阶段权重的 128k 作为交叉检查。
+
+```bash
+python -B -m "$study.extra.recover" build "$tag"
+python -B -m "$study.extra.recover" compare "$tag" 128000
+```
+
+四组均还原完后执行 `python -B -m "$study.extra.recover" index`，核对 [96 份还原记录](extra/recovered.csv)。还原仅将各投影当时已有的增量写至 recovered。对照[各阶段清单](../../docs/studies/inflora-scaling/prefixes-extra.csv)，按下列方式运行。每条命令使用一张空闲卡。原有的 128k、256k 任务仍走原入口。
+
+```bash
+python -B -m "$study.extra.series" "$tag" --budget 4000
+python -B -m "$study.extra.series" "$tag" --prefix 2
+```
+
+第一条将 4000 分别换成 4000、16000、64000，只做串行中间阶段的原生主评、重放和核验。第二条按 [32 条新混合训练](../../docs/studies/inflora-scaling/trials-extra.csv)的 tag 和 prefix 各运行一次，CRG 为 1 到 9，TRACE 为 1 到 7。每个 k 在 extra-lora 下从底座开始一次训练，沿途保存三档快照并逐一评测。两个入口均跳过已评的全任务终点。子进程只替换训练计划、输出位置和取权重的入口，复用原训练步、合并、解码、计分及复核逻辑。[增补源码校验表](extra/sources.json)
+
+训练目录可用时，按下列命令打包。将 pack 改为 verify 可在 CPU 上复查。串行还原包复用原始同档 records 中的训练日志，复查时两份包都需要。补充核验记录和回答归档分别写入 extra/evidence 和 extra/records，旧文件保留原位置。
+
+```bash
+python -B -m "$study.extra.records" pack "$tag" --budget 4000
+python -B -m "$study.extra.records" pack "$tag" --prefix 2
+```
+
 ## 生成曲线与分数表
 
-可只用仓库中的清单、controls 和 evidence 在 CPU 上重新生成。画图环境需要 Matplotlib。四组结果各自位于 [report](report/README.md) 下的同名子目录。运行过程中只发布两侧均已核验的配对，等待中的点保留为空。最后再以 --final 检查 100 对是否齐全。
+可只用仓库中的清单、controls 和两处 evidence 在 CPU 上重新生成。画图环境需要 Matplotlib。四组结果各自位于 [report](report/README.md) 下的同名子目录。运行过程中只发布两侧均已核验的配对，等待中的点保留为空。最后再以 --final 检查 196 对是否齐全。
 
 ```bash
 python -B -m experiments.inflora_scaling.report
@@ -73,8 +99,8 @@ done
 ```
 
 - averages.csv 的每行为一对模型，以完整预算 budget 和已学任务数 k 为键。examples 为实际暴露量。seen、old、new、future、all 分别对应前 k 项、前 k−1 项、第 k 项、未见项及全部任务。空集合不计分。tasks.csv 保留完整开发集上的逐项结果和两份检查点的摘要。
-- serial.md 和 serial.csv 只列出 128k、256k 的串行阶段。每个阶段通过核验后即可查看，包括尚未拿到对应 mixed 成绩的阶段。Markdown 表中每行是一项任务，每列是一次阶段评测。CSV 每行是一个阶段，任务名为列名，seen_mean 与 all_mean 分别是已见和全部任务均分。未配对的阶段不进 averages.csv、tasks.csv 或配对图。
-- A 取已学任务数等于任务总数的行，B 取完整预算为 128k 和 256k 的行。A 的两张逐任务图分别输出 mixed、inflora，合并版为 exposure。B 用 prefix 展示两个完整预算的已见任务均分。每类图至少有两个配对点才生成，输出 PNG、PDF 和 SVG，不跨缺失点连线。
+- serial.md 和 serial.csv 列出 4k、16k、64k、128k、256k 的串行阶段。每个阶段通过核验后即可查看，包括尚未拿到对应 mixed 成绩的阶段。Markdown 表中每行是一项任务，每列是一次阶段评测。CSV 每行是一个阶段，任务名为列名，seen_mean 与 all_mean 分别是已见和全部任务均分。未配对的阶段不进 averages.csv、tasks.csv 或配对图。
+- A 取已学任务数等于任务总数的行，B 取上述五档的全部阶段。A 的两张逐任务图分别输出 mixed、inflora，合并版为 exposure。B 用 prefix-extra 展示 4k、16k、64k，用 prefix 展示 128k、256k，纵轴均为已见任务均分。每类图至少有两个配对点才生成，增补图还需至少一个中间阶段。输出 PNG、PDF 和 SVG，不跨缺失点连线。
 
 ## 复核训练日志和逐题回答
 
@@ -100,10 +126,10 @@ Ouro × CRG 复用[训练凭据](../ouro_peft_scaling/report/records.zip)和[原
 
 ## TRACE 的格式核查
 
-用原生主评和独立重放的压缩包及锁定数据执行 `python -B -m experiments.inflora_scaling.trace_formats`，再运行 report 更新链接。复算只涉及两侧轨迹均已归档的点。--final 检查 TRACE 两组共 46 个不同终点。format.csv 分别列前 k 项与全任务的原分和复算分，whitespace.csv 列逐项空白、命中与变化计数。[规则与首批检查](../../docs/studies/inflora-scaling/README.md#进度和评分核查)
+用原生主评和独立重放的压缩包及锁定数据执行 `python -B -m experiments.inflora_scaling.trace_formats`，再运行 report 更新链接。复算只涉及两侧轨迹均已归档的点。--final 检查 TRACE 两组共 88 个不同终点。format.csv 分别列前 k 项与全任务的原分和复算分，whitespace.csv 列逐项空白、命中与变化计数。[规则与首批检查](../../docs/studies/inflora-scaling/README.md#进度和评分核查)
 
 ## 整组离线复核
 
-同一底座与基准的所有配对归档后，在对应模型的软件环境下执行 `python -B -m experiments.inflora_scaling.verify_suite ouro-crg`，其余三组将参数换成对应 tag。无需 GPU。该命令从归档逐步核对混合对照和新增轨迹的训练记录，重判两遍评测。旧 Ouro × CRG 还需 E1_INPUT_ROOT 中的训练切分。原档案含过去延续到 512k 的混合训练日志，复用原核验程序检查其完整性，只选取 1k 至 256k 的九个快照判分。
+同一底座与基准的所有配对归档后，在对应模型的软件环境下执行 `python -B -m experiments.inflora_scaling.verify_suite ouro-crg`，其余三组将参数换成对应 tag。无需 GPU。该命令复核原混合对照、逐步核对新增训练的日志，并重判两遍评测。旧 Ouro × CRG 还需 E1_INPUT_ROOT 中的训练切分。原档案含过去延续到 512k 的混合训练日志，此处核对归档和快照摘要，只选取 1k 至 256k 的九个快照判分。
 
-程序在临时目录重新生成逐阶段分数、配对表和 TRACE 空白复算表，逐文件核对分组结果，并比对汇总 CSV 中属于该组的行。缺少任一轨迹或结果过期时停止，不改写已发布文件。CRG 每组 27 对、每遍 138,240 条回答，TRACE 每组 23 对、每遍 77,418 条回答，均含两种方法。
+程序在临时目录重新生成逐阶段分数、配对表和 TRACE 空白复算表，逐文件核对分组结果，并比对汇总 CSV 中属于该组的行。缺少任一轨迹或结果过期时停止，不改写已发布文件。CRG 每组 54 对、每遍 276,480 条回答，TRACE 每组 44 对、每遍 148,104 条回答，均含两种方法。

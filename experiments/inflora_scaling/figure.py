@@ -7,6 +7,7 @@ from experiments.ouro_peft_scaling.figure import GRID_LINE, INK, MUTED, style
 from experiments.ouro_peft_scaling.report import LABELS
 from .protocol import GRID, LONG, TAGS, check, read_csv, settings
 from .report import REPORT, TITLES, paired
+from .extra.schedule import EXTRA
 
 NAMES = {"mixed":"Mixed LoRA","inflora":"Sequential InfLoRA"}
 
@@ -89,13 +90,14 @@ def exposures(tag,values,scores,modes):
     return fig
 
 
-def prefixes(tag,values):
+def prefixes(tag,values,budgets=LONG):
     from matplotlib import pyplot as plt
     model,bench,tasks,depth = settings(tag)
     x = list(range(1,len(tasks)+1))
-    fig = plt.figure(figsize=(14.4,6.2),facecolor="white")
-    for col,n in enumerate(LONG):
-        ax = fig.add_axes([.06+.49*col,.254,.424,.596])
+    count_panels = len(budgets)
+    fig = plt.figure(figsize=(7.2*count_panels,6.2),facecolor="white")
+    for col,n in enumerate(budgets):
+        ax = fig.add_axes([(.12+.98*col)/count_panels,.254,.848/count_panels,.596])
         ax.set_xlim(.72,len(tasks)+.28)
         axis(ax,x,x,"Number of tasks trained","Mean on seen tasks (%)")
         ax.text(0,1.15,f"{n//1000}k full sequence",color=INK,weight="bold",fontsize=16,transform=ax.transAxes)
@@ -136,6 +138,9 @@ def render(tag):
             save(exposures(tag,values,scores,modes),suite/name)
     if sum(n in LONG for n,k in values)>=2:
         save(prefixes(tag,values),suite/"prefix")
+    if sum(n in EXTRA for n,k in values)>=2 and any(
+            n in EXTRA and k<len(settings(tag)[2]) for n,k in values):
+        save(prefixes(tag,values,EXTRA),suite/"prefix-extra")
 
 
 if __name__=="__main__":

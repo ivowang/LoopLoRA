@@ -28,7 +28,7 @@ def test_native_endpoint_keys(tag):
     expected,arms = gather(tag)
     t = len(settings(tag)[2])
     assert set((n,t,"lora") for n in GRID)<=set(arms)
-    assert len(expected)==7+2*t
+    assert len(expected)==4+5*t
 
 
 @pytest.mark.parametrize("tag",TAGS)
@@ -59,6 +59,20 @@ def test_missing_observations_are_gaps(tag):
     for line in fig.axes[0].lines:
         assert list(line.get_xdata())==list(range(1,t+1))
         assert isnan(line.get_ydata()[1]) and line.get_ydata()[2]==30.
+    plt.close(fig)
+    from .extra.schedule import EXTRA
+    paired[4000,2] = {"seen_mixed":14.,"seen_inflora":21.}
+    fig = prefixes(tag,paired,EXTRA)
+    assert len(fig.axes)==3
+    for i,(ax,n) in enumerate(zip(fig.axes,EXTRA,strict=True)):
+        assert ax.texts[0].get_text()==f"{n//1000}k full sequence"
+        for j,line in enumerate(ax.lines):
+            assert line.get_gid()==modes[j]+"-"+str(n)
+            y = line.get_ydata()
+            if i==0:
+                assert y[1]==(14.,21.)[j] and y[-1]==40. and isnan(y[2])
+            else:
+                assert all(map(isnan,y))
     plt.close(fig)
 
 
@@ -143,13 +157,13 @@ def test_full_summary_and_shared_endpoints(monkeypatch,tmp_path):
     monkeypatch.setattr(report,"REPORT",tmp_path)
     totals = report.run(final=True)
     assert [sum(c[key] for c in totals) for key in ("points","exposure","prefix","inflora","new_mixed")]==[
-        100,36,72,100,64]
+        196,36,180,196,160]
     table = read_csv(tmp_path/"means.csv")
-    assert len({(r["tag"],r["budget"],r["k"]) for r in table})==len(table)==100
-    assert sum(len(read_csv(tmp_path/t/"tasks.csv")) for t in TAGS)==908
+    assert len({(r["tag"],r["budget"],r["k"]) for r in table})==len(table)==196
+    assert sum(len(read_csv(tmp_path/t/"tasks.csv")) for t in TAGS)==1784
     stages = [r for tag in TAGS for r in read_csv(tmp_path/tag/"serial.csv")]
     matched = {(r["tag"],r["budget"],r["k"]):r for r in table}
-    assert len(stages)==72
+    assert len(stages)==180
     for r in stages:
         pair = matched[r["tag"],r["budget"],r["k"]]
         assert pair["seen_inflora"]==r["seen_mean"] and pair["all_inflora"]==r["all_mean"]

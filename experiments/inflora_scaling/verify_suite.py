@@ -5,7 +5,9 @@ from tempfile import TemporaryDirectory
 from unittest.mock import patch
 
 from . import control_records, records, report, trace_formats
-from .protocol import GRID, HERE, LONG, TAGS, check, inputs, read_csv, settings
+from .extra import records as supplemental
+from .extra.schedule import EXTRA, EXTRA_DIR, PANEL
+from .protocol import GRID, HERE, TAGS, check, inputs, read_csv, settings
 
 
 def tables(tag):
@@ -29,21 +31,25 @@ def tables(tag):
 
 def verify(tag):
     t = len(settings(tag)[2])
-    pairs = len(GRID)+len(LONG)*(t-1)
+    pairs = len(GRID)+len(PANEL)*(t-1)
     jobs = [(n,None) for n in GRID]+[(None,k) for k in range(1,t)]
+    extra = [(n,None) for n in EXTRA]+[(None,k) for k in range(1,t)]
     archives = {records.archive(tag,n,k) for n,k in jobs}
     check(set((HERE/"records"/tag).glob("*.zip"))==archives,"Missing or unexpected run archive")
+    additional = {supplemental.archive(tag,n,k) for n,k in extra}
+    check(set((EXTRA_DIR/"records"/tag).glob("*.zip"))==additional,"Wrong additional archives")
     old = control_records.verify(tag)
     total,answers = old["models"],old["answers_per_pass"]
-    for n,k in jobs:
-        r = records.verify(tag,n,k,records.archive(tag,n,k))
-        total += r["checkpoints"]
-        answers += r["answers_per_pass"]
+    for source,selections in ((records,jobs),(supplemental,extra)):
+        for n,k in selections:
+            r = source.verify(tag,n,k,source.archive(tag,n,k))
+            total += r["checkpoints"]
+            answers += r["answers_per_pass"]
     counts = tables(tag)
     check(total==2*pairs and counts["points"]==pairs and counts["exposure"]==len(GRID)
-          and counts["prefix"]==len(LONG)*t,"Incomplete comparison grid")
+          and counts["prefix"]==len(PANEL)*t,"Incomplete comparison grid")
     check(answers==total*sum(map(len,inputs(tag,"dev"))),"Incomplete development coverage")
-    return dict(tag=tag,pairs=pairs,new_runs=len(jobs),models=total,answers_per_pass=answers)
+    return dict(tag=tag,pairs=pairs,new_runs=len(jobs)+t-1,models=total,answers_per_pass=answers)
 
 
 if __name__=="__main__":

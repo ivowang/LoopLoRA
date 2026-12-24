@@ -9,9 +9,14 @@ from experiments.ouro_crg_full_sft.common import atomic, digest
 from experiments.peft_replication.audit import TRACE_EXACT_MATCH_TASKS, whitespace_effect
 from .protocol import HERE, TAGS, check, csv_file, inputs, rep, settings
 from .report import REPORT, TITLES, fmt, gather
+from .extra.schedule import EXTRA, EXTRA_DIR
 
 
 def sources(tag,n,k,step):
+    if n in EXTRA and k<len(settings(tag)[2]):
+        archive = EXTRA_DIR/"records"/tag
+        return ((archive/f"lora-{k:02}.zip",f"extra-lora/{tag}/{k:02}/eval/{step:06}"),
+                (archive/f"recovered-{n}.zip",f"recovered/{tag}/{n}/eval/{step:06}"))
     archive = HERE/"records"/tag
     sequential = (archive/f"inflora-{n}.zip",f"inflora/{tag}/{n}/eval/{step:06}")
     if k==len(settings(tag)[2]):

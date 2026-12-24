@@ -4,7 +4,8 @@ from collections import defaultdict
 from statistics import fmean
 
 from experiments.ouro_crg_full_sft.common import atomic, digest, read, sha
-from .protocol import DOC, GRID, HERE, LONG, REPO, TAGS, check, csv_file, read_csv, settings, stages
+from .protocol import DOC, GRID, HERE, LONG, REPO, TAGS, check, csv_file, read_csv, settings
+from .extra.schedule import EXTRA, EXTRA_DIR, PANEL, binding, stages_for_report
 
 REPORT = HERE/"report"
 TITLES = {"ouro":"Ouro-1.4B Base", "inkling":"Inkling 2 Mini Base"}
@@ -21,14 +22,14 @@ def planned(tag):
         if r["tag"]==tag:
             n = int(r["budget"])
             result[n,total] = (n,int(r["steps"]),int(r["target_tokens"]))
-    for r in read_csv(DOC/"prefixes.csv"):
+    for r in read_csv(DOC/"prefixes.csv")+read_csv(DOC/"prefixes-extra.csv"):
         if r["tag"]==tag:
             key = int(r["budget"]),int(r["k"])
             spec = int(r["actual_examples"]),int(r["updates"]),int(r["target_tokens"])
             if key in result:
                 check(result[key]==spec,"Different full-set budgets")
             result[key] = spec
-    check(set(result)=={(n,k) for n in GRID for k in stages(tag,n)},"Missing planned endpoint")
+    check(set(result)=={(n,k) for n in GRID for k in stages_for_report(tag,n)},"Missing planned endpoint")
     return result
 
 
@@ -63,9 +64,15 @@ def decoder():
 
 
 def check_trajectories(tag,records):
-    """Tie the two mixed stops to one stream, and each serial stage to its own full budget."""
+    """Bind all stops within each mixed trajectory and all stages of each serial run."""
     runs = {(r["method"],int(r["budget"] or r["prefix"])):r for r in read_csv(DOC/"trials.csv")
             if r["tag"]==tag}
+    short = {int(r["prefix"]):r for r in read_csv(DOC/"trials-extra.csv") if r["tag"]==tag}
+    recovered = {(int(r["budget"]),int(r["k"])):r for r in read_csv(EXTRA_DIR/"recovered.csv")
+                 if r["tag"]==tag}
+    endpoints = {r["budget"]:r for r in records if r["method"]=="inflora"
+                 and r["k"]==len(settings(tag)[2])}
+    extension = binding()
     stages_by_key = {(int(r["budget"]),int(r["stage"])):r for r in read_csv(DOC/"stages.csv")
                      if r["tag"]==tag}
     trainer,version = sha(HERE/"train.py"),decoder()
@@ -73,11 +80,23 @@ def check_trajectories(tag,records):
     for r in records:
         n,k,arm = r["budget"],r["k"],r["method"]
         is_cl = arm=="inflora"
-        key = (arm,n if is_cl else k)
-        run = runs[key]
+        extra = n in EXTRA and k<len(settings(tag)[2])
+        if extra:
+            check(r.get("extension")==extension,"Unexpected supplemental producer")
+            if is_cl:
+                proof = recovered[n,k]
+                check({name:str(v) for name,v in r["recovery"].items()}==proof and
+                      all(str(r[name])==proof[name] for name in
+                          ("tag","budget","k","step","record","training","model")) and
+                      n in endpoints and proof["final_model"]==endpoints[n]["model"],
+                      "Wrong series A source for the recovered stage")
+        else:
+            check("extension" not in r and "recovery" not in r,"Wrong evidence family")
+        key = ("short" if extra and not is_cl else arm,n if is_cl else k)
+        run = short[k] if extra and not is_cl else runs[key]
         check(r["trainer"]==trainer and r["decoder"]==version and r["schedule"]==run["schedule_sha256"]
               and seen.setdefault(key,r["training"])==r["training"],"Changed trainer, schedule or trajectory")
-        if (is_cl and k==len(settings(tag)[2])) or (not is_cl and n==LONG[-1]):
+        if (is_cl and k==len(settings(tag)[2])) or (not is_cl and n in (EXTRA[-1],LONG[-1])):
             check(r["microbatches"]==int(run["train_microbatches"]), "Wrong total number of microbatches")
         for j,c in enumerate(r["calibration"],1):
             ref = stages_by_key[n,j]
@@ -92,9 +111,11 @@ def gather(tag):
     arms = controls(tag)
     t = len(settings(tag)[2])
     records = []
-    for f in sorted((HERE/"evidence"/tag).glob("*.json")):
+    paths = [p for base in (HERE,EXTRA_DIR) for p in (base/"evidence"/tag).glob("*.json")]
+    for f in sorted(paths):
         r = read(f)
         n,k,arm = r["budget"],r["k"],r["method"]
+        check((f.parents[2]==EXTRA_DIR)==(n in EXTRA and k<t),"Evidence in the wrong experiment")
         check(arm in ("inflora","lora") and r["tag"]==tag and (n,k,arm) not in arms and
               f.name==f"{arm}-{n}-{k:02}.json" and
               (r["examples"],r["step"],r["tokens"])==expected[n,k] and
@@ -146,7 +167,7 @@ def serial_stages(tag,expected,arms):
     dest = REPORT/tag
     rows = []
     for (n,k),(examples,steps,tokens) in sorted(expected.items()):
-        if n not in LONG or (n,k,"inflora") not in arms:
+        if n not in PANEL or (n,k,"inflora") not in arms:
             continue
         results = arms[n,k,"inflora"]
         scores = {v["task"]:float(v["score"]) for v in results}
@@ -166,11 +187,11 @@ def serial_stages(tag,expected,arms):
              "破折号表示还没有核验数据。已见均分只包含前 k 项。","",
              "本页可先于对应的 mixed 对照发布。两侧都通过核验后才进入[配对结果](README.md)。"
              " [分数、累计训练量与检查点摘要](serial.csv)",""]
-    for n in LONG:
+    for n in PANEL:
         cols = {r["k"]:r for r in rows if r["budget"]==n}
         if not cols:
             continue
-        ks = stages(tag,n)
+        ks = stages_for_report(tag,n)
         lines.extend([f"## 完整序列 {n//1000}k","",
                       "| 任务 | "+" | ".join(f"k={k}" for k in ks)+" |",
                       "| --- |"+" ---: |"*len(ks)])
@@ -197,14 +218,19 @@ def generate(tag,final):
     check(not final or len(overview)==len(expected),"Missing pair at finalization")
     dest = REPORT/tag
     full = [r for r in overview if r["k"]==t]
-    long = [r for r in overview if r["budget"] in LONG]
+    long = [r for r in overview if r["budget"] in PANEL]
+    original = [r for r in long if r["budget"] in LONG]
+    extra = [r for r in long if r["budget"] in EXTRA]
+    if not any(r["k"]<t for r in extra):
+        extra = []
     if overview:
         csv_file(dest/"averages.csv",overview)
         csv_file(dest/"tasks.csv",detail)
     else:
         for name in ("averages.csv","tasks.csv"):
             (dest/name).unlink(missing_ok=True)
-    for points,names in ((full,("exposure","mixed","inflora")),(long,("prefix",))):
+    for points,names in ((full,("exposure","mixed","inflora")),
+                         (original,("prefix",)),(extra,("prefix-extra",))):
         if len(points)<2:
             for name in names:
                 for ext in ("pdf","png","svg"):
@@ -220,6 +246,10 @@ def generate(tag,final):
         lines[-1] += f" · [核验记录](../../evidence/{tag}/)"
     if any((HERE/"records"/tag).glob("*.zip")):
         lines[-1] += f" · [完整轨迹的逐题回答](../../records/{tag}/)"
+    if any((EXTRA_DIR/"evidence"/tag).glob("*.json")):
+        lines[-1] += f" · [补充阶段核验](../../extra/evidence/{tag}/)"
+    if any((EXTRA_DIR/"records"/tag).glob("*.zip")):
+        lines[-1] += f" · [补充阶段逐题回答](../../extra/records/{tag}/)"
     if bench=="trace" and (dest/"format.md").is_file():
         by_key = {(r["budget"],r["k"]):r for r in overview}
         paired_ids = {(r["budget"],r["k"]):(r["mixed_model"],r["inflora_model"]) for r in detail}
@@ -246,9 +276,9 @@ def generate(tag,final):
                   "完整序列预算与当前实际训练量分列。全部任务完成时的端点与 A 共用同一对模型。",""])
     if serial_stages(tag,expected,arms):
         lines.extend(["[查看串行 InfLoRA 逐阶段分数，包括等待配对的阶段](serial.md)",""])
-    for n in LONG:
+    for n in PANEL:
         group = [r for r in long if r["budget"]==n]
-        serial = sum((n,k,"inflora") in arms for k in stages(tag,n))
+        serial = sum((n,k,"inflora") in arms for k in stages_for_report(tag,n))
         lines.extend([f"### 完整序列 {n//1000}k","",
                       f"串行评测已核验 {serial}/{t} 个阶段，已完成双侧配对 {len(group)}/{t} 个阶段。",""])
         if group:
@@ -259,8 +289,9 @@ def generate(tag,final):
                              f'{fmt(r["seen_mixed"])} | {fmt(r["seen_inflora"])} | '
                              f'{fmt(r["seen_delta_pp"],True)} |')
             lines.append("")
-    if len(long)>=2:
-        lines.extend(["![每个任务前缀的两组已见任务均分](prefix.png)","","[双图 PDF](prefix.pdf)",""])
+    for points,label,name in ((extra,"4k、16k、64k","prefix-extra"),(original,"128k、256k","prefix")):
+        if len(points)>=2:
+            lines.extend([f"![{label} 的已见任务均分]({name}.png)","",f"[{label} 曲线 PDF]({name}.pdf)",""])
     with atomic(dest/"README.md") as tmp:
         tmp.write_text("\n".join(lines).strip()+"\n",encoding="utf-8")
     return dict(tag=tag,points=len(overview),total=len(expected),exposure=len(full),prefix=len(long),
@@ -282,7 +313,7 @@ def comparison(counts):
         suite = f"{model.capitalize()} × {bench.upper()}"
         if k==len(tasks):
             full.append((suite,n,r))
-        if n in LONG:
+        if n in PANEL:
             series.append((suite,n,k,r))
     check(len(rows)==sum(c["points"] for c in counts) and len(full)==sum(c["exposure"] for c in counts)
           and len(series)==sum(c["prefix"] for c in counts),"Mismatched overview")
@@ -319,16 +350,21 @@ def run(final=False):
         model,bench,tasks,_ = settings(tag)
         t = len(tasks)
         lines.append(f'| [{TITLES[model]} × {bench.upper()}]({tag}/README.md) | {c["exposure"]}/9 | '
-                     f'{c["prefix"]}/{2*t} | {c["points"]}/{c["total"]} | '
-                     f'{c["inflora"]}/{c["total"]} | {c["new_mixed"]}/{2*(t-1)} |')
-    lines.extend(["","两条线共用每组 128k、256k 完整任务终点。分母合计为 100 对不同终点。"
+                     f'{c["prefix"]}/{len(PANEL)*t} | {c["points"]}/{c["total"]} | '
+                     f'{c["inflora"]}/{c["total"]} | {c["new_mixed"]}/{len(PANEL)*(t-1)} |')
+    additional = sum(int(r["k"])<len(settings(c["tag"])[2]) and int(r["budget"]) in EXTRA
+                     for c in counts if c["points"] for r in read_csv(REPORT/c["tag"]/"averages.csv"))
+    count = sum(c["points"] for c in counts)
+    lines.extend(["",f"去重后完成 {count}/196 对。原计划完成 {count-additional}/100 对，"
+                  f"补充的中间阶段完成 {additional}/96 对。","",
+                  "两条线共用每组 4k、16k、64k、128k、256k 的完整任务终点，共 20 对。"
                   "配对前逐一核对主评和独立重放，单臂到达的阶段在另一臂完成后计入配对。"
                   "另有 36 个原生全任务混合快照已全部复核。"])
     lines.extend(comparison(counts))
     with atomic(REPORT/"README.md") as tmp:
         tmp.write_text("\n".join(lines)+"\n",encoding="utf-8")
     csv_file(REPORT/"progress.csv",counts)
-    print(sum(c["points"] for c in counts),"of 100 pairs complete")
+    print(count,"of 196 pairs complete")
     return counts
 
 
