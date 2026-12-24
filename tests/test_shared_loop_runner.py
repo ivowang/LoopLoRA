@@ -1,0 +1,55 @@
+from pathlib import Path
+from experiments.shared_loop.runner import CORE, Job, candidates, worker
+
+
+def test_planner_never_reuses_a_gpu_or_schedules_uncommitted_weights(tmp_path):
+    jobs = candidates(tmp_path, "formal", CORE, [])
+    assert len(jobs) == 16
+    assert {j.arm for j in jobs[:4]} == set(CORE)
+    assert all(j.model == "inkling" and j.bench == "trace" and j.kind == "train" for j in jobs[:4])
+    first = jobs[0]
+    folder = tmp_path / first.model / first.bench / first.arm
+    folder.mkdir(parents=True)
+    for stage in (1, 2):
+        (folder / f"stage-{stage}.json").touch()
+    ready = candidates(tmp_path, "formal", CORE, [first])
+    assert first not in ready
+    ev, = [j for j in ready if j.kind == "evaluate"]
+    assert ev.stages == (1, 2)
+    assert not any(j.kind == "evaluate" for j in candidates(tmp_path, "formal", CORE, [ev, first]))
+    _, env = worker(ev, "GPU-123", False)
+    assert env["CUDA_VISIBLE_DEVICES"] == "GPU-123"
+
+
+def test_preflight_order(tmp_path):
+    root = tmp_path
+    jobs = candidates(root, "preflight", ["lag"], [])
+    assert len([j for j in jobs if j.kind == "train"]) == 4
+    assert not any(j.kind == "evaluate" for j in jobs)
+    folder = root / "ouro" / "trace" / "lag"
+    folder.mkdir(parents=True)
+    (folder / "training.json").touch()
+    job = Job("decode", "ouro", "trace", "lag")
+    assert job in candidates(root, "preflight", ["lag"], [])
+    (folder / "decode.json").touch()
+    assert Job("native", "ouro", "trace", "lag") in candidates(root, "preflight", ["lag"], [])
+    cmd, env = worker(job, "GPU-abc", True)
+    assert cmd[2] == "experiments.shared_loop.runner" and "--dev" in cmd
+
+
+
+def test_log_identity_and_privacy(tmp_path):
+    import json
+    from experiments.shared_loop.tracking import parameters, stream
+    from experiments.shared_loop.protocol import recipe, spec
+    cfg = recipe("inkling", "trace", "lag-sd-lora")
+    settings = spec(cfg, "trace", "lag-sd-lora") | {"signature":"a"*64}
+    args = parameters(settings)
+    assert args["shared_rank"] == 5 and args["adapter_lr"] == .001 and args["sd_amplitude_lr"] == .008
+    assert "run_dir" not in str(args) and "cache_dir" not in str(args)
+    with (tmp_path/"updates.jsonl").open("w") as out:
+        for j in range(1, 5):
+            print(json.dumps(dict(stage=1, epoch=1, update=j, optimizer_update=j, batch_loss=.1,
+                                  batch_sha256="hidden")), file=out)
+    points, complete = stream(tmp_path, settings)
+    assert not complete and len(points) == 4 and "hidden" not in str(points)

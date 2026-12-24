@@ -1,0 +1,208 @@
+"""Finite queue of stage-sealed jobs, with one physical lease per local GPU 0–3."""
+import argparse
+import fcntl
+import os
+from pathlib import Path
+import subprocess
+import time
+
+from experiments.working_memory.runner import (COST, GPU_IDS, GPU_LOCKS, REPO, Job, inventory, log,
+                                                visible_ordinal, worker as native_worker)
+from .protocol import ARMS, BENCHES, CORE, MODELS, ROOT, digest, read, recipe, signature
+
+MODULE = "experiments.shared_loop.runner"
+
+
+def worker(job, uuid, dev):
+    args, env = native_worker(job, uuid, dev)
+    args[2] = MODULE
+    return args, env
+
+
+def candidates(root, phase, arms, running):
+    jobs = []
+    for (model, bench), (train_time, row_time) in COST.items():
+        base = root / model / bench
+        if phase == "sd":
+            if not (ROOT / "sd-diagnostic" / model / bench / "complete.json").exists():
+                jobs.append((train_time, Job("sd", model, bench, "lag-sd-lora")))
+            continue
+        if phase == "preflight" and "lag" in arms and not (base / "fit.json").exists():
+            jobs.append((1500 + train_time, Job("fit", model, bench, "lag")))
+        for arm in arms:
+            folder = base / arm
+            done = (folder / "training.json").is_file()
+            if not done:
+                jobs.append((train_time+1, Job("train", model, bench, arm)))
+            if phase == "preflight":
+                if not done or (folder / "probe.json").is_file() and read(folder / "probe.json")["passed"]:
+                    continue
+                kind = "native" if (folder / "decode.json").is_file() else "decode"
+                jobs.append((1000 + row_time, Job(kind, model, bench, arm)))
+                continue
+            size, width = (8, 2) if bench == "trace" else (10, 5)
+            missing = [i for i in range(1, size+1) if (folder / f"stage-{i}.json").is_file()
+                       and not (folder / "evaluation" / f"stage-{i}.json").is_file()]
+            for start in range(1, size+1, width):
+                group = tuple(i for i in missing if start <= i < start+width)
+                if not group or (len(group) < width and not done):
+                    continue
+                if any((j.model, j.bench, j.arm) == (model, bench, arm)
+                       and set(j.stages).intersection(group) for j in running):
+                    continue
+                jobs.append((row_time*len(group), Job("evaluate", model, bench, arm, group)))
+    return [job for _, job in sorted(jobs, key=lambda item: -item[0]) if job not in running]
+
+
+def admit(arms):
+    from .probe import inputs
+    from .fit import fit_signature
+    from .protocol import treatment
+    from experiments.working_memory.train import checkpoint
+    for model, bench in COST:
+        fit = read(ROOT / "preflight" / model / bench / "fit.json")
+        if not fit["passed"] or fit["binding"] != fit_signature(model, bench):
+            raise ValueError("Missing optimizer and recomputation checks.")
+        for arm in dict.fromkeys(["lag", *arms]):
+            _, folder, _, _, binding = inputs(model, bench, arm, True)
+            report = read(folder / "probe.json")
+            decode = read(folder / "decode.json")
+            training = read(folder / "training.json")
+            if (not report["passed"] or report["binding"] != binding
+                    or report["decode_sha256"] != digest(decode)
+                    or training["signature"] != binding["training"]
+                    or set(training["stages"]) != {"1", "2", "3"}
+                    or decode["reload"]["original"] != decode["reload"]["replay"]
+                    or (arm == "lag" and set(report["summary"]) != {"zero", "nonzero", "trained"})):
+                raise ValueError(f"Missing matching development check for {model}/{bench}/{arm}.")
+            for i in range(1, 4):
+                _, marker = checkpoint(folder, i, training["signature"])
+                stats = marker["statistics"]
+                if i == 1 and marker["sha256"] != decode["reload"]["first_sha256"]:
+                    raise ValueError("A/B/A probe used a different first checkpoint.")
+                if stats != training["stages"][str(i)] or (i > 1 and not stats["replay"]["bitwise"]):
+                    raise ValueError("Preflight stage or independent resume mismatch.")
+                if treatment(arm).kind != "single":
+                    for group in ("b0", "b1"):
+                        if not any(p[group]["step"] > 0 for p in stats["gradient_probes"]):
+                            raise ValueError(f"Shared output branch {group} is inactive.")
+
+
+def verify_finished(phase, arms):
+    if phase == "preflight":
+        admit(arms)
+    elif phase == "sd":
+        from .sd_intervention import verify_case
+        for model, bench in COST:
+            verify_case(model, bench)
+    elif phase == "formal":
+        from .evaluate import evaluation_sources, verify_rows
+        from .protocol import order, reference, treatment
+        from looplora import run
+        for model, bench in COST:
+            for arm in arms:
+                cfg = recipe(model, bench, arm)
+                folder = Path(cfg.run_dir)
+                seal = signature(cfg, bench, arm)
+                if read(folder / "training.json")["signature"] != seal:
+                    raise ValueError("Different training commit.")
+                n = 0 if treatment(arm).kind == "single" else (48 if model == "ouro" else 24)
+                ref = reference(model, bench, cfg.method)[0]["samples"]
+                for i in range(1, len(order(cfg, bench))+1):
+                    m = read(folder / "evaluation" / f"stage-{i}.json")
+                    bound = m["binding"]
+                    if (bound["training_signature"] != seal or bound["inference_sources"] != evaluation_sources()
+                            or bound["stage"] != i or run.dataset_hash(folder / f"stage-{i}.pt") != bound["checkpoint_sha256"]):
+                        raise ValueError("Incompatible training or evaluation stage.")
+                    verify_rows(ref, m["scores"], m["calls"], n)
+
+
+def schedule(phase, arms):
+    root = ROOT / "preflight" if phase == "preflight" else ROOT
+    (root / "logs").mkdir(parents=True, exist_ok=True)
+    GPU_LOCKS.mkdir(parents=True, exist_ok=True)
+    lock = (ROOT / "queue.lock").open("a")
+    fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    if phase == "formal":
+        admit(arms)
+    live, failed = {}, set()
+    while True:
+        for gpu, (job, process, lease) in list(live.items()):
+            if process.poll() is not None:
+                log("finish", gpu, job.tag, process.returncode)
+                del live[gpu]
+                lease.close()
+                if process.returncode:
+                    failed.add(job)
+        running = [job for job, _, _ in live.values()]
+        ready = [job for job in candidates(root, phase, arms, running) if job not in failed]
+        if not ready and not live:
+            if failed:
+                raise RuntimeError(f"Inspect failures before retrying: {failed}")
+            verify_finished(phase, arms)
+            log("complete", phase, arms)
+            return
+        if ready and len(live) < len(GPU_IDS):
+            for gpu, uuid in inventory().items():
+                if not ready or gpu in live or gpu not in GPU_IDS:
+                    continue
+                lease = (GPU_LOCKS / f"{gpu}.lock").open("a")
+                try:
+                    fcntl.flock(lease, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                except BlockingIOError:
+                    lease.close()
+                    continue
+                job = ready.pop(0)
+                args, env = worker(job, uuid, phase == "preflight")
+                env["LOOPLORA_JOB_LEASE"] = str(lease.fileno())
+                with (root / "logs" / f"{job.tag}.log").open("a") as stream:
+                    print(time.strftime("%FT%T%z"), gpu, job.tag, file=stream, flush=True)
+                    process = subprocess.Popen(args, cwd=REPO, env=env, stdout=stream, stderr=subprocess.STDOUT,
+                                               pass_fds=(lease.fileno(), lock.fileno()))
+                live[gpu] = job, process, lease
+                log("start", gpu, job.tag, process.pid)
+        time.sleep(3)
+
+
+def main():
+    p = argparse.ArgumentParser()
+    p.add_argument("kind", choices=("queue", "train", "fit", "evaluate", "decode", "native", "sd"))
+    p.add_argument("model", nargs="?", choices=MODELS)
+    p.add_argument("bench", nargs="?", choices=BENCHES)
+    p.add_argument("arm", nargs="?", choices=ARMS)
+    p.add_argument("stages", type=int, nargs="*")
+    p.add_argument("--dev", action="store_true")
+    p.add_argument("--phase", choices=("preflight", "formal", "sd"), default="formal")
+    p.add_argument("--arms", nargs="+", choices=ARMS, default=CORE)
+    o = p.parse_args()
+    if o.kind == "queue":
+        if o.dev or len(set(o.arms)) != len(o.arms):
+            p.error("Select --phase and a unique set of arms.")
+        schedule(o.phase, o.arms)
+        return
+    fd = int(os.environ.get("LOOPLORA_JOB_LEASE", "-1"))
+    lease = Path(f"/proc/self/fd/{fd}").resolve()
+    if fd < 0 or lease not in [GPU_LOCKS / f"{i}.lock" for i in GPU_IDS]:
+        p.error("Use queue to validate preflight and acquire a GPU lease.")
+    listing = subprocess.check_output(["nvidia-smi", "--query-gpu=index,uuid,pci.bus_id",
+                                       "--format=csv,noheader"], text=True)
+    os.environ["CUDA_VISIBLE_DEVICES"] = visible_ordinal(listing, os.environ["CUDA_VISIBLE_DEVICES"], int(lease.stem))
+    if o.kind == "train":
+        from .train import train
+        train(o.model, o.bench, o.arm, o.dev)
+    elif o.kind == "fit":
+        from .fit import fit
+        fit(o.model, o.bench)
+    elif o.kind == "evaluate":
+        from .evaluate import evaluate
+        evaluate(o.model, o.bench, o.arm, o.stages)
+    elif o.kind == "sd":
+        from .sd_intervention import run_case
+        run_case(o.model, o.bench)
+    else:
+        from . import probe
+        getattr(probe, o.kind)(o.model, o.bench, o.arm, o.dev)
+
+
+if __name__ == "__main__":
+    main()

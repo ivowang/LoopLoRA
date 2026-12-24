@@ -2,7 +2,7 @@
 
 以 main 分支上的论文草稿为写作入口。本页索引完整分数、方法定义、复现实验和运行日志。 [paper.md](../paper.md) · [72 条训练记录 CSV](results.csv) · [两种 Fisher 基线及推导](studies/shared-fisher-lora/method.md) · [指标定义](../paper.md#43-指标与矩阵) · [归档标识](#实验名称与归档标识)
 
-**下一步讨论稿，尚未开跑**　[无任务编号的共享跨轮 Q/V 适配](studies/cross-loop-operators/README.md) · [与 SD-LoRA、LoRA、InfLoRA 联合训练](studies/cross-loop-operators/cooperation.md) · [候选方法](studies/cross-loop-operators/method.md) · [实验设计](studies/cross-loop-operators/protocol.md) · [工程验收](studies/cross-loop-operators/checks.md) · [旧 WM 分析](studies/cross-loop-operators/diagnosis.md)
+**共享跨轮 Q/V 研究**　[实验记录和复现](../experiments/shared_loop/README.md) ·　[无任务编号的共享跨轮 Q/V 适配](studies/cross-loop-operators/README.md) · [与 SD-LoRA、LoRA、InfLoRA 联合训练](studies/cross-loop-operators/cooperation.md) · [候选方法](studies/cross-loop-operators/method.md) · [实验设计](studies/cross-loop-operators/protocol.md) · [工程验收](studies/cross-loop-operators/checks.md) · [旧 WM 分析](studies/cross-loop-operators/diagnosis.md)
 
 **跨轮工作记忆（Ours）**　[方法与投影推导](studies/working-memory/method.md) · [12 张矩阵与逐任务差异](../experiments/working_memory/report/overview.md) · [三组实验协议](studies/working-memory/README.md)
 

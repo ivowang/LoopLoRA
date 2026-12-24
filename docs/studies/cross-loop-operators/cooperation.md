@@ -1,8 +1,8 @@
 # 与现有持续学习方法联合训练
 
-[讨论稿首页](README.md) · [共享模块与保护项](method.md) · [完整训练方案](protocol.md) · [验收清单](checks.md)
+[方案首页](README.md) · [共享模块与保护项](method.md) · [完整训练方案](protocol.md) · [验收清单](checks.md)
 
-**设计待讨论。** 下列数值来自已有的独立基线。跨轮模块尚未接入这些方法。优先检验 SD-LoRA 和普通 LoRA 上明显的遗忘。InfLoRA 用于检查接入后能否保住原有能力、提高即时习得。
+**联合方案。** 下列数值来自已有的独立基线。新增实验与对照的实际状态见[执行记录](../../../experiments/shared_loop/README.md)。优先检验 SD-LoRA 和普通 LoRA 上的遗忘。InfLoRA 用于检查接入后能否保住原有能力、提高即时习得。
 
 ## 1　为什么先看 SD-LoRA
 
