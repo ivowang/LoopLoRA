@@ -91,7 +91,8 @@ def test_draft_never_approves_its_own_findings(tmp_path,monkeypatch):
 
 
 @pytest.mark.parametrize("block",["none","at_eos","before_stop","wrong_replay","not_replayed","not_stop","other_gap","disagree_eos"])
-def test_post_eos_alarm_requires_confirmed_termination_and_preserves_failure(block):
+def test_post_eos_alarm_requires_confirmed_termination_and_preserves_failure(block,monkeypatch):
+    monkeypatch.setattr("experiments.shared_loop.acceptance.eos_ids", lambda model:{0})
     from experiments.shared_loop.acceptance import raw
     from experiments.shared_loop.probe import checks
     h,d = example()
