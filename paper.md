@@ -1215,7 +1215,9 @@ $$
 | Inkling TRACE | 7 | −12.10 | −4.41 | −7.69 | +50.30 | +1.99 | +48.31 |
 | Inkling CRG | 9 | −4.96 | +0.15 | −5.11 | +40.97 | +0.95 | +40.02 |
 
-四种条件共 44,536 次生成和同量同前缀答案评分，另有 11,134 次独立加载入口权重的重放。用本批开发集调参片，两个底座各有 TRACE 469 题和 CRG 640 题。同一题可在多次切换出现。[各切换的四格得分和配对区间](experiments/shared_loop/report/sd-interventions.md)按任务内提示重抽 2,000 次，同一题跨条件、跨阶段使用相同抽样权重。[逐任务明细](experiments/shared_loop/report/sd-task-cells.csv)包括入口分布到干预分布的全词表 KL 和参考答案 NLL。
+TRACE 前六次切换的旧题 $\delta_a$ 均值在 Ouro 和 Inkling 上分别为 −0.11 和 +0.76 分。最后一次切换到 20Minuten 时分别为 −32.96 和 −35.40 分。
+
+四种条件共 44,536 次生成和同量同前缀答案评分。每次切换另行加载入口权重，合计重放 11,134 题次。用本批开发集调参片，两个底座各有 TRACE 469 题和 CRG 640 题。同一题可在多次切换出现。[各切换的四格得分和配对区间](experiments/shared_loop/report/sd-interventions.md)按任务内提示重抽 2,000 次，同一题跨条件、跨阶段使用相同抽样权重。[逐任务明细](experiments/shared_loop/report/sd-task-cells.csv)包括入口分布到干预分布的全词表 KL 和参考答案 NLL。教师强制只计算各任务生成预算内的参考答案 token，不追加 EOS。TRACE 的参考答案在 Ouro 上有 81/469 条被截断，在 Inkling 上有 70/469 条被截断，CRG 均为 0。生成得分沿用完整参考答案。
 
 ## 5. 实验范围与重复计量
 

@@ -154,7 +154,12 @@ def analyze(model, bench):
         displays[part] = outcome
         for name, values in outcome.items():
             aggregate.append(dict(model=model, benchmark=bench, subset=part, effect=name) | values)
+    lengths = {task:dict(n=len(group.receipts),
+                        prompt=sum(e["prompt_truncated"] for e in group.receipts),
+                        answer=sum(e["target_truncated"] for e in group.receipts))
+               for task, group in expected.items()}
     return (dict(signature=complete["signature"], stages=complete["stage_sha256"], intervals=displays,
+                 truncation=lengths,
                  n=complete["entry_checked"], generations=complete["generations"],
                  seconds=complete["switch_seconds"]), rows, task_rows, aggregate)
 
@@ -190,8 +195,12 @@ def publish(records, rows, task_rows, aggregate):
               "旧题在每次切换内先对每个旧任务等权，新题只含本次训练任务，然后对切换等权。跨切换指标描述平均一步变化，"
               "与整条轨迹的净遗忘定义不同。括号内为 2,000 次按任务内提示配对重抽的 95% 条件区间，"
               "同一提示在不同切换和不同干预使用同一抽样权重，固定种子 11 和训练轨迹。",
-              "KL 为入口分布到各权重分布的全词表 KL，NLL 为参考答案负对数似然。按相同截断前缀和参考答案教师强制，"
-              "先对答案 token 求均值，再按样本与任务平均，单位 nat/token。"]
+              "KL 为入口分布到各权重分布的全词表 KL，NLL 为参考答案负对数似然。四格对齐相同提示和参考答案前缀，"
+              "教师强制只覆盖任务生成预算内的答案 token，不追加 EOS。先对答案 token 求均值，再按样本与任务平均，"
+              "单位 nat/token。生成得分仍按原评测器对完整参考答案评分。下表按独立面板题目计数，重复出现不重复计入。",
+              table(["设置","题数","截断提示","截断参考答案"], [
+                  [name,*[sum(row[k] for row in record["truncation"].values()) for k in ("n","prompt","answer")]]
+                  for name,record in records.items()])]
     for part, title in (("old","旧题"), ("new","新题")):
         chunks += [f"## {title}平均一步变化", table(["设置",*NAMES_ZH], [
             [name,*[formatted(record["intervals"][part][k]) for k in FIELDS]] for name,record in records.items()])]
