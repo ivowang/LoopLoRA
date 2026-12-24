@@ -1,5 +1,7 @@
 # 旧工作记忆实验的补充分析
 
+**历史背景。** 第 3 节的提示选路和第 4 节的逐阶段小矩阵仅用于解释旧轨迹，已从新候选中删去。[当前共享方案](method.md)对所有请求使用同一套参数。
+
 [方案首页](README.md) · [候选方法](method.md) · [实验方案](protocol.md) · [原有逐题统计](../../../experiments/working_memory/report/paired.md)
 
 数据版本为主分支 [6102ab2](https://github.com/ivowang/LoopLoRA/tree/6102ab2003677cdcb0609e63c7c9da3f90875f97)。这是一份讨论用的离线复算。使用现有训练日志、提示键、LoRA 检查点与已生成的逐题答案，没有新训练或生成。这份分析用于形成假设，尚未对新结构做训练或推理。种子 11，Ouro 原生 4 轮，Inkling 原生 3 轮，仅末轮 CE。两组 LoRA、InfLoRA 取同模式 eager 对照，因此 Ouro 数值与论文中早期默认执行模式有小幅差异。
@@ -143,7 +145,7 @@ TRACE 的严格输出还受空白影响。例如 Inkling WM + LoRA 的末阶段�
 [阶段矩阵](../../../experiments/working_memory/report/trajectories.json)、[输出格式](../../../experiments/working_memory/report/format.md)、[旧任务与末任务](../../../experiments/working_memory/report/old-tasks.csv)可直接核对第 1 节的聚合值。共同答对题、矩阵子集、路由和权重分解属于本次讨论补充的只读分析。逐题预测和权重留在数据盘。将这些观察用于论文前，需把补充统计固化为可复算脚本并独立复核。
 
 - CRG 的样本按测试 ID 配对。阶段 3、8、10 分别对应学完 binary_matrix、rotate_matrix、ab。对两种底座核对两项任务的逐格答案与原校验器。
-- 提示中心只用训练集。历史键使用[原 WM 提示截断](../../../experiments/working_memory/features.py)，生成上限因任务而异。路由器本身不接收任务编号，仍可能从截断、模板识别来源。另用原评分器对 LoRA、WM + LoRA 选出的整批答案复算。下一版会单独固定路由输入长度，不能照搬本节识别率。
+- 提示中心只用训练集。历史键使用[原 WM 提示截断](../../../experiments/working_memory/features.py)，生成上限因任务而异。路由器本身不接收任务编号，仍可能从截断、模板识别来源。另用原评分器对 LoRA、WM + LoRA 选出的整批答案复算。当前共享方案已移除提示选路。此处的高识别率不能直接预测改写或新任务上的泛化。
 - LoRA 的输入、输出因子取各阶段同一物理投影，使用[原始单位缩放](../../../looplora/lora.py)。重构统计只检验普通 LoRA 轨迹。对角缩放和矩阵缩放的比较无法直接解释原 WM 的通道门控效果。
 
 未使用这些事后测试子集选择学习率、训练时长或新方法检查点。本次发现已经受历史测试结果启发。后续验证需区分旧题复现、独立训练重复和新题泛化。
