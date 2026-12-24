@@ -56,6 +56,8 @@ def raw(model, bench, arm, report, decode):
             alarm.add("rank")
     if report["first_token_rank_cosine"] != cosine or bool(alarm) == report["passed"]:
         raise ValueError("Wrong recorded intervention cosine or raw decision.")
+    if not replay["single_match"]:
+        alarm.add("batch")
     return tuple(sorted(alarm))
 
 
@@ -80,6 +82,9 @@ def close(model, bench, arm, report, decode):
         if gap_probe.recompute(model, bench, arm) != extra:
             raise ValueError("The signed high-gap checks have changed.")
         proofs["gap"] = digest(extra)
+    if "batch" in alarms:
+        from .batch_probe import verify
+        proofs["batch"] = verify(model, bench, arm)
     if alarms:
         review = read(ROOT / "preflight" / "reviews.json")[key]
         if not review["accepted"] or review["proofs"] != proofs or not review["finding"]:

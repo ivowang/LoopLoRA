@@ -12,7 +12,7 @@ from looplora.shared_loop.vllm import attach, engine_for
 from looplora.training import prompt_ids
 from . import panel
 from .evaluate import evaluation_sources, restore
-from .protocol import (BENCHES, MODELS, RANK, ROOT, check_data, digest, order, read, recipe, signature,
+from .protocol import (BENCHES, CORE, MODELS, RANK, ROOT, check_data, digest, order, read, recipe, signature,
                        sources, treatment)
 
 
@@ -98,26 +98,39 @@ def snapshots():
     return result
 
 
-def lock(arms):
+def wave(arms):
+    if not arms or len(set(arms)) != len(arms) or (set(arms).intersection(CORE) and set(arms) != set(CORE)):
+        raise ValueError("The four primary arms are one indivisible wave. Register additional controls separately.")
+
+
+def lock(arms, *, create=False):
     """Freeze the full wave independently of results and before any audit/test generation."""
+    wave(arms)
     arms = tuple(sorted(arms))
+    path = ROOT / f"release-{digest(arms)[:16]}.json"
+    if not create and not path.is_file():
+        raise FileNotFoundError(path)
     def plan(model, bench, arm):
         cfg = recipe(model, bench, arm)
         return dict(signature=signature(cfg, bench, arm), manifest=run.dataset_hash(Path(cfg.manifest)))
     data = dict(arms=arms, readout="native terminal CE only", inference=evaluation_sources(),
                 files=sources("experiments/shared_loop/validation.py", "experiments/shared_loop/runner.py",
                               "experiments/shared_loop/acceptance.py", "experiments/shared_loop/layer_probe.py",
+                              "experiments/shared_loop/batch_probe.py",
                               "experiments/shared_loop/gap_probe.py", "experiments/shared_loop/replay_probe.py",
                               "experiments/shared_loop/controls.py", "experiments/shared_loop/panel.py",
+                              "experiments/shared_loop/report.py", "experiments/shared_loop/paired.py",
+                              "experiments/shared_loop/sd_report.py", "experiments/fisher-paths-seed11/uncertainty.py",
+                              "experiments/refinement-drift-seed11/analysis.py",
+                              "experiments/refinement-drift-seed11/protocol.py",
                               "experiments/working_memory/report.py", "experiments/loop-interventions-seed11/inputs.py"),
                 references=references(), snapshots=snapshots(),
                 partition=panel.FROZEN, audit="greedy 192, 1856 prompt tokens",
                 preflight=digest(preflight(arms)),
                 plans={f"{m}-{b}-{a}": plan(m, b, a) for m in MODELS for b in BENCHES for a in arms})
-    path = ROOT / f"release-{digest(arms)[:16]}.json"
     if path.exists() and digest(read(path)) != digest(data):
         raise ValueError("Another release for these treatments already exists.")
-    if not path.exists():
+    if create and not path.exists():
         run.write_json(path, data)
     return digest(data)
 

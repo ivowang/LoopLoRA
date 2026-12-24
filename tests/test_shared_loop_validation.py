@@ -63,3 +63,17 @@ def test_audit_proves_all_entries_and_aggregate_values():
     for key in ("count", "at_cap", "prompt_clipped", "average"):
         with pytest.raises(ValueError):
             verify_audit_rows(receipt | {key:receipt[key]+1}, rows, values)
+
+
+def test_partial_core_cannot_open_tests_or_create_a_release_in_reporting(tmp_path,monkeypatch):
+    from experiments.shared_loop import validation
+    from experiments.shared_loop.protocol import CORE
+    monkeypatch.setattr(validation, "ROOT", tmp_path)
+    for invalid in (("lag",),CORE[:3],(*CORE,"protect-sd-lora"),(*CORE,"lag"),()):
+        with pytest.raises(ValueError):
+            validation.wave(invalid)
+    for arms in (CORE, CORE[::-1], ("protect-sd-lora",)):
+        validation.wave(arms)
+        with pytest.raises(FileNotFoundError):
+            validation.lock(arms,create=False)
+    assert not list(tmp_path.iterdir())

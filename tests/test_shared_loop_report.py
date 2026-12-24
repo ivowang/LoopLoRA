@@ -59,3 +59,19 @@ def test_render_keeps_all_cells_and_baseline_separate():
     assert "**1.000**" in md and "**3.000**" in md
     assert md.count("2.000") == 2
     assert "冻结" in md and md.count("3.000") == 3
+
+
+def test_normalized_weight_index_matches_all_twenty_archived_runs():
+    from experiments.shared_loop.report import (MODELS, BENCHES, REFERENCES, original, weight_index)
+    seen = 0
+    for m in MODELS:
+        for b in BENCHES:
+            for arm in REFERENCES:
+                data, run = original(m,b,arm)
+                hashes = weight_index(run,len(data["order"]))
+                assert set(hashes) == set(run["matrix"])
+                for i, expected in hashes.items():
+                    raw = run["artifacts"]["checkpoints"]
+                    assert expected == (raw.get(i) or raw[f"stage-{i}.pt"])["sha256"]
+                    seen += 1
+    assert seen == 180

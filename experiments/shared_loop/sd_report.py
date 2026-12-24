@@ -122,6 +122,7 @@ def analyze(model, bench):
             row = base | dict(subset=part, n=stats["count"]) | points | delta | other
             for name in ("end_minus_entry", "restore_on", "enable_current", "restore_x_enable"):
                 row[f"lo_{name}"],row[f"hi_{name}"] = stats["paired_score_ci95"][name]
+            row["lo_disable"],row["hi_disable"] = -row["hi_enable_current"],-row["lo_enable_current"]
             rows.append(row)
     for part, data in series.items():
         estimates = aggregate_series(data)

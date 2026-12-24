@@ -27,6 +27,13 @@ def candidates(root, phase, arms, running):
         for model, bench in COST for arm in arms for name in ("training.json", "audit.json"))
     for (model, bench), (train_time, row_time) in COST.items():
         base = root / model / bench
+        if phase == "batch":
+            for arm in arms:
+                folder = base / arm
+                if ((folder / "probe.json").exists() and not (folder / "batch-check.json").exists()
+                        and not read(folder / "decode.json")["reload"]["single_match"]):
+                    jobs.append((row_time, Job("batch", model, bench, arm)))
+            continue
         if phase == "recheck":
             from .gap_probe import locations
             if ((model, bench) == ("ouro", "trace") and (base / "lag-sd-lora/stage-2.json").is_file()
@@ -130,6 +137,13 @@ def admit(arms):
 def verify_finished(phase, arms, release=None):
     if phase == "preflight":
         admit(arms)
+    elif phase == "batch":
+        from .batch_probe import verify
+        for model, bench in COST:
+            for arm in arms:
+                path = ROOT / "preflight" / model / bench / arm
+                if (path/"probe.json").exists() and not read(path/"decode.json")["reload"]["single_match"]:
+                    verify(model, bench, arm)
     elif phase == "recheck":
         from .gap_probe import base, locations, recompute
         from looplora import run
@@ -185,24 +199,25 @@ def verify_wave(arms, release):
 
 
 def schedule(phase, arms):
-    dev = phase in ("layers", "preflight", "recheck")
+    dev = phase in ("layers", "preflight", "recheck", "batch")
     root = ROOT / "preflight" if dev else ROOT
     (root / "logs").mkdir(parents=True, exist_ok=True)
     GPU_LOCKS.mkdir(parents=True, exist_ok=True)
     # The SD intervention and instrumented forward passes only read sealed weights.
     # All three streams still use the same exclusive GPU leases.
-    lock = (ROOT / (f"{phase}.lock" if phase in ("layers", "sd", "recheck") else "queue.lock")).open("a")
+    lock = (ROOT / (f"{phase}.lock" if phase in ("layers", "sd", "recheck", "batch") else "queue.lock")).open("a")
     fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
     release = None
     wave_checked = False
     if phase == "formal":
         from rouge import Rouge
         from sacrebleu.tokenizers.tokenizer_13a import Tokenizer13a
-        from .validation import lock as freeze_wave
+        from .validation import lock as freeze_wave, wave
+        wave(arms)
         Rouge(metrics=["rouge-l"])
         Tokenizer13a()
         admit(arms)
-        release = freeze_wave(arms)
+        release = freeze_wave(arms,create=True)
         log("release", release)
     live, failed = {}, set()
     while True:
@@ -254,13 +269,13 @@ def schedule(phase, arms):
 def main():
     p = argparse.ArgumentParser()
     p.add_argument("kind", choices=("queue", "train", "fit", "audit", "evaluate", "decode", "native", "sd", "control",
-                                    "layer-native", "layer-served", "gap-native", "gap-served", "repeat"))
+                                    "layer-native", "layer-served", "gap-native", "gap-served", "repeat","batch"))
     p.add_argument("model", nargs="?", choices=MODELS)
     p.add_argument("bench", nargs="?", choices=BENCHES)
     p.add_argument("arm", nargs="?", choices=(*ARMS, *LABELS))
     p.add_argument("stages", type=int, nargs="*")
     p.add_argument("--dev", action="store_true")
-    p.add_argument("--phase", choices=("preflight", "formal", "sd", "layers", "recheck"), default="formal")
+    p.add_argument("--phase", choices=("preflight", "formal", "sd", "layers", "recheck", "batch"), default="formal")
     p.add_argument("--arms", nargs="+", choices=ARMS, default=CORE)
     o = p.parse_args()
     if o.kind == "queue":
@@ -275,7 +290,12 @@ def main():
     listing = subprocess.check_output(["nvidia-smi", "--query-gpu=index,uuid,pci.bus_id",
                                        "--format=csv,noheader"], text=True)
     os.environ["CUDA_VISIBLE_DEVICES"] = visible_ordinal(listing, os.environ["CUDA_VISIBLE_DEVICES"], int(lease.stem))
-    if o.kind == "repeat":
+    if o.kind == "batch":
+        from .batch_probe import collect
+        if not o.dev:
+            raise ValueError("Batch replay only uses the development partition.")
+        collect(o.model, o.bench, o.arm)
+    elif o.kind == "repeat":
         from .replay_probe import inspect
         if not o.dev or (o.model, o.bench, o.arm) != ("ouro", "trace", "lag-sd-lora"):
             raise ValueError("Replay the interrupted development case only.")

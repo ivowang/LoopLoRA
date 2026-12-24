@@ -65,7 +65,7 @@ def tie(model,bench,tokenizer,arms):
     comparisons = [(a,b) for a in arms for b in REFERENCES]
     comparisons += [(a,"lag") for a in arms if a in CORE and a != "lag"]
     comparisons += [(a,b) for a,b in (("lag-sd-lora","protect-sd-lora"),("lag-inflora","protect-inflora"),
-                                      ("lag","now2"),("lag","single")) if b in arms]
+                                      ("lag","now2"),("lag","single"),("lag-lora","single")) if b in arms]
     answers, clusters, populations = {a:{} for a in labels}, [], []
     for arm,record in data.items():
         if (record["order"] != order or record["model"] != model or record["benchmark"] != bench

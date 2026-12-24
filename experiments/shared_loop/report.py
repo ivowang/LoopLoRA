@@ -2,6 +2,7 @@
 import argparse
 import gzip
 import json
+from importlib import import_module
 import math
 from pathlib import Path
 from statistics import fmean
@@ -122,9 +123,16 @@ def original(model, bench, arm):
     return wm.control(model,bench,arm)
 
 
+def weight_index(record, count):
+    checkpoint = import_module("experiments.refinement-drift-seed11.protocol").checkpoint
+    if len(record["artifacts"]["checkpoints"]) != count:
+        raise ValueError("Different number of archived checkpoints.")
+    return {str(i):checkpoint(record,i)[1] for i in range(1,count+1)}
+
+
 def baseline(model, bench, arm, release, *, regrade):
     data, ref = original(model,bench,arm)
-    weight_sha = {k:v["sha256"] for k,v in ref["artifacts"]["checkpoints"].items()}
+    weight_sha = weight_index(ref,len(data["order"]))
     if model == "inkling":
         source = "archive-eager"
         matrix = ref["matrix"]
