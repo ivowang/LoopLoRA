@@ -277,10 +277,18 @@ def train(model, bench, arm, dev=False):
     run.write_json(path, config)
     stages = {}
     for i in range(1, len(tasks)+1):
-        if not (directory / f"stage-{i}.json").exists():
+        receipt = directory / f"stage-{i}.json"
+        if not receipt.exists():
             break
-        _, marker = checkpoint(directory, i, seal)
+        # Earlier receipts recover counters only. Deserialize the latest bank
+        # once below and leave old model files to the independent evaluator.
+        marker = read(receipt)
+        if (marker["signature"] != seal or marker["stage"] != i
+                or marker["statistics"]["task"] != tasks[i-1]):
+            raise ValueError("Unexpected prefix receipt.")
         stages[str(i)] = marker["statistics"]
+    if any((directory / f"stage-{j}.json").exists() for j in range(len(stages)+1, len(tasks)+1)):
+        raise ValueError("Non-contiguous stage receipts.")
     journal = directory / "updates.jsonl"
     repair_updates(journal, len(stages))
     if len(stages) == len(tasks):

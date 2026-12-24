@@ -1,9 +1,8 @@
-from dataclasses import replace
 from pathlib import Path
 
 import pytest
 
-from experiments.shared_loop.protocol import (ARMS, CORE, check_data, order, recipe, reference,
+from experiments.shared_loop.protocol import (ARMS, CORE, order, recipe, reference,
                                               spec, treatment, verify_budget)
 
 
