@@ -1,11 +1,13 @@
 """Paired two-factor analysis of the archived SD-LoRA checkpoints on tuning prompts."""
 import math
 from statistics import fmean
+from types import SimpleNamespace
 
 import numpy as np
 
 from experiments.working_memory.report import BENCH_LABEL, NAMES, csv_file, table
 from looplora import run
+from looplora.backends import model_snapshot
 from .protocol import BENCHES, HERE, MODELS, digest, read
 from . import sd_intervention as sd
 
@@ -65,6 +67,19 @@ def regrade(task, target, item):
         raise ValueError("Different intervention reference or per-example contrast.")
 
 
+def check_tokens(task, tokenizer, item, expected):
+    if any(item[k] != v for k,v in expected.items()):
+        raise ValueError("Changed tokenized input or reference answer.")
+    for out in item["generation"].values():
+        ids = out["token_ids"]
+        if (not ids or len(ids) > run.EVAL_TOKENS[task]
+                or (out["finish_reason"] == "length" and len(ids) != run.EVAL_TOKENS[task])
+                or out["finish_reason"] not in ("stop","length")
+                or out["prediction"] != tokenizer.decode(ids,skip_special_tokens=True,
+                                                        clean_up_tokenization_spaces=False)):
+            raise ValueError("Invalid output token sequence or stopping evidence.")
+
+
 def _stats(cells, metric="score"):
     return effects({k:x[metric] for k,x in cells.items()})
 
@@ -86,8 +101,12 @@ def check_cells(estimate, reported):
 
 
 def analyze(model, bench):
+    from transformers import AutoTokenizer
     complete = sd.verify_case(model, bench)
-    _, path, targets, _ = sd._inputs(model, bench)
+    cfg, path, targets, _ = sd._inputs(model, bench)
+    tok = AutoTokenizer.from_pretrained(str(model_snapshot(model,cfg.cache_dir)),trust_remote_code=model=="ouro",
+                                        local_files_only=True)
+    expected = sd.prepare(SimpleNamespace(tokenizer=tok,config=cfg),targets)
     series = {"old":[], "new":[]}
     rows, task_rows, aggregate, displays = [], [], [], {}
     for index in range(2, len(targets)+1):
@@ -100,7 +119,8 @@ def analyze(model, bench):
             raise ValueError("Question budget or initial SD-LoRA state changed.")
         base = dict(model=model, benchmark=bench, stage=index, task=new)
         for t in positions:
-            for target, item in zip(targets[t], samples[t], strict=True):
+            for target, item, tokens in zip(targets[t], samples[t],expected[t].receipts, strict=True):
+                check_tokens(t,tok,item,tokens)
                 regrade(t, target, item)
             stats = info["tasks"][t]
             check_cells(sd.aggregate({t:[x["cells"] for x in samples[t]]}), stats)

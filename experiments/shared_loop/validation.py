@@ -120,12 +120,15 @@ def lock(arms, *, create=False):
                               "experiments/shared_loop/gap_probe.py", "experiments/shared_loop/replay_probe.py",
                               "experiments/shared_loop/controls.py", "experiments/shared_loop/panel.py",
                               "experiments/shared_loop/report.py", "experiments/shared_loop/paired.py",
+                              "experiments/shared_loop/stability.py",
                               "experiments/shared_loop/sd_report.py", "experiments/fisher-paths-seed11/uncertainty.py",
                               "experiments/refinement-drift-seed11/analysis.py",
                               "experiments/refinement-drift-seed11/protocol.py",
                               "experiments/working_memory/report.py", "experiments/loop-interventions-seed11/inputs.py"),
                 references=references(), snapshots=snapshots(),
                 partition=panel.FROZEN, audit="greedy 192, 1856 prompt tokens",
+                prompt_keys={f"{m}-{b}":run.dataset_hash(panel.PANEL/f"{b}-{m}.json")
+                             for m in MODELS for b in BENCHES},
                 preflight=digest(preflight(arms)),
                 plans={f"{m}-{b}-{a}": plan(m, b, a) for m in MODELS for b in BENCHES for a in arms})
     if path.exists() and digest(read(path)) != digest(data):
@@ -179,7 +182,9 @@ def audit_identity(cfg, bench, arm, release):
 def verify_audit_rows(record, rows, predictions):
     count = sum(len(v) for v in rows.values())
     if (record["count"] != count or len(predictions) != count or set(record["scores"]) != set(rows)
-            or any(not 0 <= p["generated"] <= 192 or type(p["prompt_truncated"]) is not bool
+            or any(type(p["generated"]) is not int or not 0 < p["generated"] <= 192
+                   or (p["finish_reason"] == "length" and p["generated"] != 192)
+                   or type(p["prompt_truncated"]) is not bool
                    for p in predictions)
             or record["at_cap"] != sum(p["finish_reason"] == "length" for p in predictions)
             or record["prompt_clipped"] != sum(p["prompt_truncated"] for p in predictions)):
@@ -193,6 +198,15 @@ def verify_audit_rows(record, rows, predictions):
         raise ValueError("Invalid anonymous evaluation average.")
 
 
+def verify_inputs(record, predictions, expected, width):
+    calls = record["calls"]
+    if ([p["prefix_sha256"] for p in predictions] != expected or len(expected) != len(set(expected))
+            or record["input_order"] != digest(sorted(expected))
+            or (width and (calls.get("tokens",0) < len(predictions) or calls.get("forwards",0) <= 0
+                           or calls.get("projections") != width)) or (not width and calls)):
+        raise ValueError("Wrong prompt order, token identity or projection calls.")
+
+
 def verify_audit(cfg, bench, arm, release):
     path = Path(cfg.run_dir)
     record = read(path / "audit.json")
@@ -200,7 +214,12 @@ def verify_audit(cfg, bench, arm, release):
             or record["sha256"] != run.dataset_hash(path / "audit-predictions.json")):
         raise ValueError("Wrong or incomplete blind audit.")
     rows = {task: panel.rows(cfg, bench, task, part="audit") for task in order(cfg, bench)}
-    verify_audit_rows(record, rows, read(path / "audit-predictions.json"))
+    predictions = read(path / "audit-predictions.json")
+    verify_audit_rows(record, rows, predictions)
+    samples = read(panel.PANEL/f"{bench}-{cfg.model}.json")["samples"]
+    keys = [samples[t][str(r["id"])][1] for t, items in rows.items() for r in items]
+    width = 0 if treatment(arm).kind == "single" else (48 if cfg.model=="ouro" else 24)
+    verify_inputs(record,predictions,keys,width)
 
 
 @torch.inference_mode()
@@ -221,14 +240,15 @@ def audit(model, bench, arm, release):
     rows = {task: panel.rows(cfg, bench, task, part="audit") for task in tasks}
     flat = [r for task in tasks for r in rows[task]]
     ids, permutation, clipped = anonymous(engine.tokenizer, flat)
+    prefixes = [digest(p) for p in ids]
     results = engine._completions(ids, 192)
     calls = worker.check()
     values = [None] * len(flat)
-    for i, result in zip(permutation, results, strict=True):
+    for i, result, key in zip(permutation, results, prefixes, strict=True):
         text = engine.tokenizer.decode(list(result.token_ids), skip_special_tokens=True,
                                        clean_up_tokenization_spaces=False)
         values[i] = {"id": flat[i]["id"], "prediction": text, "finish_reason": result.finish_reason,
-                     "prompt_truncated": clipped[i], "generated": len(result.token_ids)}
+                     "prefix_sha256":key, "prompt_truncated": clipped[i], "generated": len(result.token_ids)}
     scores, offset = {}, 0
     for name, items in rows.items():
         batch = values[offset:offset+len(items)]
@@ -237,9 +257,10 @@ def audit(model, bench, arm, release):
         rescore(items, name, batch, scores[name])
     predictions = path / "audit-predictions.json"
     run.write_json(predictions, values)
-    receipt = dict(binding=binding, calls=calls, scores=scores, count=len(flat),
+    receipt = dict(binding=binding, calls=calls, scores=scores, count=len(flat), input_order=digest(prefixes),
                    average=100*fmean(x["score"] for x in scores.values()), prompt_clipped=sum(clipped),
                    at_cap=sum(x["finish_reason"] == "length" for x in values),
                    seconds=time.monotonic()-start, sha256=run.dataset_hash(predictions))
     run.write_json(path / "audit.json", receipt)
+    verify_audit(cfg,bench,arm,release)
     run.event("anonymous_audit", count=len(flat), seconds=receipt["seconds"])

@@ -22,6 +22,7 @@ def raw(model, bench, arm, report, decode):
                                      for r in group):
             raise ValueError("Missing or aborted reload probe.")
     if (replay["original"] != replay["replay"] or replay["original"][0] != replay["original"][-1]
+            or replay["alternate"][0] != replay["alternate"][-1]
             or (replay["original"][0] == replay["single"][0]) != replay["single_match"]):
         raise ValueError("Inconsistent checkpoint round-trip.")
     alarm, ranks, served = set(), {}, {}

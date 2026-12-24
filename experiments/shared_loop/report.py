@@ -241,7 +241,7 @@ def export_case(model,bench,case):
 
 
 def publish(cases, arms):
-    overview = ["# 共享跨轮 Q/V 适配实验", "[实验复现](../README.md) · [配对分析](paired.md) · "
+    overview = ["# 共享跨轮 Q/V 适配实验", "[实验复现](../README.md) · [配对分析](paired.md) · [逐题变化](stability.md) · "
                 "[SD-LoRA 干预](sd-interventions.md) · [成绩 CSV](scores.csv) · [完整矩阵 CSV](matrices.csv)",
                 "种子 11。Ouro 读出第 4 轮，Inkling 第 3 轮，训练只用末轮答案 CE。TRACE 为严格 OP，CRG 为 pass@1。"
                 "均按任务等权报百分制。历史对齐的生成长度按任务预留。各设置名称链接到所有矩阵。",

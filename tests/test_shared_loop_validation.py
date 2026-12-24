@@ -63,6 +63,27 @@ def test_audit_proves_all_entries_and_aggregate_values():
     for key in ("count", "at_cap", "prompt_clipped", "average"):
         with pytest.raises(ValueError):
             verify_audit_rows(receipt | {key:receipt[key]+1}, rows, values)
+    for k in (0,1,192.,True):
+        with pytest.raises(ValueError):
+            verify_audit_rows(receipt | {"at_cap":1}, rows, [values[0] | {"finish_reason":"length","generated":k},
+                                                               values[1]])
+
+
+def test_audit_binds_call_counts_and_actual_prefix_layout():
+    from experiments.shared_loop.protocol import digest
+    from experiments.shared_loop.validation import verify_inputs
+    ids = [digest([1]),digest([2])]
+    rows = [{"prefix_sha256":a} for a in ids]
+    record = dict(input_order=digest(sorted(ids)),calls=dict(forwards=2,tokens=3,projections=24))
+    verify_inputs(record,rows,ids,24)
+    verify_inputs(record | {"calls":{}},rows,ids,0)
+    for k in record["calls"]:
+        with pytest.raises(ValueError):
+            verify_inputs(record | {"calls":record["calls"] | {k:0}},rows,ids,24)
+    with pytest.raises(ValueError):
+        verify_inputs(record,rows,ids[::-1],24)
+    with pytest.raises(ValueError):
+        verify_inputs(record | {"input_order":"x"},rows,ids,24)
 
 
 def test_partial_core_cannot_open_tests_or_create_a_release_in_reporting(tmp_path,monkeypatch):

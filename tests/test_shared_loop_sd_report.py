@@ -48,3 +48,21 @@ def test_sd_regrades_and_rejects_mutated_cells():
         copy["cells"][CELLS[0]][field] = bad
         with pytest.raises(ValueError):
             regrade("C-STANCE", target, copy)
+
+
+def test_token_receipt_rejects_wrong_prefix_text_and_stop():
+    from experiments.shared_loop.sd_report import check_tokens
+    from experiments.shared_loop.sd_intervention import CELLS
+    from looplora.backends import ByteTokenizer
+    tok = ByteTokenizer()
+    output = {"prediction":"a","token_ids":list(tok.encode("a",add_special_tokens=False)), "finish_reason":"stop"}
+    row = dict(id="x",target_sha256="abc",prefix_sha256="def",generation={k:output for k in CELLS})
+    expected = {k:row[k] for k in ("id","target_sha256","prefix_sha256")}
+    check_tokens("C-STANCE",tok,row,expected)
+    with pytest.raises(ValueError):
+        check_tokens("C-STANCE",tok,row,expected | {"prefix_sha256":"wrong"})
+    for k,v in (("token_ids",[]),("prediction","other"),("finish_reason","length")):
+        edited = deepcopy(row)
+        edited["generation"][CELLS[0]][k] = v
+        with pytest.raises(ValueError):
+            check_tokens("C-STANCE",tok,edited,expected)

@@ -18,7 +18,7 @@ def example():
     return h,d
 
 
-@pytest.mark.parametrize("field", ["tampered", "tokens", "short", "counts", "gap", "empty", "duplicated", "calls"])
+@pytest.mark.parametrize("field", ["tampered","tokens","short","counts","gap","empty","duplicated","calls","alternate"])
 def test_signed_raw_checks_fail_closed(field):
     from experiments.shared_loop.acceptance import raw
     h,d = example()
@@ -39,6 +39,8 @@ def test_signed_raw_checks_fail_closed(field):
     elif field == "duplicated":
         d["reload"]["original"][-1] = [[1,3],"stop"]
         d["reload"]["replay"] = d["reload"]["original"]
+    elif field == "alternate":
+        d["reload"]["alternate"][-1] = [[1,3],"stop"]
     else:
         d["records"]["trained"]["calls"]["tokens"] = 0
     h["decode_sha256"] = digest(d)
