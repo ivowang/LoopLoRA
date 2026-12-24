@@ -34,8 +34,14 @@ async function main(){
         }
         function check(value,shown,exact){
           const num=Number(shown.replace("−","-"))
-          if(!Number.isFinite(num)||Math.abs(num-value)>(exact?.000501:.00501))
+          if(!Number.isFinite(num)||Math.abs(num-value)>(exact ? .000501 : .00501))
             throw Error("Wrong displayed value "+shown+" vs "+value)
+        }
+        function checkInterval(bounds,text,exact){
+          const values=text.split("[")[1].split("]")[0].split(",")
+          if(values.length!==2)throw Error("Missing interval")
+          check(bounds[1],values[0],exact)
+          check(bounds[2],values[1],exact)
         }
         let n=0
         for(const [setting,record] of Object.entries(src.results)){
@@ -47,13 +53,30 @@ async function main(){
             choose("method",method)
             choose("control",control)
             const summary=get("summary"),A=record.matrices[method],B=record.matrices[control]
+            const compact=get("compact")
             if(summary.rows.length!==5||get("allScores").rows.length!==11) throw Error("Missing summary rows")
+            if(compact.rows.length!==13 || ((compact.clientWidth>0)!==(window.innerWidth<=890)))
+              throw Error("Unexpected mobile summary")
             for(const [k,j] of Object.keys(src.metrics).map((k,i)=>[k,i+1])){
               check(interval[k][0],summary.rows[3].cells[j].textContent,exact)
               check(record.metrics[method][k],summary.rows[1].cells[j].textContent,exact)
               check(record.metrics[control][k],summary.rows[2].cells[j].textContent,exact)
+              checkInterval(interval[k],summary.rows[4].cells[j].textContent,exact)
+              const fields=compact.rows[2*j-1].cells
+              check(record.metrics[method][k],fields[1].textContent,exact)
+              check(record.metrics[control][k],fields[2].textContent,exact)
+              check(interval[k][0],fields[3].textContent,exact)
+              checkInterval(interval[k],compact.rows[2*j].cells[1].textContent,exact)
             }
             check(interval.F[0]-interval.I[0],get("changes").rows[T].cells[4].textContent,exact)
+            for(let s=1;s<T;s++){
+              const avg=mat=>mat[s].slice(0,s).map((v,i)=>v-mat[s-1][i]).reduce((a,b)=>a+b,0)/s
+              const fields=get("changes").rows[s].cells
+              check(avg(A),fields[2].textContent,exact)
+              check(avg(B),fields[3].textContent,exact)
+              check((avg(A)-avg(B))*s/T,fields[4].textContent,exact)
+              if(fields[4].scrollWidth>fields[4].clientWidth+1)throw Error("Contribution overflows")
+            }
             for(const view of ["a","b","d"]){
               document.querySelector("[data-mode="+view+"]").click()
               const grid=get("grid")

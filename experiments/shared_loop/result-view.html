@@ -95,7 +95,7 @@ footer{margin:18px 0}
   #changes{min-width:0;white-space:normal;table-layout:fixed}
   #changes td,#changes th{padding:6px 3px;font-size:13px}
   #changes th:first-child{width:33%;overflow-wrap:anywhere}
-  #changes th:last-child,#changes .bar{display:none}
+  #changes tr>:last-child{display:none}
 }
 @media(max-width:570px){
   #changes th:nth-child(2),#changes td:nth-child(2){display:none}
@@ -147,7 +147,7 @@ footer{margin:18px 0}
 <details class="section"><summary>同一设置下全部十种方法</summary>
 <div class="scroller"><table id="allScores" aria-label="全部方法的原始统计"></table></div>
 </details>
-<footer class="foot">同一训练种子 11 · 末轮答案交叉熵 · 单卡 vLLM eager · 统一历史评测规则，按任务预留生成长度。L 为前 T−1 项的即时分减末分的平均。配对结果包含组合新增的参数与历史项。</footer>
+<footer class="foot">同一训练种子 11 · 末轮答案交叉熵 · 单卡 vLLM eager · 统一历史评测规则，按任务预留生成长度。L 为前 T−1 项的即时分减末分的平均。Lag 组合相对原方法同时增加参数与历史约束。仅保护 SD-LoRA 不增加参数。</footer>
 </main>
 <script type="application/json" id="results"><!--VERIFIED_SCORES--></script>
 <script>
