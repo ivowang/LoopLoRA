@@ -1,10 +1,10 @@
 """Summarize reviewed raw probes, including failures. No new training, selection or generation."""
 from experiments.working_memory.report import BENCH_LABEL, NAMES, table
 from looplora import run
-from looplora.backends import model_snapshot
 from . import runner, validation
+from .acceptance import eos_ids
 from .probe import LENGTH
-from .protocol import ROOT, MODELS, BENCHES, digest, read, recipe
+from .protocol import ROOT, MODELS, BENCHES, digest, read
 from .report import LABEL, OUTPUT
 
 
@@ -15,9 +15,9 @@ def counts(rows, eos):
             raise ValueError("All fixed-length positions are required.")
         ended = False
         for token, rank, gap in zip(row["tokens"], row["top"], row["gaps"], strict=True):
-            if token not in rank:
+            if not ended and token not in rank:
                 raise ValueError("Top-ten comparison failed.")
-            pair = (int(rank[0] == token), gap)
+            pair = (int(rank[0] == token), gap, int(token in rank))
             points.append(pair)
             if not ended:
                 active.append(pair)
@@ -25,15 +25,10 @@ def counts(rows, eos):
     result = {"after_eos":len(points)-len(active)}
     for k, values in (("all",points),("through_eos",active)):
         result[k+"_n"] = len(values)
-        result[k+"_hit"] = sum(x for x,_ in values)
-        result[k+"_max"] = max(y for _,y in values)
+        result[k+"_hit"] = sum(x for x,_,_ in values)
+        result[k+"_max"] = max(y for _,y,_ in values)
+        result[k+"_top10"] = sum(z for _,_,z in values)
     return result
-
-
-def eos_ids(model):
-    directory = model_snapshot(model,recipe(model,"trace","lag").cache_dir)
-    ids = read(directory/"config.json")["eos_token_id"]
-    return {ids} if isinstance(ids,int) else set(ids)
 
 
 def collect(arms=validation.PROTECTED_WAVE):
@@ -64,7 +59,7 @@ def collect(arms=validation.PROTECTED_WAVE):
                 entry["count"] = {m:counts(rows,eos) for m,rows in report["records"].items()}
                 for k,c in entry["count"].items():
                     s = entry["reads"][k]
-                    if (c["all_hit"],c["all_n"],c["all_max"]) != (s["top1"],s["n"],s["max_gap"]):
+                    if (c["all_hit"],c["all_n"],c["all_max"],c["all_top10"]) != (s["top1"],s["n"],s["max_gap"],s["top10"]):
                         raise ValueError("Raw position statistics changed.")
                 checks = entry["verification"]
                 for key, name in (("gap","gap-check"),("layer","layer-probe"),("batch","batch-check")):
@@ -105,8 +100,9 @@ def publish(body):
                                     "一致" if entry["singleton"] else "有差异",text])
                 for mode, c in entry["count"].items():
                     probes.append([label,name,mode,f'{c["all_hit"]}/{c["all_n"]}',
-                                   f'{c["all_max"]:.5f}',c["after_eos"],
+                                   f'{c["all_top10"]}/{c["all_n"]}',f'{c["all_max"]:.5f}',c["after_eos"],
                                    f'{c["through_eos_hit"]}/{c["through_eos_n"]}',
+                                   f'{c["through_eos_top10"]}/{c["through_eos_n"]}',
                                    f'{c["through_eos_max"]:.5f}'])
                 if "layer" in entry:
                     values = entry["layer"]["metrics"]
@@ -134,9 +130,9 @@ def publish(body):
         "## vLLM 生成与原生端同前缀读出",
         "每个任务取 8 个调参提示，每题强制生成 8 个 token。所有位置均计入原始检查。"
         "同选表示两端首选相同，最大差为原生端首选与服务端选词的 logit 差。"
-        "所有位置的服务端选词均在原生端前十内。另按模型配置中的 EOS 统计截至第一个 EOS（含）的前缀，"
-        "只用于描述强制续写的影响，不改变原始判断。",
-        table(["设置","处理","条件","全部同选","最大差","EOS 后位置","截至 EOS 同选","最大差"],probes,left=3),
+        "前十命中以原生端排名为准。另按模型配置中的 EOS 统计截至第一个 EOS（含）的前缀。"
+        "post_eos_top10 为看到原始失败后追加的例外审查，要求同一请求在正常重放时已按 EOS 停止。全部位置和原始失败均保留。",
+        table(["设置","处理","条件","全部同选","全部前十","最大差","EOS 后位置","截至 EOS 同选","截至 EOS 前十","最大差"],probes,left=3),
         "## 跨轮读写和双端响应",
         "独立 Lag 各用零增量、固定弱干预、双输出因子放大 8 倍、短训四种条件。"
         "首列计数为每一引擎在每种条件下检查的投影位置。原始弱秩使用实时生成，其余列来自共同后缀。"

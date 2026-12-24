@@ -88,3 +88,37 @@ def test_draft_never_approves_its_own_findings(tmp_path,monkeypatch):
     proof["gap"] = "c"*64
     with pytest.raises(ValueError):
         acceptance.close("ouro","trace","lag-lora",{}, {})
+
+
+@pytest.mark.parametrize("block",["none","at_eos","before_stop","wrong_replay","not_replayed","not_stop","other_gap","disagree_eos"])
+def test_post_eos_alarm_requires_confirmed_termination_and_preserves_failure(block):
+    from experiments.shared_loop.acceptance import raw
+    from experiments.shared_loop.probe import checks
+    h,d = example()
+    h["passed"] = False
+    h["records"]["trained"] = [deepcopy(x) for x in h["records"]["trained"]]
+    index = 8 if block=="not_replayed" else 63
+    row = h["records"]["trained"][index]
+    j = 0 if block=="at_eos" else 1
+    row["top"] = [list(range(10)) for _ in range(8)]
+    row["top"][j] = list(range(1,11))
+    row["gaps"][j] = 2.75
+    if block=="before_stop":
+        row["tokens"][:2] = [1,1]
+        row["top"][1] = list(range(2,12))
+        d["records"]["trained"]["tokens"][index] = row["tokens"]
+        d["records"]["trained"]["ranks"][index] = [[1,0,*range(2,10)]]*2 + [list(range(10))]*6
+    if block=="disagree_eos":
+        row["top"][0] = [1,0,*range(2,10)]
+    if block=="other_gap":
+        row["gaps"][0] = 1.25
+    d["reload"]["original"][2] = [[2] if block=="wrong_replay" else [0],
+                                    "length" if block=="not_stop" else "stop"]
+    d["reload"]["replay"] = deepcopy(d["reload"]["original"])
+    h["summary"]["trained"] = checks(h["records"]["trained"])
+    h["decode_sha256"] = digest(d)
+    if block=="none":
+        assert raw("ouro","trace","lag-inflora", h,d) == ("gap","post_eos_top10")
+        h["passed"] = True
+    with pytest.raises(ValueError):
+        raw("ouro","trace","lag-inflora", h,d)

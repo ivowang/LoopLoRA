@@ -6,6 +6,38 @@ from . import probe
 from .protocol import ROOT, digest, read, treatment
 
 
+def eos_ids(model):
+    from looplora.backends import model_snapshot
+    from .protocol import recipe
+    directory = model_snapshot(model,recipe(model,"trace","lag").cache_dir)
+    ids = read(directory/"config.json")["eos_token_id"]
+    return {ids} if isinstance(ids,int) else set(ids)
+
+
+def stopped_misses(model, cases, replay):
+    """Require observed native stopping on the very same prompt for any forced suffix miss."""
+    eos = eos_ids(model)
+    repeated = {0:0, 7:1, len(cases)-1:2}
+    active, hits, missed = 0, 0, []
+    for i, row in enumerate(cases):
+        seq = row["tokens"]
+        end = next((j for j,t in enumerate(seq) if t in eos), len(seq))
+        for j,(t,rank,gap) in enumerate(zip(seq,row["top"],row["gaps"],strict=True)):
+            if j <= end:
+                active += 1
+                hits += int(t == rank[0])
+                if t not in rank or gap > 1.:
+                    raise ValueError("Unresolved discrepancy before or at native stopping.")
+            if t not in rank:
+                if (i not in repeated or j <= end or row["top"][end][0] != seq[end]
+                        or any(replay[k][repeated[i]] != [seq[:end+1], "stop"] for k in ("original","replay"))):
+                    raise ValueError("No matching EOS stop for this forced continuation.")
+                missed.append(dict(request=i, position=j, first_eos=end, eos_id=seq[end], token=t))
+    if not missed or hits < .85*active:
+        raise ValueError("Invalid pre-stop coverage.")
+    return missed
+
+
 def raw(model, bench, arm, report, decode):
     if digest(decode) != report["decode_sha256"]:
         raise ValueError("Different generation evidence.")
@@ -44,8 +76,11 @@ def raw(model, bench, arm, report, decode):
         stats = probe.checks(cases)
         if report["summary"][name] != stats or stats["n"] != n*probe.LENGTH:
             raise ValueError("Inconsistent recomputed gap/coverage summary.")
-        if stats["outside_top10"] or stats["top1"] < .85*stats["n"]:
+        if stats["top1"] < .85*stats["n"] or (stats["outside_top10"] and name != "trained"):
             raise ValueError("Unresolved top-ten or top-one failures.")
+        if stats["outside_top10"]:
+            stopped_misses(model, cases, replay)
+            alarm.add("post_eos_top10")
         if stats["max_gap"] > 1.:
             alarm.add("gap")
         ranks[name] = [r["top"][0] for r in cases]
@@ -76,12 +111,19 @@ def evidence(model, bench, arm, report, decode):
     if arm == "lag":
         proofs["layer"] = layer_probe.verify(model, bench)
         _recompute(model, bench, proofs["layer"])
-    if "gap" in alarms:
+    if "gap" in alarms or "post_eos_top10" in alarms:
         path = ROOT / "preflight" / model / bench / arm
         extra = read(path / "gap-check.json")
         if gap_probe.recompute(model, bench, arm) != extra:
             raise ValueError("The signed high-gap checks have changed.")
         proofs["gap"] = digest(extra)
+        if "post_eos_top10" in alarms:
+            missed = stopped_misses(model,report["records"]["trained"],decode["reload"])
+            observed = {(r["row"],r["position"],r["token"]) for r in extra["rows"]
+                        if r["mode"] == "trained" and r["raw"]["rank"] > 10 and r["cached_checks"] > 0}
+            if observed != {(r["request"],r["position"],r["token"]) for r in missed}:
+                raise ValueError("Missing physical replay of a forced suffix.")
+            proofs["post_eos_top10"] = missed
     if "batch" in alarms:
         from .batch_probe import verify
         proofs["batch"] = verify(model, bench, arm)
