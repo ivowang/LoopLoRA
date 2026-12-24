@@ -100,6 +100,15 @@ CUDA_VISIBLE_DEVICES="" /root/.cache/looplora/swanlab-venv/bin/python -m experim
 
 SwanLab 主曲线使用已封存阶段的标量，尚在进行的阶段以单独的 attempt 编号显示。SD-LoRA 的诊断记录只上传各切换的新旧题汇总指标。
 
+[SwanLab 读回检查](tracking_audit.py)在记录结束后按训练签名定位私有项目中的记录，使用全分辨率导出逐个比对指标名、步号和数值。正式曲线只统计封存阶段，试运行中的 attempt 曲线不计入。四组 SD-LoRA 干预均已完成[在线复核](report/sd-swanlab.csv)，共 5,628 个标量。复核命令在原有 SwanLab 环境执行，不会创建新实验。
+
+```bash
+track=/root/.cache/looplora/swanlab-venv/bin/python
+CUDA_VISIBLE_DEVICES="" "$track" -m experiments.shared_loop.tracking_audit --sd-only
+# 全部训练和评测日志上传完成后，复核 24 条记录
+CUDA_VISIBLE_DEVICES="" "$track" -m experiments.shared_loop.tracking_audit
+```
+
 ## 弱干预的方向检查与追加诊断
 
 Inkling TRACE 的独立 Lag 预检在 64 个首位置的零到非零倒数秩变化余弦为 0.07419，低于既定 0.5。原始回执保留失败标记。零、非零、短训三种条件的 512 个位置分别有 495、501、501 个首选相同，全部在对方前十之内（按训练端前十核对 vLLM 选词）。首个生成位置训练端有 2 条受固定扰动影响而更换首选，vLLM 有 0 条。零扰动下两引擎已有 49 条的前十排序不同。两次权重切换的首尾重放、同批重复、单条提示及 24 个物理投影的调用数均通过。先保留该告警，检查连续响应和实际写入。
