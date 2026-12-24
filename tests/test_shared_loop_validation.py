@@ -47,3 +47,19 @@ def test_untrusted_prediction_history_is_rescored():
     for key, value in [("finish_reason", "abort"), ("prediction","b")]:
         with pytest.raises(ValueError):
             rescore(rows, task, [preds[0], preds[1] | {key:value}], mark)
+
+
+def test_audit_proves_all_entries_and_aggregate_values():
+    from experiments.shared_loop.validation import verify_audit_rows
+    rows = {"C-STANCE": [{"id":"a", "target":"a"}, {"id":"b", "target":"a"}]}
+    values = [dict(id=x, prediction=x, finish_reason="stop", prompt_truncated=False, generated=2)
+              for x in ("a", "b")]
+    scores = {"C-STANCE": measured_score("C-STANCE", rows["C-STANCE"], ["a", "b"])}
+    receipt = dict(scores=scores, count=2, at_cap=0, prompt_clipped=0, average=100*scores["C-STANCE"]["score"])
+    verify_audit_rows(receipt, rows, values)
+    for invalid in (values[:-1], values + values, values[::-1], [values[0] | {"generated":193}, values[1]]):
+        with pytest.raises(ValueError):
+            verify_audit_rows(receipt, rows, invalid)
+    for key in ("count", "at_cap", "prompt_clipped", "average"):
+        with pytest.raises(ValueError):
+            verify_audit_rows(receipt | {key:receipt[key]+1}, rows, values)

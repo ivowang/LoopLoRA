@@ -64,6 +64,41 @@ def preflight(arms):
     return summary
 
 
+def references():
+    from experiments.working_memory.report import checked_eager, control, frozen
+    from .protocol import HERE, reference
+    bound = {}
+    for model in MODELS:
+        for bench in BENCHES:
+            for label in ("lora", "inflora", "sd-lora", "final-fisher", "ours-rank8"):
+                data, rec = (reference(model, bench, "sd_lora") if label == "sd-lora"
+                             else control(model, bench, label))
+                row = dict(archive=digest(rec), order=data["order"], frozen=digest(frozen(data)),
+                           samples=digest(data["samples"]))
+                if model == "ouro" and label in ("lora", "inflora"):
+                    row["eager"] = digest(checked_eager(
+                        HERE.parent / "working_memory/report/ouro-eager", bench, label))
+                bound[f"{model}-{bench}-{label}"] = row
+    return bound
+
+
+def snapshots():
+    from experiments.working_memory.runner import Job, worker
+    from looplora.backends import model_snapshot
+    result = {}
+    for model in MODELS:
+        cfg = recipe(model, "trace", "lag")
+        _, env = worker(Job("train", model, "trace"), "GPU-000", False)
+        root = Path(env.get(f"LOOPLORA_{model.upper()}_SNAPSHOT", model_snapshot(model, cfg.cache_dir)))
+        hashes = {p.name: run.dataset_hash(p) for p in sorted(root.iterdir())
+                  if p.is_file() and p.suffix in (".json", ".txt", ".safetensors", ".py")}
+        if not {"tokenizer.json", "config.json"} <= hashes.keys() or not any(
+                key.endswith(".safetensors") for key in hashes):
+            raise ValueError(f"Incomplete snapshot for {model}.")
+        result[model] = hashes
+    return result
+
+
 def lock(arms):
     """Freeze the full wave independently of results and before any audit/test generation."""
     arms = tuple(sorted(arms))
@@ -71,7 +106,10 @@ def lock(arms):
         cfg = recipe(model, bench, arm)
         return dict(signature=signature(cfg, bench, arm), manifest=run.dataset_hash(Path(cfg.manifest)))
     data = dict(arms=arms, readout="native terminal CE only", inference=evaluation_sources(),
-                files=sources("experiments/shared_loop/validation.py"),
+                files=sources("experiments/shared_loop/validation.py", "experiments/shared_loop/runner.py",
+                              "experiments/shared_loop/controls.py", "experiments/shared_loop/panel.py",
+                              "experiments/working_memory/report.py", "experiments/loop-interventions-seed11/inputs.py"),
+                references=references(), snapshots=snapshots(),
                 partition=panel.FROZEN, audit="greedy 192, 1856 prompt tokens",
                 preflight=digest(preflight(arms)),
                 plans={f"{m}-{b}-{a}": plan(m, b, a) for m in MODELS for b in BENCHES for a in arms})
@@ -124,12 +162,31 @@ def audit_identity(cfg, bench, arm, release):
                 partition=panel.FROZEN[bench], inference=evaluation_sources())
 
 
+def verify_audit_rows(record, rows, predictions):
+    count = sum(len(v) for v in rows.values())
+    if (record["count"] != count or len(predictions) != count or set(record["scores"]) != set(rows)
+            or any(not 0 <= p["generated"] <= 192 or type(p["prompt_truncated"]) is not bool
+                   for p in predictions)
+            or record["at_cap"] != sum(p["finish_reason"] == "length" for p in predictions)
+            or record["prompt_clipped"] != sum(p["prompt_truncated"] for p in predictions)):
+        raise ValueError("Invalid anonymous evaluation population or generation counters.")
+    start = 0
+    for task, items in rows.items():
+        rescore(items, task, predictions[start:start+len(items)], record["scores"][task])
+        start += len(items)
+    average = 100*fmean(s["score"] for s in record["scores"].values())
+    if not math.isclose(record["average"], average, abs_tol=1e-9, rel_tol=0):
+        raise ValueError("Invalid anonymous evaluation average.")
+
+
 def verify_audit(cfg, bench, arm, release):
     path = Path(cfg.run_dir)
     record = read(path / "audit.json")
     if (record["binding"] != audit_identity(cfg, bench, arm, release)
             or record["sha256"] != run.dataset_hash(path / "audit-predictions.json")):
         raise ValueError("Wrong or incomplete blind audit.")
+    rows = {task: panel.rows(cfg, bench, task, part="audit") for task in order(cfg, bench)}
+    verify_audit_rows(record, rows, read(path / "audit-predictions.json"))
 
 
 @torch.inference_mode()

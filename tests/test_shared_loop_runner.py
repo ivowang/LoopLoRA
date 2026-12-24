@@ -17,6 +17,12 @@ def test_planner_never_reuses_a_gpu_or_schedules_uncommitted_weights(tmp_path):
     (folder / "training.json").touch()
     assert [j for j in candidates(tmp_path, "formal", CORE, []) if j.kind == "audit"]
     (folder / "audit.json").touch()
+    assert not any(j.kind in ("evaluate", "control") for j in candidates(tmp_path, "formal", CORE, []))
+    for job in jobs:
+        other = tmp_path / job.model / job.bench / job.arm
+        other.mkdir(parents=True, exist_ok=True)
+        (other / "training.json").touch()
+        (other / "audit.json").touch()
     ready = candidates(tmp_path, "formal", CORE, [])
     ev, = [j for j in ready if j.kind == "evaluate"]
     assert ev.stages == (1, 2)

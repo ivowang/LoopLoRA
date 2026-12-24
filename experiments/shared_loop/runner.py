@@ -22,6 +22,9 @@ def worker(job, uuid, dev):
 
 def candidates(root, phase, arms, running):
     jobs = []
+    all_audited = phase == "formal" and all(
+        (root / model / bench / arm / name).is_file()
+        for model, bench in COST for arm in arms for name in ("training.json", "audit.json"))
     for (model, bench), (train_time, row_time) in COST.items():
         base = root / model / bench
         if phase == "sd":
@@ -46,6 +49,8 @@ def candidates(root, phase, arms, running):
             if not (folder / "audit.json").is_file():
                 jobs.append((row_time*2+1, Job("audit", model, bench, arm)))
                 continue
+            if not all_audited:
+                continue
             size, width = (8, 2) if bench == "trace" else (10, 5)
             missing = [i for i in range(1, size+1) if (folder / f"stage-{i}.json").is_file()
                        and not (folder / "evaluation" / f"stage-{i}.json").is_file()]
@@ -57,8 +62,7 @@ def candidates(root, phase, arms, running):
                        and set(j.stages).intersection(group) for j in running):
                     continue
                 jobs.append((row_time*len(group), Job("evaluate", model, bench, arm, group)))
-    if phase == "formal" and set(arms) == set(CORE) and any(
-            (root / model / bench / arm / "audit.json").is_file() for model, bench in COST for arm in arms):
+    if all_audited and set(arms) == set(CORE):
         for bench, key, stages in replay_groups():
             if not all(marker(bench, key, i).is_file() for i in stages):
                 jobs.append((0, Job("control", "ouro", bench, key, stages)))
@@ -134,6 +138,15 @@ def verify_finished(phase, arms, release=None):
             verify(release)
 
 
+def verify_wave(arms, release):
+    from .validation import lock, verify_audit
+    if lock(arms) != release:
+        raise ValueError("Release changed before the first test.")
+    for model, bench in COST:
+        for arm in arms:
+            verify_audit(recipe(model, bench, arm), bench, arm, release)
+
+
 def schedule(phase, arms):
     root = ROOT / "preflight" if phase == "preflight" else ROOT
     (root / "logs").mkdir(parents=True, exist_ok=True)
@@ -141,8 +154,13 @@ def schedule(phase, arms):
     lock = (ROOT / "queue.lock").open("a")
     fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
     release = None
+    wave_checked = False
     if phase == "formal":
+        from rouge import Rouge
+        from sacrebleu.tokenizers.tokenizer_13a import Tokenizer13a
         from .validation import lock as freeze_wave
+        Rouge(metrics=["rouge-l"])
+        Tokenizer13a()
         admit(arms)
         release = freeze_wave(arms)
         log("release", release)
@@ -157,6 +175,10 @@ def schedule(phase, arms):
                     failed.add(job)
         running = [job for job, _, _ in live.values()]
         ready = [job for job in candidates(root, phase, arms, running) if job not in failed]
+        if not wave_checked and any(j.kind in ("evaluate", "control") for j in ready):
+            verify_wave(arms, release)
+            wave_checked = True
+            log("all-audits-verified", release)
         if not ready and not live:
             if failed:
                 raise RuntimeError(f"Inspect failures before retrying: {failed}")
