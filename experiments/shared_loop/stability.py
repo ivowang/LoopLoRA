@@ -142,7 +142,7 @@ def publish(out, arms):
     (OUTPUT/"stability.md").write_text("\n\n".join(text)+"\n")
 
 
-def main(extra=(),workers=4):
+def main(extra=("protect-sd-lora",),workers=4):
     arms = (*CORE,*extra)
     jobs = [(m,b,a) for m in MODELS for b in BENCHES for a in (*REFERENCES,*arms)]
     with ProcessPoolExecutor(max_workers=workers) as pool:
@@ -151,7 +151,7 @@ def main(extra=(),workers=4):
 
 if __name__ == "__main__":
     p = argparse.ArgumentParser()
-    p.add_argument("--extra",nargs="+",default=[])
+    p.add_argument("--extra",nargs="+",default=["protect-sd-lora"])
     p.add_argument("--workers",type=int,default=4)
     args = p.parse_args()
     main(tuple(args.extra),args.workers)

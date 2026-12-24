@@ -17,13 +17,14 @@
 | 处理 | 学习的映射 | 对照 |
 |---|---|---|
 | Lag + SD-LoRA | 共享跨轮模块与原生 SD-LoRA 同训 | SD-LoRA、只保护 SD-LoRA |
-| Lag | 独立共享跨轮模块 | 普通 LoRA、Single、Now2 |
-| Lag + LoRA | 模块与普通 LoRA 同训 | 普通 LoRA、Single |
-| Lag + InfLoRA | 模块与原生 InfLoRA 同训 | InfLoRA、只保护 InfLoRA |
+| Lag | 独立共享跨轮模块 | 普通 LoRA |
+| Lag + LoRA | 模块与普通 LoRA 同训 | 普通 LoRA |
+| Lag + InfLoRA | 模块与原生 InfLoRA 同训 | InfLoRA |
+| 仅保护 SD-LoRA | 不增加适配器，只约束原生总映射 | SD-LoRA、Lag + SD-LoRA |
 
 主线均对两路总映射施加 Joint。每行各跑 Ouro 四轮和 Inkling 三轮 × TRACE 顺序 1 与 CRG 发布顺序。种子 11，使用预登记中心值，新增模块秩 5、学习率 0.0003、缩放 1、历史系数 1。首次使用零输出初始化，跨阶段不清零。每段按原设定重建优化器并用该段 128 条以内的标定样本更新统计。普通 LoRA 秩 8，组合组另计原有方法参数。前向和生成均无任务路由。
 
-标准预算 TRACE 每项 5 遍，CRG 每项 3 遍。每行共 10,440 步，历史对齐解码每行 204,704 次生成，固定用每段最后一次更新。四行合计 41,760 步、818,816 次生成。所有比较按模型和数据集拆分。单种子固定配方、开发网格、解释性消融和长程扩展分开登记。不能从前者推断已调优、跨种子稳定或长程遗忘已解决。
+标准预算 TRACE 每项 5 遍，CRG 每项 3 遍。每行共 10,440 步，历史对齐解码每行 204,704 次生成，固定用每段最后一次更新。四条主线合计 41,760 步、818,816 次生成。加入只保护 SD-LoRA 的控制组，共 20 条训练轨迹、180 个阶段、52,200 步、1,023,520 次生成。另对 54 个原有阶段权重重测 307,056 次。所有比较按模型和数据集拆分。单种子固定配方、开发网格、解释性消融和长程扩展分开登记。不能从前者推断已调优、跨种子稳定或长程遗忘已解决。
 
 ## 审查记录
 
@@ -37,7 +38,7 @@
 
 ## 运行与验收约定
 
-研究方案中的五点完整调参网格，单独对独立版四格及 Single 就需约 302 GPU 小时。先执行四条主线、SD-LoRA 的逐次干预和成对对照，固定中心配方，不用测试结果决定权重、超参或后续条件。将单种子可行性结果与后续网格、重复、匿名解码、长程曲线严格分开。首次固定配方沿用原评测器按任务预留 12–192 token，只能检验模型内部无编号。覆盖全部任务的生成不等同于匿名解码。每个方法均按任务等权，保留每个阶段的每个任务成绩。
+研究方案中的五点完整调参网格，单独对独立版四格及 Single 就需约 302 GPU 小时。本批执行四条主线、只保护 SD-LoRA 的对照和[旧 SD-LoRA 的逐次干预](report/sd-interventions.md)，固定中心配方，不用测试结果决定权重、超参或后续条件。将单种子固定配方结果与后续网格、重复、全测试集匿名解码、长程曲线严格分开。首次固定配方沿用原评测器按任务预留 12–192 token，只能检验模型内部无编号。覆盖全部任务的生成不等同于匿名解码。每个方法均按任务等权，保留每个阶段的每个任务成绩。
 
 - **数据**　[panel.py](panel.py) 在两种分词器下对相同开发题重算历史提示与统一预留 192 个 token 的提示。隔离与训练、标定、测试或候选开发题有任一冲突的成员，剩余题按任务、成对输入摘要排序交替分片。TRACE 调参 469、审计 468，CRG 各 640，原面板额外排除均为 0。审计片仅对本批调试留出，这些题[曾用于历史开发](../loop-interventions-seed11/README.md)。调试、干预和短预检只读取调参片和训练来源。本批固定超参，没有从审计片或测试挑选候选。
 - **训练**　[train.py](train.py) 复用历史清单和按长度分组的批次，逐段复核训练题量、暴露量、每轮目标 token、含 padding 的 token、更新数和可训练参数量。每个有效批只加一次保护项，任务内每次更新均记录逐步摘要。在更新 1、2、75%、87.5% 和末步分别记 CE、保护梯度、合并前后梯度和实际步长。分段入口仍使用上段末值。SD-LoRA 幅度在不同宽度的所有 Q/V 间共享。InfLoRA 提交后同一遍前向收集 DualGPM 和共享统计。
@@ -53,6 +54,7 @@
 从仓库根目录执行。需有已校验的模型、原始数据清单、上次去重开发面板和原始基线阶段权重。默认输出在数据盘 `/data0/ziyi/looplora/shared-loop-seed11`，可用 `LOOPLORA_SHARED_ROOT` 设置新的复现实验目录。训练与评测可分别从已提交阶段及已完成的评分文件恢复。预检和正式轨迹在不同目录。日志进程在单独的终端运行，只同步标量到已有私有项目。
 
 ```bash
+export OMP_NUM_THREADS=3 MKL_NUM_THREADS=3 OPENBLAS_NUM_THREADS=1
 export PYTHONPATH="$PWD:/root/.cache/looplora/vendor:/data0/ziyi/looplora/crg-deps"
 export LOOPLORA_INKLING_SNAPSHOT=/data0/ziyi/looplora/models/inkling-2-mini-base
 py=/root/miniconda3/envs/sea/bin/python
@@ -61,16 +63,26 @@ CUDA_VISIBLE_DEVICES="" "$py" -m pytest -q tests/test_shared_loop*.py
 CUDA_VISIBLE_DEVICES="" "$py" -m experiments.shared_loop.panel ouro
 CUDA_VISIBLE_DEVICES="" PYTHONPATH="$PWD" "$ink" -m experiments.shared_loop.panel inkling
 CUDA_VISIBLE_DEVICES="" "$py" -m experiments.shared_loop.panel join
-"$py" -m experiments.shared_loop.runner queue --phase preflight
 "$py" -m experiments.shared_loop.runner queue --phase sd
-"$py" -m experiments.shared_loop.runner queue --phase formal
+"$py" -m experiments.shared_loop.runner queue --phase preflight
+# 预检需要下列各项补证和独立审查，首次执行会在未验收时退出
+"$py" -m experiments.shared_loop.runner queue --phase layers
+"$py" -m experiments.shared_loop.runner queue --phase recheck
+"$py" -m experiments.shared_loop.runner queue --phase batch
 ```
 
-主队列默认四条主线。启动正式队列前锁定配置集合、源码、模型和分词器文件摘要、20 份基线记录、开发面板摘要和验收回执。同一套审计名单在每条轨迹完整训练结束后用末阶段权重独立评估一次，先在全部任务中按提示 token 摘要混排，每题统一预留 192 个生成 token，再按外部任务归属计分。整批 16 条轨迹全部写入审计回执、统一复核通过后才开始历史对齐的测试和基线复测。未根据任何留出或测试输出选择配方。
+先检查每组都已完成短训、解码和原生对照，复核追加检查。训练错误需先修复。执行 `CUDA_VISIBLE_DEVICES="" "$py" -m experiments.shared_loop.acceptance` 会在数据盘生成 `preflight/reviews-draft.json`。这份草稿用证据摘要绑定每个告警，默认不通过。由未参与实现的审查者逐项核对双端证据，记录审查者、实际理由与是否通过，完整结论存入 `preflight/reviews.json`。证据变化需要重新独立审查。没有告警的运行不需要填写结论。完成后执行以下命令。
+
+```bash
+"$py" -m experiments.shared_loop.runner queue --phase preflight
+"$py" -m experiments.shared_loop.runner queue --phase formal --arms lag-sd-lora protect-sd-lora lag-inflora lag-lora lag
+```
+
+正式队列包含四条主线和只保护 SD-LoRA 的对照。启动正式队列前锁定配置集合、源码、模型和分词器文件摘要、20 份基线记录、开发面板摘要和验收回执。同一套审计名单在每条轨迹完整训练结束后用末阶段权重独立评估一次，先在全部任务中按提示 token 摘要混排，每题统一预留 192 个生成 token，再按外部任务归属计分。整批 20 条轨迹全部写入审计回执、逐阶段核对采样与有效预算、逐步复算 CE、核对权重摘要和梯度探针、确认同一设置五组的训练批次顺序一致后才开始历史对齐的测试和基线复测。未根据任何留出或测试输出选择配方。
 
 [同模式基线](controls.py)以原始检查点补测 Ouro 的 SD-LoRA、Final Fisher 和 Multi-depth Fisher，按 TRACE 每两行、CRG 每五行重建 vLLM。普通 LoRA 和 InfLoRA 的 Ouro 同模式结果复用[既有 eager 复测](../working_memory/report/ouro-eager/README.md)。Inkling 基线使用既有 eager 结果。完成后对全矩阵校验文件、原始样本 ID 和结束原因，再从逐题预测独立计分。
 
-追加对照时在预检和正式命令末尾都指定相同 `--arms` 列表，例如 `--arms protect-sd-lora single now2 protect-inflora`。首批已完成的 fit 检查在实现签名相同时复用。
+五组的检查与正式发布不可拆分。后续追加对照另行登记，不参与本批测试前的固定配置选择。
 
 ```bash
 CUDA_VISIBLE_DEVICES="" /root/.cache/looplora/swanlab-venv/bin/python -m experiments.shared_loop.tracking --sd
@@ -94,6 +106,12 @@ Inkling TRACE 的独立 Lag 预检在 64 个首位置的零到非零倒数秩变
 - Inkling CRG 的 Lag + SD-LoRA 预检有一个位置生成词在训练端排第三，logit 差 1.23835。使用 [gap_probe.py](gap_probe.py) 对全体间隔大于 1 或前十之外的位置重演原生带缓存的混批生成。重放须与原始请求、首选 token 序列、异常点前十排序及调用记录一致。逐个异常点固定到该位置的完整前缀，比较训练端和服务端的无缓存前向，保留原始结果、只关上轮和关闭全部新增分支三格。每格检查物理输入与写回。记录首选排名和原服务端候选的 log 概率。
 - 排查命令为 `"$py" -m experiments.shared_loop.runner queue --phase recheck`。仅在相应预检数据已经存在时运行。诊断与原始记录分开保存，队列成功只表明采集与重演完成，不能自动批准任何例外。
 - 单条和混批的差异单独复验。使用 `"$py" -m experiments.shared_loop.runner queue --phase batch` 重现原先的四条混批和单条请求，核对完整输出、重复请求、实际缓存写入、共同前缀及第一次分歧处的前十对数概率。额外的共同前缀强制输入重新预填充四条请求，其活跃行与原缓存解码可能不同。两种路径分开记录。
+
+### 2026-12-24 16:36（北京时间）复算
+
+- 在同一份第 2 段 Ouro 权重上，4 个 MeetingBank 微批分别重复三次反传。两批使用带掩码的高效注意力，两批使用无填充的 Flash Attention。各批重复计算时损失均相同，默认设置下梯度最大绝对差依次为 1.99e−5、2.07e−5、2.09e−5、3.29e−5。开启严格确定性后，重复与算子追踪两种复算的每个训练参数梯度均逐位一致。该实验没有单独替换某一算子。
+- 新 Ouro 轨迹统一在 CUDA 初始化前设定 CUBLAS_WORKSPACE_CONFIG=:4096:8，并对拟合检查、短训和正式训练启用 PyTorch 严格确定性模式。旧基线沿用归档训练权重，其训练没有追加这一开关。批次、损失、学习率、优化器与更新数保持原配方。完整重做两项 Ouro 拟合及每一条三阶段预检。正式训练的启动记录绑定发布摘要、训练签名和数值选项，拒绝接续无记录的来源。Inkling 保持原有数值模式。
+- Inkling TRACE 和 CRG 的强干预首位置倒数排名变化余弦分别为 0.700 和 0.772，连续响应余弦为 0.883 和 0.942。固定小干预的连续响应余弦为 0.249 和 0.239。弱干预的原始排名报警分别为 0.074 和 0.316。原始比较使用实时解码，追加实验使用相同后缀的整段预填充。两次记录保留。通过层检查并不意味着两引擎逐题等价。
 
 ## 归档及复算
 

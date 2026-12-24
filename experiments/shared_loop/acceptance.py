@@ -69,10 +69,9 @@ def _recompute(model, bench, proof):
         raise ValueError("Layer metrics cannot be reproduced from the tensor receipts.")
 
 
-def close(model, bench, arm, report, decode):
+def evidence(model, bench, arm, report, decode):
     from . import gap_probe, layer_probe
     alarms = raw(model, bench, arm, report, decode)
-    key = f"{model}-{bench}-{arm}"
     proofs = dict(raw=digest(report), alerts=list(alarms))
     if arm == "lag":
         proofs["layer"] = layer_probe.verify(model, bench)
@@ -86,9 +85,37 @@ def close(model, bench, arm, report, decode):
     if "batch" in alarms:
         from .batch_probe import verify
         proofs["batch"] = verify(model, bench, arm)
-    if alarms:
+    return proofs
+
+
+def close(model, bench, arm, report, decode):
+    proofs = evidence(model, bench, arm, report, decode)
+    if proofs["alerts"]:
+        key = f"{model}-{bench}-{arm}"
         review = read(ROOT / "preflight" / "reviews.json")[key]
-        if not review["accepted"] or review["proofs"] != proofs or not review["finding"]:
+        if (review["accepted"] is not True or review["proofs"] != proofs
+                or not review["finding"].strip() or not review["reviewer"].strip()):
             raise ValueError(f"Missing independent review at {key}.")
         proofs["review"] = digest(review)
     return proofs
+
+
+def draft(arms, settings):
+    """Only emit unsigned records, including the exact input hashes to be reviewed."""
+    proposals = {}
+    for model, bench in settings:
+        for arm in arms:
+            path = ROOT / "preflight" / model / bench / arm
+            proofs = evidence(model, bench, arm, read(path/"probe.json"), read(path/"decode.json"))
+            if proofs["alerts"]:
+                proposals[f"{model}-{bench}-{arm}"] = dict(proofs=proofs, accepted=False, finding="", reviewer="")
+    return proposals
+
+
+if __name__ == "__main__":
+    from looplora.run import write_json
+    from .validation import PROTECTED_WAVE
+    from .runner import COST
+    pending = ROOT / "preflight" / "reviews-draft.json"
+    write_json(pending, draft(PROTECTED_WAVE, COST))
+    print(pending)

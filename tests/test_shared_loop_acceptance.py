@@ -62,3 +62,29 @@ def test_paired_gap_alarms_are_not_declared_passed():
     h["passed"] = True
     with pytest.raises(ValueError):
         raw("ouro", "trace", "lag-lora", h, d)
+
+
+def test_draft_never_approves_its_own_findings(tmp_path,monkeypatch):
+    from experiments.shared_loop import acceptance
+    from looplora.run import write_json
+    folder = tmp_path / "preflight/ouro/trace/lag-lora"
+    folder.mkdir(parents=True)
+    for name in ("probe","decode"):
+        write_json(folder/f"{name}.json",{})
+    monkeypatch.setattr(acceptance,"ROOT",tmp_path)
+    proof = dict(raw="a"*64, alerts=["gap"], gap="b"*64)
+    monkeypatch.setattr(acceptance,"evidence",lambda *args:proof.copy())
+    key = "ouro-trace-lag-lora"
+    proposed = acceptance.draft(["lag-lora"],[("ouro","trace")])
+    assert proposed[key]["accepted"] is False and not proposed[key]["finding"]
+    signed = tmp_path/"preflight/reviews.json"
+    assert not signed.exists()
+    write_json(signed,proposed)
+    with pytest.raises(ValueError):
+        acceptance.close("ouro","trace","lag-lora",{}, {})
+    proposed[key].update(accepted=True,finding="reason",reviewer="independent")
+    write_json(signed,proposed)
+    assert "review" in acceptance.close("ouro","trace","lag-lora",{}, {})
+    proof["gap"] = "c"*64
+    with pytest.raises(ValueError):
+        acceptance.close("ouro","trace","lag-lora",{}, {})

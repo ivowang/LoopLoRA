@@ -149,7 +149,7 @@ def publish(results, by_task, common, sizes):
     (OUTPUT/"paired.md").write_text("\n\n".join(lines)+"\n")
 
 
-def main(extra=()):
+def main(extra=("protect-sd-lora",)):
     from transformers import AutoTokenizer
     results, by_task, common, sizes = {}, [], [], []
     for model in MODELS:
@@ -167,5 +167,5 @@ def main(extra=()):
 
 if __name__ == "__main__":
     p = argparse.ArgumentParser()
-    p.add_argument("--extra",nargs="+",default=[])
+    p.add_argument("--extra",nargs="+",default=["protect-sd-lora"])
     main(tuple(p.parse_args().extra))

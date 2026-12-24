@@ -135,7 +135,7 @@ def supervise(arms, sd):
 
 if __name__ == "__main__":
     p = argparse.ArgumentParser()
-    p.add_argument("--arms", nargs="+", default=["lag-sd-lora", "lag", "lag-lora", "lag-inflora"])
+    p.add_argument("--arms", nargs="+", default=["lag-sd-lora", "lag", "lag-lora", "lag-inflora", "protect-sd-lora"])
     p.add_argument("--config", type=Path)
     p.add_argument("--sd", action="store_true")
     opt = p.parse_args()

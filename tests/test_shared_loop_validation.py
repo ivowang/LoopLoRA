@@ -90,10 +90,11 @@ def test_partial_core_cannot_open_tests_or_create_a_release_in_reporting(tmp_pat
     from experiments.shared_loop import validation
     from experiments.shared_loop.protocol import CORE
     monkeypatch.setattr(validation, "ROOT", tmp_path)
-    for invalid in (("lag",),CORE[:3],(*CORE,"protect-sd-lora"),(*CORE,"lag"),()):
+    for invalid in (("lag",),CORE[:3],CORE,("protect-sd-lora",),(*CORE,"now2"),(*CORE,"lag"),(),
+                    (*CORE,"protect-sd-lora","single"),(*CORE[1:],"protect-sd-lora")):
         with pytest.raises(ValueError):
             validation.wave(invalid)
-    for arms in (CORE, CORE[::-1], ("protect-sd-lora",)):
+    for arms in (("now2",),("protect-sd-lora",*CORE[::-1]), (*CORE,"protect-sd-lora")):
         validation.wave(arms)
         with pytest.raises(FileNotFoundError):
             validation.lock(arms,create=False)

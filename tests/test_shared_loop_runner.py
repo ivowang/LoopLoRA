@@ -1,6 +1,91 @@
 from experiments.shared_loop.runner import CORE, Job, candidates, worker
 
 
+def test_ouro_strict_optimization_configuration_and_bound_receipts(tmp_path, monkeypatch):
+    import json
+    import pytest
+    import torch
+    from experiments.shared_loop.runner import strict_ouro, verify_strict
+    monkeypatch.delenv("CUBLAS_WORKSPACE_CONFIG", raising=False)
+    for kind in ("fit","train","repeat","decode","audit"):
+        for model in ("inkling","ouro"):
+            _, env = worker(Job(kind,model,"trace","lag"),"GPU-0",kind=="fit")
+            active = model=="ouro" and kind in ("train","fit","repeat")
+            assert env.get("CUBLAS_WORKSPACE_CONFIG") == (":4096:8" if active else None)
+    receipt = tmp_path / "training.json"
+    with pytest.raises(ValueError):
+        with strict_ouro(receipt):
+            pass
+    monkeypatch.setenv("CUBLAS_WORKSPACE_CONFIG",":4096:8")
+    initial = torch.are_deterministic_algorithms_enabled()
+    with strict_ouro(receipt):
+        assert torch.are_deterministic_algorithms_enabled()
+        assert not torch.is_deterministic_algorithms_warn_only_enabled()
+        receipt.write_text(json.dumps({"receipt":2}))
+    assert initial == torch.are_deterministic_algorithms_enabled()
+    assert verify_strict(receipt)["deterministic"] is True
+    receipt.write_text(json.dumps({"receipt":3}))
+    with pytest.raises(ValueError):
+        verify_strict(receipt)
+    with pytest.raises(ValueError):
+        with strict_ouro(receipt):
+            torch.use_deterministic_algorithms(False)
+
+
+def test_unproven_formal_prefix_never_acquires_a_strict_training_origin(tmp_path, monkeypatch):
+    from experiments.shared_loop.runner import strict_ouro, strict_start
+    import pytest
+    monkeypatch.setenv("CUBLAS_WORKSPACE_CONFIG",":4096:8")
+    path = tmp_path / "training.json"
+    with strict_ouro(path):
+        stage = tmp_path / "stage-1.json"
+        stage.touch()
+        with pytest.raises(ValueError):
+            strict_start(path,"seal","release",create=True)
+        stage.unlink()
+        strict_start(path,"seal","release",create=True)
+        stage.touch()
+        strict_start(path,"seal","release",create=True)
+        with pytest.raises(ValueError):
+            strict_start(path,"other","release",create=True)
+        path.write_text("{}")
+    strict_start(path,"seal","release")
+    with pytest.raises(ValueError):
+        strict_start(path,"seal","changed")
+
+
+def test_joint_sd_control_is_audited_before_any_comparison(tmp_path):
+    arms = (*CORE, "protect-sd-lora")
+    todo = candidates(tmp_path, "formal", arms, [])
+    assert len(todo) == 20
+    delayed = tmp_path / "inkling/trace/protect-sd-lora/audit.json"
+    for job in todo:
+        path = tmp_path / job.model / job.bench / job.arm
+        path.mkdir(parents=True)
+        (path / "training.json").touch()
+        (path / "stage-1.json").touch()
+        (path / "audit.json").touch()
+    delayed.unlink()
+    assert candidates(tmp_path, "formal", arms, []) == [Job("audit", "inkling", "trace", "protect-sd-lora")]
+    delayed.touch()
+    ready = candidates(tmp_path, "formal", arms, [])
+    assert len([j for j in ready if j.kind == "evaluate"]) == 20
+    assert len([j for j in ready if j.kind == "control"]) == 18
+
+
+def test_verify_wave_rejects_any_mismatched_batch_order_before_generation(monkeypatch):
+    import pytest
+    from experiments.shared_loop import runner, validation, report
+    monkeypatch.setattr(runner, "COST", {("inkling","trace"):(1,1)})
+    monkeypatch.setattr(validation,"lock", lambda arms: "bound")
+    monkeypatch.setattr(validation,"verify_audit",lambda *args: None)
+    monkeypatch.setattr(report,"inspect_training",lambda m,b,a: {"batch_order":"same"})
+    runner.verify_wave(validation.PROTECTED_WAVE,"bound")
+    monkeypatch.setattr(report,"inspect_training",lambda m,b,a: {"batch_order":"bad" if a=="lag" else "same"})
+    with pytest.raises(ValueError):
+        runner.verify_wave(validation.PROTECTED_WAVE,"bound")
+
+
 def test_planner_never_reuses_a_gpu_or_schedules_uncommitted_weights(tmp_path):
     jobs = candidates(tmp_path, "formal", CORE, [])
     assert len(jobs) == 16

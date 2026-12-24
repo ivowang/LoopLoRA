@@ -158,41 +158,59 @@ def baseline(model, bench, arm, release, *, regrade):
                 archived_final=100*ref["metrics"]["average"])
 
 
-def trajectory(model,bench,arm,release):
+def inspect_training(model,bench,arm):
     cfg = recipe(model,bench,arm)
     folder = Path(cfg.run_dir)
     data, seal = read(folder/"training.json"), signature(cfg,bench,arm)
     config = read(folder/"config.json")
     if data["signature"] != seal or digest(config) != digest(spec(cfg,bench,arm) | {"signature":seal}):
         raise ValueError("Different training settings.")
-    validation.verify_audit(cfg,bench,arm,release)
     stats = data["stages"]
     journal = (folder/"updates.jsonl").read_bytes()
     entries = [json.loads(line) for line in journal.splitlines()]
     update_order = verify_journal(entries,stats)
+    if set(stats) != {str(i) for i in range(1,len(config["order"])+1)}:
+        raise ValueError("Incomplete training stages.")
+    markers = {}
+    for i, task in enumerate(config["order"], 1):
+        k = str(i)
+        marker = read(folder/f"stage-{i}.json")
+        if (marker["stage"] != i or marker["signature"] != seal or marker["statistics"] != stats[k]
+                or marker["sha256"] != run.dataset_hash(folder / f"stage-{i}.pt")
+                or stats[k]["task"] != task or bool(marker["folded_qv"]) != bool(treatment(arm).host)):
+            raise ValueError("Inconsistent training slice, weight or host.")
+        verify_budget(cfg,bench,arm,i,stats[k])
+        validation.check_gradients(stats[k]["gradient_probes"],treatment(arm),i)
+        markers[k] = marker
+    return dict(config=config, batch_order=update_order, stages=stats, markers=markers, journal=journal)
+
+
+def trajectory(model,bench,arm,release):
+    cfg = recipe(model,bench,arm)
+    folder = Path(cfg.run_dir)
+    validation.verify_audit(cfg,bench,arm,release)
+    train = inspect_training(model,bench,arm)
+    config, stats = train["config"], train["stages"]
     matrix, receipts, weights = {}, {}, {}
     for i in range(1,len(config["order"])+1):
         k = str(i)
-        marker = read(folder/f"stage-{i}.json")
+        marker = train["markers"][k]
         record = read(folder/"evaluation"/f"stage-{i}.json")
         binding = record["binding"]
-        if (marker["stage"] != i or marker["signature"] != seal or marker["statistics"] != stats[k]
-                or marker["sha256"] != binding["checkpoint_sha256"] or binding["training_signature"] != seal
+        if (marker["sha256"] != binding["checkpoint_sha256"] or binding["training_signature"] != config["signature"]
                 or binding["stage"] != i or binding["depth"] != cfg.train_depth
                 or binding["protocol"] != "eager-historical" or record["verified_qv"] != len(marker["folded_qv"])
                 or bool(marker["folded_qv"]) != bool(treatment(arm).host)):
             raise ValueError("Wrong training slice or merged host.")
-        verify_budget(cfg,bench,arm,i,stats[k])
-        validation.check_gradients(stats[k]["gradient_probes"],treatment(arm),i)
         matrix[k], weights[k] = record["scores"], marker["sha256"]
         receipts[k] = dict(stage=digest(marker), evaluation=digest(record), seconds=record["seconds"],
                            verified_qv=record["verified_qv"],calls=record["calls"])
     logs = OUTPUT/"logs"/f"{model}-{bench}"
     logs.mkdir(parents=True,exist_ok=True)
     compressed = logs/f"{arm}.jsonl.gz"
-    compressed.write_bytes(gzip.compress(journal,compresslevel=9,mtime=0))
+    compressed.write_bytes(gzip.compress(train["journal"],compresslevel=9,mtime=0))
     return dict(source="trained", release=release, weights=weights, matrix=matrix, updates_sha=run.dataset_hash(compressed),
-                batch_order=update_order, config=config, stages=stats, evaluation=receipts, audit=read(folder/"audit.json"))
+                batch_order=train["batch_order"], config=config, stages=stats, evaluation=receipts, audit=read(folder/"audit.json"))
 
 
 def stamp(model,bench,arm,data,body):
@@ -297,10 +315,13 @@ def publish(cases, arms):
     (OUTPUT/"overview.md").write_text("\n\n".join(overview)+"\n")
 
 
-def main(extra=()):
+def main(extra=("protect-sd-lora",)):
     from . import runner
     arms = (*CORE,*extra)
-    waves = [CORE] + ([extra] if extra else [])
+    waves = [validation.PROTECTED_WAVE]
+    rest = tuple(a for a in extra if a not in waves[0])
+    if rest:
+        waves.append(rest)
     releases = {}
     for wave in waves:
         identifier = validation.lock(wave)
@@ -326,5 +347,5 @@ def main(extra=()):
 
 if __name__ == "__main__":
     p = argparse.ArgumentParser()
-    p.add_argument("--extra",nargs="+",choices=tuple(k for k in HOST if k not in CORE),default=[])
+    p.add_argument("--extra",nargs="+",choices=tuple(k for k in HOST if k not in CORE),default=["protect-sd-lora"])
     main(tuple(p.parse_args().extra))

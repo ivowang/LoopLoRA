@@ -98,9 +98,14 @@ def snapshots():
     return result
 
 
+PROTECTED_WAVE = (*CORE, "protect-sd-lora")
+
+
 def wave(arms):
-    if not arms or len(set(arms)) != len(arms) or (set(arms).intersection(CORE) and set(arms) != set(CORE)):
-        raise ValueError("The four primary arms are one indivisible wave. Register additional controls separately.")
+    members = set(arms)
+    if (not arms or len(members) != len(arms)
+            or (members.intersection(PROTECTED_WAVE) and members != set(PROTECTED_WAVE))):
+        raise ValueError("Keep the four primary arms and their registered SD control together.")
 
 
 def lock(arms, *, create=False):

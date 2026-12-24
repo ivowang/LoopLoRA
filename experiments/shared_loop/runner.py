@@ -1,5 +1,6 @@
 """Finite queue of stage-sealed jobs, with one physical lease per local GPU 0–3."""
 import argparse
+from contextlib import contextmanager, nullcontext
 import fcntl
 import os
 from pathlib import Path
@@ -12,12 +13,70 @@ from .protocol import ARMS, BENCHES, CORE, MODELS, ROOT, digest, read, recipe, s
 from .controls import LABELS, marker, replay_groups
 
 MODULE = "experiments.shared_loop.runner"
+WORKSPACE = ":4096:8"
 
 
 def worker(job, uuid, dev):
     args, env = native_worker(job, uuid, dev)
     args[2] = MODULE
+    if job.model == "ouro" and job.kind in ("fit", "train", "repeat"):
+        env["CUBLAS_WORKSPACE_CONFIG"] = WORKSPACE
     return args, env
+
+
+def math_record(path):
+    import torch
+    from looplora import run
+    return dict(deterministic=True, warn_only=False, cublas=WORKSPACE, torch=str(torch.__version__),
+                sha256=run.dataset_hash(path))
+
+
+@contextmanager
+def strict_ouro(path):
+    import torch
+    from looplora import run
+    if os.environ.get("CUBLAS_WORKSPACE_CONFIG") != WORKSPACE:
+        raise ValueError("Set the controlled cuBLAS workspace before CUDA initialization.")
+    original = torch.are_deterministic_algorithms_enabled()
+    warn = torch.is_deterministic_algorithms_warn_only_enabled()
+    torch.use_deterministic_algorithms(True, warn_only=False)
+    try:
+        yield
+        if (not torch.are_deterministic_algorithms_enabled()
+                or torch.is_deterministic_algorithms_warn_only_enabled()):
+            raise ValueError("Deterministic optimization mode was disabled.")
+        run.write_json(path.with_suffix(".math.json"), math_record(path))
+    finally:
+        torch.use_deterministic_algorithms(original, warn_only=warn)
+
+
+def verify_strict(path):
+    proof = read(path.with_suffix(".math.json"))
+    if proof != math_record(path):
+        raise ValueError(f"Unverified Ouro optimization path for {path}.")
+    return proof
+
+
+def strict_start(path, seal, release, *, create=False):
+    """Never attribute stages from before the strict release to a later resume."""
+    import torch
+    from looplora import run
+    first = path.with_suffix(".start.json")
+    expected = dict(signature=seal, release=release, deterministic=True, warn_only=False,
+                    torch=str(torch.__version__), cublas=WORKSPACE)
+    if create:
+        if (not torch.are_deterministic_algorithms_enabled()
+                or torch.is_deterministic_algorithms_warn_only_enabled()
+                or os.environ.get("CUBLAS_WORKSPACE_CONFIG") != WORKSPACE):
+            raise ValueError("A strict origin must be recorded inside the training context.")
+        if not first.exists():
+            if path.exists() or any(path.parent.glob("stage-*")):
+                raise ValueError("Rejecting existing Ouro stages without a verified training origin.")
+            first.parent.mkdir(parents=True, exist_ok=True)
+            run.write_json(first, expected)
+    if not first.exists() or read(first) != expected:
+        raise ValueError("This prefix was not started under the same strict release.")
+    return expected
 
 
 def candidates(root, phase, arms, running):
@@ -64,6 +123,8 @@ def candidates(root, phase, arms, running):
             jobs.append((1500 + train_time, Job("fit", model, bench, "lag")))
         for arm in arms:
             folder = base / arm
+            if Job("train", model, bench, arm) in running:
+                continue
             done = (folder / "training.json").is_file()
             if not done:
                 jobs.append((train_time+1, Job("train", model, bench, arm)))
@@ -91,7 +152,7 @@ def candidates(root, phase, arms, running):
                        and set(j.stages).intersection(group) for j in running):
                     continue
                 jobs.append((row_time*len(group), Job("evaluate", model, bench, arm, group)))
-    if all_audited and set(arms) == set(CORE):
+    if all_audited and set(CORE).issubset(arms):
         for bench, key, stages in replay_groups():
             if not all(marker(bench, key, i).is_file() for i in stages):
                 jobs.append((0, Job("control", "ouro", bench, key, stages)))
@@ -106,6 +167,8 @@ def admit(arms):
     from experiments.working_memory.train import checkpoint
     for model, bench in COST:
         fit = read(ROOT / "preflight" / model / bench / "fit.json")
+        if model == "ouro":
+            verify_strict(ROOT / "preflight" / model / bench / "fit.json")
         if not fit["passed"] or fit["binding"] != fit_signature(model, bench):
             raise ValueError("Missing optimizer and recomputation checks.")
         for arm in dict.fromkeys(["lag", *arms]):
@@ -113,6 +176,8 @@ def admit(arms):
             report = read(folder / "probe.json")
             decode = read(folder / "decode.json")
             training = read(folder / "training.json")
+            if model == "ouro":
+                verify_strict(folder / "training.json")
             if (report["binding"] != binding
                     or report["decode_sha256"] != digest(decode)
                     or training["signature"] != binding["training"]
@@ -171,6 +236,8 @@ def verify_finished(phase, arms, release=None):
                 cfg = recipe(model, bench, arm)
                 verify_audit(cfg, bench, arm, release)
                 folder = Path(cfg.run_dir)
+                if model == "ouro":
+                    verify_strict(folder / "training.json")
                 seal = signature(cfg, bench, arm)
                 if read(folder / "training.json")["signature"] != seal:
                     raise ValueError("Different training commit.")
@@ -184,18 +251,27 @@ def verify_finished(phase, arms, release=None):
                         raise ValueError("Incompatible training or evaluation stage.")
                     verify_rows(ref, m["scores"], m["calls"], n)
                     verify_predictions(folder / "predictions" / f"stage-{i}", cfg, m["scores"])
-        if set(arms) == set(CORE):
+        if set(CORE).issubset(arms):
             from .controls import verify
             verify(release)
 
 
 def verify_wave(arms, release):
     from .validation import lock, verify_audit
+    from .report import inspect_training
     if lock(arms) != release:
         raise ValueError("Release changed before the first test.")
     for model, bench in COST:
+        batches = set()
         for arm in arms:
-            verify_audit(recipe(model, bench, arm), bench, arm, release)
+            cfg = recipe(model, bench, arm)
+            if model == "ouro":
+                verify_strict(Path(cfg.run_dir) / "training.json")
+                strict_start(Path(cfg.run_dir) / "training.json", signature(cfg, bench, arm), release)
+            verify_audit(cfg, bench, arm, release)
+            batches.add(inspect_training(model, bench, arm)["batch_order"])
+        if len(batches) != 1:
+            raise ValueError("Different optimization batch sequence before testing.")
 
 
 def schedule(phase, arms):
@@ -252,8 +328,6 @@ def schedule(phase, arms):
                     continue
                 job = ready.pop(0)
                 args, env = worker(job, uuid, dev)
-                if job.kind == "repeat":
-                    env["CUBLAS_WORKSPACE_CONFIG"] = ":4096:8"
                 env["LOOPLORA_JOB_LEASE"] = str(lease.fileno())
                 if release is not None:
                     env["LOOPLORA_RELEASE"] = release
@@ -276,7 +350,7 @@ def main():
     p.add_argument("stages", type=int, nargs="*")
     p.add_argument("--dev", action="store_true")
     p.add_argument("--phase", choices=("preflight", "formal", "sd", "layers", "recheck", "batch"), default="formal")
-    p.add_argument("--arms", nargs="+", choices=ARMS, default=CORE)
+    p.add_argument("--arms", nargs="+", choices=ARMS, default=(*CORE, "protect-sd-lora"))
     o = p.parse_args()
     if o.kind == "queue":
         if o.dev or len(set(o.arms)) != len(o.arms):
@@ -312,10 +386,17 @@ def main():
         collect(o.model, o.bench, o.kind.split("-")[1])
     elif o.kind == "train":
         from .train import train
-        train(o.model, o.bench, o.arm, o.dev)
+        cfg = recipe(o.model, o.bench, o.arm, dev=o.dev)
+        result = Path(cfg.run_dir) / "training.json"
+        with strict_ouro(result) if o.model == "ouro" else nullcontext():
+            if o.model == "ouro" and not o.dev:
+                strict_start(result, signature(cfg, o.bench, o.arm), os.environ["LOOPLORA_RELEASE"], create=True)
+            train(o.model, o.bench, o.arm, o.dev)
     elif o.kind == "fit":
         from .fit import fit
-        fit(o.model, o.bench)
+        result = ROOT / "preflight" / o.model / o.bench / "fit.json"
+        with strict_ouro(result) if o.model == "ouro" else nullcontext():
+            fit(o.model, o.bench)
     elif o.kind == "evaluate":
         from .evaluate import evaluate
         from .validation import verify_audit
