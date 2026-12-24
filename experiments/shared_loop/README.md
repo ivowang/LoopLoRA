@@ -2,6 +2,12 @@
 
 [方法](../../docs/studies/cross-loop-operators/method.md) · [宿主规则](../../docs/studies/cross-loop-operators/cooperation.md) · [研究计划](../../docs/studies/cross-loop-operators/protocol.md) · [工程验收](../../docs/studies/cross-loop-operators/checks.md)
 
+[SD-LoRA 32 次切换及配对区间](report/sd-interventions.md) · [贡献图 PDF](report/sd-effects.pdf)
+
+![两个模型与两个基准逐次切换的旧幅度和新方向贡献](report/sd-effects.png)
+
+蓝色和橙色分别为改变已有方向的幅度和加入新方向的贡献，两者按两种先后顺序求平均。菱形为旧题在该阶段的总变化。每行以当时正在训练的新任务命名。
+
 ## 2026-12-24 执行记录
 
 - [x] 低秩历史项与真实宿主映射。将数值及各因子梯度逐项与显式小矩阵核对。
@@ -121,10 +127,12 @@ Inkling TRACE 的独立 Lag 预检在 64 个首位置的零到非零倒数秩变
 - [paired.py](paired.py) 读取上一步的矩阵。以相同分词结果及截断后的提示为簇，在任务内重抽 2,000 次，共享各方法和时点的样本索引。重算单题得分、区间、任务对差值的贡献及 CRG 共同即时答对题在末阶段的去向。这些区间不包含训练种子不确定性。
 - [stability.py](stability.py) 对刚学完到末阶段的每一题分开统计曾经失答、后来恢复、最终失答、新增正确，以及连续分数的正负部分。另列去空白、格式与按评测列逐项剔除。训练数据和最终检查点保持不变。
 
-使用上文相同的环境，从仓库根目录执行下列 CPU 复核。先完成 SD 干预，再运行第一条命令。其余三条须等全部正式轨迹及同模式对照完成。
+使用上文相同的环境，从仓库根目录执行下列 CPU 复核。先完成 SD 干预，再运行前两条命令。独立审查通过后运行预检报告。最后三条须等全部正式轨迹及同模式对照完成。
 
 ```bash
 CUDA_VISIBLE_DEVICES="" "$py" -m experiments.shared_loop.sd_report
+CUDA_VISIBLE_DEVICES="" "$py" -m experiments.shared_loop.figures --sd
+CUDA_VISIBLE_DEVICES="" "$py" -m experiments.shared_loop.preflight_report
 CUDA_VISIBLE_DEVICES="" "$py" -m experiments.shared_loop.report
 CUDA_VISIBLE_DEVICES="" "$py" -m experiments.shared_loop.paired
 CUDA_VISIBLE_DEVICES="" "$py" -m experiments.shared_loop.stability
