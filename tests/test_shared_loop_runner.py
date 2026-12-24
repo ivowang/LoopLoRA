@@ -59,6 +59,24 @@ def test_extra_witness_only_uses_already_sealed_lag_probes(tmp_path):
     assert [j.kind for j in candidates(tmp_path, "layers", CORE, [])] == ["layer-served"]
 
 
+def test_rechecks_only_identified_gaps_and_the_interrupted_prefix(tmp_path):
+    import json
+    assert candidates(tmp_path, "recheck", CORE, []) == []
+    path = tmp_path / "ouro/trace/lag-sd-lora"
+    path.mkdir(parents=True)
+    (path/"stage-2.json").touch()
+    assert [j.kind for j in candidates(tmp_path, "recheck", CORE, [])] == ["repeat"]
+    (tmp_path/"replay-diagnosis.json").touch()
+    cell = dict(tokens=[1]*8, top=[list(range(10))]*8, gaps=[.25]*8)
+    sample = tmp_path / "inkling/crg/lag-sd-lora"
+    sample.mkdir(parents=True)
+    for gap in (.5, 1.2):
+        cell["gaps"][3] = gap
+        (sample / "probe.json").write_text(json.dumps(dict(records={"trained":[cell]})))
+        jobs = candidates(tmp_path, "recheck", CORE, [])
+        assert {j.kind for j in jobs} == ({"gap-native", "gap-served"} if gap > 1 else set())
+
+
 
 def test_log_identity_and_privacy(tmp_path):
     import json
