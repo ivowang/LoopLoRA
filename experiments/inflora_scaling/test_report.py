@@ -66,6 +66,9 @@ def test_missing_observations_are_gaps(tag):
     assert len(fig.axes)==3
     for i,(ax,n) in enumerate(zip(fig.axes,EXTRA,strict=True)):
         assert ax.texts[0].get_text()==f"{n//1000}k full sequence"
+        assert ax.lines[0].get_markersize()>ax.lines[1].get_markersize()+2
+        bounds = ax.get_tightbbox(fig.canvas.get_renderer()).transformed(fig.transFigure.inverted())
+        assert i/len(EXTRA)<bounds.x0<bounds.x1<(i+1)/len(EXTRA)
         for j,line in enumerate(ax.lines):
             assert line.get_gid()==modes[j]+"-"+str(n)
             y = line.get_ydata()

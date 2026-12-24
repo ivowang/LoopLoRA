@@ -95,18 +95,22 @@ def prefixes(tag,values,budgets=LONG):
     model,bench,tasks,depth = settings(tag)
     x = list(range(1,len(tasks)+1))
     count_panels = len(budgets)
-    fig = plt.figure(figsize=(7.2*count_panels,6.2),facecolor="white")
+    # Keep three panels readable when the PNG is scaled to a page width.
+    width = 5.6 if count_panels==3 else 7.2
+    fig = plt.figure(figsize=(width*count_panels,6.2),facecolor="white")
+    inset = .86/width
     for col,n in enumerate(budgets):
-        ax = fig.add_axes([(.12+.98*col)/count_panels,.254,.848/count_panels,.596])
+        ax = fig.add_axes([(inset+col)/count_panels,.254,(1-inset-.054)/count_panels,.596])
         ax.set_xlim(.72,len(tasks)+.28)
         axis(ax,x,x,"Number of tasks trained","Mean on seen tasks (%)")
         ax.text(0,1.15,f"{n//1000}k full sequence",color=INK,weight="bold",fontsize=16,transform=ax.transAxes)
         count = sum((n,k) in values for k in x)
         ax.text(0,1.065,f"Matched task sets and exposures   ·   {count}/{len(tasks)} pairs",
                 color=MUTED,fontsize=10.8,transform=ax.transAxes)
-        for mode,c,m,ls in [("mixed","#215EAD","s","-"),("inflora","#B74818","o","--")]:
+        # The square remains visible behind the circle even at exactly equal scores.
+        for mode,c,m,ls,size in [("mixed","#215EAD","s","-",8.6),("inflora","#B74818","o","--",5.9)]:
             y = [float(values[n,k]["seen_"+mode]) if (n,k) in values else nan for k in x]
-            line, = ax.plot(x,y,label=NAMES[mode],color=c,linewidth=2.2,ls=ls,marker=m,markersize=6.6,
+            line, = ax.plot(x,y,label=NAMES[mode],color=c,linewidth=2.2,ls=ls,marker=m,markersize=size,
                             markeredgecolor="white",markeredgewidth=.7)
             line.set_gid(mode+"-"+str(n))
     fig.legend(*ax.get_legend_handles_labels(),loc="center",bbox_to_anchor=(.5,.101),
