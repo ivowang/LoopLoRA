@@ -1,0 +1,344 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; base-uri 'none'">
+<title>LoopLoRA · 习得与保留</title>
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#f7f8f7,#11191d);--paper:light-dark(#fff,#182327);--ink:light-dark(#182c37,#e8f0f3);--muted:light-dark(#536774,#afc0c8);--line:light-dark(#d8e1e4,#394950);--one:light-dark(#105c94,#80c8ff);--two:light-dark(#a04b10,#ffb379);--pos:light-dark(#097254,#79d9b3);--neg:light-dark(#a12b4a,#ff96aa);--wash:light-dark(#edf3f5,#233238)}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.55 system-ui,"PingFang SC","Microsoft YaHei",sans-serif;font-variant-numeric:tabular-nums}
+main{max-width:1140px;margin:auto;padding:clamp(12px,3vw,30px)}
+h1,h2,p,ul{margin:0}
+h1{font-size:clamp(21px,3vw,29px);letter-spacing:-.02em}
+h2{font-size:18px;line-height:1.4}
+strong{font-weight:650}
+small,.secondary,.foot{color:var(--muted);font-size:13px}
+header{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:flex-end;gap:6px 20px}
+.eyebrow{font-size:11px;font-weight:730;letter-spacing:.16em;color:var(--one);margin-bottom:5px}
+#filters{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;margin:19px 0}
+label{display:flex;flex-direction:column;gap:4px;font-size:13px;font-weight:550;color:var(--muted);min-width:0}
+select,button{font:inherit;font-weight:500;color:inherit;cursor:pointer}
+select{font-size:15px;background:var(--paper);color:var(--ink);border:1px solid var(--line);border-radius:7px;padding:9px 10px;min-width:0;max-width:100%}
+button{border:0;background:none;padding:0}
+:focus-visible{outline:2px solid var(--one);outline-offset:2px}
+.section{padding:clamp(12px,2.2vw,23px);background:var(--paper);border:1px solid var(--line);border-radius:12px;margin:13px 0}
+.heading,.row{display:flex;justify-content:space-between;gap:10px;align-items:center;flex-wrap:wrap}
+.row{justify-content:flex-start}
+.dot{display:inline-block;vertical-align:1px;width:9px;height:9px;border-radius:50%;background:var(--one);margin-right:6px}
+.dot.alt{border-radius:1px;background:var(--two)}
+.one{color:var(--one)}
+.two{color:var(--two)}
+.pos{color:var(--pos)}
+.neg{color:var(--neg)}
+.scroller{max-width:100%;overflow-x:auto;margin-top:10px}
+table{width:100%;text-align:right;white-space:nowrap;border-spacing:0;font-size:14px}
+th{font-weight:560}
+thead th{font-size:13px;color:var(--muted)}
+td,th{border-bottom:1px solid var(--line);padding:7px 10px}
+tbody tr:last-child>*{border:0}
+tbody tr:hover>*{background:var(--wash)}
+td:first-child,th:first-child{text-align:left;padding-left:0}
+th:last-child,td:last-child{padding-right:0}
+#summary tbody tr:nth-child(1) td,#summary tbody tr:nth-child(3) td{font-weight:650}
+#summary .ci{font-size:12px;white-space:nowrap;color:var(--muted)}
+#summary .ci td{padding-top:4px}
+#summary{min-width:810px}
+#compact{display:none}
+#compact th,#compact td{padding:5px 2px}
+#compact th{font-size:12px}
+#compact tr.band td{font-size:12px;color:var(--muted);padding-top:0}
+#compact tr.first>*{border:0}
+#decomp{font-size:14px;background:var(--wash);border-radius:7px;padding:9px 11px;margin-top:9px}
+#decomp b{margin-left:5px}
+#view{display:flex;flex-wrap:wrap;gap:4px;font-size:13px}
+#view button{padding:6px 12px;border-radius:6px;border:1px solid var(--line)}
+#view button[aria-pressed="true"]{background:var(--ink);color:var(--paper);border-color:var(--ink)}
+#grid{border-spacing:3px;table-layout:fixed;width:100%;min-width:765px}
+#grid th,#grid td{padding:0;border:0}
+#grid th{background:var(--paper);font-size:13px}
+#grid th:first-child{width:182px;position:sticky;left:0;z-index:1;overflow:hidden;text-overflow:ellipsis}
+#grid thead th{text-align:center;padding:5px}
+#grid thead th:first-child{text-align:left}
+#grid td{border-radius:4px;height:35px;text-align:center;font-size:13px}
+#grid button{width:100%;height:100%;text-align:center;min-height:32px}
+#grid .picked{color:var(--one);font-weight:720;text-decoration:underline;text-underline-offset:4px}
+#grid .diagonal{font-weight:750;box-shadow:inset 0 -3px color-mix(in srgb,var(--ink) 70%,transparent)}
+#grid .focus{outline:2px solid var(--one);outline-offset:0}
+#inspect{background:var(--wash);margin-top:12px;padding:9px 11px;border-radius:7px;overflow-wrap:anywhere}
+#inspect span{margin-left:8px}
+#key{margin-top:6px;line-height:1.7}
+#path{width:100%;margin:14px 0 4px;display:block;overflow:visible}
+svg text{font:12px system-ui;fill:var(--muted)}
+.legend{font-size:13px;display:flex;gap:16px;flex-wrap:wrap}
+.caption{color:var(--muted);font-size:13px;margin-top:9px}
+#changes{min-width:640px}
+#changes td:nth-child(5){font-weight:630}
+#changes .bar{width:24%;min-width:95px}
+.track{height:12px;position:relative;background:linear-gradient(to right,transparent 49.7%,var(--line) 49.7%,var(--line) 50.3%,transparent 50.3%)}
+.track i{position:absolute;display:block;height:100%;top:0}
+summary{font-size:16px;cursor:pointer;font-weight:650}
+#allScores .highlight th{color:var(--one)}
+#allScores .reference th{color:var(--two)}
+#allScores tr.highlight,#allScores tr.reference{background:var(--wash)}
+footer{margin:18px 0}
+@media(max-width:800px){#filters{grid-template-columns:1fr 1fr;gap:9px}#filters label:first-child{grid-column:1/-1}#grid th:first-child{width:161px}#summary th:first-child,#summary td:first-child{background:var(--paper);position:sticky;left:0;z-index:1;white-space:normal;max-width:145px;padding-right:8px}}
+@media(max-width:520px){#filters{grid-template-columns:1fr;gap:6px}#filters label{display:grid;grid-template-columns:55px minmax(0,1fr);align-items:center}#summary th:first-child,#summary td:first-child{max-width:103px;font-size:12px}#grid th:first-child{width:118px;font-size:12px;overflow-wrap:anywhere;white-space:normal}td,th{padding:6px}select{font-size:16px}#inspect span{margin-left:0;display:block}#view button{padding:7px 9px}}
+@media(max-width:890px){
+  #summary{display:none}
+  #compact{display:table}
+  #compact .method-labels{white-space:normal}
+  #compact td{font-size:clamp(12px,3.7vw,14px)}
+  #decomp{display:grid;gap:3px}
+  #decomp span{display:flex;justify-content:space-between}
+  #changes{min-width:0;white-space:normal;table-layout:fixed}
+  #changes td,#changes th{padding:6px 3px;font-size:13px}
+  #changes th:first-child{width:33%;overflow-wrap:anywhere}
+  #changes th:last-child,#changes .bar{display:none}
+}
+@media(max-width:570px){
+  #changes th:nth-child(2),#changes td:nth-child(2){display:none}
+  #changes th:first-child{width:30%}
+  #changes td,#changes th{font-size:clamp(10px,3.1vw,13px)}
+  #compact th:first-child{white-space:normal;max-width:65px}
+  #compact th,#compact td{font-size:clamp(11px,3.4vw,13px)}
+  #grid th:first-child{overflow-wrap:normal;word-break:normal}
+}
+@media(pointer:coarse){#grid td,#grid button,#view button,select{min-height:44px}}
+@media print{body{background:var(--paper)}.section{border:0;padding:0;break-inside:avoid}.scroller{overflow:visible}#grid,#changes,#summary{min-width:0}#grid td,#grid th,td,th{font-size:10px}select{border:0}*{print-color-adjust:exact}}
+</style>
+</head>
+<body>
+<main>
+<header>
+<div><div class="eyebrow">LOOPLORA &nbsp; / &nbsp; Q · V</div><h1>新任务习得与旧任务保留</h1></div>
+<div class="secondary" id="settingNote"></div>
+</header>
+<div id="filters">
+<label>设置<select id="setting"></select></label>
+<label class="one">方法 A<select id="method"></select></label>
+<label class="two">对照 B<select id="control"></select></label>
+</div>
+<div class="section">
+<div class="heading"><h2>从刚学完到最后一项</h2><small id="unit"></small></div>
+<div class="scroller"><table id="summary" aria-label="即时和末阶段分数与配对差值"></table></div>
+<table id="compact" aria-label="分数与差值的配对区间"></table>
+<div id="decomp" aria-live="polite"></div>
+<p class="caption">差值取 A 减 B。F、I 和旧项末分越高越好，净遗忘 L 越低越好。各项独立四舍五入。95% 区间来自同一任务内按提示簇配对重抽 2,000 次，仅反映题目抽样波动。</p>
+</div>
+<div class="section">
+<div class="heading"><h2>训练阶段 × 评测任务</h2><div id="view" role="group" aria-label="矩阵显示">
+<button type="button" data-mode="a">方法 A</button><button type="button" data-mode="b">对照 B</button><button type="button" data-mode="d">差值 A − B</button></div></div>
+<div class="secondary" id="key"></div>
+<div class="scroller"><table id="grid" aria-label="按评测列和训练行查看成绩"></table></div>
+<div id="inspect" aria-live="polite"></div>
+</div>
+<div class="section">
+<div class="heading"><h2 id="curveTitle">任务随训练的变化</h2><div class="legend" id="legend"></div></div>
+<svg id="path" role="img" aria-label="所选任务的逐阶段得分"></svg>
+<p class="caption">点击上方任一格可切换评测任务和训练阶段。横轴是训练阶段，纵轴是该任务分数。竖虚线标记该任务刚学完的时间。</p>
+</div>
+<div class="section">
+<div class="heading"><h2>每次切换对最终分差的贡献</h2><small>本次训练前已学的任务等权</small></div>
+<div class="scroller"><table id="changes" aria-label="每个阶段旧任务的平均变化和对最终分差的贡献"></table></div>
+<p class="caption">先计算两方法本次切换前后旧题均分的变化，再将变化之差乘以旧任务数并除以总任务数。各行贡献之和加上即时均分差，等于最终均分差。正值也可能来自旧题恢复。</p>
+</div>
+<details class="section"><summary>同一设置下全部十种方法</summary>
+<div class="scroller"><table id="allScores" aria-label="全部方法的原始统计"></table></div>
+</details>
+<footer class="foot">同一训练种子 11 · 末轮答案交叉熵 · 单卡 vLLM eager · 统一历史评测规则，按任务预留生成长度。L 为前 T−1 项的即时分减末分的平均。配对结果包含组合新增的参数与历史项。</footer>
+</main>
+<script type="application/json" id="results"><!--VERIFIED_SCORES--></script>
+<script>
+"use strict";
+const $ = id => document.getElementById(id);
+const db = JSON.parse($("results").textContent);
+const select = (id,obj) => $(id).replaceChildren(...Object.entries(obj).map(([k,v]) => new Option(v,k)));
+function node(tag,text,cls){
+  const el=document.createElement(tag);
+  if(text!==undefined) el.textContent=text;
+  if(cls) el.className=cls;
+  return el;
+}
+function row(parent,labels,head=false,cls=""){
+  const r=node("tr",undefined,cls);
+  labels.forEach((v,i)=>{
+    const el=node(head||i===0?"th":"td",v);
+    if(head||i===0) el.scope=head?"col":"row";
+    r.append(el);
+  });
+  parent.append(r);
+  return r;
+}
+function table(id,titles){
+  const h=node("thead"),b=node("tbody");
+  row(h,titles,true);
+  $(id).replaceChildren(h,b);
+  return b;
+}
+function current(){
+  const c=db.results[$("setting").value],a=$("method").value,b=$("control").value;
+  return {c,a,b,A:c.matrices[a],B:c.matrices[b],n:c.tasks.length,ci:c.paired[a+"/"+b]};
+}
+const decimals=()=>$("setting").value.endsWith("crg")?3:2;
+function fmt(x,signed=false,d=decimals()){
+  const s=Math.abs(x)<.5*Math.pow(10,-d)?0:x;
+  return (s<0?"−":signed&&s>0?"+":"")+Math.abs(s).toFixed(d);
+}
+function tone(x){return x>1e-9?"pos":x< -1e-9?"neg":""}
+function addlegend(a,b){
+  const keys=[a,b].map((k,i)=>{
+    const el=node("span",db.labels[k],i?"two":"one");
+    el.prepend(node("i","",i?"dot alt":"dot"));
+    return el;
+  });
+  $("legend").replaceChildren(...keys);
+}
+let mode="d",selected=0,trained=0;
+function statistics(){
+  const {c,a,b,n,ci}=current(), keys=Object.keys(db.metrics);
+  const [m,r]=[c.metrics[a],c.metrics[b]];
+  const body=table("summary",["方法",...Object.values(db.metrics)]);
+  for(const [v,h,css] of [[m,a,"one"],[r,b,"two"]]){
+    const cells=row(body,[db.labels[h],...keys.map(k=>fmt(v[k]))]);
+    cells.children[0].className=css;
+  }
+  const dr=row(body,["A − B",...keys.map(k=>fmt(ci[k][0],true))]);
+  keys.forEach((k,i)=>dr.children[i+1].className=tone(ci[k][0]*(k==="L"?-1:1)));
+  row(body,["95% 区间",...keys.map(k=>"["+fmt(ci[k][1],true)+", "+fmt(ci[k][2],true)+"]")],false,"ci");
+  const compact=table("compact",["指标","方法 A","对照 B","差值"]);
+  for(const k of keys){
+    const part=row(compact,[db.metrics[k],fmt(m[k]),fmt(r[k]),fmt(ci[k][0],true)],false,"first");
+    part.cells[1].className="one";part.cells[2].className="two";
+    part.cells[3].className=tone(ci[k][0]*(k==="L"?-1:1));
+    const ciRow=row(compact,["","差值 95% 区间　["+fmt(ci[k][1],true)+", "+fmt(ci[k][2],true)+"]"],false,"band");
+    ciRow.cells[1].colSpan=3;
+  }
+  const summary=$("decomp");
+  summary.replaceChildren();
+  [["即时均分差",m.I-r.I],["旧项变化对末分的贡献",(r.L-m.L)*(n-1)/n],["最终均分差",m.F-r.F]].forEach(([t,v],i)=>{
+    const term=node("span",(i===0?"":i===1?" ＋ ":" ≈ ")+t);
+    term.append(node("b",fmt(v,true),tone(v)));
+    summary.append(term);
+  });
+  const all=table("allScores",["方法",...Object.values(db.metrics)]);
+  for(const [k,v] of Object.entries(c.metrics))
+    row(all,[db.labels[k],...keys.map(f=>fmt(v[f]))],false,k===a?"highlight":k===b?"reference":"");
+  addlegend(a,b);
+}
+function grid(){
+  const {c,A,B,n}=current(), body=table("grid",["训练至　 /　评测项",...c.tasks.map((t,i)=>i+1)]);
+  for(const button of $("view").children) button.setAttribute("aria-pressed",String(button.dataset.mode===mode));
+  $("key").textContent="列号与左侧任务编号一致。下划线为刚学完，下三角为后续表现，右上方为尚未训练的任务。"+(mode==="d"?"绿色为正，红色为负，色深在 ±50 分封顶。":"颜色从 0 到 100 逐渐加深。");
+  body.parentElement.style.minWidth=n===8?"735px":"870px";
+  for(let i=0;i<n;i++){
+    const tr=row(body,[(i+1)+"　"+c.tasks[i].replaceAll("_","_\u200b")]);
+    for(let j=0;j<n;j++){
+      const v=mode==="d"?A[i][j]-B[i][j]:mode==="a"?A[i][j]:B[i][j];
+      const td=node("td",undefined,i===j?"diagonal":"");
+      const hue=mode==="d"?(v>=0?"--pos":"--neg"):mode==="a"?"--one":"--two";
+      td.style.background="color-mix(in srgb, var("+hue+") "+(Math.min(Math.abs(v)/(mode==="d"?50:100),1)*30)+"%,var(--paper))";
+      const btn=node("button",fmt(v,mode==="d"));
+      btn.type="button";
+      btn.setAttribute("aria-label","训练至 "+c.tasks[i]+"，评测 "+c.tasks[j]+"，"+btn.textContent);
+      btn.onclick=()=>{trained=i;selected=j;detail()};
+      td.append(btn);tr.append(td);
+    }
+  }
+  detail();
+}
+function detail(){
+  const {c,A,B}=current();
+  const x=A[trained][selected],y=B[trained][selected];
+  $("grid").querySelectorAll(".focus,.picked").forEach(el=>el.classList.remove("focus","picked"));
+  $("grid").rows[trained+1].cells[selected+1].classList.add("focus");
+  $("grid").rows[0].cells[selected+1].classList.add("picked");
+  $("grid").rows[selected+1].cells[0].classList.add("picked");
+  $("inspect").replaceChildren(node("strong","训练至 "+c.tasks[trained]+" → 评测 "+c.tasks[selected]+"（"+c.counts[selected]+" 题）"),
+    node("span","A "+fmt(x),"one"),node("span","B "+fmt(y),"two"),node("span","差值 "+fmt(x-y,true),tone(x-y)));
+  drawPath();
+}
+function drawPath(){
+  const {c,A,B,n}=current(),g=$("path");
+  const width=g.clientWidth||360,height=218,pad=34;
+  const x=i=>pad+(width-pad-16)*i/(n-1),y=z=>12+(height-42)*(100-z)/100;
+  $("curveTitle").textContent=c.tasks[selected]+" · 逐阶段表现";
+  g.style.height=height+"px";g.setAttribute("viewBox","0 0 "+width+" "+height);
+  g.replaceChildren();
+  function svg(tag,attrs,text){
+    const el=document.createElementNS("http://www.w3.org/2000/svg",tag);
+    for(const [k,v] of Object.entries(attrs))el.setAttribute(k,v);
+    if(text!==undefined)el.textContent=text;
+    g.append(el);
+    return el;
+  }
+  for(const v of [0,25,50,75,100]){
+    svg("line",{x1:pad,x2:width-16,y1:y(v),y2:y(v),stroke:"var(--line)"});
+    svg("text",{x:pad-7,y:y(v)+4,"text-anchor":"end"},v);
+  }
+  svg("line",{x1:x(selected),x2:x(selected),y1:6,y2:y(0)+2,stroke:"var(--muted)","stroke-dasharray":"4 4"});
+  c.tasks.forEach((t,i)=>svg("text",{x:x(i),y:height-8,"text-anchor":"middle","font-weight":i===trained?750:400},i+1));
+  const accessible=[];
+  for(const [mat,isA] of [[B,false],[A,true]]){
+    const color=isA?"var(--one)":"var(--two)", values=mat.map(r=>r[selected]);
+    accessible.push((isA?"A ":"B ")+values.map(v=>fmt(v)).join("，"));
+    svg("polyline",{points:values.map((v,i)=>x(i)+","+y(v)).join(" "),fill:"none",stroke:color,"stroke-width":2.2,"stroke-dasharray":isA?"none":"6 3"});
+    values.forEach((v,i)=>{
+      const r=i===trained?5:3.6;
+      if(isA)svg("circle",{cx:x(i),cy:y(v),r,fill:color});
+      else svg("rect",{x:x(i)-r,y:y(v)-r,width:r*2,height:r*2,fill:color});
+    });
+  }
+  g.setAttribute("aria-label",c.tasks[selected]+" 逐阶段分数 "+accessible.join("。"));
+}
+function switches(){
+  const {c,A,B,n}=current();
+  function old(mat,i){return mat[i].slice(0,i).reduce((z,v,j)=>z+v-mat[i-1][j],0)/i}
+  const data=c.tasks.slice(1).map((t,k)=>{
+    const i=k+1,a=old(A,i),b=old(B,i);
+    return [t,a,b,(a-b)*i/n];
+  });
+  const scale=Math.max(1,...data.map(r=>Math.abs(r[3])));
+  const body=table("changes",["新任务","旧项数","A 旧题变化","B 旧题变化","对最终分差的贡献",""]);
+  let total=0;
+  data.forEach(([t,a,b,v],k)=>{
+    const r=row(body,[(k+2)+"　"+t.replaceAll("_","_\u200b"),k+1,fmt(a,true),fmt(b,true),fmt(v,true),""]);
+    total+=v;
+    r.cells[4].className=tone(v);
+    const cell=r.cells[5], track=node("div",undefined,"track"), bar=node("i");
+    cell.className="bar";
+    bar.style.width=50*Math.abs(v)/scale+"%";
+    bar.style.left=(v>=0?50:50+50*v/scale)+"%";bar.style.background=v>=0?"var(--pos)":"var(--neg)";
+    track.append(bar);cell.append(track);
+  });
+  row(body,["合计","","","",fmt(total,true),""]).cells[4].className=tone(total);
+}
+function render(){
+  const {c,n}=current();
+  const bench=n===8?"TRACE 严格 OP":"CRG pass@1";
+  $("unit").textContent=bench+" · 百分制，任务等权";
+  $("settingNote").textContent=($("setting").value.startsWith("ouro")?"第 4 轮":"第 3 轮")+"　·　"+n+" 阶段　·　每阶段 "+c.counts.reduce((a,b)=>a+b,0).toLocaleString("zh-CN")+" 题";
+  statistics();grid();switches();
+}
+function methods(){
+  const a=$("method").value, data=db.results[$("setting").value];
+  select("control",Object.fromEntries(Object.entries(db.labels).filter(([b])=>data.paired[a+"/"+b])));
+  $("control").value=db.host[a];
+  render();
+}
+function setup(){
+  const data=db.results[$("setting").value];
+  trained=data.tasks.length-1;selected=0;
+  render();
+}
+select("setting",db.settings);
+select("method",Object.fromEntries(Object.entries(db.labels).filter(([k])=>db.host[k])));
+$("setting").onchange=setup;$("method").onchange=methods;$("control").onchange=render;
+for(const btn of $("view").children) btn.onclick=()=>{mode=btn.dataset.mode;grid()};
+window.addEventListener("resize",drawPath);
+trained=db.results[$("setting").value].tasks.length-1;
+methods();
+</script>
+</body>
+</html>
