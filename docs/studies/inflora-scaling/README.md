@@ -90,7 +90,14 @@ A 报告全部任务的等权均分。B 的主比较是前 $k$ 项已见任务�
 
 两条[串行轨迹](../../../experiments/inflora_scaling/report/ouro-crg/serial.md)各评十次，每次都覆盖 2,560 道开发题。对前九项分别取训练刚结束时的正确数，和学完全部任务时同一项的正确数比较。128k 与 256k 时，前九项的合计正确数分别净减少 6 题和 3 题（共 2,304 题）。净变化会抵消不同任务上的增减，也不能表示最初学到了多少。例如 caesar_cipher 在两条轨迹上的正确数始终为零。
 
-**Inkling × CRG 的 128k 终点。** [混合 LoRA 与串行 InfLoRA](../../../experiments/inflora_scaling/report/inkling-crg/README.md)分别答对 1,332 和 1,295 题，均分为 52.03 和 50.59，相差 37 题，其中 20 题来自最后一项 ab。沿[串行轨迹](../../../experiments/inflora_scaling/report/inkling-crg/serial.md)追踪，前九项各自刚学完时的正确数合计为 1,059，到第十阶段合计为 1,067，净增加 8 题。
+**Inkling × CRG 的九档终点。** [逐任务曲线](../../../experiments/inflora_scaling/report/inkling-crg/exposure.png)和[均分表](../../../experiments/inflora_scaling/report/inkling-crg/README.md)覆盖 1k 至 256k。8k 和 32k 时串行组分别高 0.43、0.94 个百分点，其余七档混合组较高。
+
+| 总暴露量 | 每项遍数 | 混合 LoRA 命中 / 2,560 | 串行 InfLoRA 命中 / 2,560 | 混合均分 | 串行均分 | 差值 |
+| ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 128k | 8 | 1,332 | 1,295 | 52.03 | 50.59 | −1.45 |
+| 256k | 16 | 1,354 | 1,277 | 52.89 | 49.88 | −3.01 |
+
+在 128k，终点相差 37 题，其中 20 题来自最后一项 ab。到 256k，终点相差 77 题，分差最大的任务是 jugs。混合组答对 112 题，串行组答对 84 题。沿[串行轨迹](../../../experiments/inflora_scaling/report/inkling-crg/serial.md)追踪，学完 jugs 当时答对 86 题，再学三项后净少 2 题。合计前九项各自刚学完时与第十阶段的正确数，128k 从 1,059 到 1,067，256k 从 1,047 到 1,040。两档串行训练各自从底座开始。
 
 **如何读任务数曲线。** 以 [Ouro × CRG 的 128k 轨迹](../../../experiments/inflora_scaling/report/ouro-crg/prefix.png)为例。第一个点两边各训练 12,800 条次 base_conversion。第二个点的 InfLoRA 接着训练 12,800 条次 binary_alternation。对应的 LoRA 从底座重新训练，每个有效批都包含这两项。两组在第二个点均累计 25,600 条次、1,600 步、88,304 个监督 token。以下列出[同一批开发题的命中数](../../../experiments/inflora_scaling/report/ouro-crg/tasks.csv)，每项 256 题。表中只展示已见任务。
 
