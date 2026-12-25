@@ -62,3 +62,16 @@ $$
 - 上报前仅核对行数会漏掉个别空值。现在逐阶段核对字段集合。独立复核各删除一个必需字段的 1,280 个用例，全部按预期被拒绝。
 
 两位审查者已完成复审。CPU 测试和模拟换权不代替正式生成中的逐题重放检查。[实现与命令](../../../experiments/shared_loop/README.md#补充的开发集分支回退)
+
+## 5　真实引擎预检
+
+2026-12-25 10:18–10:26（北京时间），在主训练只有两条剩余时，用 GPU 0、2 分别对 Inkling、Ouro 运行[换权预检](../../../experiments/shared_loop/rollback_probe.py)。只加载训练前已产生的 TRACE 三阶段短训权重。使用第二阶段到第三阶段的全部回退组合及第三阶段关闭条件。对独立 Lag 只做末阶段的完整、关闭上轮、完整。输入为 C-STANCE 和 FOMC 调参片各自前两条提示，均按 12 个 token 的历史上限停止。未读取本批正式训练权重、审计及测试输出。
+
+两底座各五组，共 72 次加载、288 条生成。各组第一次与最后重放的 Q/V 摘要、共享参数、生成的 token、文本和停止原因一致。逐次检查独立计算的 SD 混合权重、原方法与冻结权重、物理调用次数和缓存清空。此处只检查实现，未使用短训分数。[10 组预检摘要](../../../experiments/shared_loop/report/rollback-preflight.json)含实际版本、来源、输入摘要与逐次生成摘要。正式实验仍逐阶段分别执行重放检查。
+
+在本机相同环境和空闲卡上从仓库根目录复核。两条命令可分终端执行。
+
+```bash
+"$py" -m experiments.shared_loop.rollback_probe inkling --gpu 0
+"$py" -m experiments.shared_loop.rollback_probe ouro --gpu 2
+```

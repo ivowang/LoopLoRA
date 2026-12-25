@@ -1,0 +1,1124 @@
+{
+  "inkling-lag": {
+    "arm": "lag",
+    "benchmark": "trace",
+    "checkpoints": [
+      "f3c880d899ba7644b55fbfa64cc7b8916b3f04ac10e2e08ced85887cf39c55fe",
+      "6500885b550cafc071ee8a6002087c593226e75aa8558e1d5c14132f5ae8c5c1"
+    ],
+    "conditions": {
+      "full": {
+        "calls": {
+          "forwards": 24,
+          "projections": 24,
+          "tokens": 450
+        },
+        "host": "base",
+        "output": "4a3e681a11a70e3fb7c007bc6d3cffbda379347adaa2859c5015a6f9211b771c",
+        "qv": "8f3beb5b40b0c8bf9846cd985d76b1a04580511da5a5c41c9a5647836c65e1b8",
+        "shared": "1b347695b9bcd5de8daea48bd0b9ec4410d8f7ec7e4c9035959ca5a7d57a9ef3"
+      },
+      "no_previous": {
+        "calls": {
+          "forwards": 24,
+          "projections": 24,
+          "tokens": 450
+        },
+        "host": "base",
+        "output": "4a3e681a11a70e3fb7c007bc6d3cffbda379347adaa2859c5015a6f9211b771c",
+        "qv": "8f3beb5b40b0c8bf9846cd985d76b1a04580511da5a5c41c9a5647836c65e1b8",
+        "shared": "fb93fbdf083650b936978b3dd1d5022df802bd2db9709fbea234308214f89795"
+      },
+      "replay": {
+        "calls": {
+          "forwards": 24,
+          "projections": 24,
+          "tokens": 450
+        },
+        "host": "base",
+        "output": "4a3e681a11a70e3fb7c007bc6d3cffbda379347adaa2859c5015a6f9211b771c",
+        "qv": "8f3beb5b40b0c8bf9846cd985d76b1a04580511da5a5c41c9a5647836c65e1b8",
+        "shared": "1b347695b9bcd5de8daea48bd0b9ec4410d8f7ec7e4c9035959ca5a7d57a9ef3"
+      }
+    },
+    "files": {
+      "experiments/shared_loop/controls.py": "f424636edda240c6a8d4fef85219098a94eaf0b5b2820b4b9f33771921c27723",
+      "experiments/shared_loop/rollback.py": "b6ac17f5f3f37f64034633c9303312f69c9e02287a8b73580c6184ee0e0c1fad",
+      "experiments/shared_loop/rollback_probe.py": "dcaffc268cfe4ce405e9905e51cfe8f0f796f41bf1a1ea8fb2a31468c2afdead",
+      "experiments/shared_loop/sd_intervention.py": "8f8c12b9e6b433961ef55d587166ca15cdba0edb8f5e582adc286da305ae48a9",
+      "looplora/shared_loop/vllm.py": "a0caa10b16023e00d6a200099f94ffba3399c2257d90a20be4261e38d4053a66"
+    },
+    "model": "inkling",
+    "preflight": "08588513388c1cbecaa75031d6ab2086d62b7f3f522ce1a8d9a03c762d4c369e",
+    "prompts": {
+      "C-STANCE": [
+        "1355c11089a3c7124746534d72480601e00aee4ad57fefd6b748f4d260752201",
+        "12b770215c5ea884d88218fc4e90d1b9f4cc88c0e9284c81c42545608e615f7b"
+      ],
+      "FOMC": [
+        "35bcc7a2a3bf7d4956bf77924f35ab6332dc10bafb4ec37894cb33ec31122f57",
+        "81aeef161f6ed2e197df303fdd5de03b192d4c4d0ae12f1fed9e6e27b0651f96"
+      ]
+    },
+    "requests": 12,
+    "split": "tune",
+    "versions": {
+      "numpy": "2.3.5",
+      "torch": "2.14.0",
+      "transformers": "5.25.1",
+      "vllm": "0.35.0"
+    }
+  },
+  "inkling-lag-inflora": {
+    "arm": "lag-inflora",
+    "benchmark": "trace",
+    "checkpoints": [
+      "f1985d887f47b8bda56329279b4bb14700da86f3ecec95cde95475e69d3d4f7c",
+      "37d0056af0ce9430023d9fc603d3ff2490d5e9de190f8e5d51ee946da9f3913c"
+    ],
+    "conditions": {
+      "00": {
+        "calls": {
+          "forwards": 6,
+          "projections": 24,
+          "tokens": 424
+        },
+        "host": "entry",
+        "output": "25d5a5c79281f210c41f29602486f23d3894490d86999254e85f74e8623c0020",
+        "qv": "381d6693c40e3496b75c97b7d4d79d364150b10c76167bd924f4ffde14a46045",
+        "shared": "3202d405bcc93c753faed68bee43f5c64567ca031e1356e41c6a3467e0e30f3d"
+      },
+      "01": {
+        "calls": {
+          "forwards": 6,
+          "projections": 24,
+          "tokens": 424
+        },
+        "host": "entry",
+        "output": "25d5a5c79281f210c41f29602486f23d3894490d86999254e85f74e8623c0020",
+        "qv": "381d6693c40e3496b75c97b7d4d79d364150b10c76167bd924f4ffde14a46045",
+        "shared": "f4befe7d265b29d94f1fc9adbf8580247aafa59b49353ac89f74a95d3058d442"
+      },
+      "10": {
+        "calls": {
+          "forwards": 6,
+          "projections": 24,
+          "tokens": 424
+        },
+        "host": "end",
+        "output": "25d5a5c79281f210c41f29602486f23d3894490d86999254e85f74e8623c0020",
+        "qv": "3d986024fb120140fc09ff6e51d44ee8f4a6ee59495ce81219cad0e2746855cc",
+        "shared": "3202d405bcc93c753faed68bee43f5c64567ca031e1356e41c6a3467e0e30f3d"
+      },
+      "11": {
+        "calls": {
+          "forwards": 6,
+          "projections": 24,
+          "tokens": 424
+        },
+        "host": "end",
+        "output": "25d5a5c79281f210c41f29602486f23d3894490d86999254e85f74e8623c0020",
+        "qv": "3d986024fb120140fc09ff6e51d44ee8f4a6ee59495ce81219cad0e2746855cc",
+        "shared": "f4befe7d265b29d94f1fc9adbf8580247aafa59b49353ac89f74a95d3058d442"
+      },
+      "no_host": {
+        "calls": {
+          "forwards": 24,
+          "projections": 24,
+          "tokens": 450
+        },
+        "host": "base",
+        "output": "4a3e681a11a70e3fb7c007bc6d3cffbda379347adaa2859c5015a6f9211b771c",
+        "qv": "8f3beb5b40b0c8bf9846cd985d76b1a04580511da5a5c41c9a5647836c65e1b8",
+        "shared": "f4befe7d265b29d94f1fc9adbf8580247aafa59b49353ac89f74a95d3058d442"
+      },
+      "no_previous": {
+        "calls": {
+          "forwards": 6,
+          "projections": 24,
+          "tokens": 424
+        },
+        "host": "end",
+        "output": "25d5a5c79281f210c41f29602486f23d3894490d86999254e85f74e8623c0020",
+        "qv": "3d986024fb120140fc09ff6e51d44ee8f4a6ee59495ce81219cad0e2746855cc",
+        "shared": "9c892d779b064674363b162e79f69ab742d0c596be4352f2ddd2b2b934377d2a"
+      },
+      "no_shared": {
+        "calls": {
+          "forwards": 6,
+          "projections": 24,
+          "tokens": 424
+        },
+        "host": "end",
+        "output": "25d5a5c79281f210c41f29602486f23d3894490d86999254e85f74e8623c0020",
+        "qv": "3d986024fb120140fc09ff6e51d44ee8f4a6ee59495ce81219cad0e2746855cc",
+        "shared": "06c6abe3e64e012c75159e8f383612c652303cb2a4ffa9d6681dd193256d87a5"
+      },
+      "replay": {
+        "calls": {
+          "forwards": 6,
+          "projections": 24,
+          "tokens": 424
+        },
+        "host": "entry",
+        "output": "25d5a5c79281f210c41f29602486f23d3894490d86999254e85f74e8623c0020",
+        "qv": "381d6693c40e3496b75c97b7d4d79d364150b10c76167bd924f4ffde14a46045",
+        "shared": "3202d405bcc93c753faed68bee43f5c64567ca031e1356e41c6a3467e0e30f3d"
+      }
+    },
+    "files": {
+      "experiments/shared_loop/controls.py": "f424636edda240c6a8d4fef85219098a94eaf0b5b2820b4b9f33771921c27723",
+      "experiments/shared_loop/rollback.py": "b6ac17f5f3f37f64034633c9303312f69c9e02287a8b73580c6184ee0e0c1fad",
+      "experiments/shared_loop/rollback_probe.py": "dcaffc268cfe4ce405e9905e51cfe8f0f796f41bf1a1ea8fb2a31468c2afdead",
+      "experiments/shared_loop/sd_intervention.py": "8f8c12b9e6b433961ef55d587166ca15cdba0edb8f5e582adc286da305ae48a9",
+      "looplora/shared_loop/vllm.py": "a0caa10b16023e00d6a200099f94ffba3399c2257d90a20be4261e38d4053a66"
+    },
+    "model": "inkling",
+    "preflight": "e3e92accf7120f3667fdb4db76ae41ea3d5c45ed19a827d37cc43eed5c5b8933",
+    "prompts": {
+      "C-STANCE": [
+        "1355c11089a3c7124746534d72480601e00aee4ad57fefd6b748f4d260752201",
+        "12b770215c5ea884d88218fc4e90d1b9f4cc88c0e9284c81c42545608e615f7b"
+      ],
+      "FOMC": [
+        "35bcc7a2a3bf7d4956bf77924f35ab6332dc10bafb4ec37894cb33ec31122f57",
+        "81aeef161f6ed2e197df303fdd5de03b192d4c4d0ae12f1fed9e6e27b0651f96"
+      ]
+    },
+    "requests": 32,
+    "split": "tune",
+    "versions": {
+      "numpy": "2.3.5",
+      "torch": "2.14.0",
+      "transformers": "5.25.1",
+      "vllm": "0.35.0"
+    }
+  },
+  "inkling-lag-lora": {
+    "arm": "lag-lora",
+    "benchmark": "trace",
+    "checkpoints": [
+      "eab6f183feeadc6134d5ff92c32ac075e62886ba6a6834ed5f94e68db63890f8",
+      "fd7562af298bd346e0168debd9fcfa345a06dd7b4f3105e6f2e4c2c7042c96a1"
+    ],
+    "conditions": {
+      "00": {
+        "calls": {
+          "forwards": 24,
+          "projections": 24,
+          "tokens": 450
+        },
+        "host": "entry",
+        "output": "4a3e681a11a70e3fb7c007bc6d3cffbda379347adaa2859c5015a6f9211b771c",
+        "qv": "a9d54085a24fd212c02a84697f70021b260ee2e6d7d283e845cc8dd9f1ef9e36",
+        "shared": "91d48ee8804a62948399674be1177c993b467a8246e8ad4dd20aef2b5f385cc5"
+      },
+      "01": {
+        "calls": {
+          "forwards": 24,
+          "projections": 24,
+          "tokens": 450
+        },
+        "host": "entry",
+        "output": "4a3e681a11a70e3fb7c007bc6d3cffbda379347adaa2859c5015a6f9211b771c",
+        "qv": "a9d54085a24fd212c02a84697f70021b260ee2e6d7d283e845cc8dd9f1ef9e36",
+        "shared": "2a469ff8d19bad7484d7f0ec5a86e839643ee2fee5b3bc6d938b7841d3621b04"
+      },
+      "10": {
+        "calls": {
+          "forwards": 24,
+          "projections": 24,
+          "tokens": 450
+        },
+        "host": "end",
+        "output": "4a3e681a11a70e3fb7c007bc6d3cffbda379347adaa2859c5015a6f9211b771c",
+        "qv": "cc5d3a1d134af29966090ba7ada64cbf2ac4fbb658dad04af6501808ce685546",
+        "shared": "91d48ee8804a62948399674be1177c993b467a8246e8ad4dd20aef2b5f385cc5"
+      },
+      "11": {
+        "calls": {
+          "forwards": 24,
+          "projections": 24,
+          "tokens": 450
+        },
+        "host": "end",
+        "output": "4a3e681a11a70e3fb7c007bc6d3cffbda379347adaa2859c5015a6f9211b771c",
+        "qv": "cc5d3a1d134af29966090ba7ada64cbf2ac4fbb658dad04af6501808ce685546",
+        "shared": "2a469ff8d19bad7484d7f0ec5a86e839643ee2fee5b3bc6d938b7841d3621b04"
+      },
+      "no_host": {
+        "calls": {
+          "forwards": 24,
+          "projections": 24,
+          "tokens": 450
+        },
+        "host": "base",
+        "output": "4a3e681a11a70e3fb7c007bc6d3cffbda379347adaa2859c5015a6f9211b771c",
+        "qv": "8f3beb5b40b0c8bf9846cd985d76b1a04580511da5a5c41c9a5647836c65e1b8",
+        "shared": "2a469ff8d19bad7484d7f0ec5a86e839643ee2fee5b3bc6d938b7841d3621b04"
+      },
+      "no_previous": {
+        "calls": {
+          "forwards": 24,
+          "projections": 24,
+          "tokens": 450
+        },
+        "host": "end",
+        "output": "4a3e681a11a70e3fb7c007bc6d3cffbda379347adaa2859c5015a6f9211b771c",
+        "qv": "cc5d3a1d134af29966090ba7ada64cbf2ac4fbb658dad04af6501808ce685546",
+        "shared": "bff102a68b6c7add0129b1617d51da5dd7e08a1ecf398502fc48a729c8f5c220"
+      },
+      "no_shared": {
+        "calls": {
+          "forwards": 24,
+          "projections": 24,
+          "tokens": 450
+        },
+        "host": "end",
+        "output": "4a3e681a11a70e3fb7c007bc6d3cffbda379347adaa2859c5015a6f9211b771c",
+        "qv": "cc5d3a1d134af29966090ba7ada64cbf2ac4fbb658dad04af6501808ce685546",
+        "shared": "3e65948435d2f77c9f47486f62081d931c4677be68299d8314f7ef8c57ed3afd"
+      },
+      "replay": {
+        "calls": {
+          "forwards": 24,
+          "projections": 24,
+          "tokens": 450
+        },
+        "host": "entry",
+        "output": "4a3e681a11a70e3fb7c007bc6d3cffbda379347adaa2859c5015a6f9211b771c",
+        "qv": "a9d54085a24fd212c02a84697f70021b260ee2e6d7d283e845cc8dd9f1ef9e36",
+        "shared": "91d48ee8804a62948399674be1177c993b467a8246e8ad4dd20aef2b5f385cc5"
+      }
+    },
+    "files": {
+      "experiments/shared_loop/controls.py": "f424636edda240c6a8d4fef85219098a94eaf0b5b2820b4b9f33771921c27723",
+      "experiments/shared_loop/rollback.py": "b6ac17f5f3f37f64034633c9303312f69c9e02287a8b73580c6184ee0e0c1fad",
+      "experiments/shared_loop/rollback_probe.py": "dcaffc268cfe4ce405e9905e51cfe8f0f796f41bf1a1ea8fb2a31468c2afdead",
+      "experiments/shared_loop/sd_intervention.py": "8f8c12b9e6b433961ef55d587166ca15cdba0edb8f5e582adc286da305ae48a9",
+      "looplora/shared_loop/vllm.py": "a0caa10b16023e00d6a200099f94ffba3399c2257d90a20be4261e38d4053a66"
+    },
+    "model": "inkling",
+    "preflight": "d08734a99fbc6d977e077c6a11fd74d6bf4ba9f29eee44f22add8c83b8119641",
+    "prompts": {
+      "C-STANCE": [
+        "1355c11089a3c7124746534d72480601e00aee4ad57fefd6b748f4d260752201",
+        "12b770215c5ea884d88218fc4e90d1b9f4cc88c0e9284c81c42545608e615f7b"
+      ],
+      "FOMC": [
+        "35bcc7a2a3bf7d4956bf77924f35ab6332dc10bafb4ec37894cb33ec31122f57",
+        "81aeef161f6ed2e197df303fdd5de03b192d4c4d0ae12f1fed9e6e27b0651f96"
+      ]
+    },
+    "requests": 32,
+    "split": "tune",
+    "versions": {
+      "numpy": "2.3.5",
+      "torch": "2.14.0",
+      "transformers": "5.25.1",
+      "vllm": "0.35.0"
+    }
+  },
+  "inkling-lag-sd-lora": {
+    "arm": "lag-sd-lora",
+    "benchmark": "trace",
+    "checkpoints": [
+      "b5faed1d0a0330e7e84ddeff89f6c7d82efee9c9d7641812536c82dbeec9d89f",
+      "5b699bd3559b9118659877d9bb96725ebf95e24c255b04b47467addf0b6f256f"
+    ],
+    "conditions": {
+      "000": {
+        "calls": {
+          "forwards": 24,
+          "projections": 24,
+          "tokens": 450
+        },
+        "host": "entry",
+        "output": "4a3e681a11a70e3fb7c007bc6d3cffbda379347adaa2859c5015a6f9211b771c",
+        "qv": "ac489c8414cc601be3b216f0fc87851af5cf2c5e9ca1cd50fed429db87772f38",
+        "shared": "38a4c42526b2c360ed10467c97e52e33e69e8493af48fa2cac8c58f72e4f0e56"
+      },
+      "001": {
+        "calls": {
+          "forwards": 24,
+          "projections": 24,
+          "tokens": 450
+        },
+        "host": "entry",
+        "output": "4a3e681a11a70e3fb7c007bc6d3cffbda379347adaa2859c5015a6f9211b771c",
+        "qv": "ac489c8414cc601be3b216f0fc87851af5cf2c5e9ca1cd50fed429db87772f38",
+        "shared": "9167db606e98a60a923006ab68ad3418c24808bb8c821a3aeccb7a85ee8242ef"
+      },
+      "010": {
+        "calls": {
+          "forwards": 24,
+          "projections": 24,
+          "tokens": 450
+        },
+        "host": "hybrid",
+        "output": "4a3e681a11a70e3fb7c007bc6d3cffbda379347adaa2859c5015a6f9211b771c",
+        "qv": "81b5eddce62d05a0841068c60d81c14c09c7b566f4cf780be76f6d1c1f48c518",
+        "shared": "38a4c42526b2c360ed10467c97e52e33e69e8493af48fa2cac8c58f72e4f0e56"
+      },
+      "011": {
+        "calls": {
+          "forwards": 24,
+          "projections": 24,
+          "tokens": 450
+        },
+        "host": "hybrid",
+        "output": "4a3e681a11a70e3fb7c007bc6d3cffbda379347adaa2859c5015a6f9211b771c",
+        "qv": "81b5eddce62d05a0841068c60d81c14c09c7b566f4cf780be76f6d1c1f48c518",
+        "shared": "9167db606e98a60a923006ab68ad3418c24808bb8c821a3aeccb7a85ee8242ef"
+      },
+      "100": {
+        "calls": {
+          "forwards": 24,
+          "projections": 24,
+          "tokens": 450
+        },
+        "host": "hybrid",
+        "output": "4a3e681a11a70e3fb7c007bc6d3cffbda379347adaa2859c5015a6f9211b771c",
+        "qv": "aa613f76eeeedc76c00d24a7a8418db30a288118441bda3d76fdf3dfc26d6e46",
+        "shared": "38a4c42526b2c360ed10467c97e52e33e69e8493af48fa2cac8c58f72e4f0e56"
+      },
+      "101": {
+        "calls": {
+          "forwards": 24,
+          "projections": 24,
+          "tokens": 450
+        },
+        "host": "hybrid",
+        "output": "4a3e681a11a70e3fb7c007bc6d3cffbda379347adaa2859c5015a6f9211b771c",
+        "qv": "aa613f76eeeedc76c00d24a7a8418db30a288118441bda3d76fdf3dfc26d6e46",
+        "shared": "9167db606e98a60a923006ab68ad3418c24808bb8c821a3aeccb7a85ee8242ef"
+      },
+      "110": {
+        "calls": {
+          "forwards": 24,
+          "projections": 24,
+          "tokens": 450
+        },
+        "host": "end",
+        "output": "4a3e681a11a70e3fb7c007bc6d3cffbda379347adaa2859c5015a6f9211b771c",
+        "qv": "4b3296d9c12dcbc42f104425c0ec51e945c912b8a52536a5bc86ecf7537bb2f6",
+        "shared": "38a4c42526b2c360ed10467c97e52e33e69e8493af48fa2cac8c58f72e4f0e56"
+      },
+      "111": {
+        "calls": {
+          "forwards": 24,
+          "projections": 24,
+          "tokens": 450
+        },
+        "host": "end",
+        "output": "4a3e681a11a70e3fb7c007bc6d3cffbda379347adaa2859c5015a6f9211b771c",
+        "qv": "4b3296d9c12dcbc42f104425c0ec51e945c912b8a52536a5bc86ecf7537bb2f6",
+        "shared": "9167db606e98a60a923006ab68ad3418c24808bb8c821a3aeccb7a85ee8242ef"
+      },
+      "no_host": {
+        "calls": {
+          "forwards": 24,
+          "projections": 24,
+          "tokens": 450
+        },
+        "host": "base",
+        "output": "4a3e681a11a70e3fb7c007bc6d3cffbda379347adaa2859c5015a6f9211b771c",
+        "qv": "8f3beb5b40b0c8bf9846cd985d76b1a04580511da5a5c41c9a5647836c65e1b8",
+        "shared": "9167db606e98a60a923006ab68ad3418c24808bb8c821a3aeccb7a85ee8242ef"
+      },
+      "no_previous": {
+        "calls": {
+          "forwards": 24,
+          "projections": 24,
+          "tokens": 450
+        },
+        "host": "end",
+        "output": "4a3e681a11a70e3fb7c007bc6d3cffbda379347adaa2859c5015a6f9211b771c",
+        "qv": "4b3296d9c12dcbc42f104425c0ec51e945c912b8a52536a5bc86ecf7537bb2f6",
+        "shared": "73e3c5e9c3b867f6bd031e1c42ea30fb2ceeb7e4751748ed40c39086a0c96940"
+      },
+      "no_shared": {
+        "calls": {
+          "forwards": 24,
+          "projections": 24,
+          "tokens": 450
+        },
+        "host": "end",
+        "output": "4a3e681a11a70e3fb7c007bc6d3cffbda379347adaa2859c5015a6f9211b771c",
+        "qv": "4b3296d9c12dcbc42f104425c0ec51e945c912b8a52536a5bc86ecf7537bb2f6",
+        "shared": "6e8fd1026f375920edadd2975676d6b552850e31bc640868bc9a81187aefe084"
+      },
+      "replay": {
+        "calls": {
+          "forwards": 24,
+          "projections": 24,
+          "tokens": 450
+        },
+        "host": "entry",
+        "output": "4a3e681a11a70e3fb7c007bc6d3cffbda379347adaa2859c5015a6f9211b771c",
+        "qv": "ac489c8414cc601be3b216f0fc87851af5cf2c5e9ca1cd50fed429db87772f38",
+        "shared": "38a4c42526b2c360ed10467c97e52e33e69e8493af48fa2cac8c58f72e4f0e56"
+      }
+    },
+    "files": {
+      "experiments/shared_loop/controls.py": "f424636edda240c6a8d4fef85219098a94eaf0b5b2820b4b9f33771921c27723",
+      "experiments/shared_loop/rollback.py": "b6ac17f5f3f37f64034633c9303312f69c9e02287a8b73580c6184ee0e0c1fad",
+      "experiments/shared_loop/rollback_probe.py": "dcaffc268cfe4ce405e9905e51cfe8f0f796f41bf1a1ea8fb2a31468c2afdead",
+      "experiments/shared_loop/sd_intervention.py": "8f8c12b9e6b433961ef55d587166ca15cdba0edb8f5e582adc286da305ae48a9",
+      "looplora/shared_loop/vllm.py": "a0caa10b16023e00d6a200099f94ffba3399c2257d90a20be4261e38d4053a66"
+    },
+    "model": "inkling",
+    "preflight": "0e5d79da2e32560317b5cdd499a6a38ec114f13b8792580ce0e96609ff9ca43d",
+    "prompts": {
+      "C-STANCE": [
+        "1355c11089a3c7124746534d72480601e00aee4ad57fefd6b748f4d260752201",
+        "12b770215c5ea884d88218fc4e90d1b9f4cc88c0e9284c81c42545608e615f7b"
+      ],
+      "FOMC": [
+        "35bcc7a2a3bf7d4956bf77924f35ab6332dc10bafb4ec37894cb33ec31122f57",
+        "81aeef161f6ed2e197df303fdd5de03b192d4c4d0ae12f1fed9e6e27b0651f96"
+      ]
+    },
+    "requests": 48,
+    "split": "tune",
+    "versions": {
+      "numpy": "2.3.5",
+      "torch": "2.14.0",
+      "transformers": "5.25.1",
+      "vllm": "0.35.0"
+    }
+  },
+  "inkling-protect-sd-lora": {
+    "arm": "protect-sd-lora",
+    "benchmark": "trace",
+    "checkpoints": [
+      "a09f8a7900094823533cf0a71a18da8c4c9c48d36b6b9b98cb90d63d5f4cd803",
+      "8045bfef885403c0b6dfccb7b2b1596d4c6e0ecd1d74c005b5b201a97890a6ec"
+    ],
+    "conditions": {
+      "00": {
+        "calls": {},
+        "host": "entry",
+        "output": "9dcd0ce4825aeaa9c0632990e56e70954f667da46f2850c9d189c694195b1f31",
+        "qv": "06a2f84153afff693535ea589d5b3dec2d11eb5fd733ae02a56351f3b1458f51",
+        "shared": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a"
+      },
+      "01": {
+        "calls": {},
+        "host": "hybrid",
+        "output": "9dcd0ce4825aeaa9c0632990e56e70954f667da46f2850c9d189c694195b1f31",
+        "qv": "057091792d72e16963f161be8616d6d44d2758bdf5f1265327321d571d1026cc",
+        "shared": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a"
+      },
+      "10": {
+        "calls": {},
+        "host": "hybrid",
+        "output": "9dcd0ce4825aeaa9c0632990e56e70954f667da46f2850c9d189c694195b1f31",
+        "qv": "da18d43047ccebd167301c31c4da259de237c4188f3c13605547c199daca95cd",
+        "shared": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a"
+      },
+      "11": {
+        "calls": {},
+        "host": "end",
+        "output": "9dcd0ce4825aeaa9c0632990e56e70954f667da46f2850c9d189c694195b1f31",
+        "qv": "c003650377c66cc43ec46a133c8f1ed8c4163401c0e83f2171c504605811d244",
+        "shared": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a"
+      },
+      "replay": {
+        "calls": {},
+        "host": "entry",
+        "output": "9dcd0ce4825aeaa9c0632990e56e70954f667da46f2850c9d189c694195b1f31",
+        "qv": "06a2f84153afff693535ea589d5b3dec2d11eb5fd733ae02a56351f3b1458f51",
+        "shared": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a"
+      }
+    },
+    "files": {
+      "experiments/shared_loop/controls.py": "f424636edda240c6a8d4fef85219098a94eaf0b5b2820b4b9f33771921c27723",
+      "experiments/shared_loop/rollback.py": "b6ac17f5f3f37f64034633c9303312f69c9e02287a8b73580c6184ee0e0c1fad",
+      "experiments/shared_loop/rollback_probe.py": "dcaffc268cfe4ce405e9905e51cfe8f0f796f41bf1a1ea8fb2a31468c2afdead",
+      "experiments/shared_loop/sd_intervention.py": "8f8c12b9e6b433961ef55d587166ca15cdba0edb8f5e582adc286da305ae48a9",
+      "looplora/shared_loop/vllm.py": "a0caa10b16023e00d6a200099f94ffba3399c2257d90a20be4261e38d4053a66"
+    },
+    "model": "inkling",
+    "preflight": "d91ee9e8ab95903f7bec5aafeb6570330dec010acd362826c9f5237b0b159ae4",
+    "prompts": {
+      "C-STANCE": [
+        "1355c11089a3c7124746534d72480601e00aee4ad57fefd6b748f4d260752201",
+        "12b770215c5ea884d88218fc4e90d1b9f4cc88c0e9284c81c42545608e615f7b"
+      ],
+      "FOMC": [
+        "35bcc7a2a3bf7d4956bf77924f35ab6332dc10bafb4ec37894cb33ec31122f57",
+        "81aeef161f6ed2e197df303fdd5de03b192d4c4d0ae12f1fed9e6e27b0651f96"
+      ]
+    },
+    "requests": 20,
+    "split": "tune",
+    "versions": {
+      "numpy": "2.3.5",
+      "torch": "2.14.0",
+      "transformers": "5.25.1",
+      "vllm": "0.35.0"
+    }
+  },
+  "ouro-lag": {
+    "arm": "lag",
+    "benchmark": "trace",
+    "checkpoints": [
+      "b2387aa44509a8dd33e9a25aa112f776ca8f555a884a6685c7188decdd9b5337",
+      "78665ba1721e595e18350429891bf1698547256580c5864d4e5435784412d108"
+    ],
+    "conditions": {
+      "full": {
+        "calls": {
+          "forwards": 11,
+          "projections": 48,
+          "tokens": 699
+        },
+        "host": "base",
+        "output": "fcf8eccffe8b4cb98f00a9dc0cbd1ed557f266a875e0c193de861011923b4cfb",
+        "qv": "d68a99d4e62a47f56f7ae68758b8ec7feb82000cd197c59f95c7570b15a02099",
+        "shared": "3d81cbdee4752507fb5b086c5b2854f0060bf383ae92f42cc308be4b9a37edec"
+      },
+      "no_previous": {
+        "calls": {
+          "forwards": 24,
+          "projections": 48,
+          "tokens": 715
+        },
+        "host": "base",
+        "output": "c7dc07b1d20835934cdffbdf2f423629ae1a0d3b077d29f4cbded21c6fca44c9",
+        "qv": "d68a99d4e62a47f56f7ae68758b8ec7feb82000cd197c59f95c7570b15a02099",
+        "shared": "9805cc308a5db02e750f26b526afa9ba1776ed6abab61953c84a799a115d69b1"
+      },
+      "replay": {
+        "calls": {
+          "forwards": 11,
+          "projections": 48,
+          "tokens": 699
+        },
+        "host": "base",
+        "output": "fcf8eccffe8b4cb98f00a9dc0cbd1ed557f266a875e0c193de861011923b4cfb",
+        "qv": "d68a99d4e62a47f56f7ae68758b8ec7feb82000cd197c59f95c7570b15a02099",
+        "shared": "3d81cbdee4752507fb5b086c5b2854f0060bf383ae92f42cc308be4b9a37edec"
+      }
+    },
+    "files": {
+      "experiments/shared_loop/controls.py": "f424636edda240c6a8d4fef85219098a94eaf0b5b2820b4b9f33771921c27723",
+      "experiments/shared_loop/rollback.py": "b6ac17f5f3f37f64034633c9303312f69c9e02287a8b73580c6184ee0e0c1fad",
+      "experiments/shared_loop/rollback_probe.py": "dcaffc268cfe4ce405e9905e51cfe8f0f796f41bf1a1ea8fb2a31468c2afdead",
+      "experiments/shared_loop/sd_intervention.py": "8f8c12b9e6b433961ef55d587166ca15cdba0edb8f5e582adc286da305ae48a9",
+      "looplora/shared_loop/vllm.py": "a0caa10b16023e00d6a200099f94ffba3399c2257d90a20be4261e38d4053a66"
+    },
+    "model": "ouro",
+    "preflight": "8db167f6030a18261fd017eb1b28c3f717fcca485ae277a4e2cb8d82b7e2d559",
+    "prompts": {
+      "C-STANCE": [
+        "e0c1db43a7c448240c35bb7a50adf741558e00b714d6ff66b6e4d71a60416ec6",
+        "d54e5d6ee84e2cd8f658746c8ba6964004dfab930f97e2c3bde46eb1b3d4f662"
+      ],
+      "FOMC": [
+        "9b7bc428c1631d462e44bf8641cd8ba0b042718792b614c93613b5dfe4a901fc",
+        "62bfd9f738e81d5e95143f82912345470adf9346f2baf0fbf82d2fb59885dce4"
+      ]
+    },
+    "requests": 12,
+    "split": "tune",
+    "versions": {
+      "numpy": "2.4.6",
+      "torch": "2.10.0",
+      "transformers": "4.57.6",
+      "vllm": "0.18.0"
+    }
+  },
+  "ouro-lag-inflora": {
+    "arm": "lag-inflora",
+    "benchmark": "trace",
+    "checkpoints": [
+      "e9b11191468f61d413336ca7508a39c87310e65b415583c30e71c058877740ab",
+      "515149f585595554de2c9541802fc4afe7d74b65603476078dc8e2d9f63b7dec"
+    ],
+    "conditions": {
+      "00": {
+        "calls": {
+          "forwards": 6,
+          "projections": 48,
+          "tokens": 692
+        },
+        "host": "entry",
+        "output": "49fc4bbcad4b1f8470a48206c8f7db6cbabbe58482e9782e0ab5eac26c2e9216",
+        "qv": "8c80fad8ae2a4a38b2c6c9890bd256c29884aedd08182db92d9c311012330a94",
+        "shared": "7fff6eff9a9e7e3f00e4d84a1c7f8b89f9bc8633534921626fef9929e340aeb2"
+      },
+      "01": {
+        "calls": {
+          "forwards": 6,
+          "projections": 48,
+          "tokens": 692
+        },
+        "host": "entry",
+        "output": "11b5894dffc0df4389dc3087925139ab74a864fd540ade364bd8a79416c663c2",
+        "qv": "8c80fad8ae2a4a38b2c6c9890bd256c29884aedd08182db92d9c311012330a94",
+        "shared": "91c2957a6b87a48239e66fb80fb4452929d1e2ad4266c09008a1726515b4e4ad"
+      },
+      "10": {
+        "calls": {
+          "forwards": 6,
+          "projections": 48,
+          "tokens": 692
+        },
+        "host": "end",
+        "output": "49fc4bbcad4b1f8470a48206c8f7db6cbabbe58482e9782e0ab5eac26c2e9216",
+        "qv": "272263b5fdfa9cb8a67ff91e57f3f2e427628564165e6322a573e5069055ab27",
+        "shared": "7fff6eff9a9e7e3f00e4d84a1c7f8b89f9bc8633534921626fef9929e340aeb2"
+      },
+      "11": {
+        "calls": {
+          "forwards": 6,
+          "projections": 48,
+          "tokens": 692
+        },
+        "host": "end",
+        "output": "11b5894dffc0df4389dc3087925139ab74a864fd540ade364bd8a79416c663c2",
+        "qv": "272263b5fdfa9cb8a67ff91e57f3f2e427628564165e6322a573e5069055ab27",
+        "shared": "91c2957a6b87a48239e66fb80fb4452929d1e2ad4266c09008a1726515b4e4ad"
+      },
+      "no_host": {
+        "calls": {
+          "forwards": 24,
+          "projections": 48,
+          "tokens": 721
+        },
+        "host": "base",
+        "output": "243081541e65b94016e308317d4ef53421a02f6bb1cf59b34191c96e4e42ce5e",
+        "qv": "d68a99d4e62a47f56f7ae68758b8ec7feb82000cd197c59f95c7570b15a02099",
+        "shared": "91c2957a6b87a48239e66fb80fb4452929d1e2ad4266c09008a1726515b4e4ad"
+      },
+      "no_previous": {
+        "calls": {
+          "forwards": 6,
+          "projections": 48,
+          "tokens": 692
+        },
+        "host": "end",
+        "output": "11b5894dffc0df4389dc3087925139ab74a864fd540ade364bd8a79416c663c2",
+        "qv": "272263b5fdfa9cb8a67ff91e57f3f2e427628564165e6322a573e5069055ab27",
+        "shared": "4854ce682ee96b2d58d44ae6c5a424e91316223d0996d0cc5f2023750311a544"
+      },
+      "no_shared": {
+        "calls": {
+          "forwards": 6,
+          "projections": 48,
+          "tokens": 692
+        },
+        "host": "end",
+        "output": "49fc4bbcad4b1f8470a48206c8f7db6cbabbe58482e9782e0ab5eac26c2e9216",
+        "qv": "272263b5fdfa9cb8a67ff91e57f3f2e427628564165e6322a573e5069055ab27",
+        "shared": "0daf945b2dfc442d85c48fa3de44b2218d99b153467859a84ee8dc6971359872"
+      },
+      "replay": {
+        "calls": {
+          "forwards": 6,
+          "projections": 48,
+          "tokens": 692
+        },
+        "host": "entry",
+        "output": "49fc4bbcad4b1f8470a48206c8f7db6cbabbe58482e9782e0ab5eac26c2e9216",
+        "qv": "8c80fad8ae2a4a38b2c6c9890bd256c29884aedd08182db92d9c311012330a94",
+        "shared": "7fff6eff9a9e7e3f00e4d84a1c7f8b89f9bc8633534921626fef9929e340aeb2"
+      }
+    },
+    "files": {
+      "experiments/shared_loop/controls.py": "f424636edda240c6a8d4fef85219098a94eaf0b5b2820b4b9f33771921c27723",
+      "experiments/shared_loop/rollback.py": "b6ac17f5f3f37f64034633c9303312f69c9e02287a8b73580c6184ee0e0c1fad",
+      "experiments/shared_loop/rollback_probe.py": "dcaffc268cfe4ce405e9905e51cfe8f0f796f41bf1a1ea8fb2a31468c2afdead",
+      "experiments/shared_loop/sd_intervention.py": "8f8c12b9e6b433961ef55d587166ca15cdba0edb8f5e582adc286da305ae48a9",
+      "looplora/shared_loop/vllm.py": "a0caa10b16023e00d6a200099f94ffba3399c2257d90a20be4261e38d4053a66"
+    },
+    "model": "ouro",
+    "preflight": "8f18e0d79ebe8b0bb58668fcd5a917fd95a3ff02cc1fe2138656c1d706597204",
+    "prompts": {
+      "C-STANCE": [
+        "e0c1db43a7c448240c35bb7a50adf741558e00b714d6ff66b6e4d71a60416ec6",
+        "d54e5d6ee84e2cd8f658746c8ba6964004dfab930f97e2c3bde46eb1b3d4f662"
+      ],
+      "FOMC": [
+        "9b7bc428c1631d462e44bf8641cd8ba0b042718792b614c93613b5dfe4a901fc",
+        "62bfd9f738e81d5e95143f82912345470adf9346f2baf0fbf82d2fb59885dce4"
+      ]
+    },
+    "requests": 32,
+    "split": "tune",
+    "versions": {
+      "numpy": "2.4.6",
+      "torch": "2.10.0",
+      "transformers": "4.57.6",
+      "vllm": "0.18.0"
+    }
+  },
+  "ouro-lag-lora": {
+    "arm": "lag-lora",
+    "benchmark": "trace",
+    "checkpoints": [
+      "8e04535a95020504449d935aae313c0ca069665aa8ac9c7d6d4e72d506841f0d",
+      "6ed1e1130fb30718cb63f5f972a94d04691c016561f92faa33f3077a7205a57e"
+    ],
+    "conditions": {
+      "00": {
+        "calls": {
+          "forwards": 7,
+          "projections": 48,
+          "tokens": 694
+        },
+        "host": "entry",
+        "output": "ec6c7415158d1b7786b70ddb906c58798a52e23efe800384c6513b93d4995eff",
+        "qv": "8cbbbbf40112db434697ab2b97fa21571211ee6d02ceabb3fd75a8be736a20ec",
+        "shared": "956061f9042deb52ca8d92ddbbaecbe9d69c8b43b3e2d7bfc26fd10313403b36"
+      },
+      "01": {
+        "calls": {
+          "forwards": 7,
+          "projections": 48,
+          "tokens": 693
+        },
+        "host": "entry",
+        "output": "fa7a1b5ed3b884c9def20cc52448552a161b17da99bb402c8123c7f4c6c01a52",
+        "qv": "8cbbbbf40112db434697ab2b97fa21571211ee6d02ceabb3fd75a8be736a20ec",
+        "shared": "574c6eadbcaf17562a1f4f942cd50eb869f75ff7374c23d18cf627951e127968"
+      },
+      "10": {
+        "calls": {
+          "forwards": 7,
+          "projections": 48,
+          "tokens": 693
+        },
+        "host": "end",
+        "output": "fa7a1b5ed3b884c9def20cc52448552a161b17da99bb402c8123c7f4c6c01a52",
+        "qv": "e5232667b743519db251ab01f70bfd4836a1f83bce37843ebd5fd378a26797c2",
+        "shared": "956061f9042deb52ca8d92ddbbaecbe9d69c8b43b3e2d7bfc26fd10313403b36"
+      },
+      "11": {
+        "calls": {
+          "forwards": 7,
+          "projections": 48,
+          "tokens": 693
+        },
+        "host": "end",
+        "output": "fa7a1b5ed3b884c9def20cc52448552a161b17da99bb402c8123c7f4c6c01a52",
+        "qv": "e5232667b743519db251ab01f70bfd4836a1f83bce37843ebd5fd378a26797c2",
+        "shared": "574c6eadbcaf17562a1f4f942cd50eb869f75ff7374c23d18cf627951e127968"
+      },
+      "no_host": {
+        "calls": {
+          "forwards": 11,
+          "projections": 48,
+          "tokens": 699
+        },
+        "host": "base",
+        "output": "fcf8eccffe8b4cb98f00a9dc0cbd1ed557f266a875e0c193de861011923b4cfb",
+        "qv": "d68a99d4e62a47f56f7ae68758b8ec7feb82000cd197c59f95c7570b15a02099",
+        "shared": "574c6eadbcaf17562a1f4f942cd50eb869f75ff7374c23d18cf627951e127968"
+      },
+      "no_previous": {
+        "calls": {
+          "forwards": 8,
+          "projections": 48,
+          "tokens": 695
+        },
+        "host": "end",
+        "output": "ae80531f9b05499f38567824565627ccf47bb7c38fba604c719fe5dc5bfe3f53",
+        "qv": "e5232667b743519db251ab01f70bfd4836a1f83bce37843ebd5fd378a26797c2",
+        "shared": "c38d2e8ecb8df2ee12cad42eb5861cc37983b8e269c87aed28aa894c1c75ccbd"
+      },
+      "no_shared": {
+        "calls": {
+          "forwards": 21,
+          "projections": 48,
+          "tokens": 712
+        },
+        "host": "end",
+        "output": "9ab0b706161f2585047290f8f7ba0bb7ad96e822335c1eaee02f908ef2cf14fd",
+        "qv": "e5232667b743519db251ab01f70bfd4836a1f83bce37843ebd5fd378a26797c2",
+        "shared": "8914da109ba5a8b46cb0f43e03859fec79089ca5c4a323c0b726db814d79e43d"
+      },
+      "replay": {
+        "calls": {
+          "forwards": 7,
+          "projections": 48,
+          "tokens": 694
+        },
+        "host": "entry",
+        "output": "ec6c7415158d1b7786b70ddb906c58798a52e23efe800384c6513b93d4995eff",
+        "qv": "8cbbbbf40112db434697ab2b97fa21571211ee6d02ceabb3fd75a8be736a20ec",
+        "shared": "956061f9042deb52ca8d92ddbbaecbe9d69c8b43b3e2d7bfc26fd10313403b36"
+      }
+    },
+    "files": {
+      "experiments/shared_loop/controls.py": "f424636edda240c6a8d4fef85219098a94eaf0b5b2820b4b9f33771921c27723",
+      "experiments/shared_loop/rollback.py": "b6ac17f5f3f37f64034633c9303312f69c9e02287a8b73580c6184ee0e0c1fad",
+      "experiments/shared_loop/rollback_probe.py": "dcaffc268cfe4ce405e9905e51cfe8f0f796f41bf1a1ea8fb2a31468c2afdead",
+      "experiments/shared_loop/sd_intervention.py": "8f8c12b9e6b433961ef55d587166ca15cdba0edb8f5e582adc286da305ae48a9",
+      "looplora/shared_loop/vllm.py": "a0caa10b16023e00d6a200099f94ffba3399c2257d90a20be4261e38d4053a66"
+    },
+    "model": "ouro",
+    "preflight": "529fcf5e57b0e27776934506f97b6041a160da072686ca9986542c7cad2ece4b",
+    "prompts": {
+      "C-STANCE": [
+        "e0c1db43a7c448240c35bb7a50adf741558e00b714d6ff66b6e4d71a60416ec6",
+        "d54e5d6ee84e2cd8f658746c8ba6964004dfab930f97e2c3bde46eb1b3d4f662"
+      ],
+      "FOMC": [
+        "9b7bc428c1631d462e44bf8641cd8ba0b042718792b614c93613b5dfe4a901fc",
+        "62bfd9f738e81d5e95143f82912345470adf9346f2baf0fbf82d2fb59885dce4"
+      ]
+    },
+    "requests": 32,
+    "split": "tune",
+    "versions": {
+      "numpy": "2.4.6",
+      "torch": "2.10.0",
+      "transformers": "4.57.6",
+      "vllm": "0.18.0"
+    }
+  },
+  "ouro-lag-sd-lora": {
+    "arm": "lag-sd-lora",
+    "benchmark": "trace",
+    "checkpoints": [
+      "04d78991fa6ec94fd02e5b0c2bf755986aca706850bb3e7081ba1e20782e8ed0",
+      "b8d8cb8579774298c3519b496f690c6691d1206689ce68e84ec1f6ba9c2d9dda"
+    ],
+    "conditions": {
+      "000": {
+        "calls": {
+          "forwards": 21,
+          "projections": 48,
+          "tokens": 712
+        },
+        "host": "entry",
+        "output": "9ab0b706161f2585047290f8f7ba0bb7ad96e822335c1eaee02f908ef2cf14fd",
+        "qv": "8762c7ab5c278432b5c8a583192ece0b4f762365af5a8ad90c4761a05e09c13b",
+        "shared": "bd008101caa43d2511b9fa4ca559d0fdf86f2e6291ceb96b83a7e6f414e5e1cc"
+      },
+      "001": {
+        "calls": {
+          "forwards": 8,
+          "projections": 48,
+          "tokens": 695
+        },
+        "host": "entry",
+        "output": "ae80531f9b05499f38567824565627ccf47bb7c38fba604c719fe5dc5bfe3f53",
+        "qv": "8762c7ab5c278432b5c8a583192ece0b4f762365af5a8ad90c4761a05e09c13b",
+        "shared": "1a4fea45c5adf2ebc69f214558100264cbc767af3cd4517fca113d09b13ad8da"
+      },
+      "010": {
+        "calls": {
+          "forwards": 15,
+          "projections": 48,
+          "tokens": 706
+        },
+        "host": "hybrid",
+        "output": "5cb848d37cee2a71b17536747dccb7ecab0fc56ebc61ee747797bc5c57c1249b",
+        "qv": "2f2111787e40bcd2de2eeb0e92e916940d807d30b7b6b90e1aa92f777bb6b1ac",
+        "shared": "bd008101caa43d2511b9fa4ca559d0fdf86f2e6291ceb96b83a7e6f414e5e1cc"
+      },
+      "011": {
+        "calls": {
+          "forwards": 11,
+          "projections": 48,
+          "tokens": 698
+        },
+        "host": "hybrid",
+        "output": "5a4360d5f176f5df38f170b23fe878719e3628fb652b446a71dd306b6439f1f0",
+        "qv": "2f2111787e40bcd2de2eeb0e92e916940d807d30b7b6b90e1aa92f777bb6b1ac",
+        "shared": "1a4fea45c5adf2ebc69f214558100264cbc767af3cd4517fca113d09b13ad8da"
+      },
+      "100": {
+        "calls": {
+          "forwards": 15,
+          "projections": 48,
+          "tokens": 703
+        },
+        "host": "hybrid",
+        "output": "fa221eec3e5db1cf13a24a52a1bdda648d0d3f78873b213bf312a38769755d9c",
+        "qv": "9174f92c00e7752c1393f0ce934bf567618a6a0a7d7d9d4ec11fcb3247e46782",
+        "shared": "bd008101caa43d2511b9fa4ca559d0fdf86f2e6291ceb96b83a7e6f414e5e1cc"
+      },
+      "101": {
+        "calls": {
+          "forwards": 11,
+          "projections": 48,
+          "tokens": 698
+        },
+        "host": "hybrid",
+        "output": "5a4360d5f176f5df38f170b23fe878719e3628fb652b446a71dd306b6439f1f0",
+        "qv": "9174f92c00e7752c1393f0ce934bf567618a6a0a7d7d9d4ec11fcb3247e46782",
+        "shared": "1a4fea45c5adf2ebc69f214558100264cbc767af3cd4517fca113d09b13ad8da"
+      },
+      "110": {
+        "calls": {
+          "forwards": 21,
+          "projections": 48,
+          "tokens": 712
+        },
+        "host": "end",
+        "output": "9ab0b706161f2585047290f8f7ba0bb7ad96e822335c1eaee02f908ef2cf14fd",
+        "qv": "1086bb633ffee0d5b037e4245b67de85b296155c1e652ebf2f2001dbe6ba9ffe",
+        "shared": "bd008101caa43d2511b9fa4ca559d0fdf86f2e6291ceb96b83a7e6f414e5e1cc"
+      },
+      "111": {
+        "calls": {
+          "forwards": 11,
+          "projections": 48,
+          "tokens": 698
+        },
+        "host": "end",
+        "output": "5a4360d5f176f5df38f170b23fe878719e3628fb652b446a71dd306b6439f1f0",
+        "qv": "1086bb633ffee0d5b037e4245b67de85b296155c1e652ebf2f2001dbe6ba9ffe",
+        "shared": "1a4fea45c5adf2ebc69f214558100264cbc767af3cd4517fca113d09b13ad8da"
+      },
+      "no_host": {
+        "calls": {
+          "forwards": 11,
+          "projections": 48,
+          "tokens": 698
+        },
+        "host": "base",
+        "output": "5a4360d5f176f5df38f170b23fe878719e3628fb652b446a71dd306b6439f1f0",
+        "qv": "d68a99d4e62a47f56f7ae68758b8ec7feb82000cd197c59f95c7570b15a02099",
+        "shared": "1a4fea45c5adf2ebc69f214558100264cbc767af3cd4517fca113d09b13ad8da"
+      },
+      "no_previous": {
+        "calls": {
+          "forwards": 24,
+          "projections": 48,
+          "tokens": 715
+        },
+        "host": "end",
+        "output": "0f4ed8f1fd0ee61795370c99fe1c21706f37e382f9fda27ad0e2f6616228f2fc",
+        "qv": "1086bb633ffee0d5b037e4245b67de85b296155c1e652ebf2f2001dbe6ba9ffe",
+        "shared": "47b0b2a56762d4a1e47b0cef0650032429bb4293abb040f96e1bce0d3cdc7822"
+      },
+      "no_shared": {
+        "calls": {
+          "forwards": 24,
+          "projections": 48,
+          "tokens": 728
+        },
+        "host": "end",
+        "output": "26ef29bc76569c22c89901215bd2fe2c640a21cc860f7e3b179f8b750ce9dd86",
+        "qv": "1086bb633ffee0d5b037e4245b67de85b296155c1e652ebf2f2001dbe6ba9ffe",
+        "shared": "40933acfcee5d7c9a0c7672f19fb64d38f2b3557e88d0eeede4c6b49e2bedb06"
+      },
+      "replay": {
+        "calls": {
+          "forwards": 21,
+          "projections": 48,
+          "tokens": 712
+        },
+        "host": "entry",
+        "output": "9ab0b706161f2585047290f8f7ba0bb7ad96e822335c1eaee02f908ef2cf14fd",
+        "qv": "8762c7ab5c278432b5c8a583192ece0b4f762365af5a8ad90c4761a05e09c13b",
+        "shared": "bd008101caa43d2511b9fa4ca559d0fdf86f2e6291ceb96b83a7e6f414e5e1cc"
+      }
+    },
+    "files": {
+      "experiments/shared_loop/controls.py": "f424636edda240c6a8d4fef85219098a94eaf0b5b2820b4b9f33771921c27723",
+      "experiments/shared_loop/rollback.py": "b6ac17f5f3f37f64034633c9303312f69c9e02287a8b73580c6184ee0e0c1fad",
+      "experiments/shared_loop/rollback_probe.py": "dcaffc268cfe4ce405e9905e51cfe8f0f796f41bf1a1ea8fb2a31468c2afdead",
+      "experiments/shared_loop/sd_intervention.py": "8f8c12b9e6b433961ef55d587166ca15cdba0edb8f5e582adc286da305ae48a9",
+      "looplora/shared_loop/vllm.py": "a0caa10b16023e00d6a200099f94ffba3399c2257d90a20be4261e38d4053a66"
+    },
+    "model": "ouro",
+    "preflight": "bc7ed9f626de059f190159ee55e602bed556db68ce5409fb1ff7aba2fd7a680f",
+    "prompts": {
+      "C-STANCE": [
+        "e0c1db43a7c448240c35bb7a50adf741558e00b714d6ff66b6e4d71a60416ec6",
+        "d54e5d6ee84e2cd8f658746c8ba6964004dfab930f97e2c3bde46eb1b3d4f662"
+      ],
+      "FOMC": [
+        "9b7bc428c1631d462e44bf8641cd8ba0b042718792b614c93613b5dfe4a901fc",
+        "62bfd9f738e81d5e95143f82912345470adf9346f2baf0fbf82d2fb59885dce4"
+      ]
+    },
+    "requests": 48,
+    "split": "tune",
+    "versions": {
+      "numpy": "2.4.6",
+      "torch": "2.10.0",
+      "transformers": "4.57.6",
+      "vllm": "0.18.0"
+    }
+  },
+  "ouro-protect-sd-lora": {
+    "arm": "protect-sd-lora",
+    "benchmark": "trace",
+    "checkpoints": [
+      "a269585787e3f4a4f3895d9390aaad7089f24ac6feafb6b1bd1bb69dcfc31ff5",
+      "9429af55791036fdafa99de489f3260b34d2fb7a0f4abf5f941c2a374ae755af"
+    ],
+    "conditions": {
+      "00": {
+        "calls": {},
+        "host": "entry",
+        "output": "26ef29bc76569c22c89901215bd2fe2c640a21cc860f7e3b179f8b750ce9dd86",
+        "qv": "8d9ef3df45e6e4a40aa79983a6f4a7d3a0edd6f821d87fe00f8c2210ce4e3d1e",
+        "shared": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a"
+      },
+      "01": {
+        "calls": {},
+        "host": "hybrid",
+        "output": "167c358de7f9e09245736673ab77a35022a8e28558ad3637e70b457325be3c98",
+        "qv": "34049df9673e85b9450d14491977c3df9fa3982ae43f44043f641ff8da96ddee",
+        "shared": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a"
+      },
+      "10": {
+        "calls": {},
+        "host": "hybrid",
+        "output": "26ef29bc76569c22c89901215bd2fe2c640a21cc860f7e3b179f8b750ce9dd86",
+        "qv": "6d026a7bfd753b9efa6bc785c91829e85c55ab668abf6c02973253d93cd9ada8",
+        "shared": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a"
+      },
+      "11": {
+        "calls": {},
+        "host": "end",
+        "output": "26ef29bc76569c22c89901215bd2fe2c640a21cc860f7e3b179f8b750ce9dd86",
+        "qv": "5bddbdfca2a3ba2d7b952d16f0caf5198dbc879651463f3da16cd6047332c963",
+        "shared": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a"
+      },
+      "replay": {
+        "calls": {},
+        "host": "entry",
+        "output": "26ef29bc76569c22c89901215bd2fe2c640a21cc860f7e3b179f8b750ce9dd86",
+        "qv": "8d9ef3df45e6e4a40aa79983a6f4a7d3a0edd6f821d87fe00f8c2210ce4e3d1e",
+        "shared": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a"
+      }
+    },
+    "files": {
+      "experiments/shared_loop/controls.py": "f424636edda240c6a8d4fef85219098a94eaf0b5b2820b4b9f33771921c27723",
+      "experiments/shared_loop/rollback.py": "b6ac17f5f3f37f64034633c9303312f69c9e02287a8b73580c6184ee0e0c1fad",
+      "experiments/shared_loop/rollback_probe.py": "dcaffc268cfe4ce405e9905e51cfe8f0f796f41bf1a1ea8fb2a31468c2afdead",
+      "experiments/shared_loop/sd_intervention.py": "8f8c12b9e6b433961ef55d587166ca15cdba0edb8f5e582adc286da305ae48a9",
+      "looplora/shared_loop/vllm.py": "a0caa10b16023e00d6a200099f94ffba3399c2257d90a20be4261e38d4053a66"
+    },
+    "model": "ouro",
+    "preflight": "9d3441b42e66073e46abd503d5e8a387771c12ddacea29c2f364470487822a90",
+    "prompts": {
+      "C-STANCE": [
+        "e0c1db43a7c448240c35bb7a50adf741558e00b714d6ff66b6e4d71a60416ec6",
+        "d54e5d6ee84e2cd8f658746c8ba6964004dfab930f97e2c3bde46eb1b3d4f662"
+      ],
+      "FOMC": [
+        "9b7bc428c1631d462e44bf8641cd8ba0b042718792b614c93613b5dfe4a901fc",
+        "62bfd9f738e81d5e95143f82912345470adf9346f2baf0fbf82d2fb59885dce4"
+      ]
+    },
+    "requests": 20,
+    "split": "tune",
+    "versions": {
+      "numpy": "2.4.6",
+      "torch": "2.10.0",
+      "transformers": "4.57.6",
+      "vllm": "0.18.0"
+    }
+  }
+}
