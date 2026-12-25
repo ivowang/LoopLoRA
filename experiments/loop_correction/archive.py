@@ -61,6 +61,18 @@ def split_prediction(h, theta, c, before, residual):
     return dict(shared=shared.tolist(), depth=depth.tolist(), error=limit)
 
 
+def first_appearances(batches, stage):
+    """Use training row indices, never text or labels, to identify repeat exposure."""
+    found = set()
+    counts = []
+    for batch in batches:
+        previous = len(found)
+        require(batch and all(i+1 == stage for i,_ in batch), "Mixed or misordered task")
+        found.update(j for _,j in batch)
+        counts.append(len(found)-previous)
+    return counts
+
+
 def evidence(tag, n, method="ours", *, partial=False):
     from experiments.inflora_scaling import protocol as p
     where = root()/method/tag/str(n)
@@ -138,7 +150,9 @@ def evidence(tag, n, method="ours", *, partial=False):
         offset = h["h"][len(before):count].double() @ c.double().flatten()
         before = torch.cat((before, offset))
         effect = split_prediction(h, theta, c, before, rec["b"])
-        stages.append(dict(rec, recomputed=effect, parameters=theta.numel(), coefficients=c.numel(),
+        seen = first_appearances(plan.batches[prior:end],k)
+        stages.append(dict(rec, recomputed=effect, first_seen=seen,
+                           parameters=theta.numel(), coefficients=c.numel(),
                            rms=float(c.square().mean().sqrt()), max_abs=float(c.abs().max())))
         prior = end
     require(len(before) == len(h["b"]) and prior == tip["prior_end"], "Unmatched exit rows")

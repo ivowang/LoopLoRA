@@ -53,6 +53,18 @@ def compare_engines(vllm,native):
                    vllm=x["score"], native=y["score"], vllm_minus_native=x["score"]-y["score"])
 
 
+def timing(steps, seen):
+    """A step that spans two data passes counts as fresh if it includes any unseen row."""
+    hits = [i for i,s in enumerate(steps,1) if s.get("conflicts",0)>0]
+    require(len(steps)==len(seen) and
+            all(0 <= n <= s["rows"] for s,n in zip(steps,seen)), "Wrong first appearances")
+    fresh = sum(n>0 for n in seen)
+    active = sum(seen[i-1]>0 for i in hits)
+    return dict(unique=sum(seen),fresh=fresh,fresh_active=active,
+                repeat=len(seen)-fresh,repeat_active=len(hits)-active,
+                first_active=hits[0] if hits else None,last_active=hits[-1] if hits else None)
+
+
 def trajectory_rows(training):
     steps = training["steps"]
     require(not training["partial"] and training["signature"] == digest(training["configuration"])
@@ -67,6 +79,7 @@ def trajectory_rows(training):
         shared = sum(x["gain_shared"] for x in active)
         extra = sum(x["gain_joint"]-x["gain_shared"] for x in active)
         yield dict(stage=k, task=r["task"], end=r["g"], steps=len(portion),
+                   **timing(portion,r["first_seen"]),
                    examples=sum(x["rows"] for x in portion), tokens=sum(x["tokens"] for x in portion),
                    micro=sum(x["micro"] for x in portion), elapsed=portion[-1]["elapsed"],
                    peak_gib=r["peak_bytes"]/2**30, cal_seconds=r["cal_seconds"],
@@ -153,6 +166,12 @@ def displays(title, totals, tasks, data, names, comparisons, tracks, stages, ora
     lines += table(["任务","更新","触发","占比 %","非零校正步","局部增量 %","系数 RMS","历史行数","所选位置","其中 EOS"],
                    [[r["task"],r["steps"],r["active"],fmt(r["fraction"]),r["nonzero"],
                      fmt(r["extra_pct"],4),fmt(r["c_rms"],6),r["row_count"],r["selected"],r["eos"]] for r in stages])
+    lines += ["### 首次出现和重复暴露时的触发", "",
+              "有新样本表示该有效批中至少一个训练行号此前从未出现。全为重复表示整批行号在该阶段之前的更新中均已出现。分子为触发步数，分母为该类更新总数。最后触发步从本阶段第 1 步开始数。首段没有历史。", ""]
+    lines += table(["任务","不同训练行","有新样本","全为重复","最后触发步","阶段步数"],
+                   [[r["task"],r["unique"],f'{r["fresh_active"]} / {r["fresh"]}',
+                     f'{r["repeat_active"]} / {r["repeat"]}' if r["repeat"] else "—",
+                     r["last_active"] or "—",r["steps"]] for r in stages])
     if oracle:
         lines += ["### 固定标定位置上的间隔变化", "",
                   "以下为离线重算，使用训练片原有的参考前缀和选中位置。按每组内各题等权后再对有效组等权。预测等于共享因子项加轮次系数项。固定竞争者沿用退出时的次选 token，当前竞争者取新权重下最高的非目标 token。失去领先包含并列。", ""]
@@ -239,7 +258,7 @@ def run(records=RECORDS, output=None):
                 "固定种子 101。每个预算独立完成 TRACE 8 项或 CRG 10 项训练。1k 为 1,000 次样本暴露，重复出现也计数。以下各列按同一预算、同一底座和相同 vLLM 设置比较。跨引擎复测在分组页另列。", "",
                 "## 最终分 P 和刚学完的分数 A", "",
                 "每个顺序方法列依次显示 P / A，越高越好。Mixed 只列 P。点击组名查看该预算的完整训练阶段 × 评测任务矩阵、逐题变化和历史间隔检查。", ""]
-    main, retention, comparisons, effects = [], [], [], []
+    main, retention, comparisons, effects, repeats = [], [], [], [], []
     sources = [x for x in records.iterdir() if x.is_dir() and (x/"vllm.json.gz").exists()]
     require(sources, "No complete vLLM trajectory found")
     sources.sort(key=lambda p: (list(MODELS).index(p.name.rsplit("-",1)[0]),
@@ -328,6 +347,12 @@ def run(records=RECORDS, output=None):
                                ("U","learning","A","F_old","P"))])
         count = sum(x["steps"] for x in training[1:])
         active = sum(x["active"] for x in training)
+        fresh, first, repeat, later = [sum(x[key] for x in training[1:]) for key in
+                                       ("fresh","fresh_active","repeat","repeat_active")]
+        require(fresh+repeat == count and first+later == active, "Conflict counts do not close")
+        repeats.append([label,f"{first:,} / {fresh:,}",fmt(100*first/fresh),
+                        f"{later:,} / {repeat:,}" if repeat else "—",
+                        fmt(100*later/repeat if repeat else None)])
         gap = sum(x["extra"] for x in training)
         denom = sum(x["shared"] for x in training)
         end = [r for r in margins if r["after"] == size]
@@ -347,6 +372,9 @@ def run(records=RECORDS, output=None):
     overview += ["## 校正使用量与标定间隔", "",
                  "更新次数不含没有历史的首段。局部增量按触发步累计一阶收益计算。终点间隔取每个旧任务的有效标定组平均，再对旧任务等权。正值表示所选历史位置相对刚学完时的平均间隔增加。位置选择和标定过程只用训练片。", ""]
     overview += table(["组别","触发 / 有历史步数","触发 %","局部增量 %","系数 RMS","预测","固定竞争者","当前竞争者"],effects)
+    overview += ["### 按样本是否重复统计触发", "",
+                 "只计有历史的阶段。依照原始训练行号，按有效批区分至少有一条初次出现的样本，或整批样本都在之前的更新中出现过。每列分别列出触发步数、总步数和比例。", ""]
+    overview += table(["组别","有新样本","触发 %","全为重复","触发 %"],repeats)
     overview += ["## 统计范围", "",
                  "- 同题误差使用任务内规范化提示文本分组，成组重采样 4,000 次，每次保留组内所有重复行，方法和阶段使用相同索引。区间为逐个比较的 2.5% 和 97.5% 分位数，不覆盖随机种子、任务顺序或其他数据集的变化。",
                  "- TRACE 的 MeetingBank、Py150、20Minuten 使用连续指标，其他五项和 CRG 用二值计分。额外列出 TRACE 空白字符敏感性、长度上限命中率和同一提示等权的分数。正式成绩使用原始文本。", "",

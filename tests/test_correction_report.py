@@ -4,6 +4,17 @@ from experiments.loop_correction.report import aggregate, coverage, compare_engi
 
 
 class Report(unittest.TestCase):
+    def test_breakdown_of_conflicts_on_repeated_examples(self):
+        from experiments.loop_correction.report import timing
+        steps = [dict(rows=2,conflicts=c) for c in [3,0,4,0]]
+        row = timing(steps,[2,1,0,0])
+        self.assertEqual((row["unique"],row["fresh"],row["fresh_active"]), (3,2,1))
+        self.assertEqual((row["repeat"],row["repeat_active"],row["last_active"]), (2,1,3))
+        with self.assertRaises(ValueError):
+            timing(steps,[3,1,0,0])
+        with self.assertRaises(ValueError):
+            timing(steps,[2,1,0])
+
     def test_readout_tables_require_a_matched_real_stage(self):
         from experiments.loop_correction.report import readout_tables
         task = dict(task="X",count=2,zero_changed_tokens=1,zero_changed_score=1,zero=0.,
@@ -68,7 +79,7 @@ class Report(unittest.TestCase):
                          cluster=i,tokens=7,length=0,hash=f"answer{i}") for i in (0,1)]) for m,k,j in keys]
         ev = dict(tag="ouro-crg",n=64000,engine="vllm",names=names,entries=frames(coverage(10,ALL)))
         st = [dict(rows=2,tokens=8,micro=1,elapsed=j) for j in range(1,11)]
-        trajectory = [dict(stage=j,weights=f"weights{j}",task=name,calibration=[],conflicts=0,g=j,
+        trajectory = [dict(stage=j,weights=f"weights{j}",task=name,calibration=[],conflicts=0,g=j,first_seen=[2],
                            peak_bytes=12,cal_seconds=1.,b=[],recomputed=dict(error=0.),rms=0.,max_abs=0.)
                       for j,name in enumerate(names,1)]
         train = dict(configuration=cfg,signature=digest(cfg),partial=False,steps=st,

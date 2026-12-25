@@ -8,6 +8,13 @@ from experiments.loop_correction.archive import split_prediction, save_gz, read_
 
 
 class Archive(unittest.TestCase):
+    def test_counts_of_distinct_rows_handle_epoch_boundaries(self):
+        from experiments.loop_correction.archive import first_appearances
+        batches = [[(1,0),(1,1)],[(1,2),(1,2),(1,1)],[(1,0),(1,1)]]
+        self.assertEqual(first_appearances(batches,2), [2,1,0])
+        with self.assertRaises(ValueError):
+            first_appearances(batches,3)
+
     def test_margin_evidence_keeps_only_retained_rows_on_history_cursor(self):
         from experiments.loop_correction.archive import check_margins
         from experiments.long_training_retention.catalog import digest
