@@ -2,6 +2,8 @@
 
 [全部预算、阶段表与图](../../../experiments/long_training_retention/report/overview.md) · [离线复算和补评](../../../experiments/long_training_retention/README.md) · [动机实验的固定版本](https://github.com/ivowang/LoopLoRA/tree/bcfc63a029d1437ba89c3d098034365983acb817/docs/studies/inflora-scaling) · [已核验权重清单](../../../experiments/long_training_retention/report/weights.jsonl) · [SwanLab](../../guides/swanlab.md#长程训练的旧任务保留)
 
+[历史冲突下的分轮校正](research-plan.md) · [独立方法的训练、推理及旧间隔核验](../../../experiments/loop_correction/README.md)
+
 ## 研究问题
 
 把每项任务训练得更久以后，串行模型学完最后一项时的分数有时会下降。可能是各项任务刚学完的开发集得分下降，也可能是后续更新使旧任务的保留变差。这里在各预算自己的训练轨迹内分别测量两项，再做预算间的差分。

@@ -18,6 +18,7 @@ Lag 单独训练在 Ouro TRACE、Ouro CRG、Inkling TRACE、Inkling CRG 上的�
 
 | 测量 | 每次训练的总监督样本暴露量 | 评测 |
 |---|---|---|
+| [§4.16 历史冲突下的分轮校正](#416-历史冲突下的分轮校正) | 从整条任务流 64k 开始，每个预算独立训练 | 种子 101，开发集 |
 | [§4.13 训练量与旧任务保留](#413-训练暴露量与旧任务保留) | 整条任务流从 1k 开始分档，最高档随方法与底座而变 | 种子 101，开发集 |
 | 表 1、表 2、工作记忆与 [§4.15 跨轮 Q/V 适配](#415-同一-token-的跨轮-qv-适配) | TRACE 35.235k，CRG 48k，各一档 | 种子 11，测试集 |
 
@@ -177,6 +178,39 @@ $$
 分式中的量均对应投影 $\ell$。首段无历史项。该目标约束单段内在固定输入上的近似变化。独立版外，组合组分别与原生 LoRA、SD-LoRA、InfLoRA 一起更新。原方法保留自己的方向选择、冻结和提交规则。另设只给 SD-LoRA 增加历史项的对照，取 $T_0=H,T_1=0$，上式分式简化为 $\|H-H^-\|_F^2/\|H^-\|_F^2$。
 
 **固定配方。** 每个新增模块取 $q=5$，初始两路输出因子为零，学习率 $3\times10^{-4}$，缩放为 1，$\lambda=1$。Ouro 和 Inkling 分别新增 1,474,560 和 768,000 个可训练参数，组合组另计原方法的参数。训练分界用于更新历史统计和重建优化器，组合组还执行原方法的分界操作。只在原生末轮监督答案及 EOS。[方法与推导](docs/studies/cross-loop-operators/method.md) · [原有方法的训练规则](docs/studies/cross-loop-operators/cooperation.md) · [实现与运行记录](experiments/shared_loop/README.md)
+
+### 2.3 历史冲突下的分轮校正
+
+§4.16 使用一套跨任务共享的秩 8 因子 $\theta=\{A_\ell,B_\ell\}$。循环核第 $d$ 次调用的 Q 或 V 投影 $\ell$ 取
+
+$$
+W_{\ell,d}=W^0_\ell+B_\ell\operatorname{diag}(1+c_{\ell,d})A_\ell,\qquad
+\sum_{d=1}^D c_{\ell,d}=0.
+$$
+
+各轮增量的平均为 $B_\ell A_\ell$。每个分量有 $D-1$ 个独立的校正系数，Ouro 和 Inkling 分别增加 1,152 和 384 个自由度。$c$ 从零开始，初始任务只更新共享因子。训练器可以看到任务边界。推理时将各轮增量合并到对应投影，所有输入使用同一组权重，不输入任务编号。
+
+**退出任务时记录的统计。** 在每个非末任务训练结束时，取该阶段最先出现的 128 个不同训练样本，每 32 个样本一组。对每道题，在参考前缀下保留末轮读出中目标 token 严格领先的位置，包含 EOS。计算目标 logit 减去最高非目标 logit 的间隔，先在每题的保留位置上平均，再在有覆盖的题上平均。每个有效组形成一个标量 $m_j$。记 $G_j=\nabla_\theta m_j$，$H_j=\Pi\nabla_c m_j$，其中 $\Pi$ 对每个投影的每个分量沿轮次去均值。两组梯度在退出时计算并固定。由所有历史组得到 $G,H$。新行的余量 $b_j$ 初始化为零，此后按每步实际写入的位移 $v,z$ 累加 $G_jv+H_jz$。
+
+**遇到冲突时的更新。** 当前任务只计算原生末轮的交叉熵，记其梯度为 $g_\theta,g_c$。共享因子用 AdamW 产生提议 $u$，只更新一次优化器状态。令 $R=\|u\|_2$、$\tilde b=\max(b,0)$，冲突行集合为 $\mathcal I=\{j:\tilde b_j+G_j u<0\}$。若集合为空，则使用 $(u,0)$。有冲突时先求共享解
+
+$$
+v_0\in\arg\min_{\|v\|_2\le R,\;Gv\ge-\tilde b}g_\theta^\top v .
+$$
+
+随后将轮次位移限制在 $\mathcal Z=\operatorname{span}\{H_j^\top:j\in\mathcal I\}$，求解
+
+$$
+\begin{aligned}
+\min_{v,z}\quad & g_\theta^\top v+g_c^\top z\\
+\text{s.t.}\quad & Gv+Hz\ge\min(0,Gv_0),\\
+& \|v\|_2^2+\rho\|z\|_2^2\le R^2,\qquad z\in\mathcal Z.
+\end{aligned}
+$$
+
+两个问题均约束所有历史行，不等式和最小值逐行计算。首次标定时固定 $\rho=\max\{\operatorname{median}_j(\|H_j\|_2^2/\|G_j\|_2^2),\eta^2p/(0.1^2 q)\}$，其中 $p$ 为共享参数量，$q$ 为实际存储的轮次系数个数，$\eta$ 为共享因子学习率。$c$ 只在第二个问题中更新。由于 $(v_0,0)$ 可行，第二个问题的最优一阶目标不高于第一个。该关系只涉及本步和固定的梯度摘要。各阶段的实际间隔及自由生成分数另行测量。
+
+[约束与单行闭式推导](docs/studies/long-training-retention/research-plan.md#44-哪些冲突能从循环结构中受益) · [训练及求解器](experiments/loop_correction/README.md)
 
 ## 3. 两种 Fisher 基线
 
@@ -1631,6 +1665,14 @@ TRACE 前六次切换的旧题 $\delta_a$ 均值在 Ouro 和 Inkling 上分别�
 全部条件计分 247,078 次，另有 46,754 次重载复测，包含同一题在多次切换及不同条件下的重复生成。总数还包括仅保护 SD-LoRA 的回退、SD-LoRA 的分项干预和末阶段关闭整支的条件。联合训练的模型关闭一支后，另一支仍保留联合训练时的权重。末阶段关闭上轮读取、回退一段内的整个 Lag 更新、从头训练时不加 Lag 分别对应三种干预。
 
 [完整条件与区间](experiments/shared_loop/report/rollback.md) · [末阶段关闭分支图](experiments/shared_loop/report/rollback-dependence.pdf) · [逐次分差](experiments/shared_loop/report/rollback-switches.csv) · [各条件逐任务得分](experiments/shared_loop/report/rollback-tasks.csv)
+
+### 4.16 历史冲突下的分轮校正
+
+沿用 §4.13 的种子 101、训练池和开发集。Ouro 和 Inkling 分别运行 4 轮和 3 轮，TRACE 按官方顺序 1 学习 8 项任务，CRG 按发布顺序学习 10 项任务。训练只监督末轮，冻结底座。§2.3 的共享因子以 $3\times 10^{-4}$ 学习率和零权重衰减连续更新，梯度裁剪阈值为 1。128 条标定题均从当前任务已训练的样本中取，标定前向与反向另计。
+
+主比较使用同底座、同预算和相同队列设置的 vLLM 贪心解码。对照为静态 InfLoRA、多深度 Fisher 和离线混合 LoRA。按任务记录进入前的分数 $U_i$、刚学完的分数 $A_i$ 和全部训练结束后的分数 $P_i$。报告 $A_i-U_i$、$A_i-P_i$ 及正负变化分项。任务等权，另将无后继训练的末项从旧任务均值中排除。混合训练只报告终点。原生解码器的复测结果与 vLLM 分列。
+
+[预算、模型、微批与校验规则](experiments/loop_correction/README.md)
 
 ## 5. 实验范围与重复计量
 
