@@ -394,7 +394,7 @@ def generate(tag,final):
         for name in ("averages.csv","tasks.csv"):
             (dest/name).unlink(missing_ok=True)
     for size,names in ((len(full),("exposure","mixed","inflora")),
-                       (counts["plain_exposure"],("plain",)),
+                       (counts["plain_exposure"],("plain","means")),
                        (sum(r["budget"] in LONG for r in series),("prefix",)),
                        (sum(r["budget"] in EXTRA for r in series),("prefix-extra",))):
         if size<2:
@@ -435,6 +435,9 @@ def generate(tag,final):
     lines.extend(["","## A　固定任务数","",f"完整训练 {t} 项。曲线追踪终点的逐任务分数，横轴按样本暴露量翻倍。",""])
     if full:
         endpoint_table(lines,full,tag)
+        if counts["plain_exposure"]>=2:
+            lines.extend(["![两个串行方法的即时均分与三个方法的最终均分](means.png)","",
+                          "[十任务均分 PDF](means.pdf) · [逐任务即时分与最终分](immediate.md)",""])
         if len(full)>=2:
             lines.extend(["![逐任务分数随总样本暴露量的变化](exposure.png)","",
                           "[曲线 PDF](exposure.pdf) · [混合 LoRA](mixed.png) · [串行 InfLoRA](inflora.png)"])

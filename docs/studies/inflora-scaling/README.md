@@ -96,7 +96,9 @@ InfLoRA 与混合 LoRA 的分差反映两套完整配方，同时受到累计容
 
 <!-- /all-endpoints -->
 
-**Ouro × CRG 的串行原始 LoRA。** [逐任务终点曲线](../../../experiments/inflora_scaling/report/ouro-crg/plain.png)和[即时与最终得分](../../../experiments/inflora_scaling/report/ouro-crg/immediate.md)分别展示不同训练量下的十任务表现。在 1k 档，各任务刚学完时合计答对 325 题，最终答对 412 题。在 4k 档，两者分别为 466 和 345 题。两档是独立训练，不能把跨档差异当作同一轨迹的变化。
+**Ouro × CRG 的串行原始 LoRA。** [十任务均分图](../../../experiments/inflora_scaling/report/ouro-crg/means.png)用相同纵轴并列展示刚学完各项时和全部训练结束后的成绩。串行原始 LoRA 的即时均分从 1k 的 12.70 升至 256k 的 54.77。九档中最终均分最高的是 64k 的 27.46，九个终点均低于混合 LoRA。InfLoRA 的最终均分在 1k 低于串行原始 LoRA，在其余八档均更高。[逐任务终点曲线](../../../experiments/inflora_scaling/report/ouro-crg/plain.png) · [即时与最终分数](../../../experiments/inflora_scaling/report/ouro-crg/immediate.md)
+
+在 1k 档，串行原始 LoRA 各任务刚学完时合计答对 325 题，最终答对 412 题。在 4k 档，两者分别为 466 和 345 题。两档是独立训练，不能把跨档差异当作同一轨迹的变化。
 
 在 [4k 的逐阶段记录](../../../experiments/inflora_scaling/report/ouro-crg/serial.md)中，第四项 caesar_cipher 学完后，串行原始 LoRA 的已见均分降到 0.49%（5/1,024）。固定看前三项的同一批 768 题，命中数由第三阶段的 63 降到第四阶段的 5，第七阶段回到 67，十任务终点是 49。这样可以排除仅仅加入第四项、改变均分分母带来的下降。
 

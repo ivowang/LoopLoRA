@@ -397,7 +397,9 @@ Ouro 和 Inkling 分别使用原生四轮和三轮，种子均为 101。每对�
 
 <!-- /scores -->
 
-只更新一组共享的原始 LoRA 因子时，4k 的[串行训练](experiments/inflora_scaling/report/ouro-crg/serial.md)在各项学完时的平均分为 18.20，最终为 13.48，同预算混合组为 26.99。此处可以沿同一条轨迹区分即时学习与后续变化。例如第三项 binary_matrix 在本项结束时答对 33/256，第四项结束时为 0/256，到全程终点为 17/256。仅凭中间阶段的低分，无法判断这项能力在终点保留了多少。
+[Ouro × CRG 的十任务均分图](experiments/inflora_scaling/report/ouro-crg/means.png)显示，只更新一组共享的原始 LoRA 因子时，串行组在九档预算下的最终分均低于同预算混合组。串行组的即时均分随预算增加从 12.70 升至 54.77，最终均分在 64k、128k 和 256k 分别为 27.46、27.30 和 25.94。
+
+沿[同一条串行训练轨迹](experiments/inflora_scaling/report/ouro-crg/serial.md)可以区分即时学习与后续变化。例如在 4k 下，原始 LoRA 在第三项 binary_matrix 结束时答对 33/256，第四项结束时为 0/256，到全程终点为 17/256。仅凭中间阶段的低分，无法判断这项能力在终点保留了多少。
 
 在 128k 下，串行原始 LoRA 的即时均分为 54.14，高于 InfLoRA 的 50.47。学完十项后，前者为 27.30，后者为 50.23，混合 LoRA 为 50.98。将[前九项的 2,304 题](experiments/inflora_scaling/report/ouro-crg/immediate.md#前九项中同一道题的答对情况)在各自轨迹内逐题配对，原始 LoRA 有 711 题由对变错、24 题由错变对，InfLoRA 分别为 22 题和 16 题。原始 LoRA 由对变错的题中有 602 题在终点仍满足 CRG 的输出格式要求。
 

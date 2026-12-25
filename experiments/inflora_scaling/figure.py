@@ -1,6 +1,6 @@
 """Camera-ready exposure and task-count panels. Missing pairs remain gaps."""
 from argparse import ArgumentParser
-from math import nan
+from math import ceil, isfinite, nan
 from statistics import fmean
 
 from experiments.ouro_peft_scaling.figure import GRID_LINE, INK, MUTED, style
@@ -11,6 +11,8 @@ from .extra.schedule import EXTRA
 from .scope import TRACK
 
 NAMES = {"mixed":"Mixed LoRA","inflora":"Sequential InfLoRA","plain":"Sequential LoRA"}
+CURVES = [("mixed","#215EAD","s","-",9.2),("inflora","#B74818","o","--",6.4),
+          ("plain","#007A66","^",(0,(2,2)),5.9)]
 
 
 def load(tag):
@@ -96,14 +98,49 @@ def exposures(tag,values,scores,modes):
     return fig
 
 
+def means(values):
+    """Ouro CRG. Only serial methods have an observation at each task boundary."""
+    from matplotlib import pyplot as plt
+    model,bench,tasks,depth = settings(TRACK)
+    rows = [values.get((n,len(tasks)),{}) for n in GRID]
+    fig = plt.figure(figsize=(14.4,6.2),facecolor="white")
+    maximum = 0.
+    for col,(phase,title,subtitle) in enumerate([
+            ("immediate","At task completion","Each task scored just after learning it"),
+            ("final","At the end of training","All tasks scored at the same checkpoint")]):
+        ax = fig.add_axes([.06+col*.5,.254,.416,.596])
+        ax.set_xscale("log",base=2)
+        ax.set_xlim(GRID[0]/1.22,GRID[-1]*1.22)
+        axis(ax,GRID,[f"{n//1000}k" for n in GRID],"Full training budget (examples)","Mean dev pass@1 (%)")
+        ax.text(0,1.15,title,color=INK,weight="bold",fontsize=16,transform=ax.transAxes)
+        ax.text(0,1.065,subtitle,color=MUTED,fontsize=10.8,transform=ax.transAxes)
+        for mode,c,m,ls,size in CURVES:
+            if mode=="mixed" and phase=="immediate":
+                continue
+            key = "all_mixed" if mode=="mixed" else f"all_{mode}_{phase}"
+            y = [float(v[key]) if v.get(key) not in (None,"") else nan for v in rows]
+            maximum = max(maximum,max((v for v in y if isfinite(v)),default=0))
+            line, = ax.plot(GRID,y,label=NAMES[mode],color=c,linewidth=2.2,ls=ls,marker=m,
+                            markersize=size,markeredgecolor="white",markeredgewidth=.7)
+            line.set_gid(mode+"-"+phase)
+    top = 10*max(1,ceil(maximum/10))
+    for panel in fig.axes:
+        panel.set_yticks(range(0,top+1,10))
+        panel.set_ylim(-1.5,top+1.5)
+    fig.legend(*ax.get_legend_handles_labels(),loc="center",bbox_to_anchor=(.5,.101),
+               ncols=3,columnspacing=3,handlelength=3,frameon=False,fontsize=11)
+    note(fig,f"{TITLES[model]}   ·   {bench.upper()}   ·   d = {depth}   ·   "
+             "Ten tasks, equally weighted. Mixed LoRA has no task boundaries.")
+    return fig
+
+
 def prefixes(tag,values,budgets=LONG):
     from matplotlib import pyplot as plt
     model,bench,tasks,depth = settings(tag)
     x = list(range(1,len(tasks)+1))
     count_panels = len(budgets)
-    styles = [("mixed","#215EAD","s","-",9.2),("inflora","#B74818","o","--",6.4)]
-    if any(r.get("seen_plain") not in (None,"") for (n,k),r in values.items() if n in budgets):
-        styles.append(("plain","#007A66","^",(0,(2,2)),5.9))
+    present = any(r.get("seen_plain") not in (None,"") for (n,k),r in values.items() if n in budgets)
+    styles = CURVES if present else CURVES[:2]
     # Keep three panels readable when the PNG is scaled to a page width.
     width = 5.6 if count_panels==3 else 7.2
     fig = plt.figure(figsize=(width*count_panels,6.2),facecolor="white")
@@ -152,6 +189,7 @@ def render(tag):
     if tag!=TRACK:
         return
     if sum(k==len(settings(tag)[2]) and bool(r["all_plain"]) for (n,k),r in values.items())>=2:
+        save(means(values),suite/"means")
         save(exposures(tag,values,scores,("plain",)),suite/"plain")
     if sum(n in LONG for n,k in values)>=2:
         save(prefixes(tag,values),suite/"prefix")

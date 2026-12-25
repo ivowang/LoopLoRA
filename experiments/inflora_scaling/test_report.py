@@ -232,6 +232,26 @@ def test_crg_question_ids_and_turnover():
         changes(early,dict(a=hit,b=hit,c=wrong,e=hit,f=invalid))
 
 
+def test_mean_panels_use_distinct_serial_observations():
+    mpl = pytest.importorskip("matplotlib")
+    mpl.use("Agg")
+    from matplotlib import pyplot as plt
+    from .figure import means
+    row = dict(all_plain_immediate="51",all_plain_final="25",all_inflora_immediate="45",
+               all_inflora_final="43",all_mixed="46")
+    fig = means({(1000,10):row,(2000,10):dict(row,all_plain_immediate=""),
+                 (4000,2):dict(row,all_mixed="99")})
+    left,right = fig.axes
+    assert left.get_ylim()==right.get_ylim() and left.get_ylim()[1]>=51
+    assert left.get_xscale()==right.get_xscale()=="log"
+    assert [l.get_gid() for l in left.lines]==["inflora-immediate","plain-immediate"]
+    assert [l.get_gid() for l in right.lines]==["mixed-final","inflora-final","plain-final"]
+    assert [l.get_ydata()[0] for ax in (left,right) for l in ax.lines]==[45,51,46,43,25]
+    assert isnan(left.lines[1].get_ydata()[1]) and right.lines[2].get_ydata()[1]==25
+    assert all(isnan(l.get_ydata()[2]) for ax in (left,right) for l in ax.lines)
+    plt.close(fig)
+
+
 def test_crg_response_binding():
     import gzip
     import json

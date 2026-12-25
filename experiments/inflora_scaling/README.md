@@ -136,7 +136,7 @@ done
 - immediate.md 和 immediate.csv 列出每项任务刚学完时和全部任务结束时的得分。变化为最终分减即时分。仅 Ouro × CRG 另有 serial.md 和 serial.csv，列出每次完整阶段评测。表中的即时均分取对角线，当前均分取当前阶段的前 k 项，最终均分取最后阶段的相同任务。
 - [Ouro × CRG 的逐题变化](report/ouro-crg/changes.csv)由 [paired_answers.py](paired_answers.py) 读取已核验的原生回答生成。每次串行训练按题目 ID 配对即时与最终回答，核对回答摘要、ID、题数和两次命中数。both、lost、gained、neither 依次为两次均对、由对变错、由错变对和两次均错的题数。逐项文件包含末项，immediate.md 另列前九项合计。
 - lost_invalid 和 lost_length 只统计由对变错的题，分别表示最终回答未通过 [CRG 格式检查](../../looplora/crg_scoring.py) 和生成触达长度上限。这两个子集可以重叠。均不改动原始分数。
-- exposure 和各方法的单图画逐任务终点成绩。prefix、prefix-extra 仅画 Ouro × CRG 在已见任务上的当前均分。图均输出 PNG、PDF 和 SVG。
+- exposure 和各方法的单图画逐任务终点成绩。Ouro × CRG 的 [means](report/ouro-crg/means.png) 并列呈现两种串行方法的即时均分和三种方法的最终均分。横轴为整条轨迹的总预算，左图每个点取十个任务各自结束时的分数。prefix、prefix-extra 仅画 Ouro × CRG 在已见任务上的当前均分。图均输出 PNG、PDF 和 SVG。
 
 ## 复核训练日志和逐题回答
 
