@@ -35,6 +35,14 @@
 | [Inkling × CRG 64k](inkling-crg-64k.md) | InfLoRA | +3.63 | -5.43 | -1.80 | +25.74 | -24.96 |
 | [Inkling × CRG 64k](inkling-crg-64k.md) | 多深度 Fisher | +1.88 | -2.93 | -1.05 | +26.95 | -25.31 |
 
+## 普通顺序 LoRA 的同预算复测
+
+普通顺序 LoRA 的权重来自另一台训练机。逐步核对训练批次和监督 token 数，再在本机按相同的 vLLM 队列重测完整矩阵。初始化一致，首段两者都只训练共享因子。末列比较首段训练结束后的因子摘要。该比较包含训练环境差异。分差为分轮校正减顺序 LoRA。
+
+| 组别 | 分轮校正 A / P / 旧项 F | 顺序 LoRA A / P / 旧项 F | Δ(A − U) | ΔA | 旧项 ΔF | ΔP | 首段因子 |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| Ouro × CRG 64k | 48.83 / 23.87 / 27.73 | 50.51 / 27.50 / 25.56 | -2.66 | -1.68 | +2.17 | -3.63 | 不同 |
+
 ## 校正使用量与标定间隔
 
 更新次数不含没有历史的首段。局部增量按触发步累计一阶收益计算。终点间隔取每个旧任务的有效标定组平均，再对旧任务等权。正值表示所选历史位置相对刚学完时的平均间隔增加。位置选择和标定过程只用训练片。
@@ -91,4 +99,4 @@ SwanLab 私有项目 loora。每条记录按训练签名、步号、指标名与
 
 ## 数据文件
 
-[swanlab.csv](swanlab.csv) · [cells.csv](cells.csv) · [transitions.csv](transitions.csv) · [endpoint-loss.csv](endpoint-loss.csv) · [training.csv](training.csv) · [paths.csv](paths.csv) · [budgets.csv](budgets.csv) · [tasks.csv](tasks.csv) · [pairs.csv](pairs.csv) · [pair-tasks.csv](pair-tasks.csv) · [margin-groups.csv](margin-groups.csv) · [margins.csv](margins.csv) · [constraint-signs.csv](constraint-signs.csv) · [probes.csv](probes.csv) · [decoders.csv](decoders.csv) · [native.csv](native.csv) · [matrix-operations.csv](matrix-operations.csv) · [readout-tasks.csv](readout-tasks.csv) · [readout.csv](readout.csv)
+[swanlab.csv](swanlab.csv) · [cells.csv](cells.csv) · [transitions.csv](transitions.csv) · [endpoint-loss.csv](endpoint-loss.csv) · [training.csv](training.csv) · [paths.csv](paths.csv) · [budgets.csv](budgets.csv) · [tasks.csv](tasks.csv) · [pairs.csv](pairs.csv) · [pair-tasks.csv](pair-tasks.csv) · [margin-groups.csv](margin-groups.csv) · [margins.csv](margins.csv) · [constraint-signs.csv](constraint-signs.csv) · [probes.csv](probes.csv) · [decoders.csv](decoders.csv) · [native.csv](native.csv) · [matrix-operations.csv](matrix-operations.csv) · [readout-tasks.csv](readout-tasks.csv) · [readout.csv](readout.csv) · [serial-source.csv](serial-source.csv)
