@@ -39,7 +39,7 @@ python -m "$study.figures"
 | 中间阶段的旧任务读出 | 其中 9 条 | 249 | 62,669 |
 | 合计 | 56 条不同轨迹 | 1,217 | 294,301 |
 
-首批 39 条为 Multi-depth Fisher，17 条为静态 InfLoRA。中间阶段补评均为前者。[即时与终点回执](report/receipts.csv)和[中间阶段回执](report/intermediate.csv)分别保存各单元的预算、累计暴露量、权重摘要、推理环境和得分。部分作业从已核验的批次恢复，表中仅统计纳入分析的输出。另两条原机静态 InfLoRA 轨迹单列，未计入本机生成量。
+首批 39 条为 Multi-depth Fisher，17 条为静态 InfLoRA。中间阶段补评均为前者。[即时与终点回执](report/receipts.csv)和[中间阶段回执](report/intermediate.csv)分别保存各单元的预算、累计暴露量、权重摘要、推理环境和得分。部分作业从已核验的批次恢复，表中仅统计纳入分析的输出。另有[静态 InfLoRA 高预算归档](report/inflora-budgets/README.md)，未计入本机生成量。
 
 [SwanLab 的 9 条测量记录](../../docs/guides/swanlab.md#长程训练的旧任务保留)均已结束。按预算和数值核对了 663 条指标序列、3,106 个标量点。[回读结果](report/swanlab.json)
 
@@ -157,3 +157,22 @@ CUDA_VISIBLE_DEVICES='' python -m "$study.inflora_archive" \
 ```
 
 [原机数据源](report/inflora-ouro-crg/source.json)记录两个串行归档和一份混合对照归档的 SHA-256。此处 `path.csv` 的 `is_seen` 表示该任务是否已学，`seen` 为累计暴露量。`stages.csv` 的损失沿用总任务数 10 作分母。`observations.csv.gz` 有 5,120 行，每行对应一个训练预算和一道开发题。A、P、M 分别为串行即时、串行最终和混合最终的逐题得分。
+
+## 静态 InfLoRA 的高预算阶段分解
+
+[高预算表与逐任务数据](report/inflora-budgets/README.md)仅检查种子 101、原生末轮、固定任务数下的 64k、128k 和 256k。原始输入固定到 `52575ccb4d9ad397fe16dc1914c8abca2402f30a`。在主分支根目录运行以下命令，使用已安装本仓库依赖及原生打分器的环境。需要原始 TRACE、CRG 的开发和测试划分（测试提示用于排除与开发集重叠的题目），无需模型权重或训练日志目录。
+
+```bash
+git fetch origin looplora/ouro-crg-e1-order
+git cat-file -e 52575ccb4d9ad397fe16dc1914c8abca2402f30a^{commit}
+CUDA_VISIBLE_DEVICES='' OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 \
+  python -m experiments.long_training_retention.paired_history
+```
+
+[paired_history.py](paired_history.py) 从 Git 对象读取原机压缩档、主评与重放回执及各阶段的公开分数，不切换工作分支。使用原任务顺序、规范化去重和开发集 ID，逐项核对投影摘要、训练记录标识、生成文本和评分。7 条完整轨迹共 628 个单元，另有三条只有终点，共 26 个单元。四套任务流的混合对照逐项核查原先 [observations.csv.gz](report/observations.csv.gz) 中的 M 与该提交的控制表是否一致。程序不重建训练更新、不重新解码。首批发布的 Ouro CRG 两档在此复用，不重复计作训练。
+
+- `levels.csv` 含 12 个组合，空值表示该档未发布对应阶段。完整轨迹内 `items.csv.gz` 共 16,166 行，包含开发行号、规范化提示组、混合终点 M、即时 A、最终 P、训练前分数和末任务之前的分数。末项没有旧题读出。第一项没有训练前分数。
+- `stages.csv` 保留全部 654 个阶段与评测任务组合，包括尚未学习的任务。每条完整轨迹从两个相邻的累计暴露次数重建当前任务的训练量，并与原先相同预算的训练分配表核对。
+- `tasks.csv` 按位置列举 66 项，`loss` 和 `gain` 是 A 到 P 逐题正、负变化分别取绝对值后的均分，其中 loss 对应下降。二值题给出 `lost` 和 `gained` 数量。各阶段的 `limit` 表示触及生成上限的题数，`tokens` 表示每题生成长度均值，CRG 的 `invalid` 表示格式错误数。
+- `task-changes.csv` 的 48 行是高预算减低预算，`share` 按全部任务数作分母，`without` 将当前项从评测宏均分剔除。训练过程不变。对应五组均分及区间见 `contrasts.csv`。重抽种子与原机首批统计保持一致。
+- `last-transition.csv` 比较最后一项学习前后对各旧任务的影响，包含所有题及两个预算、两个时点均自然结束的同一批题。在每个候选子集内以规范化提示为单位有放回抽样 20,000 次，固定随机种子 101。

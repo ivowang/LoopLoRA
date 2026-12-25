@@ -6,7 +6,7 @@
 
 把每项任务训练得更久以后，串行模型学完最后一项时的分数有时会下降。可能是各项任务刚学完的开发集得分下降，也可能是后续更新使旧任务的保留变差。这里在各预算自己的训练轨迹内分别测量两项，再做预算间的差分。
 
-原始终点曲线只能给出最后的总分变化。我们用已有权重重建各任务边界，补评 56 条串行轨迹的即时和终点得分，并对其中 9 条补齐所有中间阶段的旧任务得分。合计核验本机 1,217 个评测单元、294,301 条回答。另两条已在原机测完全矩阵的静态 InfLoRA 轨迹仅作归档复算。全部测量沿用现有训练结果。
+原始终点曲线只能给出最后的总分变化。我们用已有权重重建各任务边界，补评 56 条串行轨迹的即时和终点得分，并对其中 9 条补齐所有中间阶段的旧任务得分。合计核验本机 1,217 个评测单元、294,301 条回答。另有[静态 InfLoRA 的高预算原机轨迹](#高预算的逐任务复核)，单独使用原机即时和终点评测。全部测量沿用现有训练结果。
 
 ## 主要区间的观测
 
@@ -227,9 +227,26 @@ $$
 
 [两张完整的训练阶段与评测任务表](../../../experiments/long_training_retention/report/inflora-ouro-crg/README.md) · [归档逐题数值](../../../experiments/long_training_retention/report/inflora-ouro-crg/observations.csv.gz) · [原机核验方式](../../../experiments/long_training_retention/README.md#原机静态-inflora-补充对照)
 
-### 原分支后续进度与本研究的范围
+### 高预算的逐任务复核
 
-[原分支 8f428df 的固定任务数实验](https://github.com/ivowang/LoopLoRA/blob/8f428df0447c31c9dec845647ba439ebf79fa041/experiments/inflora_scaling/report/README.md)又发布了若干早期预算的静态 InfLoRA 终点。Ouro TRACE、Inkling TRACE、Ouro CRG、Inkling CRG 的已发布末档依次为 32k、8k、256k 和 64k。四组各自的串行终点最高分都在对应的末档。首批 17 条本机补评与两条完整原机归档的范围保持固定。这里没有把后续新发布的早期档位拼入本机曲线，也没有将不同任务数的曲线纳入比较。
+[静态 InfLoRA 全部预算表](../../../experiments/long_training_retention/report/inflora-budgets/README.md)固定到[原分支 52575cc](https://github.com/ivowang/LoopLoRA/tree/52575ccb4d9ad397fe16dc1914c8abca2402f30a/experiments/inflora_scaling)。在 64k、128k 和 256k 的 12 个组合中，7 组有完整矩阵，3 组只有顺序训练终点和混合训练终点，Inkling TRACE 的两档高预算只有混合对照。上节两条 Ouro CRG 轨迹已经包含在内。没有插入不同任务数的训练或对调评测后端。
+
+以同一总预算的混合终点 M 为参照，逐项计算 M − P = (M − A) + (A − P)。前一项衡量该任务刚学完时离混合终点有多远，后一项衡量之后的净丢分。混合训练可从开始就访问全部任务。逐项对照还列出开训前分数、段内变化、最后阶段变化和二值任务的对错转换数。
+
+| 静态 InfLoRA 256k | M | A | P | M − A | A − P | M − P |
+|---|---:|---:|---:|---:|---:|---:|
+| Ouro TRACE | 57.30 | 52.94 | 51.05 | +4.36 | +1.90 | +6.26 |
+| Ouro CRG | 55.20 | 55.00 | 54.88 | +0.20 | +0.12 | +0.31 |
+| Inkling CRG | 52.89 | 50.16 | 49.88 | +2.73 | +0.27 | +3.01 |
+
+**Ouro TRACE 的预算差分。** 128k 到 256k，终点下降 3.86 分，即时分下降 2.29，净遗忘增加 1.57 [−0.80, +3.89]。逐题丢分增加 0.72 分，逐题得分减少 0.85 分。该组的 64k 终点为 57.60，之前各阶段的成绩缺失，无法计算从 64k 开始的两部分变化。
+
+- **首任务与末任务。** 256k 的 C-STANCE 刚学完时比混合低 6.25 分，此时没有已学任务。20Minuten 刚学完时比混合低 0.79 分，后续没有训练。两者都不能直接解释为历史约束带来的代价。
+- **开训前与段内增益。** ScienceQA 从 128k 到 256k 的即时成绩下降 2.34 分。开训前成绩从 21.88 降至 17.97，段内增益从 59.38 增至 60.94。只比较即时成绩会漏掉起点的变化。
+- **答题变化。** NumGLUE-cm 有 41 题。刚学完和最终答对数在 128k 为 24、27，在 256k 为 19、19。两档从对变错的题数都是 2，反向的题数从 5 变为 2。这一列对终点降幅贡献 2.44 分，剩余七列重新平均后下降 1.62 分。
+- **顺序中的位置。** MeetingBank 的即时得分仅下降 0.34 分，终点低 5.86 分。最后一项训练前后，两档分别变化 −2.29 和 −7.82 分，差值 −5.54 [−8.08, −2.97]。仅比较四次生成都自然结束的 156 题，差值为 −4.02 [−7.41, −0.60]。该子集根据结果筛选，区间没有多重校正，固定顺序无法区分最后位置和最后任务的影响。
+
+[逐任务分差与剔除](../../../experiments/long_training_retention/report/inflora-budgets/task-changes.csv) · [相同开发题的终止条件对照](../../../experiments/long_training_retention/report/inflora-budgets/last-transition.csv) · [654 个阶段分数](../../../experiments/long_training_retention/report/inflora-budgets/stages.csv) · [逐题配对数值](../../../experiments/long_training_retention/report/inflora-budgets/items.csv.gz)
 
 ## 解释范围
 
