@@ -1346,9 +1346,28 @@ $J-P$ 是从即时到最终逐题丢掉的分数之和按题和任务归一化�
 | Ouro CRG | 54.88 | 55.90 | 56.45 | 55.20 | −0.70 [−1.91, +0.51] | −1.25 [−2.50, 0.00] |
 | Inkling CRG | 49.88 | 51.25 | 52.58 | 52.89 | +1.64 [+0.43, +2.85] | +0.31 [−0.90, +1.52] |
 
-Inkling CRG 的混合终点答对 1,354 题，InfLoRA 终点答对 1,277 题。保留终点全部得分，再加上即时对、最终错的 35 题，共 1,312 题。另有 34 题即时与最终都答错、其间至少一次答对。分别为 binary_alternation 16 题、jugs 13 题、isomorphic_strings 4 题、base_conversion 1 题。
+Inkling CRG 的混合终点答对 1,354 题，InfLoRA 终点答对 1,277 题。保留终点全部得分，再加上即时对、最终错的 35 题，共 1,312 题。另有 34 题即时与最终都答错、其间至少一次答对。分别为 binary_alternation 16 题、jugs 13 题、isomorphic_strings 4 题、base_conversion 1 题。其中 21 题只答对一次，5 题多次答对但不相邻，8 题至少连续两个任务边界答对。
 
 [逐题选择的定义与分表](experiments/long_training_retention/report/learning-gaps/paths.md) · [任务级区间](experiments/long_training_retention/report/learning-gaps/paths-by-task.csv)
+
+#### CRG 256k 的逐题交集
+
+在混合终点答对、顺序终点答错的题上，依次区分即时答对、仅在中间阶段答对、从即时至终点均未答对的题。反向列为混合终点答错、顺序终点答对的题。各组使用相同的 2,560 道开发题。混合和静态 InfLoRA 使用原机读出，Multi-depth Fisher 使用 A800 复测。
+
+| 底座 | 顺序方法 | 即时对 | 仅中间对 | 均未对 | 混合独有 | 反向 | 净差 |
+|---|---|---:|---:|---:|---:|---:|---:|
+| Ouro | InfLoRA | 15 | 4 | 116 | 135 | 127 | +8 |
+| Ouro | Multi-depth Fisher | 36 | 6 | 91 | 133 | 111 | +22 |
+| Inkling | InfLoRA | 23 | 19 | 131 | 173 | 96 | +77 |
+| Inkling | Multi-depth Fisher | 19 | 20 | 109 | 148 | 106 | +42 |
+
+Ouro 上混合答对的 1,413 题中，35 题在两种顺序方法的所有上述读出中均未答对。Inkling 上为 47/1,354。混合答错、两种顺序方法最终都答对的题数分别为 69 和 40。
+
+以第七项 jugs 为例，Inkling 上混合答对 112 题，静态 InfLoRA 从该项训练结束至最终依次答对 86、89、88、84 题。四次答对题的并集有 112 题，其中 75 题也在混合终点答对。即时到最终有 15 题由对转错，13 题由错转对。Ouro 的混合终点答对 87 题，InfLoRA 依次答对 96、100、98、94 题。
+
+两底座的上述 2,560 份 jugs 输出均通过格式检查并自然结束。对每份输出固定其实际动作总数，在水量状态图上求达到目标还需的最少动作数，记录余下动作数首次不足的位置。Inkling 上混合对、InfLoRA 最终错有 56 题，反向有 28 题。将前一组的错误类型计数减去后一组，动作总数本已不足、第 1、2、3 及第 4 步起首次不足的净题数依次为 +5、+11、+2、+10 和 0。Ouro 对应为 −1、−7、+3、+2 和 −4。这里的步数指倒水动作，分组在查看结果后选取。
+
+[逐项分解和动作核验](experiments/long_training_retention/report/learning-gaps/crg-histories.md) · [逐题交集图](experiments/long_training_retention/report/learning-gaps/crg-histories.pdf) · [动作位置与最短解长度](experiments/long_training_retention/report/learning-gaps/jugs-actions.csv)
 
 [完整预算与阶段表](experiments/long_training_retention/report/overview.md) · [比较区间与阶段测量](docs/studies/long-training-retention/README.md) · [固定题失答率](experiments/long_training_retention/report/figures/fixed-cohort.pdf) · [推理与统计代码](experiments/long_training_retention/README.md) · [TRACE 逐任务分解](experiments/long_training_retention/report/figures/trace-tasks.pdf) · [Ouro 末档](experiments/long_training_retention/report/figures/trace-last.pdf) · [CRG 逐任务分解](experiments/long_training_retention/report/figures/crg-tasks.pdf)
 

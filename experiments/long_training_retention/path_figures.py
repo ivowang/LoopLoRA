@@ -168,6 +168,111 @@ def prefix_plot(plt):
     save(plt, fig, OUT, "prefix")
 
 
+def history_plot(plt):
+    """Disjoint outcomes on the same CRG prompts. Counts, no resampling of unions."""
+    from matplotlib.patches import Rectangle
+    from .figures import GOLD, save
+
+    data = [r for r in read_csv(OUT / "crg-histories.csv") if int(r["budget"]) == 256000]
+    require(len(data) == 40, "Expected two models by two methods")
+    fig = plt.figure(figsize=(14.2, 10.3), facecolor="white")
+    put = fig.text
+    put(0.03, 0.951, "CRG  256k     混合终点答对的题，顺序模型在哪个阶段答对过", weight="bold", size=18.4)
+    put(
+        0.03,
+        0.918,
+        "开发集 · 种子 101 · 每组 2,560 题。只从该任务刚学完时起，逐题核对其后每个任务边界。单位为题。",
+        color=MUTED,
+        size=11.4,
+    )
+
+    def panel(bottom, top, n, bounds, ticks):
+        ax = fig.add_axes([0.245, bottom, 0.347, top - bottom], facecolor="none")
+        ax.set(xlim=bounds, ylim=(n - 0.5, -0.5), yticks=[])
+        ax.set_xticks(ticks, labels=[str(abs(v)) for v in ticks])
+        ax.grid(axis="x", lw=0.65, color=GRID)
+        ax.axvline(0, color=MUTED, lw=0.8, zorder=1)
+        ax.tick_params(axis="x", length=0, pad=4, labelsize=9)
+
+        def row(i, values, colors, *, header=False):
+            y = top + 0.018 if header else top - (i + 0.5) * (top - bottom) / n
+            for x, v, c in zip((0.665, 0.741, 0.813, 0.888, 0.969), values, colors, strict=True):
+                put(
+                    x,
+                    y,
+                    str(v),
+                    ha="right",
+                    va="center",
+                    size=10.8,
+                    color=c,
+                    weight="bold" if header else "normal",
+                )
+            return y
+
+        return ax, row
+
+    put(0.03, 0.858, "01    混合答对、顺序最终答错的题", weight="bold", size=14)
+    put(0.392, 0.858, "三段相加为右侧合计。反向列为顺序最终答对、混合答错的题。", size=10.6, color=MUTED)
+    ax, row = panel(0.625, 0.795, 4, (0, 180), [0, 30, 60, 90, 120, 150, 180])
+    colors = (RED, GOLD, BLUE, NAVY, GREEN)
+    row(0, ["即时答对", "仅中间对", "均未答对", "合计", "反向"], colors, header=True)
+    for j, (tag, method_id) in enumerate(
+        ((t, m) for t in ("ouro-crg", "inkling-crg") for m in ("inflora", "fisher"))
+    ):
+        part = [r for r in data if r["tag"] == tag and r["method"] == method_id]
+        require([r["task"] for r in part] == list(CRG), "Changed task order")
+        v = [sum(int(r[k]) for r in part) for k in ("old", "later", "never", "mixed_only", "final_only")]
+        require(sum(v[:3]) == v[3] <= 180, "Inconsistent mixed-only answers")
+        y = row(j, v, colors)
+        if j % 2 == 0:
+            put(0.03, y, tag.split("-")[0].capitalize(), va="center", weight="bold")
+        put(0.103, y, "InfLoRA" if method_id == "inflora" else "Multi-depth Fisher", va="center", size=10.8)
+        for idx in range(3):
+            ax.barh(j, v[idx], height=0.53, left=sum(v[:idx]), color=colors[idx])
+    put(0.03, 0.548, "02    Inkling · InfLoRA 在每项上答对过哪些题", size=14, weight="bold")
+    put(
+        0.03,
+        0.514,
+        "顺序侧取从刚学完到最后至少答对一次的题。两侧重合的题不进入差异条形图。",
+        size=10.8,
+        color=MUTED,
+    )
+    ax, row = panel(0.133, 0.452, 10, (-50, 50), [-40, -20, 0, 20, 40])
+    colors = (GREEN, BLUE, NAVY, MUTED, MUTED)
+    row(0, ["仅顺序", "仅混合", "重合", "顺序总数", "混合总数"], colors, header=True)
+    put(0.39, 0.469, "仅顺序", color=GREEN, size=10.5, ha="right", va="center")
+    put(0.448, 0.469, "仅混合", color=BLUE, size=10.5, va="center")
+    cells = [r for r in data if r["method"] == "inflora" and r["tag"] == "inkling-crg"]
+    for j, r in enumerate(cells):
+        e, u, k, m = [int(r[f]) for f in ("ever_only", "never", "ever", "mixed")]
+        require(k - e == m - u and max(e, u) <= 50, "Disjoint totals differ")
+        y = row(j, (e, u, k - e, k, m), colors)
+        if r["task"] == "jugs":
+            require((k, m, k - e, e, u, int(r["stages"])) == (112, 112, 75, 37, 37, 4), "Changed caption")
+            fig.add_artist(
+                Rectangle((0.018, y - 0.0157), 0.964, 0.0314, facecolor=TINT, edgecolor="none", zorder=-1)
+            )
+        put(0.03, y, f"{j + 1:02d}", va="center", size=9.2, color=MUTED)
+        put(0.062, y, r["task"], va="center", size=10.9)
+        ax.barh(j, -e, height=0.58, color=GREEN)
+        ax.barh(j, u, height=0.58, color=BLUE)
+    put(
+        0.03,
+        0.068,
+        "jugs 的两侧各 112 题，重合 75 题，分别有 37 题只在一侧答对。顺序侧共查看四个检查点，混合侧只查看终点。",
+        size=11.3,
+        weight="bold",
+    )
+    put(
+        0.03,
+        0.033,
+        "逐题取并集需要参考答案，不能当作单一检查点的成绩。混合与静态 InfLoRA 使用原机读出，Multi-depth Fisher 使用 A800 复测。",
+        size=10.4,
+        color=MUTED,
+    )
+    save(plt, fig, OUT, "crg-histories")
+
+
 def main():
     from matplotlib.backends.backend_pdf import PdfPages
 
@@ -228,6 +333,7 @@ def main():
             )
         require(pdf.get_pagecount() == 9, "Missing pages")
     prefix_plot(plt)
+    history_plot(plt)
 
 
 if __name__ == "__main__":

@@ -327,6 +327,14 @@ $$
 
 [逐任务分差与剔除](../../../experiments/long_training_retention/report/inflora-budgets/task-changes.csv) · [相同开发题的终止条件对照](../../../experiments/long_training_retention/report/inflora-budgets/last-transition.csv) · [654 个阶段分数](../../../experiments/long_training_retention/report/inflora-budgets/stages.csv) · [逐题配对数值](../../../experiments/long_training_retention/report/inflora-budgets/items.csv.gz)
 
+## CRG 上两个方法会不会漏掉同一批题
+
+[开发集逐题历史和动作分解](../../../experiments/long_training_retention/report/learning-gaps/crg-histories.md) · [单页图](../../../experiments/long_training_retention/report/learning-gaps/crg-histories.pdf) · [所有任务](../../../experiments/long_training_retention/report/learning-gaps/crg-histories.csv)
+
+256k 上，混合终点答对、静态 InfLoRA 和 Multi-depth Fisher 从对应任务完成起到训练结束均未答对的题，在 Ouro 上有 35 题，Inkling 有 47 题。反向看混合答错的题，两种顺序方法最终都答对的分别有 69 和 40 题。前者对两种顺序方法使用所有已测任务边界，后者只用终点。Fisher 的读出来自 A800，其余来自原机。
+
+Inkling 256k 的 jugs 有 256 题。混合终点和 InfLoRA 刚学完分别有 112 和 86 题答对。后续三次任务切换后有 84 题答对，含 15 道失答和 13 道新增。对这四个 InfLoRA 检查点逐题取并集，共答对过 112 题，其中 75 题也在混合终点答对。用状态图搜索核对每个动作及余下动作数，分开记录长度不足与在各动作之后不再能按原长度完成的情况。
+
 ## 解释范围
 
 这项分解可定位分数变化发生在任务结束之前还是之后。即时表现也受先前任务、固定数据反复训练与优化状态影响，无法仅据 $A$ 判断过拟合或前向迁移。固定深度下的这组数据也没有隔离循环深度的因果影响。

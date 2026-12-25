@@ -14,6 +14,8 @@ CSV 中的区间在每个任务内按提示簇重抽，所有时点使用同一�
 
 [Ouro CRG 只混合前 i 项的参照](prefix.md) · [五档预算、十项任务的分差](prefix-by-task.csv)
 
+[CRG 答对题交集与倒水题的动作分解](crg-histories.md) · [单页图](crg-histories.pdf)
+
 [Ouro TRACE 逐项表](ouro-trace.md) · [Inkling TRACE 逐项表](inkling-trace.md) · [Ouro CRG 逐项表](ouro-crg.md) · [Inkling CRG 逐项表](inkling-crg.md)
 
 ## 种子 101 的开发集，完整轨迹从 64k 起

@@ -215,3 +215,21 @@ CUDA_VISIBLE_DEVICES='' OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 \
 每个预算重新核验静态 InfLoRA 的 100 个阶段与任务组合。混合参照对阶段 1 至 9 只重评当期新任务，每档九个单元，含主评与重放。各阶段核对任务、题号、权重摘要、训练回执、步数、样本暴露和监督 token 数。第十阶段复用已归档的全任务混合分，末项 C 直接等于 M。64k 及以上的各项 M、A、P 逐题与已发布阶段表交叉核验。每档使用 2,560 条开发题，五档重复使用相同题目。
 
 前缀训练的样本安排来自[动机实验的方法文档](https://github.com/ivowang/LoopLoRA/tree/52575ccb4d9ad397fe16dc1914c8abca2402f30a/docs/studies/inflora-scaling)。此处复算分数，不重跑训练，不在不同前缀之间沿用模型。各项的 20,000 次提示簇重抽对 M、C、A、P 配对，种子按任务固定，与原高预算表一致。逐项剔除仅改变计分列。
+
+## CRG 的逐题历史与倒水题动作
+
+[分组定义与结果](report/learning-gaps/crg-histories.md) · [逐任务数字](report/learning-gaps/crg-histories.csv) · [共同答对题](report/learning-gaps/crg-overlap.csv) · [首次不可达位置](report/learning-gaps/jugs-actions.csv)
+
+从主分支的数值表直接复算，只需 CPU。最后一行会重绘逐题对照和前缀参照的图，包含 [CRG 单页图](report/learning-gaps/crg-histories.pdf)。
+
+```bash
+export CUDA_VISIBLE_DEVICES='' OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1
+study=experiments.long_training_retention
+python -m "$study.crg_histories"
+python -m "$study.jug_actions"
+python -m "$study.path_figures"
+```
+
+- [crg_histories.py](crg_histories.py) 合并九条轨迹的 126,720 条逐题读出。各任务从第一个已完成的边界开始，至最后一个边界。每条轨迹共 55 个任务与阶段组合。固定预算档内，按顺序核对同题的 M、A、P、提示簇和中间阶段分数。从 [InfLoRA 的 46,080 条中间读出](report/learning-gaps/crg-inflora-intermediate.csv.gz)与 [Fisher 的中间读出](report/intermediate-items.csv.gz)取当期任务和末阶段之间的部分。静态 InfLoRA 的逐题最高分与原有归档逐项核对。每个任务的 `stages` 包含刚学完和最后时点，末任务只有一个时点。
+- [jug_actions.py](jug_actions.py) 使用两个底座各五份输出，混合终点和第 7 至 10 项完成后的 InfLoRA。每份均为相同的 256 道开发题。原始动作和提示保留在既有归档。[逐题编码](report/learning-gaps/jugs-items.csv)中 −1 表示终态正确，0 表示列表长度不足，正数表示给定实际动作总数后首个使剩余步数不足的动作位置。`_length` 表示动作数，`_matches` 为解析后的动作列表是否等于参考答案。动作表的 `left_first` 是左对、右错且右侧从第 1 步后已无法在剩余动作内答对的题数，`right_first` 反向。无前缀的列是两者的差。原生评分按最终水量判定成功。
+- 从固定的 `52575cc` 和本地原始开发集核验原始答案时，先给 `crg_histories` 加 `--from-archive`，再给 `jug_actions` 加同一选项。前者重算五条静态 InfLoRA 轨迹、核对主评与重放并提取中间读出。后者复算倒水题的最短步数和所有动作前缀的可达性，检查原判分、同题配对、回答格式和终止条件。两者均不加载模型。

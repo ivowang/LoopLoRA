@@ -257,6 +257,7 @@ def render(rows, tasks, branch):
         "[Ouro TRACE 八项](trace-256k.png) · [固定预算同结构对照](same-structure.png)",
         "[同一道题上，混合领先的分数何时丢失](paths.md) · [双向分差的 9 页图](paths.pdf) · [共同答对题的失答计数](binary-by-task.csv)",
         "[Ouro CRG 只混合前 i 项的参照](prefix.md) · [五档预算、十项任务的分差](prefix-by-task.csv)",
+        "[CRG 答对题交集与倒水题的动作分解](crg-histories.md) · [单页图](crg-histories.pdf)",
         " · ".join(f"[{title(tag)} 逐项表]({tag}.md)" for tag in TAGS),
     ]
     for split, caption in ((LONG, "种子 101 的开发集，完整轨迹从 64k 起"), (SHORT, "种子 11 的固定预算测试集")):
