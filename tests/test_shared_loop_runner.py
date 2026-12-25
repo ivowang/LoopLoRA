@@ -54,7 +54,10 @@ def test_unproven_formal_prefix_never_acquires_a_strict_training_origin(tmp_path
         strict_start(path,"seal","changed")
 
 
-def test_joint_sd_control_is_audited_before_any_comparison(tmp_path):
+def test_joint_sd_control_is_audited_before_any_comparison(tmp_path, monkeypatch):
+    from experiments.shared_loop import controls
+    # The archived control location is normally read from the experiment environment.
+    monkeypatch.setattr(controls, "ROOT", tmp_path)
     arms = (*CORE, "protect-sd-lora")
     todo = candidates(tmp_path, "formal", arms, [])
     assert len(todo) == 20
@@ -70,7 +73,14 @@ def test_joint_sd_control_is_audited_before_any_comparison(tmp_path):
     delayed.touch()
     ready = candidates(tmp_path, "formal", arms, [])
     assert len([j for j in ready if j.kind == "evaluate"]) == 20
-    assert len([j for j in ready if j.kind == "control"]) == 18
+    scheduled = [j for j in ready if j.kind == "control"]
+    assert len(scheduled) == 18 and sum(len(j.stages) for j in scheduled) == 54
+    for job in scheduled:
+        for stage in job.stages:
+            path = controls.marker(job.bench, job.arm, stage)
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.touch()
+    assert not any(j.kind == "control" for j in candidates(tmp_path, "formal", arms, []))
 
 
 def test_verify_wave_rejects_any_mismatched_batch_order_before_generation(monkeypatch):
@@ -86,7 +96,9 @@ def test_verify_wave_rejects_any_mismatched_batch_order_before_generation(monkey
         runner.verify_wave(validation.PROTECTED_WAVE,"bound")
 
 
-def test_planner_never_reuses_a_gpu_or_schedules_uncommitted_weights(tmp_path):
+def test_planner_never_reuses_a_gpu_or_schedules_uncommitted_weights(tmp_path, monkeypatch):
+    from experiments.shared_loop import controls
+    monkeypatch.setattr(controls, "ROOT", tmp_path)
     jobs = candidates(tmp_path, "formal", CORE, [])
     assert len(jobs) == 16
     assert {j.arm for j in jobs[:4]} == set(CORE)

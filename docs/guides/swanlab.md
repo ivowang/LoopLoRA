@@ -6,6 +6,12 @@
 
 2026 年 12 月 17 日核对时，四条混合训练记录的状态均为 `FINISHED`。每条 TRACE 记录包含 39 个指标、3,094 个标量点，每条 CRG 记录包含 67 个指标、4,237 个标量点。合计 14,662 个标量点的步数和值通过[逐点核验](../../experiments/mixed-lora-seed11/README.md#swanlab)。训练和评测曲线使用累计优化步数，`final/*` 的横坐标是原生推理深度。
 
+## 共享跨轮 Q/V 适配
+
+2026 年 12 月 25 日在私有项目 `loora` 中核对了 20 条新增训练及评测记录和 4 条原生 SD-LoRA 开发干预记录。这 24 条记录独立于上面的 72 条历史训练。按分组 `shared-loop-seed11`、实验名前缀 `Shared QV` 或 [CSV 中的运行 ID](../../experiments/shared_loop/report/swanlab.csv) 定位。状态均为 `FINISHED`，52,592 个封存事件、640,400 个标量的步号和数值与本地记录一致。未封存的临时曲线不并入训练统计。
+
+[复现与日志核对](../../experiments/shared_loop/README.md) · [每步本地日志](../../experiments/shared_loop/report/logs/) · [同模式参照](../../experiments/shared_loop/report/overview.md) · [四条原生干预记录](../../experiments/shared_loop/report/sd-swanlab.csv)
+
 ## 跨轮工作记忆
 
 [方法](../studies/working-memory/method.md) · [三组实验协议](../studies/working-memory/README.md) · [复现与追踪命令](../../experiments/working_memory/README.md)

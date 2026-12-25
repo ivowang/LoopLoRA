@@ -153,5 +153,22 @@ def publish(out=OUTPUT):
     (out/"trajectories.html").write_text(page(payload))
 
 
+def update_index(out):
+    """Add companion links and clarify the last task after the sealed report is built."""
+    path = out / "overview.md"
+    text = path.read_text().replace("末项只经历一次读出", "末任务的即时分与最终分相同，不计入 L")
+    links = ("[离线交互对比](trajectories.html) · [旧任务保留图](old-task-retention.pdf) · "
+             "[配对分差图](paired-effects.pdf) · [最后一次切换](final-switch.md) · "
+             "[TRACE 空白敏感性](whitespace.md) · [推理计时](timing.md)")
+    title = "# 共享跨轮 Q/V 适配实验"
+    if links not in text:
+        text = text.replace(title, title + "\n\n" + links, 1)
+    path.write_text(text)
+    for setting in SETTINGS:
+        path = out / setting / "README.md"
+        path.write_text(path.read_text().replace("按行查看各次更新后的知识保留", "每行列出一个阶段结束时的全部任务得分"))
+
+
 if __name__ == "__main__":
     publish()
+    update_index(OUTPUT)

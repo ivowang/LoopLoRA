@@ -1,10 +1,18 @@
 # LoopLoRA 文档
 
-以 main 分支上的论文草稿为写作入口。本页索引完整分数、方法定义、复现实验和运行日志。 [paper.md](../paper.md) · [72 条训练记录 CSV](results.csv) · [两种 Fisher 基线及推导](studies/shared-fisher-lora/method.md) · [指标定义](../paper.md#43-指标与矩阵) · [归档标识](#实验名称与归档标识)
+以 main 分支上的论文草稿为写作入口。本页索引完整分数、方法定义、复现实验和运行日志。 [paper.md](../paper.md) · [表 1 及对照的 72 条记录](results.csv) · [两种 Fisher 基线及推导](studies/shared-fisher-lora/method.md) · [指标定义](../paper.md#43-指标与矩阵) · [归档标识](#实验名称与归档标识)
 
-**共享跨轮 Q/V 研究**　[SD-LoRA 的 32 次切换](../experiments/shared_loop/report/sd-interventions.md) · [逐次变化图](../experiments/shared_loop/report/sd-effects.pdf) · [论文 §4.15](../paper.md#415-同一-token-的跨轮-qv-适配) · [实验记录和复现](../experiments/shared_loop/README.md) ·　[无任务编号的共享跨轮 Q/V 适配](studies/cross-loop-operators/README.md) · [与 SD-LoRA、LoRA、InfLoRA 联合训练](studies/cross-loop-operators/cooperation.md) · [候选方法](studies/cross-loop-operators/method.md) · [实验设计](studies/cross-loop-operators/protocol.md) · [工程验收](studies/cross-loop-operators/checks.md) · [旧 WM 分析](studies/cross-loop-operators/diagnosis.md)
+**共享跨轮 Q/V 适配（Lag）**　[论文 §4.15](../paper.md#415-同一-token-的跨轮-qv-适配) · [方法、控制组与解释范围](studies/cross-loop-operators/README.md) · [实验与复现](../experiments/shared_loop/README.md) · [SwanLab](guides/swanlab.md#共享跨轮-qv-适配)
 
-**跨轮工作记忆（Ours）**　[方法与投影推导](studies/working-memory/method.md) · [12 张矩阵与逐任务差异](../experiments/working_memory/report/overview.md) · [三组实验协议](studies/working-memory/README.md)
+| 查看内容 | 数据与图 |
+|---|---|
+| 同一 vLLM eager 模式下的 40 张矩阵 | [按分数打开矩阵](../experiments/shared_loop/report/overview.md) · [汇总 CSV](../experiments/shared_loop/report/scores.csv) · [全部 3,280 格](../experiments/shared_loop/report/matrices.csv) · [交互对比，下载后离线打开](../experiments/shared_loop/report/trajectories.html) |
+| 旧题、末任务和配对区间 | [旧项即时与最终分](../experiments/shared_loop/report/old-task-retention.pdf) · [分差与区间图](../experiments/shared_loop/report/paired-effects.pdf) · [逐题配对](../experiments/shared_loop/report/paired.md) · [末次切换](../experiments/shared_loop/report/final-switch.md) · [TRACE 空白敏感性](../experiments/shared_loop/report/whitespace.md) |
+| 训练、推理和诊断 | [训练用量](../experiments/shared_loop/report/budget.csv) · [优化与梯度](../experiments/shared_loop/report/optimization.md) · [分支变化](../experiments/shared_loop/report/local-sources.md) · [SD-LoRA 逐次切换图](../experiments/shared_loop/report/sd-switches.pdf) · [调参片干预](../experiments/shared_loop/report/sd-interventions.md) · [vLLM 效率](studies/cross-loop-operators/throughput.md) |
+
+本节含 20 条新训练轨迹和 20 条复用训练权重的参照。表 1 和下方 72 条历史记录保留原有评测。Ouro 的两套评测使用不同的推理设置，比较 Lag 时请使用本节的同模式参照。
+
+**跨轮工作记忆（表 1 的 Ours）**　[方法与投影推导](studies/working-memory/method.md) · [12 张矩阵与逐任务差异](../experiments/working_memory/report/overview.md) · [三组实验协议](studies/working-memory/README.md)
 
 [联合训练分差与区间](../experiments/working_memory/report/joint-effects.pdf) · [即时与最终得分](../experiments/working_memory/report/immediate-final.pdf) · [逐任务交互对比](../experiments/working_memory/report/trajectories.html) · [旧任务与末任务](../experiments/working_memory/report/old-tasks.md) · [配对统计](../experiments/working_memory/report/paired.md) · [格式复核](../experiments/working_memory/report/format.md) · [论文 §4.14](../paper.md#414-跨轮工作记忆与适配器联合训练)
 
@@ -151,7 +159,7 @@
 
 ## 计分与核验
 
-按训练轨迹去重后，持续学习实验共 68 张矩阵。两种秩 8 Fisher 基线在读出和梯度路径对照中重复展示，每条轨迹只计一次。下表排除冻结底座的阶段 0、离线混合训练和独立生成复测。
+[results.csv](results.csv) 的 72 条历史记录中，按训练轨迹去重后的顺序训练共 68 张矩阵。§4.15 的 20 条新增轨迹[单独列出](../experiments/shared_loop/report/overview.md)。两种秩 8 Fisher 基线在读出和梯度路径对照中重复展示，每条轨迹只计一次。下表排除冻结底座的阶段 0、离线混合训练和独立生成复测。
 
 | 范围 | 每套配置 | 阶段矩阵 | 训练阶段 | 阶段 × 测试任务 | 生成记录 |
 | --- | ---: | ---: | ---: | ---: | ---: |

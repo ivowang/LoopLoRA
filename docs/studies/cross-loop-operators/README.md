@@ -1,10 +1,30 @@
 # 共享跨轮 Q/V 适配与持续学习
 
-**2026-12-25 实施版**　[本批固定配方、检查与复现命令](../../../experiments/shared_loop/README.md)。不使用任务编号、提示路由或任务专属的共享模块。独立版在训练分界只更新统计并按基线重置优化器。既有实验见 [paper.md](../../../paper.md)。
+**2026-12-25 固定训练预算**　[本批固定配方、检查与复现命令](../../../experiments/shared_loop/README.md)。不使用任务编号、提示路由或任务专属的共享模块。独立版在训练分界只更新统计并按基线重置优化器。既有实验见 [paper.md](../../../paper.md)。
 
 [方法与推导](method.md) · **[与 SD-LoRA 等方法联合训练](cooperation.md)** · [完整实验协议](protocol.md) · [实现验收](checks.md) · [固定输入检验](fixed-inputs.md) · [旧 WM 诊断](diagnosis.md) · [文档索引](../../README.md)
 
 [旧题和当期题的分支变化](../../../experiments/shared_loop/report/local-sources.md) · [训练过程和历史项复算](../../../experiments/shared_loop/report/optimization.md) · [开发集分支回退](rollback.md) · [vLLM 调度测量](throughput.md)
+
+## 固定预算下的结果
+
+[完整矩阵](../../../experiments/shared_loop/report/overview.md) · [逐项交互对比](../../../experiments/shared_loop/report/trajectories.html) · [配对区间](../../../experiments/shared_loop/report/paired.md) · [旧任务保留](../../../experiments/shared_loop/report/old-task-retention.pdf) · [分差图](../../../experiments/shared_loop/report/paired-effects.pdf) · [逐次切换图](../../../experiments/shared_loop/report/sd-switches.pdf)
+
+Ouro 四轮、Inkling 三轮，均使用原生末轮监督和生成。每组使用种子 11 和一个顺序。共完成 20 条新增训练和 20 条同模式参照的全阶段评测。TRACE 每项 5 遍，CRG 每项 3 遍。下面是严格计分的最终均分差，单位为百分点，方法减参照。
+
+| 方法 | 参照 | Ouro TRACE | Ouro CRG | Inkling TRACE | Inkling CRG |
+|---|---|---:|---:|---:|---:|
+| Lag | LoRA | +3.92 | −5.900 | +33.22 | +0.325 |
+| Lag + LoRA | LoRA | +8.75 | +2.150 | +32.83 | −0.425 |
+| Lag + InfLoRA | InfLoRA | −7.75 | −15.300 | −7.24 | −15.025 |
+| Lag + SD-LoRA | SD-LoRA | +23.79 | −2.600 | +34.50 | +4.050 |
+| 仅保护 SD-LoRA | SD-LoRA | +24.36 | −5.875 | +38.22 | −0.350 |
+| Lag + SD-LoRA | 仅保护 SD-LoRA | −0.57 | +3.275 | −3.72 | +4.400 |
+
+- **末任务与旧项**　[按评测任务列拆分](../../../experiments/shared_loop/report/task-contributions.csv)后，Inkling CRG 的 Lag + SD-LoRA 较 SD-LoRA 多答对 162 题，其中末任务 ab 多 177 题，其余九项合计少 15 题。Ouro CRG 的 Lag + LoRA 较 LoRA 多 86 题，对应末项多 147 题，旧九项少 61 题。
+- **格式敏感性**　[同一批预测的首尾空白复核](../../../experiments/shared_loop/report/whitespace.md)保留严格计分，同时给出去空白后的区间。Inkling TRACE 的 Lag 相对 LoRA 分差从 +33.219 变为 +2.208。不同计分规则下的失答不应直接解释为知识损失。
+- **两条分支**　在 TRACE，Lag + SD-LoRA 相对仅保护组的旧项即时分在 Ouro 和 Inkling 分别高 5.70 和 2.29 分，旧项末分分别低 0.75 和 4.24 分。[最后一次切换](../../../experiments/shared_loop/report/final-switch.md)区分双方均保留、只有一方保留与双方均失答。联合组同时增加容量和跨轮输入，不能把对照差值单独归给上一轮缓存。
+- **范围**　两种底座的五种新配置在两项基准上的最终均分均低于同设置的 InfLoRA 和两种 Fisher。训练量、顺序和种子固定。本批没有按训练量分档，没有测量随预算增加的峰值或峰后趋势。
 
 ## 研究问题
 
@@ -12,7 +32,7 @@
 2. 当训练时间变长时，约束两轮共同产生的输出变化，能否减少旧题失答？
 3. 将同一模块放到现有方法上时，能否帮助已出现明显遗忘的方法，同时保有强基线的能力？
 
-## 推荐的共享版本
+## 本批使用的跨轮适配器
 
 每个冻结循环核 Q、V 投影上只增加 $A,B_0,B_1$，跨任务和循环共用。若原有持续学习方法贡献的增量为 $H$，单轮使用
 
@@ -26,7 +46,7 @@ $$
 - **训练期间**始终用原生末轮答案 CE。历史项直接约束入口与当前的两路总映射变化，包括 $H$ 的变化。每个投影跨阶段累计两个输入的平均能量和平均内积。三项统计让代价可以区别跨轮误差的放大与抵消。它对真实方向分布作了简化。
 - **分界时**模型参数原样延续，新增模块不清零，也不另外保存每个任务的权重。独立版的训练持久张量为 Ouro 1,474,704、Inkling 768,072 个 FP32 标量，另有一个计数。普通秩 8 LoRA 分别为 1,572,864、835,584。联合版另加原方法的全部状态。
 
-## 优先看哪些方法
+## 原始基线与对照的选择
 
 下表是之前种子 11 的独立基线净遗忘 $L=-{\rm BWT}$，正值越大表示旧项平均下降越多。来自[主表原始值](../../results.csv)。本节只列原生方法的历史口径。
 
@@ -39,7 +59,9 @@ $$
 
 [逐阶段复算](cooperation.md)显示，TRACE 上 SD-LoRA 的两个底座都在训练 20Minuten 时损失最多。CRG 上两者都在训练 caesar_cipher 时损失最多，尤其是刚学会的 binary_matrix。要检查不同机制，不能把一种现象外推到全部任务。
 
-## 最重要的对照
+## 研究计划中的对照
+
+本批已完整训练四种使用 Lag 的配置及仅保护 SD-LoRA。下表列出完整研究设计。Now2、无保护、去交叉项、改写提示和长程多预算均未在本批训练。
 
 | 问题 | 直接对照 |
 |---|---|

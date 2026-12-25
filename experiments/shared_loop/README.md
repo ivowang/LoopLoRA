@@ -2,6 +2,22 @@
 
 [方法](../../docs/studies/cross-loop-operators/method.md) · [宿主规则](../../docs/studies/cross-loop-operators/cooperation.md) · [研究计划](../../docs/studies/cross-loop-operators/protocol.md) · [工程验收](../../docs/studies/cross-loop-operators/checks.md)
 
+## 固定预算结果
+
+[40 张完整矩阵](report/overview.md) · [分数 CSV](report/scores.csv) · [3,280 个阶段与评测任务组合](report/matrices.csv) · [逐步日志](report/logs/) · [完整预算](report/budget.csv) · [开发审计](report/audits.csv)
+
+| 分析 | 入口 |
+|---|---|
+| 对比任意已配对的两种方法 | [离线交互页](report/trajectories.html)下载后用浏览器打开，选择底座、基准、方法和参照，可按格查看逐任务成绩及各次切换对最终分差的贡献 |
+| 即时分、末分与净遗忘 | [旧任务保留图](report/old-task-retention.pdf) · [分差与 95% 区间图](report/paired-effects.pdf) · [逐题配对](report/paired.md) · [116 个方法对的区间](report/intervals.csv) |
+| 哪些题失答、哪些题恢复 | [按题分解与逐项剔除](report/stability.md) · [最后一次切换](report/final-switch.md) · [首尾空白敏感性](report/whitespace.md) · [旧九项共同答对题](report/crg-retention.csv) |
+| SD-LoRA 在什么阶段变化 | [旧方向范数及旧题分差](report/sd-switches.pdf) · [原生、保护、联合三组数据](report/optimization-sd-directions.csv) · [SD-LoRA 的逐次干预](report/sd-interventions.md) |
+| 推理开销 | [正式测试中 1,023,520 次请求](report/timing.md) · [vLLM 设备利用率与调度设置](../../docs/studies/cross-loop-operators/throughput.md) |
+
+![四组设置下旧项刚学完和末阶段均分](report/old-task-retention.png)
+
+## SD-LoRA 的开发集干预
+
 [SD-LoRA 32 次切换及配对区间](report/sd-interventions.md) · [贡献图 PDF](report/sd-effects.pdf)
 
 ![两个模型与两个基准逐次切换的旧幅度和新方向贡献](report/sd-effects.png)
@@ -12,12 +28,12 @@
 
 - [x] 低秩历史项与真实宿主映射。将数值及各因子梯度逐项与显式小矩阵核对。
 - [x] 原生前向和反向、无任务号的缓存、真实输入统计。核对检查点重算与保存恢复。
-- [ ] 复用原数据清单、批次、原生末轮 CE 和原有三种方法的训练规则，核算逐步样本及 token。
+- [x] 复用原数据清单、批次、原生末轮 CE 和原有三种方法的训练规则，核算逐步样本及 token。
 - [x] vLLM eager 按物理 Q/V 投影注入，校验预填充、逐 token 解码、混批和换权重。
 - [x] 全新独立审查者检查实现、协议、数据、报告与运行脚本，关闭阻断问题后做真实网络验收。
 - [x] 按下表完成标准预算训练，封存 180 个阶段权重和逐步日志。20 条轨迹通过匿名开发审计。
-- [ ] 按同权重生成全任务矩阵，复算逐题变化。
-- [ ] 归档运行清单、实际预算、例外、失败、配对结果及完整矩阵。
+- [x] 按同权重生成全任务矩阵，复算逐题变化。
+- [x] 归档运行清单、实际预算、例外、失败、配对结果及完整矩阵。
 
 [完整预检与独立审查](report/preflight.md)覆盖 4 项拟合、20 条三阶段短训和 40 次独立恢复重放，比较 14,976 个张量。28 组权重条件共 16,128 个位置，首选命中 15,743 个，前十命中 16,127 个。六条轨迹触发至少一个需要追加复核的告警。原始观测、物理读写、单例与混批、EOS 前后统计及独立结论分别保留。训练和推理实现的 CPU 检查通过 166 项。
 
@@ -26,6 +42,10 @@
 2026-12-24 16:54（北京时间）在 GPU 0–3 启动正式队列。启动前固定了 [20 份训练配置签名、20 份基线记录和预检摘要](report/release-3e45fa01222cca47.json)，对应代码版本 `aa3bf44`。规范化 JSON 的 SHA-256 为 `4179021372953de1aaabdeaf75dc31c929f9a2a470599ae75514f022ccf8c0ea`。训练、审计和测试运行时均核对相同的配置与来源。
 
 2026-12-25 10:48（北京时间）全部训练和匿名开发审计完成，正式测试开始。[训练复核](report/optimization.md)汇总 52,200 步的优化记录和 160 次切换的历史项。[固定输入测量](report/fixed-inputs.md)对比 5,760 个投影的实际变化与统计估计。[相对变化校准](report/calibration.md)在相同提示上再核对局部变化与入口能量之比。[分支变化](report/local-sources.md)进一步区分旧题和当期新题。
+
+2026-12-25 15:57（北京时间）正式队列整批验收完成，16:02 完成逐题复核。累计测试生成 2,047,040 条，其中新增轨迹 1,023,520 条、本轮重测 307,056 条、同模式历史输出 716,464 条。新轨迹各阶段内部计时之和为训练 69.159 GPU 小时、匿名开发审计 0.476 GPU 小时、正式测试 16.825 GPU 小时，不含模型启动、预检、基线和干预。
+
+独立复核从矩阵重算 40 组指标，核对 52,200 步日志及预算、20 份基线归档、18 项任务的数据文件和 696 个区间点估计。另抽查 40,194 条测试与 2,856 条开发审计预测。按提示聚类时，CPU 端 Transformers 4.57.6 发出分词正则提示。保持相同 Inkling 快照，在该环境及服务端 Transformers 5.25.1 对两个基准全部 11,794 行测试输入单独编码并按任务复算截断后 token 序列摘要，18 项均相同。离线交互页在 320、390、736、1160 像素宽度各核对了 116 个配对。
 
 **运行环境。** 本机 A800 40 GB，每条轨迹单卡。首批 Inkling TRACE 四个训练进程在 C-STANCE 第 234–253 步期间开始调整 CPU 亲和性。GPU 0–3 位于 NUMA 0，先让这四个进程在本地节点运行，再在节点内分组，17:18 起允许各进程使用 CPU 29–32、34–37、105–108、110–113。20:37 起正式队列父进程及之后启动的进程使用本地节点的 CPU 29–37、105–113。未更改线程数设置、训练批次、数值选项或 GPU 归属，其他任务保留原调度。训练时长包含共享机器负载影响。
 
@@ -156,6 +176,7 @@ Inkling TRACE 的独立 Lag 预检在 64 个首位置的零到非零倒数秩变
 - [paired.py](paired.py) 读取上一步的矩阵。以相同分词结果及截断后的提示为簇，在任务内重抽 2,000 次，共享各方法和时点的样本索引。重算单题得分、区间、任务对差值的贡献及 CRG 共同即时答对题在末阶段的去向。这些区间不包含训练种子不确定性。
 - [stability.py](stability.py) 对刚学完到末阶段的每一题分开统计曾经失答、后来恢复、最终失答、新增正确，以及连续分数的正负部分。另列去空白、格式与按评测列逐项剔除。训练数据和最终检查点保持不变。
 - [final_switch.py](final_switch.py) 在看到 TRACE 的 SD-LoRA 切换结果后补充。复算最后一次切换前共同答对的题，在两种方法上分别统计双方保留、仅一方保留与双方失答的数量。分差仍覆盖含连续评分的全部旧任务。
+- [whitespace.py](whitespace.py) 对四个整串匹配列只去除首尾空白，独立复算 20 张 TRACE 矩阵的即时、末阶段、净遗忘和末次切换指标。同一提示簇跨方法共用配对权重，分别输出严格、去空白、两种分差之差的区间。第 7 段共同正确集固定为严格计分结果。
 - [result_view.py](result_view.py) 复核 40 张矩阵、116 个方法对与 928 个旧题切换分差，按[逐次切换分解](../../docs/studies/cross-loop-operators/cooperation.md#5从完整矩阵拆解旧题变化)重建每个方法对的最终差值。生成可离线查看的 `report/trajectories.html` 和 `report/switch-contributions.csv`。在已安装 Node.js 和 Playwright 的环境中，执行 `node tests/shared_loop_browser.cjs` 可按四种屏幕宽度核对页面中的逐项数值和切换规则。
 - [optimization.py](optimization.py) 在固定输入复核后独立重建每次切换的实际保护项，包括入口统计、阻尼及分母。逐步核对裁剪判断，按参数组复算梯度及实际位移。另用相同的方向内积定义测量原生、仅保护、组合三种 SD-LoRA 的旧方向合成范数和余弦。详见[训练复核](../../docs/studies/cross-loop-operators/checks.md#6固定配方的训练复核)。
 - [local_sources.py](local_sources.py) 对旧任务和本段新任务分别复算同一冻结输入上的输出变化。报告共享分支相对原方法的幅度，以及 SD-LoRA 内部新增方向与旧幅度的分量。此项[探索性检验](../../docs/studies/cross-loop-operators/fixed-inputs.md#扩展到当期任务的分支变化)在看到部分训练权重后补充，独立于测试和选参。
@@ -176,6 +197,7 @@ CUDA_VISIBLE_DEVICES="" "$py" -m experiments.shared_loop.timing
 CUDA_VISIBLE_DEVICES="" "$py" -m experiments.shared_loop.paired
 CUDA_VISIBLE_DEVICES="" "$py" -m experiments.shared_loop.stability
 CUDA_VISIBLE_DEVICES="" "$py" -m experiments.shared_loop.final_switch
+CUDA_VISIBLE_DEVICES="" "$py" -m experiments.shared_loop.whitespace
 CUDA_VISIBLE_DEVICES="" "$py" -m experiments.shared_loop.result_view
 CUDA_VISIBLE_DEVICES="" "$py" -m experiments.shared_loop.paper_figures
 ```

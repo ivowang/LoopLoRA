@@ -1,18 +1,20 @@
 # LoopLoRA
 
-[论文草稿](paper.md) · [写作与结果索引](docs/README.md) · [72 条训练记录 CSV](docs/results.csv) · [两种 Fisher 基线及推导](docs/studies/shared-fisher-lora/method.md)
+[论文草稿](paper.md) · [写作与结果索引](docs/README.md) · [表 1 及对照的 72 条记录](docs/results.csv) · [两种 Fisher 基线及推导](docs/studies/shared-fisher-lora/method.md)
 
 本仓库研究循环语言模型的持续学习。写作以 main 分支为准。当前研究同一 token 的跨轮 Q/V 适配及其与已有持续学习方法的组合。历史方法、基线、容量和机制对照以及离线混合训练分别归档。[原始运行标识](docs/README.md#实验名称与归档标识)可用于查找检查点和日志。
 
-**共享跨轮 Q/V 适配（Lag）**　[方法与推导](docs/studies/cross-loop-operators/method.md) · [联合训练](docs/studies/cross-loop-operators/cooperation.md) · [实验设置与进度](experiments/shared_loop/README.md) · [SD-LoRA 逐次切换](experiments/shared_loop/report/sd-interventions.md) · [论文 §4.15](paper.md#415-同一-token-的跨轮-qv-适配)
+**共享跨轮 Q/V 适配（Lag）**　[论文 §4.15](paper.md#415-同一-token-的跨轮-qv-适配) · [五种新配置与五种参照的 40 张矩阵](experiments/shared_loop/report/overview.md) · [逐任务交互对比](experiments/shared_loop/report/trajectories.html) · [配对区间](experiments/shared_loop/report/paired.md) · [TRACE 格式敏感性](experiments/shared_loop/report/whitespace.md)
 
-**跨轮工作记忆（Ours）**　[方法定义](docs/studies/working-memory/method.md) · [三组实验设置](docs/studies/working-memory/README.md) · [12 张完整矩阵与逐任务对照](experiments/working_memory/report/overview.md) · [复现代码与预检](experiments/working_memory/README.md)
+[方法与实验](docs/studies/cross-loop-operators/README.md) · [训练与推理复现](experiments/shared_loop/README.md) · [旧任务保留图](experiments/shared_loop/report/old-task-retention.pdf) · [配对分差图](experiments/shared_loop/report/paired-effects.pdf) · [SD-LoRA 逐次切换图](experiments/shared_loop/report/sd-switches.pdf) · [vLLM 计时与调度](docs/studies/cross-loop-operators/throughput.md)
+
+**跨轮工作记忆（表 1 的 Ours）**　[方法定义](docs/studies/working-memory/method.md) · [三组实验设置](docs/studies/working-memory/README.md) · [12 张完整矩阵与逐任务对照](experiments/working_memory/report/overview.md) · [复现代码与预检](experiments/working_memory/README.md)
 
 **长程训练的即时表现与净遗忘**　[论文 §4.13](paper.md#413-训练暴露量与旧任务保留) · [预算、阶段表与 11 张图](experiments/long_training_retention/report/overview.md) · [同题失答与留出选峰](docs/studies/long-training-retention/README.md) · [原机终点曲线](experiments/long_training_retention/report/archived.csv) · [离线复算与补评](experiments/long_training_retention/README.md)
 
 **跨轮预测机制验证**　[32 次相邻切换](experiments/cross-loop-prediction-seed11/report/overview.md) · [18 页主图](experiments/cross-loop-prediction-seed11/report/figures/mechanism.pdf) · [Inkling 近零干预与专家选择](experiments/cross-loop-prediction-seed11/report/resolution/overview.md) · [6 页补充图](experiments/cross-loop-prediction-seed11/report/resolution/supplement.pdf) · [方法与实验协议](docs/studies/cross-loop-prediction/README.md)。此项在冻结检查点上进行，独立于 72 条训练记录。
 
-## 实验结果
+## 表 1 与既有对照
 
 在 Ouro-1.4B 和 Inkling 2 Mini Base 上分别评测 TRACE 和 CRG Algorithmic。八种持续学习基线包括 LoRA、O-LoRA、SD-LoRA、InfLoRA、HiDe-Prompt、CODA-Prompt、Final Fisher 与 Multi-depth Fisher。两种 Fisher 基线均采用每任务秩 8，后者另列秩 32 的容量对照。每套实验单列离线混合 LoRA。所有配置仅在原生末轮计算任务交叉熵，Ouro 为第 4 轮，Inkling 为第 3 轮。顺序训练每学完一项任务用 vLLM 评测全部测试任务，混合训练在相同累计步数评测。训练种子为 11，持续学习实验在各基准上固定一个任务顺序。
 

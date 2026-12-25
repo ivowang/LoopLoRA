@@ -10,6 +10,23 @@ A = [[90, 0, 11], [80, 75, 34], [60, 60, 75]]
 B = [[80, 3, 15], [80, 85, 27], [50, 50, 80]]
 
 
+def test_index_describes_the_full_grid_and_keeps_every_score(tmp_path):
+    root = tmp_path / "overview.md"
+    root.write_text("# 共享跨轮 Q/V 适配实验\n\n末项只经历一次读出。\n\n| 0.123 |\n")
+    for key in view.SETTINGS:
+        (tmp_path / key).mkdir()
+        (tmp_path / key / "README.md").write_text("按行查看各次更新后的知识保留\n\n| 1.234 |\n")
+    view.update_index(tmp_path)
+    first = root.read_text()
+    assert "末任务的即时分与最终分相同" in first
+    assert "| 0.123 |" in first and "trajectories.html" in first
+    view.update_index(tmp_path)
+    assert first == root.read_text()
+    for key in view.SETTINGS:
+        text = (tmp_path / key / "README.md").read_text()
+        assert "阶段结束时的全部任务得分" in text and "| 1.234 |" in text
+
+
 def test_evaluation_before_acquisition_is_displayed_but_does_not_contribute():
     assert view.measures(A) == {"F":65., "I":80., "L":22.5, "oldI":82.5, "oldF":60., "last":75.}
     copy = deepcopy(A)
