@@ -77,7 +77,7 @@ def inputs(m,b):
     return f"rollback-{m}-{b}",signature,series
 
 
-def upload(m,b,tag,signature,series,dest):
+def upload(m,b,tag,signature,series,dest,analysis):
     import swanlab
     dest.mkdir(exist_ok=True,parents=True)
     rid = "looplora_" + sha256(signature.encode()).hexdigest()[:20]
@@ -85,7 +85,7 @@ def upload(m,b,tag,signature,series,dest):
         interactive=False,terminal={"proxy_type":"none"},
         probe={"hardware":False,"runtime":False,"requirements":False,"conda":False,"git":False,
                "swanlab":False,"monitor":False},integration={"webhook":{"url":""}})
-    cfg = dict(model=m,bench=b,analysis="dev-branch-rollback",signature=signature)
+    cfg = dict(model=m,bench=b,analysis=analysis,signature=signature)
     session = swanlab.init(project="loora",group=ROOT.name,experiment_name=f"Shared QV · {tag}",config=cfg,
                            mode="online",on_online_error="raise",public=False,id=rid,resume="allow",
                            settings=settings,logdir=str(dest))
@@ -100,7 +100,7 @@ def upload(m,b,tag,signature,series,dest):
     (dest/"complete.json").write_text(json.dumps(local))
 
 
-def main():
+def mirror(source,analysis,prefix):
     import swanlab
     cli = argparse.ArgumentParser()
     cli.add_argument("--upload",action="store_true")
@@ -109,11 +109,11 @@ def main():
     receipts = []
     for m in ("ouro","inkling"):
         for b in ("trace","crg"):
-            name,signature,series = inputs(m,b)
+            name,signature,series = source(m,b)
             dest = ROOT/"swanlab"/name
             f = dest/"complete.json"
             if options.upload and not f.exists():
-                upload(m,b,name,signature,series,dest)
+                upload(m,b,name,signature,series,dest,analysis)
             ref = json.loads(f.read_text())
             path = path_for(ref,name,signature)
             if api:
@@ -123,10 +123,14 @@ def main():
                                      stages=len(series),keys=keys,scalars=count))
                 print(name,remote.state,count,flush=True)
     if receipts:
-        with (REPORT/"rollback-swanlab.csv").open("w",newline="") as out:
+        with (REPORT/f"{prefix}-swanlab.csv").open("w",newline="") as out:
             writer = csv.DictWriter(out,fieldnames=list(receipts[0]),lineterminator="\n")
             writer.writeheader()
             writer.writerows(receipts)
+
+
+def main():
+    mirror(inputs,"dev-branch-rollback","rollback")
 
 
 if __name__ == "__main__":

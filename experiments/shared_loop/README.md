@@ -190,3 +190,16 @@ CUDA_VISIBLE_DEVICES="" "$py" -m experiments.shared_loop.rollback_report
 CUDA_VISIBLE_DEVICES="" "$track" -m experiments.shared_loop.rollback_tracking --upload
 CUDA_VISIBLE_DEVICES="" "$track" -m experiments.shared_loop.rollback_tracking
 ```
+
+## 单检查点 vLLM 请求调度
+
+[计时协议](../../docs/studies/cross-loop-operators/throughput.md) · [逐请求上限与还原](../../looplora/shared_loop/serving.py) · [执行](throughput.py) · [复核](throughput_report.py)
+
+在主队列日志末行成功验收后执行。每条轨迹只用开发集调参片。保留所有历史方法的主表调度，独立实测连续提交和跨任务合并队列。使用与回退实验相同的单卡锁。日志和逐题摘要在数据盘的 `throughput` 目录中。SwanLab 每个底座和基准一条结果，步骤编号依次对应原始、逐任务补位（仅 Inkling）、合并补位。
+
+```bash
+"$py" -m experiments.shared_loop.throughput_runner queue
+CUDA_VISIBLE_DEVICES="" "$py" -m experiments.shared_loop.throughput_report
+CUDA_VISIBLE_DEVICES="" "$track" -m experiments.shared_loop.throughput_tracking --upload
+CUDA_VISIBLE_DEVICES="" "$track" -m experiments.shared_loop.throughput_tracking
+```
