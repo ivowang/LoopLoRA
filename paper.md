@@ -381,7 +381,7 @@ Ouro 和 Inkling 分别使用原生四轮和三轮，种子均为 101。每对�
 
 下表每组的三项分数依次为**混合 LoRA 终点 / 串行 InfLoRA 即时 / 串行 InfLoRA 最终**。最后一列单列 Ouro × CRG 的**串行原始 LoRA 即时 / 最终**。均为开发集等权均分，破折号表示相应结果尚未核齐。点击列名可查看每项任务的即时分和最终分。
 
-| 总暴露 | [Ouro × CRG](experiments/inflora_scaling/report/ouro-crg/immediate.md) | [Ouro × TRACE](experiments/inflora_scaling/report/ouro-trace/immediate.md) | [Inkling × CRG](experiments/inflora_scaling/report/inkling-crg/immediate.md) | [Inkling × TRACE](experiments/inflora_scaling/report/inkling-trace/immediate.md) | Ouro × CRG 串行原始 LoRA |
+| 总暴露 | [Ouro × CRG](experiments/inflora_scaling/report/ouro-crg/immediate.md) | [Ouro × TRACE](experiments/inflora_scaling/report/ouro-trace/immediate.md) | [Inkling × CRG](experiments/inflora_scaling/report/inkling-crg/immediate.md) | [Inkling × TRACE](experiments/inflora_scaling/report/inkling-trace/immediate.md) | [Ouro × CRG 串行原始 LoRA](experiments/inflora_scaling/report/ouro-crg/immediate.md) |
 | ---: | ---: | ---: | ---: | ---: | ---: |
 | 1k | 18.44 / 15.31 / 15.27 | 47.02 / — / 36.99 | 20.39 / — / 14.22 | 52.81 / — / 26.39 | — |
 | 2k | 20.98 / 15.12 / 15.16 | 47.23 / — / 45.72 | 22.89 / — / 21.91 | 60.52 / — / 28.19 | — |

@@ -14,7 +14,7 @@ def scores(prefix):
              "最后一列单列 Ouro × CRG 的**串行原始 LoRA 即时 / 最终**。均为开发集等权均分，"
              "破折号表示相应结果尚未核齐。点击列名可查看每项任务的即时分和最终分。",""]
     headers = ["总暴露"]+[f"[{label}]({prefix}{tag}/immediate.md)" for tag,label in zip(TAGS,labels,strict=True)]
-    headers.append("Ouro × CRG 串行原始 LoRA")
+    headers.append(f"[Ouro × CRG 串行原始 LoRA]({prefix}{TRACK}/immediate.md)")
     data = []
     for n in GRID:
         row = [f"{n//1000}k"]

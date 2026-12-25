@@ -352,6 +352,9 @@ def generate(tag,final):
         check(counts["plain"]==(len(expected) if tag==TRACK else 0),"Missing plain LoRA")
         for arm in methods(tag):
             check(counts[arm+"_immediate"]==len(GRID)*t,"Missing serial score")
+        if bench=="trace":
+            check(all((dest/file).is_file() for file in ("format.md","format.csv","whitespace.csv")),
+                  "Missing final TRACE format report")
     if overview:
         csv_file(dest/"averages.csv",overview)
         csv_file(dest/"tasks.csv",detail)
@@ -384,7 +387,11 @@ def generate(tag,final):
     if bench=="trace" and (dest/"format.md").is_file():
         by_key = {(r["budget"],r["k"]):r for r in overview}
         paired_ids = {(r["budget"],r["k"]):(r["mixed_model"],r["inflora_model"]) for r in detail}
-        for v in read_csv(dest/"format.csv"):
+        formats = read_csv(dest/"format.csv")
+        keys = {(int(v["budget"]),int(v["k"])) for v in formats}
+        check(len(keys)==len(formats) and (not final or keys==set(by_key)),
+              "Duplicate or missing TRACE format budget")
+        for v in formats:
             key = int(v["budget"]),int(v["k"])
             check(v["tag"]==tag and key in by_key and paired_ids[key]==(v["mixed_model"],v["inflora_model"])
                   and all(float(v[f"{s}_raw_{a}"])==by_key[key][f"{s}_{a}"]

@@ -167,6 +167,20 @@ def test_full_summary_and_shared_endpoints(monkeypatch,tmp_path):
 
     monkeypatch.setattr(report,"gather",sample)
     monkeypatch.setattr(report,"REPORT",tmp_path)
+    from .protocol import csv_file
+    for tag in TAGS:
+        if tag.endswith("-trace"):
+            _,_,overview,detail = report.paired(tag)
+            sample_model = detail[0]["mixed_model"]
+            rows = []
+            for row in overview:
+                scores = {f"{key}_raw_{arm}":row[f"{key}_{arm}"] for arm in ("inflora","mixed")
+                          for key in ("all","seen")}
+                rows.append(dict(tag=tag,budget=row["budget"],k=row["k"],mixed_model=sample_model,
+                                 inflora_model=sample_model,raw_immediate=row["all_inflora_immediate"],**scores))
+            csv_file(tmp_path/tag/"format.csv",rows)
+            (tmp_path/tag/"format.md").touch()
+            (tmp_path/tag/"whitespace.csv").touch()
     totals = report.run(final=True)
     assert [sum(c[key] for c in totals) for key in ("points","exposure","prefix","inflora","new_mixed")]==[
         81,36,50,81,45]
@@ -190,6 +204,12 @@ def test_full_summary_and_shared_endpoints(monkeypatch,tmp_path):
     page = (tmp_path/"README.md").read_text()
     assert "| 128k | 2 | binary_alternation | 25,600 | 50.00 | 50.00 / 50.00 / 50.00 |" in page
     assert "| Inkling × TRACE | 256k | 50.00 | — | — | — | 13.75 | 13.75 | −36.25 |" in page
+    fmt = tmp_path/"inkling-trace"/"format.csv"
+    current = read_csv(fmt)
+    for rows in (current[:-1],current[:-1]+current[:1]):
+        csv_file(fmt,rows)
+        with pytest.raises(ValueError,match="Duplicate or missing TRACE"):
+            report.generate("inkling-trace",True)
 
 
 def test_keep_three_task_count_averages_separate():

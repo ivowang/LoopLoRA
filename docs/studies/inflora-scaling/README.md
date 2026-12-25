@@ -9,9 +9,9 @@
 | 底座 × 基准 | 原生深度 | 开发题数 | A 固定任务数 | B 增加任务数 | 串行方法 |
 | --- | ---: | ---: | --- | --- | --- |
 | Ouro-1.4B Base × CRG | 4 | 2,560 | 9 档 × 10 项 | 5 档 × 10 阶段 | 原始 LoRA、静态 InfLoRA |
-| Ouro-1.4B Base × TRACE | 4 | 1,683 | 9 档 × 8 项 | 暂停 | 静态 InfLoRA |
-| Inkling 2 Mini Base × CRG | 3 | 2,560 | 9 档 × 10 项 | 暂停 | 静态 InfLoRA |
-| Inkling 2 Mini Base × TRACE | 3 | 1,683 | 9 档 × 8 项 | 暂停 | 静态 InfLoRA |
+| Ouro-1.4B Base × TRACE | 4 | 1,683 | 9 档 × 8 项 | 本轮不做 | 静态 InfLoRA |
+| Inkling 2 Mini Base × CRG | 3 | 2,560 | 9 档 × 10 项 | 本轮不做 | 静态 InfLoRA |
+| Inkling 2 Mini Base × TRACE | 3 | 1,683 | 9 档 × 8 项 | 本轮不做 | 静态 InfLoRA |
 
 四组的共同对照是批内混合的原始 LoRA。A 共 36 个完整任务终点，B 共 50 个阶段，Ouro × CRG 的 5 个终点共用，两条线共 81 个不同的模型、基准、预算和阶段组合。InfLoRA 对照覆盖全部 81 个组合，新增的串行原始 LoRA 覆盖其中 54 个。按方法分别统计进度。相同的混合模型只训练及评测一次。
 
@@ -24,9 +24,9 @@ Ouro × TRACE、Inkling × CRG 和 Inkling × TRACE 已停止前缀混合训练�
 - **即时分** $I_i=P_{i,i}$ 取刚完成第 $i$ 项、尚未更新下一项时的模型。
 - **最终分** $F_i=P_{T,i}$ 取学完全部任务后的模型。最后一项即时分和最终分来自同一份回答。
 - A 的即时和最终宏平均分别对 $I_i$、$F_i$ 作任务等权平均。即时均分来自一条训练上的多个检查点。混合组没有任务完成边界，只报告在匹配暴露量处的模型分数。
-- B 的主曲线在第 $k$ 点平均 $P_{k,1},…,P_{k,k}$。另列当前项即时分、同一项最终分以及前 $k$ 项的即时均分。三种量分开计算。缺少即时分时用破折号表示，不以已有子集求均分。
+- B 的主曲线在第 $k$ 点平均 $P_{k,1},…,P_{k,k}$。另列第 $k$ 项的即时分与最终分。前 $k$ 项的即时均分、当前阶段均分及学完全部任务后的均分始终用同一组任务计算。缺少即时分时用破折号表示，不以已有子集求均分。
 
-四组 InfLoRA 共需 324 个任务即时分。先复用已有的 97 个中间阶段任务分和 36 个最后一项的终点分。其余 191 项只对该项开发题补做原生主评与独立重放。对已训练完的轨迹，若当时未导出权重，按每个 Q/V 投影在该任务结束时实际保留的有序增量恢复，逐投影核对历史记录，零秩投影不增加条目。直接导出权重的阶段核对原始检查点。只读已提交的阶段，不增加任何梯度更新或标定。此处不为已暂停的 B 生成其他任务的回答或新混合模型。
+四组 InfLoRA 共需 324 个任务即时分。先复用已有的 97 个中间阶段任务分和 36 个最后一项的终点分。其余 191 项只对该项开发题补做原生主评与独立重放。对已训练完的轨迹，若当时未导出权重，按每个 Q/V 投影在该任务结束时实际保留的有序增量恢复，逐投影核对历史记录，零秩投影不增加条目。直接导出权重的阶段核对原始检查点。只读已提交的阶段，不增加任何梯度更新或标定。其余三组本轮不做 B，不为这些阶段生成其他任务的回答或新混合模型。
 
 ## A　固定任务集合，增加每项暴露量
 
@@ -80,7 +80,7 @@ InfLoRA 与混合 LoRA 的分差反映两套完整配方，同时受到累计容
 
 下表每组的三项分数依次为**混合 LoRA 终点 / 串行 InfLoRA 即时 / 串行 InfLoRA 最终**。最后一列单列 Ouro × CRG 的**串行原始 LoRA 即时 / 最终**。均为开发集等权均分，破折号表示相应结果尚未核齐。点击列名可查看每项任务的即时分和最终分。
 
-| 总暴露 | [Ouro × CRG](../../../experiments/inflora_scaling/report/ouro-crg/immediate.md) | [Ouro × TRACE](../../../experiments/inflora_scaling/report/ouro-trace/immediate.md) | [Inkling × CRG](../../../experiments/inflora_scaling/report/inkling-crg/immediate.md) | [Inkling × TRACE](../../../experiments/inflora_scaling/report/inkling-trace/immediate.md) | Ouro × CRG 串行原始 LoRA |
+| 总暴露 | [Ouro × CRG](../../../experiments/inflora_scaling/report/ouro-crg/immediate.md) | [Ouro × TRACE](../../../experiments/inflora_scaling/report/ouro-trace/immediate.md) | [Inkling × CRG](../../../experiments/inflora_scaling/report/inkling-crg/immediate.md) | [Inkling × TRACE](../../../experiments/inflora_scaling/report/inkling-trace/immediate.md) | [Ouro × CRG 串行原始 LoRA](../../../experiments/inflora_scaling/report/ouro-crg/immediate.md) |
 | ---: | ---: | ---: | ---: | ---: | ---: |
 | 1k | 18.44 / 15.31 / 15.27 | 47.02 / — / 36.99 | 20.39 / — / 14.22 | 52.81 / — / 26.39 | — |
 | 2k | 20.98 / 15.12 / 15.16 | 47.23 / — / 45.72 | 22.89 / — / 21.91 | 60.52 / — / 28.19 | — |

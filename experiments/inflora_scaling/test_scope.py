@@ -75,3 +75,27 @@ def test_serial_ledger_rejects_optimizer_reset(monkeypatch):
     monkeypatch.setattr(p.ledger,"verify_run",fake)
     with pytest.raises(ValueError,match="Optimizer reset"):
         p.resolve(1000)
+
+
+def test_first_task_checks_compare_batches_and_report_numeric_differences(tmp_path):
+    from experiments.ouro_crg_full_sft.common import read,write
+    from experiments.ouro_peft_order.archive import unpack
+    from .plain.records import single_task
+    from .extra.schedule import EXTRA,EXTRA_DIR
+    from .protocol import HERE
+    for n in PANEL:
+        parent = EXTRA_DIR if n in EXTRA else HERE
+        mix = read(parent/"evidence"/scope.TRACK/f"lora-{n}-01.json")
+        dest = tmp_path/str(n)
+        unpack(parent/"records"/scope.TRACK/"lora-01.zip",dest)
+        logs = sorted(dest.glob("*/ouro-crg/01/records/*.json"))
+        proof = single_task(n,mix,logs)
+        assert proof["same_factors"] and proof["same_projection"] and not proof["changed_tasks"]
+        other = dict(mix,merged="other",scores=[dict(r,responses="changed") for r in mix["scores"]])
+        proof = single_task(n,other,logs)
+        assert not proof["same_projection"] and len(proof["changed_tasks"])==10
+        bad = read(logs[0])
+        bad["updates"][0]["batch"] = "other"
+        write(logs[0],bad)
+        with pytest.raises(ValueError,match="batch drift"):
+            single_task(n,mix,logs)
