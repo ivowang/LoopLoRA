@@ -1,0 +1,75 @@
+import unittest
+
+from experiments.loop_correction.metrics import summarize, pairs, diagnostic
+
+
+def data():
+    rows = {}
+    def put(m, k, j, vals):
+        rows[m,k,j] = [dict(value=v, trim=v, tokens=9, length=0, valid=1, cluster=i)
+                       for i,v in enumerate(vals)]
+    put("base",0,1,[0,0])
+    put("mixed",2,1,[100,100])
+    put("mixed",2,2,[50])
+    for m in ("ours","inflora"):
+        put(m,1,1,[100,0])
+        put(m,1,2,[40])
+        put(m,2,2,[60])
+    put("ours",2,1,[0,100])
+    put("inflora",2,1,[100,100])
+    return rows
+
+
+class Metrics(unittest.TestCase):
+    def test_equal_task_weight_and_transitions(self):
+        totals, tasks = summarize(data(), ["FOMC","MeetingBank"], ["ours","inflora"])
+        self.assertEqual(totals["ours"]["A"],55.)
+        self.assertEqual(totals["ours"]["P"],55.)
+        self.assertEqual(totals["ours"]["U"],20.)
+        self.assertEqual(totals["ours"]["learning"],35.)
+        self.assertEqual(totals["ours"]["F_old"],0.)
+        self.assertEqual(totals["inflora"]["F_old"],-50.)
+        self.assertEqual(totals["mixed"]["P"],75.)
+        self.assertEqual(tasks["ours"][0]["loss"],50.)
+        self.assertEqual(tasks["ours"][0]["gain"],50.)
+        self.assertEqual(tasks["ours"][0]["lost"],1)
+        self.assertEqual(tasks["ours"][0]["new"],1)
+        self.assertIsNone(tasks["ours"][1]["lost"])
+        self.assertEqual(tasks["ours"][1]["learning"],20.)
+        self.assertEqual(tasks["ours"][1]["F"],0.)
+
+    def test_common_correct_and_cluster_resample(self):
+        panel = data()
+        comparison, tasks = pairs(panel, ["FOMC","MeetingBank"], "inflora", 100)
+        self.assertEqual(comparison["P"], -25.)
+        self.assertEqual(comparison["A"], 0.)
+        self.assertEqual(comparison["F_old"],50.)
+        self.assertEqual(comparison["common"],1)
+        self.assertEqual(comparison["ours_lost"],1)
+        self.assertEqual(comparison["ref_lost"],0)
+        self.assertIsNone(tasks[1]["common"])
+        self.assertEqual(comparison["P_loo_high"],0.)
+        self.assertEqual(comparison["P_loo_low"],-50.)
+        panel["ours",2,1][1]["cluster"] = 0
+        with self.assertRaises(ValueError):
+            pairs(panel, ["FOMC","MeetingBank"], "inflora", 100)
+
+    def test_reject_incomplete_or_misaligned(self):
+        panel = data()
+        del panel["ours",1,1]
+        with self.assertRaises(ValueError):
+            summarize(panel, ["FOMC","MeetingBank"], ["ours","inflora"])
+        panel = data()
+        panel["ours",2,1] = panel["ours",2,1][:1]
+        with self.assertRaises(ValueError):
+            summarize(panel, ["FOMC","MeetingBank"], ["ours","inflora"])
+
+    def test_late_hits_not_last_stage(self):
+        panel = data()
+        panel["ours",3,1] = panel["ours",1,1]
+        stats = diagnostic(panel, "ours", 1, 3)
+        self.assertEqual(stats["late"], 1)
+        self.assertEqual(stats["late_lost"], 1)
+        self.assertEqual(stats["initial_lost"], 0)
+        self.assertEqual(stats["initial_recovered"], 1)
+        self.assertEqual(stats["initial_retained_always"], 0)

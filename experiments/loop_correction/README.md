@@ -81,3 +81,21 @@ python -m experiments.loop_correction.evaluate ouro-crg native ours/64000 --pane
 ### 显存设置
 
 Ouro 可加 `--retain 53248`。若单个微批有 $L$ 个补齐后的 token，则在四轮均保留前 $\min(24,\lfloor 53248/L\rfloor)$ 个循环块的激活，剩余块使用原生重算。保留范围在每个微批后还原。每个新阶段的第一批在同一权重和随机状态下分别用原生重算及保留激活反传，要求 CE 和所有共享、逐轮梯度逐位相同，优化器只更新一次。标定与原始首段仍使用完整重算。Inkling 使用原生训练内存安排。Ouro CRG 64k 训练器为 [a36b547](https://github.com/ivowang/LoopLoRA/tree/a36b547/experiments/loop_correction)，未启用激活保留。每次训练的代码、批次和配置摘要保存在该次轨迹中，断点续跑使用对应版本和相同参数。
+
+### 冻结历史摘要的离线检查
+
+单独读取已写入的阶段权重和原标定训练片。旧任务结束后，正式训练器不再前向这组题。诊断进程独立于优化器，在相同参考前缀、相同位置、同样分组下还原原始标定间隔和覆盖数。再用下一阶段和整条任务流结束后的权重测量。对进入统计的每个位置，另记当前仍严格胜出的比例，分别计入或排除 EOS。所有结果只用于分析。
+
+以任务 $i$ 的退出权重为参照，在后续阶段 $k$ 比较三种组均值变化。
+
+1. 训练中累计的一阶预测 $b_j$。
+2. 固定退出时选中的竞争 token，代入后续权重重新计算间隔变化 $\Delta m_j^{\rm fixed}$。
+3. 在当前权重重新搜索最高分的非目标 token，计算 $\Delta m_j^{\rm max}$。
+
+第一项减第二项是固定竞争者的线性化误差。第二项减第三项非负，是更强竞争者出现造成的差值。两项合计为一阶预测相对实测的偏差。采用每题内所选位置等权、有覆盖的题等权、各有效组等权。开发集由模型自由生成，逐题比较失分和得分，不按标定位置筛选。
+
+```bash
+python -m experiments.loop_correction.margins ouro-crg 64000
+# 指定一个已经完成的切换
+python -m experiments.loop_correction.margins ouro-crg 64000 --origins 1 --at 2
+```
