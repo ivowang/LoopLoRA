@@ -1,4 +1,5 @@
 """Descriptive paired estimates. Resampling is within tasks, never across training runs."""
+from math import isfinite
 from statistics import fmean
 
 import numpy as np
@@ -6,6 +7,33 @@ import numpy as np
 from experiments.long_training_retention.catalog import require
 from looplora.crg_scoring import CRG_TASKS
 from looplora.scoring import task_metric
+
+
+def margin_signs(rows, size):
+    """Compare each retained constraint to the same group's actual margin."""
+    expected = {(i,k,j) for i in range(1,size) for k in {i+1,size} for j in range(1,5)}
+    data = {(r["origin"],r["after"],r["group"]):r for r in rows}
+    require(size >= 2 and len(data) == len(rows) and data.keys() == expected,
+            "Incomplete or duplicate margin measurements")
+    valid = []
+    for (i,k,j), r in data.items():
+        require(r["covered"] == data[i,size,j]["covered"], "Coverage changed between horizons")
+        values = [r[key] for key in ("predicted","fixed_delta","actual_delta")]
+        if not r["covered"]:
+            require(all(v is None for v in values), "Inactive constraint has a margin")
+            continue
+        require(all(v is not None and isfinite(v) for v in values)
+                and r["actual_delta"] <= r["fixed_delta"], "Invalid margin change")
+        valid.append(r)
+    out = []
+    for horizon in ("next","final"):
+        group = [r for r in valid if r["after"] == (r["origin"]+1 if horizon=="next" else size)]
+        protected = [r for r in group if r["predicted"] >= 0]
+        missed = [r for r in protected if r["actual_delta"] < 0]
+        out.append(dict(horizon=horizon, rows=len(group), nonnegative=len(protected),
+                        missed=len(missed), fixed_decline=sum(r["fixed_delta"] < 0 for r in missed),
+                        new_rival_only=sum(r["fixed_delta"] >= 0 for r in missed)))
+    return out
 
 
 def operation(rows, initial=None):

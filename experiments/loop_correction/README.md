@@ -106,6 +106,8 @@ CUDA_VISIBLE_DEVICES=3 python -m experiments.loop_correction.ordered inkling-tra
 
 第一项减第二项是固定竞争者的线性化误差。第二项减第三项非负，是更强竞争者出现造成的差值。两项合计为一阶预测相对实测的偏差。采用每题内所选位置等权、有覆盖的题等权、各有效组等权。开发集由模型自由生成，逐题比较失分和得分，不按标定位置筛选。
 
+[逐约束复核](report/constraint-signs.csv)直接按训练时约束的粒度统计。对每个非空组，比较尚未四舍五入的量。先取 $b_j\ge 0$ 的行，再看其中有多少 $\Delta m_j^{\rm max}<0$。这部分按 $\Delta m_j^{\rm fixed}<0$ 与 $\Delta m_j^{\rm fixed}\ge 0$ 分开。前者允许同时有更强的竞争者出现，后者需要重选竞争者才会发生符号变化。两种情形均指组平均间隔，和单个 token 是否失去领先、评测整题是否失分是不同的观测。各时间点按行计数，不将两个时点相加。该统计是首组结果后的离线检查。
+
 ```bash
 python -m experiments.loop_correction.margins ouro-crg 64000
 # 指定一个已经完成的切换

@@ -47,6 +47,15 @@
 |---|---:|---:|---:|---:|
 | [Ouro × CRG 64k](ouro-crg-64k.md) | 196 / 900 | 21.78 | 83 / 2,700 | 3.07 |
 
+### 逐行核对预测与实测方向
+
+每个有覆盖的标定组对应一条历史约束。按该组退出任务时选中的相同位置，分别在下一任务结束和整条任务流终点复算。仅在预测变化非负的行中统计实测下降。若沿用原竞争者时已下降，计入倒数第二列。若仅在重选竞争者后下降，计入末列。两列之和等于实测下降行数。对倒数第二个任务，两次读数来自同一权重。
+
+| 组别 | 复算时点 | 有效行 | 预测非负 | 其中实测下降 | 固定时已下降 | 仅重选后下降 |
+|---|---:|---:|---:|---:|---:|---:|
+| Ouro × CRG 64k | 下一项 | 36 | 36 | 27 | 13 | 14 |
+| Ouro × CRG 64k | 终点 | 36 | 36 | 32 | 27 | 5 |
+
 ## CRG 中需要改变输入矩阵的题
 
 事后分组，按原判分器先排除原样输出即可答对的题。数值为这个固定子集上刚学完 → 终点的正确题数。Mixed 只测终点，最后一列另给原生解码器下的分轮校正。
@@ -71,4 +80,4 @@ SwanLab 私有项目 loora。每条记录按训练签名、步号、指标名与
 
 ## 数据文件
 
-[swanlab.csv](swanlab.csv) · [cells.csv](cells.csv) · [transitions.csv](transitions.csv) · [endpoint-loss.csv](endpoint-loss.csv) · [training.csv](training.csv) · [paths.csv](paths.csv) · [budgets.csv](budgets.csv) · [tasks.csv](tasks.csv) · [pairs.csv](pairs.csv) · [pair-tasks.csv](pair-tasks.csv) · [margin-groups.csv](margin-groups.csv) · [margins.csv](margins.csv) · [probes.csv](probes.csv) · [decoders.csv](decoders.csv) · [native.csv](native.csv) · [matrix-operations.csv](matrix-operations.csv) · [readout-tasks.csv](readout-tasks.csv) · [readout.csv](readout.csv)
+[swanlab.csv](swanlab.csv) · [cells.csv](cells.csv) · [transitions.csv](transitions.csv) · [endpoint-loss.csv](endpoint-loss.csv) · [training.csv](training.csv) · [paths.csv](paths.csv) · [budgets.csv](budgets.csv) · [tasks.csv](tasks.csv) · [pairs.csv](pairs.csv) · [pair-tasks.csv](pair-tasks.csv) · [margin-groups.csv](margin-groups.csv) · [margins.csv](margins.csv) · [constraint-signs.csv](constraint-signs.csv) · [probes.csv](probes.csv) · [decoders.csv](decoders.csv) · [native.csv](native.csv) · [matrix-operations.csv](matrix-operations.csv) · [readout-tasks.csv](readout-tasks.csv) · [readout.csv](readout.csv)

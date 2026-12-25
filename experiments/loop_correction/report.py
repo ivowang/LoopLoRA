@@ -10,7 +10,7 @@ from experiments.long_training_retention.catalog import require, digest
 from looplora.scoring import task_metric
 from .archive import RECORDS, read_gz, validate_pair, ordered_evidence
 from .evaluate import select
-from .metrics import summarize, pairs, diagnostic, influence, operation
+from .metrics import summarize, pairs, diagnostic, influence, operation, margin_signs
 
 DISPLAY = dict(ours="分轮校正", inflora="InfLoRA", fisher="多深度 Fisher", mixed="Mixed LoRA",
                base="底座")
@@ -185,7 +185,7 @@ def displays(title, totals, tasks, data, names, comparisons, tracks, stages, ora
                      *[" / ".join(fmt(tasks[m][j][key]) for key in ("U","A","P")) for m in SERIAL],
                      fmt(tasks["mixed"][j]["P"])] for j,name in enumerate(names)])
     for m in SERIAL:
-        lines += ["### "+DISPLAY[m]+" 的学习与保留", "",
+        lines += ["### "+DISPLAY[m]+("的" if m=="ours" else " 的")+"学习与保留", "",
                   "失分和得分分别取逐题下降与上升的绝对值，再除以全部题数。二值任务另列由对转错和由错转对的题数。连续任务不将小幅波动计作对错翻转。", ""]
         lines += table(["任务","A − U","F","失分","得分","对转错","错转对","P − Mixed"],
                        [[r["task"], *(fmt(r[k]) for k in ("learning","F","loss","gain")),
@@ -238,6 +238,17 @@ def displays(title, totals, tasks, data, names, comparisons, tracks, stages, ora
                          fmt(g["F"]),fmt(g["gap"])] for g in generation])
         lines += ["[逐格跨引擎比较](decoders.csv)", ""]
     return "\n".join(lines)
+
+
+def constraint_table(rows):
+    text = ("每个有覆盖的标定组对应一条历史约束。按该组退出任务时选中的相同位置，分别在下一任务结束和整条任务流终点复算。"
+            "仅在预测变化非负的行中统计实测下降。若沿用原竞争者时已下降，计入倒数第二列。"
+            "若仅在重选竞争者后下降，计入末列。两列之和等于实测下降行数。"
+            "对倒数第二个任务，两次读数来自同一权重。")
+    return [text, ""] + table(
+        ["组别","复算时点","有效行","预测非负","其中实测下降","固定时已下降","仅重选后下降"],
+        [[MODELS[r["tag"]]+" "+str(r["budget"]//1000)+"k","下一项" if r["horizon"]=="next" else "终点",
+          r["rows"],r["nonnegative"],r["missed"],r["fixed_decline"],r["new_rival_only"]] for r in rows])
 
 
 def margins_panel(obj):
@@ -378,6 +389,7 @@ def run(records=RECORDS, output=None, paper=None):
             margins = list(margins_panel(raw))
             datasets["margin-groups"] += [dict(meta,**r) for r in raw["rows"]]
             datasets["margins"] += [dict(meta,**r) for r in margins]
+            datasets["constraint-signs"] += [dict(meta,**r) for r in margin_signs(raw["rows"],size)]
         if (path/"native.json.gz").exists():
             native = read_gz(path/"native.json.gz")
             methods = sorted({f["method"] for f in native["entries"]})
@@ -486,6 +498,8 @@ def run(records=RECORDS, output=None, paper=None):
     overview += ["### 按样本是否重复统计触发", "",
                  "只计有历史的阶段。依照原始训练行号，按有效批区分至少有一条初次出现的样本，或整批样本都在之前的更新中出现过。每列分别列出触发步数、总步数和比例。", ""]
     overview += table(["组别","有新样本","触发 %","全为重复","触发 %"],repeats)
+    if datasets.get("constraint-signs"):
+        overview += ["### 逐行核对预测与实测方向", ""] + constraint_table(datasets["constraint-signs"])
     if matrices:
         overview += ["## CRG 中需要改变输入矩阵的题", "",
                      "事后分组，按原判分器先排除原样输出即可答对的题。数值为这个固定子集上刚学完 → 终点的正确题数。Mixed 只测终点，最后一列另给原生解码器下的分轮校正。", ""]
@@ -517,6 +531,8 @@ def run(records=RECORDS, output=None, paper=None):
                         "多深度 Fisher A / P / F","Mixed P"],results)
         lines += ["**历史约束的触发与间隔复测。** 排除首段。有效批中有此前没出现过的训练行时记入“有新样本”，否则记入“全为重复”。前两列分别计算这两类更新的触发比例。局部增量为触发步骤中分轮解相对共享解的一阶目标收益增幅，分子分母分别求和。后三个间隔列按旧任务等权，使用训练标定位置上的目标 logit 减竞争者 logit，取终点相对退出任务时的变化。固定竞争者沿用退出时的次选，当前竞争者在终点重新取最强非目标。末列统计实际间隔下降的旧任务数。", ""]
         lines += table(["组别","有新样本 %","全为重复 %","局部增量 %","线性预测","固定竞争者","当前竞争者","下降 / 旧任务"],calibration)
+        if datasets.get("constraint-signs"):
+            lines += ["**历史约束的逐行复核。**", ""] + constraint_table(datasets["constraint-signs"])
         if decoders:
             lines += ["**解码器复测与轮次系数干预。** 原生解码和 vLLM 使用同一套已合并的 Q/V 投影及相同提示。另在独立 vLLM 进程中固定训练终点的共享因子，先原样复测，再将全部轮次系数置零。两次生成的差值只度量推理时系数的直接作用，保留先前训练中共享因子已发生的变化。", ""]
             lines += table(["组别","原生 A","原生 P","vLLM P","原样复测","置零","复测 − 置零"],decoders)

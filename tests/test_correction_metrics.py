@@ -21,6 +21,39 @@ def data():
 
 
 class Metrics(unittest.TestCase):
+    @staticmethod
+    def history_groups():
+        # The last old task contributes the same measurement to both horizons.
+        rows = []
+        for i,k in [(1,2),(1,3),(2,3)]:
+            for j in range(1,5):
+                rows.append(dict(origin=i, after=k, group=j, covered=31 if j<4 else 0,
+                                 predicted=0. if j<4 else None, fixed_delta=0. if j<4 else None,
+                                 actual_delta=0. if j<4 else None))
+        rows[0].update(predicted=-.3, fixed_delta=-1., actual_delta=-2.)
+        rows[1].update(predicted=.2, fixed_delta=-1., actual_delta=-2.)
+        rows[2].update(actual_delta=-1.)
+        rows[8].update(fixed_delta=.5, actual_delta=-.6)
+        return rows
+
+    def test_margin_losses_use_the_training_constraint_as_one_observation(self):
+        from experiments.loop_correction.metrics import margin_signs
+        early, final = margin_signs(self.history_groups(),3)
+        self.assertEqual((early["horizon"], final["horizon"]), ("next","final"))
+        self.assertEqual((early["rows"], early["nonnegative"], early["missed"]), (6,5,3))
+        self.assertEqual((early["fixed_decline"], early["new_rival_only"]), (1,2))
+        self.assertEqual((final["rows"], final["nonnegative"], final["missed"]), (6,6,1))
+        self.assertEqual((final["fixed_decline"], final["new_rival_only"]), (0,1))
+
+    def test_margin_losses_reject_mismatched_positions_dates_and_competitors(self):
+        from experiments.loop_correction.metrics import margin_signs
+        for bad in (dict(covered=1), dict(after=3), dict(group=2), dict(actual_delta=0.1),
+                    dict(predicted=float("nan"))):
+            rows = self.history_groups()
+            rows[0].update(bad)
+            with self.assertRaises(ValueError):
+                margin_signs(rows,3)
+
     def test_matrix_nonidentity_scores_are_computed_without_selection_on_hits(self):
         from experiments.loop_correction.metrics import operation
         a = [dict(cluster=i,identity_target=int(i==0),identity_output=int(i==0),
