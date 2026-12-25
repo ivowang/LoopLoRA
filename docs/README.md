@@ -2,6 +2,11 @@
 
 以 main 分支上的论文草稿为写作入口。本页索引完整分数、方法定义、复现实验和运行日志。 [paper.md](../paper.md) · [表 1 及对照的 72 条记录](results.csv) · [两种 Fisher 基线及推导](studies/shared-fisher-lora/method.md) · [指标定义](../paper.md#43-指标与矩阵) · [归档标识](#实验名称与归档标识)
 
+| 研究问题 | 训练预算 | 结果入口 |
+|---|---|---|
+| 暴露次数增加时，刚学完的分数和旧题保留怎样变化 | 种子 101，按整条任务流的样本暴露次数分档，开发集 | [论文 §4.13](../paper.md#413-训练暴露量与旧任务保留) · [按预算与任务拆分](studies/long-training-retention/README.md) |
+| 同一训练量下，各方法的最终表现和期间变化 | 种子 11，TRACE 35.235k、CRG 48k，测试集 | [完整矩阵](#主结果与阶段矩阵) · [Multi-depth Fisher 的秩 8 与秩 32 对照](../experiments/trace-native-ce-seed11/report/rank-contrast.md) |
+
 **共享跨轮 Q/V 适配（Lag）**　[论文 §4.15](../paper.md#415-同一-token-的跨轮-qv-适配) · [方法、控制组与解释范围](studies/cross-loop-operators/README.md) · [实验与复现](../experiments/shared_loop/README.md) · [SwanLab](guides/swanlab.md#共享跨轮-qv-适配)
 
 | 查看内容 | 数据与图 |

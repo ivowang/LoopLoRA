@@ -18,6 +18,8 @@ Ouro 的旧版 TRACE 配置对六条基线和两档 Multi-depth Fisher 均使用
 
 ## 汇总数据
 
+[秩 8 和秩 32 的配对分差、监督预算与权重谱](report/rank-contrast.md)复用八条 Multi-depth Fisher 轨迹，不增加训练或生成。用原生末轮的测试集预测重算即时分和末分。另从八个末阶段权重的 2,592 个单任务投影增量复算谱分布。运行 `CUDA_VISIBLE_DEVICES="" python -m experiments.trace-native-ce-seed11.rank_contrast`，需要本地归档的预测、末阶段权重和分词器。
+
 [四套实验汇总表](report/comparison.md)和[精确数据](report/comparison.json)按下列来源合并，共 44 条独立轨迹。
 
 | 训练归档 | 主表 | 额外标定读出对照 |

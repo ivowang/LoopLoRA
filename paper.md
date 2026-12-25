@@ -16,6 +16,13 @@ Lag 单独训练在 Ouro TRACE、Ouro CRG、Inkling TRACE、Inkling CRG 上的�
 
 ## 实验结果汇总
 
+| 测量 | 每次训练的总监督样本暴露量 | 评测 |
+|---|---|---|
+| [§4.13 训练量与旧任务保留](#413-训练暴露量与旧任务保留) | 整条任务流从 1k 开始分档，最高档随方法与底座而变 | 种子 101，开发集 |
+| 表 1、表 2、工作记忆与 [§4.15 跨轮 Q/V 适配](#415-同一-token-的跨轮-qv-适配) | TRACE 35.235k，CRG 48k，各一档 | 种子 11，测试集 |
+
+1k 为 1,000 次样本暴露。每次重复均计入，Fisher 标定单列。固定预算在分档实验的 32k 和 64k 之间。两组使用不同评测集，分别报告。
+
 [跨轮 Q/V 适配的定义](#22-共享的跨轮-qv-适配) · [§4.15 固定配方的结果与干预](#415-同一-token-的跨轮-qv-适配) · [40 张同模式矩阵](experiments/shared_loop/report/overview.md) · [逐题配对区间](experiments/shared_loop/report/paired.md) · [逐任务交互对比](experiments/shared_loop/report/trajectories.html) · [复现与日志](experiments/shared_loop/README.md)
 
 [跨轮工作记忆的定义](#21-跨轮工作记忆) · [工作记忆的三组实验设置](docs/studies/working-memory/README.md) · [12 张工作记忆矩阵](experiments/working_memory/report/overview.md) · [表 1 持续学习配置的逐阶段矩阵](docs/README.md#主结果与阶段矩阵)
@@ -295,12 +302,27 @@ $$
 | TRACE | 官方顺序 1，8 项任务 | 至多 1,000 条，5 个 epoch | $\mathrm{CE}_D$ | 全部 7,794 条 |
 | CRG Algorithmic | 发布顺序，10 项任务 | 1,600 条，3 个 epoch | $\mathrm{CE}_D$ | 每任务 400 条，共 4,000 条 |
 
+TRACE 每遍 7,047 条，六项各 1,000 条，NumGLUE-cm 和 NumGLUE-ds 分别为 154 和 893 条。五遍合计 35,235 次暴露、2,220 步。CRG 每遍 16,000 条，三遍合计 48,000 次暴露、3,000 步。Ouro 在两套基准分别监督 2,199,155 和 865,647 个 token，Inkling 分别为 2,049,440 和 859,530 个 token。监督量只计答案及结束标记。[逐任务预算](experiments/mixed-lora-seed11/report/supervision.md)
+
 低秩方法只在冻结底座的循环核 Q/V 投影上加适配器。两种 Fisher 基线均使用每任务秩 8，Multi-depth Fisher 另设秩 32，每任务的 LoRA 参数量为秩 8 的四倍。三种配置均使用学习率 $3\times10^{-4}$、历史强度 $\lambda=0.1$、摘要秩上限 $q=24$ 和探针宽度 $p=8$。Fisher 每任务标定至多 128 条样本，每批做六次探针观测。中间读出用于 Fisher 标定，任务监督统一在最终读出。TRACE 的标定样本从训练源单独留出，CRG 的标定样本来自当前任务训练集。CRG 沿用原研究的算法任务顺序，按[数据生成种子 20261212](experiments/crg-algorithmic-seed11/data-manifest.json)固定 Reasoning Gym 的训练和评测实例。 [TRACE 数据](docs/studies/spectral-looplora/protocol.md) · [CRG 划分与校验器](experiments/crg-algorithmic-seed11/README.md)
 
 | 底座 | 原生轮数 $D$ | 循环核 Q/V 投影数 | Final Fisher 读出 | Multi-depth Fisher 读出 | 评测后端 |
 | --- | ---: | ---: | --- | --- | --- |
 | Ouro-1.4B | 4 | 48 | 第 4 轮 | 第 2、3、4 轮 | vLLM 0.18.0 |
 | Inkling 2 Mini Base | 3 | 24 | 第 3 轮 | 第 2、3 轮 | vLLM 0.35.0 |
+
+#### Multi-depth Fisher 的每任务秩
+
+在上表的原始评测设置中，每阶段可训练参数从秩 8 的 1,572,864（Ouro）和 835,584（Inkling）提高到秩 32 的 6,291,456 和 3,342,336。训练配置除秩与目录外相同。下表分差为秩 32 减秩 8，单位为百分点。BWT 为前面各项最终分减即时分的均值。每项任务内按截断后的提示 token 分簇，配对重抽 2,000 次。方括号为固定训练轨迹的 95% 分位区间。
+
+| 设置 | 最终分差 | 即时分差 | BWT 分差 |
+|---|---:|---:|---:|
+| Ouro TRACE | +1.181 [−0.110, +2.576] | +1.824 | −0.735 |
+| Ouro CRG | +1.700 [+0.875, +2.575] | +2.000 | −0.333 |
+| Inkling TRACE | +0.920 [−0.070, +1.996] | +0.892 | +0.031 |
+| Inkling CRG | +0.725 [−0.125, +1.575] | +0.150 | +0.639 |
+
+在 TRACE 的 81 道 NumGLUE-cm 测试题上，秩 32 比秩 8 在两底座分别净多答对 8 题和 5 题。保持训练过程不变，排除这一项后其余七项的平均最终分差为 −0.061 和 +0.169。该项为查看结果后选取。[秩对照、开销与分支谱统计](experiments/trace-native-ce-seed11/report/rank-contrast.md) · [逐任务分差](experiments/trace-native-ce-seed11/report/rank-tasks.csv)
 
 ### 4.2 对比基线
 
