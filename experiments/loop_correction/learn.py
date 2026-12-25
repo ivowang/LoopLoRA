@@ -1,5 +1,6 @@
 """Use the original serial LoRA AdamW as a proposal, with one step per batch."""
 from collections import Counter
+from contextlib import contextmanager, nullcontext
 from importlib import import_module
 import math
 import time
@@ -25,12 +26,28 @@ def grads(parameters):
     return parameters_to_vector([p.grad for p in parameters])
 
 
+@contextmanager
+def retain_layers(layers, tokens, budget):
+    """Skip recomputation for a prefix of Ouro blocks, bounded across all four calls."""
+    if tokens <= 0 or budget < 0 or not all(m.gradient_checkpointing for m in layers):
+        raise ValueError("Expected an entirely checkpointed backbone")
+    held = list(layers)[:budget//tokens]
+    try:
+        for m in held:
+            m.gradient_checkpointing = False
+        yield
+    finally:
+        for m in held:
+            m.gradient_checkpointing = True
+
+
 class Trainer:
     def __init__(self, learner, state=None, *, mode="ours"):
         self.e = e = learner
         self.backend = e.backend
         self.device = e.params[0].device
         self.mode = mode
+        self.retain = 0
         self.cs = []
         self.order = [name for name, p in self.backend.model.named_parameters() if p.requires_grad]
         for layer in e.layers.values():
@@ -78,7 +95,7 @@ class Trainer:
     def pack(self, group):
         return pack_examples(group, self.backend.tokenizer.pad_token_id, self.device)
 
-    def differentiate(self, rows):
+    def differentiate(self, rows, *, retain=0):
         self.zero_grad()
         count = sum(len(e.target_ids) for e in rows)
         losses = []
@@ -86,9 +103,11 @@ class Trainer:
         with replay_steps(self.backend):
             for group in microbatches(rows, cfg["micro_rows"], cfg["microbatch_tokens"]):
                 batch = self.pack(group)
-                with _autocast(self.e.bank, self.device):
-                    loss, _ = readout_losses(self.backend, batch, self.e.depth, 0.)
-                (loss / count).backward()
+                with (retain_layers(self.backend.model.model.layers, batch.ids.numel(), retain)
+                      if retain else nullcontext()):
+                    with _autocast(self.e.bank, self.device):
+                        loss, _ = readout_losses(self.backend, batch, self.e.depth, 0.)
+                    (loss / count).backward()
                 losses.append(loss.detach())
                 del loss
         ce = float(torch.stack(losses).sum())/count
@@ -96,9 +115,15 @@ class Trainer:
             raise ArithmeticError("Invalid CE")
         return dict(ce=ce, micro=len(losses), tokens=count)
 
-    def step(self, rows):
+    def step(self, rows, *, compare=False):
         e = self.e
-        stats = self.differentiate(rows)
+        if compare:
+            with torch.random.fork_rng(devices=[self.device]):
+                ref = self.differentiate(rows)
+                saved = grads(e.params + self.cs)
+        stats = self.differentiate(rows, retain=self.retain)
+        if compare and (ref != stats or not torch.equal(saved, grads(e.params + self.cs))):
+            raise ArithmeticError("Activation retention changed the task gradient")
         grad, gc = grads(e.params), torch.stack([p.grad for p in self.cs])
         if not torch.isfinite(gc).all():
             raise ArithmeticError("Nonfinite coefficient gradient")

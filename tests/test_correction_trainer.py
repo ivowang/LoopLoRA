@@ -42,6 +42,21 @@ def toy():
 
 
 class Train(unittest.TestCase):
+    def test_retention_respects_token_count_and_restores_flags(self):
+        from experiments.loop_correction.learn import retain_layers
+        layers = [SimpleNamespace(gradient_checkpointing=True) for _ in range(5)]
+        with self.assertRaises(ArithmeticError), retain_layers(layers, 8192, 20000):
+            self.assertEqual([m.gradient_checkpointing for m in layers], [False]*2 + [True]*3)
+            raise ArithmeticError("backward failure")
+        self.assertTrue(all(m.gradient_checkpointing for m in layers))
+        with retain_layers(layers, 16, 8192):
+            self.assertTrue(all(not m.gradient_checkpointing for m in layers))
+        self.assertTrue(all(m.gradient_checkpointing for m in layers))
+        layers[2].gradient_checkpointing = False
+        with self.assertRaises(ValueError), retain_layers(layers, 32, 8192):
+            pass
+        self.assertFalse(layers[2].gradient_checkpointing)
+
     def test_matches_plain_step(self):
         e, items = toy()
         ref, _ = toy()

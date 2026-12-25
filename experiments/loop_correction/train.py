@@ -117,7 +117,7 @@ def checks(tag, plan, data, backend, native, directory, signature):
     torch.cuda.empty_cache()
 
 
-def run(tag, n, mode="ours", *, pilot=False, stop=0):
+def run(tag, n, mode="ours", *, pilot=False, stop=0, retain=0):
     from experiments.inflora_scaling import protocol as p, engine
     from experiments.ouro_crg_full_sft.common import lock, log
     plan = p.plan(tag, n)
@@ -126,6 +126,9 @@ def run(tag, n, mode="ours", *, pilot=False, stop=0):
     info, native = load_prefix(tag, n)
     p.check(info["dependencies"] == engine.identity(tag), "Changed environment")
     cfg = spec(tag, n, mode, plan, info)
+    if retain:
+        p.check(tag.startswith("ouro") and 0 < retain <= 65536, "Unsupported activation budget")
+        cfg["retained_token_layers"] = retain
     signature = digest(cfg)
     where = root() / mode / tag / str(n)
     with lock(where/"train.lock"):
@@ -158,6 +161,7 @@ def run(tag, n, mode="ours", *, pilot=False, stop=0):
                 if (examples, tokens) != (tip["examples"], tip["tokens"]):
                     raise ValueError("Checkpoint budget drift")
             del native, tip
+            trainer.retain = retain
             torch.cuda.reset_peak_memory_stats()
             last_time = steps[-1]["elapsed"]
             start_time = time.monotonic()
@@ -166,7 +170,10 @@ def run(tag, n, mode="ours", *, pilot=False, stop=0):
                     if g > start:
                         batch = plan.batches[g-1]
                         t = batch[0][0]
-                        record = trainer.step([data[i][j] for i, j in batch])
+                        compare = bool(retain and g == prior_end+1)
+                        record = trainer.step([data[i][j] for i, j in batch], compare=compare)
+                        if compare:
+                            record["exact_gradient"] = True
                         examples += len(batch)
                         tokens += record["tokens"]
                         step = dict(record, g=g, stage=t+1, rows=len(batch), batch=digest(batch),
@@ -224,4 +231,5 @@ if __name__ == "__main__":
     cli.add_argument("--mode", choices=["ours", "shared", "plain"], default="ours")
     cli.add_argument("--pilot", action="store_true")
     cli.add_argument("--stop", type=int, default=0)
+    cli.add_argument("--retain", type=int, default=0, help="Optional Ouro padded-token × block budget")
     run(**vars(cli.parse_args()))

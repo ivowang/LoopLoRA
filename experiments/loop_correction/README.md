@@ -77,3 +77,7 @@ python -m experiments.loop_correction.evaluate ouro-crg native ours/64000 --pane
 ```
 
 `study` 为独立候选生成完整的阶段 × 任务矩阵，为顺序对照生成入场、即时和最终分，为 Mixed 生成终点分，另含底座对第一项的入场分。可用 `--ready` 提前测候选已提交的权重，或 `--stages 1 2` 指定阶段。全流结束后再执行，不指定这两项限制。已有输出会校验来源与内容，通过后复用。SwanLab 项目为私有的 `loora`，每 10 步、各任务首末步记录训练量和校正统计。云端完成后按每个标量的步号、数量及值核对。
+
+### 显存设置
+
+Ouro 可加 `--retain 53248`。若单个微批有 $L$ 个补齐后的 token，则在四轮均保留前 $\min(24,\lfloor 53248/L\rfloor)$ 个循环块的激活，剩余块使用原生重算。保留范围在每个微批后还原。每个新阶段的第一批在同一权重和随机状态下分别用原生重算及保留激活反传，要求 CE 和所有共享、逐轮梯度逐位相同，优化器只更新一次。标定与原始首段仍使用完整重算。Inkling 使用原生训练内存安排。Ouro CRG 64k 训练器为 [a36b547](https://github.com/ivowang/LoopLoRA/tree/a36b547/experiments/loop_correction)，未启用激活保留。每次训练的代码、批次和配置摘要保存在该次轨迹中，断点续跑使用对应版本和相同参数。
