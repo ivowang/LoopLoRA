@@ -34,6 +34,16 @@ def test_denominator_is_gross_mixed_advantage_with_equal_task_weights():
     assert np.isnan(paths.share(paths.partition(np.array([[100, 0, 100]]))[0]))
 
 
+def test_per_item_best_keeps_both_existing_gains_and_losses_without_creating_other_scores():
+    scores = np.array([[70.5, 61.5, 20], [100, 0, 10], [0, 100, 0], [0, 5, 70]])
+    best, residual = paths.two_readouts(paths.partition(scores))
+    np.testing.assert_allclose(best, [61.5, 10, 100, 70])
+    np.testing.assert_allclose(residual, [9, 90, -100, -70])
+    avg = paths.describe(paths.partition(scores).mean(0))
+    assert avg["best_AP"] == pytest.approx(np.maximum(scores[:, 1], scores[:, 2]).mean())
+    assert avg["M_best_AP"] == pytest.approx(scores[:, 0].mean() - best.mean())
+
+
 @pytest.mark.parametrize("bad", [np.zeros((1, 2)), np.zeros((0, 3)), [[100, 0, np.nan]], [[100.1, 0, 0]]])
 def test_reject_invalid_scores(bad):
     with pytest.raises(ValueError):

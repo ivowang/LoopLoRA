@@ -221,6 +221,12 @@ def verify(tag, budget, stages, dev):
     return results, clusters, extra_scores
 
 
+def best_after(values, task, position, last):
+    """Retrospective maximum on each question, excluding all pre-acquisition evaluations."""
+    require(1 <= position <= last and all(j in values for j in range(position, last + 1)), "Missing stage")
+    return np.maximum.reduce([values[j][task] for j in range(position, last + 1)])
+
+
 def summary(tag, reference):
     dev = groups(tag.split("-")[1])
     tasks, n = list(dev), len(dev)
@@ -304,6 +310,7 @@ def summary(tag, reference):
             )
             seen = int(step["examples"])
             a, p = values[i][t], values[n][t]
+            post = best_after(values, t, i, n)
             pre = values[i - 1][t] if i > 1 else None
             block = components(a, p)
             blocks.append(block)
@@ -345,6 +352,7 @@ def summary(tag, reference):
                         cap_P=aux[n, t]["length"][j],
                         trim_A=aux[i, t]["trim"][j],
                         trim_P=aux[n, t]["trim"][j],
+                        best_after_A=post[j],
                     )
                 )
         require(

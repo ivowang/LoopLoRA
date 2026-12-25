@@ -60,6 +60,14 @@ $$
 
 [分解定义与表](../../../experiments/long_training_retention/report/learning-gaps/paths.md) · [9 页图](../../../experiments/long_training_retention/report/learning-gaps/paths.pdf) · [任务级数据](../../../experiments/long_training_retention/report/learning-gaps/paths-by-task.csv) · [二值题配对](../../../experiments/long_training_retention/report/learning-gaps/binary-by-task.csv)
 
+### 只补回即时到最终的丢分，和逐题选择所有后续阶段
+
+对同一道题，$J$ 取顺序模型刚学完和最终的较高分，$K$ 从这一项结束起的所有任务边界中取最高分。$J$ 包括即时保住的分数、即时丢掉的分数和后来新得的分数。两次都未得而只在中间出现的分数计入 $K-J$。这两种选优都需要参考答案。较早任务有更多可选时点。逐题选优分数不同于任务内的最高点，也未给出可部署模型的性能上限。
+
+固定预算普通 LoRA 的 $M-J$ 在 Ouro TRACE、Ouro CRG、Inkling TRACE、Inkling CRG 分别为 −5.87、−0.90、−2.65、−4.85。256k 静态 InfLoRA 在不同任务流上的结果见[论文 §4.13](../../../paper.md#逐题选择已有回答的分数)。
+
+Inkling CRG 256k 的 2,560 题中，混合终点对 1,354 题，静态 InfLoRA 终点对 1,277 题。将后者即时对、最终错的 35 题全部补回，仍少 42 题，分差 +1.64 [0.43, 2.85]。共有 34 题在两个端点均错、在中间答对过。扩展到所有后续边界时少 8 题，分差 +0.31 [−0.90, 1.52]。所有区间为给定训练的 95% 配对分位区间，未校正多重比较。出现一次正确回答也可能是短暂的输出波动。
+
 ## 全部任务混合与只混合已见任务的差别
 
 ![同一时点只混合前 i 项与混合全十项的即时分差](../../../experiments/long_training_retention/report/learning-gaps/prefix.png)

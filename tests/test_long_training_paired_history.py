@@ -77,3 +77,12 @@ def test_final_transition_conditions_on_all_four_outputs_and_preserves_pairs():
     assert empty["n"] == 0 and empty["change"] is None
     with pytest.raises(ValueError):
         ph.shift(early, late[:-1], [0, 1, 2], True)
+
+
+def test_best_after_learning_never_uses_future_task_before_it_was_learned():
+    values = {
+        i + 1: {"new": np.asarray(v)}
+        for i, v in enumerate([[100, 0, 0], [0, 25, 15], [0, 80, 16], [0, 35, 40]])
+    }
+    np.testing.assert_array_equal(ph.best_after(values, "new", 2, 4), [0, 80, 40])
+    np.testing.assert_array_equal(ph.best_after(values, "new", 4, 4), [0, 35, 40])

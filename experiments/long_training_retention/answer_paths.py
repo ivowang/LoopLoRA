@@ -61,14 +61,24 @@ def interval(samples):
     return np.quantile(samples, [0.025, 0.975])
 
 
+def two_readouts(profile):
+    """Per-item oracle restricted to the two observed sequential outputs, and M minus that score."""
+    best = profile[..., 1:4].sum(axis=-1) + profile[..., 5:8].sum(axis=-1)
+    residual = profile[..., 4] - profile[..., 1:4].sum(axis=-1)
+    return best, residual
+
+
 def describe(avg):
     row = dict(zip(NAMES, avg, strict=True))
     fraction = share(avg)
+    best, residual = two_readouts(avg)
     return row | dict(
         mixed_only=avg[4] + avg[6],
         sequential_only=avg[1] + avg[3],
         share_110_pct=None if np.isnan(fraction) else float(fraction),
         net=avg[4] + avg[6] - avg[1] - avg[3],
+        best_AP=best,
+        M_best_AP=residual,
     )
 
 
@@ -80,6 +90,9 @@ def analyze(key, tasks):
     base = dict(panel=split, tag=tag, budget=budget, method=LABELS[arm])
     require(set(tasks) == set(order), "Incomplete task stream")
     boot = np.zeros((draws, 8))
+    post = split == LONG and arm == "inflora"
+    later_boot = np.zeros(draws)
+    later_fields = ("best_after_A", "M_best_after_A", "M_best_after_A_lo", "M_best_after_A_hi")
     avg = np.zeros(8)
     detail = []
     for i, t in enumerate(order):
@@ -114,15 +127,46 @@ def analyze(key, tasks):
             old_share = share(boot)
         avg += group.mean(0) / len(order)
         seed = (1100 if short else 10100) + len(order) * 10 + i
-        resampled = clustered(group, ids, n=draws, seed=seed)
+        detail[-1].update(dict.fromkeys(later_fields))
+        if post:
+            best = data[:, 8]
+            two = scores[:, 1:3].max(1)
+            require(
+                np.all((best >= two) & (best <= 100)) and (i < len(order) - 2 or np.array_equal(best, two)),
+                "Unexpected post-training score",
+            )
+            residual = scores[:, 0] - best
+            resampled = clustered(np.column_stack([group, residual]), ids, n=draws, seed=seed)
+            later_boot += resampled[:, 8] / len(order)
+            detail[-1].update(
+                dict(
+                    zip(later_fields, (best.mean(), residual.mean(), *interval(resampled[:, 8])), strict=True)
+                )
+            )
+            resampled = resampled[:, :8]
+        else:
+            resampled = clustered(group, ids, n=draws, seed=seed)
         fractions = share(resampled)
         bounds = interval(fractions) if np.isfinite(fractions).all() else (None, None)
         detail[-1].update(share_110_lo=bounds[0], share_110_hi=bounds[1])
+        detail[-1]["M_best_AP_lo"], detail[-1]["M_best_AP_hi"] = interval(two_readouts(resampled)[1])
         boot += resampled / len(order)
     row = base | describe(avg)
+    row.update(dict.fromkeys(later_fields))
+    if post:
+        row.update(
+            dict(
+                zip(
+                    later_fields,
+                    (*[np.mean([r[f] for r in detail]) for f in later_fields[:2]], *interval(later_boot)),
+                    strict=True,
+                )
+            )
+        )
     boot_share = share(boot)
     require(np.isfinite(boot_share).all(), "Zero mixed-only denominator in an aggregate draw")
     row["share_110_lo"], row["share_110_hi"] = interval(boot_share)
+    row["M_best_AP_lo"], row["M_best_AP_hi"] = interval(two_readouts(boot)[1])
     require(np.isfinite(old_share).all(), "Zero mixed-only denominator for the old tasks")
     row["old_share_110_pct"] = float(share(old_avg))
     row["old_share_110_lo"], row["old_share_110_hi"] = interval(old_share)
@@ -146,6 +190,9 @@ def validate(ref, row):
         all(row[k] == ref[k] for k in ("panel", "tag", "method"))
         and row["budget"] == int(ref["budget"])
         and row.get("task") == ref.get("task")
+        and abs(row["best_AP"] - float(ref["P"]) - float(ref["loss"])) < 1e-8
+        and abs(row["best_AP"] - float(ref["A"]) - float(ref["gain"])) < 1e-8
+        and abs(row["M_best_AP"] - float(ref["M"]) + row["best_AP"]) < 1e-8
         and np.allclose(seq, [float(ref[k]) for k in ("M_A", "F", "M_P", "loss", "gain")], rtol=0, atol=1e-8),
         "Mismatch against task_gaps",
     )
@@ -212,7 +259,7 @@ def binary_tables(samples):
 
 
 def main():
-    samples = dict(inputs())
+    samples = dict(inputs(add_later_scores=True))
     comparisons, pairs = binary_tables(samples)
     summary, detail = [], []
     inv = {label: k for k, label in LABELS.items()}
@@ -308,6 +355,58 @@ def render(rows, detail, comparisons):
             ),
         ]
     text += [
+        "## 如果每题可在即时答案与最终答案中选得分更高的一次",
+        "对每道题取 $J=\\max(A,P)$，再先按题、后按任务平均。等价于保留终点取得的全部分数，并把所有即时到终点丢失的分数逐题补回。"
+        "因此 $J=P+[A-P]_+=A+[P-A]_+$。J 需要知道参考答案。下表是对已观察到的两份输出作选择，"
+        "没有重训或解码。J 不代表某个可用的检查点，也不限制另一种学习算法可能取得的成绩。"
+        "若 M − J 为正，仅从这两份答案中选择仍达不到混合终点。若为负，无法据此推断存在能实现该分数的模型。",
+        "选列固定预算的普通 LoRA 和 256k 的已测组。两种种子和划分分开解释。"
+        "高预算 Multi-depth Fisher 的 M、J 来自不同设备。仅在相同任务流内配对。全部预算和各项区间见 CSV 中的 best_AP、M_best_AP 列。",
+        table(
+            [
+                "底座和基准",
+                "预算",
+                "顺序方法",
+                "混合 M",
+                "顺序最终 P",
+                "补回丢分 J − P",
+                "逐题取高 J",
+                "M − J 与区间",
+            ],
+            [
+                [
+                    *block(r),
+                    fmt(r["best_AP"] + r["M_best_AP"]),
+                    fmt(r["best_AP"] - r["map_010"] - r["map_110"]),
+                    fmt(r["map_010"] + r["map_110"]),
+                    fmt(r["best_AP"]),
+                    f"{r['M_best_AP']:+.2f} [{r['M_best_AP_lo']:+.2f}, {r['M_best_AP_hi']:+.2f}]",
+                ]
+                for r in rows
+                if (r["panel"] == SHORT and r["method"] == "LoRA") or r["budget"] == 256000
+            ],
+            left=3,
+        ),
+        "## 如果还能在刚学完以后的所有任务边界中选择",
+        "仅对表内已有完整阶段输出的静态 InfLoRA 计算。对任务 i 的同一道题，从第 i 项刚学完起到第 T 项结束为止，取该题的最高分 K。"
+        "K − J 表示只在两个端点之间出现过的额外分数。最后两项因没有中间阶段，K 与 J 相等。"
+        "每道题用参考答案逐题选优，较早任务有更多次选择机会。没有观测到任务内部的峰值。所有数字仅作回顾性描述。",
+        table(
+            ["底座和基准", "预算", "J", "K", "K − J", "M − K 与区间"],
+            [
+                [
+                    title(r["tag"]),
+                    f"{r['budget'] / 1000:g}k",
+                    fmt(r["best_AP"]),
+                    fmt(r["best_after_A"]),
+                    fmt(r["best_after_A"] - r["best_AP"]),
+                    f"{r['M_best_after_A']:+.2f} [{r['M_best_after_A_lo']:+.2f}, {r['M_best_after_A_hi']:+.2f}]",
+                ]
+                for r in rows
+                if r["best_after_A"] is not None
+            ],
+            left=2,
+        ),
         "## 固定预算普通 LoRA 的开训前读出与空白处理",
         "U 为本项开训前读出。在 110 中，本项开训前也未达到相同分数的部分为 $[\\min(M,A)-\\max(P,U)]_+$，CSV 记为 new_110。"
         "二值任务中这要求 U 错、A 对、P 错、M 对。高预算只在有 U 的分项行列出。去空白仅对四项整串匹配做敏感性分析。"

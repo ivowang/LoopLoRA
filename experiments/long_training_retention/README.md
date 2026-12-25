@@ -199,6 +199,7 @@ python -m experiments.long_training_retention.path_figures
 - [gap_figures.py](gap_figures.py) 从上述表读取区间及点估计。前八页为 256k 的汇总与逐项，最后两页为固定预算下的普通 LoRA 和控制分支数的 Fisher 对照。
 - [answer_paths.py](answer_paths.py) 对同一道题的 M、A、P 枚举八种得分组合。逐题核对原分、终点两侧的正差，逐任务核对净差、失分和得分。按任务等权先求各项均值，再求占比，分母为混合侧的正差。固定预算另列二值任务上两种顺序方法共同答对的题目和后续失答数，按题数相加。[组合定义和结果](report/learning-gaps/paths.md) · [分项数值](report/learning-gaps/paths-by-task.csv) · [二值题对照](report/learning-gaps/binary-by-task.csv)
 - [path_figures.py](path_figures.py) 绘制[逐题正负分差](report/learning-gaps/paths.pdf)。前两页为固定预算和 256k 汇总，后七页为 256k 各方法、底座及基准下的全部任务。
+- [逐题选择已有回答](report/learning-gaps/paths.md)中，`best_AP` 逐题取即时和末阶段分数的最大值。静态 InfLoRA 的七条完整高预算轨迹还有 `best_after_A`，从刚学完到最终的每个阶段取逐题最大值。后者由 `paired_history.py` 从相同提示的全矩阵生成，存入 [items.csv.gz](report/inflora-budgets/items.csv.gz)。两者都用未舍入分数。M 减逐题最高分后的区间按相同提示簇重抽。没有完整的中间读出时，相关列为空。
 
 ## 只混合已见任务的参照
 

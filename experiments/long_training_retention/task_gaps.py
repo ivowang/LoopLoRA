@@ -101,7 +101,7 @@ def branch_contrasts(panels):
     return total, by_task
 
 
-def inputs():
+def inputs(*, add_later_scores=False):
     panels = defaultdict(lambda: defaultdict(list))
     for split, file in [(SHORT, OUT / "fixed.csv.gz"), (LONG, REPORT / "inflora-budgets/items.csv.gz")]:
         with gzip.open(file, "rt", encoding="utf8") as f:
@@ -119,6 +119,7 @@ def inputs():
                 segment.append(
                     [float(r[key]) for key in ("M", "A", "P", "P", "cluster", "trim_A", "trim_P")]
                     + [float(r["pre"]) if r["pre"] else np.nan]
+                    + ([float(r["best_after_A"])] if add_later_scores and split == LONG else [])
                 )
     for key, tasks in panels.items():
         yield key, {t: np.asarray(block) for t, block in tasks.items()}

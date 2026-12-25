@@ -1329,6 +1329,27 @@ Ouro TRACE 的 $(M-A)-(A-P)$ 在静态 InfLoRA 和 Multi-depth Fisher 上分别�
 
 [五档十任务的对照](experiments/long_training_retention/report/learning-gaps/prefix.md) · [两种参照下的逐任务分差图](experiments/long_training_retention/report/learning-gaps/prefix.pdf) · [配对区间和逐项剔除](experiments/long_training_retention/report/learning-gaps/prefix-by-task.csv)
 
+#### 逐题选择已有回答的分数
+
+对任务 $i$ 的题目 $q$，令 $r_{k,i,q}$ 为顺序训练第 $k$ 项结束后的逐题分。分别在两次读出以及从该任务结束起的全部阶段中取逐题最高分。
+
+$$
+J_{i,q}=\max(r_{i,i,q},r_{T,i,q}),\qquad
+K_{i,q}=\max_{i\le k\le T} r_{k,i,q}.
+$$
+
+$J-P$ 是从即时到最终逐题丢掉的分数之和按题和任务归一化后的值，同时保留最终新增的得分。$K-J$ 为只在中间阶段出现的额外分数。两者均使用参考答案逐题选择，无法对应到同一模型。不同任务可供选择的阶段数不同。没有使用本项训练过程中的检查点。下表为种子 101、256k 的静态 InfLoRA，区间按同题配对重抽。
+
+| 底座和基准 | 最终 P | 两次读出 J | 各阶段 K | 混合 M | M − J | M − K |
+|---|---:|---:|---:|---:|---:|---:|
+| Ouro TRACE | 51.05 | 55.84 | 56.96 | 57.30 | +1.46 [−0.95, +3.92] | +0.35 [−2.05, +2.79] |
+| Ouro CRG | 54.88 | 55.90 | 56.45 | 55.20 | −0.70 [−1.91, +0.51] | −1.25 [−2.50, 0.00] |
+| Inkling CRG | 49.88 | 51.25 | 52.58 | 52.89 | +1.64 [+0.43, +2.85] | +0.31 [−0.90, +1.52] |
+
+Inkling CRG 的混合终点答对 1,354 题，InfLoRA 终点答对 1,277 题。保留终点全部得分，再加上即时对、最终错的 35 题，共 1,312 题。另有 34 题即时与最终都答错、其间至少一次答对。分别为 binary_alternation 16 题、jugs 13 题、isomorphic_strings 4 题、base_conversion 1 题。
+
+[逐题选择的定义与分表](experiments/long_training_retention/report/learning-gaps/paths.md) · [任务级区间](experiments/long_training_retention/report/learning-gaps/paths-by-task.csv)
+
 [完整预算与阶段表](experiments/long_training_retention/report/overview.md) · [比较区间与阶段测量](docs/studies/long-training-retention/README.md) · [固定题失答率](experiments/long_training_retention/report/figures/fixed-cohort.pdf) · [推理与统计代码](experiments/long_training_retention/README.md) · [TRACE 逐任务分解](experiments/long_training_retention/report/figures/trace-tasks.pdf) · [Ouro 末档](experiments/long_training_retention/report/figures/trace-last.pdf) · [CRG 逐任务分解](experiments/long_training_retention/report/figures/crg-tasks.pdf)
 
 ### 4.14 跨轮工作记忆与适配器联合训练
