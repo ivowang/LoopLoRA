@@ -54,3 +54,26 @@ python -m experiments.loop_correction.train ouro-crg 64000
 ```
 
 其他组名为 ouro-trace、inkling-crg、inkling-trace。每次只分配 GPU 0–3 中的一张。训练器按已提交的最近断点恢复，发生中断时按校验过的优化器状态重建步日志。大文件写在数据盘。等量共享对照用 `--mode shared`，普通顺序 LoRA 用 `--mode plain`。二者保留同一标定和记录口径，普通版本只跟踪不限制。
+
+### 生成、复核与日志
+
+在 `$LOOP_CORRECTION_ROOT/controls` 中按原路径放置动机实验的终点权重。InfLoRA、多深度 Fisher 的文件名与 SHA 由 [Run.reference](../long_training_retention/catalog.py) 给出，分阶段取不可变的历史分支前缀。Mixed 只取终点，文件名与 SHA 由 [mixed_checkpoint](deploy.py) 查表。所有对照均有相同开发集、预算和训练任务内样本顺序。起始分由原始底座或上一阶段权重测得，末任务的即时分和终点分只生成一次。
+
+vLLM 采用 TP1、eager、禁用前缀复用，Ouro 用 0.18.0，Inkling 用 0.35.0。各题先按生成长度上限预留上下文，再以原题序整项贪心生成。每次注意力调用前，按物理轮次切换预合并的权重。Q/V 用 FP32 计算增量并加回原权重，最后转一次 BF16。原生解码沿用分支 56da088 的分组、缓存和同样的 Q/V 合并。所有生成结果留存原始 token、停止原因、文本、逐项分数和权重摘要。代码还检查 vLLM 各层调用顺序、题目与提示 token、EOS 和长度规则。两个后端不同的计算内核、分组和缓存可能产生不同文本。
+
+```bash
+# 训练环境以外的独立 SwanLab 进程，仅上传已提交的标量。
+python -m experiments.loop_correction.tracking ouro-crg 64000
+python -m experiments.loop_correction.tracking ouro-crg 64000 --verify
+
+# 使用各底座的 vLLM 环境，保留 PWD 和导出目录的 PYTHONPATH。
+export LOOPLORA_INKLING_SNAPSHOT="$INKLING_SNAPSHOT"
+export VLLM_ENABLE_V1_MULTIPROCESSING=0 VLLM_FLOAT32_MATMUL_PRECISION=highest
+python -m experiments.loop_correction.evaluate ouro-crg vllm \
+    base/64000 mixed/64000 ours/64000 inflora/64000 fisher/64000 --panels study
+
+# 切回各底座的原生训练环境。
+python -m experiments.loop_correction.evaluate ouro-crg native ours/64000 --panels readouts
+```
+
+`study` 为独立候选生成完整的阶段 × 任务矩阵，为顺序对照生成入场、即时和最终分，为 Mixed 生成终点分，另含底座对第一项的入场分。可用 `--ready` 提前测候选已提交的权重，或 `--stages 1 2` 指定阶段。全流结束后再执行，不指定这两项限制。已有输出会校验来源与内容，通过后复用。SwanLab 项目为私有的 `loora`，每 10 步、各任务首末步记录训练量和校正统计。云端完成后按每个标量的步号、数量及值核对。
