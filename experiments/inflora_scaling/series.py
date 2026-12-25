@@ -6,14 +6,24 @@ import sys
 
 from experiments.ouro_crg_full_sft.common import log
 from .protocol import GRID, LONG, TAGS, check, device, root, settings, stages
+from .scope import TRACK
 
 
 def jobs(tag,budget,prefix):
+    """Original exports, including boundaries retained only for immediate scores."""
     check((budget is None)!=(prefix is None), "Choose a budget or prefix")
     if budget is not None:
         return [(budget,s) for s in stages(tag,budget)]
     check(0<prefix<len(settings(tag)[2]), "Existing full-set mixed or empty prefix")
     return [(n,prefix) for n in LONG]
+
+
+def active_jobs(tag,budget,prefix):
+    outputs = jobs(tag,budget,prefix)
+    if tag==TRACK:
+        return outputs
+    check(prefix is None,"Task-count controls are limited to Ouro CRG")
+    return [outputs[-1]]
 
 
 def idle():
@@ -31,7 +41,7 @@ def child(fd,module,tag,*args):
 
 
 def run(tag,budget,prefix,mode,only=None):
-    outputs = jobs(tag,budget,prefix)
+    outputs = active_jobs(tag,budget,prefix)
     args = ["--prefix",str(prefix)] if prefix is not None else ["--budget",str(budget)]
     path = root()/"devices"/(device()+".series")
     path.parent.mkdir(exist_ok=True,parents=True)

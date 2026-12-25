@@ -14,6 +14,14 @@ from .ledger import verify_run
 from .preflight import pilot_path
 from .protocol import GRID, HERE, TAGS, check, inputs, root, settings
 from .series import jobs
+from .scope import TRACK
+
+
+def scored(tag,cuts,prefix):
+    """Only Ouro CRG currently compares methods at intermediate task boundaries."""
+    if prefix is not None or tag==TRACK:
+        return cuts
+    return {key:r for key,r in cuts.items() if key[1]==len(settings(tag)[2])}
 
 
 def archive(tag,budget,prefix):
@@ -78,21 +86,28 @@ def verify(tag,budget,prefix,path):
         where,cuts,cal = verify_run(tag,budget,prefix)
         check(list(cuts)==expected and read(where/"latest.json")["step"]==read(where/"manifest.json")["steps"],
               "Missing evaluation point or unfinished training")
-        files = set(members(tag,where,cuts,mixed))
+        active = scored(tag,cuts,prefix)
+        # Some sealed older archives also contain the paused prefix assessments.
+        present = {key:r for key,r in cuts.items() if directory(where,r["step"],"primary").exists()}
+        check(active and (present==active or present==cuts),"Missing scored endpoint or partial extra files")
+        files = set(members(tag,where,present,mixed))
         check(len(files)==count and all(p.is_file() for p in files),"Extra or missing files")
         dev = inputs(tag,"dev")
-        for (n,k),rec in cuts.items():
+        for (n,k),rec in active.items():
             rebuilt = review(tag,n,k,where,rec,mixed,cal,dev)
             check(rebuilt==read(artifact(tag,n,k,mixed)),"Raw data differ from published evidence")
             answers += sum(x["rows"] for x in rebuilt["scores"])
     return dict(tag=tag,method="lora" if mixed else "inflora",budget=budget,prefix=prefix,
-                checkpoints=len(expected),answers_per_pass=answers,files=count,sha256=sha(path))
+                checkpoints=len(active),answers_per_pass=answers,files=count,sha256=sha(path))
 
 
 def pack(tag,budget,prefix):
     where,cuts,_ = verify_run(tag,budget,prefix,tensors=True,final=True)
-    files = {p.relative_to(root()):p for p in members(tag,where,cuts,prefix is not None)}
     path = archive(tag,budget,prefix)
+    selected = scored(tag,cuts,prefix)
+    if path.exists() and len(selected)<len(cuts):
+        return verify(tag,budget,prefix,path)
+    files = {p.relative_to(root()):p for p in members(tag,where,selected,prefix is not None)}
     with atomic(path) as draft:
         write_zip(draft,files)
         result = verify(tag,budget,prefix,draft)
