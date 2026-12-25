@@ -1328,7 +1328,7 @@ CRG 每项 400 题。Ouro 上 Lag + LoRA 相对 LoRA 在旧九项末阶段净少
 
 Inkling 的普通 LoRA 在最后阶段的四项整串匹配任务中，去掉两端空白后多答对 1,683 题，最终均分从 22.888 变为 53.899。第 7 段严格答对、第 8 段严格失答的 1,389 行中，有 1,088 行在去掉两端空白后第 8 段答对。第 7 到第 8 段旧七项平均变化从 −31.592 分变为 +3.849 分。此项复核只改变首尾空白处理，未重新生成答案。
 
-[两种计分与末次切换](experiments/shared_loop/report/whitespace.md) · [按任务计数](experiments/shared_loop/report/whitespace-counts.csv) · [严格分差、去空白分差及两者之差的区间](experiments/shared_loop/report/whitespace-pairs.csv)
+[严格计分和去空白分差图](experiments/shared_loop/report/trace-whitespace.pdf) · [两种计分与末次切换](experiments/shared_loop/report/whitespace.md) · [按任务计数](experiments/shared_loop/report/whitespace-counts.csv) · [严格分差、去空白分差及两者之差的区间](experiments/shared_loop/report/whitespace-pairs.csv)
 
 #### 固定输入上的相邻阶段变化
 

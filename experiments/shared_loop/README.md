@@ -10,9 +10,9 @@
 |---|---|
 | 对比任意已配对的两种方法 | [离线交互页](report/trajectories.html)下载后用浏览器打开，选择底座、基准、方法和参照，可按格查看逐任务成绩及各次切换对最终分差的贡献 |
 | 即时分、末分与净遗忘 | [旧任务保留图](report/old-task-retention.pdf) · [分差与 95% 区间图](report/paired-effects.pdf) · [逐题配对](report/paired.md) · [116 个方法对的区间](report/intervals.csv) |
-| 哪些题失答、哪些题恢复 | [按题分解与逐项剔除](report/stability.md) · [最后一次切换](report/final-switch.md) · [首尾空白敏感性](report/whitespace.md) · [旧九项共同答对题](report/crg-retention.csv) |
+| 哪些题失答、哪些题恢复 | [按题分解与逐项剔除](report/stability.md) · [最后一次切换](report/final-switch.md) · [首尾空白敏感性](report/whitespace.md) · [计分对比图](report/trace-whitespace.pdf) · [旧九项共同答对题](report/crg-retention.csv) |
 | SD-LoRA 在什么阶段变化 | [旧方向范数及旧题分差](report/sd-switches.pdf) · [原生、保护、联合三组数据](report/optimization-sd-directions.csv) · [SD-LoRA 的逐次干预](report/sd-interventions.md) |
-| 推理开销 | [四卡进程分配](report/queue-timing.md) · [正式测试中 1,023,520 次请求](report/timing.md) · [vLLM 设备利用率与调度设置](../../docs/studies/cross-loop-operators/throughput.md) |
+| 推理开销 | [四卡进程分配](report/queue-timing.md) · [设备利用率图](report/gpu-utilization.pdf) · [正式测试中 1,023,520 次请求](report/timing.md) · [vLLM 设备利用率与调度设置](../../docs/studies/cross-loop-operators/throughput.md) |
 
 ![四组设置下旧项刚学完和末阶段均分](report/old-task-retention.png)
 
@@ -201,6 +201,8 @@ CUDA_VISIBLE_DEVICES="" "$py" -m experiments.shared_loop.final_switch
 CUDA_VISIBLE_DEVICES="" "$py" -m experiments.shared_loop.whitespace
 CUDA_VISIBLE_DEVICES="" "$py" -m experiments.shared_loop.result_view
 CUDA_VISIBLE_DEVICES="" "$py" -m experiments.shared_loop.paper_figures
+CUDA_VISIBLE_DEVICES="" "$py" -m experiments.shared_loop.diagnostic_figures trace
+CUDA_VISIBLE_DEVICES="" "$py" -m experiments.shared_loop.system_figures
 ```
 
 [主队列计时复核](queue_timing.py)需要完整的 `formal.queue.log`。本次主实验没有重启任务，复核会拒绝缺少封存记录、失败、重试、顺序错误或同一张 GPU 同时分配给多个进程的日志。输出仅包含从发布时刻起算的相对时间和合计，不含进程号。
@@ -216,6 +218,7 @@ CUDA_VISIBLE_DEVICES="" "$py" -m experiments.shared_loop.paper_figures
 ```bash
 "$py" -m experiments.shared_loop.rollback_runner queue
 CUDA_VISIBLE_DEVICES="" "$py" -m experiments.shared_loop.rollback_report
+CUDA_VISIBLE_DEVICES="" "$py" -m experiments.shared_loop.diagnostic_figures endpoints
 CUDA_VISIBLE_DEVICES="" "$track" -m experiments.shared_loop.rollback_tracking --upload
 CUDA_VISIBLE_DEVICES="" "$track" -m experiments.shared_loop.rollback_tracking
 ```
@@ -230,6 +233,7 @@ CUDA_VISIBLE_DEVICES="" "$track" -m experiments.shared_loop.rollback_tracking
 "$py" -m experiments.shared_loop.throughput_runner queue
 CUDA_VISIBLE_DEVICES="" "$py" -m experiments.shared_loop.throughput_report
 CUDA_VISIBLE_DEVICES="" "$py" -m experiments.shared_loop.scheduling_audit
+CUDA_VISIBLE_DEVICES="" "$py" -m experiments.shared_loop.system_figures --queues
 CUDA_VISIBLE_DEVICES="" "$track" -m experiments.shared_loop.throughput_tracking --upload
 CUDA_VISIBLE_DEVICES="" "$track" -m experiments.shared_loop.throughput_tracking
 ```
