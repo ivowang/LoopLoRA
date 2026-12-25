@@ -315,7 +315,7 @@ def run(records=RECORDS, output=None):
             paired[m] = result
             datasets["pairs"].append(dict(meta,ref=m,**result))
             datasets["pair-tasks"] += [dict(meta,ref=m,**r) for r in per_task]
-        margins, alternate = [], []
+        margins, alternate, probes = [], [], []
         if (path/"margins.json.gz").exists():
             raw = read_gz(path/"margins.json.gz")
             require(raw["signature"] == tr["signature"] and len(raw["rows"]) == 4*(2*size-3),
@@ -326,8 +326,17 @@ def run(records=RECORDS, output=None):
         if (path/"native.json.gz").exists():
             native = read_gz(path/"native.json.gz")
             methods = sorted({f["method"] for f in native["entries"]})
-            aggregate(native,coverage(size,methods,native=True))
-            comparisons_native = list(compare_engines(ev,native))
+            extra = native.get("probes",[])
+            require(all(1<=j<k<size for k,j in extra) and len(set(map(tuple,extra)))==len(extra),
+                    "Invalid supplemental observations")
+            keys = {("ours",k,j) for k,j in extra}
+            aggregate(native,coverage(size,methods,native=True)|keys)
+            comparisons_native = []
+            for c in compare_engines(ev,native):
+                target = probes if (c["method"],c["stage"],c["position"]) in keys else comparisons_native
+                target.append(c)
+            if probes:
+                datasets["probes"] += [dict(meta,**r) for r in probes]
             datasets["decoders"] += [dict(meta,**r) for r in comparisons_native]
             for m in methods:
                 group = [r for r in comparisons_native if r["method"] == m]
@@ -341,6 +350,12 @@ def run(records=RECORDS, output=None):
         viewer.append(viewer_row(title,names,totals,tasks,cells,margins,training,paired))
         page = displays(title, totals, tasks, panel, names, paired, paths, training, margins, alternate,
                         transitions, endpoints)
+        if probes:
+            page += "\n"+"\n".join(["### 中间阶段的事后复测", "",
+                "看到相邻阶段的分差后，用相同权重、题目和提示另做原生解码。下面的观测单列，不进入上表的即时或终点统计。", "",
+                *table(["训练阶段","评测任务","题数","vLLM","原生","逐题分数不同"],
+                       [[c["stage"],c["task"],c["count"],fmt(c["vllm"]),fmt(c["native"]),c["changed_score"]]
+                        for c in probes]),"[逐格数据](probes.csv)",""])
         lines = []
         for file in sorted(path.glob("readout-*.json.gz"),key=lambda f:int(f.name.split("-")[1].split(".")[0])):
             record = read_gz(file)

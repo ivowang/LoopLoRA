@@ -101,3 +101,12 @@ class Report(unittest.TestCase):
             self.assertNotIn("%%TRAJECTORY_DATA%%",page)
             self.assertNotIn("https://",page)
             self.assertNotIn("fetch(",page)
+            probes = frames(coverage(10,["ours"],True)|{("ours",4,3)})
+            save_gz(cell/"native.json.gz",ev|dict(engine="native",entries=probes,probes=[[4,3]]))
+            run(records)
+            self.assertEqual(len((records.parent/"decoders.csv").read_text().splitlines()),20)
+            self.assertEqual(len((records.parent/"probes.csv").read_text().splitlines()),2)
+            self.assertIn("事后复测", (records.parent/"ouro-crg-64k.md").read_text())
+            save_gz(cell/"native.json.gz",ev|dict(engine="native",entries=probes,probes=[[4,4]]))
+            with self.assertRaises(ValueError):
+                run(records)

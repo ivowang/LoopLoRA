@@ -209,7 +209,7 @@ def oracle(training):
             for r in check_margins(training,read(path/f"stage-{i}-to-{k}.json"),i,k,script)]
 
 
-def evaluation(tag, n, engine, methods, *, only=None, suffix=""):
+def evaluation(tag, n, engine, methods, *, only=None, suffix="", probes=None):
     from experiments.inflora_scaling import evaluate as ev
     from looplora.backends import model_snapshot
     from transformers import AutoTokenizer
@@ -224,6 +224,11 @@ def evaluation(tag, n, engine, methods, *, only=None, suffix=""):
         last = len(names)
         stages = only if method != "base" else None
         cells = select(last, method, panels, stages)
+        if probes:
+            require(engine=="native" and method=="ours" and only is None and
+                    all(1<=j<k<last for k,j in probes) and
+                    len(set(map(tuple,probes)))==len(probes), "Only separate intermediate probes are allowed")
+            cells = sorted(cells+list(map(tuple,probes)))
         for k in sorted(set(k for k,j in cells)):
             state, key = checkpoint(method,tag,n,k)
             del state
@@ -267,7 +272,8 @@ def evaluation(tag, n, engine, methods, *, only=None, suffix=""):
                               peak=meta["peak"], elapsed=meta["elapsed"], values=values)
                 entries.append(record)
     require(len(decoders) == 1, "Multiple evaluation configurations")
-    return dict(tag=tag,n=n,engine=engine,decoders=decoders,entries=entries,names=list(names))
+    return dict(tag=tag,n=n,engine=engine,decoders=decoders,entries=entries,names=list(names),
+                probes=probes or [])
 
 
 def validate_pair(vllm, native):
@@ -278,7 +284,7 @@ def validate_pair(vllm, native):
         guard_frames(index[r["method"],r["k"],r["j"]], r)
 
 
-def run(tag, n, sections, methods, partial, output, stages):
+def run(tag, n, sections, methods, partial, output, stages, native_pair=None):
     path = output/key_name(tag,n)
     if "train" in sections:
         train = evidence(tag, n, partial=partial)
@@ -291,7 +297,7 @@ def run(tag, n, sections, methods, partial, output, stages):
         if not partial:
             save_gz(path/"vllm.json.gz", data)
     if "native" in sections:
-        data = evaluation(tag,n,"native",methods,only=stages)
+        data = evaluation(tag,n,"native",methods,only=stages,probes=native_pair)
         print(tag,n,"native",len(data["entries"]))
         if not partial:
             validate_pair(read_gz(path/"vllm.json.gz"),data)
@@ -315,6 +321,8 @@ if __name__ == "__main__":
     cli.add_argument("--output", type=Path, default=RECORDS)
     cli.add_argument("--partial", action="store_true")
     cli.add_argument("--stages", nargs="+", type=int)
+    cli.add_argument("--native-pair", action="append", nargs=2, type=int, metavar=("STAGE","TASK"))
     args = cli.parse_args()
     require(not args.stages or args.partial, "Stage filters are only permitted for a partial audit")
+    require(not args.native_pair or "native" in args.sections, "No native section for extra observations")
     run(**vars(args))

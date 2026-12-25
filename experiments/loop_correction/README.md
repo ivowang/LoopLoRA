@@ -138,3 +138,19 @@ $$
 python -m experiments.loop_correction.intervention ouro-crg 64000
 CUDA_VISIBLE_DEVICES="" python -m experiments.loop_correction.intervention ouro-crg 64000 --export
 ```
+
+### Ouro × CRG 64k 的中间阶段复测
+
+第 2 阶段做过一次分轮系数置零检查。看到第 3 项 `binary_matrix` 在第 4 阶段的分差后，再对第 3、4 阶段各做一次独立推理干预，并用原生解码器补测第 4 阶段的第 3 项。该额外单元格写入 `probes.csv`，不进入原生 A、P 均值。各命令使用上面对应的推理环境。
+
+```bash
+for stage in 2 3 4; do
+    python -m experiments.loop_correction.intervention ouro-crg 64000 --stage "$stage"
+done
+# 切回原生环境
+python -m experiments.loop_correction.evaluate ouro-crg native ours/64000 --panels matrix --stages 4 --tasks 3
+for stage in 2 3 4; do
+    CUDA_VISIBLE_DEVICES="" python -m experiments.loop_correction.intervention ouro-crg 64000 --stage "$stage" --export
+done
+CUDA_VISIBLE_DEVICES="" python -m experiments.loop_correction.archive ouro-crg 64000 --sections native --native-pair 4 3
+```
