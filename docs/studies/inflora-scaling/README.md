@@ -83,7 +83,7 @@ InfLoRA 与混合 LoRA 的分差反映两套完整配方，同时受到累计容
 | 总暴露 | [Ouro × CRG](../../../experiments/inflora_scaling/report/ouro-crg/immediate.md) | [Ouro × TRACE](../../../experiments/inflora_scaling/report/ouro-trace/immediate.md) | [Inkling × CRG](../../../experiments/inflora_scaling/report/inkling-crg/immediate.md) | [Inkling × TRACE](../../../experiments/inflora_scaling/report/inkling-trace/immediate.md) | [Ouro × CRG 串行原始 LoRA](../../../experiments/inflora_scaling/report/ouro-crg/immediate.md) |
 | ---: | ---: | ---: | ---: | ---: | ---: |
 | 1k | 18.44 / 15.31 / 15.27 | 47.02 / 37.38 / 36.99 | 20.39 / 14.41 / 14.22 | 52.81 / 26.37 / 26.39 | 12.70 / 16.09 |
-| 2k | 20.98 / 15.12 / 15.16 | 47.23 / 45.57 / 45.72 | 22.89 / 22.03 / 21.91 | 60.52 / 28.28 / 28.19 | — |
+| 2k | 20.98 / 15.12 / 15.16 | 47.23 / 45.57 / 45.72 | 22.89 / 22.03 / 21.91 | 60.52 / 28.28 / 28.19 | 15.43 / 13.28 |
 | 4k | 26.99 / 25.82 / 25.86 | 49.31 / 46.17 / 46.70 | 32.27 / 30.78 / 31.48 | 61.07 / — / 47.63 | 18.20 / 13.48 |
 | 8k | 32.27 / 34.18 / 34.14 | 54.31 / 48.50 / 49.52 | 36.17 / — / 36.60 | 63.29 / — / 61.55 | — |
 | 16k | 42.54 / 41.25 / 41.29 | 55.06 / 51.52 / 51.44 | 45.08 / 43.95 / 44.45 | 64.31 / — / 65.72 | — |
