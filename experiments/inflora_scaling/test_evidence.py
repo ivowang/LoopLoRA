@@ -78,11 +78,20 @@ def test_offline_comparison_checks_unpaired_and_stale_rows(monkeypatch,tmp_path)
         for k in range(1,t+1):
             for arm in ("inflora","plain"):
                 arms[n,k,arm+"_immediate"] = [arms[n,t,"lora"][k-1]]
+    key = (4000,1,"plain_immediate")
+    missing = arms.pop(key)
+    with pytest.raises(ValueError,match="Missing source"):
+        verify_suite.tables(tag)
+    arms[key] = missing
+    # The synthetic control rows have no serial archives.
+    example = dict(immediate=60,final=60,both=60,lost=0,gained=0,neither=196)
+    monkeypatch.setattr(report,"paired_hits",lambda arms,n,arm:[example]*t)
     counts = report.generate(tag,True)
     csv_file(tmp_path/"progress.csv",[counts])
     report.comparison([counts])
     assert verify_suite.tables(tag)==counts
-    for name in ("means.csv","progress.csv",tag+"/tasks.csv",tag+"/serial.md",tag+"/immediate.csv"):
+    for name in ("means.csv","progress.csv",tag+"/tasks.csv",tag+"/serial.md",tag+"/immediate.csv",
+                 tag+"/changes.csv",tag+"/immediate.md"):
         path = tmp_path/name
         previous = path.read_bytes()
         path.write_bytes(b"stale\n")

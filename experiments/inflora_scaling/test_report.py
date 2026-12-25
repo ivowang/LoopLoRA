@@ -166,6 +166,10 @@ def test_full_summary_and_shared_endpoints(monkeypatch,tmp_path):
         return expected,arms
 
     monkeypatch.setattr(report,"gather",sample)
+    # This synthetic grid contains scores, not archives. Supply the per-question counts separately.
+    counts = dict(immediate=48,final=47,both=44,lost=4,gained=3,neither=205)
+    monkeypatch.setattr(report,"paired_hits",lambda arms,n,arm:
+                        [counts]*9+[dict(counts,immediate=51,final=51,both=51,lost=0,gained=0)])
     monkeypatch.setattr(report,"REPORT",tmp_path)
     from .protocol import csv_file
     for tag in TAGS:
@@ -182,6 +186,9 @@ def test_full_summary_and_shared_endpoints(monkeypatch,tmp_path):
             (tmp_path/tag/"format.md").touch()
             (tmp_path/tag/"whitespace.csv").touch()
     totals = report.run(final=True)
+    assert len(read_csv(tmp_path/TRACK/"changes.csv"))==180
+    assert "| 4k | 串行原始 LoRA | 432 | 423 | 396 | 36 | 27 | 1845 |" in (
+        tmp_path/TRACK/"immediate.md").read_text()
     assert [sum(c[key] for c in totals) for key in ("points","exposure","prefix","inflora","new_mixed")]==[
         81,36,50,81,45]
     assert sum(c["plain"] for c in totals)==54
@@ -210,6 +217,35 @@ def test_full_summary_and_shared_endpoints(monkeypatch,tmp_path):
         csv_file(fmt,rows)
         with pytest.raises(ValueError,match="Duplicate or missing TRACE"):
             report.generate("inkling-trace",True)
+
+
+def test_crg_question_ids_and_turnover():
+    from .paired_answers import changes
+    early = dict(a=True,b=True,c=False,d=False)
+    late = dict(d=False,c=True,b=False,a=True)
+    assert changes(early,late)==dict(rows=4,immediate=2,final=2,both=1,lost=1,gained=1,neither=1)
+    with pytest.raises(ValueError,match="Different immediate"):
+        changes(early,dict(a=True,b=True,c=False,e=False))
+
+
+def test_crg_response_binding():
+    import gzip
+    import json
+    from io import BytesIO
+    from zipfile import ZipFile
+    from experiments.ouro_crg_full_sft.common import digest
+    from .paired_answers import decisions
+    ids = [str(i) for i in range(256)]
+    items = [dict(id=key,correct=i<64) for i,key in enumerate(ids)]
+    row = dict(budget=4000,step=25,task="base_conversion",responses=digest(items),ids=digest(ids),
+               rows=256,metric="pass@1",score=25)
+    with ZipFile(BytesIO(),"w") as z:
+        z.writestr("diagonal/ouro-crg/4000/eval/000025/primary/base_conversion.jsonl.gz",
+                   gzip.compress(b"\n".join(json.dumps(x).encode() for x in items)))
+        assert sum(decisions(z,"diagonal",row).values())==64
+        for wrong in (dict(row,score=26),dict(row,ids=digest(ids[::-1])),dict(row,responses="other")):
+            with pytest.raises(ValueError,match="Unmatched CRG"):
+                decisions(z,"diagonal",wrong)
 
 
 def test_keep_three_task_count_averages_separate():

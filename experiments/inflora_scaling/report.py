@@ -8,6 +8,7 @@ from .protocol import DOC, GRID, HERE, LONG, REPO, TAGS, check, csv_file, read_c
 from .extra.schedule import EXTRA, EXTRA_DIR, PANEL, binding
 from .scope import TRACK, budgets, stages
 from .observations import SERIAL, add_scores, complete_mean, extend, immediate
+from .paired_answers import paired_hits
 
 REPORT = HERE/"report"
 TITLES = {"ouro":"Ouro-1.4B Base", "inkling":"Inkling 2 Mini Base"}
@@ -229,7 +230,32 @@ def boundary_table(lines,rows):
     table(lines,headers,data)
 
 
-def task_pairs(tag,detail):
+def answer_changes(lines,arms,dest):
+    rows,summary = [],[]
+    for n in GRID:
+        for arm in methods(TRACK):
+            group = paired_hits(arms,n,arm)
+            if not group:
+                continue
+            rows.extend(group)
+            summary.append([f"{n//1000}k",LABEL[arm]]+
+                           [sum(x[key] for x in group[:-1])
+                            for key in ("immediate","final","both","lost","gained","neither")])
+    path = dest/"changes.csv"
+    if not rows:
+        path.unlink(missing_ok=True)
+        return
+    csv_file(path,rows)
+    lines.extend(["## 前九项中同一道题的答对情况","",
+                  "在同一条训练轨迹内，按开发题 ID 对齐各项刚学完时和十项全部学完后的回答。"
+                  "末项 ab 的两次计分共用同一份回答，因此下表只合计前九项的 2,304 题。"
+                  "由错变对的题数减去由对变错的题数，等于最终命中数减去即时命中数。"
+                  "这里不区分内容错误与格式错误。只列已核齐的训练。","",
+                  "[逐项计数与模型摘要，含末项](changes.csv)",""])
+    table(lines,["总暴露量","方法","即时命中","最终命中","两次均对","对变错","错变对","两次均错"],summary)
+
+
+def task_pairs(tag,detail,arms):
     """Publish one row per (budget, task) including the exact immediate evaluation position."""
     model,bench,tasks,_ = settings(tag)
     dest = REPORT/tag
@@ -248,7 +274,7 @@ def task_pairs(tag,detail):
                 x[arm+"_"+col] = r[arm+"_"+col]
         rows.append(x)
     if not rows:
-        for name in ("immediate.csv","immediate.md"):
+        for name in ("immediate.csv","immediate.md","changes.csv"):
             (dest/name).unlink(missing_ok=True)
         return False
     csv_file(dest/"immediate.csv",rows)
@@ -269,6 +295,8 @@ def task_pairs(tag,detail):
                 [fmt(x[key],key.endswith("_pp")) for key in keys] for x in group]
         data.append(["**宏平均**",""]+[fmt(complete_mean(group,key),key.endswith("_pp")) for key in keys])
         table(lines,headers,data)
+    if tag==TRACK:
+        answer_changes(lines,arms,dest)
     save_text(dest/"immediate.md",lines)
     return True
 
@@ -352,6 +380,9 @@ def generate(tag,final):
         check(counts["plain"]==(len(expected) if tag==TRACK else 0),"Missing plain LoRA")
         for arm in methods(tag):
             check(counts[arm+"_immediate"]==len(GRID)*t,"Missing serial score")
+            if tag==TRACK:
+                check(all((n,i,arm+"_immediate") in arms for n in GRID for i in range(1,t+1)),
+                      "Missing source for a paired CRG answer")
         if bench=="trace":
             check(all((dest/file).is_file() for file in ("format.md","format.csv","whitespace.csv")),
                   "Missing final TRACE format report")
@@ -375,7 +406,7 @@ def generate(tag,final):
              +(f'串行原始 LoRA 已配对 {counts["plain"]}/{len(expected)} 个。' if tag==TRACK else ""),
              "",LEGEND,"","[方案与任务顺序](../../../../docs/studies/inflora-scaling/README.md) · "
              f"[原全任务混合对照](../../controls/{tag}.csv)"]
-    if task_pairs(tag,detail):
+    if task_pairs(tag,detail,arms):
         lines[-1] += " · **[逐任务即时分与最终分](immediate.md)** · [均分和分解](averages.csv) · [逐项明细](tasks.csv)"
     for base,label in (("evidence","终点核验"),("records","原生回答"),("diagonal/records","即时分回答")):
         if (HERE/base/tag).is_dir():
