@@ -116,3 +116,19 @@ OPENBLAS_NUM_THREADS=1 python -m experiments.loop_correction.report
 训练核对从首批和最新断点读取逐步记录及样本顺序，并用末端的 $G,H$ 和各阶段实际因子在 CPU 复算 $b$。每行分解为 $G_j(\theta-\theta_j)$ 与 $H_j(c-c_j)$。间隔组通过标定 ID、退出权重、后续权重、覆盖统计和余量行号与同一轨迹对应。评测核对要求整组提示及任务顺序一致，按各项原始判分器逐题复算。原生与 vLLM 同阶段的实际 Q/V、提示 token 摘要、题号和长度上限必须一致。训练中的离线检查可用 `--partial --sections train`，此模式不写结果归档。
 
 `metrics.py` 汇总时先取同一任务所有题的均值，再对任务平均。净遗忘使用刚学完减终点。旧任务口径排除末项。二值任务另计两种方法刚学完时共同答对题的失答数。区间在任务内给相同规范化提示的题统一分组，重复抽组 4,000 次，每个重采样中的所有列使用同一行索引。只反映给定权重和任务序的题目变化。
+
+### 保持共享因子不变的推理干预
+
+直接测量当前的轮次系数对部署结果的贡献。先在独立进程中以相同 vLLM 版本、请求顺序、队列、生成长度和权重重放完整阶段。随后只将系数置零，以同一批输入重新生成。报告初次与重放的改分数，以及重放与置零的逐题差。这个对照保留了训练中已写入共享因子的所有变化，不能用于估计从第一步就禁用校正的训练结果。相对幅度用 FP64 低秩 Gram 矩阵计算，为合入底座前的下列比值。
+
+$$
+\left(\frac{\sum_{\ell,d}\|B_\ell\operatorname{diag}(c_{\ell,d})A_\ell\|_F^2}
+{D\sum_{\ell}\|B_\ell A_\ell\|_F^2}\right)^{1/2}.
+$$
+
+在 vLLM 环境运行第一条，原生环境可用第二条离线重算。默认使用训练终点。两条命令同时加 `--stage 2` 可检查第二阶段全部任务，包括尚未训练的任务。
+
+```bash
+python -m experiments.loop_correction.intervention ouro-crg 64000
+CUDA_VISIBLE_DEVICES="" python -m experiments.loop_correction.intervention ouro-crg 64000 --export
+```

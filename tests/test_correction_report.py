@@ -4,6 +4,21 @@ from experiments.loop_correction.report import aggregate, coverage, compare_engi
 
 
 class Report(unittest.TestCase):
+    def test_readout_tables_require_a_matched_real_stage(self):
+        from experiments.loop_correction.report import readout_tables
+        task = dict(task="X",count=2,zero_changed_tokens=1,zero_changed_score=1,zero=0.,
+                    repeat_changed_tokens=0,repeat_changed_score=0,deployed=50.,repeat=50.,
+                    repeat_minus_zero=50.,deployed_minus_zero=50.)
+        sample = dict(tag="test",n=1,stage=1,key="x",projection={"repeat":"fold"},
+                      sizes=[dict(stage=1,sha="x",relative=.002)],rows=[task])
+        frames = [dict(method="ours",k=1,task="X",rows=2,model="x",score=50.,projection="fold")]
+        trajectory = [dict(weights="x")]
+        rows, summary = readout_tables(sample,frames,trajectory)
+        self.assertEqual(summary["repeat_minus_zero"],50.)
+        self.assertEqual(summary["relative_pct"],.2)
+        with self.assertRaises(ValueError):
+            readout_tables(sample, frames, [dict(weights="y")])
+
     def test_grid(self):
         actions = ["base","ours","inflora","fisher","mixed"]
         keys = coverage(8, actions)

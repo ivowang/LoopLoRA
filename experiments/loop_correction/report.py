@@ -187,8 +187,28 @@ def margins_panel(obj):
         yield out
 
 
+def readout_tables(raw, frames, trajectory):
+    k = raw["stage"]
+    seq = raw["sizes"]
+    rows = raw["rows"]
+    require(1 <= k <= len(trajectory) and raw["key"] == trajectory[k-1]["weights"] and
+            [r["sha"] for r in seq] == [r["weights"] for r in trajectory[:k]],
+            "Different adapter for the coefficient intervention")
+    ref = [f for f in frames if f["method"] == "ours" and f["k"] == k]
+    for cell, r in zip(ref,rows,strict=True):
+        require(cell["task"] == r["task"] and cell["model"] == raw["key"]
+                and cell["rows"] == r["count"] and cell["projection"] == raw["projection"]["repeat"]
+                and abs(cell["score"]-r["deployed"]) < 1e-8, "Wrong deployed frame")
+    means = {u:fmean(r[u] for r in rows) for u in
+             ("deployed","repeat","zero","deployed_minus_zero","repeat_minus_zero")}
+    counts = {u:sum(r[u] for r in rows) for u in
+              ("count","repeat_changed_tokens","repeat_changed_score","zero_changed_tokens","zero_changed_score")}
+    return [dict(stage=k,**r) for r in rows], dict(stage=k,relative_pct=100*seq[-1]["relative"],**means,**counts)
+
+
 def run(records=RECORDS, output=None):
     output = output or records.parent
+    output.mkdir(exist_ok=True,parents=True)
     datasets = defaultdict(list)
     overview = ["# 历史冲突下的分轮校正 · 开发集结果", "",
                 "[论文 §4.16](../../../paper.md#416-历史冲突下的分轮校正) · [方法与复现](../README.md) · [数值归档](records) · [旧版原生解码曲线](../../long_training_retention/report/overview.md)", "",
@@ -215,7 +235,7 @@ def run(records=RECORDS, output=None):
         panel = aggregate(ev,coverage(size,ALL))
         totals, tasks = summarize(panel,names,SERIAL)
         training = list(trajectory_rows(tr))
-        paired, examples = {}, []
+        paired = {}
         paths = [dict(position=j, task=name, **diagnostic(panel,"ours",j,size))
                  for j,name in enumerate(names[:-1],1) if task_metric(name) == "accuracy"]
         meta = dict(tag=tag,budget=n)
@@ -257,6 +277,21 @@ def run(records=RECORDS, output=None):
                 datasets["native"].append(dict(meta,**measures))
         title = MODELS[tag]+" "+str(n//1000)+"k"
         page = displays(title, totals, tasks, panel, names, paired, paths, training, margins, alternate)
+        lines = []
+        for file in sorted(path.glob("readout-*.json.gz"),key=lambda f:int(f.name.split("-")[1].split(".")[0])):
+            record = read_gz(file)
+            require(record["tag"] == tag and record["n"] == n, "Intervention on a different trajectory")
+            detail, row = readout_tables(record,cells,tr["trajectory"])
+            datasets["readout-tasks"] += [dict(meta,**r) for r in detail]
+            datasets["readout"].append(dict(meta,**row))
+            lines.append([row["stage"],fmt(row["relative_pct"],3),fmt(row["deployed"]),fmt(row["repeat"]),
+                          fmt(row["zero"]),fmt(row["repeat_minus_zero"]),row["repeat_changed_score"],
+                          row["zero_changed_score"],row["count"]])
+        if lines:
+            page += "\n"+"\n".join(["## 只在推理时关闭轮次系数", "",
+                "在同一训练阶段冻结共享因子。在新进程中先按原队列复测，再将轮次系数设为零。相对幅度为各轮校正增量相对共享增量的合并 Frobenius 范数比，按合入 BF16 前计算。得分覆盖全部任务，含未训练任务。重复改分比较原结果与复测，置零改分比较复测和置零。该干预保留了校正对训练轨迹的影响。", "",
+                *table(["阶段","相对幅度 %","原结果","复测","置零","复测 − 置零","重复改分","置零改分","题数"],lines),
+                "[逐任务干预](readout-tasks.csv) · [汇总](readout.csv)",""])
         (output/(path.name+".md")).write_text(page,encoding="utf-8")
         label = f"[{title}]({path.name}.md)"
         main.append([label,*[fmt(totals[m]["P"])+" / "+fmt(totals[m]["A"]) for m in SERIAL],
