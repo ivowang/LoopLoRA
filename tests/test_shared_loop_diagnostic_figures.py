@@ -3,6 +3,19 @@ import pytest
 from experiments.shared_loop import diagnostic_figures as f
 
 
+def test_matrix_plot_uses_paired_acquisition_denominators():
+    rows = [dict(model="ouro", task="rotate_matrix", method=a, stage=s, cohort="common",
+                 n=37, correct=37, copy_error=0, invalid=0, other_error=0, pass_pct=100)
+            for a in ("inflora", "lag-inflora") for s in (10, 8, 9)]
+    lhs, rhs = f.trajectory(rows, "ouro", "rotate_matrix", 8)
+    assert [r["stage"] for r in lhs] == [8, 9, 10]
+    assert len(rhs) == 3 and rhs[2]["n"] == 37
+    for broken in (rows[:-1], rows + rows[:1], [rows[0] | {"copy_error":1}] + rows[1:],
+                   [rows[0] | {"n":38, "correct":38}] + rows[1:]):
+        with pytest.raises(ValueError):
+            f.trajectory(broken, "ouro", "rotate_matrix", 8)
+
+
 def test_last_read_is_a_subcase_of_the_shared_module():
     rows = []
     for m, b in f.SETTINGS:

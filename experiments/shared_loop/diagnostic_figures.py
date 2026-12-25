@@ -1,4 +1,4 @@
-"""Paired sensitivity of the test metric and dev-only reliance on learned branches."""
+"""Paired test-score diagnostics and dev-only reliance on learned branches."""
 import argparse
 from math import ceil, floor, isfinite
 
@@ -131,7 +131,83 @@ def endpoints(plt):
     _write(plt,fig,ROOT,"rollback-dependence")
 
 
+OUTCOMES = {"correct": ("Correct", "#127667"), "copy_error": ("Wrong, equals input", NEW),
+            "other_error": ("Other valid error", "#d4dfe5"), "invalid": ("Invalid", "#735287")}
+
+
+def trajectory(rows, model, task, start):
+    result, totals = [], set()
+    for method in ("lag-inflora", "inflora"):
+        seq = sorted((row for row in rows if (row["model"], row["task"], row["cohort"], row["method"])
+                      == (model, task, "common", method)), key=lambda row: int(row["stage"]))
+        if [int(row["stage"]) for row in seq] != list(range(start, 11)):
+            raise ValueError("Incomplete matrix trajectory.")
+        for r in seq:
+            totals.add(int(r["n"]))
+            if (min(int(r[k]) for k in OUTCOMES) < 0 or sum(int(r[k]) for k in OUTCOMES) != int(r["n"])
+                    or int(r["n"]) <= 0):
+                raise ValueError("Error categories do not reconstruct the selected cohort.")
+            equal(100*int(r["correct"])/int(r["n"]), r["pass_pct"])
+        equal(seq[0]["pass_pct"], 100)
+        result.append(seq)
+    if len(totals) != 1:
+        raise ValueError("Both methods must use the same fixed set.")
+    return result
+
+
+def matrices(plt):
+    from matplotlib.lines import Line2D
+    from matplotlib.patches import Patch
+    rows = read_csv("matrix-errors.csv")
+    fig = plt.figure(figsize=(12.7, 8.4))
+    _header(fig, "Retention of jointly solved CRG matrix problems",
+            "Each panel follows the same questions both methods solved at acquisition.    "
+            "Bars show Lag + InfLoRA.    The line tracks InfLoRA alone.")
+    handles = [Patch(facecolor=c, label=name) for name, c in OUTCOMES.values()]
+    handles.append(Line2D([], [], marker="o", markersize=5, color=INK, label="InfLoRA correct"))
+    fig.legend(handles=handles, ncol=5, loc="center", bbox_to_anchor=(.505, .88), fontsize=10,
+               frameon=False, columnspacing=2.7, handlelength=1.3)
+    for i, model in enumerate(("ouro", "inkling")):
+        for task, start, left, width in (("binary_matrix", 3, .071, .555), ("rotate_matrix", 8, .705, .25)):
+            lag, ref = trajectory(rows, model, task, start)
+            n = int(lag[0]["n"])
+            y = .55 - i*.367
+            ax = fig.add_axes([left, y, width, .24])
+            fig.text(left, y+.26, f"{model.title()}    /    {task}      (n = {n})", weight="bold", size=11.6)
+            xs = list(range(start, 11))
+            ax.set_yticks([0, 25, 50, 75, 100], ["0", "25", "50", "75", "100%"])
+            ax.set_xticks(xs)
+            ax.set_xlim(start-.54, 10.54)
+            ax.set_ylim(0, 105)
+            ax.tick_params(length=0, pad=4)
+            ax.grid(axis="y", color="#e3ebed", linewidth=.7)
+            ax.set_axisbelow(True)
+            for stage, row in zip(xs, lag, strict=True):
+                bottom = 0
+                for key, (_, color) in OUTCOMES.items():
+                    count = int(row[key])
+                    pct = count * 100 / n
+                    ax.bar(stage, pct, bottom=bottom, width=.79 if start == 3 else .66, color=color)
+                    if pct >= 12.5:
+                        ax.text(stage, bottom+pct/2, str(count), ha="center", va="center", size=9.8,
+                                color=INK if key=="other_error" else "white", weight="bold")
+                    bottom += pct
+            ax.plot(xs, [float(r["pass_pct"]) for r in ref], marker="o", markersize=4, color=INK, lw=1.4)
+            if start == 3:
+                fig.text(left, y-.052, "After training stage", color=MUTED, size=9.3)
+            fig.text(left+width, y-.052,
+                     f"Final     Lag + InfLoRA  {lag[-1]['correct']}     InfLoRA  {ref[-1]['correct']}",
+                     ha="right", color=INK, size=9.5, weight="medium")
+    fig.text(.03, .064, "Bar labels are question counts in segments of at least 12.5%.    "
+             "Wrong, equals input counts parsed matrices that match the input but fail the task.",
+             color=MUTED, size=9.3)
+    fig.text(.03, .032, "Stage 3 trains binary_matrix, stage 8 rotate_matrix, stage 9 string_manipulation and stage 10 ab.    "
+             "One seed and one order.    Post-hoc test breakdown.", color=MUTED, size=9.3)
+    _write(plt, fig, ROOT, "matrix-retention")
+
+
 if __name__ == "__main__":
     cli = argparse.ArgumentParser()
-    cli.add_argument("plot", choices=("trace","endpoints"))
-    (trace if cli.parse_args().plot=="trace" else endpoints)(plotting())
+    functions = {"trace": trace, "endpoints": endpoints, "matrices": matrices}
+    cli.add_argument("plot", choices=functions)
+    functions[cli.parse_args().plot](plotting())

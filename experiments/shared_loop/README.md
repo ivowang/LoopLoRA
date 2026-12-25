@@ -11,6 +11,7 @@
 | 对比任意已配对的两种方法 | [离线交互页](report/trajectories.html)下载后用浏览器打开，选择底座、基准、方法和参照，可按格查看逐任务成绩及各次切换对最终分差的贡献 |
 | 即时分、末分与净遗忘 | [旧任务保留图](report/old-task-retention.pdf) · [分差与 95% 区间图](report/paired-effects.pdf) · [逐题配对](report/paired.md) · [116 个方法对的区间](report/intervals.csv) |
 | 哪些题失答、哪些题恢复 | [按题分解与逐项剔除](report/stability.md) · [最后一次切换](report/final-switch.md) · [首尾空白敏感性](report/whitespace.md) · [计分对比图](report/trace-whitespace.pdf) · [旧九项共同答对题](report/crg-retention.csv) |
+| CRG 的两项矩阵题 | [逐阶段保留图](report/matrix-retention.pdf) · [正确、格式无效、错误照抄和其他错误](report/matrix-errors.md) · [原始计数](report/matrix-errors.csv) |
 | SD-LoRA 在什么阶段变化 | [旧方向范数及旧题分差](report/sd-switches.pdf) · [原生、保护、联合三组数据](report/optimization-sd-directions.csv) · [SD-LoRA 的逐次干预](report/sd-interventions.md) |
 | 推理开销 | [四卡进程分配](report/queue-timing.md) · [设备利用率图](report/gpu-utilization.pdf) · [正式测试中 1,023,520 次请求](report/timing.md) · [vLLM 设备利用率与调度设置](../../docs/studies/cross-loop-operators/throughput.md) |
 
@@ -197,6 +198,8 @@ CUDA_VISIBLE_DEVICES="" "$py" -m experiments.shared_loop.timing
 CUDA_VISIBLE_DEVICES="" "$py" -m experiments.shared_loop.queue_timing
 CUDA_VISIBLE_DEVICES="" "$py" -m experiments.shared_loop.paired
 CUDA_VISIBLE_DEVICES="" "$py" -m experiments.shared_loop.stability
+CUDA_VISIBLE_DEVICES="" "$py" -m experiments.shared_loop.matrix_errors
+CUDA_VISIBLE_DEVICES="" "$py" -m experiments.shared_loop.diagnostic_figures matrices
 CUDA_VISIBLE_DEVICES="" "$py" -m experiments.shared_loop.final_switch
 CUDA_VISIBLE_DEVICES="" "$py" -m experiments.shared_loop.whitespace
 CUDA_VISIBLE_DEVICES="" "$py" -m experiments.shared_loop.result_view

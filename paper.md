@@ -1307,6 +1307,23 @@ CRG 每项 400 题。Ouro 上 Lag + LoRA 相对 LoRA 在旧九项末阶段净少
 
 [最后一次切换的四组统计](experiments/shared_loop/report/final-switch.md) · [旧任务即时与最终分图](experiments/shared_loop/report/old-task-retention.pdf) · [分差与区间图](experiments/shared_loop/report/paired-effects.pdf) · [SD-LoRA 各次切换与旧方向范数](experiments/shared_loop/report/sd-switches.pdf) · [逐任务交互对比](experiments/shared_loop/report/trajectories.html)
 
+#### CRG 共同答对题与两项矩阵任务
+
+每项旧任务分别取 Lag + InfLoRA 与 InfLoRA 刚学完时都答对的题，固定至末阶段。Ouro 的旧九项共有 1,282 题，两组末阶段分别失答 562 题和 8 题。Inkling 的旧九项共有 1,306 题，两组分别失答 417 题和 14 题。
+
+查看全表后，对两项矩阵题追加拆分。下表前两列分数覆盖每项全部 400 题，依次为即时分和最终分。最后三列使用上述共同答对子集。失答中，照抄指预测矩阵通过格式检查且与输入矩阵相同，正确答案与输入矩阵不同。最后一列属于 Lag + InfLoRA 失答的子集。
+
+| 底座 | 任务 | Lag + InfLoRA 即时 → 最终 | InfLoRA 即时 → 最终 | 共同答对 | 最终失答，联合 / 单独 | 联合组照抄失答 |
+|---|---|---:|---:|---:|---:|---:|
+| Ouro | binary_matrix | 80.25 → 5.75 | 98.25 → 97.50 | 320 | 297 / 1 | 284 |
+| Ouro | rotate_matrix | 88.50 → 45.75 | 97.75 → 97.75 | 348 | 170 / 1 | 13 |
+| Inkling | binary_matrix | 68.75 → 8.75 | 97.25 → 97.25 | 274 | 240 / 0 | 6 |
+| Inkling | rotate_matrix | 95.50 → 76.25 | 98.25 → 98.50 | 377 | 81 / 1 | 7 |
+
+两项在十项最终均分中的分差贡献为 Ouro −14.375 分、Inkling −11.075 分。旧九项与末项均保留在原始均分中。对 binary_matrix 的全部 400 题，Lag + InfLoRA 在两底座末阶段均无格式无效答案。Ouro 有 362 份错误输出与输入矩阵相同，Inkling 有 8 份。
+
+[旧项配对题数](experiments/shared_loop/report/crg-retention.csv) · [固定题的逐阶段变化图](experiments/shared_loop/report/matrix-retention.pdf) · [十种方法的错误类型](experiments/shared_loop/report/matrix-errors.md) · [逐任务分差贡献](experiments/shared_loop/report/task-contributions.csv)
+
 #### TRACE 严格计分与首尾空白
 
 追加使用同一批预测和参考答案复算。仅对 C-STANCE、FOMC、NumGLUE-cm、NumGLUE-ds 的答案字符串同时去掉两端空白，仍要求整串匹配。其他四项保持原评分。严格和去空白两组差值使用相同的提示簇重抽，按各自的分差分布计算区间。主表沿用严格计分。

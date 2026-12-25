@@ -23,6 +23,7 @@ Ouro 四轮、Inkling 三轮，均使用原生末轮监督和生成。每组使�
 
 - **末任务与旧项**　[按评测任务列拆分](../../../experiments/shared_loop/report/task-contributions.csv)后，Inkling CRG 的 Lag + SD-LoRA 较 SD-LoRA 多答对 162 题，其中末任务 ab 多 177 题，其余九项合计少 15 题。Ouro CRG 的 Lag + LoRA 较 LoRA 多 86 题，对应末项多 147 题，旧九项少 61 题。
 - **格式敏感性**　[同一批预测的首尾空白复核](../../../experiments/shared_loop/report/whitespace.md)保留严格计分，同时给出去空白后的区间。Inkling TRACE 的 Lag 相对 LoRA 分差从 +33.219 变为 +2.208。不同计分规则下的失答不应直接解释为知识损失。
+- **同一批已答对的题**　在 CRG 旧九项中，Lag + InfLoRA 与 InfLoRA 刚学完时[共同答对](../../../experiments/shared_loop/report/crg-retention.csv)的题数为 Ouro 1,282 和 Inkling 1,306。两组最终分别失答 562 和 8 题、417 和 14 题。[两项矩阵题](../../../experiments/shared_loop/report/matrix-errors.md)合计分别贡献最终分差中的 −14.375 和 −11.075 分。[同一批题的阶段变化图](../../../experiments/shared_loop/report/matrix-retention.pdf)跟踪两组刚学完时均答对的题。
 - **两条分支**　在 TRACE，Lag + SD-LoRA 相对仅保护组的旧项即时分在 Ouro 和 Inkling 分别高 5.70 和 2.29 分，旧项末分分别低 0.75 和 4.24 分。[最后一次切换](../../../experiments/shared_loop/report/final-switch.md)区分双方均保留、只有一方保留与双方均失答。联合组同时增加容量和跨轮输入，不能把对照差值单独归给上一轮缓存。
 - **范围**　两种底座的五种新配置在两项基准上的最终均分均低于同设置的 InfLoRA 和两种 Fisher。训练量、顺序和种子固定。本批没有按训练量分档，没有测量随预算增加的峰值或峰后趋势。
 
