@@ -8,7 +8,7 @@
 | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
 | [Ouro-1.4B Base × CRG](ouro-crg/README.md) | 9/9 | 50/50 | 54/54 | [90/90](ouro-crg/immediate.md) | 0/54 | [0/90](ouro-crg/immediate.md) |
 | [Ouro-1.4B Base × TRACE](ouro-trace/README.md) | 9/9 | — | 9/9 | [44/72](ouro-trace/immediate.md) | — | — |
-| [Inkling 2 Mini Base × CRG](inkling-crg/README.md) | 9/9 | — | 9/9 | [27/90](inkling-crg/immediate.md) | — | — |
+| [Inkling 2 Mini Base × CRG](inkling-crg/README.md) | 9/9 | — | 9/9 | [45/90](inkling-crg/immediate.md) | — | — |
 | [Inkling 2 Mini Base × TRACE](inkling-trace/README.md) | 7/9 | — | 7/9 | [7/72](inkling-trace/immediate.md) | — | — |
 
 InfLoRA 已配对 79/81 个位置。A 有 36 个终点，B 有 50 个阶段，共用 5 个终点。串行原始 LoRA 的 A 已配对 0/9，B 已配对 0/50，去重后为 0/54。仅补测当前任务的检查点不计入配对数。
@@ -39,8 +39,8 @@ InfLoRA 已配对 79/81 个位置。A 有 36 个终点，B 有 50 个阶段，�
 | Ouro × TRACE | 64k | 57.20 | — | — | — | — | 57.60 | +0.40 |
 | Ouro × TRACE | 128k | 56.75 | — | — | — | 55.23 | 54.91 | −1.84 |
 | Ouro × TRACE | 256k | 57.30 | — | — | — | 52.94 | 51.05 | −6.26 |
-| Inkling × CRG | 1k | 20.39 | — | — | — | — | 14.22 | −6.17 |
-| Inkling × CRG | 2k | 22.89 | — | — | — | — | 21.91 | −0.98 |
+| Inkling × CRG | 1k | 20.39 | — | — | — | 14.41 | 14.22 | −6.17 |
+| Inkling × CRG | 2k | 22.89 | — | — | — | 22.03 | 21.91 | −0.98 |
 | Inkling × CRG | 4k | 32.27 | — | — | — | — | 31.48 | −0.78 |
 | Inkling × CRG | 8k | 36.17 | — | — | — | — | 36.60 | +0.43 |
 | Inkling × CRG | 16k | 45.08 | — | — | — | — | 44.45 | −0.62 |

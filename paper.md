@@ -383,8 +383,8 @@ Ouro 和 Inkling 分别使用原生四轮和三轮，种子均为 101。每对�
 
 | 总暴露 | [Ouro × CRG](experiments/inflora_scaling/report/ouro-crg/immediate.md) | [Ouro × TRACE](experiments/inflora_scaling/report/ouro-trace/immediate.md) | [Inkling × CRG](experiments/inflora_scaling/report/inkling-crg/immediate.md) | [Inkling × TRACE](experiments/inflora_scaling/report/inkling-trace/immediate.md) | [Ouro × CRG 串行原始 LoRA](experiments/inflora_scaling/report/ouro-crg/immediate.md) |
 | ---: | ---: | ---: | ---: | ---: | ---: |
-| 1k | 18.44 / 15.31 / 15.27 | 47.02 / 37.38 / 36.99 | 20.39 / — / 14.22 | 52.81 / — / 26.39 | — |
-| 2k | 20.98 / 15.12 / 15.16 | 47.23 / 45.57 / 45.72 | 22.89 / — / 21.91 | 60.52 / — / 28.19 | — |
+| 1k | 18.44 / 15.31 / 15.27 | 47.02 / 37.38 / 36.99 | 20.39 / 14.41 / 14.22 | 52.81 / — / 26.39 | — |
+| 2k | 20.98 / 15.12 / 15.16 | 47.23 / 45.57 / 45.72 | 22.89 / 22.03 / 21.91 | 60.52 / — / 28.19 | — |
 | 4k | 26.99 / 25.82 / 25.86 | 49.31 / 46.17 / 46.70 | 32.27 / — / 31.48 | 61.07 / — / 47.63 | — |
 | 8k | 32.27 / 34.18 / 34.14 | 54.31 / — / 49.52 | 36.17 / — / 36.60 | 63.29 / — / 61.55 | — |
 | 16k | 42.54 / 41.25 / 41.29 | 55.06 / — / 51.44 | 45.08 / — / 44.45 | 64.31 / — / 65.72 | — |
