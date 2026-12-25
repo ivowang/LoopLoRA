@@ -25,7 +25,7 @@
 
 2026-12-24 16:54（北京时间）在 GPU 0–3 启动正式队列。启动前固定了 [20 份训练配置签名、20 份基线记录和预检摘要](report/release-3e45fa01222cca47.json)，对应代码版本 `aa3bf44`。规范化 JSON 的 SHA-256 为 `4179021372953de1aaabdeaf75dc31c929f9a2a470599ae75514f022ccf8c0ea`。训练、审计和测试运行时均核对相同的配置与来源。
 
-2026-12-25 10:48（北京时间）全部训练和匿名开发审计完成，正式测试开始。[训练复核](report/optimization.md)汇总 52,200 步的优化记录和 160 次切换的历史项。[固定输入测量](report/fixed-inputs.md)对比 5,760 个投影的实际变化与统计估计。[分支变化](report/local-sources.md)进一步区分旧题和当期新题。
+2026-12-25 10:48（北京时间）全部训练和匿名开发审计完成，正式测试开始。[训练复核](report/optimization.md)汇总 52,200 步的优化记录和 160 次切换的历史项。[固定输入测量](report/fixed-inputs.md)对比 5,760 个投影的实际变化与统计估计。[相对变化校准](report/calibration.md)在相同提示上再核对局部变化与入口能量之比。[分支变化](report/local-sources.md)进一步区分旧题和当期新题。
 
 **运行环境。** 本机 A800 40 GB，每条轨迹单卡。首批 Inkling TRACE 四个训练进程在 C-STANCE 第 234–253 步期间开始调整 CPU 亲和性。GPU 0–3 位于 NUMA 0，先让这四个进程在本地节点运行，再在节点内分组，17:18 起允许各进程使用 CPU 29–32、34–37、105–108、110–113。20:37 起正式队列父进程及之后启动的进程使用本地节点的 CPU 29–37、105–113。未更改线程数设置、训练批次、数值选项或 GPU 归属，其他任务保留原调度。训练时长包含共享机器负载影响。
 
@@ -169,6 +169,7 @@ CUDA_VISIBLE_DEVICES="" "$py" -m experiments.shared_loop.preflight_report
 CUDA_VISIBLE_DEVICES="" "$py" -m experiments.shared_loop.fixed_inputs --workers 4
 CUDA_VISIBLE_DEVICES="" "$py" -m experiments.shared_loop.optimization
 CUDA_VISIBLE_DEVICES="" "$py" -m experiments.shared_loop.local_sources
+CUDA_VISIBLE_DEVICES="" "$py" -m experiments.shared_loop.calibration
 CUDA_VISIBLE_DEVICES="" "$py" -m experiments.shared_loop.report
 CUDA_VISIBLE_DEVICES="" "$py" -m experiments.shared_loop.timing
 CUDA_VISIBLE_DEVICES="" "$py" -m experiments.shared_loop.paired
