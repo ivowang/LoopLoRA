@@ -171,20 +171,22 @@ python -m experiments.loop_correction.intervention ouro-crg 64000
 CUDA_VISIBLE_DEVICES="" python -m experiments.loop_correction.intervention ouro-crg 64000 --export
 ```
 
-### Ouro × CRG 64k 的中间阶段复测
+### CRG 64k 的中间阶段复测
 
 观察到该组 `binary_matrix` 的相邻阶段变化后，增加两项 CRG 矩阵题的事后分组。对所有预算和模型，先把输入矩阵本身交给原判分器，按原样输出是否正确划分题集。在需要改变矩阵的固定题集上，记录刚学完与最终答对数、最终回答仍为原矩阵的题数、无效输出数。原样输出只比较解析后的矩阵元素。另在刚学完答对的子集上，把失答题分解为原样输出、无效、有效的其他错误。两种分母分列于 `matrix-operations.csv`。分组和复测均不参与优化、模型选择和原始成绩计算。
 
-第 2 阶段做过一次分轮系数置零检查。看到第 3 项 `binary_matrix` 在第 4 阶段的分差后，再对第 3、4 阶段各做一次独立推理干预，并用原生解码器补测第 4 阶段的第 3 项。该额外单元格写入 `probes.csv`，不进入原生 A、P 均值。各命令使用上面对应的推理环境。
+Ouro 的第 2 阶段做过一次分轮系数置零检查。看到第 3 项 `binary_matrix` 在第 4 阶段的分差后，再对 Ouro 的第 3、4 阶段各做一次独立推理干预。两个底座都用原生解码器补测第 4 阶段的第 3 项。该额外单元格写入 `probes.csv`，不进入原生 A、P 均值。各命令使用上面对应的推理环境。
 
 ```bash
 for stage in 2 3 4; do
     python -m experiments.loop_correction.intervention ouro-crg 64000 --stage "$stage"
 done
-# 切回原生环境
-python -m experiments.loop_correction.evaluate ouro-crg native ours/64000 --panels matrix --stages 4 --tasks 3
+# 切回 Ouro 原生环境
 for stage in 2 3 4; do
     CUDA_VISIBLE_DEVICES="" python -m experiments.loop_correction.intervention ouro-crg 64000 --stage "$stage" --export
 done
-CUDA_VISIBLE_DEVICES="" python -m experiments.loop_correction.archive ouro-crg 64000 --sections native --native-pair 4 3
+# 对每个底座使用对应的原生环境，将 tag 分别设置为 ouro-crg 和 inkling-crg
+tag=ouro-crg
+python -m experiments.loop_correction.evaluate "$tag" native ours/64000 --panels matrix --stages 4 --tasks 3
+CUDA_VISIBLE_DEVICES="" python -m experiments.loop_correction.archive "$tag" 64000 --sections native --native-pair 4 3
 ```
