@@ -67,6 +67,13 @@ def aggregate(rows):
     return result
 
 
+def public_receipt(data, signature, serial):
+    fields = {"profile", "gpu", "hardware", "inputs", "prompt_tokens", "versions", "latency"}
+    if set(data) != fields or len(serial) != 32:
+        raise ValueError("Unexpected measurement fields in public receipt.")
+    return data | dict(sha256=signature,one_token_p50_ms=median(serial),one_token_p95_ms=serial[30])
+
+
 def check(model,bench,arm):
     _,_,rows,_,profile = t.plan(model,bench,arm)
     data = p.read(t.ROOT/model/bench/arm/"complete.json")
@@ -79,7 +86,7 @@ def check(model,bench,arm):
     if len(serial) != 32:
         raise ValueError("Missing one-token measurements.")
     details = measurements(profile,data.pop("runs"),limits)
-    return details, data | dict(sha256=signature,one_token_p50_ms=median(serial),one_token_p95_ms=serial[30])
+    return details, public_receipt(data, signature, serial)
 
 
 def main():

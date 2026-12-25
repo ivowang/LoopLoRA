@@ -12,7 +12,7 @@
 | 即时分、末分与净遗忘 | [旧任务保留图](report/old-task-retention.pdf) · [分差与 95% 区间图](report/paired-effects.pdf) · [逐题配对](report/paired.md) · [116 个方法对的区间](report/intervals.csv) |
 | 哪些题失答、哪些题恢复 | [按题分解与逐项剔除](report/stability.md) · [最后一次切换](report/final-switch.md) · [首尾空白敏感性](report/whitespace.md) · [旧九项共同答对题](report/crg-retention.csv) |
 | SD-LoRA 在什么阶段变化 | [旧方向范数及旧题分差](report/sd-switches.pdf) · [原生、保护、联合三组数据](report/optimization-sd-directions.csv) · [SD-LoRA 的逐次干预](report/sd-interventions.md) |
-| 推理开销 | [正式测试中 1,023,520 次请求](report/timing.md) · [vLLM 设备利用率与调度设置](../../docs/studies/cross-loop-operators/throughput.md) |
+| 推理开销 | [四卡进程分配](report/queue-timing.md) · [正式测试中 1,023,520 次请求](report/timing.md) · [vLLM 设备利用率与调度设置](../../docs/studies/cross-loop-operators/throughput.md) |
 
 ![四组设置下旧项刚学完和末阶段均分](report/old-task-retention.png)
 
@@ -194,6 +194,7 @@ CUDA_VISIBLE_DEVICES="" "$py" -m experiments.shared_loop.local_sources
 CUDA_VISIBLE_DEVICES="" "$py" -m experiments.shared_loop.calibration
 CUDA_VISIBLE_DEVICES="" "$py" -m experiments.shared_loop.report
 CUDA_VISIBLE_DEVICES="" "$py" -m experiments.shared_loop.timing
+CUDA_VISIBLE_DEVICES="" "$py" -m experiments.shared_loop.queue_timing
 CUDA_VISIBLE_DEVICES="" "$py" -m experiments.shared_loop.paired
 CUDA_VISIBLE_DEVICES="" "$py" -m experiments.shared_loop.stability
 CUDA_VISIBLE_DEVICES="" "$py" -m experiments.shared_loop.final_switch
@@ -201,6 +202,8 @@ CUDA_VISIBLE_DEVICES="" "$py" -m experiments.shared_loop.whitespace
 CUDA_VISIBLE_DEVICES="" "$py" -m experiments.shared_loop.result_view
 CUDA_VISIBLE_DEVICES="" "$py" -m experiments.shared_loop.paper_figures
 ```
+
+[主队列计时复核](queue_timing.py)需要完整的 `formal.queue.log`。本次主实验没有重启任务，复核会拒绝缺少封存记录、失败、重试、顺序错误或同一张 GPU 同时分配给多个进程的日志。输出仅包含从发布时刻起算的相对时间和合计，不含进程号。
 
 ## 补充的开发集分支回退
 
@@ -221,11 +224,12 @@ CUDA_VISIBLE_DEVICES="" "$track" -m experiments.shared_loop.rollback_tracking
 
 [计时协议](../../docs/studies/cross-loop-operators/throughput.md) · [逐请求上限与还原](../../looplora/shared_loop/serving.py) · [执行](throughput.py) · [复核](throughput_report.py)
 
-在主队列日志末行成功验收后执行。每条轨迹只用开发集调参片。保留所有历史方法的主表调度，独立实测连续提交和跨任务合并队列。使用与回退实验相同的单卡锁。日志和逐题摘要在数据盘的 `throughput` 目录中。SwanLab 每个底座和基准一条结果，步骤编号依次对应原始、逐任务补位（仅 Inkling）、合并补位。
+在主队列日志末行成功验收后执行。工程测量[附加判分复核](scheduling_audit.py)需要全部 8 份完整计时回执，核对 53,232 个跨调度配对和 44,360 个同调度重复配对。每条轨迹只用开发集调参片。保留所有历史方法的主表调度，独立实测连续提交和跨任务合并队列。使用与回退实验相同的单卡锁。日志和逐题摘要在数据盘的 `throughput` 目录中。SwanLab 每个底座和基准一条结果，步骤编号依次对应原始、逐任务补位（仅 Inkling）、合并补位。
 
 ```bash
 "$py" -m experiments.shared_loop.throughput_runner queue
 CUDA_VISIBLE_DEVICES="" "$py" -m experiments.shared_loop.throughput_report
+CUDA_VISIBLE_DEVICES="" "$py" -m experiments.shared_loop.scheduling_audit
 CUDA_VISIBLE_DEVICES="" "$track" -m experiments.shared_loop.throughput_tracking --upload
 CUDA_VISIBLE_DEVICES="" "$track" -m experiments.shared_loop.throughput_tracking
 ```

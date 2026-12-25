@@ -74,6 +74,12 @@ def fingerprints(tokenizer, outputs, limits):
     return rows
 
 
+def capture(tokenizer, outputs, limits):
+    """Keep private, post-timer token IDs for CPU regrading. Public receipts omit runs."""
+    return dict(outputs=fingerprints(tokenizer, outputs, limits),
+                generated_ids=[list(o.token_ids) for o in outputs])
+
+
 def differences(left, right):
     return {name+"_changes":sum(x[i]!=y[i] for x,y in zip(left, right, strict=True))
             for i,name in enumerate(("token", "text", "stop"))}
@@ -153,13 +159,13 @@ def timed(engine,worker,mode,data,limits,nv,handle):
     counters = worker.check()
     if core.has_unfinished_requests() or not device:
         raise RuntimeError("Incomplete timing window.")
-    rows = fingerprints(engine.tokenizer, outputs, limits)
+    saved = capture(engine.tokenizer, outputs, limits)
     stats = dict(seconds=seconds, cpu_seconds=cpu_seconds, peak_allocated_mib=peak, samples=len(device),
                  gpu_pct=fmean(v[1] for v in device), power_w=fmean(v[2] for v in device),
                  max_sample_gap=max(b-a for a,b in zip([start]+[v[0] for v in device],
                                                        [v[0] for v in device]+[start+seconds])))
     return dict(mode=mode, stats=stats, scheduled={str(k):v for k,v in hist.items()},
-                single={str(k):v for k,v in single.items()}, calls=counters, outputs=rows)
+                single={str(k):v for k,v in single.items()}, calls=counters, **saved)
 
 
 def one_token(engine, worker, groups):
