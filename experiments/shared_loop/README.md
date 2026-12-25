@@ -106,7 +106,7 @@ CUDA_VISIBLE_DEVICES="" /root/.cache/looplora/swanlab-venv/bin/python -m experim
 
 SwanLab 主曲线使用已封存阶段的标量，尚在进行的阶段以单独的 attempt 编号显示。SD-LoRA 的诊断记录只上传各切换的新旧题汇总指标。
 
-[SwanLab 读回检查](tracking_audit.py)在记录结束后按训练签名定位私有项目中的记录，使用全分辨率导出逐个比对指标名、步号和数值。正式曲线只统计封存阶段，试运行中的 attempt 曲线不计入。四组 SD-LoRA 干预均已完成[在线复核](report/sd-swanlab.csv)，共 5,628 个标量。复核命令在原有 SwanLab 环境执行，不会创建新实验。
+[SwanLab 读回检查](tracking_audit.py)在记录结束后按训练签名定位私有项目中的记录，使用全分辨率导出逐个比对指标名、步号和数值。正式曲线只统计封存阶段，试运行中的 attempt 曲线不计入。[24 条在线回执](report/swanlab.csv)共核验 52,592 个封存事件和 640,400 个标量，含[四条原生 SD-LoRA 干预](report/sd-swanlab.csv)的 5,628 个标量。初次并行导出有曲线点数缺失，重新分批串行导出后所有点均一致。每批最多 16 列，只有整批为空才重试，单条缺点、重复步号或值不同均报错。复核命令在原有 SwanLab 环境执行，不会创建新实验。
 
 ```bash
 track=/root/.cache/looplora/swanlab-venv/bin/python

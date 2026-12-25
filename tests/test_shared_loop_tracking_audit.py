@@ -62,3 +62,30 @@ def test_no_attempt_stream_can_cover_a_missing_sealed_update():
     run = fake_run({"attempt1/loss":[(1,.5),(2,.1)], "train/loss":[(2,.1)]})
     with pytest.raises(ValueError):
         audit.check_series(run,{"train-1":{"train/loss":.5},"train-2":{"train/loss":.1}})
+
+
+def test_export_retries_a_blank_batch_without_sampling_or_mixing_attempts(monkeypatch):
+    calls=[]
+    keys=[f"test/{i:02d}" for i in range(19)]
+    good=fake_run({k:[(1,1.)] for k in keys})
+    def metrics(chunk,*,all,ignore_timestamp):
+        assert len(chunk)<=16 and all and ignore_timestamp
+        calls.append(tuple(chunk))
+        if len(calls)==2:
+            return {"list":[{"key":k,"metrics":[]} for k in chunk]}
+        return good.metrics(chunk,all=all,ignore_timestamp=ignore_timestamp)
+    monkeypatch.setattr(audit.time,"sleep",lambda t:None)
+    assert audit.check_series(SimpleNamespace(state="FINISHED",metrics=metrics),
+                              {"test-1":dict.fromkeys(keys,1.)}) == (19,19)
+    assert calls==[tuple(keys[:16]),tuple(keys[16:]),tuple(keys[16:])]
+
+
+def test_partial_or_wrong_points_are_never_silently_replaced():
+    calls=[]
+    def metrics(keys,*,all,ignore_timestamp):
+        calls.append(tuple(keys))
+        return {"list":[{"key":keys[0],"metrics":[{"step":1,"value":0.}]}]}
+    with pytest.raises(ValueError,match="length"):
+        audit.check_series(SimpleNamespace(state="FINISHED",metrics=metrics),
+                           {"train-1":{"train/loss":0.},"train-2":{"train/loss":1.}})
+    assert calls==[("train/loss",)]

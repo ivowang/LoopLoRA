@@ -9,6 +9,7 @@ import csv
 import hashlib
 import math
 from pathlib import Path
+import time
 from urllib.parse import urlparse
 
 from .tracking import ROOT, read, sd_stream, stream
@@ -32,6 +33,23 @@ def path_for(receipt, tag, signature):
     return f"{owner.lstrip('@')}/{project}/{identifier}"
 
 
+def exports(run, keys):
+    """Request one full CSV at a time. Retry only wholly empty downloads."""
+    for start in range(0,len(keys),16):
+        chunk = keys[start:start+16]
+        for attempt in range(4):
+            batch = run.metrics(chunk, all=True, ignore_timestamp=True)["list"]
+            if sorted(row["key"] for row in batch) != chunk:
+                raise ValueError("Different online scalar keys.")
+            if any(row["metrics"] for row in batch):
+                yield from batch
+                break
+            if attempt < 3:
+                time.sleep(.5*2**attempt)
+        else:
+            raise ValueError(f"Empty full-resolution export at key {chunk[0]}.")
+
+
 def check_series(run, data):
     expected = defaultdict(list)
     for key, fields in data.items():
@@ -42,14 +60,13 @@ def check_series(run, data):
         raise ValueError("Require a completed run and sealed local scalars.")
     keys = sorted(expected)
     # Uncapped CSV export. Sampling at 1,500 would miss intermediate updates.
-    series = run.metrics(keys, all=True, ignore_timestamp=True)["list"]
-    if sorted(row["key"] for row in series) != keys:
-        raise ValueError("Different online scalar keys.")
-    for row in series:
+    for row in exports(run,keys):
         name = row["key"]
         values = sorted(expected[name])
         if len({step for step,_ in values}) != len(values):
             raise ValueError(f"Duplicate local step for {name}.")
+        if len(values) != len(row["metrics"]):
+            raise ValueError(f"Unexpected series length for {name}: {len(row['metrics'])} vs {len(values)}.")
         for (step,val), received in zip(values, row["metrics"], strict=True):
             other = received["value"]
             if (step != received["step"] or not math.isfinite(val) or type(other) not in (float,int)
