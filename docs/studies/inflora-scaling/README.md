@@ -99,6 +99,10 @@ A 报告全部任务的等权均分。B 的主比较是前 $k$ 项已见任务�
 
 在 128k，终点相差 37 题，其中 20 题来自最后一项 ab。到 256k，终点相差 77 题，分差最大的任务是 jugs。混合组答对 112 题，串行组答对 84 题。沿[串行轨迹](../../../experiments/inflora_scaling/report/inkling-crg/serial.md)追踪，学完 jugs 当时答对 86 题，再学三项后净少 2 题。合计前九项各自刚学完时与第十阶段的正确数，128k 从 1,059 到 1,067，256k 从 1,047 到 1,040。两档串行训练各自从底座开始。
 
+**Ouro × TRACE 的九档终点。** [八任务均分](../../../experiments/inflora_scaling/report/ouro-trace/README.md)在 32k 和 64k 时串行组分别高 0.54 和 0.40 个百分点，其余七档混合组较高。128k 时混合与串行分别为 56.75 和 54.91，256k 时分别为 57.30 和 51.05。按未舍入值计算，两档分差为 −1.84 和 −6.26 个百分点。[去除指定空白后](../../../experiments/inflora_scaling/report/ouro-trace/format.md)，这两档的终点分差不变。
+
+在 256k 的[串行轨迹](../../../experiments/inflora_scaling/report/ouro-trace/serial.md)上，MeetingBank 从刚学完时的 50.96 降至第七阶段的 47.32，再降至终点的 39.50。相对刚学完时下降 11.46 分。NumGLUE-cm 在刚学完和终点都答对 19/41，混合组终点答对 26/41。后者的组间差距在本任务上达到 17.07 个百分点，开发集每题约占 2.44 个百分点。[逐任务原始结果](../../../experiments/inflora_scaling/report/ouro-trace/tasks.csv)
+
 **如何读任务数曲线。** 以 [Ouro × CRG 的 128k 轨迹](../../../experiments/inflora_scaling/report/ouro-crg/prefix.png)为例。第一个点两边各训练 12,800 条次 base_conversion。第二个点的 InfLoRA 接着训练 12,800 条次 binary_alternation。对应的 LoRA 从底座重新训练，每个有效批都包含这两项。两组在第二个点均累计 25,600 条次、1,600 步、88,304 个监督 token。以下列出[同一批开发题的命中数](../../../experiments/inflora_scaling/report/ouro-crg/tasks.csv)，每项 256 题。表中只展示已见任务。
 
 | 已训练任务数 | 训练方法 | base_conversion | binary_alternation | 已见任务均分 |
