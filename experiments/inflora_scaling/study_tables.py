@@ -1,0 +1,79 @@
+"""Reproduce only the delimited scaling tables in this study and section 4.9."""
+from argparse import ArgumentParser
+from experiments.ouro_crg_full_sft.common import atomic
+from .protocol import DOC, GRID, REPO, TAGS, check, read_csv, settings
+from .report import REPORT, fmt, table
+from .scope import TRACK
+
+
+def scores(prefix):
+    rows = {(r["tag"],int(r["budget"])):r for r in read_csv(REPORT/"means.csv")
+            if int(r["k"])==len(settings(r["tag"])[2])}
+    labels = ["Ouro × CRG","Ouro × TRACE","Inkling × CRG","Inkling × TRACE"]
+    lines = ["下表每组的三项分数依次为**混合 LoRA 终点 / 串行 InfLoRA 即时 / 串行 InfLoRA 最终**。"
+             "最后一列单列 Ouro × CRG 的**串行原始 LoRA 即时 / 最终**。均为开发集等权均分，"
+             "破折号表示相应结果尚未核齐。点击列名可查看每项任务的即时分和最终分。",""]
+    headers = ["总暴露"]+[f"[{label}]({prefix}{tag}/immediate.md)" for tag,label in zip(TAGS,labels,strict=True)]
+    headers.append("Ouro × CRG 串行原始 LoRA")
+    data = []
+    for n in GRID:
+        row = [f"{n//1000}k"]
+        for tag in TAGS:
+            r = rows.get((tag,n),{})
+            row.append(" / ".join(fmt(r.get("all_"+key)) for key in
+                                  ("mixed","inflora_immediate","inflora_final")) if r else "—")
+        r = rows.get((TRACK,n),{})
+        row.append(" / ".join(fmt(r.get("all_plain_"+key)) for key in ("immediate","final"))
+                   if r.get("all_plain_final") else "—")
+        data.append(row)
+    table(lines,headers,data)
+    lines.append(f"[逐任务曲线、阶段分解和未舍入分数]({prefix}README.md)")
+    return lines
+
+
+def formats():
+    tag = "inkling-trace"
+    rows = {(int(r["budget"]),r["task"]):r for r in read_csv(REPORT/tag/"whitespace.csv")}
+    averages = {int(r["budget"]):r for r in read_csv(REPORT/tag/"format.csv")}
+    lines,data = [],[]
+    for n in GRID[:4]:
+        r = averages[n]
+        row = [f"{n//1000}k"]
+        for task in ("ScienceQA","NumGLUE-cm","NumGLUE-ds"):
+            v = rows[n,task]
+            def hits(name):
+                a,b = v[name+"_raw_correct"],v[name+"_trimmed_correct"]
+                return f"{a} → {b}" if a and b else "—"
+            row.append(hits("immediate")+" / "+hits("inflora"))
+        data.append(row+[fmt(r["all_"+key+"_delta_pp"],True) for key in ("raw","trimmed")])
+    table(lines,["总暴露","ScienceQA（256 题）","NumGLUE-cm（41 题）","NumGLUE-ds（162 题）",
+                 "原始差值","复算差值"],data)
+    return lines
+
+
+def update(path,sections,verify):
+    original = text = path.read_text(encoding="utf-8")
+    for name,lines in sections.items():
+        start,end = f"<!-- {name} -->",f"<!-- /{name} -->"
+        check(text.count(start)==text.count(end)==1,"Missing table boundaries")
+        a,b = text.index(start)+len(start),text.index(end)
+        check(a<b,"Reversed table boundaries")
+        if path==REPO/"paper.md":
+            check(text.index("### 4.9 ")<a<b<text.index("## 5. "),"Outside the scaling section")
+        text = text[:a]+"\n\n"+"\n".join(lines).strip()+"\n\n"+text[b:]
+    if original!=text:
+        check(not verify,f"Stale scaling tables in {path}")
+        with atomic(path) as tmp:
+            tmp.write_text(text,encoding="utf-8")
+
+
+def run(verify=False):
+    prefix = "experiments/inflora_scaling/report/"
+    update(DOC/"README.md",{"all-endpoints":scores("../../../"+prefix),"inkling-format":formats()},verify)
+    update(REPO/"paper.md",{"scores":scores(prefix)},verify)
+
+
+if __name__=="__main__":
+    cli = ArgumentParser()
+    cli.add_argument("--check",action="store_true")
+    run(cli.parse_args().check)

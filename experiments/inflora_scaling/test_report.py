@@ -5,6 +5,7 @@ import pytest
 
 from .protocol import GRID, TAGS, settings
 from .report import controls, gather, planned, summarize
+from .scope import TRACK, count
 
 
 @pytest.mark.parametrize("tag",TAGS)
@@ -13,11 +14,11 @@ def test_task_count_denominators(tag):
     rows = controls(tag)[128000,len(tasks),"lora"]
     left = [dict(v,score=5.) for v in rows]
     right = [dict(v,score=(20 if i==0 else 50 if i==1 else 80)) for i,v in enumerate(rows)]
-    total,by_task = summarize(tag,128000,2,planned(tag)[128000,2],left,right)
+    total,by_task = summarize(tag,128000,2,(2000,125,9000),left,right)
     assert total["seen_inflora"]==35 and total["seen_delta_pp"]==30
     assert total["old_inflora"]==20 and total["new_inflora"]==50 and total["future_inflora"]==80
     assert sum(v["seen"] for v in by_task)==2 and total["all_inflora"]>total["seen_inflora"]
-    first,_ = summarize(tag,128000,1,planned(tag)[128000,1],left,right)
+    first,_ = summarize(tag,128000,1,(1000,63,4500),left,right)
     assert first["old_delta_pp"] is None and first["new_inflora"]==first["seen_inflora"]
     last,_ = summarize(tag,128000,len(tasks),planned(tag)[128000,len(tasks)],left,right)
     assert last["future_inflora"] is None and last["all_inflora"]==last["seen_inflora"]
@@ -28,7 +29,8 @@ def test_native_endpoint_keys(tag):
     expected,arms = gather(tag)
     t = len(settings(tag)[2])
     assert set((n,t,"lora") for n in GRID)<=set(arms)
-    assert len(expected)==4+5*t
+    assert len(expected)==count(tag)==(54 if tag==TRACK else 9)
+    assert all((n,k) in expected for n,k,arm in arms if not arm.endswith("_immediate"))
 
 
 @pytest.mark.parametrize("tag",TAGS)
@@ -117,8 +119,8 @@ def test_stale_files_and_cross_model_data(monkeypatch,tmp_path):
     assert {p.name for p in dest.iterdir()}=={"README.md"}
 
 
-@pytest.mark.parametrize("tag",TAGS)
-def test_a_serial_stage_without_a_control_is_only_in_the_serial_table(tag,monkeypatch,tmp_path):
+def test_a_serial_stage_without_a_control_is_only_in_the_serial_table(monkeypatch,tmp_path):
+    tag = TRACK
     from . import report
     from .protocol import read_csv
     tasks = settings(tag)[2]
@@ -139,8 +141,8 @@ def test_a_serial_stage_without_a_control_is_only_in_the_serial_table(tag,monkey
     assert int(table[1]["examples"])==expected[128000,3][0] and table[1]["last_task"]==tasks[2]
     assert float(table[1]["all_mean"])==20+(t-1)/2
     page = (dest/"serial.md").read_text()
-    assert f"| {tasks[0]} | **10.00** | — | 20.00 |" in page
-    assert f"| {tasks[2]} | *12.00* | — | **22.00** |" in page
+    assert f"| {tasks[0]} | 10.00 | — | **10.00** | — | 20.00 |" in page
+    assert f"| {tasks[2]} | 22.00 | — | *12.00* | — | **22.00** |" in page
 
 
 def test_full_summary_and_shared_endpoints(monkeypatch,tmp_path):
@@ -154,25 +156,71 @@ def test_full_summary_and_shared_endpoints(monkeypatch,tmp_path):
         left = [dict(row,score=50) for row in rows]
         expected = planned(tag)
         arms = {(n,k,a):side for (n,k) in expected for a,side in (("inflora",right),("lora",left))}
+        for n in GRID:
+            for k in range(1,t+1):
+                arms[n,k,"inflora_immediate"] = [right[k-1]]
+                if tag==TRACK:
+                    arms[n,k,"plain_immediate"] = [left[k-1]]
+                    if (n,k) in expected:
+                        arms[n,k,"plain"] = left
         return expected,arms
 
     monkeypatch.setattr(report,"gather",sample)
     monkeypatch.setattr(report,"REPORT",tmp_path)
     totals = report.run(final=True)
     assert [sum(c[key] for c in totals) for key in ("points","exposure","prefix","inflora","new_mixed")]==[
-        196,36,180,196,160]
+        81,36,50,81,45]
+    assert sum(c["plain"] for c in totals)==54
+    assert sum(c["inflora_immediate"] for c in totals)==324
+    assert sum(c["plain_immediate"] for c in totals)==90
     table = read_csv(tmp_path/"means.csv")
-    assert len({(r["tag"],r["budget"],r["k"]) for r in table})==len(table)==196
-    assert sum(len(read_csv(tmp_path/t/"tasks.csv")) for t in TAGS)==1784
-    stages = [r for tag in TAGS for r in read_csv(tmp_path/tag/"serial.csv")]
+    assert len({(r["tag"],r["budget"],r["k"]) for r in table})==len(table)==81
+    assert sum(len(read_csv(tmp_path/t/"tasks.csv")) for t in TAGS)==774
+    assert sum(len(read_csv(tmp_path/t/"immediate.csv")) for t in TAGS)==324
+    stages = read_csv(tmp_path/TRACK/"serial.csv")
+    assert not any((tmp_path/t/"serial.csv").exists() for t in TAGS if t!=TRACK)
     matched = {(r["tag"],r["budget"],r["k"]):r for r in table}
-    assert len(stages)==180
+    assert len(stages)==100
     crg = (tmp_path/"ouro-crg"/"README.md").read_text()
-    assert "| 2 | binary_alternation |"+" −40.00 |"*5 in crg
+    assert "| 128k | 2 | binary_alternation | 25,600 | 50.00 |" in crg
     assert crg.index("prefix-extra.png")<crg.index("### 完整序列 4k")
     for r in stages:
         pair = matched[r["tag"],r["budget"],r["k"]]
-        assert pair["seen_inflora"]==r["seen_mean"] and pair["all_inflora"]==r["all_mean"]
+        assert pair["seen_"+r["method"]]==r["seen_mean"] and pair["all_"+r["method"]]==r["all_mean"]
     page = (tmp_path/"README.md").read_text()
-    assert "| Ouro × CRG | 128k | 2 | 25,600 | 50.00 | 10.00 | −40.00 |" in page
-    assert "| Inkling × TRACE | 256k | 50.00 | 13.75 | −36.25 |" in page
+    assert "| 128k | 2 | binary_alternation | 25,600 | 50.00 | 50.00 / 50.00 / 50.00 |" in page
+    assert "| Inkling × TRACE | 256k | 50.00 | — | — | — | 13.75 | 13.75 | −36.25 |" in page
+
+
+def test_keep_three_task_count_averages_separate():
+    from .observations import extend
+    tag,t,n = TRACK,10,4000
+    rows = controls(tag)[n,t,"lora"]
+    def at(*values):
+        return [dict(v,score=values[i] if i<len(values) else 0) for i,v in enumerate(rows)]
+    arms = {(n,1,"plain"):at(20),(n,2,"plain"):at(10,80),(n,t,"plain"):at(5,50),
+            (n,1,"inflora"):at(0),(n,2,"inflora"):at(25,60),(n,t,"inflora"):at(40,35)}
+    total,detail = summarize(tag,n,2,planned(tag)[n,2],rows,arms[n,2,"inflora"])
+    extend(arms,t,total,detail)
+    assert [total[k] for k in ("seen_plain_immediate","seen_plain","seen_plain_final")]==[50,45,27.5]
+    assert [total[k] for k in ("seen_inflora_immediate","seen_inflora","seen_inflora_final")]==[30,42.5,37.5]
+    assert [total[k] for k in ("new_plain_immediate","new_plain_final")]==[80,50]
+    assert total["all_plain_immediate"] is None and total["all_inflora_change_pp"] is None
+    assert detail[1]["inflora_change_pp"]==-25 and detail[2]["plain_immediate"] is None
+    assert detail[9]["plain_change_pp"]==detail[9]["inflora_change_pp"]==0
+    assert total["seen_plain_delta_pp"]==pytest.approx(45-total["seen_mixed"])
+
+
+def test_plot_only_available_sequential_lora_points():
+    mpl = pytest.importorskip("matplotlib")
+    mpl.use("Agg")
+    from matplotlib import pyplot as plt
+    from .figure import prefixes
+    rows = {(128000,1):dict(seen_mixed="10",seen_inflora="11",seen_plain="10"),
+            (128000,2):dict(seen_mixed="50",seen_inflora="25",seen_plain="0.0"),
+            (256000,1):dict(seen_mixed="30",seen_inflora="20",seen_plain="")}
+    fig = prefixes(TRACK,rows)
+    assert len(fig.axes[0].lines)==3
+    assert list(fig.axes[0].lines[2].get_ydata()[:2])==[10.,0.]
+    assert all(map(isnan,fig.axes[1].lines[2].get_ydata()))
+    plt.close(fig)

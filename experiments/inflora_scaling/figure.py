@@ -8,8 +8,9 @@ from experiments.ouro_peft_scaling.report import LABELS
 from .protocol import GRID, LONG, TAGS, check, read_csv, settings
 from .report import REPORT, TITLES, paired
 from .extra.schedule import EXTRA
+from .scope import TRACK
 
-NAMES = {"mixed":"Mixed LoRA","inflora":"Sequential InfLoRA"}
+NAMES = {"mixed":"Mixed LoRA","inflora":"Sequential InfLoRA","plain":"Sequential LoRA"}
 
 
 def load(tag):
@@ -29,6 +30,9 @@ def load(tag):
     check(len(values)*t==len(scores)==len(detailed)==len(summary)*t,"Extra or missing rows")
     for (n,k),total in values.items():
         for mode in NAMES:
+            if mode=="plain" and not total["seen_plain"]:
+                check(not any(scores[n,k,t][mode] for t in settings(tag)[2]),"Partial plain LoRA")
+                continue
             y = [float(scores[n,k,task][mode]) for task in settings(tag)[2]]
             check(all(0<=v<=100 for v in y) and fmean(y[:k])==float(total["seen_"+mode]) and
                   fmean(y)==float(total["all_"+mode]), "Mismatched figure data")
@@ -76,7 +80,8 @@ def exposures(tag,values,scores,modes):
         ax.axvline(epoch,color="#889BA8",lw=1.2,ls=(0,(2.5,3.5)),zorder=1)
         handles = []
         for i,task in enumerate(tasks):
-            y = [float(scores[n,total,task][mode]) if (n,total) in values else nan for n in GRID]
+            y = [float(scores[n,total,task][mode]) if (n,total) in values and
+                 scores[n,total,task][mode] not in (None,"") else nan for n in GRID]
             line, = ax.plot(GRID,y,label=labels[i],**style(i))
             line.set_gid(mode+"-"+task)
             handles.append(line)
@@ -84,7 +89,8 @@ def exposures(tag,values,scores,modes):
     order = [i for c in range(columns) for i in range(c,total,columns)]
     fig.legend(handles=[handles[i] for i in order],loc="center",bbox_to_anchor=(.51,.14 if single else .10),
                ncols=columns,frameon=False,handlelength=2.35,columnspacing=2.5,fontsize=10.5,labelspacing=.55)
-    npoints = sum((n,total) in values for n in GRID)
+    npoints = sum((n,total) in values and all(values[n,total].get("seen_"+mode) not in (None,"")
+                  for mode in modes) for n in GRID)
     note(fig,f"{TITLES[model]}   ·   {bench.upper()}   ·   d = {depth}   ·   "
              f"One pass at {epoch:,} examples (dotted)   ·   {npoints}/9 paired budgets",single)
     return fig
@@ -95,6 +101,9 @@ def prefixes(tag,values,budgets=LONG):
     model,bench,tasks,depth = settings(tag)
     x = list(range(1,len(tasks)+1))
     count_panels = len(budgets)
+    styles = [("mixed","#215EAD","s","-",9.2),("inflora","#B74818","o","--",6.4)]
+    if any(r.get("seen_plain") not in (None,"") for (n,k),r in values.items() if n in budgets):
+        styles.append(("plain","#007A66","^",(0,(2,2)),5.9))
     # Keep three panels readable when the PNG is scaled to a page width.
     width = 5.6 if count_panels==3 else 7.2
     fig = plt.figure(figsize=(width*count_panels,6.2),facecolor="white")
@@ -104,17 +113,17 @@ def prefixes(tag,values,budgets=LONG):
         ax.set_xlim(.72,len(tasks)+.28)
         axis(ax,x,x,"Number of tasks trained","Mean on seen tasks (%)")
         ax.text(0,1.15,f"{n//1000}k full sequence",color=INK,weight="bold",fontsize=16,transform=ax.transAxes)
-        count = sum((n,k) in values for k in x)
-        ax.text(0,1.065,f"Matched task sets and exposures   ·   {count}/{len(tasks)} pairs",
+        ax.text(0,1.065,"Matched task sets and training examples",
                 color=MUTED,fontsize=10.8,transform=ax.transAxes)
         # The square remains visible behind the circle even at exactly equal scores.
-        for mode,c,m,ls,size in [("mixed","#215EAD","s","-",8.6),("inflora","#B74818","o","--",5.9)]:
-            y = [float(values[n,k]["seen_"+mode]) if (n,k) in values else nan for k in x]
+        for mode,c,m,ls,size in styles:
+            y = [float(values[n,k]["seen_"+mode]) if (n,k) in values and
+                 values[n,k].get("seen_"+mode) not in (None,"") else nan for k in x]
             line, = ax.plot(x,y,label=NAMES[mode],color=c,linewidth=2.2,ls=ls,marker=m,markersize=size,
                             markeredgecolor="white",markeredgewidth=.7)
             line.set_gid(mode+"-"+str(n))
     fig.legend(*ax.get_legend_handles_labels(),loc="center",bbox_to_anchor=(.5,.101),
-               ncols=2,columnspacing=3,handlelength=3,frameon=False,fontsize=11)
+               ncols=len(styles),columnspacing=3,handlelength=3,frameon=False,fontsize=11)
     note(fig,f"{TITLES[model]}   ·   {bench.upper()}   ·   d = {depth}   ·   "
              "Each point averages the first k tasks. Single-task LoRA at k = 1.")
     return fig
@@ -138,8 +147,12 @@ def render(tag):
     suite = REPORT/tag
     values,scores = load(tag)
     if sum(k==len(settings(tag)[2]) for n,k in values)>=2:
-        for modes,name in [(tuple(NAMES),"exposure"),(("mixed",),"mixed"),(("inflora",),"inflora")]:
+        for modes,name in [(("mixed","inflora"),"exposure"),(("mixed",),"mixed"),(("inflora",),"inflora")]:
             save(exposures(tag,values,scores,modes),suite/name)
+    if tag!=TRACK:
+        return
+    if sum(k==len(settings(tag)[2]) and bool(r["all_plain"]) for (n,k),r in values.items())>=2:
+        save(exposures(tag,values,scores,("plain",)),suite/"plain")
     if sum(n in LONG for n,k in values)>=2:
         save(prefixes(tag,values),suite/"prefix")
     if sum(n in EXTRA for n,k in values)>=2 and any(

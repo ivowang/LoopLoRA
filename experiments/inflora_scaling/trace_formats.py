@@ -9,6 +9,7 @@ from experiments.ouro_crg_full_sft.common import atomic, digest
 from experiments.peft_replication.audit import TRACE_EXACT_MATCH_TASKS, whitespace_effect
 from .protocol import HERE, TAGS, check, csv_file, inputs, rep, settings
 from .report import REPORT, TITLES, fmt, gather
+from .observations import complete_mean, immediate
 from .extra.schedule import EXTRA, EXTRA_DIR
 
 
@@ -106,9 +107,20 @@ def run(tag,final=False):
             continue
         means,counts = summarize(tag,n,k,spec,dict(mixed=a,inflora=b),
                                   dict(mixed=arms[n,k,"lora"],inflora=arms[n,k,"inflora"]),dev)
+        now = {task:immediate(arms,n,"inflora",i) for i,task in enumerate(tasks,1)}
+        measured = [dict(raw=v["score"],trimmed=v.get("trimmed",v["score"]))
+                    if v is not None else dict(raw=None,trimmed=None) for v in now.values()]
+        for label in ("raw","trimmed"):
+            means[label+"_immediate"] = complete_mean(measured,label)
+        for item in counts:
+            v = now[item["task"]]
+            for label,field in (("raw","score"),("trimmed","trimmed")):
+                item["immediate_"+label+"_correct"] = (round(v[field]*v["rows"]/100)
+                                                         if v and field in v else None)
         rows.append(means)
         detail.extend(counts)
-    check(not final or len(rows)==len(expected),"Missing TRACE archives")
+    check(not final or (len(rows)==len(expected) and
+                        all(r["trimmed_immediate"] is not None for r in rows)),"Missing TRACE archives")
     dest = REPORT/tag
     if not rows:
         for name in ("format.md","format.csv","whitespace.csv"):
@@ -120,14 +132,17 @@ def run(tag,final=False):
              "主结果保留全部原始回答。下表对同一次生成复算，只在 ScienceQA 读取首字符前去掉开头空白，"
              "在 C-STANCE、FOMC、NumGLUE-cm、NumGLUE-ds 精确匹配前去掉两端空白。"
              "另外三项分数不变。两种方法应用同一规则。没有补生成或提取回答正文中的数值。","",
-             "仅列归档完成的配对。每行平均前 k 项，k=8 时对应完整任务流。差值均为串行减混合的百分点数。","",
+             "每行平均八项。串行即时均分来自各项学完时的模型，最终均分来自第八阶段。"
+             "差值为串行最终均分减混合均分，单位为百分点。破折号表示即时分尚未核齐。","",
              "[主结果](README.md) · [原始和去空白均分](format.csv) · [逐项命中、空白和变化计数](whitespace.csv)","",
-             "| 完整预算 | k | 实际暴露 | 混合原始 | 串行原始 | 原始差值 | 混合去空白 | 串行去空白 | 去空白差值 |",
+             "| 总暴露 | 混合原始 | 串行即时 | 串行最终 | 原始差值 | 混合去空白 | 串行即时去空白 | 串行最终去空白 | 去空白差值 |",
              "| ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |"]
     for r in rows:
-        values = [fmt(r[f"seen_{kind}_{field}"],field=="delta_pp")
-                  for kind in ("raw","trimmed") for field in ("mixed","inflora","delta_pp")]
-        lines.append(f'| {r["budget"]//1000}k | {r["k"]} | {r["examples"]:,} | '+" | ".join(values)+" |")
+        values = []
+        for kind in ("raw","trimmed"):
+            values.extend([fmt(r[f"seen_{kind}_mixed"]),fmt(r[kind+"_immediate"]),
+                           fmt(r[f"seen_{kind}_inflora"]),fmt(r[f"seen_{kind}_delta_pp"],True)])
+        lines.append(f'| {r["budget"]//1000}k | '+" | ".join(values)+" |")
     with atomic(dest/"format.md") as tmp:
         tmp.write_text("\n".join(lines)+"\n",encoding="utf-8")
     print(tag,len(rows),"verified format checks")

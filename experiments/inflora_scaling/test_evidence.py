@@ -70,13 +70,19 @@ def test_offline_comparison_checks_unpaired_and_stale_rows(monkeypatch,tmp_path)
     with pytest.raises(ValueError,match="Missing pair"):
         verify_suite.tables(tag)
     for n,k in plan:
-        for arm in ("lora","inflora"):
+        for arm in ("lora","inflora","plain"):
             arms[n,k,arm] = arms[n,t,"lora"]
+    with pytest.raises(ValueError,match="Missing serial score"):
+        verify_suite.tables(tag)
+    for n in GRID:
+        for k in range(1,t+1):
+            for arm in ("inflora","plain"):
+                arms[n,k,arm+"_immediate"] = [arms[n,t,"lora"][k-1]]
     counts = report.generate(tag,True)
     csv_file(tmp_path/"progress.csv",[counts])
     report.comparison([counts])
     assert verify_suite.tables(tag)==counts
-    for name in ("means.csv","progress.csv",tag+"/tasks.csv",tag+"/serial.md"):
+    for name in ("means.csv","progress.csv",tag+"/tasks.csv",tag+"/serial.md",tag+"/immediate.csv"):
         path = tmp_path/name
         previous = path.read_bytes()
         path.write_bytes(b"stale\n")

@@ -5,13 +5,18 @@ from statistics import fmean
 
 from experiments.ouro_crg_full_sft.common import atomic, digest, read, sha
 from .protocol import DOC, GRID, HERE, LONG, REPO, TAGS, check, csv_file, read_csv, settings
-from .extra.schedule import EXTRA, EXTRA_DIR, PANEL, binding, stages_for_report
+from .extra.schedule import EXTRA, EXTRA_DIR, PANEL, binding
+from .scope import TRACK, budgets, stages
+from .observations import SERIAL, add_scores, complete_mean, extend, immediate
 
 REPORT = HERE/"report"
 TITLES = {"ouro":"Ouro-1.4B Base", "inkling":"Inkling 2 Mini Base"}
 
 
 def fmt(x,delta=False):
+    if x is None or x=="":
+        return "—"
+    x = float(x)
     return (f"{x:+.2f}" if delta else f"{x:.2f}").replace("-","−")
 
 
@@ -23,13 +28,13 @@ def planned(tag):
             n = int(r["budget"])
             result[n,total] = (n,int(r["steps"]),int(r["target_tokens"]))
     for r in read_csv(DOC/"prefixes.csv")+read_csv(DOC/"prefixes-extra.csv"):
-        if r["tag"]==tag:
+        if r["tag"]==tag==TRACK:
             key = int(r["budget"]),int(r["k"])
             spec = int(r["actual_examples"]),int(r["updates"]),int(r["target_tokens"])
             if key in result:
                 check(result[key]==spec,"Different full-set budgets")
             result[key] = spec
-    check(set(result)=={(n,k) for n in GRID for k in stages_for_report(tag,n)},"Missing planned endpoint")
+    check(set(result)=={(n,k) for n in GRID for k in stages(tag,n)},"Missing planned endpoint")
     return result
 
 
@@ -115,6 +120,8 @@ def gather(tag):
     for f in sorted(paths):
         r = read(f)
         n,k,arm = r["budget"],r["k"],r["method"]
+        if tag!=TRACK and k<t:
+            continue
         check((f.parents[2]==EXTRA_DIR)==(n in EXTRA and k<t),"Evidence in the wrong experiment")
         check(arm in ("inflora","lora") and r["tag"]==tag and (n,k,arm) not in arms and
               f.name==f"{arm}-{n}-{k:02}.json" and
@@ -126,6 +133,7 @@ def gather(tag):
     check_trajectories(tag,records)
     for (n,k,_),rows in arms.items():
         check_scores(tag,n,rows,expected[n,k])
+    add_scores(tag,arms,decoder())
     return expected,arms
 
 
@@ -156,100 +164,223 @@ def paired(tag):
         if (n,k,"lora") not in arms or (n,k,"inflora") not in arms:
             continue
         summary,items = summarize(tag,n,k,spec,arms[n,k,"lora"],arms[n,k,"inflora"])
+        extend(arms,len(settings(tag)[2]),summary,items)
         overview.append(summary)
         detail.extend(items)
     return expected,arms,overview,detail
 
 
-def serial_stages(tag,expected,arms):
-    """Expose audited stages along each actual serial run without imputing controls."""
+def save_text(path,lines):
+    with atomic(path) as tmp:
+        tmp.write_text("\n".join(lines).strip()+"\n",encoding="utf-8")
+
+
+def table(lines,headers,rows):
+    lines.append("| "+" | ".join(headers)+" |")
+    lines.append("|"+" ---: |"*len(headers))
+    for row in rows:
+        check(len(row)==len(headers),"Markdown column mismatch")
+        lines.append("| "+" | ".join(map(str,row))+" |")
+    lines.append("")
+
+
+def methods(tag):
+    return ("plain","inflora") if tag==TRACK else ("inflora",)
+
+
+LABEL = {"plain":"串行原始 LoRA","inflora":"串行 InfLoRA"}
+LEGEND = ("即时分取每项任务刚结束时的检查点，最终分取学完全部任务的检查点。"
+          "两种均分都按任务等权，最后一项的即时分和最终分来自同一份回答。"
+          "混合 LoRA 只在匹配的样本暴露量处取分。破折号表示尚无核验结果或不在范围内，缺项不求均分。")
+
+
+def endpoint_table(lines,rows,tag=None):
+    arms = methods(tag or TRACK)
+    headers = (["底座与基准"] if not tag else [])+["总暴露","混合 LoRA"]
+    for arm in arms:
+        headers += [LABEL[arm]+" 即时","最终","最终 − 混合"]
+    data = []
+    for r in rows:
+        model,bench,_,_ = settings(r["tag"])
+        row = [] if tag else [f"{model.capitalize()} × {bench.upper()}"]
+        row += [f'{int(r["budget"])//1000}k',fmt(r["all_mixed"])]
+        for arm in arms:
+            delta = "all_delta_pp" if arm=="inflora" else "all_plain_delta_pp"
+            row += [fmt(r["all_"+arm+"_immediate"]),fmt(r["all_"+arm+"_final"]),fmt(r[delta],True)]
+        data.append(row)
+    table(lines,headers,data)
+
+
+def boundary_table(lines,rows):
+    headers = ["预算","k","第 k 项","已暴露","混合均分"]
+    for arm in methods(TRACK):
+        headers.extend([LABEL[arm]+" 已见均分","第 k 项","阶段 − 混合"])
+    data = []
+    for r in rows:
+        row = [f'{int(r["budget"])//1000}k',r["k"],r["last_task"],f'{int(r["examples"]):,}',fmt(r["seen_mixed"])]
+        for arm in methods(TRACK):
+            key = "seen_"+arm
+            delta = "seen_delta_pp" if arm=="inflora" else "seen_plain_delta_pp"
+            cells = [fmt(r[key+"_immediate"]),fmt(r[key]),fmt(r[key+"_final"])]
+            task = [fmt(r["new_"+arm+"_"+j]) for j in ("immediate","final")]
+            row.extend([" / ".join(cells) if cells[1]!="—" else "—",
+                        " / ".join(task) if task[0]!="—" else "—",fmt(r[delta],True)])
+        data.append(row)
+    table(lines,headers,data)
+
+
+def task_pairs(tag,detail):
+    """Publish one row per (budget, task) including the exact immediate evaluation position."""
     model,bench,tasks,_ = settings(tag)
     dest = REPORT/tag
     rows = []
-    for (n,k),(examples,steps,tokens) in sorted(expected.items()):
-        if n not in PANEL or (n,k,"inflora") not in arms:
+    refs = {(int(r["budget"]),int(r["k"])):r for r in read_csv(DOC/"active-stages.csv") if r["tag"]==tag}
+    for r in detail:
+        if r["k"]!=len(tasks):
             continue
-        results = arms[n,k,"inflora"]
-        scores = {v["task"]:float(v["score"]) for v in results}
-        check(list(scores)==list(tasks),"Unexpected evaluation order")
-        row = dict(tag=tag,budget=n,k=k,examples=examples,steps=steps,target_tokens=tokens,
-                   last_task=tasks[k-1],model=results[0]["model"],
-                   seen_mean=fmean(scores[t] for t in tasks[:k]),all_mean=fmean(scores.values()))
-        rows.append({**row,**scores})
+        ref = refs[r["budget"],r["position"]]
+        x = {key:r[key] for key in ("tag","budget","position","task","metric","rows","mixed","mixed_model")}
+        x.update(immediate_examples=int(ref["examples"]),immediate_step=int(ref["updates"]),
+                 immediate_tokens=int(ref["target_tokens"]),final_examples=r["examples"],
+                 final_step=r["steps"],final_tokens=r["target_tokens"])
+        for arm in methods(tag):
+            for col in ("immediate","final","change_pp","immediate_model","final_model"):
+                x[arm+"_"+col] = r[arm+"_"+col]
+        rows.append(x)
+    if not rows:
+        for name in ("immediate.csv","immediate.md"):
+            (dest/name).unlink(missing_ok=True)
+        return False
+    csv_file(dest/"immediate.csv",rows)
+    lines = [f"# {TITLES[model]} × {bench.upper()} 的逐任务即时分与最终分","",
+             LEGEND,"","各分数使用百分制。变化为同一训练、同一任务的最终分减即时分，单位为百分点。"
+             "均分行先对未舍入的任务分数取平均。","",
+             "[返回均分和曲线](README.md) · [下载逐项分数、暴露量与模型摘要](immediate.csv)",""]
+    headers = ["任务","即时暴露量","混合终点"]
+    for arm in methods(tag):
+        headers += [LABEL[arm]+" 即时","最终","变化"]
+    for n in GRID:
+        group = [x for x in rows if x["budget"]==n]
+        if not group:
+            continue
+        lines += [f"## 总暴露量 {n//1000}k",""]
+        keys = ["mixed"]+[a+"_"+s for a in methods(tag) for s in ("immediate","final","change_pp")]
+        data = [[x["task"],f'{x["immediate_examples"]:,}']+
+                [fmt(x[key],key.endswith("_pp")) for key in keys] for x in group]
+        data.append(["**宏平均**",""]+[fmt(complete_mean(group,key),key.endswith("_pp")) for key in keys])
+        table(lines,headers,data)
+    save_text(dest/"immediate.md",lines)
+    return True
+
+
+def serial_stages(tag,expected,arms):
+    """One matrix per original trajectory. Do not treat isolated diagonal entries as full stages."""
+    model,bench,tasks,_ = settings(tag)
+    dest = REPORT/tag
+    rows = []
+    for arm in methods(tag):
+        for (n,k),(examples,steps,tokens) in sorted(expected.items()):
+            if n not in budgets(tag) or (n,k,arm) not in arms:
+                continue
+            results = arms[n,k,arm]
+            scores = {v["task"]:float(v["score"]) for v in results}
+            check(list(scores)==list(tasks),"Unexpected evaluation order")
+            final = arms.get((n,len(tasks),arm))
+            row = dict(tag=tag,method=arm,budget=n,k=k,examples=examples,steps=steps,target_tokens=tokens,
+                       last_task=tasks[k-1],model=results[0]["model"],immediate=scores[tasks[k-1]],
+                       final=float(final[k-1]["score"]) if final else None,
+                       seen_mean=fmean(scores[t] for t in tasks[:k]),all_mean=fmean(scores.values()))
+            rows.append({**row,**scores})
     if not rows:
         for ext in ("md","csv"):
             (dest/("serial."+ext)).unlink(missing_ok=True)
         return False
     csv_file(dest/"serial.csv",rows)
-    lines = [f"# {TITLES[model]} × {bench.upper()} 串行 InfLoRA 逐阶段分数","",
-             "同一张表的各列来自同一次训练。第 k 列是学完第 k 项后在全部开发题上的原始得分（百分制）。"
-             "横向读一行可以追踪同一任务。**粗体**表示刚学完该项，*斜体*表示该项尚未训练，"
-             "破折号表示还没有核验数据。已见均分只包含前 k 项。","",
-             "本页可先于对应的 mixed 对照发布。两侧都通过核验后才进入[配对结果](README.md)。"
-             " [分数、累计训练量与检查点摘要](serial.csv)",""]
-    for n in PANEL:
-        cols = {r["k"]:r for r in rows if r["budget"]==n}
-        if not cols:
-            continue
-        ks = stages_for_report(tag,n)
-        lines.extend([f"## 完整序列 {n//1000}k","",
-                      "| 任务 | "+" | ".join(f"k={k}" for k in ks)+" |",
-                      "| --- |"+" ---: |"*len(ks)])
-        for i,task in enumerate(tasks,1):
-            values = []
-            for k in ks:
-                mark = "**" if k==i else "*" if k<i else ""
-                values.append(mark+fmt(cols[k][task])+mark if k in cols else "—")
-            lines.append(f"| {task} | "+" | ".join(values)+" |")
-        for label,key in (("已见均分","seen_mean"),("全部均分","all_mean"),("累计暴露","examples")):
-            cells = ["—" if k not in cols else f'{cols[k][key]:,}' if key=="examples"
-                     else fmt(cols[k][key]) for k in ks]
-            lines.append(f"| {label} | "+" | ".join(cells)+" |")
-        lines.append("")
-    with atomic(dest/"serial.md") as tmp:
-        tmp.write_text("\n".join(lines),encoding="utf-8")
+    lines = [f"# {TITLES[model]} × {bench.upper()} 逐阶段得分","",
+             "每张表对应一次独立训练。第 k 列是在第 k 项学完后评测全部开发题的结果。"
+             "横向读一行可追踪同一任务。**粗体**表示刚学完，*斜体*表示尚未训练。"
+             "均分行的即时和最终列平均全部任务，已见均分只包含前 k 项。","",
+             "[匹配的混合对照](README.md) · [九档即时分和最终分](immediate.md) · [阶段矩阵 CSV](serial.csv)",""]
+    for n in budgets(tag):
+        for arm in methods(tag):
+            cols = {r["k"]:r for r in rows if r["budget"]==n and r["method"]==arm}
+            if not cols:
+                continue
+            ks = stages(tag,n)
+            lines.extend([f"## {n//1000}k · {LABEL[arm]}",""])
+            data = []
+            for i,task in enumerate(tasks,1):
+                values = []
+                for k in ks:
+                    mark = "**" if k==i else "*" if k<i else ""
+                    values.append(mark+fmt(cols[k][task])+mark if k in cols else "—")
+                data.append([task,fmt(cols.get(i,{}).get(task)),fmt(cols.get(len(tasks),{}).get(task)),*values])
+            for label,key in (("全部均分","all_mean"),("已见均分","seen_mean"),("累计暴露","examples")):
+                first,last = "",""
+                if key=="all_mean" and len(cols)==len(tasks):
+                    first,last = fmt(fmean(r["immediate"] for r in cols.values())),fmt(cols[len(tasks)][key])
+                cells = ["—" if k not in cols else f'{cols[k][key]:,}' if key=="examples"
+                         else fmt(cols[k][key]) for k in ks]
+                data.append([label,first,last,*cells])
+            table(lines,["任务","即时","最终"]+[f"k={k}" for k in ks],data)
+    save_text(dest/"serial.md",lines)
     return True
 
+
+B_NOTE = ("主曲线和分差只用第 k 阶段的前 k 项。各串行方法的**已见均分**依次为这 k 项的"
+          "**各自即时 / 当前阶段 / 十项学完后**均分。**第 k 项**列只看新增任务，依次给出"
+          "**即时 / 最终**分。混合模型只训练相同的前 k 项，实际暴露量相同。"
+          "k=1 是单任务 LoRA，k=10 与 A 共用终点。")
 
 def generate(tag,final):
     expected,arms,overview,detail = paired(tag)
     model,bench,tasks,depth = settings(tag)
     t = len(tasks)
-    check(not final or len(overview)==len(expected),"Missing pair at finalization")
     dest = REPORT/tag
     full = [r for r in overview if r["k"]==t]
-    long = [r for r in overview if r["budget"] in PANEL]
-    original = [r for r in long if r["budget"] in LONG]
-    extra = [r for r in long if r["budget"] in EXTRA]
-    if not any(r["k"]<t for r in extra):
-        extra = []
+    series = [r for r in overview if r["budget"] in budgets(tag)]
+    counts = dict(tag=tag,points=len(overview),total=len(expected),exposure=len(full),prefix=len(series),
+                  inflora=sum(arm=="inflora" for n,k,arm in arms),
+                  new_mixed=sum(arm=="lora" and k<t for n,k,arm in arms),
+                  plain=sum(r["seen_plain"] is not None for r in overview),
+                  plain_exposure=sum(r["all_plain"] is not None for r in full),
+                  plain_prefix=sum(r["seen_plain"] is not None for r in series))
+    for arm in SERIAL:
+        counts[arm+"_immediate"] = sum(immediate(arms,n,arm,i) is not None for n in GRID for i in range(1,t+1))
+    if final:
+        check(len(overview)==len(expected),"Missing pair at finalization")
+        check(counts["plain"]==(len(expected) if tag==TRACK else 0),"Missing plain LoRA")
+        for arm in methods(tag):
+            check(counts[arm+"_immediate"]==len(GRID)*t,"Missing serial score")
     if overview:
         csv_file(dest/"averages.csv",overview)
         csv_file(dest/"tasks.csv",detail)
     else:
         for name in ("averages.csv","tasks.csv"):
             (dest/name).unlink(missing_ok=True)
-    for points,names in ((full,("exposure","mixed","inflora")),
-                         (original,("prefix",)),(extra,("prefix-extra",))):
-        if len(points)<2:
+    for size,names in ((len(full),("exposure","mixed","inflora")),
+                       (counts["plain_exposure"],("plain",)),
+                       (sum(r["budget"] in LONG for r in series),("prefix",)),
+                       (sum(r["budget"] in EXTRA for r in series),("prefix-extra",))):
+        if size<2:
             for name in names:
                 for ext in ("pdf","png","svg"):
                     (dest/f"{name}.{ext}").unlink(missing_ok=True)
     lines = [f"# {TITLES[model]} × {bench.upper()}","",
-             f"原生 d={depth}，seed 101。按开发集逐任务等权计分。已核对 {len(overview)}/{len(expected)} 对不同终点。"
-             "差值均为 InfLoRA 减混合 LoRA，单位为百分点，用原始分数相减后舍入。","",
-             "[方案与任务顺序](../../../../docs/studies/inflora-scaling/README.md) · "
+             f"原生深度 {depth}，seed 101。开发集分数为百分制，差值按未舍入分数计算，单位为百分点。"
+             f"已核对混合 LoRA 与串行 InfLoRA 的 {len(overview)}/{len(expected)} 个不同评测点。"
+             +(f'串行原始 LoRA 已配对 {counts["plain"]}/{len(expected)} 个。' if tag==TRACK else ""),
+             "",LEGEND,"","[方案与任务顺序](../../../../docs/studies/inflora-scaling/README.md) · "
              f"[原全任务混合对照](../../controls/{tag}.csv)"]
-    if overview:
-        lines[-1] += " · [均分和分解](averages.csv) · [逐项分数](tasks.csv)"
-    if (HERE/"evidence"/tag).is_dir():
-        lines[-1] += f" · [核验记录](../../evidence/{tag}/)"
-    if any((HERE/"records"/tag).glob("*.zip")):
-        lines[-1] += f" · [完整轨迹的逐题回答](../../records/{tag}/)"
-    if any((EXTRA_DIR/"evidence"/tag).glob("*.json")):
-        lines[-1] += f" · [补充阶段核验](../../extra/evidence/{tag}/)"
-    if any((EXTRA_DIR/"records"/tag).glob("*.zip")):
-        lines[-1] += f" · [补充阶段逐题回答](../../extra/records/{tag}/)"
+    if task_pairs(tag,detail):
+        lines[-1] += " · **[逐任务即时分与最终分](immediate.md)** · [均分和分解](averages.csv) · [逐项明细](tasks.csv)"
+    for base,label in (("evidence","终点核验"),("records","原生回答"),("diagonal/records","即时分回答")):
+        if (HERE/base/tag).is_dir():
+            lines[-1] += f" · [{label}](../../{base}/{tag}/)"
+    if tag==TRACK:
+        lines[-1] += " · [补充阶段逐题回答](../../extra/records/ouro-crg/)"
+        if (HERE/"plain/records").exists():
+            lines[-1] += " · [串行原始 LoRA 逐题回答](../../plain/records/)"
     if bench=="trace" and (dest/"format.md").is_file():
         by_key = {(r["budget"],r["k"]):r for r in overview}
         paired_ids = {(r["budget"],r["k"]):(r["mixed_model"],r["inflora_model"]) for r in detail}
@@ -257,125 +388,92 @@ def generate(tag,final):
             key = int(v["budget"]),int(v["k"])
             check(v["tag"]==tag and key in by_key and paired_ids[key]==(v["mixed_model"],v["inflora_model"])
                   and all(float(v[f"{s}_raw_{a}"])==by_key[key][f"{s}_{a}"]
-                          for s in ("all","seen") for a in ("inflora","mixed")),
+                          for s in ("all","seen") for a in ("inflora","mixed"))
+                  and (float(v["raw_immediate"]) if v["raw_immediate"] else None)==
+                      by_key[key]["all_inflora_immediate"],
                   "Stale format results. Rebuild trace_formats first.")
         lines[-1] += " · [空白敏感性核查](format.md)"
-    lines.extend(["","## A　固定任务数","",
-                  f"完整训练 {t} 项，已核对 {len(full)}/9 档。横轴按样本暴露量翻倍。",""])
+    lines.extend(["","## A　固定任务数","",f"完整训练 {t} 项。曲线追踪终点的逐任务分数，横轴按样本暴露量翻倍。",""])
     if full:
-        lines.extend(["| 暴露 | 步数 | 监督 token | 混合 LoRA | 串行 InfLoRA | 差值 |",
-                      "| ---: | ---: | ---: | ---: | ---: | ---: |"])
-        for r in full:
-            lines.append(f'| {r["budget"]//1000}k | {r["steps"]:,} | {r["target_tokens"]:,} | '
-                         f'{fmt(r["all_mixed"])} | {fmt(r["all_inflora"])} | {fmt(r["all_delta_pp"],True)} |')
+        endpoint_table(lines,full,tag)
         if len(full)>=2:
-            lines.extend(["","![逐任务分数随总样本暴露量的变化](exposure.png)","",
-                          "[双图 PDF](exposure.pdf) · [混合 LoRA](mixed.png) · [串行 InfLoRA](inflora.png)"])
-    lines.extend(["","## B　增加已训练任务数","",
-                  "主比较采用前 k 项开发集的等权均分。每个 k 的混合模型只用这 k 项训练，"
-                  "完整序列预算与当前实际训练量分列。全部任务完成时的端点与 A 共用同一对模型。",""])
-    if serial_stages(tag,expected,arms):
-        lines.extend(["[查看串行 InfLoRA 逐阶段分数，包括等待配对的阶段](serial.md)",""])
-    for points,label,name in ((extra,"4k、16k、64k","prefix-extra"),(original,"128k、256k","prefix")):
-        if len(points)>=2:
-            lines.extend([f"![{label} 的已见任务均分]({name}.png)","",f"[{label} 曲线 PDF]({name}.pdf)",""])
-    if any(r["k"]<t for r in long):
-        deltas = {(r["budget"],r["k"]):fmt(r["seen_delta_pp"],True) for r in long}
-        lines.extend(["### 同一阶段在五档预算下的分差","",
-                      "表内为已见均分之差（串行 InfLoRA 减混合 LoRA，百分点）。"
-                      "列名为完整序列预算，破折号表示该阶段尚未配对。","",
-                      "| k | 第 k 项 | "+" | ".join(f"{n//1000}k" for n in PANEL)+" |",
-                      "| ---: | --- |"+" ---: |"*len(PANEL)])
-        for k,task in enumerate(tasks,1):
-            row = " | ".join(deltas.get((n,k),"—") for n in PANEL)
-            lines.append(f"| {k} | {task} | {row} |")
-        lines.append("")
-    for n in PANEL:
-        group = [r for r in long if r["budget"]==n]
-        serial = sum((n,k,"inflora") in arms for k in stages_for_report(tag,n))
-        lines.extend([f"### 完整序列 {n//1000}k","",
-                      f"串行评测已核验 {serial}/{t} 个阶段，已完成双侧配对 {len(group)}/{t} 个阶段。",""])
-        if group:
-            lines.extend(["| k | 第 k 项 | 已暴露 | 步数 | 混合 LoRA | 串行 InfLoRA | 差值 |",
-                          "| ---: | --- | ---: | ---: | ---: | ---: | ---: |"])
-            for r in group:
-                lines.append(f'| {r["k"]} | {r["last_task"]} | {r["examples"]:,} | {r["steps"]:,} | '
-                             f'{fmt(r["seen_mixed"])} | {fmt(r["seen_inflora"])} | '
-                             f'{fmt(r["seen_delta_pp"],True)} |')
-            lines.append("")
-    with atomic(dest/"README.md") as tmp:
-        tmp.write_text("\n".join(lines).strip()+"\n",encoding="utf-8")
-    return dict(tag=tag,points=len(overview),total=len(expected),exposure=len(full),prefix=len(long),
-                inflora=sum(arm=="inflora" for n,k,arm in arms),
-                new_mixed=sum(arm=="lora" and k<t for n,k,arm in arms))
+            lines.extend(["![逐任务分数随总样本暴露量的变化](exposure.png)","",
+                          "[曲线 PDF](exposure.pdf) · [混合 LoRA](mixed.png) · [串行 InfLoRA](inflora.png)"])
+        if counts["plain_exposure"]>=2:
+            lines.extend(["","![串行原始 LoRA 的逐任务最终分](plain.png)","",
+                          "[串行原始 LoRA 曲线 PDF](plain.pdf)"])
+    serial = serial_stages(tag,expected,arms)
+    if tag==TRACK:
+        lines.extend(["","## B　增加已训练任务数","",B_NOTE,""])
+        if serial:
+            lines.extend(["[逐阶段矩阵，可按任务追踪同一串行模型](serial.md)",""])
+        for interval,label,name in ((EXTRA,"4k、16k、64k","prefix-extra"),(LONG,"128k、256k","prefix")):
+            if sum(r["budget"] in interval for r in series)>=2:
+                lines.extend([f"![{label} 的已见任务均分]({name}.png)","",f"[{label} 曲线 PDF]({name}.pdf)",""])
+        for n in PANEL:
+            group = [r for r in series if r["budget"]==n]
+            if group:
+                lines.extend([f"### 完整序列 {n//1000}k",""])
+                boundary_table(lines,group)
+    save_text(dest/"README.md",lines)
+    return counts
 
 
 def comparison(counts):
-    """Combine reports without counting shared endpoints twice or averaging across suites."""
+    """Count a shared terminal checkpoint only once. Do not pool scores across benchmarks."""
     rows = [r for c in counts if c["points"] for r in read_csv(REPORT/c["tag"]/"averages.csv")]
     if not rows:
         (REPORT/"means.csv").unlink(missing_ok=True)
         return []
-    full,series = [],[]
-    for r in rows:
-        tag = r["tag"]
-        model,bench,tasks,_ = settings(tag)
-        n,k = int(r["budget"]),int(r["k"])
-        suite = f"{model.capitalize()} × {bench.upper()}"
-        if k==len(tasks):
-            full.append((suite,n,r))
-        if n in PANEL:
-            series.append((suite,n,k,r))
+    full = [r for r in rows if int(r["k"])==len(settings(r["tag"])[2])]
+    series = [r for r in rows if int(r["budget"]) in budgets(r["tag"])]
     check(len(rows)==sum(c["points"] for c in counts) and len(full)==sum(c["exposure"] for c in counts)
           and len(series)==sum(c["prefix"] for c in counts),"Mismatched overview")
     csv_file(REPORT/"means.csv",rows)
-    result = ["","[四组配对均分与分解 CSV](means.csv)。表中均为开发集百分制得分。"
-              "差值为串行 InfLoRA 减混合 LoRA 的百分点数，先相减再舍入。只展示已通过核验的配对。"]
+    result = ["","[配对均分与分解 CSV](means.csv)。下表均为开发集百分制得分，差值单位为百分点。"
+              "两侧完整分数相减后再舍入。", "",LEGEND,""]
     if full:
-        result.extend(["","## A　全部任务的宏平均","",
-                       "| 底座与基准 | 暴露 | 混合 LoRA | 串行 InfLoRA | 差值 |",
-                       "| --- | ---: | ---: | ---: | ---: |"])
-        for suite,n,r in full:
-            result.append(f'| {suite} | {n//1000}k | {fmt(float(r["all_mixed"]))} | '
-                          f'{fmt(float(r["all_inflora"]))} | {fmt(float(r["all_delta_pp"]),True)} |')
+        result.extend(["## A　全部任务的宏平均",""])
+        endpoint_table(result,full)
     if series:
-        result.extend(["","## B　前 k 项已见任务的宏平均","",
-                       "完整预算是串行训练学完全部任务时的暴露量。每对模型使用同一组前 k 项及相同的实际暴露量。","",
-                       "| 底座与基准 | 完整预算 | k | 实际暴露 | 混合 LoRA | 串行 InfLoRA | 差值 |",
-                       "| --- | ---: | ---: | ---: | ---: | ---: | ---: |"])
-        for suite,n,k,r in series:
-            result.append(f'| {suite} | {n//1000}k | {k} | {int(r["examples"]):,} | '
-                          f'{fmt(float(r["seen_mixed"]))} | {fmt(float(r["seen_inflora"]))} | '
-                          f'{fmt(float(r["seen_delta_pp"]),True)} |')
+        result.extend(["## B　Ouro × CRG 已见任务的宏平均","",B_NOTE,"",
+                       "[分档曲线](ouro-crg/README.md) · [逐任务轨迹](ouro-crg/serial.md)",""])
+        boundary_table(result,series)
     return result
 
 
 def run(final=False):
     counts = [generate(tag,final) for tag in TAGS]
-    lines = ["# 静态 InfLoRA 和混合 LoRA 的配对结果","",
-             "[设计、指标和预算清单](../../../docs/studies/inflora-scaling/README.md)","",
-             "| 底座与基准 | A 训练量 | B 任务数 | 去重配对 | 已评 InfLoRA | 已评新增 LoRA |",
-             "| --- | ---: | ---: | ---: | ---: | ---: |"]
+    lines = ["# 混合 LoRA、串行原始 LoRA 与串行 InfLoRA","",
+             "[实验设计与预算](../../../docs/studies/inflora-scaling/README.md) · [复核方法](../README.md)","",
+             "各组均以相同任务和样本暴露量处的混合 LoRA 为对照。A 为固定任务数，B 为逐项增加任务数。"
+             "仅 Ouro × CRG 进行 B 和串行原始 LoRA 对比。点击组名查看曲线，点击即时分进度查看逐项分数。",""]
+    data = []
     for c in counts:
         tag = c["tag"]
         model,bench,tasks,_ = settings(tag)
         t = len(tasks)
-        lines.append(f'| [{TITLES[model]} × {bench.upper()}]({tag}/README.md) | {c["exposure"]}/9 | '
-                     f'{c["prefix"]}/{len(PANEL)*t} | {c["points"]}/{c["total"]} | '
-                     f'{c["inflora"]}/{c["total"]} | {c["new_mixed"]}/{len(PANEL)*(t-1)} |')
-    additional = sum(int(r["k"])<len(settings(c["tag"])[2]) and int(r["budget"]) in EXTRA
-                     for c in counts if c["points"] for r in read_csv(REPORT/c["tag"]/"averages.csv"))
+        def progress(key,total):
+            label = f'{c[key]}/{total}'
+            if key.endswith("_immediate") and c["exposure"]:
+                return f"[{label}]({tag}/immediate.md)"
+            return label
+        data.append([f'[{TITLES[model]} × {bench.upper()}]({tag}/README.md)',progress("exposure",len(GRID)),
+                     progress("prefix",len(PANEL)*t) if tag==TRACK else "—",progress("points",c["total"]),
+                     progress("inflora_immediate",len(GRID)*t),
+                     progress("plain",c["total"]) if tag==TRACK else "—",
+                     progress("plain_immediate",len(GRID)*t) if tag==TRACK else "—"])
+    table(lines,["底座与基准","InfLoRA A","InfLoRA B","InfLoRA 去重","InfLoRA 即时分",
+                 "串行原始 LoRA 去重","串行原始 LoRA 即时分"],data)
     count = sum(c["points"] for c in counts)
-    lines.extend(["",f"去重后完成 {count}/196 对。原计划完成 {count-additional}/100 对，"
-                  f"补充的中间阶段完成 {additional}/96 对。","",
-                  "两条线共用每组 4k、16k、64k、128k、256k 的完整任务终点，共 20 对。"
-                  "配对前逐一核对主评和独立重放，单臂到达的阶段在另一臂完成后计入配对。"
-                  "另有 36 个原生全任务混合快照已全部复核。"])
+    plain = next(c for c in counts if c["tag"]==TRACK)
+    lines.extend([f"InfLoRA 已配对 {count}/81 个位置。A 有 36 个终点，B 有 50 个阶段，共用 5 个终点。"
+                  f'串行原始 LoRA 的 A 已配对 {plain["plain_exposure"]}/9，B 已配对 {plain["plain_prefix"]}/50，'
+                  f'去重后为 {plain["plain"]}/54。仅补测当前任务的检查点不计入配对数。'])
     lines.extend(comparison(counts))
-    with atomic(REPORT/"README.md") as tmp:
-        tmp.write_text("\n".join(lines)+"\n",encoding="utf-8")
+    save_text(REPORT/"README.md",lines)
     csv_file(REPORT/"progress.csv",counts)
-    print(count,"of 196 pairs complete")
+    print(count,"of 81 InfLoRA,",plain["plain"],"of 54 plain LoRA")
     return counts
 
 
