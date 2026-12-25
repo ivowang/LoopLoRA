@@ -167,6 +167,9 @@ def test_full_summary_and_shared_endpoints(monkeypatch,tmp_path):
     stages = [r for tag in TAGS for r in read_csv(tmp_path/tag/"serial.csv")]
     matched = {(r["tag"],r["budget"],r["k"]):r for r in table}
     assert len(stages)==180
+    crg = (tmp_path/"ouro-crg"/"README.md").read_text()
+    assert "| 2 | binary_alternation |"+" −40.00 |"*5 in crg
+    assert crg.index("prefix-extra.png")<crg.index("### 完整序列 4k")
     for r in stages:
         pair = matched[r["tag"],r["budget"],r["k"]]
         assert pair["seen_inflora"]==r["seen_mean"] and pair["all_inflora"]==r["all_mean"]

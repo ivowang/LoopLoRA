@@ -276,6 +276,20 @@ def generate(tag,final):
                   "完整序列预算与当前实际训练量分列。全部任务完成时的端点与 A 共用同一对模型。",""])
     if serial_stages(tag,expected,arms):
         lines.extend(["[查看串行 InfLoRA 逐阶段分数，包括等待配对的阶段](serial.md)",""])
+    for points,label,name in ((extra,"4k、16k、64k","prefix-extra"),(original,"128k、256k","prefix")):
+        if len(points)>=2:
+            lines.extend([f"![{label} 的已见任务均分]({name}.png)","",f"[{label} 曲线 PDF]({name}.pdf)",""])
+    if any(r["k"]<t for r in long):
+        deltas = {(r["budget"],r["k"]):fmt(r["seen_delta_pp"],True) for r in long}
+        lines.extend(["### 同一阶段在五档预算下的分差","",
+                      "表内为已见均分之差（串行 InfLoRA 减混合 LoRA，百分点）。"
+                      "列名为完整序列预算，破折号表示该阶段尚未配对。","",
+                      "| k | 第 k 项 | "+" | ".join(f"{n//1000}k" for n in PANEL)+" |",
+                      "| ---: | --- |"+" ---: |"*len(PANEL)])
+        for k,task in enumerate(tasks,1):
+            row = " | ".join(deltas.get((n,k),"—") for n in PANEL)
+            lines.append(f"| {k} | {task} | {row} |")
+        lines.append("")
     for n in PANEL:
         group = [r for r in long if r["budget"]==n]
         serial = sum((n,k,"inflora") in arms for k in stages_for_report(tag,n))
@@ -289,9 +303,6 @@ def generate(tag,final):
                              f'{fmt(r["seen_mixed"])} | {fmt(r["seen_inflora"])} | '
                              f'{fmt(r["seen_delta_pp"],True)} |')
             lines.append("")
-    for points,label,name in ((extra,"4k、16k、64k","prefix-extra"),(original,"128k、256k","prefix")):
-        if len(points)>=2:
-            lines.extend([f"![{label} 的已见任务均分]({name}.png)","",f"[{label} 曲线 PDF]({name}.pdf)",""])
     with atomic(dest/"README.md") as tmp:
         tmp.write_text("\n".join(lines).strip()+"\n",encoding="utf-8")
     return dict(tag=tag,points=len(overview),total=len(expected),exposure=len(full),prefix=len(long),
