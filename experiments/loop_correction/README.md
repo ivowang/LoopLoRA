@@ -84,6 +84,16 @@ python -m experiments.loop_correction.evaluate ouro-crg native ours/64000 --pane
 
 Ouro 可加 `--retain 53248`。若单个微批有 $L$ 个补齐后的 token，则在四轮均保留前 $\min(24,\lfloor 53248/L\rfloor)$ 个循环块的激活，剩余块使用原生重算。保留范围在每个微批后还原。每个新阶段的第一批在同一权重和随机状态下分别用原生重算及保留激活反传，要求 CE 和所有共享、逐轮梯度逐位相同，优化器只更新一次。标定与原始首段仍使用完整重算。Inkling 使用原生训练内存安排。Ouro CRG 64k 训练器为 [a36b547](https://github.com/ivowang/LoopLoRA/tree/a36b547/experiments/loop_correction)，未启用激活保留。每次训练的代码、批次和配置摘要保存在该次轨迹中，断点续跑使用对应版本和相同参数。
 
+### 长序列微批并行
+
+正式配方可在已提交的 TRACE 断点之间使用 `ordered`。它与 `train` 共用断点和步日志，要求原训练进程已经释放锁。主卡保留优化器和历史。若原批拆成 $m$ 个微批，主卡计算前 $\lceil m/2\rceil$ 个，第二张卡读取本步相同的共享因子和分轮系数，逐个计算剩余微批。每个微批的损失都除以完整有效批的监督 token 数。主卡按原顺序逐次加回各个 FP32 梯度，随后只做一次梯度裁剪、AdamW 提议和校正。第二张卡不独立提交参数，不参与任务边界标定。
+
+每次切换执行方式的首步、每个新任务的首步和每个 250 的整数倍步号先以原生单卡重算，核对整个有效批 CE 和全部共享、分轮梯度的位表示，核对通过才更新参数。若抽查步只有一个微批，再核对后续首个多微批更新。两个进程都检查前后随机状态。日志中的 `ordered_sha` 标记并行程序版本。离线复核检查区间、两张卡的编号、分配的微批数、抽查步和代码摘要。比较针对抽查步，不外推到未重算的步骤。以下为两卡从已提交断点恢复的示例。使用 Ouro 时沿用原断点的 `--retain` 值。
+
+```bash
+CUDA_VISIBLE_DEVICES=3 python -m experiments.loop_correction.ordered inkling-trace 64000 --peer-gpu 0
+```
+
 ### 冻结历史摘要的离线检查
 
 单独读取已写入的阶段权重和原标定训练片。旧任务结束后，正式训练器不再前向这组题。诊断进程独立于优化器，在相同参考前缀、相同位置、同样分组下还原原始标定间隔和覆盖数。再用下一阶段和整条任务流结束后的权重测量。对进入统计的每个位置，另记当前仍严格胜出的比例，分别计入或排除 EOS。所有结果只用于分析。
@@ -111,6 +121,8 @@ export CUDA_VISIBLE_DEVICES=""
 export LOOPLORA_INKLING_SNAPSHOT="$INKLING_SNAPSHOT"
 python -m experiments.loop_correction.archive ouro-crg 64000 --sections train vllm
 python -m experiments.loop_correction.archive ouro-crg 64000 --sections native margins
+# 在 tracking --verify 完成后保存已核验的公用指标字段与私有项目的运行链接。
+python -m experiments.loop_correction.archive ouro-crg 64000 --sections cloud
 # 仅依赖主仓库和随附数值归档，无需模型、训练文件或 GPU。
 OPENBLAS_NUM_THREADS=1 python -m experiments.loop_correction.report
 ```

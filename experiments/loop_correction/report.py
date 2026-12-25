@@ -8,7 +8,7 @@ from statistics import fmean
 
 from experiments.long_training_retention.catalog import require, digest
 from looplora.scoring import task_metric
-from .archive import RECORDS, read_gz, validate_pair
+from .archive import RECORDS, read_gz, validate_pair, ordered_evidence
 from .evaluate import select
 from .metrics import summarize, pairs, diagnostic, influence
 
@@ -299,6 +299,18 @@ def run(records=RECORDS, output=None):
         paths = [dict(position=j, task=name, **diagnostic(panel,"ours",j,size))
                  for j,name in enumerate(names[:-1],1) if task_metric(name) == "accuracy"]
         meta = dict(tag=tag,budget=n)
+        if (path/"cloud.json.gz").exists():
+            receipt = read_gz(path/"cloud.json.gz")
+            require(receipt["signature"]==tr["signature"] and receipt["name"]=="ours-"+path.name
+                    and receipt["state"]=="FINISHED","Unverified tracking receipt")
+            datasets["swanlab"].append(dict(meta,**receipt))
+        if "execution" in tr:
+            execution = tr["execution"]
+            require(execution==ordered_evidence(tr["steps"],execution["source"]),"Wrong execution log")
+            for interval in execution["runs"]:
+                checks = [g for g in execution["checks"] if interval["start"]<=g<=interval["end"]]
+                datasets["replicas"].append(dict(meta,**interval,source=execution["source"],
+                                                 checks=" ".join(map(str,checks))))
         cells = [dict(meta, **{k:v for k,v in f.items() if k!="values"},
                       rows=len(f["values"]), generated_tokens=sum(r["tokens"] for r in f["values"]))
                  for f in ev["entries"]]
@@ -410,6 +422,18 @@ def run(records=RECORDS, output=None):
     overview += ["### 按样本是否重复统计触发", "",
                  "只计有历史的阶段。依照原始训练行号，按有效批区分至少有一条初次出现的样本，或整批样本都在之前的更新中出现过。每列分别列出触发步数、总步数和比例。", ""]
     overview += table(["组别","有新样本","触发 %","全为重复","触发 %"],repeats)
+    if datasets.get("swanlab"):
+        overview += ["## 训练日志", "",
+                     "SwanLab 私有项目 loora。每条记录按训练签名、步号、指标名与标量值回读核验。", ""]
+        overview += table(["组别","状态","步号数","指标序列","已核验标量"],
+                          [[f'[{r["name"]}]({r["url"]})',r["state"],r["records"],r["metrics"],r["scalars"]]
+                           for r in datasets["swanlab"]])
+    if datasets.get("replicas"):
+        overview += ["## 微批并行复核", "",
+                     "下列区间使用第二张卡计算后半部分微批，主卡逐个合入。列出的抽查步在同一权重下另做一次单卡重算，检查有效批 CE 和全部梯度的位表示。其余步骤沿用同一执行程序。", ""]
+        overview += table(["任务流","预算","首步","末步","第二张卡微批数","抽查步"],
+                          [[r[k] for k in ("tag","budget","start","end","micro","checks")]
+                           for r in datasets["replicas"]])
     overview += ["## 统计范围", "",
                  "- 同题误差使用任务内规范化提示文本分组，成组重采样 4,000 次，每次保留组内所有重复行，方法和阶段使用相同索引。区间为逐个比较的 2.5% 和 97.5% 分位数，不覆盖随机种子、任务顺序或其他数据集的变化。",
                  "- TRACE 的 MeetingBank、Py150、20Minuten 使用连续指标，其他五项和 CRG 用二值计分。额外列出 TRACE 空白字符敏感性、长度上限命中率和同一提示等权的分数。正式成绩使用原始文本。", "",

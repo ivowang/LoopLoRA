@@ -73,6 +73,42 @@ def first_appearances(batches, stage):
     return counts
 
 
+def ordered_evidence(steps, expected):
+    """Check the extra execution records without modifying the optimizer manifest."""
+    checks, runs = [], []
+    active = False
+    previous = None
+    pending = False
+    pair = None
+    for r in steps:
+        keys = {"ordered_sha","ordered_pair","ordered_start","ordered_check","peer_micro"}
+        if not keys.intersection(r):
+            active = False
+            continue
+        require(keys <= set(r) and r["ordered_sha"]==expected and
+                r["peer_micro"]==r["micro"]//2 and
+                re.fullmatch(r"[0-3]\+[0-3]", r["ordered_pair"]) and
+                r["ordered_pair"][0]!=r["ordered_pair"][2], "Wrong peer execution record")
+        g = r["g"]
+        if r["ordered_start"]:
+            pair = r["ordered_pair"]
+            runs.append(dict(start=g,pair=pair,micro=0))
+            pending = True
+        require((active or r["ordered_start"]) and pair==r["ordered_pair"], "Undeclared peer switch")
+        force = r["ordered_start"] or r["stage"]!=previous or g%250==0
+        pending |= force
+        if force or (pending and r["peer_micro"]):
+            require(r["ordered_check"], "Missing single-device comparison")
+        if r["ordered_check"]:
+            checks.append(g)
+            if r["peer_micro"]:
+                pending = False
+        active,previous = True,r["stage"]
+        runs[-1]["end"] = g
+        runs[-1]["micro"] += r["peer_micro"]
+    return dict(source=expected if runs else None, checks=checks, runs=runs)
+
+
 def evidence(tag, n, method="ours", *, partial=False):
     from experiments.inflora_scaling import protocol as p
     where = root()/method/tag/str(n)
@@ -158,12 +194,25 @@ def evidence(tag, n, method="ours", *, partial=False):
     require(len(before) == len(h["b"]) and prior == tip["prior_end"], "Unmatched exit rows")
     if not partial:
         require(torch.equal(c, extra["c"]) and h["b"].tolist() == stages[-1]["b"], "Final weights mismatch")
-    return dict(configuration=cfg, signature=sig, check=probe, trajectory=stages, steps=steps,
+    execution = ordered_evidence(steps,sha(Path(__file__).with_name("ordered.py")))
+    return dict(configuration=cfg, signature=sig, check=probe, trajectory=stages, steps=steps, execution=execution,
                 step_hash=digest(steps), partial=partial)
 
 
 def key_name(tag, n):
     return f"{tag}-{n//1000}k"
+
+
+def cloud_receipt(done, verified, signature, name):
+    uid = done["id"]
+    require(done["signature"]==verified["signature"]==signature and done["project"]==verified["project"]=="loora"
+            and done["name"]==verified["name"]==name and verified["run_id"]==uid
+            and re.fullmatch(r"looplora_[a-f0-9]+",uid)
+            and re.fullmatch(r"https://swanlab\.cn/@[\w.-]+/loora/runs/"+uid,done["url"])
+            and verified["state"]=="FINISHED" and done["records"]>0
+            and verified["metrics"]>0 and verified["scalars"]>=verified["metrics"],"No matching verified run")
+    return dict(signature=signature,name=name,run_id=uid,url=done["url"],state="FINISHED",
+                records=done["records"],metrics=verified["metrics"],scalars=verified["scalars"])
 
 
 def check_margins(training, raw, i, k, script):
@@ -310,13 +359,21 @@ def run(tag, n, sections, methods, partial, output, stages, native_pair=None):
         print(tag,n,"margins",len(rows))
         if not partial:
             save_gz(path/"margins.json.gz",dict(signature=train["signature"], rows=rows))
+    if "cloud" in sections:
+        name = "ours-"+key_name(tag,n)
+        folder = root()/"swanlab"/name
+        signature = read_gz(path/"training.json.gz")["signature"]
+        receipt = cloud_receipt(read(folder/"complete.json"),read(folder/"verified.json"),signature,name)
+        print(tag,n,"checked",receipt["scalars"],"SwanLab values")
+        if not partial:
+            save_gz(path/"cloud.json.gz",receipt)
 
 
 if __name__ == "__main__":
     cli = ArgumentParser()
     cli.add_argument("tag")
     cli.add_argument("n", type=int)
-    cli.add_argument("--sections", nargs="+", choices=["train","vllm","native","margins"], default=["train","vllm"])
+    cli.add_argument("--sections", nargs="+", choices=["train","vllm","native","margins","cloud"], default=["train","vllm"])
     cli.add_argument("--methods", nargs="+", default=["ours"])
     cli.add_argument("--output", type=Path, default=RECORDS)
     cli.add_argument("--partial", action="store_true")

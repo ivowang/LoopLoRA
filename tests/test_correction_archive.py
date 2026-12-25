@@ -8,6 +8,32 @@ from experiments.loop_correction.archive import split_prediction, save_gz, read_
 
 
 class Archive(unittest.TestCase):
+    def test_cloud_requires_verified_run_with_same_trajectory(self):
+        from experiments.loop_correction.archive import cloud_receipt
+        start = dict(signature="sha",project="loora",name="ours-ouro-crg-64k",
+                     id="looplora_123",url="https://swanlab.cn/@ziyiwang/loora/runs/looplora_123",records=2)
+        done = dict(signature="sha",project="loora",name=start["name"],run_id="looplora_123",
+                    metrics=4,scalars=7,state="FINISHED")
+        self.assertEqual(cloud_receipt(start,done,"sha",start["name"])["scalars"],7)
+        with self.assertRaises(ValueError):
+            cloud_receipt(start,dict(done,scalars=0),"sha",start["name"])
+        with self.assertRaises(ValueError):
+            cloud_receipt(start,done,"different",start["name"])
+
+    def test_peer_count_and_first_step_checks(self):
+        from experiments.loop_correction.archive import ordered_evidence
+        hr = dict(ordered_sha="sig",ordered_pair="3+0",ordered_start=True,ordered_check=True,
+                  peer_micro=0,g=249,stage=3,micro=1)
+        a = dict(hr,ordered_start=False,g=250,peer_micro=2,micro=5)
+        b = dict(a,g=251,ordered_check=False)
+        self.assertEqual(ordered_evidence([hr,a,b],"sig")["checks"],[249,250])
+        for bad in [dict(a,ordered_check=False),dict(a,peer_micro=3),dict(a,ordered_sha="other"),
+                    dict(a,ordered_pair="3+3")]:
+            with self.assertRaises(ValueError):
+                ordered_evidence([hr,bad],"sig")
+        with self.assertRaises(ValueError):
+            ordered_evidence([hr,dict(a,g=251,ordered_check=False)],"sig")
+
     def test_counts_of_distinct_rows_handle_epoch_boundaries(self):
         from experiments.loop_correction.archive import first_appearances
         batches = [[(1,0),(1,1)],[(1,2),(1,2),(1,1)],[(1,0),(1,1)]]
