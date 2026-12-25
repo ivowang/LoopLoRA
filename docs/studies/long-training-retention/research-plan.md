@@ -1,6 +1,6 @@
 # 长程顺序训练中的即时学习与旧任务保留
 
-**讨论稿，未启动新训练。** 本页记录待验证的问题、候选机制和对照。实测结果见[分项表](../../../experiments/long_training_retention/report/learning-gaps/README.md)、[10 页图](../../../experiments/long_training_retention/report/learning-gaps/task-gaps.pdf)与[论文 §4.13](../../../paper.md#413-训练暴露量与旧任务保留)。
+**研究方案。** 独立版的[长程验证](../../../experiments/loop_correction/README.md)已于 2026-12-25 启动。 本页记录待验证的问题、候选机制和对照。实测结果见[分项表](../../../experiments/long_training_retention/report/learning-gaps/README.md)、[10 页图](../../../experiments/long_training_retention/report/learning-gaps/task-gaps.pdf)与[论文 §4.13](../../../paper.md#413-训练暴露量与旧任务保留)。
 
 ## 1　哪些现象需要解释
 
@@ -171,7 +171,7 @@ $$
 
 ### 4.7 与已有持续学习方法组合的可选方案
 
-以下是尚未验证的扩展。保留各方法对可训练参数和允许方向的限制，考察在同样的限制下，遇到历史冲突时分轮调整能否同时改善即时学习和旧题保留。§4.3 的局部结论仅适用于满足该节条件的更新。
+以下是独立于本轮训练、尚未验证的扩展。保留各方法对可训练参数和允许方向的限制，考察在同样的限制下，遇到历史冲突时分轮调整能否同时改善即时学习和旧题保留。§4.3 的局部结论仅适用于满足该节条件的更新。
 
 **SD-LoRA。** 保留归一化方向 $\widehat Z_{i,\ell}$，冻结旧方向，允许重估新旧分支的幅度 $\alpha_i$。最小扩展为
 

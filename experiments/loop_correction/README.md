@@ -1,0 +1,56 @@
+# 历史冲突下的分轮校正 · 独立版
+
+[方法和局部推导](../../docs/studies/long-training-retention/research-plan.md#4候选机制与可证伪的预测) · [历史结果](../long_training_retention/report/overview.md)
+
+2026-12-25 开始验证独立版本。本轮不训练 SD-LoRA、InfLoRA 等组合版本。Ours 指这一候选，旧实验表头保留当时的方法标识。这里测种子 101 的长程顺序训练，使用动机实验的开发集。与种子 11、原始测试集的表 1 分开。
+
+## 数据、训练和计算安排
+
+数据和训练代码复用 [动机实验版本 56da088](https://github.com/ivowang/LoopLoRA/tree/56da0881bb3b1119746452cff5ddea658d1acd22/experiments/inflora_scaling)。固定随机种子 101，按训练池比例分配 TRACE Order 1，按十分之一分配 CRG。预算按每一次参与监督的样本暴露计，重复出现也计数。64k 相当于 TRACE 训练池约 9.08 遍、CRG 4 遍。训练和标定不读取开发题答案，生成时用同一套权重，未使用任务 ID 或提示路由。
+
+| 首批任务流 | 原生轮数 | 训练池 | 开发题 | 64k 更新 | 64k 微批 | 64k 监督 token | 单次前向的行数 / 补齐 token 上限 |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Ouro CRG | 4 | 16,000 | 2,560 | 4,000 | 4,000 | 1,154,196 | 17 / 8,192 |
+| Ouro TRACE | 4 | 7,047 | 1,683 | 4,053 | 9,055 | 3,993,458 | 16 / 8,192 |
+| Inkling CRG | 3 | 16,000 | 2,560 | 4,000 | 6,847 | 1,146,040 | 16 / 2,080 |
+| Inkling TRACE | 3 | 7,047 | 1,683 | 4,053 | 23,653 | 3,721,640 | 8 / 2,080 |
+
+- 先运行两底座、两基准的 64k，并按实际用时扩展至 128k、256k。优先保留完整任务序列。未完成的预算不参与比较。每种预算均从冻结底座开始，训练数据按各阶段的原始 ID 及微批次序输入。第一阶段在各预算共享完全相同的开头，先逐批验证相等，再按不同截点保存各自的权重、AdamW 和 RNG 状态。后续任务从各自的第一阶段末端继续。
+- 使用分支中串行普通 LoRA 的优化器口径。单套 Q/V 因子，秩 8，单位缩放，FP32 更新，BF16 模型。末轮 CE 除以有效批的答案 token 总数（含 EOS）。AdamW 全程连续，学习率 0.0003，无权重衰减，只有共享因子的梯度参与范数裁剪 1。任务边界用于写入本段训练统计。InfLoRA 的任务内独立优化器和 0.0005 学习率保留在对照侧。
+- 复用的依赖清单中有一份原始 InfLoRA 配方，仅用于检查数据和微批规格。实际优化器由共享 LoRA 的初始化入口构造，并逐阶段核对步数。跨运行环境和显卡不假设训练权重逐位相同。
+
+## 校正机制
+
+1. 首段直接执行原生 LoRA。对每个非末阶段，在该任务的实际训练顺序中取前 128 道不同训练题，连续分成四组，每组 32 题。只在末轮参考前缀下选唯一首选为目标 token 的位置，记录并排除最高分并列的位置。每题先平均选中位置的目标与次选 logit 差，再平均有覆盖的题。报告含 EOS、只命中 EOS 和未覆盖的情况。无覆盖的组不建行。
+2. 每组保留共享参数和逐轮系数的有符号梯度。共享历史梯度存 FP32，另缓存 FP64 副本计算内积。逐轮梯度去除同一分量在各轮的均值。不开启旧数据回放，退出后不再前向旧训练题。按任务保留四行可以避免不同任务的正负梯度被直接平均掉，组内仍可相互抵消。
+3. 使用单位步长度量。令 $p$ 为共享参数总数，$q$ 为显式存储的全部系数个数（含均值约束），$\eta=0.0003$。在首次有效标定时固定
+   $\rho=\max\{\operatorname{median}_j(\|\Pi H_j\|^2/\|G_j\|^2),\eta^2p/(0.1^2 q)\}$。
+   第二项令参考半径 $\eta\sqrt p$ 全部分给系数时，其 RMS 变动最多为 0.1。实际半径取原生 AdamW 该步在参数空间的位移范数。没有另行裁剪校正量。
+4. 每步先取未经裁剪的 CE 梯度，再让 AdamW 对共享参数提出一步，更新一次优化器状态。任一旧行的累计正余量不能覆盖拟议下降时，用两次带球约束的线性优化分别求出共享解和分轮解。两次都约束全部旧行。第二次的校正方向限于冲突行的中心化深度梯度张成的空间。用 FP64 小矩阵求解，在数值平局时优先较小的校正量。实际落盘精度下的位移进入累计余量，按历史行创建时与现在的参数内积差逐阶段独立复核。
+5. 记录冲突数、有效深度方向数、两个局部收益、实际步长、逐行预测误差、校正幅度和计时。校正计时包括提议后的同步、历史内积及求解。局部保证只针对冻结的线性摘要。旧题真实保留以逐题重新生成为准。
+
+## 验收与比较
+
+- 初始检查逐项验证协议、依赖和模型。每条轨迹启动校正前另取丢弃的同权重副本，对比关闭历史时原生 LoRA 和带零系数版本的一步结果，要求优化器、共享权重和随机状态一致。非零系数下每个 Q/V 应按顺序前向、逆序重算。Ouro 另关闭全部循环层的重算，Inkling 只关闭第 7 层（从 0 计）三个调用的重算，以免保留全部解压专家权重。比较两种执行的全部共享及分轮梯度，相对误差上限为 0.0001。带历史的下一步再做一次独立恢复和重放。预检结束从原始首段恢复。
+- 每阶段保留独立推理权重。用 vLLM 做逐阶段全任务评测，另按动机实验原生解码器在相同开发集上核对即时和最终成绩。不同解码器、不同 GPU 的测量分列。主分析报告同任务刚学完的分数 $A_i$、最终分数 $P_i$ 和净损失 $A_i-P_i$，另报从进入前 $U_i$ 到刚学完的变化、逐题下降与上升。末任务没有后继训练。分别列出全部任务与旧任务口径。
+- 同样的原始 LoRA 和只使用共享约束的版本是机制对照。先测独立 Ours，在有完整同预算实测时才列增量。未进行任务内选峰或多种子确认。分差还受到题型、训练顺序和跨设备计算的影响。
+
+## 复现
+
+使用同一个跟踪分支的独立导出目录，勿切换主工作树。运行时主仓库位于导出目录前，提供新训练器和完全相同的底座代码。参考[长程测量](../long_training_retention/README.md#准备原版依赖)准备 REP_DATA、E1_INPUT_ROOT、REP_CACHE、LOOPLORA_OURO_SNAPSHOT 和 INKLING_SNAPSHOT。使用 PyTorch 2.14.0+cu130，Ouro 的 Transformers 4.57.6、huggingface-hub 0.36.2、safetensors 0.7.0，Inkling 的 Transformers 5.25.1、huggingface-hub 2.6.0、safetensors 0.8.0。程序检查对应上游包版本和模型文件。
+
+```bash
+export LOOP_CORRECTION_ROOT=/path/to/new-study
+export SOURCE="$LOOP_CORRECTION_ROOT/source"
+mkdir -p "$SOURCE"
+git archive 56da0881bb3b1119746452cff5ddea658d1acd22 experiments docs/studies looplora | tar -x -C "$SOURCE"
+export PYTHONPATH="$PWD:$SOURCE:${PYTHONPATH:-}"
+export OMP_NUM_THREADS=3 MKL_NUM_THREADS=3 OPENBLAS_NUM_THREADS=1
+export CUDA_DEVICE_ORDER=PCI_BUS_ID CUBLAS_WORKSPACE_CONFIG=:4096:8
+export CUDA_VISIBLE_DEVICES=0 PYTORCH_ALLOC_CONF=expandable_segments:True
+export HF_HUB_OFFLINE=1 TOKENIZERS_PARALLELISM=false
+python -m experiments.loop_correction.prefix ouro-crg 64000 128000 256000
+python -m experiments.loop_correction.train ouro-crg 64000
+```
+
+其他组名为 ouro-trace、inkling-crg、inkling-trace。每次只分配 GPU 0–3 中的一张。训练器按已提交的最近断点恢复，发生中断时按校验过的优化器状态重建步日志。大文件写在数据盘。等量共享对照用 `--mode shared`，普通顺序 LoRA 用 `--mode plain`。二者保留同一标定和记录口径，普通版本只跟踪不限制。
