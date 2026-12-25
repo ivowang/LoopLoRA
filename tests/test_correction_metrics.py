@@ -21,6 +21,26 @@ def data():
 
 
 class Metrics(unittest.TestCase):
+    def test_losses_separate_invalid_from_valid_and_new_hits(self):
+        from experiments.loop_correction.metrics import changes
+        def vals(a,b,c,d):
+            return [dict(value=100*v,valid=int(ok),length=int(cap),cluster=i)
+                    for i,(v,ok,cap) in enumerate([a,b,c,d])]
+        hit, miss, invalid = (1,1,0), (0,1,0), (0,0,1)
+        before = vals(hit,hit,miss,invalid)
+        after = vals(miss,invalid,hit,miss)
+        delta = changes("binary_matrix",before,after)
+        self.assertEqual((delta["lost"],delta["new"],delta["F"]), (2,1,25.))
+        self.assertEqual((delta["lost_invalid"],delta["lost_valid"],delta["lost_length"]), (1,1,1))
+        self.assertEqual((delta["loss"],delta["gain"]), (50.,25.))
+        self.assertIsNone(changes("MeetingBank",before,after)["lost"])
+        self.assertIsNone(changes("FOMC",before,after)["lost_valid"])
+        with self.assertRaises(ValueError):
+            changes("binary_matrix",before,after[::-1])
+        after[2]["valid"] = 0
+        with self.assertRaises(ValueError):
+            changes("binary_matrix",before,after)
+
     def test_equal_task_weight_and_transitions(self):
         totals, tasks = summarize(data(), ["FOMC","MeetingBank"], ["ours","inflora"])
         self.assertEqual(totals["ours"]["A"],55.)

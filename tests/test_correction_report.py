@@ -76,7 +76,7 @@ class Report(unittest.TestCase):
         def frames(keys):
             return [dict(method=m,k=k,j=j,task=names[j-1],projection="q",ids="idx",prompts="prompt",
                          cap=10,model=f"weights{k}", score=50.,values=[dict(value=100.*i,trim=100.*i,
-                         cluster=i,tokens=7,length=0,hash=f"answer{i}") for i in (0,1)]) for m,k,j in keys]
+                         cluster=i,tokens=7,length=0,valid=1,hash=f"answer{i}") for i in (0,1)]) for m,k,j in keys]
         ev = dict(tag="ouro-crg",n=64000,engine="vllm",names=names,entries=frames(coverage(10,ALL)))
         st = [dict(rows=2,tokens=8,micro=1,elapsed=j) for j in range(1,11)]
         trajectory = [dict(stage=j,weights=f"weights{j}",task=name,calibration=[],conflicts=0,g=j,first_seen=[2],
@@ -94,6 +94,8 @@ class Report(unittest.TestCase):
             self.assertIn("50.00 / 50.00", (records.parent/"README.md").read_text())
             self.assertIn("**50.00**", (records.parent/"ouro-crg-64k.md").read_text())
             self.assertEqual(len((records.parent/"decoders.csv").read_text().splitlines()),20)
+            self.assertEqual(len((records.parent/"transitions.csv").read_text().splitlines()),46)
+            self.assertEqual(len((records.parent/"endpoint-loss.csv").read_text().splitlines()),28)
             page = (records.parent/"trajectories.html").read_text()
             self.assertIn("Ouro × CRG",page)
             self.assertNotIn("%%TRAJECTORY_DATA%%",page)

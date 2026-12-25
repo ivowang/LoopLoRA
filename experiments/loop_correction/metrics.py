@@ -4,7 +4,51 @@ from statistics import fmean
 import numpy as np
 
 from experiments.long_training_retention.catalog import require
+from looplora.crg_scoring import CRG_TASKS
 from looplora.scoring import task_metric
+
+
+def changes(task, before, after):
+    """Separate the two directions of score changes for aligned generation frames."""
+    require(before and [r["cluster"] for r in before] == [r["cluster"] for r in after],
+            "Incompatible paired observations")
+    a,b = (np.asarray([x["value"] for x in rows],dtype=float) for rows in (before,after))
+    require(np.isfinite(a).all() and np.isfinite(b).all(), "Nonfinite generated score")
+    result = dict(count=len(before), before=float(a.mean()), after=float(b.mean()),
+                  F=float((a-b).mean()), loss=float(np.maximum(a-b,0).mean()),
+                  gain=float(np.maximum(b-a,0).mean()), lost=None, new=None, lost_length=None,
+                  lost_invalid=None, lost_valid=None, valid_before=None, valid_after=None)
+    if task_metric(task) == "accuracy":
+        require(np.isin(a,[0.,100.]).all() and np.isin(b,[0.,100.]).all(), "Expected binary scores")
+        lost = a > b
+        result.update(lost=int(lost.sum()),new=int((b>a).sum()),
+                      lost_length=sum(int(r["length"]) for r,hit in zip(after,lost) if hit))
+        if task in CRG_TASKS:
+            require(all(r["valid"] in (0,1) and r["value"]<=100*r["valid"]
+                        for frame in (before,after) for r in frame), "Invalid correct CRG answer")
+            valid = np.asarray([x["valid"] for x in after],dtype=bool)
+            result.update(lost_invalid=int((lost & ~valid).sum()),lost_valid=int((lost & valid).sum()),
+                          valid_before=sum(r["valid"] for r in before),valid_after=int(valid.sum()))
+    return result
+
+
+def influence(panel,names,methods):
+    """Consecutive changes sum to endpoint loss, counting recoveries with the opposite sign."""
+    transitions, endpoints = [], []
+    size = len(names)
+    for j,name in enumerate(names[:-1],1):
+        for method in methods:
+            delta = changes(name,panel[method,j,j],panel[method,size,j])
+            endpoints.append(dict(method=method,position=j,task=name,**delta))
+        jump = 0.
+        for k in range(j+1,size+1):
+            delta = changes(name,panel["ours",k-1,j],panel["ours",k,j])
+            jump += delta["F"]
+            transitions.append(dict(position=j,task=name,stage=k,trained=names[k-1],**delta))
+        first = panel["ours",j,j]
+        last = panel["ours",size,j]
+        require(abs(jump-changes(name,first,last)["F"])<1e-8, "Transition changes do not close")
+    return transitions,endpoints
 
 
 def observations(data, key, clusters):

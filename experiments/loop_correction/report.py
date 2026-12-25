@@ -10,7 +10,7 @@ from experiments.long_training_retention.catalog import require, digest
 from looplora.scoring import task_metric
 from .archive import RECORDS, read_gz, validate_pair
 from .evaluate import select
-from .metrics import summarize, pairs, diagnostic
+from .metrics import summarize, pairs, diagnostic, influence
 
 DISPLAY = dict(ours="分轮校正", inflora="InfLoRA", fisher="多深度 Fisher", mixed="Mixed LoRA",
                base="底座")
@@ -116,7 +116,8 @@ def save_csv(dest,rows):
         w.writerows(rows)
 
 
-def displays(title, totals, tasks, data, names, comparisons, tracks, stages, oracle, generation):
+def displays(title, totals, tasks, data, names, comparisons, tracks, stages, oracle, generation,
+             transitions, endpoints):
     size = len(names)
     lines = ["# "+title+" · 历史冲突下的分轮校正", "",
              "[全组比较和口径](README.md) · [方法及复现](../README.md) · [逐任务 CSV](tasks.csv) · [阶段统计](training.csv)", "",
@@ -161,7 +162,22 @@ def displays(title, totals, tasks, data, names, comparisons, tracks, stages, ora
     lines += table(["任务","即时对","始终对","恢复","最终失答","后续才对","其中最终失答","始终未对"],
                    [[r["task"],*(r[k] for k in ("initial","initial_retained_always","initial_recovered",
                                                  "initial_lost","late","late_lost","never"))] for r in tracks])
-    lines += ["## 训练中校正何时发生", "",
+    lines += ["### 哪个后续阶段的下降最大", "",
+              "对每项旧任务，从后续相邻阶段中取分数下降最多的一段，同分取最早的一段。只列出有下降的任务。这一项用于定位模型变化，终点分和刚学完的分数均按原先定义计算。", ""]
+    drops = [max((r for r in transitions if r["position"]==j),key=lambda r:r["F"])
+             for j in range(1,size)]
+    lines += table(["评测任务","训练了哪一项","训练前","训练后","净下降","逐题失分","逐题得分"],
+                   [[r["task"],r["trained"],*(fmt(r[k]) for k in ("before","after","F","loss","gain"))]
+                    for r in drops if r["F"]>1e-8])
+    if endpoints[0]["lost_valid"] is not None:
+        lines += ["### CRG 从刚学完到终点丢失的正确答案", "",
+                  "在刚学完时答对且最终答错的题中，按终点判分器能否解析分成两类。解析失败包括矩阵尺寸不符等情况。达到长度上限是单独统计的重叠集合。每个方法的分母是该任务全部开发题。", ""]
+        lines += table(["任务","方法","题数","对转错","格式无效","格式有效但答错","对转错中触顶","错转对"],
+                       [[r["task"],DISPLAY[r["method"]],*[r[k] for k in
+                         ("count","lost","lost_invalid","lost_valid","lost_length","new")]]
+                        for r in endpoints])
+    lines += ["[全部相邻阶段的逐任务变化](transitions.csv) · [三个顺序方法从刚学完到终点的变化](endpoint-loss.csv)", "",
+              "## 训练中校正何时发生", "",
               "触发步为原始 AdamW 提议使至少一条历史行的可用余量小于零的更新。局部增量是触发步分轮解的一阶收益之和相对同一状态共享解的增加比例。系数 RMS 取该阶段末实际存储的值。历史行数和所选位置均在退出任务时统计，最后一项结束后不再标定。", ""]
     lines += table(["任务","更新","触发","占比 %","非零校正步","局部增量 %","系数 RMS","历史行数","所选位置","其中 EOS"],
                    [[r["task"],r["steps"],r["active"],fmt(r["fraction"]),r["nonzero"],
@@ -277,6 +293,7 @@ def run(records=RECORDS, output=None):
                 require(r["model"] == tr["trajectory"][r["k"]-1]["weights"], "Wrong trained model")
         panel = aggregate(ev,coverage(size,ALL))
         totals, tasks = summarize(panel,names,SERIAL)
+        transitions, endpoints = influence(panel,names,SERIAL)
         training = list(trajectory_rows(tr))
         paired = {}
         paths = [dict(position=j, task=name, **diagnostic(panel,"ours",j,size))
@@ -286,6 +303,8 @@ def run(records=RECORDS, output=None):
                       rows=len(f["values"]), generated_tokens=sum(r["tokens"] for r in f["values"]))
                  for f in ev["entries"]]
         datasets["cells"] += cells
+        datasets["transitions"] += [dict(meta,**r) for r in transitions]
+        datasets["endpoint-loss"] += [dict(meta,**r) for r in endpoints]
         datasets["training"] += [dict(meta,**r) for r in training]
         datasets["paths"] += [dict(meta,**r) for r in paths]
         for m in [*SERIAL,"mixed"]:
@@ -320,7 +339,8 @@ def run(records=RECORDS, output=None):
                 datasets["native"].append(dict(meta,**measures))
         title = MODELS[tag]+" "+str(n//1000)+"k"
         viewer.append(viewer_row(title,names,totals,tasks,cells,margins,training,paired))
-        page = displays(title, totals, tasks, panel, names, paired, paths, training, margins, alternate)
+        page = displays(title, totals, tasks, panel, names, paired, paths, training, margins, alternate,
+                        transitions, endpoints)
         lines = []
         for file in sorted(path.glob("readout-*.json.gz"),key=lambda f:int(f.name.split("-")[1].split(".")[0])):
             record = read_gz(file)
