@@ -4,6 +4,15 @@ from experiments.loop_correction.report import aggregate, coverage, compare_engi
 
 
 class Report(unittest.TestCase):
+    def test_paper_update_only_replaces_one_bounded_table_group(self):
+        from experiments.loop_correction.report import paper_section
+        text = "head\n<!-- correction-results -->\nold\n<!-- /correction-results -->\ntail"
+        expected = text.replace("old","new")
+        self.assertEqual(paper_section(text,"new\n"),expected)
+        for bad in [text+text, "no markers",text[::-1]]:
+            with self.assertRaises(ValueError):
+                paper_section(bad,"new")
+
     def test_breakdown_of_conflicts_on_repeated_examples(self):
         from experiments.loop_correction.report import timing
         steps = [dict(rows=2,conflicts=c) for c in [3,0,4,0]]

@@ -16,6 +16,12 @@
 
 [四条 vLLM 调度记录](../../experiments/shared_loop/report/throughput-swanlab.csv)均为 `FINISHED`。两个底座在 TRACE 和 CRG 各一条。Inkling 每条含 120 个标量，Ouro 每条含 80 个标量。合计 400 个汇总标量的步号与数值在线回读一致。[计时、批量和判分](../studies/cross-loop-operators/throughput.md#已完成的调度对照)另附本地逐任务表。在线记录不含逐题文本和 token。
 
+## 历史冲突下的分轮校正
+
+[逐条已核验的训练记录](../../experiments/loop_correction/report/swanlab.csv) · [分组结果及运行链接](../../experiments/loop_correction/report/README.md#训练日志) · [复算与追踪命令](../../experiments/loop_correction/README.md#生成复核与日志)
+
+项目 loora 的 loop-correction-seed101 组记录独立分轮校正。训练器从已提交断点按优化步号记录 CE、梯度范数、冲突行数、局部收益、余量与分轮系数等统计。云端完成后逐序列核验标量，表中给出实际回读的数量。逐题开发集得分和逐步日志在主仓库的数值归档中。
+
 ## 跨轮工作记忆
 
 [方法](../studies/working-memory/method.md) · [三组实验协议](../studies/working-memory/README.md) · [复现与追踪命令](../../experiments/working_memory/README.md)

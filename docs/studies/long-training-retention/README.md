@@ -2,7 +2,7 @@
 
 [全部预算、阶段表与图](../../../experiments/long_training_retention/report/overview.md) · [离线复算和补评](../../../experiments/long_training_retention/README.md) · [动机实验的固定版本](https://github.com/ivowang/LoopLoRA/tree/bcfc63a029d1437ba89c3d098034365983acb817/docs/studies/inflora-scaling) · [已核验权重清单](../../../experiments/long_training_retention/report/weights.jsonl) · [SwanLab](../../guides/swanlab.md#长程训练的旧任务保留)
 
-[历史冲突下的分轮校正](research-plan.md) · [独立方法的训练、推理及旧间隔核验](../../../experiments/loop_correction/README.md)
+[历史冲突下的分轮校正](research-plan.md) · [独立方法的训练、推理及旧间隔核验](../../../experiments/loop_correction/README.md) · [完整逐任务表和校正诊断](../../../experiments/loop_correction/report/README.md) · [交互图](../../../experiments/loop_correction/report/trajectories.html)
 
 ## 研究问题
 

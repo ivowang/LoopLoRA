@@ -1,0 +1,216 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>分轮校正 · 逐任务学习与保留</title>
+<style>
+:root {
+  color-scheme:light dark;
+  --ink:light-dark(#172733,#eef3f5); --muted:light-dark(#50626d,#aec0cd);
+  --axis:light-dark(#d6dfe5,#3b4c54); --back:light-dark(#fff,#142029);
+  --mine:light-dark(#165f98,#75c1ff); --ref:light-dark(#8a5419,#ffbd70);
+  --up:light-dark(#027653,#6dd9ac); --down:light-dark(#ac3b32,#ff9c8d);
+  --wash:color-mix(in srgb,var(--mine) 7%,var(--back));
+  --grid:color-mix(in srgb,var(--axis) 70%,transparent);
+}
+* {box-sizing:border-box}
+body {margin:0;background:var(--back);color:var(--ink);font:15px/1.5 Lato,system-ui,"Noto Sans SC",sans-serif;font-variant-numeric:tabular-nums}
+main {margin:auto;max-width:1220px;padding:32px 4vw}
+header, .bar, .key {display:flex;align-items:center;justify-content:space-between;gap:12px 20px;flex-wrap:wrap}
+header {margin-bottom:22px}
+.controls {display:flex;gap:14px;flex-wrap:wrap;max-width:100%}
+label, .note {font-size:13px;color:var(--muted)}
+label {max-width:100%}
+select {display:block;font:inherit;font-size:15px;background:var(--back);color:var(--ink);border:1px solid var(--axis);border-radius:5px;padding:8px;margin-top:4px;max-width:100%}
+h1,h2,h3,p {margin:0;line-height:1.4}
+h1 {font-size:clamp(22px,3vw,29px);font-weight:650;letter-spacing:.02em}
+h2 {font-size:19px;margin:7px 0;overflow-wrap:anywhere}
+h3 {font-size:15px;margin-top:22px}
+p {margin:6px 0}
+.key {justify-content:flex-start;gap:6px 16px;font-size:13px}
+.mine {color:var(--mine)} .ref {color:var(--ref)}
+.grid {display:grid;grid-template-columns:minmax(164px,1.25fr) minmax(220px,2.9fr) repeat(3,minmax(52px,.44fr)) repeat(2,minmax(58px,.52fr)) minmax(58px,.55fr);gap:10px;align-items:center}
+.axis {margin:18px 0 2px;color:var(--muted);font-size:13px}
+.ticks {display:flex;justify-content:space-between;margin:0 5px;font-size:12px}
+.grid > span:not(:first-child) {text-align:right}
+.row {font:inherit;font-size:14px;font-variant-numeric:tabular-nums;text-align:left;width:100%;background:transparent;color:var(--ink);border:0;border-top:1px solid var(--axis);padding:4px 0;min-height:44px}
+.label {overflow-wrap:anywhere;padding:0 6px}
+.row[aria-pressed=true], .row:hover {background:var(--wash)}
+.row[aria-pressed=true] .label {color:var(--mine);font-weight:700;text-decoration:underline;text-underline-offset:4px}
+.mean {font-weight:700;border-top:2px solid var(--ink);border-bottom:1px solid var(--axis)}
+.plot {display:block;position:relative;margin:0 6px;background:repeating-linear-gradient(to right,var(--grid) 0 1px,transparent 1px 25%);height:36px}
+.plot::after {position:absolute;right:0;top:0;bottom:0;width:1px;background:var(--grid);content:""}
+.segment {height:0;border-top:2px solid currentColor;position:absolute;top:9px;z-index:1}
+.segment.ref {top:24px}
+.dot {width:9px;height:9px;border-radius:50%;position:absolute;top:-1px;background:var(--back);border:1.8px solid currentColor;transform:translate(-50%,-50%)}
+.dot.end {background:currentColor}
+.equal .dot.end {width:4px;height:4px}
+.dpos {color:var(--up)} .dneg {color:var(--down)}
+.delta {margin:12px 0 20px;font-size:14px}
+.detail {display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:32px}
+.panel {min-width:0}
+.scroll {overflow-x:auto}
+table {width:100%;border-collapse:collapse;font-size:14px}
+th,td {text-align:right;border-bottom:1px solid var(--axis);padding:6px 5px;white-space:nowrap}
+th {font-weight:500;font-size:13px;color:var(--muted)}
+th:first-child,td:first-child {text-align:left;padding-left:0}
+#plot svg {display:block;width:100%;font-size:12px;overflow:visible}
+#plot {margin-top:10px}
+#detail-title {border-top:1px solid var(--ink);padding-top:17px}
+footer {margin-top:24px;border-top:1px solid var(--axis);padding:10px 0}
+a {color:var(--mine)}
+@media (max-width:910px) {
+ .grid {grid-template-columns:minmax(146px,1fr) minmax(145px,2fr) repeat(3,minmax(44px,.36fr)) minmax(46px,.38fr);gap:6px}
+ .refscore {display:none} .detail {grid-template-columns:1fr;gap:5px}
+}
+@media (max-width:620px) {
+ main {padding:16px 12px} .controls {gap:7px} select {font-size:16px}
+ .grid {grid-template-columns:minmax(90px,1fr) minmax(85px,1.6fr) 47px 47px;gap:4px}
+ .row {font-size:13px;min-height:48px}
+ .compact, .ticks span:nth-child(even) {display:none} .label {padding:0 3px}
+ .axis {font-size:12px} .key {gap:2px 12px}
+}
+</style>
+<main>
+<header>
+  <div><h1>逐任务学习与保留</h1><p class="note">历史冲突下的分轮校正 · 开发集 · vLLM · 种子 101</p></div>
+  <div class="controls">
+    <label>模型、基准与样本暴露量<select id="run"></select></label>
+    <label>顺序训练对照<select id="ref"><option value="inflora">InfLoRA</option><option value="fisher">多深度 Fisher</option></select></label>
+  </div>
+</header>
+<div class="key">
+  <strong class="mine">上排 · 分轮校正</strong><strong class="ref" id="refkey"></strong>
+  <span>○ 刚学完 A</span><span>● 终点 P</span><span>净遗忘 F = A − P</span>
+</div>
+<div class="grid axis">
+  <span class="label">评测任务</span>
+  <div class="ticks"><span>0</span><span>25</span><span>50</span><span>75</span><span>100</span></div>
+  <span class="mine compact">A</span><span class="mine">P</span><span class="mine compact">F</span>
+  <span class="ref refscore">对照 A</span><span class="ref refscore">对照 P</span><span>ΔP</span>
+</div>
+<div id="rows"></div>
+<div id="summary" class="delta" aria-live="polite"></div>
+<section aria-live="polite">
+  <h2 id="detail-title"></h2>
+  <div class="detail">
+    <div class="panel">
+      <p>分轮校正在各阶段结束时的分数</p>
+      <div id="plot"></div>
+      <p id="movement"></p>
+      <p class="note" id="flips"></p>
+    </div>
+    <div class="panel">
+      <div class="scroll"><table aria-label="所选任务的进入分、学习和最终分数">
+        <thead><tr><th>方法</th><th>进入 U</th><th>A − U</th><th>A</th><th>P</th><th>F</th></tr></thead>
+        <tbody id="detail"></tbody>
+      </table></div>
+      <h3>该阶段的历史冲突</h3>
+      <p id="updates"></p>
+      <div id="oracle"></div>
+    </div>
+  </div>
+</section>
+<footer class="note">
+<p>每个任务内按题平均，各任务等权。ΔP 为分轮校正减去顺序训练对照。区间按各任务内相同提示分组，对固定训练结果作 4,000 次配对重采样。末项没有后继训练。</p>
+<p>开发集使用自由生成。训练标定使用参考前缀，计算目标 token 对最高分非目标 token 的 logit 间隔。预测取退出任务时的一阶近似。固定竞争者沿用当时的次选，当前竞争者用新模型重选。</p>
+</footer>
+</main>
+<script type="application/json" id="measurements">[{"title":"Ouro × CRG 64k","names":["base_conversion","binary_alternation","binary_matrix","caesar_cipher","cryptarithm","isomorphic_strings","jugs","rotate_matrix","string_manipulation","ab"],"totals":{"mixed":{"P":48.984375},"ours":{"U":8.9453125,"learning":39.8828125,"A":48.828125,"P":23.8671875,"F":24.9609375,"loss":25.6640625,"gain":0.703125,"P_minus_M":-25.1171875,"trim_A":48.828125,"trim_P":23.8671875,"cap_A":0.0,"cap_P":0.625,"unique_A":48.828125,"unique_P":23.8671875,"A_old":44.57465277777778,"P_old":16.84027777777778,"F_old":27.734375,"loss_old":28.515625,"gain_old":0.78125},"inflora":{"U":7.0703125,"learning":40.46875,"A":47.5390625,"P":47.578125,"F":-0.0390625,"loss":0.546875,"gain":0.5859375,"P_minus_M":-1.40625,"trim_A":47.5390625,"trim_P":47.578125,"cap_A":0.0,"cap_P":0.0,"unique_A":47.5390625,"unique_P":47.578125,"A_old":44.748263888888886,"P_old":44.791666666666664,"F_old":-0.043402777777777776,"loss_old":0.6076388888888888,"gain_old":0.6510416666666666},"fisher":{"U":6.953125,"learning":43.515625,"A":50.46875,"P":50.3515625,"F":0.1171875,"loss":1.1328125,"gain":1.015625,"P_minus_M":1.3671875,"trim_A":50.46875,"trim_P":50.3515625,"cap_A":0.0,"cap_P":0.0,"unique_A":50.46875,"unique_P":50.3515625,"A_old":45.920138888888886,"P_old":45.78993055555556,"F_old":0.13020833333333334,"loss_old":1.2586805555555556,"gain_old":1.1284722222222223}},"tasks":{"ours":[{"position":1,"task":"base_conversion","count":256,"clusters":256,"U":0.0,"learning":4.6875,"A":4.6875,"P":1.171875,"F":3.515625,"loss":3.90625,"gain":0.390625,"mixed":2.734375,"P_minus_M":-1.5625,"lost":10,"new":1,"trim_A":4.6875,"trim_P":1.171875,"cap_A":0.0,"cap_P":0.0,"unique_A":4.6875,"unique_P":1.171875},{"position":2,"task":"binary_alternation","count":256,"clusters":256,"U":0.390625,"learning":32.03125,"A":32.421875,"P":1.5625,"F":30.859375,"loss":31.25,"gain":0.390625,"mixed":39.0625,"P_minus_M":-37.5,"lost":80,"new":1,"trim_A":32.421875,"trim_P":1.5625,"cap_A":0.0,"cap_P":6.25,"unique_A":32.421875,"unique_P":1.5625},{"position":3,"task":"binary_matrix","count":256,"clusters":256,"U":0.390625,"learning":94.53125,"A":94.921875,"P":7.421875,"F":87.5,"loss":87.5,"gain":0.0,"mixed":98.828125,"P_minus_M":-91.40625,"lost":224,"new":0,"trim_A":94.921875,"trim_P":7.421875,"cap_A":0.0,"cap_P":0.0,"unique_A":94.921875,"unique_P":7.421875},{"position":4,"task":"caesar_cipher","count":256,"clusters":256,"U":0.0,"learning":0.0,"A":0.0,"P":0.0,"F":0.0,"loss":0.0,"gain":0.0,"mixed":0.0,"P_minus_M":0.0,"lost":0,"new":0,"trim_A":0.0,"trim_P":0.0,"cap_A":0.0,"cap_P":0.0,"unique_A":0.0,"unique_P":0.0},{"position":5,"task":"cryptarithm","count":256,"clusters":256,"U":0.0,"learning":0.0,"A":0.0,"P":0.0,"F":0.0,"loss":0.0,"gain":0.0,"mixed":0.0,"P_minus_M":0.0,"lost":0,"new":0,"trim_A":0.0,"trim_P":0.0,"cap_A":0.0,"cap_P":0.0,"unique_A":0.0,"unique_P":0.0},{"position":6,"task":"isomorphic_strings","count":256,"clusters":256,"U":50.390625,"learning":43.359375,"A":93.75,"P":67.96875,"F":25.78125,"loss":29.6875,"gain":3.90625,"mixed":80.859375,"P_minus_M":-12.890625,"lost":76,"new":10,"trim_A":93.75,"trim_P":67.96875,"cap_A":0.0,"cap_P":0.0,"unique_A":93.75,"unique_P":67.96875},{"position":7,"task":"jugs","count":256,"clusters":256,"U":2.34375,"learning":16.796875,"A":19.140625,"P":0.0,"F":19.140625,"loss":19.140625,"gain":0.0,"mixed":20.703125,"P_minus_M":-20.703125,"lost":49,"new":0,"trim_A":19.140625,"trim_P":0.0,"cap_A":0.0,"cap_P":0.0,"unique_A":19.140625,"unique_P":0.0},{"position":8,"task":"rotate_matrix","count":256,"clusters":256,"U":16.40625,"learning":82.03125,"A":98.4375,"P":25.0,"F":73.4375,"loss":73.4375,"gain":0.0,"mixed":98.046875,"P_minus_M":-73.046875,"lost":188,"new":0,"trim_A":98.4375,"trim_P":25.0,"cap_A":0.0,"cap_P":0.0,"unique_A":98.4375,"unique_P":25.0},{"position":9,"task":"string_manipulation","count":256,"clusters":256,"U":19.53125,"learning":38.28125,"A":57.8125,"P":48.4375,"F":9.375,"loss":11.71875,"gain":2.34375,"mixed":55.078125,"P_minus_M":-6.640625,"lost":30,"new":6,"trim_A":57.8125,"trim_P":48.4375,"cap_A":0.0,"cap_P":0.0,"unique_A":57.8125,"unique_P":48.4375},{"position":10,"task":"ab","count":256,"clusters":256,"U":0.0,"learning":87.109375,"A":87.109375,"P":87.109375,"F":0.0,"loss":0.0,"gain":0.0,"mixed":94.53125,"P_minus_M":-7.421875,"lost":0,"new":0,"trim_A":87.109375,"trim_P":87.109375,"cap_A":0.0,"cap_P":0.0,"unique_A":87.109375,"unique_P":87.109375}],"inflora":[{"position":1,"task":"base_conversion","count":256,"clusters":256,"U":0.0,"learning":3.90625,"A":3.90625,"P":4.6875,"F":-0.78125,"loss":0.78125,"gain":1.5625,"mixed":2.734375,"P_minus_M":1.953125,"lost":2,"new":4,"trim_A":3.90625,"trim_P":4.6875,"cap_A":0.0,"cap_P":0.0,"unique_A":3.90625,"unique_P":4.6875},{"position":2,"task":"binary_alternation","count":256,"clusters":256,"U":0.78125,"learning":39.84375,"A":40.625,"P":39.453125,"F":1.171875,"loss":1.5625,"gain":0.390625,"mixed":39.0625,"P_minus_M":0.390625,"lost":4,"new":1,"trim_A":40.625,"trim_P":39.453125,"cap_A":0.0,"cap_P":0.0,"unique_A":40.625,"unique_P":39.453125},{"position":3,"task":"binary_matrix","count":256,"clusters":256,"U":0.0,"learning":97.65625,"A":97.65625,"P":98.046875,"F":-0.390625,"loss":0.0,"gain":0.390625,"mixed":98.828125,"P_minus_M":-0.78125,"lost":0,"new":1,"trim_A":97.65625,"trim_P":98.046875,"cap_A":0.0,"cap_P":0.0,"unique_A":97.65625,"unique_P":98.046875},{"position":4,"task":"caesar_cipher","count":256,"clusters":256,"U":0.0,"learning":0.0,"A":0.0,"P":0.0,"F":0.0,"loss":0.0,"gain":0.0,"mixed":0.0,"P_minus_M":0.0,"lost":0,"new":0,"trim_A":0.0,"trim_P":0.0,"cap_A":0.0,"cap_P":0.0,"unique_A":0.0,"unique_P":0.0},{"position":5,"task":"cryptarithm","count":256,"clusters":256,"U":0.0,"learning":0.0,"A":0.0,"P":0.0,"F":0.0,"loss":0.0,"gain":0.0,"mixed":0.0,"P_minus_M":0.0,"lost":0,"new":0,"trim_A":0.0,"trim_P":0.0,"cap_A":0.0,"cap_P":0.0,"unique_A":0.0,"unique_P":0.0},{"position":6,"task":"isomorphic_strings","count":256,"clusters":256,"U":52.734375,"learning":35.15625,"A":87.890625,"P":87.5,"F":0.390625,"loss":0.78125,"gain":0.390625,"mixed":80.859375,"P_minus_M":6.640625,"lost":2,"new":1,"trim_A":87.890625,"trim_P":87.5,"cap_A":0.0,"cap_P":0.0,"unique_A":87.890625,"unique_P":87.5},{"position":7,"task":"jugs","count":256,"clusters":256,"U":0.78125,"learning":24.609375,"A":25.390625,"P":26.953125,"F":-1.5625,"loss":0.78125,"gain":2.34375,"mixed":20.703125,"P_minus_M":6.25,"lost":2,"new":6,"trim_A":25.390625,"trim_P":26.953125,"cap_A":0.0,"cap_P":0.0,"unique_A":25.390625,"unique_P":26.953125},{"position":8,"task":"rotate_matrix","count":256,"clusters":256,"U":13.671875,"learning":82.8125,"A":96.484375,"P":95.703125,"F":0.78125,"loss":0.78125,"gain":0.0,"mixed":98.046875,"P_minus_M":-2.34375,"lost":2,"new":0,"trim_A":96.484375,"trim_P":95.703125,"cap_A":0.0,"cap_P":0.0,"unique_A":96.484375,"unique_P":95.703125},{"position":9,"task":"string_manipulation","count":256,"clusters":256,"U":2.734375,"learning":48.046875,"A":50.78125,"P":50.78125,"F":0.0,"loss":0.78125,"gain":0.78125,"mixed":55.078125,"P_minus_M":-4.296875,"lost":2,"new":2,"trim_A":50.78125,"trim_P":50.78125,"cap_A":0.0,"cap_P":0.0,"unique_A":50.78125,"unique_P":50.78125},{"position":10,"task":"ab","count":256,"clusters":256,"U":0.0,"learning":72.65625,"A":72.65625,"P":72.65625,"F":0.0,"loss":0.0,"gain":0.0,"mixed":94.53125,"P_minus_M":-21.875,"lost":0,"new":0,"trim_A":72.65625,"trim_P":72.65625,"cap_A":0.0,"cap_P":0.0,"unique_A":72.65625,"unique_P":72.65625}],"fisher":[{"position":1,"task":"base_conversion","count":256,"clusters":256,"U":0.0,"learning":5.078125,"A":5.078125,"P":5.46875,"F":-0.390625,"loss":0.390625,"gain":0.78125,"mixed":2.734375,"P_minus_M":2.734375,"lost":1,"new":2,"trim_A":5.078125,"trim_P":5.46875,"cap_A":0.0,"cap_P":0.0,"unique_A":5.078125,"unique_P":5.46875},{"position":2,"task":"binary_alternation","count":256,"clusters":256,"U":2.34375,"learning":48.046875,"A":50.390625,"P":50.390625,"F":0.0,"loss":2.734375,"gain":2.734375,"mixed":39.0625,"P_minus_M":11.328125,"lost":7,"new":7,"trim_A":50.390625,"trim_P":50.390625,"cap_A":0.0,"cap_P":0.0,"unique_A":50.390625,"unique_P":50.390625},{"position":3,"task":"binary_matrix","count":256,"clusters":256,"U":0.0,"learning":96.09375,"A":96.09375,"P":98.828125,"F":-2.734375,"loss":0.0,"gain":2.734375,"mixed":98.828125,"P_minus_M":0.0,"lost":0,"new":7,"trim_A":96.09375,"trim_P":98.828125,"cap_A":0.0,"cap_P":0.0,"unique_A":96.09375,"unique_P":98.828125},{"position":4,"task":"caesar_cipher","count":256,"clusters":256,"U":0.0,"learning":0.0,"A":0.0,"P":0.0,"F":0.0,"loss":0.0,"gain":0.0,"mixed":0.0,"P_minus_M":0.0,"lost":0,"new":0,"trim_A":0.0,"trim_P":0.0,"cap_A":0.0,"cap_P":0.0,"unique_A":0.0,"unique_P":0.0},{"position":5,"task":"cryptarithm","count":256,"clusters":256,"U":0.0,"learning":0.0,"A":0.0,"P":0.0,"F":0.0,"loss":0.0,"gain":0.0,"mixed":0.0,"P_minus_M":0.0,"lost":0,"new":0,"trim_A":0.0,"trim_P":0.0,"cap_A":0.0,"cap_P":0.0,"unique_A":0.0,"unique_P":0.0},{"position":6,"task":"isomorphic_strings","count":256,"clusters":256,"U":54.296875,"learning":35.9375,"A":90.234375,"P":87.109375,"F":3.125,"loss":3.90625,"gain":0.78125,"mixed":80.859375,"P_minus_M":6.25,"lost":10,"new":2,"trim_A":90.234375,"trim_P":87.109375,"cap_A":0.0,"cap_P":0.0,"unique_A":90.234375,"unique_P":87.109375},{"position":7,"task":"jugs","count":256,"clusters":256,"U":0.78125,"learning":20.703125,"A":21.484375,"P":21.484375,"F":0.0,"loss":1.953125,"gain":1.953125,"mixed":20.703125,"P_minus_M":0.78125,"lost":5,"new":5,"trim_A":21.484375,"trim_P":21.484375,"cap_A":0.0,"cap_P":0.0,"unique_A":21.484375,"unique_P":21.484375},{"position":8,"task":"rotate_matrix","count":256,"clusters":256,"U":11.328125,"learning":83.984375,"A":95.3125,"P":94.53125,"F":0.78125,"loss":1.5625,"gain":0.78125,"mixed":98.046875,"P_minus_M":-3.515625,"lost":4,"new":2,"trim_A":95.3125,"trim_P":94.53125,"cap_A":0.0,"cap_P":0.0,"unique_A":95.3125,"unique_P":94.53125},{"position":9,"task":"string_manipulation","count":256,"clusters":256,"U":0.78125,"learning":53.90625,"A":54.6875,"P":54.296875,"F":0.390625,"loss":0.78125,"gain":0.390625,"mixed":55.078125,"P_minus_M":-0.78125,"lost":2,"new":1,"trim_A":54.6875,"trim_P":54.296875,"cap_A":0.0,"cap_P":0.0,"unique_A":54.6875,"unique_P":54.296875},{"position":10,"task":"ab","count":256,"clusters":256,"U":0.0,"learning":91.40625,"A":91.40625,"P":91.40625,"F":0.0,"loss":0.0,"gain":0.0,"mixed":94.53125,"P_minus_M":-3.125,"lost":0,"new":0,"trim_A":91.40625,"trim_P":91.40625,"cap_A":0.0,"cap_P":0.0,"unique_A":91.40625,"unique_P":91.40625}],"mixed":[{"position":1,"task":"base_conversion","count":256,"clusters":256,"P":2.734375},{"position":2,"task":"binary_alternation","count":256,"clusters":256,"P":39.0625},{"position":3,"task":"binary_matrix","count":256,"clusters":256,"P":98.828125},{"position":4,"task":"caesar_cipher","count":256,"clusters":256,"P":0.0},{"position":5,"task":"cryptarithm","count":256,"clusters":256,"P":0.0},{"position":6,"task":"isomorphic_strings","count":256,"clusters":256,"P":80.859375},{"position":7,"task":"jugs","count":256,"clusters":256,"P":20.703125},{"position":8,"task":"rotate_matrix","count":256,"clusters":256,"P":98.046875},{"position":9,"task":"string_manipulation","count":256,"clusters":256,"P":55.078125},{"position":10,"task":"ab","count":256,"clusters":256,"P":94.53125}]},"margins":[{"task":"base_conversion","origin":1,"after":2,"selected":337,"eos":128,"lost":88,"lost_eos":0,"covered":128,"answers_down":97,"changed_competitor":180,"reference":6.089797564089556,"predicted":1.8509131443179547,"depth":0.037822479919488304,"shared":1.8130906643984661,"fixed_delta":0.131438654119318,"actual_delta":-0.8238071986607141,"linearization":1.7194744901986367,"competitor":0.955245852780032},{"task":"base_conversion","origin":1,"after":10,"selected":337,"eos":128,"lost":124,"lost_eos":14,"covered":128,"answers_down":100,"changed_competitor":195,"reference":6.089797564089556,"predicted":2.369120567527112,"depth":0.0897636873389359,"shared":2.2793568801881743,"fixed_delta":-0.6976105396881763,"actual_delta":-2.6395876137209147,"linearization":3.0667311072152885,"competitor":1.9419770740327382},{"task":"binary_alternation","origin":2,"after":3,"selected":183,"eos":128,"lost":21,"lost_eos":0,"covered":128,"answers_down":86,"changed_competitor":143,"reference":10.679606119791666,"predicted":1.909584331716305,"depth":-0.005702760737280956,"shared":1.915287092453585,"fixed_delta":2.3051757812500004,"actual_delta":-1.542236328125,"linearization":-0.3955914495336954,"competitor":3.8474121093750004},{"task":"binary_alternation","origin":2,"after":10,"selected":183,"eos":128,"lost":42,"lost_eos":0,"covered":128,"answers_down":120,"changed_competitor":180,"reference":10.679606119791666,"predicted":1.4686144056500496,"depth":0.13744237066183368,"shared":1.3311720349882177,"fixed_delta":3.996958414713542,"actual_delta":-3.318522135416667,"linearization":-2.5283440090634923,"competitor":7.315480550130209},{"task":"binary_matrix","origin":3,"after":4,"selected":5332,"eos":128,"lost":507,"lost_eos":0,"covered":128,"answers_down":84,"changed_competitor":2413,"reference":13.455727890661336,"predicted":4.922654703103724,"depth":0.1591006755737497,"shared":4.7635540275299855,"fixed_delta":1.1453531495580078,"actual_delta":-0.6072321487830754,"linearization":3.7773015535457164,"competitor":1.7525852983410832},{"task":"binary_matrix","origin":3,"after":10,"selected":5332,"eos":128,"lost":670,"lost_eos":0,"covered":128,"answers_down":126,"changed_competitor":2349,"reference":13.455727890661336,"predicted":1.9464973645531196,"depth":0.1607262640215047,"shared":1.7857711005316215,"fixed_delta":-5.34141518093108,"actual_delta":-7.133599668798069,"linearization":7.2879125454842,"competitor":1.7921844878669884},{"task":"caesar_cipher","origin":4,"after":5,"selected":1600,"eos":128,"lost":694,"lost_eos":14,"covered":128,"answers_down":128,"changed_competitor":1273,"reference":7.109454559427387,"predicted":1.0637531881908382,"depth":-0.03284660605317639,"shared":1.0965997942440098,"fixed_delta":-1.9785065685645948,"actual_delta":-6.5538411738621605,"linearization":3.042259756755433,"competitor":4.575334605297566},{"task":"caesar_cipher","origin":4,"after":10,"selected":1600,"eos":128,"lost":937,"lost_eos":29,"covered":128,"answers_down":128,"changed_competitor":1404,"reference":7.109454559427387,"predicted":0.6409654056333418,"depth":-0.08470929664264792,"shared":0.72567470227599,"fixed_delta":-2.904375959917891,"actual_delta":-8.272529871160973,"linearization":3.5453413655512325,"competitor":5.368153911243082},{"task":"cryptarithm","origin":5,"after":6,"selected":3233,"eos":128,"lost":271,"lost_eos":0,"covered":128,"answers_down":128,"changed_competitor":1884,"reference":10.317619536710025,"predicted":0.9915750312652729,"depth":0.016654892705740068,"shared":0.9749201385595323,"fixed_delta":-1.4459444454738786,"actual_delta":-2.9321428295113003,"linearization":2.4375194767391513,"competitor":1.4861983840374218},{"task":"cryptarithm","origin":5,"after":10,"selected":3233,"eos":128,"lost":532,"lost_eos":88,"covered":128,"answers_down":128,"changed_competitor":1949,"reference":10.317619536710025,"predicted":2.247553546226087,"depth":0.014030510643739114,"shared":2.2335230355823534,"fixed_delta":-1.0673626508793177,"actual_delta":-3.187256355526027,"linearization":3.3149161971054046,"competitor":2.1198937046467092},{"task":"isomorphic_strings","origin":6,"after":7,"selected":253,"eos":128,"lost":6,"lost_eos":0,"covered":128,"answers_down":34,"changed_competitor":74,"reference":8.8310546875,"predicted":0.8829414859070535,"depth":0.0008255180289291038,"shared":0.8821159678781249,"fixed_delta":0.7138671875,"actual_delta":0.39111328125,"linearization":0.16907429840705346,"competitor":0.32275390625},{"task":"isomorphic_strings","origin":6,"after":10,"selected":253,"eos":128,"lost":42,"lost_eos":0,"covered":128,"answers_down":113,"changed_competitor":64,"reference":8.8310546875,"predicted":3.4970457806479835,"depth":0.003163186939760753,"shared":3.493882593708225,"fixed_delta":-1.1578598022460938,"actual_delta":-2.40869140625,"linearization":4.654905582894077,"competitor":1.2508316040039062},{"task":"jugs","origin":7,"after":8,"selected":3311,"eos":128,"lost":110,"lost_eos":0,"covered":128,"answers_down":70,"changed_competitor":1141,"reference":9.391105248215617,"predicted":0.7974300603018116,"depth":-0.06105385234192817,"shared":0.8584839126437394,"fixed_delta":0.42957404262958665,"actual_delta":-0.068503749103896,"linearization":0.367856017672225,"competitor":0.49807779173348266},{"task":"jugs","origin":7,"after":10,"selected":3311,"eos":128,"lost":364,"lost_eos":0,"covered":128,"answers_down":128,"changed_competitor":1525,"reference":9.391105248215617,"predicted":0.6510394501181749,"depth":0.02353849712663711,"shared":0.6275009529915314,"fixed_delta":-1.0017539452040158,"actual_delta":-3.0404883919963908,"linearization":1.6527933953221907,"competitor":2.038734446792375},{"task":"rotate_matrix","origin":8,"after":9,"selected":4449,"eos":128,"lost":183,"lost_eos":0,"covered":128,"answers_down":94,"changed_competitor":2771,"reference":13.156987771286465,"predicted":2.041822548463767,"depth":0.07619795047019826,"shared":1.965624597993568,"fixed_delta":-0.9935942844158046,"actual_delta":-2.786007723382941,"linearization":3.0354168328795716,"competitor":1.7924134389671362},{"task":"rotate_matrix","origin":8,"after":10,"selected":4449,"eos":128,"lost":425,"lost_eos":0,"covered":128,"answers_down":93,"changed_competitor":2967,"reference":13.156987771286465,"predicted":2.6732385407760324,"depth":0.08725930227704265,"shared":2.5859792384989873,"fixed_delta":-2.0283341141821634,"actual_delta":-4.249423019576334,"linearization":4.701572654958196,"competitor":2.2210889053941703},{"task":"string_manipulation","origin":9,"after":10,"selected":699,"eos":123,"lost":48,"lost_eos":1,"covered":128,"answers_down":28,"changed_competitor":282,"reference":6.465897817460317,"predicted":1.9744858374058314,"depth":-0.00021361478620660589,"shared":1.974699452192036,"fixed_delta":1.5814910404265874,"actual_delta":1.028579760354663,"linearization":0.392994796979244,"competitor":0.5529112800719245}],"paired":{"inflora":{"U":1.875,"U_lo":1.2109375,"U_hi":2.578125,"U_loo_low":0.2170138888888889,"U_loo_high":2.34375,"learning":-0.5859375,"learning_lo":-2.1484375,"learning_hi":0.8984375,"learning_loo_low":-2.2569444444444446,"learning_loo_high":0.4340277777777778,"A":1.2890625,"A_lo":-0.15625,"A_hi":2.6171875,"A_loo_low":-0.1736111111111111,"A_loo_high":2.34375,"P":-23.7109375,"P_lo":-25.15625,"P_hi":-22.264648437499996,"P_loo_low":-27.95138888888889,"P_loo_high":-16.276041666666668,"F":25.0,"F_lo":23.6328125,"F_hi":26.328125,"F_loo_low":18.01215277777778,"F_loo_high":27.77777777777778,"loss":25.1171875,"loss_lo":23.8671875,"loss_hi":26.40625,"loss_loo_low":18.18576388888889,"loss_loo_high":27.90798611111111,"gain":0.1171875,"gain_lo":-0.3125,"gain_hi":0.546875,"gain_loo_low":-0.2604166666666667,"gain_loo_high":0.390625,"F_old":27.77777777777778,"F_old_lo":26.258680555555557,"F_old_hi":29.25347222222222,"F_old_loo_low":20.263671875,"F_old_loo_high":31.25,"loss_old":27.90798611111111,"loss_old_lo":26.51909722222222,"loss_old_hi":29.34027777777778,"loss_old_loo_low":20.458984375,"loss_old_loo_high":31.396484375,"gain_old":0.13020833333333334,"gain_old_lo":-0.3472222222222222,"gain_old_hi":0.6076388888888888,"gain_old_loo_low":-0.29296875,"gain_old_loo_high":0.439453125,"common":901,"ours_lost":548,"ref_lost":7},"fisher":{"U":1.9921875,"U_lo":1.2880859375000004,"U_hi":2.7734375,"U_loo_low":0.13020833333333334,"U_loo_high":2.6475694444444446,"learning":-3.6328125,"learning_lo":-4.9609375,"learning_hi":-2.265625,"learning_loo_low":-4.861111111111111,"learning_loo_high":-2.2569444444444446,"A":-1.640625,"A_lo":-2.8125,"A_hi":-0.4296875,"A_loo_low":-2.2135416666666665,"A_loo_high":0.1736111111111111,"P":-26.484375,"P_lo":-27.890625,"P_hi":-25.078125,"P_loo_low":-29.427083333333332,"P_loo_high":-19.270833333333332,"F":24.84375,"F_lo":23.4375,"F_hi":26.25,"F_loo_low":17.578125,"F_loo_high":27.604166666666668,"loss":24.53125,"loss_lo":23.28125,"loss_hi":25.8203125,"loss_loo_low":17.53472222222222,"loss_loo_high":27.256944444444443,"gain":-0.3125,"gain_lo":-0.8203125,"gain_hi":0.1953125,"gain_loo_low":-0.6944444444444444,"gain_loo_high":-0.043402777777777776,"F_old":27.604166666666668,"F_old_lo":26.041666666666668,"F_old_hi":29.166666666666668,"F_old_loo_low":19.775390625,"F_old_loo_high":31.0546875,"loss_old":27.256944444444443,"loss_old_lo":25.868055555555557,"loss_old_hi":28.68923611111111,"loss_old_loo_low":19.7265625,"loss_old_loo_high":30.6640625,"gain_old":-0.3472222222222222,"gain_old_lo":-0.9114583333333334,"gain_old_hi":0.2170138888888889,"gain_old_loo_low":-0.78125,"gain_old_loo_high":-0.048828125,"common":943,"ours_lost":584,"ref_lost":17}},"stages":[{"stage":1,"task":"base_conversion","end":400,"steps":400,"unique":1600,"fresh":100,"fresh_active":0,"repeat":300,"repeat_active":0,"first_active":null,"last_active":null,"examples":6400,"tokens":30676,"micro":400,"elapsed":427.36945497989655,"peak_gib":2.9630074501037598,"cal_seconds":37.75213059410453,"correction_seconds":0.0,"active":0,"fraction":0.0,"row_count":4,"selected":337,"covered":128,"eos":128,"only_eos":25,"shared":0,"extra":0,"extra_pct":null,"nonzero":0,"c_rms":0.0,"c_max":0.0,"max_violation":0,"min_slack":0,"audit":6.217248937900877e-15},{"stage":2,"task":"binary_alternation","end":800,"steps":400,"unique":1600,"fresh":100,"fresh_active":3,"repeat":300,"repeat_active":0,"first_active":1,"last_active":4,"examples":6400,"tokens":13476,"micro":400,"elapsed":1229.849958755076,"peak_gib":4.165319442749023,"cal_seconds":38.680280808359385,"correction_seconds":1.3891127295792103,"active":3,"fraction":0.75,"row_count":8,"selected":183,"covered":128,"eos":128,"only_eos":77,"shared":2.7307085398320816,"extra":0.0019545802755951414,"extra_pct":0.07157776991151657,"nonzero":3,"c_rms":0.0032432633452117443,"c_max":0.031024649739265442,"max_violation":3.1265096032961903e-09,"min_slack":-3.1265095963572964e-09,"audit":5.10702591327572e-15},{"stage":3,"task":"binary_matrix","end":1200,"steps":400,"unique":1600,"fresh":100,"fresh_active":21,"repeat":300,"repeat_active":0,"first_active":1,"last_active":34,"examples":6400,"tokens":295064,"micro":400,"elapsed":2302.711538415402,"peak_gib":4.977546691894531,"cal_seconds":38.09005091711879,"correction_seconds":1.8295797184109688,"active":21,"fraction":5.25,"row_count":12,"selected":5332,"covered":128,"eos":128,"only_eos":0,"shared":1.4184740993530718,"extra":0.0003592613653715,"extra_pct":0.025327312323527765,"nonzero":21,"c_rms":0.0031950233969837427,"c_max":0.03128039836883545,"max_violation":3.406504800376048e-08,"min_slack":-9.629827657509082e-09,"audit":1.0658141036401503e-14},{"stage":4,"task":"caesar_cipher","end":1600,"steps":400,"unique":1600,"fresh":100,"fresh_active":17,"repeat":300,"repeat_active":0,"first_active":1,"last_active":20,"examples":6400,"tokens":89072,"micro":400,"elapsed":2911.347570132464,"peak_gib":4.977546691894531,"cal_seconds":38.390628073364496,"correction_seconds":1.2090165950357914,"active":17,"fraction":4.25,"row_count":16,"selected":1600,"covered":128,"eos":128,"only_eos":0,"shared":4.299270036263727,"extra":0.0018782923321451483,"extra_pct":0.043688633565745386,"nonzero":17,"c_rms":0.011607172898948193,"c_max":0.12439078837633133,"max_violation":1.955367551209619e-08,"min_slack":-2.5353734091349e-08,"audit":1.5987211554602254e-14},{"stage":5,"task":"cryptarithm","end":2000,"steps":400,"unique":1600,"fresh":100,"fresh_active":29,"repeat":300,"repeat_active":0,"first_active":1,"last_active":42,"examples":6400,"tokens":198000,"micro":400,"elapsed":3607.7396897673607,"peak_gib":4.977546691894531,"cal_seconds":37.911000069230795,"correction_seconds":1.4890248589217663,"active":29,"fraction":7.25,"row_count":20,"selected":3233,"covered":128,"eos":128,"only_eos":0,"shared":12.402054645874657,"extra":0.004591759209130908,"extra_pct":0.03702418139770318,"nonzero":29,"c_rms":0.012154977768659592,"c_max":0.12293931841850281,"max_violation":2.350434893938491e-08,"min_slack":-1.3070112790669608e-08,"audit":1.5987211554602254e-14},{"stage":6,"task":"isomorphic_strings","end":2400,"steps":400,"unique":1600,"fresh":100,"fresh_active":39,"repeat":300,"repeat_active":42,"first_active":1,"last_active":343,"examples":6400,"tokens":12800,"micro":400,"elapsed":4144.304738480598,"peak_gib":4.977546691894531,"cal_seconds":38.34443109109998,"correction_seconds":2.493515770882368,"active":81,"fraction":20.25,"row_count":24,"selected":253,"covered":128,"eos":128,"only_eos":3,"shared":17.809937254991823,"extra":0.002572306582512323,"extra_pct":0.014443097388180575,"nonzero":81,"c_rms":0.012445332482457161,"c_max":0.13076473772525787,"max_violation":2.5840452201608688e-08,"min_slack":-2.2929710430299316e-08,"audit":1.7763568394002505e-14},{"stage":7,"task":"jugs","end":2800,"steps":400,"unique":1600,"fresh":100,"fresh_active":8,"repeat":300,"repeat_active":0,"first_active":1,"last_active":9,"examples":6400,"tokens":170300,"micro":400,"elapsed":4829.7229566425085,"peak_gib":4.977546691894531,"cal_seconds":38.36727061122656,"correction_seconds":1.2538602948188782,"active":8,"fraction":2.0,"row_count":28,"selected":3311,"covered":128,"eos":128,"only_eos":0,"shared":0.9675480189925842,"extra":0.00016809408835124356,"extra_pct":0.017373203712024957,"nonzero":8,"c_rms":0.012447280809283257,"c_max":0.13282999396324158,"max_violation":5.603340299566162e-09,"min_slack":-1.8399936869278877e-09,"audit":1.6431300764452317e-14},{"stage":8,"task":"rotate_matrix","end":3200,"steps":400,"unique":1600,"fresh":100,"fresh_active":21,"repeat":300,"repeat_active":0,"first_active":1,"last_active":51,"examples":6400,"tokens":230632,"micro":400,"elapsed":5614.020981799811,"peak_gib":5.058436870574951,"cal_seconds":37.56705418601632,"correction_seconds":1.1460541374981403,"active":21,"fraction":5.25,"row_count":32,"selected":4449,"covered":128,"eos":128,"only_eos":0,"shared":5.632768947444304,"extra":0.0016570202342960326,"extra_pct":0.029417507619371727,"nonzero":21,"c_rms":0.01255858689546585,"c_max":0.09449551999568939,"max_violation":2.5126024850996576e-08,"min_slack":-3.1738192452315274e-08,"audit":1.9539925233402755e-14},{"stage":9,"task":"string_manipulation","end":3600,"steps":400,"unique":1600,"fresh":100,"fresh_active":40,"repeat":300,"repeat_active":20,"first_active":1,"last_active":371,"examples":6400,"tokens":38384,"micro":400,"elapsed":6851.266101505607,"peak_gib":6.4218339920043945,"cal_seconds":38.615153059363365,"correction_seconds":1.4354892559349537,"active":60,"fraction":15.0,"row_count":36,"selected":699,"covered":128,"eos":123,"only_eos":4,"shared":15.569960166891438,"extra":0.005036561804965339,"extra_pct":0.03234794277557163,"nonzero":60,"c_rms":0.016054777428507805,"c_max":0.16585540771484375,"max_violation":4.463160018994272e-08,"min_slack":-2.0242809534512518e-08,"audit":2.1815882433884326e-14},{"stage":10,"task":"ab","end":4000,"steps":400,"unique":1600,"fresh":100,"fresh_active":18,"repeat":300,"repeat_active":21,"first_active":6,"last_active":172,"examples":6400,"tokens":75792,"micro":400,"elapsed":7622.950327299535,"peak_gib":6.4218339920043945,"cal_seconds":0.01202145591378212,"correction_seconds":0.9264307245612144,"active":39,"fraction":9.75,"row_count":36,"selected":0,"covered":0,"eos":0,"only_eos":0,"shared":7.1494744334160405,"extra":0.0005714987467830002,"extra_pct":0.00799357703989909,"nonzero":39,"c_rms":0.016358183696866035,"c_max":0.17781971395015717,"max_violation":2.9610622023779065e-08,"min_slack":-1.9950254351308594e-08,"audit":1.4876988529977098e-14}],"matrix":[[4.6875,0.390625,5.078125,0.0,0.0,28.125,0.0,8.59375,6.25,0.0],[2.34375,32.421875,0.390625,0.0,0.0,53.90625,0.0,4.6875,8.203125,0.0],[1.171875,28.125,94.921875,0.0,0.0,47.265625,0.0,20.703125,0.78125,0.0],[0.390625,29.6875,9.375,0.0,0.0,36.328125,0.0,1.5625,0.390625,0.0],[0.390625,17.1875,0.390625,0.0,0.0,50.390625,0.0,8.984375,0.390625,0.390625],[0.78125,18.75,3.90625,0.0,0.390625,93.75,2.34375,15.625,8.984375,0.390625],[1.5625,5.078125,7.421875,0.0,0.0,92.1875,19.140625,16.40625,5.46875,0.390625],[1.953125,7.421875,5.46875,0.0,0.0,81.25,11.328125,98.4375,19.53125,0.0],[0.78125,6.25,1.5625,0.0,0.0,63.28125,0.0,32.421875,57.8125,0.0],[1.171875,1.5625,7.421875,0.0,0.0,67.96875,0.0,25.0,48.4375,87.109375]]}]</script>
+<script>
+"use strict";
+const el = id => document.getElementById(id);
+const data = JSON.parse(el("measurements").textContent);
+function q(x,d=2) {
+  if (x==null) return "—";
+  // Match Python's nearest-even formatting for exact binary ties such as 40.625.
+  const twice = Math.abs(x)*2**(d+1);
+  if (Number.isSafeInteger(twice) && twice%4===1)
+    return (x<0?"-":"")+(Math.floor(twice*5**d/2)/10**d).toFixed(d);
+  return x.toFixed(d);
+}
+const s = (x,d=2) => (x>0?"+":"")+q(x,d);
+const txt = value => String(value).replaceAll("&","&amp;").replaceAll("<","&lt;").replaceAll(">","&gt;");
+const color = x => x>0?"dpos":x<0?"dneg":"";
+const method = {ours:"分轮校正",inflora:"InfLoRA",fisher:"多深度 Fisher",mixed:"Mixed LoRA"};
+let run, ref, index = 0;
+data.forEach((r,i)=>el("run").add(new Option(r.title,i)));
+function lane(a,p,name) {
+  const l = Math.min(a,p);
+  return '<i class="segment '+name+(a===p?" equal":"")+'" style="left:'+l+'%;width:'+Math.abs(a-p)+'%">'+
+    '<i class="dot" style="left:'+(a>p?100:0)+'%"></i><i class="dot end" style="left:'+(a>p?0:100)+'%"></i></i>';
+}
+function scoreRow(parent,title,a,b,i) {
+  const row = document.createElement(i==null?"div":"button");
+  const gap = a.P-b.P;
+  row.className="grid row"+(i==null?" mean":"");
+  row.setAttribute("aria-label",title+"，分轮校正刚学完 "+q(a.A)+"，最终 "+q(a.P)+"，对照刚学完 "+q(b.A)+"，最终 "+q(b.P));
+  row.innerHTML='<span class="label">'+txt(title).replaceAll("_","_<wbr>")+'</span><span class="plot" aria-hidden="true">'+
+    lane(a.A,a.P,"mine")+lane(b.A,b.P,"ref")+'</span><span class="mine compact">'+q(a.A)+'</span>'+
+    '<span class="mine">'+q(a.P)+'</span><span class="mine compact">'+q(a.F)+'</span>'+
+    '<span class="ref refscore">'+q(b.A)+'</span><span class="ref refscore">'+q(b.P)+'</span><span class="'+color(gap)+'">'+s(gap)+'</span>';
+  if(i!=null) {
+    row.type="button";
+    row.addEventListener("click",()=>{index=i; showTask()});
+  }
+  parent.append(row);
+}
+function lineChart(){
+  const w=el("plot").clientWidth, h=211, left=31, end=w-18;
+  const a=run.matrix.map(row=>row[index]);
+  const x=i=>left+i*(end-left)/(a.length-1), y=score=>177-score*1.51;
+  const parts=['<svg role="img" aria-label="分轮校正逐阶段分数 '+a.map(v=>q(v)).join("，")+'" height="'+h+'">'];
+  for(let v of [0,25,50,75,100]) {
+    parts.push('<path d="M'+left+' '+y(v)+'H'+end+'" stroke="var(--grid)"/><text x="0" y="'+(y(v)+4)+'" fill="var(--muted)">'+v+'</text>');
+  }
+  parts.push('<path d="M'+x(index)+' 20V179" stroke="var(--mine)" stroke-dasharray="3,4"/>');
+  parts.push('<polyline fill="none" stroke="var(--mine)" stroke-width="2" points="'+a.map((v,i)=>x(i)+","+y(v)).join(" ")+'"/>');
+  a.forEach((v,i)=>{
+    const label=w>440 || [index,a.length-1].includes(i);
+    parts.push('<circle cx="'+x(i)+'" cy="'+y(v)+'" r="'+(i===index?5:3.5)+'" fill="'+(i===index?"var(--back)":"var(--mine)")+'" stroke="var(--mine)" stroke-width="2"/>');
+    if(label) parts.push('<text x="'+x(i)+'" y="'+(y(v)-11)+'" fill="var(--mine)" text-anchor="middle">'+q(v,1)+'</text>');
+    parts.push('<text x="'+x(i)+'" y="201" fill="var(--ink)" text-anchor="middle">'+(i+1)+(i===index?" A":"")+'</text>');
+  });
+  el("plot").innerHTML=parts.join("")+"</svg>";
+}
+function showTask() {
+  document.querySelectorAll("#rows button").forEach((b,i)=>b.setAttribute("aria-pressed",i===index));
+  const a=run.tasks.ours[index], stage=run.stages[index];
+  el("detail-title").textContent=(index+1)+" · "+a.task+"　"+a.count+" 题";
+  const rows=["ours",ref,"mixed"].map(m=>{
+    const obs=run.tasks[m][index];
+    return '<tr><td class="'+(m==="ours"?"mine":m===ref?"ref":"")+'">'+method[m]+"</td>"+
+      ["U","learning","A","P","F"].map(k=>"<td>"+q(obs[k])+"</td>").join("")+"</tr>";
+  });
+  el("detail").innerHTML=rows.join("");
+  const values=run.matrix.map(row=>row[index]);
+  if(index+1<values.length){
+    const delta=values.map((v,i)=>i<=index?null:v-values[i-1]);
+    const low=Math.min(...delta.slice(index+1)), k=delta.indexOf(low);
+    el("movement").textContent=(low<0?"最大单段下降发生在":"后续各段均未下降，最小变化在")+"第 "+(k+1)+" 项 "+run.names[k]+"，"+q(values[k-1])+" → "+q(values[k])+"（"+s(low)+"）。";
+  } else el("movement").textContent="最后一项训练结束即终点。";
+  el("flips").textContent=a.lost==null?"逐题失分 "+q(a.loss)+"，得分 "+q(a.gain)+"。":"从刚学完到终点，对转错 "+a.lost+" 题，错转对 "+a.new+" 题。";
+  el("updates").textContent=index===0?"首段没有历史约束。":"触发 "+stage.active+" / "+stage.steps+" 步（"+q(stage.fraction)+"%），其中 "+stage.nonzero+" 步写入非零轮次校正。";
+  const checks=run.margins.filter(v=>v.origin===index+1);
+  el("oracle").innerHTML=!checks.length?"":'<h3>训练标定题的间隔变化</h3><div class="scroll"><table><thead><tr><th>阶段</th><th>预测</th><th>固定竞争者</th><th>当前竞争者</th></tr></thead><tbody>'+
+    checks.map(v=>'<tr><td>'+v.after+'</td>'+["predicted","fixed_delta","actual_delta"].map(k=>'<td class="'+color(v[k])+'">'+s(v[k])+'</td>').join("")+'</tr>').join("")+"</tbody></table></div>";
+  lineChart();
+}
+function draw(e){
+  const old=run;
+  run=data[+el("run").value]; ref=el("ref").value;
+  if (!old||old.names.join()!==run.names.join()) index=0;
+  el("refkey").textContent="下排 · "+method[ref];
+  el("rows").replaceChildren();
+  run.names.forEach((task,i)=>scoreRow(el("rows"),(i+1)+"  "+task,run.tasks.ours[i],run.tasks[ref][i],i));
+  scoreRow(el("rows"),"等权平均",run.totals.ours,run.totals[ref]);
+  const c=run.paired[ref];
+  el("summary").textContent="相对 "+method[ref]+"，刚学完 ΔA "+s(c.A)+"，旧任务净遗忘 ΔF "+s(c.F_old)+"，终点 ΔP "+s(c.P)+"（95% 区间 "+s(c.P_lo)+" 至 "+s(c.P_hi)+"）。";
+  showTask();
+}
+el("run").addEventListener("change",draw);
+el("ref").addEventListener("change",draw);
+draw();
+new ResizeObserver(lineChart).observe(el("plot"));
+</script>
+</html>

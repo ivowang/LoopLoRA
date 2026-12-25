@@ -4,7 +4,7 @@
 
 本仓库研究循环语言模型的持续学习。写作以 main 分支为准。当前考察长程顺序训练中各任务的即时学习、旧题保留及分轮校正。历史方法、基线、容量和机制对照以及离线混合训练分别归档。[原始运行标识](docs/README.md#实验名称与归档标识)可用于查找检查点和日志。
 
-**历史冲突下的分轮校正**　[论文 §2.3](paper.md#23-历史冲突下的分轮校正) · [局部推导与验证问题](docs/studies/long-training-retention/research-plan.md) · [训练、生成与离线核验](experiments/loop_correction/README.md)
+**历史冲突下的分轮校正**　[论文 §2.3](paper.md#23-历史冲突下的分轮校正) · [局部推导与验证问题](docs/studies/long-training-retention/research-plan.md) · [训练、生成与离线核验](experiments/loop_correction/README.md) · [完整逐任务表和校正诊断](experiments/loop_correction/report/README.md) · [交互图](experiments/loop_correction/report/trajectories.html)
 
 **共享跨轮 Q/V 适配（Lag）**　[论文 §4.15](paper.md#415-同一-token-的跨轮-qv-适配) · [五种新配置与五种参照的 40 张矩阵](experiments/shared_loop/report/overview.md) · [逐任务交互对比](experiments/shared_loop/report/trajectories.html) · [配对区间](experiments/shared_loop/report/paired.md) · [TRACE 格式敏感性](experiments/shared_loop/report/whitespace.md)
 

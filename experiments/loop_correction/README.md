@@ -1,6 +1,6 @@
 # 历史冲突下的分轮校正 · 独立版
 
-[方法和局部推导](../../docs/studies/long-training-retention/research-plan.md#4候选机制与可证伪的预测) · [历史结果](../long_training_retention/report/overview.md)
+[方法和局部推导](../../docs/studies/long-training-retention/research-plan.md#4候选机制与可证伪的预测) · [历史结果](../long_training_retention/report/overview.md) · [完整逐任务表和校正诊断](report/README.md) · [交互图](report/trajectories.html)
 
 2026-12-25 开始验证独立版本。本轮不训练 SD-LoRA、InfLoRA 等组合版本。Ours 指这一候选，旧实验表头保留当时的方法标识。这里测种子 101 的长程顺序训练，使用动机实验的开发集。与种子 11、原始测试集的表 1 分开。
 
@@ -125,6 +125,8 @@ python -m experiments.loop_correction.archive ouro-crg 64000 --sections native m
 python -m experiments.loop_correction.archive ouro-crg 64000 --sections cloud
 # 仅依赖主仓库和随附数值归档，无需模型、训练文件或 GPU。
 OPENBLAS_NUM_THREADS=1 python -m experiments.loop_correction.report
+# 同步更新论文第 4.16 节的标记区域
+OPENBLAS_NUM_THREADS=1 python -m experiments.loop_correction.report --paper paper.md
 ```
 
 训练核对从首批和最新断点读取逐步记录及样本顺序，并用末端的 $G,H$ 和各阶段实际因子在 CPU 复算 $b$。每行分解为 $G_j(\theta-\theta_j)$ 与 $H_j(c-c_j)$。间隔组通过标定 ID、退出权重、后续权重、覆盖统计和余量行号与同一轨迹对应。评测核对要求整组提示及任务顺序一致，按各项原始判分器逐题复算。原生与 vLLM 同阶段的实际 Q/V、提示 token 摘要、题号和长度上限必须一致。训练中的离线检查可用 `--partial --sections train`，此模式不写结果归档。

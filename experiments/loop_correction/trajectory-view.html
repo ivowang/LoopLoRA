@@ -121,7 +121,14 @@ a {color:var(--mine)}
 "use strict";
 const el = id => document.getElementById(id);
 const data = JSON.parse(el("measurements").textContent);
-const q = (x,d=2) => x==null?"—":x.toFixed(d);
+function q(x,d=2) {
+  if (x==null) return "—";
+  // Match Python's nearest-even formatting for exact binary ties such as 40.625.
+  const twice = Math.abs(x)*2**(d+1);
+  if (Number.isSafeInteger(twice) && twice%4===1)
+    return (x<0?"-":"")+(Math.floor(twice*5**d/2)/10**d).toFixed(d);
+  return x.toFixed(d);
+}
 const s = (x,d=2) => (x>0?"+":"")+q(x,d);
 const txt = value => String(value).replaceAll("&","&amp;").replaceAll("<","&lt;").replaceAll(">","&gt;");
 const color = x => x>0?"dpos":x<0?"dneg":"";

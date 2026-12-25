@@ -263,7 +263,14 @@ def write_viewer(output, rows):
     (output/"trajectories.html").write_text(text.replace(placeholder,data),encoding="utf-8")
 
 
-def run(records=RECORDS, output=None):
+def paper_section(previous, text):
+    opening,closing = "<!-- correction-results -->","<!-- /correction-results -->"
+    require(previous.count(opening)==previous.count(closing)==1 and
+            previous.index(opening)<previous.index(closing), "Missing or duplicated paper markers")
+    return previous.partition(opening)[0]+opening+"\n"+text.rstrip()+"\n"+closing+previous.partition(closing)[2]
+
+
+def run(records=RECORDS, output=None, paper=None):
     output = output or records.parent
     output.mkdir(exist_ok=True,parents=True)
     datasets = defaultdict(list)
@@ -275,6 +282,7 @@ def run(records=RECORDS, output=None):
                 "## 最终分 P 和刚学完的分数 A", "",
                 "每个顺序方法列依次显示 P / A，越高越好。Mixed 只列 P。点击组名查看该预算的完整训练阶段 × 评测任务矩阵、逐题变化和历史间隔检查。", ""]
     main, retention, comparisons, effects, repeats = [], [], [], [], []
+    results, calibration, decoders = [], [], []
     sources = [x for x in records.iterdir() if x.is_dir() and (x/"vllm.json.gz").exists()]
     require(sources, "No complete vLLM trajectory found")
     sources.sort(key=lambda p: (list(MODELS).index(p.name.rsplit("-",1)[0]),
@@ -403,6 +411,21 @@ def run(records=RECORDS, output=None):
         gap = sum(x["extra"] for x in training)
         denom = sum(x["shared"] for x in training)
         end = [r for r in margins if r["after"] == size]
+        ref = f"[{title}](experiments/loop_correction/report/{path.name}.md)"
+        results.append([ref,*[" / ".join(fmt(totals[m][k]) for k in ("A","P","F_old"))
+                              for m in SERIAL],fmt(totals["mixed"]["P"])])
+        calibration.append([title,fmt(first*100/fresh),fmt(later*100/repeat if repeat else None),
+                            fmt(gap*100/denom if denom else None,4),
+                            *[fmt(fmean(r[k] for r in end) if end else None,3)
+                              for k in ("predicted","fixed_delta","actual_delta")],
+                            f'{sum(r["actual_delta"]<0 for r in end)} / {size-1}' if end else "—"])
+        terminal = [r for r in datasets.get("readout",[]) if r["tag"]==tag and r["budget"]==n and r["stage"]==size]
+        native = [g for g in alternate if g["method"]=="ours"]
+        if native or terminal:
+            g = native[0] if native else {}
+            h = terminal[0] if terminal else {}
+            decoders.append([title,fmt(g.get("A")),fmt(g.get("P")),fmt(totals["ours"]["P"]),
+                             fmt(h.get("repeat")),fmt(h.get("zero")),fmt(h.get("repeat_minus_zero"),3)])
         effects.append([label,f"{active:,} / {count:,}",fmt(active*100/count),
                         fmt(gap*100/denom if denom else None,4),fmt(training[-1]["c_rms"],5),
                         *[fmt(fmean(r[f] for r in end) if end else None,3)
@@ -443,10 +466,21 @@ def run(records=RECORDS, output=None):
         save_csv(output/(name+".csv"),rows)
     write_viewer(output,viewer)
     (output/"README.md").write_text("\n".join(overview),encoding="utf-8")
+    if paper:
+        lines = ["**即时分、终点分与旧任务净遗忘。** 每个顺序训练单元格依次给出 $A$、$P$ 和旧任务上的 $A_i-P_i$，单位为百分点。末项计入前两列均值。预算按监督样本的暴露次数计，重复样本计入总量。链接对应各组完整的分轮校正训练阶段 × 评测任务矩阵。", ""]
+        lines += table(["底座、基准与预算","分轮校正 A / P / F","InfLoRA A / P / F",
+                        "多深度 Fisher A / P / F","Mixed P"],results)
+        lines += ["**历史约束的触发与间隔复测。** 排除首段。有效批中有此前没出现过的训练行时记入“有新样本”，否则记入“全为重复”。前两列分别计算这两类更新的触发比例。局部增量为触发步骤中分轮解相对共享解的一阶目标收益增幅，分子分母分别求和。后三个间隔列按旧任务等权，使用训练标定位置上的目标 logit 减竞争者 logit，取终点相对退出任务时的变化。固定竞争者沿用退出时的次选，当前竞争者在终点重新取最强非目标。末列统计实际间隔下降的旧任务数。", ""]
+        lines += table(["组别","有新样本 %","全为重复 %","局部增量 %","线性预测","固定竞争者","当前竞争者","下降 / 旧任务"],calibration)
+        if decoders:
+            lines += ["**解码器复测与轮次系数干预。** 原生解码和 vLLM 使用同一套已合并的 Q/V 投影及相同提示。另在独立 vLLM 进程中固定训练终点的共享因子，先原样复测，再将全部轮次系数置零。两次生成的差值只度量推理时系数的直接作用，保留先前训练中共享因子已发生的变化。", ""]
+            lines += table(["组别","原生 A","原生 P","vLLM P","原样复测","置零","复测 − 置零"],decoders)
+        paper.write_text(paper_section(paper.read_text(encoding="utf-8"),"\n".join(lines)),encoding="utf-8")
 
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("--records", type=Path, default=RECORDS)
     parser.add_argument("--output", type=Path)
+    parser.add_argument("--paper", type=Path, help="Update the marked table section in the main writing entry")
     run(**vars(parser.parse_args()))
