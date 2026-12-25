@@ -123,7 +123,8 @@ def pairs(data, names, ref, draws=4000):
 
 def diagnostic(data, method, j, last):
     """Track binary hits at all stage ends. No oracle score is substituted for a measured endpoint."""
-    v = np.array([[r["value"] for r in data[method,k,j]] for k in range(j,last+1)])
+    clusters = [r["cluster"] for r in data[method,j,j]]
+    v = np.array([observations(data,(method,k,j),clusters) for k in range(j,last+1)])
     require(np.isin(v, [0.,100.]).all(), "Path counts require binary grading")
     ok = v == 100
     first, final = ok[0], ok[-1]

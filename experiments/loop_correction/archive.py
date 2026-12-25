@@ -1,0 +1,306 @@
+"""Offline audit and text-free evidence for each complete budget. Never read test splits."""
+from argparse import ArgumentParser
+import gzip
+import json
+from pathlib import Path
+import re
+
+import torch
+
+from experiments.long_training_retention.catalog import digest, require, sha
+from experiments.long_training_retention.measure import grade, token_key
+from looplora.training import prompt_ids
+from .deploy import checkpoint, manifest
+from .evaluate import verify_file, check_vllm, select
+from .prefix import root, load_prefix, validate_steps, SOURCE
+from .train import audit_boundary, read_tip, validate_probes
+
+
+RECORDS = Path(__file__).resolve().parent/"report"/"records"
+
+
+def read(path):
+    return json.loads(path.read_bytes())
+
+
+def output_hash(item):
+    # Native Inkling stores the full token list in independently verified generation blocks.
+    key = token_key(item)
+    require(isinstance(key, str) and re.fullmatch("[0-9a-f]{64}", key), "Missing generation token ID")
+    return key[:16]
+
+
+def save_gz(path, data):
+    path.parent.mkdir(parents=True, exist_ok=True)
+    tmp = path.with_suffix(".part")
+    raw = json.dumps(data, ensure_ascii=False, allow_nan=False, sort_keys=True, separators=(",", ":"))
+    tmp.write_bytes(gzip.compress(raw.encode(), compresslevel=6, mtime=0))
+    tmp.replace(path)
+
+
+def read_gz(path):
+    return json.loads(gzip.decompress(path.read_bytes()))
+
+
+def guard_frames(a, b):
+    require(a.get("prompts") and all(a[k] == b[k] for k in ("projection","ids","prompts","model","cap","task")),
+            "Different targets, weights, prompts or generation budget across engines")
+
+
+def split_prediction(h, theta, c, before, residual):
+    """Separate G(theta - theta_origin) and H(c - c_origin) from the immutable signed rows."""
+    n = len(residual)
+    require(len(before) == n <= len(h["g"]) and n <= len(h["h"]), "Wrong history cursor")
+    gc = h["h"][:n].double() @ c.double().flatten()
+    gt = h["g"][:n].double() @ theta.double().flatten()
+    depth = gc-before
+    shared = gt-(h["origin"][:n].double()-before)
+    error = (depth+shared-torch.tensor(residual, dtype=torch.float64)).abs()
+    limit = float(error.max()) if n else 0.
+    require(limit < 1e-7, "Stage slack cannot be reconstructed from the final summary")
+    return dict(shared=shared.tolist(), depth=depth.tolist(), error=limit)
+
+
+def evidence(tag, n, method="ours", *, partial=False):
+    from experiments.inflora_scaling import protocol as p
+    where = root()/method/tag/str(n)
+    plan = p.plan(tag, n)
+    keys = [r for r in p.read_csv(p.DOC/"stages.csv") if r["tag"] == tag and int(r["budget"]) == n]
+    cfg = read(where/"manifest.json")
+    sig = digest(cfg)
+    info, _ = load_prefix(tag, n)
+    for key, value in dict(schedule=plan.key, prefix=info["state_sha"], tag=tag, budget=n,
+                           dependencies=digest(info["dependencies"]), upstream=SOURCE, rank=8, seed=101,
+                           method=method, clip_theta=1., objective="terminal_ce", lr=.0003,
+                           groups=4, cal_cap=128, metric="identity", rms_limit=.1,
+                           optimizer="continuous_adamw", depth=p.settings(tag)[3]).items():
+        require(cfg[key] == value, f"Unexpected training field {key}")
+    probe = read(where/"check.json")
+    validate_probes(probe)
+    require(probe["signature"] == sig, "Wrong probe for this run")
+    tip = read_tip(where, sig)
+    steps, extra = tip["steps"], tip["extra"]
+    logs = []
+    with (where/"events.jsonl").open() as f:
+        for line in f:
+            if len(logs)+len(info["steps"]) == len(steps) and partial:
+                break
+            logs.append(json.loads(line))
+    require(steps == info["steps"] + logs and tip["g"] == len(steps), "Lost or duplicated train records")
+    total = validate_steps(steps, plan.batches[:len(steps)])
+    require(total == (tip["examples"], tip["tokens"]), "Exposure mismatch")
+    if not partial:
+        complete = read(where/"complete.json")
+        require(complete["steps"] == digest(steps) and complete["signature"] == sig
+                and complete["g"] == len(steps) == len(plan.batches) == cfg["total_steps"]
+                and (complete["examples"], complete["tokens"]) == total == (n, p.target(tag, n)),
+                "Unsealed or incomplete run")
+    h = extra["history"]
+    before = torch.zeros(0, dtype=torch.float64)
+    stages, prior, tokens, examples = [], 0, 0, 0
+    for end, k in plan.ends.items():
+        if end > len(steps):
+            break
+        rec = read(where/f"stage-{k}.json")
+        stage_steps = steps[prior:end]
+        tokens += sum(r["tokens"] for r in stage_steps)
+        examples += sum(r["rows"] for r in stage_steps)
+        audit_boundary(end, examples, tokens, rec["task"], plan.batches[prior:end],
+                       plan.cal[k-1], keys[k-1])
+        require(rec["g"] == end and rec["tokens"] == tokens and rec["examples"] == examples
+                and rec["signature"] == sig and rec["audit"] < 1e-7
+                and rec["conflicts"] == sum(r.get("conflicts",0) > 0 for r in stage_steps)
+                and all(r.get("stage",1) == k for r in stage_steps), "Boundary mismatch")
+        if cfg.get("retained_token_layers") and k > 1:
+            require(stage_steps[0]["exact_gradient"], "Missing per-stage checkpoint verification")
+        if k < len(keys):
+            require(rec["cal_ids"] == digest(plan.cal[k-1]) and len(rec["calibration"]) == 4
+                    and all(s["answers"] == 32 for s in rec["calibration"]), "Wrong calibration")
+        else:
+            require(not rec["calibration"], "Calibration after the final task")
+        state, weight_key = checkpoint(method,tag,n,k)
+        require(weight_key == rec["weights"], "Unexpected model")
+        manifest(state, method, extra["keys"], cfg["depth"])
+        c = state["c"]
+        if k == 1:
+            require(not c.count_nonzero(), "Nonzero correction before the first boundary")
+        else:
+            require(abs(stage_steps[-1]["c_rms"]-float(c.square().mean().sqrt())) < 1e-6,
+                    "Coefficient history mismatch")
+        parts = []
+        for name in state["keys"]:
+            branch, = state["factors"][name]["all"]["branches"]
+            require(branch["a"].shape[0] == branch["b"].shape[1] == cfg["rank"], "Rank drift")
+            parts.extend([branch["a"].flatten(), branch["b"].flatten()])
+        theta = torch.cat(parts)
+        count = len(before)+sum(r["retained"] for r in rec["calibration"])
+        require(count == len(rec["b"]) and h["rho"] == rec["rho"], "Invalid stored history")
+        offset = h["h"][len(before):count].double() @ c.double().flatten()
+        before = torch.cat((before, offset))
+        effect = split_prediction(h, theta, c, before, rec["b"])
+        stages.append(dict(rec, recomputed=effect, parameters=theta.numel(), coefficients=c.numel(),
+                           rms=float(c.square().mean().sqrt()), max_abs=float(c.abs().max())))
+        prior = end
+    require(len(before) == len(h["b"]) and prior == tip["prior_end"], "Unmatched exit rows")
+    if not partial:
+        require(torch.equal(c, extra["c"]) and h["b"].tolist() == stages[-1]["b"], "Final weights mismatch")
+    return dict(configuration=cfg, signature=sig, check=probe, trajectory=stages, steps=steps,
+                step_hash=digest(steps), partial=partial)
+
+
+def key_name(tag, n):
+    return f"{tag}-{n//1000}k"
+
+
+def check_margins(training, raw, i, k, script):
+    history = training["trajectory"]
+    cfg = training["configuration"]
+    require(1 <= i < k <= len(history), "Invalid calibration dates")
+    original, later = history[i-1], history[k-1]
+    src = dict(signature=training["signature"], method=cfg["method"], tag=cfg["tag"], n=cfg["budget"],
+               task=original["task"], origin=i, k=k, original=original["weights"], evaluated=later["weights"],
+               script=script, ids=original["cal_ids"])
+    require(raw["source"] == src and digest(raw["groups"]) == raw["digest"]
+            and len(raw["groups"]) == len(original["calibration"]) == 4, "Stale calibration oracle")
+    cursor = sum(s["retained"] for stage in history[:i-1] for s in stage["calibration"])
+    rows = []
+    for j, (old,r) in enumerate(zip(original["calibration"], raw["groups"], strict=True), 1):
+        require(r["group"] == j and r["answers"] == old["answers"] and r["selected"] == old["selected"]
+                and r["covered"] == old["covered"] and r["eos"] == old["selected_eos"]
+                and 0 <= r["lost_eos"] <= r["eos"]
+                and 0 <= r["lost"]-r["lost_eos"] <= r["selected"]-r["eos"]
+                and 0 <= r["changed_competitor"] <= r["selected"]
+                and 0 <= r["answers_down"] <= r["covered"], "Unexpected calibration coverage")
+        shared = depth = None
+        if old["retained"]:
+            require(abs(r["reference"]-old["margin"]) < 1e-5
+                    and r["predicted"] == later["b"][cursor]
+                    and r["fixed_delta"]+1e-10 >= r["actual_delta"], "Wrong calibrated row or prediction")
+            shared = later["recomputed"]["shared"][cursor]
+            depth = later["recomputed"]["depth"][cursor]
+            cursor += 1
+        else:
+            require(not r["covered"] and all(r[u] is None for u in
+                    ("reference","predicted","fixed_delta","actual_delta")), "Unexpected inactive row")
+        rows.append(dict(r, shared=shared, depth=depth, origin=i, after=k, task=original["task"]))
+    return rows
+
+
+def oracle(training):
+    cfg = training["configuration"]
+    path = root()/"margins"/cfg["method"]/cfg["tag"]/str(cfg["budget"])
+    last = len(training["trajectory"])
+    script = sha(Path(__file__).with_name("margins.py"))
+    return [r for i in range(1,last) for k in sorted({i+1,last})
+            for r in check_margins(training,read(path/f"stage-{i}-to-{k}.json"),i,k,script)]
+
+
+def evaluation(tag, n, engine, methods, *, only=None, suffix=""):
+    from experiments.inflora_scaling import evaluate as ev
+    from looplora.backends import model_snapshot
+    from transformers import AutoTokenizer
+    model, _, names, depth = ev.settings(tag)
+    dev = ev.inputs(tag, "dev")
+    tok = AutoTokenizer.from_pretrained(str(model_snapshot(model)), trust_remote_code=True,
+                                        local_files_only=True)
+    parent = root()/"eval"/(engine+suffix)
+    decoders, entries, by_task = {}, [], {}
+    for method in methods:
+        panels = ["study"] if engine == "vllm" else ["readouts"]
+        last = len(names)
+        stages = only if method != "base" else None
+        cells = select(last, method, panels, stages)
+        for k in sorted(set(k for k,j in cells)):
+            state, key = checkpoint(method,tag,n,k)
+            del state
+            folder = parent/method/tag/str(n)/f"stage-{k}"
+            folded = None
+            for a, j in cells:
+                if a != k:
+                    continue
+                task, rows = names[j-1], dev[j-1]
+                header = read(folder/(task+".json"))
+                decoder = header["source"]["decoder"]
+                if decoder not in decoders:
+                    d = read(parent/"decoders"/(decoder+".json"))
+                    require(digest(d) == decoder and d["engine"] == engine and d["native"] == ev.code_id()
+                            and d["evaluate"] == sha(Path(__file__).with_name("evaluate.py"))
+                            and d["deploy"] == sha(Path(__file__).with_name("deploy.py")), "Changed decoder")
+                    decoders[decoder] = d
+                ids = digest([r["id"] for r in rows])
+                src = dict(task=task, position=j, model=key, kind="primary", engine=engine,
+                           tag=tag, budget=n, method=method, k=k, depth=depth, decoder=decoder,
+                           cap=ev.EVAL_TOKENS[task], ids=ids)
+                if engine == "vllm":
+                    meta, items = verify_file(folder,src,rows)
+                    check_vllm(meta,items,rows,tok)
+                else:
+                    meta, items = ev.verified(folder,src,rows,digest(src))
+                projection = meta["projection_sha256"]
+                require(folded is None or projection == folded, "Q/V changed within a stage")
+                folded = projection
+                require(meta["hardware"] == "NVIDIA A800-SXM4-40GB", "Unmatched hardware")
+                prompts = meta["prompts"] if engine == "vllm" else digest(
+                    [prompt_ids(tok,row["prompt"],2048-src["cap"]) for row in rows])
+                require(by_task.setdefault(task,prompts) == prompts, "Prompt token mismatch")
+                values = grade(task, rows, items, meta["score"])
+                for item, value in zip(items, values, strict=True):
+                    value["hash"] = output_hash(item)
+                record = dict(method=method, k=k, j=j, task=task, ids=ids, prompts=prompts,
+                              hardware=meta["hardware"], device=digest(meta["gpu"])[:12],
+                              model=key, projection=projection, cap=src["cap"], decoder=decoder,
+                              score=100*meta["score"], texts=meta["texts"], rows_sha256=meta["rows_sha256"],
+                              peak=meta["peak"], elapsed=meta["elapsed"], values=values)
+                entries.append(record)
+    require(len(decoders) == 1, "Multiple evaluation configurations")
+    return dict(tag=tag,n=n,engine=engine,decoders=decoders,entries=entries,names=list(names))
+
+
+def validate_pair(vllm, native):
+    require(all(native[k] == vllm[k] for k in ["tag","n","names"]), "Different suites")
+    index = {(r["method"],r["k"],r["j"]):r for r in vllm["entries"]}
+    require(len(index) == len(vllm["entries"]), "Duplicate frame in vLLM")
+    for r in native["entries"]:
+        guard_frames(index[r["method"],r["k"],r["j"]], r)
+
+
+def run(tag, n, sections, methods, partial, output, stages):
+    path = output/key_name(tag,n)
+    if "train" in sections:
+        train = evidence(tag, n, partial=partial)
+        print(tag,n,"training",len(train["trajectory"]),len(train["steps"]),train["step_hash"][:12])
+        if not partial:
+            save_gz(path/"training.json.gz", train)
+    if "vllm" in sections:
+        data = evaluation(tag, n, "vllm", ["base","mixed","ours","inflora","fisher"], only=stages)
+        print(tag,n,"vllm",len(data["entries"]))
+        if not partial:
+            save_gz(path/"vllm.json.gz", data)
+    if "native" in sections:
+        data = evaluation(tag,n,"native",methods,only=stages)
+        print(tag,n,"native",len(data["entries"]))
+        if not partial:
+            validate_pair(read_gz(path/"vllm.json.gz"),data)
+            save_gz(path/"native.json.gz",data)
+    if "margins" in sections:
+        train = read_gz(path/"training.json.gz")
+        require(train["configuration"]["tag"] == tag and train["configuration"]["budget"] == n,
+                "Different experiment")
+        rows = oracle(train)
+        print(tag,n,"margins",len(rows))
+        if not partial:
+            save_gz(path/"margins.json.gz",dict(signature=train["signature"], rows=rows))
+
+
+if __name__ == "__main__":
+    cli = ArgumentParser()
+    cli.add_argument("tag")
+    cli.add_argument("n", type=int)
+    cli.add_argument("--sections", nargs="+", choices=["train","vllm","native","margins"], default=["train","vllm"])
+    cli.add_argument("--methods", nargs="+", default=["ours"])
+    cli.add_argument("--output", type=Path, default=RECORDS)
+    cli.add_argument("--partial", action="store_true")
+    cli.add_argument("--stages", nargs="+", type=int)
+    args = cli.parse_args()
+    require(not args.stages or args.partial, "Stage filters are only permitted for a partial audit")
+    run(**vars(args))

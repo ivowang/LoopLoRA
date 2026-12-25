@@ -1,0 +1,304 @@
+"""Recompute the paper tables from archived numerical outcomes only."""
+import argparse
+from collections import defaultdict
+import csv
+from pathlib import Path
+from statistics import fmean
+
+from experiments.long_training_retention.catalog import require, digest
+from looplora.scoring import task_metric
+from .archive import RECORDS, read_gz, validate_pair
+from .evaluate import select
+from .metrics import summarize, pairs, diagnostic
+
+DISPLAY = dict(ours="分轮校正", inflora="InfLoRA", fisher="多深度 Fisher", mixed="Mixed LoRA",
+               base="底座")
+SERIAL = ("ours", "inflora", "fisher")
+ALL = ["base", *SERIAL, "mixed"]
+MODELS = {"ouro-trace":"Ouro × TRACE", "ouro-crg":"Ouro × CRG",
+          "inkling-trace":"Inkling × TRACE", "inkling-crg":"Inkling × CRG"}
+
+
+def coverage(count, methods, native=False):
+    panels = ["readouts"] if native else ["study"]
+    return {(m,k,j) for m in methods for k,j in select(count,m,panels,None)}
+
+
+def aggregate(source, required):
+    observed = {}
+    per_task = {}
+    for frame in source["entries"]:
+        m,k,j = (frame[x] for x in ("method","k","j"))
+        require(frame["task"] == source["names"][j-1] and (m,k,j) not in observed, "Duplicate or stale cell")
+        values = frame["values"]
+        require(values and abs(frame["score"]-fmean(x["value"] for x in values)) < 1e-8, "Wrong score")
+        info = (frame.get("ids"),frame.get("prompts"),[x["cluster"] for x in values])
+        require(info == per_task.setdefault(j, info), "Different eval IDs, prompts or duplicates")
+        observed[m,k,j] = values
+    require(set(observed) == required, "Incomplete or extraneous evaluation panel")
+    return observed
+
+
+def compare_engines(vllm,native):
+    validate_pair(vllm,native)
+    index = {(f["method"],f["k"],f["j"]):f for f in vllm["entries"]}
+    for y in native["entries"]:
+        m,k,j = (y[field] for field in ("method","k","j"))
+        x = index[m,k,j]
+        xy = list(zip(x["values"],y["values"],strict=True))
+        yield dict(method=m, stage=k, position=j, task=y["task"], count=len(xy),
+                   changed_tokens=sum(a["hash"] != b["hash"] for a,b in xy),
+                   changed_score=sum(a["value"] != b["value"] for a,b in xy),
+                   vllm=x["score"], native=y["score"], vllm_minus_native=x["score"]-y["score"])
+
+
+def trajectory_rows(training):
+    steps = training["steps"]
+    require(not training["partial"] and training["signature"] == digest(training["configuration"])
+            and training["step_hash"] == digest(steps), "Wrong training digest")
+    start = 0
+    for r in training["trajectory"]:
+        k = r["stage"]
+        portion = steps[start:r["g"]]
+        active = [x for x in portion if x.get("conflicts",0) > 0]
+        require(len(active) == r["conflicts"], "Unverified conflicting step")
+        cal = r["calibration"]
+        shared = sum(x["gain_shared"] for x in active)
+        extra = sum(x["gain_joint"]-x["gain_shared"] for x in active)
+        yield dict(stage=k, task=r["task"], end=r["g"], steps=len(portion),
+                   examples=sum(x["rows"] for x in portion), tokens=sum(x["tokens"] for x in portion),
+                   micro=sum(x["micro"] for x in portion), elapsed=portion[-1]["elapsed"],
+                   peak_gib=r["peak_bytes"]/2**30, cal_seconds=r["cal_seconds"],
+                   correction_seconds=sum(x.get("correction_seconds",0.) for x in portion),
+                   active=len(active), fraction=len(active)*100/len(portion), row_count=len(r["b"]),
+                   selected=sum(x["selected"] for x in cal), covered=sum(x["covered"] for x in cal),
+                   eos=sum(x["selected_eos"] for x in cal), only_eos=sum(x["only_eos"] for x in cal),
+                   shared=shared, extra=extra, extra_pct=100*extra/shared if shared else None,
+                   nonzero=sum(x["z_norm"]>0 for x in active), c_rms=r["rms"], c_max=r["max_abs"],
+                   max_violation=max(x.get("violation",0) for x in portion),
+                   min_slack=min(x.get("slack_min",0) for x in portion), audit=r["recomputed"]["error"])
+        start = r["g"]
+    require(start == len(steps), "Uncommitted updates")
+
+
+def fmt(value, places=2):
+    return "—" if value is None else f"{value:.{places}f}"
+
+
+def table(header,rows):
+    out = ["| "+" | ".join(header)+" |", "|---|"+"---:|"*(len(header)-1)]
+    for row in rows:
+        require(len(row)==len(header), "Table layout")
+        out.append("| "+" | ".join(map(str,row))+" |")
+    out.append("")
+    return out
+
+
+def save_csv(dest,rows):
+    names = dict.fromkeys(k for r in rows for k in r)
+    with dest.open("w",encoding="utf-8",newline="") as stream:
+        w = csv.DictWriter(stream, fieldnames=names,lineterminator="\n")
+        w.writeheader()
+        w.writerows(rows)
+
+
+def displays(title, totals, tasks, data, names, comparisons, tracks, stages, oracle, generation):
+    size = len(names)
+    lines = ["# "+title+" · 历史冲突下的分轮校正", "",
+             "[全组比较和口径](README.md) · [方法及复现](../README.md) · [逐任务 CSV](tasks.csv) · [阶段统计](training.csv)", "",
+             "## 同预算、同一 vLLM 调度", "",
+             "每项等权。U 是本项训练前，A 是本项刚学完，P 是全部训练后，F = A − P。旧任务不含最后一项。Mixed 只测终点。单位为百分点。", ""]
+    metrics = ("U","learning","A","P","F","F_old","loss_old","gain_old")
+    lines += table(["方法","U","A − U","A","P","F","旧项 F","旧项失分","旧项得分"],
+                   [[DISPLAY[m],*(fmt(totals[m].get(k)) for k in metrics)] for m in (*SERIAL,"mixed")])
+    lines += ["### 同一题目的配对分差", "",
+              "分轮校正减去表中对照。正的 ΔF 表示净遗忘更多。方括号为按任务内重复提示成组重采样的逐项 95% 区间，固定训练结果。", ""]
+    def interval(r,k):
+        return f'{r[k]:+.2f} [{r[k+"_lo"]:+.2f}, {r[k+"_hi"]:+.2f}]'
+    lines += table(["对照","ΔA","ΔP","旧项 ΔF","ΔA − ΔU"],
+                   [[DISPLAY[m],*(interval(v,k) for k in ("A","P","F_old","learning"))]
+                    for m,v in comparisons.items()])
+    lines += ["旧二值任务中，两种方法均在学完时答对的题按任务合并计数。不同对照的共同题集可不同。", ""]
+    lines += table(["对照","共同答对","分轮校正失答","对照失答","逐一去掉一项的 ΔP 范围"],
+                   [[DISPLAY[m],v["common"],v["ours_lost"],v["ref_lost"],
+                     f'{v["P_loo_low"]:+.2f} 至 {v["P_loo_high"]:+.2f}'] for m,v in comparisons.items()])
+    lines += ["## 训练阶段 × 评测任务", "",
+              "行表示刚训练完的任务，列按同一顺序编号。每格使用该行对应权重在该列全部开发题上的自由生成。对角线为 A，末行为 P，对角线上方一格为下一项的 U。", ""]
+    def matrix_row(k):
+        return [str(k)+" "+names[k-1],
+                *[("**" if k==j else "")+fmt(fmean(x["value"] for x in data["ours",k,j]))+
+                  ("**" if k==j else "") for j in range(1,size+1)]]
+    lines += table(["分轮校正",*map(str,range(1,size+1))],[matrix_row(k) for k in range(1,size+1)])
+    lines += ["## 逐任务分数", "",
+              "每个顺序方法一行三项，依次为进入前、刚学完、最终。Mixed 给出终点。", ""]
+    lines += table(["任务","题数",*(DISPLAY[m]+" U / A / P" for m in SERIAL),"Mixed"],
+                   [[name,tasks["ours"][j]["count"],
+                     *[" / ".join(fmt(tasks[m][j][key]) for key in ("U","A","P")) for m in SERIAL],
+                     fmt(tasks["mixed"][j]["P"])] for j,name in enumerate(names)])
+    for m in SERIAL:
+        lines += ["### "+DISPLAY[m]+" 的学习与保留", "",
+                  "失分和得分分别取逐题下降与上升的绝对值，再除以全部题数。二值任务另列由对转错和由错转对的题数。连续任务不将小幅波动计作对错翻转。", ""]
+        lines += table(["任务","A − U","F","失分","得分","对转错","错转对","P − Mixed"],
+                       [[r["task"], *(fmt(r[k]) for k in ("learning","F","loss","gain")),
+                         *(v if v is not None else "—" for v in (r["lost"],r["new"])),
+                         fmt(r["P_minus_M"])] for r in tasks[m]])
+    lines += ["### 分轮校正的二值任务逐题轨迹", "",
+              "只观察各阶段结束后的生成。“恢复”指即时答对、中途答错、最终又答对。“后续才对”指即时没答对，后续至少一次答对。末项没有后继训练。", ""]
+    lines += table(["任务","即时对","始终对","恢复","最终失答","后续才对","其中最终失答","始终未对"],
+                   [[r["task"],*(r[k] for k in ("initial","initial_retained_always","initial_recovered",
+                                                 "initial_lost","late","late_lost","never"))] for r in tracks])
+    lines += ["## 训练中校正何时发生", "",
+              "触发步为原始 AdamW 提议使至少一条历史行的可用余量小于零的更新。局部增量是触发步分轮解的一阶收益之和相对同一状态共享解的增加比例。系数 RMS 取该阶段末实际存储的值。历史行数和所选位置均在退出任务时统计，最后一项结束后不再标定。", ""]
+    lines += table(["任务","更新","触发","占比 %","非零校正步","局部增量 %","系数 RMS","历史行数","所选位置","其中 EOS"],
+                   [[r["task"],r["steps"],r["active"],fmt(r["fraction"]),r["nonzero"],
+                     fmt(r["extra_pct"],4),fmt(r["c_rms"],6),r["row_count"],r["selected"],r["eos"]] for r in stages])
+    if oracle:
+        lines += ["### 固定标定位置上的间隔变化", "",
+                  "以下为离线重算，使用训练片原有的参考前缀和选中位置。按每组内各题等权后再对有效组等权。预测等于共享因子项加轮次系数项。固定竞争者沿用退出时的次选 token，当前竞争者取新权重下最高的非目标 token。失去领先包含并列。", ""]
+        lines += table(["旧任务","读到第几项","预测","其中系数项","固定竞争者","当前竞争者","失去领先 / 非 EOS","失去领先 / EOS"],
+                       [[r["task"],r["after"],fmt(r["predicted"],3),fmt(r["depth"],3),fmt(r["fixed_delta"],3),
+                         fmt(r["actual_delta"],3),f'{r["lost"]-r["lost_eos"]} / {r["selected"]-r["eos"]}',
+                         f'{r["lost_eos"]} / {r["eos"]}'] for r in oracle])
+        lines += ["[各组原始统计](margin-groups.csv) · [间隔误差分解](margins.csv)", ""]
+    if generation:
+        lines += ["## 同一权重的原生解码器复核", "",
+                  "两端逐格核对权重、提示 token、题目顺序和长度上限。原生解码沿用动机实验的分批方式。题次包含各任务即时分和末阶段各任务，最后一项只计一次。", ""]
+        lines += table(["方法","总题次","生成 token 不同","得分不同","原生 A","原生 P","原生 F","vLLM P − 原生 P"],
+                       [[DISPLAY[g["method"]],g["count"],g["changed_tokens"],g["changed_score"],fmt(g["A"]),fmt(g["P"]),
+                         fmt(g["F"]),fmt(g["gap"])] for g in generation])
+        lines += ["[逐格跨引擎比较](decoders.csv)", ""]
+    return "\n".join(lines)
+
+
+def margins_panel(obj):
+    groups = defaultdict(list)
+    for row in obj["rows"]:
+        groups[row["origin"],row["after"]].append(row)
+    for (i,k), rows in sorted(groups.items()):
+        valid = [r for r in rows if r["covered"]]
+        require(len(rows) == 4 and len(valid) > 0, "Missing margin group")
+        out = dict(task=rows[0]["task"],origin=i,after=k,
+                   **{key:sum(r[key] for r in rows) for key in
+                      ("selected","eos","lost","lost_eos","covered","answers_down","changed_competitor")})
+        for key in ("reference","predicted","depth","shared","fixed_delta","actual_delta"):
+            out[key] = fmean(r[key] for r in valid)
+        out["linearization"] = out["predicted"]-out["fixed_delta"]
+        out["competitor"] = out["fixed_delta"]-out["actual_delta"]
+        yield out
+
+
+def run(records=RECORDS, output=None):
+    output = output or records.parent
+    datasets = defaultdict(list)
+    overview = ["# 历史冲突下的分轮校正 · 开发集结果", "",
+                "[论文 §4.16](../../../paper.md#416-历史冲突下的分轮校正) · [方法与复现](../README.md) · [数值归档](records) · [旧版原生解码曲线](../../long_training_retention/report/overview.md)", "",
+                "固定种子 101。每个预算独立完成 TRACE 8 项或 CRG 10 项训练。1k 为 1,000 次样本暴露，重复出现也计数。以下各列按同一预算、同一底座和相同 vLLM 设置比较。跨引擎复测在分组页另列。", "",
+                "## 最终分 P 和刚学完的分数 A", "",
+                "每个顺序方法列依次显示 P / A，越高越好。Mixed 只列 P。点击组名查看该预算的完整训练阶段 × 评测任务矩阵、逐题变化和历史间隔检查。", ""]
+    main, retention, comparisons, effects = [], [], [], []
+    sources = [x for x in records.iterdir() if x.is_dir() and (x/"vllm.json.gz").exists()]
+    require(sources, "No complete vLLM trajectory found")
+    sources.sort(key=lambda p: (list(MODELS).index(p.name.rsplit("-",1)[0]),
+                                int(p.name.rsplit("-",1)[1][:-1])))
+    for path in sources:
+        ev, tr = read_gz(path/"vllm.json.gz"), read_gz(path/"training.json.gz")
+        tag,n,names = ev["tag"],ev["n"],ev["names"]
+        cfg = tr["configuration"]
+        size = len(names)
+        require(cfg["tag"] == tag and cfg["budget"] == n and cfg["method"] == "ours"
+                and ev["engine"] == "vllm" and size == (8 if tag.endswith("trace") else 10)
+                and path.name == f"{tag}-{n//1000}k" and names == [s["task"] for s in tr["trajectory"]],
+                "Inconsistent training and evaluation files")
+        for r in ev["entries"]:
+            if r["method"] == "ours":
+                require(r["model"] == tr["trajectory"][r["k"]-1]["weights"], "Wrong trained model")
+        panel = aggregate(ev,coverage(size,ALL))
+        totals, tasks = summarize(panel,names,SERIAL)
+        training = list(trajectory_rows(tr))
+        paired, examples = {}, []
+        paths = [dict(position=j, task=name, **diagnostic(panel,"ours",j,size))
+                 for j,name in enumerate(names[:-1],1) if task_metric(name) == "accuracy"]
+        meta = dict(tag=tag,budget=n)
+        cells = [dict(meta, **{k:v for k,v in f.items() if k!="values"},
+                      rows=len(f["values"]), generated_tokens=sum(r["tokens"] for r in f["values"]))
+                 for f in ev["entries"]]
+        datasets["cells"] += cells
+        datasets["training"] += [dict(meta,**r) for r in training]
+        datasets["paths"] += [dict(meta,**r) for r in paths]
+        for m in [*SERIAL,"mixed"]:
+            datasets["budgets"].append(dict(meta,method=m,**totals[m]))
+            datasets["tasks"] += [dict(meta,method=m,**r) for r in tasks[m]]
+        for m in SERIAL[1:]:
+            result, per_task = pairs(panel,names,m)
+            paired[m] = result
+            datasets["pairs"].append(dict(meta,ref=m,**result))
+            datasets["pair-tasks"] += [dict(meta,ref=m,**r) for r in per_task]
+        margins, alternate = [], []
+        if (path/"margins.json.gz").exists():
+            raw = read_gz(path/"margins.json.gz")
+            require(raw["signature"] == tr["signature"] and len(raw["rows"]) == 4*(2*size-3),
+                    "Incomplete margin probes")
+            margins = list(margins_panel(raw))
+            datasets["margin-groups"] += [dict(meta,**r) for r in raw["rows"]]
+            datasets["margins"] += [dict(meta,**r) for r in margins]
+        if (path/"native.json.gz").exists():
+            native = read_gz(path/"native.json.gz")
+            methods = sorted({f["method"] for f in native["entries"]})
+            aggregate(native,coverage(size,methods,native=True))
+            comparisons_native = list(compare_engines(ev,native))
+            datasets["decoders"] += [dict(meta,**r) for r in comparisons_native]
+            for m in methods:
+                group = [r for r in comparisons_native if r["method"] == m]
+                p = fmean(r["native"] for r in group if r["stage"] == size)
+                a = fmean(r["native"] for r in group if r["stage"] == r["position"])
+                measures = dict(method=m, A=a, P=p, F=a-p, gap=totals[m]["P"]-p,
+                                **{k:sum(r[k] for r in group) for k in ("count","changed_tokens","changed_score")})
+                alternate.append(measures)
+                datasets["native"].append(dict(meta,**measures))
+        title = MODELS[tag]+" "+str(n//1000)+"k"
+        page = displays(title, totals, tasks, panel, names, paired, paths, training, margins, alternate)
+        (output/(path.name+".md")).write_text(page,encoding="utf-8")
+        label = f"[{title}]({path.name}.md)"
+        main.append([label,*[fmt(totals[m]["P"])+" / "+fmt(totals[m]["A"]) for m in SERIAL],
+                     fmt(totals["mixed"]["P"])])
+        retention.append([label,*[fmt(totals[m]["F_old"]) for m in SERIAL],
+                          *[fmt(totals[m]["loss_old"])+" / "+fmt(totals[m]["gain_old"]) for m in SERIAL]])
+        for ref,res in paired.items():
+            comparisons.append([label,DISPLAY[ref],*(f'{res[k]:+.2f}' for k in
+                               ("U","learning","A","F_old","P"))])
+        count = sum(x["steps"] for x in training[1:])
+        active = sum(x["active"] for x in training)
+        gap = sum(x["extra"] for x in training)
+        denom = sum(x["shared"] for x in training)
+        end = [r for r in margins if r["after"] == size]
+        effects.append([label,f"{active:,} / {count:,}",fmt(active*100/count),
+                        fmt(gap*100/denom if denom else None,4),fmt(training[-1]["c_rms"],5),
+                        *[fmt(fmean(r[f] for r in end) if end else None,3)
+                          for f in ("predicted","fixed_delta","actual_delta")]])
+        print(title,"P",*(fmt(totals[m]["P"]) for m in [*SERIAL,"mixed"]))
+    overview += table(["组别与预算",*(DISPLAY[m] for m in SERIAL),"Mixed"],main)
+    overview += ["## 旧任务净遗忘和双向变化", "",
+                 "净遗忘 F = A − P，正数表示下降，负数表示净提升。各任务按题均分，任务间再作等权平均。末项不参与本表。失分与得分列分别表示所有题中下降与上升部分的均值，二者之差为 F。", ""]
+    overview += table(["组别",*(DISPLAY[m]+" F" for m in SERIAL),
+                       *(DISPLAY[m]+" 失分 / 得分" for m in SERIAL)],retention)
+    overview += ["## 进入任务前、当前学习和后续变化", "",
+                 "以下均为分轮校正减去同一行的对照。U 是当前任务开训前的分数，A − U 是该任务本段变化。两者之和等于 A。ΔP 等于 ΔA 减去旧项 ΔF 乘以旧项数占比。", ""]
+    overview += table(["组别","对照","ΔU","Δ(A − U)","ΔA","旧项 ΔF","ΔP"],comparisons)
+    overview += ["## 校正使用量与标定间隔", "",
+                 "更新次数不含没有历史的首段。局部增量按触发步累计一阶收益计算。终点间隔取每个旧任务的有效标定组平均，再对旧任务等权。正值表示所选历史位置相对刚学完时的平均间隔增加。位置选择和标定过程只用训练片。", ""]
+    overview += table(["组别","触发 / 有历史步数","触发 %","局部增量 %","系数 RMS","预测","固定竞争者","当前竞争者"],effects)
+    overview += ["## 统计范围", "",
+                 "- 同题误差使用任务内规范化提示文本分组，成组重采样 4,000 次，每次保留组内所有重复行，方法和阶段使用相同索引。区间为逐个比较的 2.5% 和 97.5% 分位数，不覆盖随机种子、任务顺序或其他数据集的变化。",
+                 "- TRACE 的 MeetingBank、Py150、20Minuten 使用连续指标，其他五项和 CRG 用二值计分。额外列出 TRACE 空白字符敏感性、长度上限命中率和同一提示等权的分数。正式成绩使用原始文本。", "",
+                 "## 数据文件", "",
+                 " · ".join(f"[{f}.csv]({f}.csv)" for f in datasets),""]
+    for name,rows in datasets.items():
+        save_csv(output/(name+".csv"),rows)
+    (output/"README.md").write_text("\n".join(overview),encoding="utf-8")
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--records", type=Path, default=RECORDS)
+    parser.add_argument("--output", type=Path)
+    run(**vars(parser.parse_args()))

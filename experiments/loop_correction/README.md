@@ -99,3 +99,20 @@ python -m experiments.loop_correction.margins ouro-crg 64000
 # 指定一个已经完成的切换
 python -m experiments.loop_correction.margins ouro-crg 64000 --origins 1 --at 2
 ```
+
+### 从逐题数值重建结果
+
+使用与原生训练一致的环境，令两个 Inkling 路径变量指向同一快照。下面第一步复算已完成的训练轨迹和主生成结果。第二步要求原生 A、P 及相邻阶段和终点的标定间隔均已完成。若仅有其中一项，只给相应的 `--sections`。仓库保留数值分数、重复提示的组序号、输出 token 序列摘要、模型和推理实现摘要、标定组统计及逐步日志。原始提示、回答文本、参数和优化器留在本地。
+
+```bash
+export CUDA_VISIBLE_DEVICES=""
+export LOOPLORA_INKLING_SNAPSHOT="$INKLING_SNAPSHOT"
+python -m experiments.loop_correction.archive ouro-crg 64000 --sections train vllm
+python -m experiments.loop_correction.archive ouro-crg 64000 --sections native margins
+# 仅依赖主仓库和随附数值归档，无需模型、训练文件或 GPU。
+OPENBLAS_NUM_THREADS=1 python -m experiments.loop_correction.report
+```
+
+训练核对从首批和最新断点读取逐步记录及样本顺序，并用末端的 $G,H$ 和各阶段实际因子在 CPU 复算 $b$。每行分解为 $G_j(\theta-\theta_j)$ 与 $H_j(c-c_j)$。间隔组通过标定 ID、退出权重、后续权重、覆盖统计和余量行号与同一轨迹对应。评测核对要求整组提示及任务顺序一致，按各项原始判分器逐题复算。原生与 vLLM 同阶段的实际 Q/V、提示 token 摘要、题号和长度上限必须一致。训练中的离线检查可用 `--partial --sections train`，此模式不写结果归档。
+
+`metrics.py` 汇总时先取同一任务所有题的均值，再对任务平均。净遗忘使用刚学完减终点。旧任务口径排除末项。二值任务另计两种方法刚学完时共同答对题的失答数。区间在任务内给相同规范化提示的题统一分组，重复抽组 4,000 次，每个重采样中的所有列使用同一行索引。只反映给定权重和任务序的题目变化。

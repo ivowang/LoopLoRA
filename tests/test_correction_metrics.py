@@ -73,3 +73,6 @@ class Metrics(unittest.TestCase):
         self.assertEqual(stats["initial_lost"], 0)
         self.assertEqual(stats["initial_recovered"], 1)
         self.assertEqual(stats["initial_retained_always"], 0)
+        panel["ours",2,1].reverse()
+        with self.assertRaises(ValueError):
+            diagnostic(panel, "ours", 1, 3)
