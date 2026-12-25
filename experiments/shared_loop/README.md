@@ -155,6 +155,7 @@ Inkling TRACE 的独立 Lag 预检在 64 个首位置的零到非零倒数秩变
 - [report.py](report.py) 复核训练与匿名开发审计、原有权重及所有阶段的历史对齐解码，将完整矩阵、训练日志和证据摘要写入本目录的 report 子目录。每项训练核对逐步样本批次、优化器步、epoch、目标 token 数和 CE。外部历史对齐的评分器依然知道生成长度上限。
 - [paired.py](paired.py) 读取上一步的矩阵。以相同分词结果及截断后的提示为簇，在任务内重抽 2,000 次，共享各方法和时点的样本索引。重算单题得分、区间、任务对差值的贡献及 CRG 共同即时答对题在末阶段的去向。这些区间不包含训练种子不确定性。
 - [stability.py](stability.py) 对刚学完到末阶段的每一题分开统计曾经失答、后来恢复、最终失答、新增正确，以及连续分数的正负部分。另列去空白、格式与按评测列逐项剔除。训练数据和最终检查点保持不变。
+- [final_switch.py](final_switch.py) 在看到 TRACE 的 SD-LoRA 切换结果后补充。复算最后一次切换前共同答对的题，在两种方法上分别统计双方保留、仅一方保留与双方失答的数量。分差仍覆盖含连续评分的全部旧任务。
 - [result_view.py](result_view.py) 复核 40 张矩阵、116 个方法对与 928 个旧题切换分差，按[逐次切换分解](../../docs/studies/cross-loop-operators/cooperation.md#5从完整矩阵拆解旧题变化)重建每个方法对的最终差值。生成可离线查看的 `report/trajectories.html` 和 `report/switch-contributions.csv`。在已安装 Node.js 和 Playwright 的环境中，执行 `node tests/shared_loop_browser.cjs` 可按四种屏幕宽度核对页面中的逐项数值和切换规则。
 - [optimization.py](optimization.py) 在固定输入复核后独立重建每次切换的实际保护项，包括入口统计、阻尼及分母。逐步核对裁剪判断，按参数组复算梯度及实际位移。另用相同的方向内积定义测量原生、仅保护、组合三种 SD-LoRA 的旧方向合成范数和余弦。详见[训练复核](../../docs/studies/cross-loop-operators/checks.md#6固定配方的训练复核)。
 - [local_sources.py](local_sources.py) 对旧任务和本段新任务分别复算同一冻结输入上的输出变化。报告共享分支相对原方法的幅度，以及 SD-LoRA 内部新增方向与旧幅度的分量。此项[探索性检验](../../docs/studies/cross-loop-operators/fixed-inputs.md#扩展到当期任务的分支变化)在看到部分训练权重后补充，独立于测试和选参。
@@ -174,6 +175,7 @@ CUDA_VISIBLE_DEVICES="" "$py" -m experiments.shared_loop.report
 CUDA_VISIBLE_DEVICES="" "$py" -m experiments.shared_loop.timing
 CUDA_VISIBLE_DEVICES="" "$py" -m experiments.shared_loop.paired
 CUDA_VISIBLE_DEVICES="" "$py" -m experiments.shared_loop.stability
+CUDA_VISIBLE_DEVICES="" "$py" -m experiments.shared_loop.final_switch
 CUDA_VISIBLE_DEVICES="" "$py" -m experiments.shared_loop.result_view
 CUDA_VISIBLE_DEVICES="" "$py" -m experiments.shared_loop.paper_figures
 ```
