@@ -1,8 +1,10 @@
 # 共享跨轮 Q/V 适配与持续学习
 
-**2026-12-24 实施版**　[本批固定配方、检查与复现命令](../../../experiments/shared_loop/README.md)。不使用任务编号、提示路由或任务专属的共享模块。独立版在训练分界只更新统计并按基线重置优化器。既有实验见 [paper.md](../../../paper.md)。
+**2026-12-25 实施版**　[本批固定配方、检查与复现命令](../../../experiments/shared_loop/README.md)。不使用任务编号、提示路由或任务专属的共享模块。独立版在训练分界只更新统计并按基线重置优化器。既有实验见 [paper.md](../../../paper.md)。
 
 [方法与推导](method.md) · **[与 SD-LoRA 等方法联合训练](cooperation.md)** · [完整实验协议](protocol.md) · [实现验收](checks.md) · [固定输入检验](fixed-inputs.md) · [旧 WM 诊断](diagnosis.md) · [文档索引](../../README.md)
+
+[旧题和当期题的分支变化](../../../experiments/shared_loop/report/local-sources.md) · [训练过程和历史项复算](../../../experiments/shared_loop/report/optimization.md) · [开发集分支回退](rollback.md) · [vLLM 调度测量](throughput.md)
 
 ## 研究问题
 
@@ -26,7 +28,7 @@ $$
 
 ## 优先看哪些方法
 
-下表是之前种子 11 的独立基线净遗忘 $L=-{\rm BWT}$，正值越大表示旧项平均下降越多。来自[主表原始值](../../results.csv)，尚无联合版成绩。
+下表是之前种子 11 的独立基线净遗忘 $L=-{\rm BWT}$，正值越大表示旧项平均下降越多。来自[主表原始值](../../results.csv)。本节只列原生方法的历史口径。
 
 | 原方法 | Ouro TRACE | Inkling TRACE | Ouro CRG | Inkling CRG | 用途 |
 |---|---:|---:|---:|---:|---|
