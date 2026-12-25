@@ -114,6 +114,22 @@ python -m experiments.loop_correction.margins ouro-crg 64000
 python -m experiments.loop_correction.margins ouro-crg 64000 --origins 1 --at 2
 ```
 
+### 普通顺序 LoRA 对照
+
+动机分支在本实验启动后提交了 [Ouro × CRG 的普通顺序 LoRA 训练记录](https://github.com/ivowang/LoopLoRA/tree/fc158a51d1364273f0a0faccd333750cfe97514c/experiments/inflora_scaling/plain)。这项补充比较使用另一台训练机上对应的十个阶段权重。Git 仓库存放记录和摘要，重跑生成需要另外取得参数文件。按原文件名将权重置于 `$LOOP_CORRECTION_ROOT/controls/inflora-20261222/sequential_lora/ouro-crg/<预算>/models/<六位步号>.pt`。每个文件都按相应记录中的 SHA-256 校验。仓库需有该提交，可单独抓取原分支，无需切换工作树。
+
+主评测和训练数值归档完成后，在原生环境核验训练批次、种子、学习率、初始化和任务切换，再在 Ouro 的 vLLM 环境重测 10 × 10 个单元。复用 `plain` 的单组 Q/V 因子格式，四轮系数全部为零。文件夹 `eval/vllm-published` 与本机的权重和推理结果分开。每个阶段都用相同的 vLLM 版本、贪心调度、提示与长度上限，导出时重新按题判分。训练设备和运行环境可能不同，报告首批 CE 和首段因子是否逐位相同，不将跨环境分差仅归因于校正步骤。
+
+```bash
+python -m experiments.loop_correction.serial_reference ouro-crg verify 64000
+# 切换到 Ouro vLLM 环境
+python -m experiments.loop_correction.serial_reference ouro-crg vllm 64000
+# 切回原生环境
+CUDA_VISIBLE_DEVICES="" python -m experiments.loop_correction.serial_reference ouro-crg export 64000
+```
+
+若后续预算公布于更新提交，在三条命令后使用对应的 `--revision <完整提交哈希>`。导出的 `serial.json.gz` 包含逐题数值和来源信息。离线报告按相同题序合并两套数据，额外给出逐项的即时分、终点分、净遗忘及配对分差。
+
 ### 从逐题数值重建结果
 
 使用与原生训练一致的环境，令两个 Inkling 路径变量指向同一快照。下面第一步复算已完成的训练轨迹和主生成结果。第二步要求原生 A、P 及相邻阶段和终点的标定间隔均已完成。若仅有其中一项，只给相应的 `--sections`。仓库保留数值分数、重复提示的组序号、输出 token 序列摘要、模型和推理实现摘要、标定组统计及逐步日志。原始提示、回答文本、参数和优化器留在本地。

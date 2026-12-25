@@ -13,7 +13,7 @@ from .evaluate import select
 from .metrics import summarize, pairs, diagnostic, influence, operation, margin_signs
 
 DISPLAY = dict(ours="分轮校正", inflora="InfLoRA", fisher="多深度 Fisher", mixed="Mixed LoRA",
-               base="底座")
+               base="底座",plain="顺序 LoRA")
 SERIAL = ("ours", "inflora", "fisher")
 ALL = ["base", *SERIAL, "mixed"]
 MODELS = {"ouro-trace":"Ouro × TRACE", "ouro-crg":"Ouro × CRG",
@@ -150,6 +150,64 @@ def save_csv(dest,rows):
         w.writerows(rows)
 
 
+def stage_matrix(data,names,method):
+    axis = range(1,len(names)+1)
+    def row(k):
+        scores = [fmt(fmean(x["value"] for x in data[method,k,j])) for j in axis]
+        scores[k-1] = "**"+scores[k-1]+"**"
+        return [str(k)+" "+names[k-1],*scores]
+    return table([DISPLAY[method],*map(str,axis)],[row(k) for k in axis])
+
+
+def cell_rows(meta,observations):
+    return [dict(meta,**{k:v for k,v in f.items() if k!="values"},
+                 rows=len(f["values"]),generated_tokens=sum(r["tokens"] for r in f["values"]))
+            for f in observations]
+
+
+def serial_comparison(ev,tr,ref,datasets,title):
+    from .serial_reference import validate
+    validate(tr,ev,ref)
+    cfg = ref["evidence"]
+    raw = dict(ev,entries=ev["entries"]+ref["entries"])
+    names = ev["names"]
+    data = aggregate(raw,coverage(len(names),[*ALL,"plain"]))
+    totals,tasks = summarize(data,names,["ours","plain"])
+    paired,individual = pairs(data,names,"plain")
+    meta = dict(tag=ev["tag"],budget=ev["n"])
+    datasets["budgets"].append(dict(meta,method="plain",**totals["plain"]))
+    datasets["tasks"] += [dict(meta,method="plain",**r) for r in tasks["plain"]]
+    datasets["pairs"].append(dict(meta,ref="plain",**paired))
+    datasets["pair-tasks"] += [dict(meta,ref="plain",**r) for r in individual]
+    datasets["cells"] += cell_rows(meta,ref["entries"])
+    datasets["serial-source"].append(dict(meta,**{k:v for k,v in cfg.items() if k!="models"}))
+    revision = cfg["revision"]
+    url = f'https://github.com/ivowang/LoopLoRA/blob/{revision}/experiments/inflora_scaling/plain/evidence/{ev["n"]}.json'
+    same = "相同" if cfg["same_first_factors"] else "不同"
+    intro = ["## 另一个训练环境中的普通顺序 LoRA","",
+             f'按[训练记录]({url})核验另一台训练机上对应的十个阶段权重，在本机按相同的 vLLM 设置重新生成。'
+             f'初始参数摘要相同，{cfg["steps"]:,} 步的样本次序、批大小、微批数和监督 token 数逐步一致。'
+             f'分轮校正、顺序 LoRA 的首批 CE 分别为 {cfg["candidate_ce"]:.6f}、{cfg["first_ce"]:.6f}，'
+             f'梯度范数分别为 {cfg["candidate_norm"]:.6f}、{cfg["first_norm"]:.6f}。'
+             f'首段均未使用历史约束，退出首段时两套因子的摘要{same}。分差包含跨环境训练的数值差异。',""]
+    intro += stage_matrix(data,names,"plain")
+    intro += ["表中分差均为分轮校正减顺序 LoRA。ΔF 为正表示分轮校正净遗忘更多。",""]
+    fields = ("A","P","F")
+    intro += table(["任务","顺序 LoRA A","顺序 LoRA P","顺序 LoRA F","ΔA","ΔP","ΔF"],
+                   [[r["task"],*[fmt(r[k]) for k in fields],*[f'{d[k]:+.2f}' for k in fields]]
+                    for r,d in zip(tasks["plain"],individual,strict=True)])
+    summary = [title,*[" / ".join(fmt(totals[m][k]) for k in ("A","P","F_old")) for m in ("ours","plain")],
+               *[f'{paired[k]:+.2f}' for k in ("learning","A","F_old","P")],same]
+    return summary,"\n".join(intro)
+
+
+def serial_table(rows):
+    return ["普通顺序 LoRA 的权重来自另一台训练机。逐步核对训练批次和监督 token 数，再在本机按相同的 vLLM 队列重测完整矩阵。"
+            "初始化一致，首段两者都只训练共享因子。末列比较首段训练结束后的因子摘要。该比较包含训练环境差异。"
+            "分差为分轮校正减顺序 LoRA。", ""] + table(
+        ["组别","分轮校正 A / P / 旧项 F","顺序 LoRA A / P / 旧项 F","Δ(A − U)","ΔA","旧项 ΔF","ΔP","首段因子"],rows)
+
+
 def displays(title, totals, tasks, data, names, comparisons, tracks, stages, oracle, generation,
              transitions, endpoints):
     size = len(names)
@@ -173,11 +231,7 @@ def displays(title, totals, tasks, data, names, comparisons, tracks, stages, ora
                      f'{v["P_loo_low"]:+.2f} 至 {v["P_loo_high"]:+.2f}'] for m,v in comparisons.items()])
     lines += ["## 训练阶段 × 评测任务", "",
               "行表示刚训练完的任务，列按同一顺序编号。每格使用该行对应权重在该列全部开发题上的自由生成。对角线为 A，末行为 P，对角线上方一格为下一项的 U。", ""]
-    def matrix_row(k):
-        return [str(k)+" "+names[k-1],
-                *[("**" if k==j else "")+fmt(fmean(x["value"] for x in data["ours",k,j]))+
-                  ("**" if k==j else "") for j in range(1,size+1)]]
-    lines += table(["分轮校正",*map(str,range(1,size+1))],[matrix_row(k) for k in range(1,size+1)])
+    lines += stage_matrix(data,names,"ours")
     lines += ["## 逐任务分数", "",
               "每个顺序方法一行三项，依次为进入前、刚学完、最终。Mixed 给出终点。", ""]
     lines += table(["任务","题数",*(DISPLAY[m]+" U / A / P" for m in SERIAL),"Mixed"],
@@ -327,7 +381,7 @@ def run(records=RECORDS, output=None, paper=None):
                 "## 最终分 P 和刚学完的分数 A", "",
                 "每个顺序方法列依次显示 P / A，越高越好。Mixed 只列 P。点击组名查看该预算的完整训练阶段 × 评测任务矩阵、逐题变化和历史间隔检查。", ""]
     main, retention, comparisons, effects, repeats = [], [], [], [], []
-    results, calibration, decoders, matrices = [], [], [], []
+    results, calibration, decoders, matrices, serial = [], [], [], [], []
     sources = [x for x in records.iterdir() if x.is_dir() and (x/"vllm.json.gz").exists()]
     require(sources, "No complete vLLM trajectory found")
     sources.sort(key=lambda p: (list(MODELS).index(p.name.rsplit("-",1)[0]),
@@ -365,9 +419,7 @@ def run(records=RECORDS, output=None, paper=None):
                 checks = [g for g in execution["checks"] if interval["start"]<=g<=interval["end"]]
                 datasets["replicas"].append(dict(meta,**interval,source=execution["source"],
                                                  checks=" ".join(map(str,checks))))
-        cells = [dict(meta, **{k:v for k,v in f.items() if k!="values"},
-                      rows=len(f["values"]), generated_tokens=sum(r["tokens"] for r in f["values"]))
-                 for f in ev["entries"]]
+        cells = cell_rows(meta,ev["entries"])
         datasets["cells"] += cells
         datasets["transitions"] += [dict(meta,**r) for r in transitions]
         datasets["endpoint-loss"] += [dict(meta,**r) for r in endpoints]
@@ -444,6 +496,10 @@ def run(records=RECORDS, output=None, paper=None):
                 "在同一训练阶段冻结共享因子。在新进程中先按原队列复测，再将轮次系数设为零。相对幅度为各轮校正增量相对共享增量的合并 Frobenius 范数比，按合入 BF16 前计算。得分覆盖全部任务，含未训练任务。重复改分比较原结果与复测，置零改分比较复测和置零。该干预保留了校正对训练轨迹的影响。", "",
                 *table(["阶段","相对幅度 %","原结果","复测","置零","复测 − 置零","重复改分","置零改分","题数"],lines),
                 "[逐任务干预](readout-tasks.csv) · [汇总](readout.csv)",""])
+        if (path/"serial.json.gz").exists():
+            brief,detail = serial_comparison(ev,tr,read_gz(path/"serial.json.gz"),datasets,title)
+            serial.append(brief)
+            page += "\n"+detail
         (output/(path.name+".md")).write_text(page,encoding="utf-8")
         label = f"[{title}]({path.name}.md)"
         main.append([label,*[fmt(totals[m]["P"])+" / "+fmt(totals[m]["A"]) for m in SERIAL],
@@ -492,6 +548,8 @@ def run(records=RECORDS, output=None, paper=None):
     overview += ["## 进入任务前、当前学习和后续变化", "",
                  "以下均为分轮校正减去同一行的对照。U 是当前任务开训前的分数，A − U 是该任务本段变化。两者之和等于 A。ΔP 等于 ΔA 减去旧项 ΔF 乘以旧项数占比。", ""]
     overview += table(["组别","对照","ΔU","Δ(A − U)","ΔA","旧项 ΔF","ΔP"],comparisons)
+    if serial:
+        overview += ["## 普通顺序 LoRA 的同预算复测",""] + serial_table(serial)
     overview += ["## 校正使用量与标定间隔", "",
                  "更新次数不含没有历史的首段。局部增量按触发步累计一阶收益计算。终点间隔取每个旧任务的有效标定组平均，再对旧任务等权。正值表示所选历史位置相对刚学完时的平均间隔增加。位置选择和标定过程只用训练片。", ""]
     overview += table(["组别","触发 / 有历史步数","触发 %","局部增量 %","系数 RMS","预测","固定竞争者","当前竞争者"],effects)
@@ -529,6 +587,8 @@ def run(records=RECORDS, output=None, paper=None):
         lines = ["**即时分、终点分与旧任务净遗忘。** 每个顺序训练单元格依次给出 $A$、$P$ 和旧任务上的 $A_i-P_i$，单位为百分点。末项计入前两列均值。预算按监督样本的暴露次数计，重复样本计入总量。链接对应各组完整的分轮校正训练阶段 × 评测任务矩阵。", ""]
         lines += table(["底座、基准与预算","分轮校正 A / P / F","InfLoRA A / P / F",
                         "多深度 Fisher A / P / F","Mixed P"],results)
+        if serial:
+            lines += ["**普通顺序 LoRA 的同预算复测。**",""] + serial_table(serial)
         lines += ["**历史约束的触发与间隔复测。** 排除首段。有效批中有此前没出现过的训练行时记入“有新样本”，否则记入“全为重复”。前两列分别计算这两类更新的触发比例。局部增量为触发步骤中分轮解相对共享解的一阶目标收益增幅，分子分母分别求和。后三个间隔列按旧任务等权，使用训练标定位置上的目标 logit 减竞争者 logit，取终点相对退出任务时的变化。固定竞争者沿用退出时的次选，当前竞争者在终点重新取最强非目标。末列统计实际间隔下降的旧任务数。", ""]
         lines += table(["组别","有新样本 %","全为重复 %","局部增量 %","线性预测","固定竞争者","当前竞争者","下降 / 旧任务"],calibration)
         if datasets.get("constraint-signs"):
