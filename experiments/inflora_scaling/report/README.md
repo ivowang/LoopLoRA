@@ -7,7 +7,7 @@
 | 底座与基准 | InfLoRA A | InfLoRA B | InfLoRA 去重 | InfLoRA 即时分 | 串行原始 LoRA 去重 | 串行原始 LoRA 即时分 |
 | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
 | [Ouro-1.4B Base × CRG](ouro-crg/README.md) | 9/9 | 50/50 | 54/54 | [90/90](ouro-crg/immediate.md) | 0/54 | [0/90](ouro-crg/immediate.md) |
-| [Ouro-1.4B Base × TRACE](ouro-trace/README.md) | 9/9 | — | 9/9 | [30/72](ouro-trace/immediate.md) | — | — |
+| [Ouro-1.4B Base × TRACE](ouro-trace/README.md) | 9/9 | — | 9/9 | [44/72](ouro-trace/immediate.md) | — | — |
 | [Inkling 2 Mini Base × CRG](inkling-crg/README.md) | 9/9 | — | 9/9 | [27/90](inkling-crg/immediate.md) | — | — |
 | [Inkling 2 Mini Base × TRACE](inkling-trace/README.md) | 7/9 | — | 7/9 | [7/72](inkling-trace/immediate.md) | — | — |
 
@@ -30,8 +30,8 @@ InfLoRA 已配对 79/81 个位置。A 有 36 个终点，B 有 50 个阶段，�
 | Ouro × CRG | 64k | 49.06 | — | — | — | 47.19 | 47.27 | −1.80 |
 | Ouro × CRG | 128k | 50.98 | — | — | — | 50.47 | 50.23 | −0.74 |
 | Ouro × CRG | 256k | 55.20 | — | — | — | 55.00 | 54.88 | −0.31 |
-| Ouro × TRACE | 1k | 47.02 | — | — | — | — | 36.99 | −10.03 |
-| Ouro × TRACE | 2k | 47.23 | — | — | — | — | 45.72 | −1.51 |
+| Ouro × TRACE | 1k | 47.02 | — | — | — | 37.38 | 36.99 | −10.03 |
+| Ouro × TRACE | 2k | 47.23 | — | — | — | 45.57 | 45.72 | −1.51 |
 | Ouro × TRACE | 4k | 49.31 | — | — | — | 46.17 | 46.70 | −2.61 |
 | Ouro × TRACE | 8k | 54.31 | — | — | — | — | 49.52 | −4.79 |
 | Ouro × TRACE | 16k | 55.06 | — | — | — | — | 51.44 | −3.62 |
