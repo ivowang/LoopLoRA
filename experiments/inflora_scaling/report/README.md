@@ -7,8 +7,8 @@
 | 底座与基准 | InfLoRA A | InfLoRA B | InfLoRA 去重 | InfLoRA 即时分 | 串行原始 LoRA 去重 | 串行原始 LoRA 即时分 |
 | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
 | [Ouro-1.4B Base × CRG](ouro-crg/README.md) | 9/9 | 50/50 | 54/54 | [90/90](ouro-crg/immediate.md) | 11/54 | [20/90](ouro-crg/immediate.md) |
-| [Ouro-1.4B Base × TRACE](ouro-trace/README.md) | 9/9 | — | 9/9 | [51/72](ouro-trace/immediate.md) | — | — |
-| [Inkling 2 Mini Base × CRG](inkling-crg/README.md) | 9/9 | — | 9/9 | [54/90](inkling-crg/immediate.md) | — | — |
+| [Ouro-1.4B Base × TRACE](ouro-trace/README.md) | 9/9 | — | 9/9 | [58/72](ouro-trace/immediate.md) | — | — |
+| [Inkling 2 Mini Base × CRG](inkling-crg/README.md) | 9/9 | — | 9/9 | [63/90](inkling-crg/immediate.md) | — | — |
 | [Inkling 2 Mini Base × TRACE](inkling-trace/README.md) | 7/9 | — | 7/9 | [21/72](inkling-trace/immediate.md) | — | — |
 
 InfLoRA 已配对 79/81 个位置。A 有 36 个终点，B 有 50 个阶段，共用 5 个终点。串行原始 LoRA 的 A 已配对 2/9，B 已配对 10/50，去重后为 11/54。仅补测当前任务的检查点不计入配对数。
@@ -33,7 +33,7 @@ InfLoRA 已配对 79/81 个位置。A 有 36 个终点，B 有 50 个阶段，�
 | Ouro × TRACE | 1k | 47.02 | — | — | — | 37.38 | 36.99 | −10.03 |
 | Ouro × TRACE | 2k | 47.23 | — | — | — | 45.57 | 45.72 | −1.51 |
 | Ouro × TRACE | 4k | 49.31 | — | — | — | 46.17 | 46.70 | −2.61 |
-| Ouro × TRACE | 8k | 54.31 | — | — | — | — | 49.52 | −4.79 |
+| Ouro × TRACE | 8k | 54.31 | — | — | — | 48.50 | 49.52 | −4.79 |
 | Ouro × TRACE | 16k | 55.06 | — | — | — | 51.52 | 51.44 | −3.62 |
 | Ouro × TRACE | 32k | 56.48 | — | — | — | — | 57.01 | +0.54 |
 | Ouro × TRACE | 64k | 57.20 | — | — | — | — | 57.60 | +0.40 |
@@ -41,7 +41,7 @@ InfLoRA 已配对 79/81 个位置。A 有 36 个终点，B 有 50 个阶段，�
 | Ouro × TRACE | 256k | 57.30 | — | — | — | 52.94 | 51.05 | −6.26 |
 | Inkling × CRG | 1k | 20.39 | — | — | — | 14.41 | 14.22 | −6.17 |
 | Inkling × CRG | 2k | 22.89 | — | — | — | 22.03 | 21.91 | −0.98 |
-| Inkling × CRG | 4k | 32.27 | — | — | — | — | 31.48 | −0.78 |
+| Inkling × CRG | 4k | 32.27 | — | — | — | 30.78 | 31.48 | −0.78 |
 | Inkling × CRG | 8k | 36.17 | — | — | — | — | 36.60 | +0.43 |
 | Inkling × CRG | 16k | 45.08 | — | — | — | 43.95 | 44.45 | −0.62 |
 | Inkling × CRG | 32k | 47.27 | — | — | — | — | 48.20 | +0.94 |
