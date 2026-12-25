@@ -44,6 +44,41 @@ $$
 
 ![按任务增加同秩分支的历史约束对照](../../../experiments/long_training_retention/report/learning-gaps/same-structure.png)
 
+## 同一道题上，混合训练领先的部分有多少是顺序训练曾经拿到的
+
+在混合模型最终答对、顺序模型最终答错的题中，用顺序模型刚学完的输出区分当时答错和当时答对的题。连续指标按同一题的分值区间处理。逐题分开正负两侧，在各任务内求均值，再对任务等权。下图的丢失占比只看混合领先的一侧，净差另扣除顺序模型占优的一侧。
+
+![固定预算下两侧的逐题分差](../../../experiments/long_training_retention/report/learning-gaps/paths-fixed.png)
+
+固定预算的 Ouro CRG 共 4,000 道测试题。普通 LoRA 顺序终点比混合模型少答对 798 题。混合对而顺序错的 939 题里，681 题在顺序模型刚学完时答对，进一步要求开训前答错则为 665 题。另有 141 题顺序对、混合错。只看前九项，分母从 939 降至 791，分子仍为 681。InfLoRA 在上述 681 题中有 636 题即时和最终均对。此集合由普通 LoRA 的答题结果选出，只作描述。
+
+直接比较 LoRA 与 InfLoRA，刚学完时只有前者答对的有 246 题，只有后者答对的有 183 题。两者即时共同答对的 1,574 题中，138 题来自没有后续训练的末项。在其余 1,436 题中，最终分别丢失 729 题和 20 题。不同方法对照的共同答对题集不同。
+
+![256k 静态 InfLoRA 与混合 LoRA 在 Ouro TRACE 各任务的两侧优势](../../../experiments/long_training_retention/report/learning-gaps/paths-trace.png)
+
+在 256k 的 Ouro TRACE 上，静态 InfLoRA 相对混合模型的净差为 −6.26 分。混合领先部分共 12.60 分，顺序模型即时已得后丢失的部分为 3.13 分，占 24.9% [19.3, 31.5]。MeetingBank 按分值区间计为 61.9%，ScienceQA 按题数计为 13/41，即 31.7%。Ouro CRG 上混合对而 InfLoRA 最终错的 135 题中有 15 题即时答对，反方向有 127 题 InfLoRA 最终对而混合错。混合终点净多答对 8 题，其中末项 ab 多 11 题，前九项反而少 3 题。
+
+[分解定义与表](../../../experiments/long_training_retention/report/learning-gaps/paths.md) · [9 页图](../../../experiments/long_training_retention/report/learning-gaps/paths.pdf) · [任务级数据](../../../experiments/long_training_retention/report/learning-gaps/paths-by-task.csv) · [二值题配对](../../../experiments/long_training_retention/report/learning-gaps/binary-by-task.csv)
+
+## 全部任务混合与只混合已见任务的差别
+
+![同一时点只混合前 i 项与混合全十项的即时分差](../../../experiments/long_training_retention/report/learning-gaps/prefix.png)
+
+[Ouro CRG 的五档逐任务对照](../../../experiments/long_training_retention/report/learning-gaps/prefix.md)使用同一开发题。每项分别取只混合前 $i$ 项的 LoRA 在第 $i$ 项的成绩 $C_i$。每个前缀从底座另训，前缀之间不延续权重。$C_i$ 与顺序读出 $A_i$ 当时使用的任务集合、各项暴露量、监督 token 和更新步数相同。两者仍有任务顺序、参数化、优化器与标定差别。$M_i$ 为十项混合训练成绩，两种混合参照在最后一项共用权重。
+
+| 完整预算 | 全部混合 M | 已见任务混合 C | InfLoRA 即时 A | InfLoRA 最终 P | C − A | A − P |
+|---|---:|---:|---:|---:|---:|---:|
+| 4k | 26.99 | 26.52 | 25.82 | 25.86 | +0.70 | −0.04 |
+| 16k | 42.54 | 42.58 | 41.25 | 41.29 | +1.33 | −0.04 |
+| 64k | 49.06 | 47.27 | 47.19 | 47.27 | +0.08 | −0.08 |
+| 128k | 50.98 | 53.63 | 50.47 | 50.23 | +3.16 | +0.23 |
+| 256k | 55.20 | 56.25 | 55.00 | 54.88 | +1.25 | +0.12 |
+
+- 128k 的 binary_alternation 在第二项。前两项混合 67.97，顺序即时 41.02，全任务混合 35.55。$C_i-A_i$ 为 +26.95 [20.70, 33.21]，$M_i-A_i$ 为 −5.47。去掉这一列，九项的 $C-A$ 从 +3.16 变为 +0.52。
+- 256k 的 string_manipulation 位于第九项。前九项混合 57.81，顺序即时 47.66，顺序最终 47.27。$C_i-A_i$ 为 +10.16 [5.08, 15.23]。去掉这一列，其余九项的 $C-A$ 为 +0.26。同期 jugs 的 $C_i-A_i$ 为 −3.91。两项剔除均在查看结果后完成。
+
+本节专门比较混合参照的范围。下文的原始预算曲线和峰后对照沿用十项混合的 $M$。两种混合训练之间的差值还包含训练长度与批次组成等变化。
+
 ## 主要区间的观测
 
 下表列出 Multi-depth Fisher 的本机成对评测，所有分差均以高预算减低预算。TRACE 的起点是原机串行最高分所在档位，CRG 的对照统一从 256k 起。Ouro 在 CRG 上没有观测到峰后预算。[论文 §4.13](../../../paper.md#413-训练暴露量与旧任务保留)列出配对区间、原机分差和共同答对题目上的失答数。

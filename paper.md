@@ -652,6 +652,29 @@ TRACE 的 NumGLUE-cm 对两底座的即时差分别贡献 −1.235、−0.772 �
 
 [四组设置的逐项表](experiments/long_training_retention/report/learning-gaps/README.md) · [同结构对照图](experiments/long_training_retention/report/learning-gaps/same-structure.png) · [逐任务贡献与区间](experiments/long_training_retention/report/learning-gaps/fisher-tasks.csv)
 
+#### 逐题比较混合与顺序训练的终点
+
+对每道题取混合终点 $M$、顺序即时 $A$ 和顺序终点 $P$。按 $[x]_+=\max(0,x)$ 计算两个方向的正差。混合侧可按即时分拆成
+
+$$
+[M-P]_+=[M-\max(A,P)]_+ + [\min(M,A)-P]_+.
+$$
+
+对二值题，右侧两项均要求混合模型答对、顺序模型最终答错。第一项为顺序模型即时答错，第二项为即时答对。对连续指标，计算相应的分值区间长度。各项先按题平均，再按任务等权。表中最后一列以第二项除以两项之和，方括号为按提示簇配对重抽的 95% 分位区间。顺序侧为 $[P-M]_+$。表中均为种子 11 的普通 LoRA。
+
+| 底座和基准 | 混合领先且顺序即时未得 | 混合领先且顺序随后丢失 | 顺序领先 | 随后丢失占混合领先的比例 |
+|---|---:|---:|---:|---:|
+| Ouro TRACE | 4.551 | 15.357 | 4.880 | 77.1% [74.1, 79.8] |
+| Ouro CRG | 6.450 | 17.025 | 3.525 | 72.5% [70.1, 74.8] |
+| Inkling TRACE | 4.555 | 37.654 | 1.028 | 89.2% [87.5, 90.7] |
+| Inkling CRG | 3.075 | 18.425 | 5.125 | 85.7% [83.4, 88.0] |
+
+Ouro CRG 共 4,000 题。混合对且顺序错的 939 题中，681 题在顺序模型即时答对，其中 665 题在该任务开始前答错。另有 141 题顺序对且混合错。只计前九项时，混合对且顺序错的题数为 791，顺序模型即时答对其中 681 题，占 86.1%。
+
+对照顺序 LoRA 和 InfLoRA，即时仅前者答对 246 题，仅后者答对 183 题。两者即时均对 1,574 题，去掉末项 ab 后为 1,436 题，最终分别答错 729 题和 20 题。使用同样的每任务新增秩 8 分支，关闭与开启 Multi-depth Fisher 即时均对 1,728 题，去掉 ab 后为 1,468 题，最终分别答错 673 题和 42 题。两组各自取共同答对的题，末项没有后续训练。
+
+[逐题分差图](experiments/long_training_retention/report/learning-gaps/paths.pdf) · [八种答题组合](experiments/long_training_retention/report/learning-gaps/paths.md) · [共同答对题的任务分项](experiments/long_training_retention/report/learning-gaps/binary-by-task.csv)
+
 ### 4.9 旧任务上的预测漂移与细化漂移
 
 本节在两个底座和两个基准上，比较表 1 的八种基线和秩 32 的容量对照。三种工作记忆配置未测量本节的预测漂移与细化漂移。每组另含两条秩 8 对照轨迹，分别为无 Fisher 和 Fisher(2,4)（Ouro）或 Fisher(2)（Inkling）。各方法使用 §4.4 至 §4.6 的训练检查点。生成分数取自原有 vLLM 评测，漂移用原生 PyTorch 教师强制前向计算。
@@ -1286,7 +1309,25 @@ MeetingBank 从即时到最终的降幅分别为 5.94 和 11.46 分。只看第�
 
 Ouro TRACE 的 $(M-A)-(A-P)$ 在静态 InfLoRA 和 Multi-depth Fisher 上分别为 +2.46 [−0.72, +5.67] 和 +2.11 [−0.92, +5.28]。同预算的 MeetingBank 从刚学完到最终分别下降 11.46 和 10.77 分，Inkling TRACE 的 Multi-depth Fisher 下降 4.76 分。Ouro CRG 上静态 InfLoRA 相对混合终点在 string_manipulation 低 7.42 分，在 binary_alternation 高 5.86 分。
 
-[分项图和区间](experiments/long_training_retention/report/learning-gaps/task-gaps.pdf) · [Ouro TRACE](experiments/long_training_retention/report/learning-gaps/ouro-trace.md) · [Inkling TRACE](experiments/long_training_retention/report/learning-gaps/inkling-trace.md) · [Ouro CRG](experiments/long_training_retention/report/learning-gaps/ouro-crg.md) · [Inkling CRG](experiments/long_training_retention/report/learning-gaps/inkling-crg.md)
+按 §4.8 的逐题正差分解，256k 下 Ouro TRACE 的混合终点相对静态 InfLoRA 的单侧优势为 12.60 分，反方向为 6.34 分。混合侧有 3.13 分是 InfLoRA 即时已得、最终丢失的部分，占 24.9% [19.3, 31.5]。MeetingBank 按分值区间计为 61.9%。ScienceQA 按题数计为 13/41，即 31.7%。Ouro CRG 的 2,560 题中，混合对且 InfLoRA 最终错 135 题，其中 InfLoRA 即时对 15 题。InfLoRA 最终对且混合错 127 题。十项合计混合净多答对 8 题，其中末项 ab 多 11 题，前九项少 3 题。
+
+[分项图和区间](experiments/long_training_retention/report/learning-gaps/task-gaps.pdf) · [逐题正差](experiments/long_training_retention/report/learning-gaps/paths-by-task.csv) · [Ouro TRACE](experiments/long_training_retention/report/learning-gaps/ouro-trace.md) · [Inkling TRACE](experiments/long_training_retention/report/learning-gaps/inkling-trace.md) · [Ouro CRG](experiments/long_training_retention/report/learning-gaps/ouro-crg.md) · [Inkling CRG](experiments/long_training_retention/report/learning-gaps/inkling-crg.md)
+
+#### 只用已见任务进行混合训练的对照
+
+在 Ouro CRG 上，另取普通 LoRA 只混合前 $i$ 项的模型，在第 $i$ 项上的分数记为 $C_i$。它与静态 InfLoRA 的即时读出 $A_i$ 匹配已见任务、每项的样本暴露量、监督 token 和更新步数。不同 $i$ 分别从底座训练，$C_i$ 的均值由十个模型组成。$M_i$ 仍为混合全部十项的终点。按题分解 $M-P=(M-C)+(C-A)+(A-P)$。$C-A$ 同时包含训练顺序、参数化、优化和标定差异。
+
+| 完整预算 | M | C | A | P | M − C | C − A 与配对 95% 区间 | A − P |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| 4k | 26.99 | 26.52 | 25.82 | 25.86 | +0.47 | +0.70 [−0.82, +2.27] | −0.04 |
+| 16k | 42.54 | 42.58 | 41.25 | 41.29 | −0.04 | +1.33 [−0.08, +2.73] | −0.04 |
+| 64k | 49.06 | 47.27 | 47.19 | 47.27 | +1.80 | +0.08 [−1.29, +1.48] | −0.08 |
+| 128k | 50.98 | 53.63 | 50.47 | 50.23 | −2.66 | +3.16 [+1.91, +4.41] | +0.23 |
+| 256k | 55.20 | 56.25 | 55.00 | 54.88 | −1.05 | +1.25 [+0.08, +2.38] | +0.12 |
+
+在 128k 档的第二项 binary_alternation 上，$C_i$ 和 $A_i$ 累计暴露量均为 25,600 次（每项 12,800 次），得分为 67.97 和 41.02。全任务混合 $M_i$ 为 35.55，顺序终点 $P_i$ 为 40.23。去掉此项，其余九项的 $C-A$ 均值为 +0.52。256k 档的第九项 string_manipulation 上，$C_i$ 为 57.81，$A_i$ 为 47.66，$P_i$ 为 47.27。去掉此项，其余九项的 $C-A$ 均值为 +0.26。两项均在查看数据后选取。
+
+[五档十任务的对照](experiments/long_training_retention/report/learning-gaps/prefix.md) · [两种参照下的逐任务分差图](experiments/long_training_retention/report/learning-gaps/prefix.pdf) · [配对区间和逐项剔除](experiments/long_training_retention/report/learning-gaps/prefix-by-task.csv)
 
 [完整预算与阶段表](experiments/long_training_retention/report/overview.md) · [比较区间与阶段测量](docs/studies/long-training-retention/README.md) · [固定题失答率](experiments/long_training_retention/report/figures/fixed-cohort.pdf) · [推理与统计代码](experiments/long_training_retention/README.md) · [TRACE 逐任务分解](experiments/long_training_retention/report/figures/trace-tasks.pdf) · [Ouro 末档](experiments/long_training_retention/report/figures/trace-last.pdf) · [CRG 逐任务分解](experiments/long_training_retention/report/figures/crg-tasks.pdf)
 

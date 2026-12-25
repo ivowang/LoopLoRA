@@ -84,7 +84,10 @@ def coverage(stages, n):
 
 def components(a, p):
     require(
-        a.ndim == 1 and a.shape == p.shape and len(a) and np.all((a >= 0) & (a <= 100) & (p >= 0) & (p <= 100)),
+        a.ndim == 1
+        and a.shape == p.shape
+        and len(a)
+        and np.all((a >= 0) & (a <= 100) & (p >= 0) & (p <= 100)),
         "Invalid prompt scores",
     )
     diff = a - p
@@ -139,7 +142,12 @@ def shift(low, high, ids, natural, draws=DRAWS):
     boot = clustered(b - a, np.asarray(ids)[include], n=draws, seed=SEED)
     lo, hi = np.quantile(boot, [0.025, 0.975])
     return dict(
-        n=int(include.sum()), low_shift=a.mean(), high_shift=b.mean(), change=(b - a).mean(), lower=lo, upper=hi
+        n=int(include.sum()),
+        low_shift=a.mean(),
+        high_shift=b.mean(),
+        change=(b - a).mean(),
+        lower=lo,
+        upper=hi,
     )
 
 
@@ -153,7 +161,7 @@ def estimate(cells, clusters, draws=DRAWS):
     return np.mean(values, axis=0), np.mean(samples, axis=0)
 
 
-def cell(z, folder, task, dev, proof, item):
+def cell(z, folder, task, dev, proof, item, *, method="inflora"):
     pair = []
     for kind in ("primary", "replay"):
         f = f"{folder}/{kind}/{task}"
@@ -163,7 +171,7 @@ def cell(z, folder, task, dev, proof, item):
             digest(meta) == item[kind]
             and meta["projection_sha256"] == proof["merged"]
             and src["training_record"] == proof["record"]
-            and src["method"] == "inflora"
+            and src["method"] == proof["method"] == method
             and src["kind"] == kind
             and src["task"] == task
             and item["responses"] == meta["rows_sha256"]
@@ -178,10 +186,10 @@ def cell(z, folder, task, dev, proof, item):
 
 
 def verify(tag, budget, stages, dev):
-    """Use the original endpoint for all budgets. Only earlier 64k stages use supplemental reads."""
+    """Keep original endpoints. Intermediate 4k, 16k and 64k stages use supplemental reads."""
     results, order, clusters, extra_scores = {}, list(dev), {}, {}
     for extra in (False, True):
-        selected = [r for r in stages if (budget == 64000 and int(r["k"]) < len(dev)) == extra]
+        selected = [r for r in stages if (budget in (4000, 16000, 64000) and int(r["k"]) < len(dev)) == extra]
         if not selected:
             continue
         base, name = (f"{STUDY}/extra", "recovered") if extra else (STUDY, "inflora")
@@ -510,7 +518,9 @@ def main():
         for dest, rows in zip(buckets, summary(tag, references["fisher", tag]), strict=True):
             dest.extend(rows)
     for name, rows in zip(
-        ("levels", "contrasts", "tasks", "stages", "task-changes", "last-transition"), buckets[:-1], strict=True
+        ("levels", "contrasts", "tasks", "stages", "task-changes", "last-transition"),
+        buckets[:-1],
+        strict=True,
     ):
         write_csv(OUTPUT / (name + ".csv"), rows)
     write_csv(OUTPUT / "items.csv.gz", buckets[-1])

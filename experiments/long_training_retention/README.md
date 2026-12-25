@@ -187,6 +187,9 @@ CUDA_VISIBLE_DEVICES='' OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 \
 export CUDA_VISIBLE_DEVICES='' OMP_NUM_THREADS=1 MKL_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1
 python -m experiments.long_training_retention.task_gaps
 python -m experiments.long_training_retention.gap_figures
+python -m experiments.long_training_retention.answer_paths
+python -m experiments.long_training_retention.prefix_reference
+python -m experiments.long_training_retention.path_figures
 ```
 
 - [fixed_pairs.py](fixed_pairs.py) 使用 32 条种子 11 的顺序轨迹和 4 份训练量相同的混合终点。固定预算均沿用原主表的严格计分与解码。原始文件由各运行记录中的 `run_dir` 给出。在具备模型分词器、基准和原始预测的运行环境，先用 `python -m experiments.long_training_retention.fixed_pairs` 复算 [fixed.csv.gz](report/learning-gaps/fixed.csv.gz)。逐项核对配置、数据暴露次数、监督 token、优化步数、输出摘要、题号和原始分数。每行按同一题给出该任务开训前、刚学完、最终和同预算混合分。各组首项是二值题，冻结底座在首项上的得分均为零，因此核验零总分和题号后首项的每道题都为零。后续各项的开训前分数均从上一阶段的逐题预测复算。四项整串匹配去首尾空白仅作敏感性分析。每种顺序方法使用同一混合终点，不重复计作新训练。
@@ -194,3 +197,20 @@ python -m experiments.long_training_retention.gap_figures
 - 在每一组中，M 为混合终点，A 为顺序即时分，P 为同一环境顺序终点，S 为原机顺序终点。M − S 等于 M − A、F = A − P 和 drift = P − S 之和。高预算 Fisher 的 M 和 A 来自不同设备。固定预算和原机 InfLoRA 的 S 与 P 共用预测。所有分差先逐题配对再按任务平均。二值任务单列失答与新增答对题数。高预算 TRACE 的空白检查还去除 ScienceQA 预测开头的空白，其他任务处理同原归档。
 - [Fisher 与无 Fisher](report/learning-gaps/fisher.csv) 及 [72 行逐任务结果](report/learning-gaps/fisher-tasks.csv)对照相同的每阶段新增秩 8 分支。所有列均为启用保护减关闭保护。`pre` 为开训前，`learn` 为同一题的 A 减开训前分。每一次提示簇重抽中，配对两种方法和所有时点。保留初始时点和即时分的相关性。按任务取均值后，各组满足 ΔA = Δpre + Δlearn、ΔP = ΔA − ΔF、ΔF = Δloss − Δgain。图中的净损失减少为 −ΔF。
 - [gap_figures.py](gap_figures.py) 从上述表读取区间及点估计。前八页为 256k 的汇总与逐项，最后两页为固定预算下的普通 LoRA 和控制分支数的 Fisher 对照。
+- [answer_paths.py](answer_paths.py) 对同一道题的 M、A、P 枚举八种得分组合。逐题核对原分、终点两侧的正差，逐任务核对净差、失分和得分。按任务等权先求各项均值，再求占比，分母为混合侧的正差。固定预算另列二值任务上两种顺序方法共同答对的题目和后续失答数，按题数相加。[组合定义和结果](report/learning-gaps/paths.md) · [分项数值](report/learning-gaps/paths-by-task.csv) · [二值题对照](report/learning-gaps/binary-by-task.csv)
+- [path_figures.py](path_figures.py) 绘制[逐题正负分差](report/learning-gaps/paths.pdf)。前两页为固定预算和 256k 汇总，后七页为 256k 各方法、底座及基准下的全部任务。
+
+## 只混合已见任务的参照
+
+[五档、每档十项的 M、C、A、P](report/learning-gaps/prefix.md) · [12,800 条逐题记录](report/learning-gaps/prefix-items.csv.gz) · [配对区间和剔除项](report/learning-gaps/prefix-by-task.csv)
+
+[prefix_reference.py](prefix_reference.py) 只处理 Ouro CRG，有五档完整前缀混合训练。默认从入库的数值重算。若需复核原始归档，沿用上节的 `52575cc` 和本地原始数据，运行以下命令。
+
+```bash
+CUDA_VISIBLE_DEVICES='' OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 \
+  python -m experiments.long_training_retention.prefix_reference --from-archive
+```
+
+每个预算重新核验静态 InfLoRA 的 100 个阶段与任务组合。混合参照对阶段 1 至 9 只重评当期新任务，每档九个单元，含主评与重放。各阶段核对任务、题号、权重摘要、训练回执、步数、样本暴露和监督 token 数。第十阶段复用已归档的全任务混合分，末项 C 直接等于 M。64k 及以上的各项 M、A、P 逐题与已发布阶段表交叉核验。每档使用 2,560 条开发题，五档重复使用相同题目。
+
+前缀训练的样本安排来自[动机实验的方法文档](https://github.com/ivowang/LoopLoRA/tree/52575ccb4d9ad397fe16dc1914c8abca2402f30a/docs/studies/inflora-scaling)。此处复算分数，不重跑训练，不在不同前缀之间沿用模型。各项的 20,000 次提示簇重抽对 M、C、A、P 配对，种子按任务固定，与原高预算表一致。逐项剔除仅改变计分列。

@@ -10,6 +10,10 @@ CSV 中的区间在每个任务内按提示簇重抽，所有时点使用同一�
 
 [10 页分项图和配对区间](task-gaps.pdf) · [256k 总览](high-budget.png) · [Ouro TRACE 八项](trace-256k.png) · [固定预算同结构对照](same-structure.png)
 
+[同一道题上，混合领先的分数何时丢失](paths.md) · [双向分差的 9 页图](paths.pdf) · [共同答对题的失答计数](binary-by-task.csv)
+
+[Ouro CRG 只混合前 i 项的参照](prefix.md) · [五档预算、十项任务的分差](prefix-by-task.csv)
+
 [Ouro TRACE 逐项表](ouro-trace.md) · [Inkling TRACE 逐项表](inkling-trace.md) · [Ouro CRG 逐项表](ouro-crg.md) · [Inkling CRG 逐项表](inkling-crg.md)
 
 ## 种子 101 的开发集，完整轨迹从 64k 起
