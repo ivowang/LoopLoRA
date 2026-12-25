@@ -1,9 +1,9 @@
 """Reproduce only the delimited scaling tables in this study and section 4.9."""
 from argparse import ArgumentParser
-from experiments.ouro_crg_full_sft.common import atomic
-from .protocol import DOC, GRID, REPO, TAGS, check, read_csv, settings
+from experiments.ouro_crg_full_sft.common import atomic, read
+from .protocol import DOC, GRID, HERE, REPO, TAGS, check, read_csv, settings
 from .report import REPORT, fmt, table
-from .scope import TRACK
+from .scope import TRACK, budgets
 
 
 def scores(prefix):
@@ -51,6 +51,26 @@ def formats():
     return lines
 
 
+def controls():
+    rows,lines = [],[]
+    for n in budgets(TRACK):
+        name = f"plain/evidence/{n}.json"
+        if not (HERE/name).is_file():
+            continue
+        data = read(HERE/name)
+        first = data["stages"][0]
+        proof = data["single_task"]
+        check(first["k"]==1 and data["budget"]==n and first["examples"]==n//10 and
+              len(first["scores"])==10 and proof["initial"] and proof["batches"],"Wrong first task")
+        row = [f"[{n//1000}k](../../../experiments/inflora_scaling/{name})",
+               f'{first["examples"]:,}',f'{first["step"]:,}']
+        row.extend("相同" if proof[key] else "不同" for key in ("same_factors","same_projection"))
+        rows.append(row+[len(proof["changed_tasks"])])
+    if rows:
+        table(lines,["完整预算","首项暴露","更新数","LoRA 因子","合并 Q/V 权重","回答有差异的任务数"],rows)
+    return lines
+
+
 def update(path,sections,verify):
     original = text = path.read_text(encoding="utf-8")
     for name,lines in sections.items():
@@ -69,7 +89,8 @@ def update(path,sections,verify):
 
 def run(verify=False):
     prefix = "experiments/inflora_scaling/report/"
-    update(DOC/"README.md",{"all-endpoints":scores("../../../"+prefix),"inkling-format":formats()},verify)
+    update(DOC/"README.md",{"all-endpoints":scores("../../../"+prefix),"inkling-format":formats(),
+                            "plain-checks":controls()},verify)
     update(REPO/"paper.md",{"scores":scores(prefix)},verify)
 
 
