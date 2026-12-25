@@ -18,6 +18,7 @@
 | 同一 vLLM eager 模式下的 40 张矩阵 | [按分数打开矩阵](../experiments/shared_loop/report/overview.md) · [汇总 CSV](../experiments/shared_loop/report/scores.csv) · [全部 3,280 格](../experiments/shared_loop/report/matrices.csv) · [交互对比，下载后离线打开](../experiments/shared_loop/report/trajectories.html) |
 | 旧题、末任务和配对区间 | [旧项即时与最终分](../experiments/shared_loop/report/old-task-retention.pdf) · [分差与区间图](../experiments/shared_loop/report/paired-effects.pdf) · [逐题配对](../experiments/shared_loop/report/paired.md) · [末次切换](../experiments/shared_loop/report/final-switch.md) · [TRACE 空白敏感性](../experiments/shared_loop/report/whitespace.md) · [计分对比图](../experiments/shared_loop/report/trace-whitespace.pdf) |
 | CRG 两项矩阵题 | [同一批题的各阶段答对和失答类型](../experiments/shared_loop/report/matrix-retention.pdf) · [全部方法及逐阶段计数](../experiments/shared_loop/report/matrix-errors.md) |
+| 开发集分支回退和关闭 | [实验范围与结果](studies/cross-loop-operators/rollback.md) · [末阶段关闭分支图](../experiments/shared_loop/report/rollback-dependence.pdf) · [各分支对新旧题的贡献](../experiments/shared_loop/report/rollback.md) · [逐任务得分](../experiments/shared_loop/report/rollback-tasks.csv) |
 | 训练、推理和诊断 | [训练用量](../experiments/shared_loop/report/budget.csv) · [优化与梯度](../experiments/shared_loop/report/optimization.md) · [分支变化](../experiments/shared_loop/report/local-sources.md) · [SD-LoRA 逐次切换图](../experiments/shared_loop/report/sd-switches.pdf) · [调参片干预](../experiments/shared_loop/report/sd-interventions.md) · [vLLM 效率](studies/cross-loop-operators/throughput.md) |
 
 本节含 20 条新训练轨迹和 20 条复用训练权重的参照。表 1 和下方 72 条历史记录保留原有评测。Ouro 的两套评测使用不同的推理设置，比较 Lag 时请使用本节的同模式参照。

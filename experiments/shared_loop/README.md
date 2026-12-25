@@ -212,6 +212,10 @@ CUDA_VISIBLE_DEVICES="" "$py" -m experiments.shared_loop.system_figures
 
 ## 补充的开发集分支回退
 
+[全部结果](report/rollback.md) · [末阶段干预图](report/rollback-dependence.pdf) · [各条件逐任务得分](report/rollback-tasks.csv) · [运行回执](report/rollback-receipts.json) · [在线日志核验](report/rollback-swanlab.csv)
+
+2026-12-25 17:39（北京时间）完成 20 条轨迹的生成。两次运行进程退出后，使用原计划和相同四卡从已写完的阶段恢复，未完成的阶段重新生成。最终验收核对 132 个完整阶段文件、247,078 次计分生成、46,754 次重放、3,956 个分任务条件、256 个按新旧项计的切换结果和 40 个末阶段关闭对照。按任务等权，另对切换等权。每次重放均与相应的真实阶段输出一致。训练及正式测试权重保持原样。
+
 [实验协议与计数](../../docs/studies/cross-loop-operators/rollback.md) · [权重操作](rollback.py) · [固定队列](rollback_runner.py) · [分数复核](rollback_report.py) · [标量复核](rollback_tracking.py)
 
 复用主队列的已封存检查点。每次切换分别撤回原方法与共享模块的本段变化，SD-LoRA 还拆开旧方向幅度和新增方向。在末阶段分别关闭原方法、整个共享模块或上轮读取，比较同一批开发提示。只读调参片，和主测试、匿名开发审计分开。主队列完成后，沿用前述环境，按以下顺序执行。GPU 队列与主队列共用锁。跟踪进程只上传各切换的汇总分和末阶段分差。私有项目和主训练相同。

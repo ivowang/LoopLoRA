@@ -12,6 +12,8 @@
 
 [复现与日志核对](../../experiments/shared_loop/README.md) · [每步本地日志](../../experiments/shared_loop/report/logs/) · [同模式参照](../../experiments/shared_loop/report/overview.md) · [四条原生干预记录](../../experiments/shared_loop/report/sd-swanlab.csv)
 
+同日补充了[四条开发集分支回退记录](../../experiments/shared_loop/report/rollback-swanlab.csv)，状态均为 `FINISHED`。每个底座的 TRACE 记录含 570 个标量，CRG 含 710 个。2,560 个标量的步号和值经在线回读一致。逐题分数与按任务的分解见[本地报表](../../experiments/shared_loop/report/rollback.md)。
+
 ## 跨轮工作记忆
 
 [方法](../studies/working-memory/method.md) · [三组实验协议](../studies/working-memory/README.md) · [复现与追踪命令](../../experiments/working_memory/README.md)
