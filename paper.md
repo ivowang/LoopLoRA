@@ -383,7 +383,7 @@ Ouro 和 Inkling 分别使用原生四轮和三轮，种子均为 101。每对�
 
 | 总暴露 | [Ouro × CRG](experiments/inflora_scaling/report/ouro-crg/immediate.md) | [Ouro × TRACE](experiments/inflora_scaling/report/ouro-trace/immediate.md) | [Inkling × CRG](experiments/inflora_scaling/report/inkling-crg/immediate.md) | [Inkling × TRACE](experiments/inflora_scaling/report/inkling-trace/immediate.md) | [Ouro × CRG 串行原始 LoRA](experiments/inflora_scaling/report/ouro-crg/immediate.md) |
 | ---: | ---: | ---: | ---: | ---: | ---: |
-| 1k | 18.44 / 15.31 / 15.27 | 47.02 / 37.38 / 36.99 | 20.39 / 14.41 / 14.22 | 52.81 / — / 26.39 | — |
+| 1k | 18.44 / 15.31 / 15.27 | 47.02 / 37.38 / 36.99 | 20.39 / 14.41 / 14.22 | 52.81 / 26.37 / 26.39 | — |
 | 2k | 20.98 / 15.12 / 15.16 | 47.23 / 45.57 / 45.72 | 22.89 / 22.03 / 21.91 | 60.52 / 28.28 / 28.19 | — |
 | 4k | 26.99 / 25.82 / 25.86 | 49.31 / 46.17 / 46.70 | 32.27 / — / 31.48 | 61.07 / — / 47.63 | — |
 | 8k | 32.27 / 34.18 / 34.14 | 54.31 / — / 49.52 | 36.17 / — / 36.60 | 63.29 / — / 61.55 | — |
@@ -403,7 +403,7 @@ Ouro 和 Inkling 分别使用原生四轮和三轮，种子均为 101。每对�
 
 [Ouro × TRACE](experiments/inflora_scaling/report/ouro-trace/README.md)在 128k 和 256k 的终点分差分别为 −1.84 和 −6.26 个百分点。256k 时，InfLoRA 组在 MeetingBank 从刚学完时的 50.96 降至终点的 39.50。NumGLUE-cm 在这两个阶段均答对 19/41，混合组终点答对 26/41。[逐项即时与最终分](experiments/inflora_scaling/report/ouro-trace/immediate.md)
 
-TRACE 的原始指标对回答格式敏感。以 Inkling 的 1k 结果为例，InfLoRA 模型在 ScienceQA 的 256 条回答均以空白开头，原指标读取首字符，计为零分。去掉开头空白后，同一批回答有 231 题正确。混合模型在这两种口径下都答对 232 题。两组同时对 ScienceQA 去掉开头空白，并对四项精确匹配任务去掉首尾空白，八项均分差由 −26.42 变为 −12.31 个百分点。到 8k 时，两组均在 ScienceQA 答对 233 题，复算前后的八项均分差均为 −1.73 个百分点。表与图保留原始计分。[补充核查与逐项计数](docs/studies/inflora-scaling/README.md#进度和评分核查)
+TRACE 的原始指标对回答格式敏感。Inkling × TRACE 在 1k 下刚学完 ScienceQA 时，InfLoRA 原指标为 0/256，去掉开头空白后为 232/256。学完其余三项时，256 条回答均以空白开头，原指标仍为 0/256，去掉开头空白后为 231/256。混合 LoRA 终点在两种口径下均答对 232 题。这一档的零分在学习后续任务之前已经出现。两组同时对 ScienceQA 去掉开头空白，并对四项精确匹配任务去掉首尾空白，八项终点均分差由 −26.42 变为 −12.31 个百分点。到 8k 时，两组终点在 ScienceQA 均答对 233 题，复算前后的八项均分差均为 −1.73 个百分点。表与图保留原始计分。[补充核查与逐项计数](docs/studies/inflora-scaling/README.md#进度和评分核查)
 
 Ouro × CRG 的[五档任务数曲线](experiments/inflora_scaling/report/ouro-crg/README.md)显示，组间分差随训练量和任务集合变化。[4k、16k 和 64k](experiments/inflora_scaling/report/ouro-crg/prefix-extra.png) 下，InfLoRA 组的已见均分分别在 1、7 和 6 个阶段较高，但三档的十任务终点均为混合组较高。[128k 和 256k](experiments/inflora_scaling/report/ouro-crg/prefix.png) 下，128k 档 InfLoRA 组的已见均分在十个阶段都低于混合组。256k 档 InfLoRA 组在第 3、6、7、8 阶段较高，第 5 阶段持平，其余阶段较低。同一档的十个观测共用一条串行轨迹，不能视作十次独立重复。
 
