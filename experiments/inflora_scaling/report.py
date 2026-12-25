@@ -240,7 +240,7 @@ def answer_changes(lines,arms,dest):
             rows.extend(group)
             summary.append([f"{n//1000}k",LABEL[arm]]+
                            [sum(x[key] for x in group[:-1])
-                            for key in ("immediate","final","both","lost","gained","neither")])
+                            for key in ("immediate","final","both","lost","gained","neither","lost_invalid")])
     path = dest/"changes.csv"
     if not rows:
         path.unlink(missing_ok=True)
@@ -250,9 +250,10 @@ def answer_changes(lines,arms,dest):
                   "在同一条训练轨迹内，按开发题 ID 对齐各项刚学完时和十项全部学完后的回答。"
                   "末项 ab 的两次计分共用同一份回答，因此下表只合计前九项的 2,304 题。"
                   "由错变对的题数减去由对变错的题数，等于最终命中数减去即时命中数。"
-                  "这里不区分内容错误与格式错误。只列已核齐的训练。","",
+                  "最后一列是由对变错的题中，终点回答未通过 CRG 格式检查的题数。只列已核齐的训练。","",
                   "[逐项计数与模型摘要，含末项](changes.csv)",""])
-    table(lines,["总暴露量","方法","即时命中","最终命中","两次均对","对变错","错变对","两次均错"],summary)
+    table(lines,["总暴露量","方法","即时命中","最终命中","两次均对","对变错","错变对","两次均错",
+                 "对变错中格式无效"],summary)
 
 
 def task_pairs(tag,detail,arms):

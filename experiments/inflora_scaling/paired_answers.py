@@ -16,18 +16,22 @@ def decisions(archive,folder,row):
     check(digest(items)==row["responses"] and digest(ids)==row["ids"] and
           len(set(ids))==len(items)==row["rows"]==256 and row["metric"]=="pass@1",
           "Unmatched CRG answers")
-    result = {r["id"]:r["correct"] for r in items}
-    check(all(type(v) is bool for v in result.values()) and
-          100*sum(result.values())/len(result)==row["score"],"Unmatched CRG hits")
-    return result
+    check(all(type(r["correct"]) is bool and type(r["format_valid"]) is bool and
+              (not r["correct"] or r["format_valid"]) and r["finish_reason"] in ("stop","length")
+              for r in items) and 100*sum(r["correct"] for r in items)/len(items)==row["score"],
+          "Unmatched CRG hits")
+    return {r["id"]:r for r in items}
 
 
 def changes(early,late):
     check(early.keys()==late.keys() and early,"Different immediate and final questions")
-    now = {key for key,hit in early.items() if hit}
-    end = {key for key,hit in late.items() if hit}
+    now = {key for key,r in early.items() if r["correct"]}
+    end = {key for key,r in late.items() if r["correct"]}
+    lost = now - end
     return dict(rows=len(early),immediate=len(now),final=len(end),both=len(now & end),
-                lost=len(now - end),gained=len(end - now),neither=len(early)-len(now | end))
+                lost=len(lost),gained=len(end - now),neither=len(early)-len(now | end),
+                lost_invalid=sum(not late[k]["format_valid"] for k in lost),
+                lost_length=sum(late[k]["finish_reason"]=="length" for k in lost))
 
 
 def paired_hits(arms,n,arm):

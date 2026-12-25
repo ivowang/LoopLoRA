@@ -84,7 +84,7 @@ def test_offline_comparison_checks_unpaired_and_stale_rows(monkeypatch,tmp_path)
         verify_suite.tables(tag)
     arms[key] = missing
     # The synthetic control rows have no serial archives.
-    example = dict(immediate=60,final=60,both=60,lost=0,gained=0,neither=196)
+    example = dict(immediate=60,final=60,both=60,lost=0,gained=0,neither=196,lost_invalid=0)
     monkeypatch.setattr(report,"paired_hits",lambda arms,n,arm:[example]*t)
     counts = report.generate(tag,True)
     csv_file(tmp_path/"progress.csv",[counts])
