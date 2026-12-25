@@ -10,7 +10,7 @@ from experiments.long_training_retention.catalog import require, digest
 from looplora.scoring import task_metric
 from .archive import RECORDS, read_gz, validate_pair, ordered_evidence
 from .evaluate import select
-from .metrics import summarize, pairs, diagnostic, influence
+from .metrics import summarize, pairs, diagnostic, influence, operation
 
 DISPLAY = dict(ours="分轮校正", inflora="InfLoRA", fisher="多深度 Fisher", mixed="Mixed LoRA",
                base="底座")
@@ -51,6 +51,40 @@ def compare_engines(vllm,native):
                    changed_tokens=sum(a["hash"] != b["hash"] for a,b in xy),
                    changed_score=sum(a["value"] != b["value"] for a,b in xy),
                    vllm=x["score"], native=y["score"], vllm_minus_native=x["score"]-y["score"])
+
+
+def operation_rows(panel,names,engine):
+    for (m,k,j),rows in sorted(panel.items()):
+        task = names[j-1]
+        if task not in ("binary_matrix","rotate_matrix") or k<j:
+            continue
+        ref = None if m=="mixed" else panel[m,j,j]
+        yield dict(engine=engine,method=m,stage=k,task=task,position=j,**operation(rows,ref))
+
+
+def matrix_table(rows,size,title):
+    fields,by_task = [],{}
+    for r in rows:
+        if r["stage"]!=size:
+            continue
+        by_task.setdefault(r["task"],{})[r["engine"],r["method"]] = r
+        fields.append([r["task"],DISPLAY[r["method"]]+" · "+r["engine"],
+                       f'{r["solved_identity"]} / {r["identity"]}',r["require_change"],
+                       r.get("acquired_change","—"),r["solved_change"],r["copies_wrong"],r["invalid_change"]])
+    summary = []
+    for task,pool in by_task.items():
+        require(len({r["require_change"] for r in pool.values()})==1,"Different nonidentity denominators")
+        def count(m,engine="vllm"):
+            r = pool.get((engine,m))
+            return f'{r["acquired_change"]} → {r["solved_change"]}' if r else "—"
+        m = pool["vllm","mixed"]
+        summary.append([title,task,m["require_change"],*[count(method) for method in SERIAL],
+                        m["solved_change"],count("ours","native")])
+    lines = ["### 按标准答案是否改变输入矩阵分组", "",
+             "事后分析。用原判分器对原样返回输入矩阵打分。能够得分的为恒等题，其余为需要变换的题。后四项计数只针对需要变换的子集。原样输出按数值矩阵比较，包含刚学完时没有答对的题。两种解码器分列。", ""]
+    lines += table(["任务","方法","终点恒等题正确 / 题数","需变换题数","刚学完正确","终点正确","终点原样输出","终点无效"],fields)
+    lines += ["[各阶段及刚学完答对题的变化](matrix-operations.csv)", ""]
+    return summary,"\n".join(lines)
 
 
 def timing(steps, seen):
@@ -199,7 +233,7 @@ def displays(title, totals, tasks, data, names, comparisons, tracks, stages, ora
     if generation:
         lines += ["## 同一权重的原生解码器复核", "",
                   "两端逐格核对权重、提示 token、题目顺序和长度上限。原生解码沿用动机实验的分批方式。题次包含各任务即时分和末阶段各任务，最后一项只计一次。", ""]
-        lines += table(["方法","总题次","生成 token 不同","得分不同","原生 A","原生 P","原生 F","vLLM P − 原生 P"],
+        lines += table(["方法","总题次","生成 token 序列不同","得分不同","原生 A","原生 P","原生全项 F","vLLM P − 原生 P"],
                        [[DISPLAY[g["method"]],g["count"],g["changed_tokens"],g["changed_score"],fmt(g["A"]),fmt(g["P"]),
                          fmt(g["F"]),fmt(g["gap"])] for g in generation])
         lines += ["[逐格跨引擎比较](decoders.csv)", ""]
@@ -282,7 +316,7 @@ def run(records=RECORDS, output=None, paper=None):
                 "## 最终分 P 和刚学完的分数 A", "",
                 "每个顺序方法列依次显示 P / A，越高越好。Mixed 只列 P。点击组名查看该预算的完整训练阶段 × 评测任务矩阵、逐题变化和历史间隔检查。", ""]
     main, retention, comparisons, effects, repeats = [], [], [], [], []
-    results, calibration, decoders = [], [], []
+    results, calibration, decoders, matrices = [], [], [], []
     sources = [x for x in records.iterdir() if x.is_dir() and (x/"vllm.json.gz").exists()]
     require(sources, "No complete vLLM trajectory found")
     sources.sort(key=lambda p: (list(MODELS).index(p.name.rsplit("-",1)[0]),
@@ -300,6 +334,7 @@ def run(records=RECORDS, output=None, paper=None):
             if r["method"] == "ours":
                 require(r["model"] == tr["trajectory"][r["k"]-1]["weights"], "Wrong trained model")
         panel = aggregate(ev,coverage(size,ALL))
+        matrix_rows = list(operation_rows(panel,names,"vllm"))
         totals, tasks = summarize(panel,names,SERIAL)
         transitions, endpoints = influence(panel,names,SERIAL)
         training = list(trajectory_rows(tr))
@@ -350,7 +385,8 @@ def run(records=RECORDS, output=None, paper=None):
             require(all(1<=j<k<size for k,j in extra) and len(set(map(tuple,extra)))==len(extra),
                     "Invalid supplemental observations")
             keys = {("ours",k,j) for k,j in extra}
-            aggregate(native,coverage(size,methods,native=True)|keys)
+            npanel = aggregate(native,coverage(size,methods,native=True)|keys)
+            matrix_rows.extend(operation_rows(npanel,names,"native"))
             comparisons_native = []
             for c in compare_engines(ev,native):
                 target = probes if (c["method"],c["stage"],c["position"]) in keys else comparisons_native
@@ -370,6 +406,11 @@ def run(records=RECORDS, output=None, paper=None):
         viewer.append(viewer_row(title,names,totals,tasks,cells,margins,training,paired))
         page = displays(title, totals, tasks, panel, names, paired, paths, training, margins, alternate,
                         transitions, endpoints)
+        if matrix_rows:
+            datasets["matrix-operations"] += [dict(meta,**r) for r in matrix_rows]
+            description,details = matrix_table(matrix_rows,size,title)
+            matrices.extend(description)
+            page += "\n"+details
         if probes:
             page += "\n"+"\n".join(["### 中间阶段的事后复测", "",
                 "看到相邻阶段的分差后，用相同权重、题目和提示另做原生解码。下面的观测单列，不进入上表的即时或终点统计。", "",
@@ -445,6 +486,10 @@ def run(records=RECORDS, output=None, paper=None):
     overview += ["### 按样本是否重复统计触发", "",
                  "只计有历史的阶段。依照原始训练行号，按有效批区分至少有一条初次出现的样本，或整批样本都在之前的更新中出现过。每列分别列出触发步数、总步数和比例。", ""]
     overview += table(["组别","有新样本","触发 %","全为重复","触发 %"],repeats)
+    if matrices:
+        overview += ["## CRG 中需要改变输入矩阵的题", "",
+                     "事后分组，按原判分器先排除原样输出即可答对的题。数值为这个固定子集上刚学完 → 终点的正确题数。Mixed 只测终点，最后一列另给原生解码器下的分轮校正。", ""]
+        overview += table(["组别","任务","题数","分轮校正","InfLoRA","多深度 Fisher","Mixed","原生分轮校正"],matrices)
     if datasets.get("swanlab"):
         overview += ["## 训练日志", "",
                      "SwanLab 私有项目 loora。每条记录按训练签名、步号、指标名与标量值回读核验。", ""]
@@ -475,6 +520,9 @@ def run(records=RECORDS, output=None, paper=None):
         if decoders:
             lines += ["**解码器复测与轮次系数干预。** 原生解码和 vLLM 使用同一套已合并的 Q/V 投影及相同提示。另在独立 vLLM 进程中固定训练终点的共享因子，先原样复测，再将全部轮次系数置零。两次生成的差值只度量推理时系数的直接作用，保留先前训练中共享因子已发生的变化。", ""]
             lines += table(["组别","原生 A","原生 P","vLLM P","原样复测","置零","复测 − 置零"],decoders)
+        if matrices:
+            lines += ["**CRG 矩阵题的事后分组。** 观察到 Ouro 64k 的阶段分差后，对两个矩阵任务统一按输入输出关系分组。用每道题的输入矩阵作为回答，保留原判分器判错的题。表内为该固定子集上刚学完与终点的答对题数。Mixed 只列终点。末列另列原生解码复测。", ""]
+            lines += table(["组别","任务","题数","分轮校正","InfLoRA","多深度 Fisher","Mixed","原生分轮校正"],matrices)
         paper.write_text(paper_section(paper.read_text(encoding="utf-8"),"\n".join(lines)),encoding="utf-8")
 
 

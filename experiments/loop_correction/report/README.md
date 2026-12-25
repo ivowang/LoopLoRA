@@ -47,6 +47,15 @@
 |---|---:|---:|---:|---:|
 | [Ouro × CRG 64k](ouro-crg-64k.md) | 196 / 900 | 21.78 | 83 / 2,700 | 3.07 |
 
+## CRG 中需要改变输入矩阵的题
+
+事后分组，按原判分器先排除原样输出即可答对的题。数值为这个固定子集上刚学完 → 终点的正确题数。Mixed 只测终点，最后一列另给原生解码器下的分轮校正。
+
+| 组别 | 任务 | 题数 | 分轮校正 | InfLoRA | 多深度 Fisher | Mixed | 原生分轮校正 |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| Ouro × CRG 64k | binary_matrix | 233 | 220 → 0 | 227 → 228 | 223 → 230 | 230 | 220 → 0 |
+| Ouro × CRG 64k | rotate_matrix | 192 | 188 → 0 | 183 → 181 | 180 → 178 | 187 | 188 → 0 |
+
 ## 训练日志
 
 SwanLab 私有项目 loora。每条记录按训练签名、步号、指标名与标量值回读核验。
@@ -62,4 +71,4 @@ SwanLab 私有项目 loora。每条记录按训练签名、步号、指标名与
 
 ## 数据文件
 
-[swanlab.csv](swanlab.csv) · [cells.csv](cells.csv) · [transitions.csv](transitions.csv) · [endpoint-loss.csv](endpoint-loss.csv) · [training.csv](training.csv) · [paths.csv](paths.csv) · [budgets.csv](budgets.csv) · [tasks.csv](tasks.csv) · [pairs.csv](pairs.csv) · [pair-tasks.csv](pair-tasks.csv) · [margin-groups.csv](margin-groups.csv) · [margins.csv](margins.csv) · [probes.csv](probes.csv) · [decoders.csv](decoders.csv) · [native.csv](native.csv) · [readout-tasks.csv](readout-tasks.csv) · [readout.csv](readout.csv)
+[swanlab.csv](swanlab.csv) · [cells.csv](cells.csv) · [transitions.csv](transitions.csv) · [endpoint-loss.csv](endpoint-loss.csv) · [training.csv](training.csv) · [paths.csv](paths.csv) · [budgets.csv](budgets.csv) · [tasks.csv](tasks.csv) · [pairs.csv](pairs.csv) · [pair-tasks.csv](pair-tasks.csv) · [margin-groups.csv](margin-groups.csv) · [margins.csv](margins.csv) · [probes.csv](probes.csv) · [decoders.csv](decoders.csv) · [native.csv](native.csv) · [matrix-operations.csv](matrix-operations.csv) · [readout-tasks.csv](readout-tasks.csv) · [readout.csv](readout.csv)

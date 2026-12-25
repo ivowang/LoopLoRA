@@ -8,6 +8,33 @@ from looplora.crg_scoring import CRG_TASKS
 from looplora.scoring import task_metric
 
 
+def operation(rows, initial=None):
+    """Condition on the reference transformation, never on the model's output."""
+    def mask(items,key):
+        return np.asarray([x[key] for x in items],dtype=bool)
+    same = mask(rows,"identity_target")
+    copies = mask(rows,"identity_output")
+    valid = mask(rows,"valid")
+    solved = mask(rows,"value")
+    require(np.all(~copies | (valid & (same==solved))) and np.all(~solved | (same==copies)),
+            "Wrong distinction between transformation and identity")
+    out = dict(count=len(rows),identity=int(same.sum()),require_change=int((~same).sum()),
+               solved_identity=int((solved & same).sum()),solved_change=int((solved & ~same).sum()),
+               copies_wrong=int((~same & copies).sum()),invalid_change=int((~same & ~valid).sum()))
+    if initial is None:
+        return out
+    require([(x["cluster"],x["identity_target"]) for x in initial]==
+            [(x["cluster"],x["identity_target"]) for x in rows], "Different matrix examples")
+    acquired = ~same & mask(initial,"value")
+    dropped = acquired & ~solved
+    out.update(acquired_change=int(acquired.sum()),dropped_invalid=int((dropped & ~valid).sum()),
+               dropped_copy=int((dropped & copies).sum()),dropped_other=int((dropped & valid & ~copies).sum()),
+               new_change=int((~acquired & ~same & solved).sum()))
+    require(out["acquired_change"]+out["new_change"]-sum(out["dropped_"+k] for k in
+            ("invalid","copy","other"))==out["solved_change"],"Non-identity flip mismatch")
+    return out
+
+
 def changes(task, before, after):
     """Separate the two directions of score changes for aligned generation frames."""
     require(before and [r["cluster"] for r in before] == [r["cluster"] for r in after],

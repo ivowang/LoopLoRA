@@ -8,6 +8,18 @@ from experiments.loop_correction.archive import split_prediction, save_gz, read_
 
 
 class Archive(unittest.TestCase):
+    def test_matrix_copy_masks_treat_identity_targets_separately(self):
+        from experiments.loop_correction.archive import identity_flags
+        sample = dict(metadata=dict(matrix=[[0,1],[1,1]]))
+        self.assertEqual(identity_flags("binary_matrix",sample,"0 1\n1 1"),
+                         dict(identity_target=0,identity_output=1))
+        self.assertEqual(identity_flags("binary_matrix",sample,"0 1\n1 2"),
+                         dict(identity_target=0,identity_output=0))
+        sample["metadata"]["num_rotations"]=4
+        self.assertEqual(identity_flags("rotate_matrix",sample,"[[0,1],[1,1]]"),
+                         dict(identity_target=1,identity_output=1))
+        self.assertEqual(identity_flags("FOMC",{},""),{})
+
     def test_cloud_requires_verified_run_with_same_trajectory(self):
         from experiments.loop_correction.archive import cloud_receipt
         start = dict(signature="sha",project="loora",name="ours-ouro-crg-64k",

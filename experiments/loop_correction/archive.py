@@ -9,6 +9,7 @@ import torch
 
 from experiments.long_training_retention.catalog import digest, require, sha
 from experiments.long_training_retention.measure import grade, token_key
+from looplora.crg_scoring import _parse_matrix, score_crg_example
 from looplora.training import prompt_ids
 from .deploy import checkpoint, manifest
 from .evaluate import verify_file, check_vllm, select
@@ -28,6 +29,18 @@ def output_hash(item):
     key = token_key(item)
     require(isinstance(key, str) and re.fullmatch("[0-9a-f]{64}", key), "Missing generation token ID")
     return key[:16]
+
+
+def identity_flags(task, row, response):
+    """Use the existing matrix grader to ask whether repeating the input can earn credit."""
+    if task not in ("binary_matrix","rotate_matrix"):
+        return {}
+    x = row["metadata"]["matrix"]
+    valid,correct = score_crg_example(task,json.dumps(x),row)
+    require(valid, "The original input was not an admissible matrix")
+    ok,_ = score_crg_example(task,response,row)
+    same = ok and _parse_matrix(response.strip(" \t\r\n"),len(x))==x
+    return dict(identity_target=int(correct),identity_output=int(same))
 
 
 def save_gz(path, data):
@@ -312,8 +325,9 @@ def evaluation(tag, n, engine, methods, *, only=None, suffix="", probes=None):
                     [prompt_ids(tok,row["prompt"],2048-src["cap"]) for row in rows])
                 require(by_task.setdefault(task,prompts) == prompts, "Prompt token mismatch")
                 values = grade(task, rows, items, meta["score"])
-                for item, value in zip(items, values, strict=True):
+                for dev_row, item, value in zip(rows, items, values, strict=True):
                     value["hash"] = output_hash(item)
+                    value.update(identity_flags(task,dev_row,item["prediction"]))
                 record = dict(method=method, k=k, j=j, task=task, ids=ids, prompts=prompts,
                               hardware=meta["hardware"], device=digest(meta["gpu"])[:12],
                               model=key, projection=projection, cap=src["cap"], decoder=decoder,

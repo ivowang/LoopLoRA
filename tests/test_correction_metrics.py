@@ -21,6 +21,22 @@ def data():
 
 
 class Metrics(unittest.TestCase):
+    def test_matrix_nonidentity_scores_are_computed_without_selection_on_hits(self):
+        from experiments.loop_correction.metrics import operation
+        a = [dict(cluster=i,identity_target=int(i==0),identity_output=int(i==0),
+                  valid=1,value=100.*int(i!=3)) for i in range(5)]
+        p = [dict(r) for r in a]
+        p[1].update(value=0.,identity_output=1)
+        p[2].update(value=0.,valid=0)
+        p[3].update(value=100.)
+        r = operation(p,a)
+        self.assertEqual((r["identity"],r["require_change"],r["solved_change"]), (1,4,2))
+        self.assertEqual((r["acquired_change"],r["dropped_copy"],r["dropped_invalid"]), (3,1,1))
+        self.assertEqual((r["dropped_other"],r["new_change"]), (0,1))
+        p[3].update(identity_output=1)
+        with self.assertRaises(ValueError):
+            operation(p,a)
+
     def test_losses_separate_invalid_from_valid_and_new_hits(self):
         from experiments.loop_correction.metrics import changes
         def vals(a,b,c,d):

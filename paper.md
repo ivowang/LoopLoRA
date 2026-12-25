@@ -1690,6 +1690,13 @@ TRACE 前六次切换的旧题 $\delta_a$ 均值在 Ouro 和 Inkling 上分别�
 | 组别 | 原生 A | 原生 P | vLLM P | 原样复测 | 置零 | 复测 − 置零 |
 |---|---:|---:|---:|---:|---:|---:|
 | Ouro × CRG 64k | 48.63 | 23.98 | 23.87 | 23.87 | 23.79 | 0.078 |
+
+**CRG 矩阵题的事后分组。** 观察到 Ouro 64k 的阶段分差后，对两个矩阵任务统一按输入输出关系分组。用每道题的输入矩阵作为回答，保留原判分器判错的题。表内为该固定子集上刚学完与终点的答对题数。Mixed 只列终点。末列另列原生解码复测。
+
+| 组别 | 任务 | 题数 | 分轮校正 | InfLoRA | 多深度 Fisher | Mixed | 原生分轮校正 |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| Ouro × CRG 64k | binary_matrix | 233 | 220 → 0 | 227 → 228 | 223 → 230 | 230 | 220 → 0 |
+| Ouro × CRG 64k | rotate_matrix | 192 | 188 → 0 | 183 → 181 | 180 → 178 | 187 | 188 → 0 |
 <!-- /correction-results -->
 
 [预算、模型、微批与校验规则](experiments/loop_correction/README.md) · [各项得失、配对区间、提示与长度检查](experiments/loop_correction/report/README.md) · [逐任务交互图](experiments/loop_correction/report/trajectories.html)
