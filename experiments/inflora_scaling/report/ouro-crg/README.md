@@ -1,10 +1,10 @@
 # Ouro-1.4B Base × CRG
 
-原生深度 4，seed 101。开发集分数为百分制，差值按未舍入分数计算，单位为百分点。已核对混合 LoRA 与串行 InfLoRA 的 54/54 个不同评测点。串行原始 LoRA 已配对 0/54 个。
+原生深度 4，seed 101。开发集分数为百分制，差值按未舍入分数计算，单位为百分点。已核对混合 LoRA 与串行 InfLoRA 的 54/54 个不同评测点。串行原始 LoRA 已配对 1/54 个。
 
 即时分取每项任务刚结束时的检查点，最终分取学完全部任务的检查点。两种均分都按任务等权，最后一项的即时分和最终分来自同一份回答。混合 LoRA 只在匹配的样本暴露量处取分。破折号表示尚无核验结果或不在范围内，缺项不求均分。
 
-[方案与任务顺序](../../../../docs/studies/inflora-scaling/README.md) · [原全任务混合对照](../../controls/ouro-crg.csv) · **[逐任务即时分与最终分](immediate.md)** · [均分和分解](averages.csv) · [逐项明细](tasks.csv) · [终点核验](../../evidence/ouro-crg/) · [原生回答](../../records/ouro-crg/) · [即时分回答](../../diagonal/records/ouro-crg/) · [补充阶段逐题回答](../../extra/records/ouro-crg/)
+[方案与任务顺序](../../../../docs/studies/inflora-scaling/README.md) · [原全任务混合对照](../../controls/ouro-crg.csv) · **[逐任务即时分与最终分](immediate.md)** · [均分和分解](averages.csv) · [逐项明细](tasks.csv) · [终点核验](../../evidence/ouro-crg/) · [原生回答](../../records/ouro-crg/) · [即时分回答](../../diagonal/records/ouro-crg/) · [补充阶段逐题回答](../../extra/records/ouro-crg/) · [串行原始 LoRA 逐题回答](../../plain/records/)
 
 ## A　固定任务数
 
@@ -12,7 +12,7 @@
 
 | 总暴露 | 混合 LoRA | 串行原始 LoRA 即时 | 最终 | 最终 − 混合 | 串行 InfLoRA 即时 | 最终 | 最终 − 混合 |
 | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| 1k | 18.44 | — | — | — | 15.31 | 15.27 | −3.16 |
+| 1k | 18.44 | 12.70 | 16.09 | −2.34 | 15.31 | 15.27 | −3.16 |
 | 2k | 20.98 | — | — | — | 15.12 | 15.16 | −5.82 |
 | 4k | 26.99 | — | — | — | 25.82 | 25.86 | −1.13 |
 | 8k | 32.27 | — | — | — | 34.18 | 34.14 | +1.88 |
