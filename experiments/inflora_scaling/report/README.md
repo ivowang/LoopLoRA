@@ -5,8 +5,8 @@
 | 底座与基准 | A 训练量 | B 任务数 | 去重配对 | 已评 InfLoRA | 已评新增 LoRA |
 | --- | ---: | ---: | ---: | ---: | ---: |
 | [Ouro-1.4B Base × CRG](ouro-crg/README.md) | 9/9 | 50/50 | 54/54 | 54/54 | 45/45 |
-| [Ouro-1.4B Base × TRACE](ouro-trace/README.md) | 9/9 | 10/40 | 14/44 | 30/44 | 5/35 |
-| [Inkling 2 Mini Base × CRG](inkling-crg/README.md) | 9/9 | 13/50 | 17/54 | 27/54 | 8/45 |
+| [Ouro-1.4B Base × TRACE](ouro-trace/README.md) | 9/9 | 10/40 | 14/44 | 30/44 | 7/35 |
+| [Inkling 2 Mini Base × CRG](inkling-crg/README.md) | 9/9 | 13/50 | 17/54 | 28/54 | 8/45 |
 | [Inkling 2 Mini Base × TRACE](inkling-trace/README.md) | 7/9 | 3/40 | 7/44 | 7/44 | 2/35 |
 
 去重后完成 92/196 对。原计划完成 64/100 对，补充的中间阶段完成 28/96 对。
