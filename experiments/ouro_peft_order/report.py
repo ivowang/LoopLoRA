@@ -52,17 +52,22 @@ def markdown(tables, audit):
                    f'{r["F_delta_correct"]:+} | {r["left_only"]} | {r["right_only"]} | '
                    f'{r["tasks_higher"]} / {r["tasks_equal"]} / {r["tasks_lower"]} |')
     out += ["", "所有差值按左减右计算，表内各项由原始计数单独舍入。末三行比较同一方法的两次独立运行。", "",
-            "## 十项任务的终点 pass@1（%）", "",
+            "## 十项任务的即时与最终 pass@1（%）", "",
+            "每格按即时 A / 最终 F 排列。即时分取该任务的最后一批更新之后，最终分取全部任务训练完成之后。"
+            "本实验的混合组在整批之间切换任务，保留每项最后一批后的评测。", "",
             "| 任务 | 串行 LoRA ×1 | 串行 LoopLoRA ×1 | 混合 LoRA ×1 | 串行 LoRA ×3 | 串行 LoopLoRA ×3 | 混合 LoRA ×3 |",
             "| --- | ---: | ---: | ---: | ---: | ---: | ---: |"]
     indexed = {(r["arm"], r["task"]): r for r in tables.tasks}
     for task in TASKS:
-        out.append(f"| `{task}` | " + " | ".join(fmt(indexed[a, task]["F_pct"]) for a in ARMS)+" |")
+        values = [" / ".join(fmt(indexed[a, task][k]) for k in ("A_pct","F_pct")) for a in ARMS]
+        out.append(f"| `{task}` | " + " | ".join(values)+" |")
     out += ["", "![训练进度与逐任务终点](curves.png)", "", "## 任务内等量暴露", "",
-            "| 每项遍数 | 方法 | 第 100 批后 | 第 200 批后 | 第 300 批后 |", "| ---: | --- | ---: | ---: | ---: |"]
+            "| 每项遍数 | 方法 | 第 100 批后 | 第 200 批后 | 第 300 批后 | 最终 F |",
+            "| ---: | --- | ---: | ---: | ---: | ---: |"]
     for r in tables.summary:
         out.append(f'| {r["epochs"]} | {NAMES[r["arm"][0]]} | ' +
-                   " | ".join(fmt(r[f"local_{i}_pct"])+("%" if i <= r["epochs"] else "") for i in (1, 2, 3))+" |")
+                   " | ".join(fmt(r[f"local_{i}_pct"])+("%" if i <= r["epochs"] else "") for i in (1, 2, 3))+
+                   f' | {fmt(r["F_pct"])}% |')
     out += ["", "每个单元汇集了十个任务各自达到指定批数时的得分。同一档内，两条串行轨迹在第一个任务的批次和训练条件相同。任务结束后才首次应用历史保护。", "",
             "## 共用批次区间的数值检查", "",
             "| 组别 | 全局步 | 左组答对 | 右组答对 | 输出文本不同 | 正误不同 |", "| --- | ---: | ---: | ---: | ---: | ---: |"]

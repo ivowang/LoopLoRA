@@ -189,7 +189,7 @@ td svg {display:block; margin:auto; width:100%; min-width:70px; max-width:116px}
     <h1>串行与混合全参数微调</h1>
     <p class="deck">在同一份 Ouro-1.4B Base 上独立训练两次。两组共用 CRG 十项任务的全部 3,000 个批次和任务内顺序，只改变任务之间的批次排列。</p>
     <div class="kpi" id="headline"></div>
-    <div class="flex"><h3>第 3,000 步 · 开发集 pass@1</h3><span class="fine">每项 256 题，十项等权</span></div>
+    <div class="flex"><h3>开发集 pass@1 · 即时 / 最终</h3><span class="fine">每项第 300 批 / 全局第 3,000 步</span></div>
     <div class="hscroll" id="final"></div>
     <p class="fine fmt" id="bar-caption"></p>
     <h3>两组如何配对</h3>
@@ -380,10 +380,11 @@ function bar(value){
 $("headline").innerHTML=kpi("串行 · 终点",fmt(end.seq_pct)+"%",count(end.seq_correct)+" / 2,560 题","s")+
   kpi("混合 · 终点",fmt(end.mix_pct)+"%",count(end.mix_correct)+" / 2,560 题","m")+
   kpi("串行 − 混合",diff(end.gap_pp),"百分点");
-table("final","十项任务的终点分数",th(["任务","底座 %","串行 %","混合 %","差值","&nbsp;","答对题数 S / M"]),
+table("final","十项任务的即时与最终分数",th(["任务","底座 %","串行 %","混合 %","终点差","&nbsp;","终点答对 S / M"]),
   T.final.map(r=>{
     const base=r.task==="macro"?T.grid[0].seq_pct:pick("seq",0,r.task).pass_pct;
-    return row([taskName(r.task),td(fmt(base)),td(fmt(r.seq_pct),"s"),td(fmt(r.mix_pct),"m"),
+    return row([taskName(r.task),td(fmt(base)),td(fmt(r.seq_a_pct)+" / "+fmt(r.seq_pct),"s"),
+      td(fmt(r.mix_a_pct)+" / "+fmt(r.mix_pct),"m"),
       td(diff(r.gap_pp)),td(bar(r.gap_pp)),td(count(r.seq_correct)+" / "+count(r.mix_correct))],r.task==="macro");
   }));
 $("bar-caption").textContent="差值单位为百分点。横条范围为 −"+limit+" 至 +"+limit+"，中心为零，向右表示串行分数更高，向左表示混合分数更高。";

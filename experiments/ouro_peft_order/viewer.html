@@ -25,7 +25,7 @@ th:first-child,td:first-child{text-align:left}
 th.s,th.o,th.m{border-top:2px solid currentColor}
 .s{color:var(--s)}.o{color:var(--o)}.m{color:var(--m)}.split{border-left:2px solid var(--line)}
 .small,.note{font-size:.88em;line-height:1.55}.note{margin-top:.68em}.scroll{overflow-x:auto}
-#summary td{padding-top:.7em;padding-bottom:.7em}#summary strong{font-size:1.5em;font-weight:700}
+#summary td{padding-top:.7em;padding-bottom:.7em}#summary strong{font-size:1.17em;font-weight:700}
 #summary small{display:block;font-size:.91em;color:var(--muted);margin-top:.15em}
 .dense td,.dense th{padding:.46em .52em}
 tfoot{font-weight:700;background:var(--soft)}
@@ -57,6 +57,7 @@ main{max-width:none}nav,.screen{display:none!important}
 .sheet{width:210mm;height:296.6mm;padding:13mm 14mm 11mm;position:relative;margin:0;break-after:page;border-radius:0;box-shadow:none}
 #checks{break-after:auto}footer{position:absolute;left:14mm;right:14mm;bottom:10mm;margin:0}
 .scroll{overflow:visible}th,td{padding:.55em .52em}.dense td,.dense th{padding:.295em .48em}.dense table{line-height:1.34}
+#finals table{font-size:11.15px}#finals td,#finals th{padding:.385em .24em}
 #learning .dense table{line-height:1.28}#learning .dense td,#learning .dense th{padding:.172em .48em}
 #checks .settings dt,#checks .settings dd{padding:.96em 0}#checks .dense td,#checks .dense th{padding:.6em .5em}
 h1{font-size:2.06em}h2{margin-top:1.24em}#checks .settings{font-size:.94em}
@@ -70,9 +71,9 @@ h1{font-size:2.06em}h2{margin-top:1.24em}#checks .settings{font-size:.94em}
 <div class="line"><span>01　/　终点对照</span><span>Ouro-1.4B Base　·　d = 4　·　CRG dev</span></div>
 <h1>同一份数据，三种微调方式</h1>
 <p>在 10 项 CRG 任务上分别训练 1 遍和 3 遍。每个终点用同一个模型回答 2,560 道开发题，按任务等权计算 pass@1。六组均从原始底座独立起训。</p>
-<h2>训练结束后，模型答对了多少题？</h2>
+<h2>任务刚学完和训练结束时的平均分</h2>
 <div class="scroll" id="summary"></div>
-<p class="note">每遍每项有 1,600 条训练样本。串行组在一项上学完指定遍数再切换，混合组交错安排各任务的完整批次。</p>
+<p class="note">每格为即时 / 最终 pass@1，下方为终点答对数。串行组逐项学完指定遍数，混合组交错安排完整批次。</p>
 <h2>同档方法之间相差多少？</h2>
 <div class="scroll" id="contrasts"></div>
 <p class="note">按左组减右组计算，正值表示左组终点更高。差值以未舍入的正确题数计算。</p>
@@ -85,9 +86,9 @@ h1{font-size:2.06em}h2{margin-top:1.24em}#checks .settings{font-size:.94em}
 </section>
 <section class="sheet" id="per-task">
 <div class="line"><span>02　/　十项明细</span><span>每格 256 题　·　按串行任务顺序排列</span></div>
-<h1>六个最终模型在各项任务上的表现</h1>
-<p>每列对应一个模型，使用预定训练量用尽时的权重。列标题中“串”为串行，“混”为混合。底色深浅使用同一个百分比刻度。</p>
-<h2>十任务终点 pass@1（%）</h2>
+<h1>六组训练的逐任务即时分和最终分</h1>
+<p>先在每项的最后一次更新后测该项，再在训练结束时测全部任务。底色按最终分着色。“串”为串行，“混”为混合。</p>
+<h2>逐项 pass@1（%） · 即时 / 最终</h2>
 <div class="scroll dense" id="finals"></div>
 <h2>同一道题上，哪个模型答对？</h2>
 <div class="scroll dense" id="paired"></div>
@@ -171,7 +172,7 @@ const pairName=([a,b])=>label(a)+" − "+label(b);
 table("summary",`<tr><th>每项遍数</th><th>每组更新</th>${methods.map(k=>`<th class="${k}">${names[k]}</th>`).join("")}</tr>`,
 [1,3].map(e=>tr([e+" 遍",count(1000*e)+" 步",...methods.map(k=>{
  const r=sum(k+e);
- return `<strong class="${k}">${dec(r.F_pct)}%</strong><small>${count(r.F_correct)} / 2,560</small>`;
+ return `<strong class="${k}">${dec(r.A_pct)} / ${dec(r.F_pct)}%</strong><small>${count(r.F_correct)} / 2,560</small>`;
 })])));
 table("contrasts",heads(["左组 − 右组","1 遍（百分点）","3 遍（百分点）"]),
 match.map(p=>tr([pairName(p),...[1,3].map(e=>dec(pair(p[0]+e,p[1]+e).F_delta_pp,true))])));
@@ -200,10 +201,10 @@ function taskTable(id,key,signed=false){
  arms.map(a=>`<th class="${a[0]} ${a==="s3"?"split":""}">${smallLabel(a[0])}</th>`).join("")+"</tr>";
  function bodyRow(t){
    return "<tr><td>"+(t?`<code>${t}</code>`:"十项平均")+"</td>"+arms.map(a=>{
-      const n=(t?cell(a,t):sum(a))[key];
+      const rec=t?cell(a,t):sum(a),n=rec[key];
       const tint=signed&&n<0?"206,92,29":"0,133,116";
       const bg=t?`background:rgba(${tint},${Math.min(.25,Math.abs(n)*(signed ? .0038 : .0025))})`:"";
-      return `<td class="${a==="s3"?"split":""}" style="${bg}">${dec(n,signed)}</td>`;
+      return `<td class="${a==="s3"?"split":""}" style="${bg}">${signed?"":dec(rec.A_pct)+" / "}${dec(n,signed)}</td>`;
    }).join("")+"</tr>";
  }
  table(id,head,tasks.map(bodyRow),bodyRow(null));
@@ -213,8 +214,8 @@ taskTable("shifts","F_minus_A_pp",true);
 const paired=D.pairs.filter(r=>r.task==="all"&&r.left[1]===r.right[1]);
 table("paired",heads(["左组 − 右组","遍数","仅左组","仅右组","都对","都错","答对净差"]),
  paired.map(r=>tr([pairName([r.left,r.right]),r.left[1],count(r.left_only),count(r.right_only),count(r.both),count(r.neither),(r.F_delta_correct>0?"+":"")+r.F_delta_correct])));
-table("budget",heads(["方法","1 遍终点","3 遍终点","差值（百分点）","较高 / 持平 / 较低"]),
- methods.map(k=>{const p=pair(k+"3",k+"1");return tr([label(k),dec(sum(k+"1").F_pct)+"%",dec(sum(k+"3").F_pct)+"%",dec(p.F_delta_pp,true),[p.tasks_higher,p.tasks_equal,p.tasks_lower].join(" / ")])}));
+table("budget",heads(["方法","1 遍即时 / 最终","3 遍即时 / 最终","终点差（百分点）","较高 / 持平 / 较低"]),
+ methods.map(k=>{const p=pair(k+"3",k+"1");return tr([label(k),dec(sum(k+"1").A_pct)+" / "+dec(sum(k+"1").F_pct)+"%",dec(sum(k+"3").A_pct)+" / "+dec(sum(k+"3").F_pct)+"%",dec(p.F_delta_pp,true),[p.tasks_higher,p.tasks_equal,p.tasks_lower].join(" / ")])}));
 const idName=a=>a[1]+" 遍　"+label(a);
 table("exposure",heads(["训练设置","第 100 批后","第 200 批后","第 300 批后","终点 F"]),
  summary.map(r=>tr([idName(r.arm),...[1,2,3].map(i=>i<=r.epochs?dec(r["local_"+i+"_pct"]):"—"),dec(r.F_pct)])));

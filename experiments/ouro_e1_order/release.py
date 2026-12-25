@@ -33,15 +33,18 @@ def markdown(data):
         "Ouro-1.4B Base 固定 d = 4，训练种子 101。每任务 256 道固定开发题，"
         "两组使用相同的提示与贪心判分流程。百分比由答对题数直接计算，差值用原始计数计算后再舍入。",
         "",
-        "## 终点 pass@1",
+        "## 逐任务即时与最终 pass@1",
         "",
-        "| 任务 | 串行答对 | 混合答对 | 串行 % | 混合 % | 差值（百分点） |",
+        "每格按即时 / 最终排列。即时分在该项第 300 批更新后测量，最终分在全局第 3,000 步测量。"
+        "本次混合训练在整批之间切换任务，可定位每项最后一次更新。差值只比较最终分。", "",
+        "| 任务 | 串行答对 | 混合答对 | 串行 % | 混合 % | 终点差（百分点） |",
         "| --- | ---: | ---: | ---: | ---: | ---: |",
     ]
     for r in data.final:
         name = "宏平均及总题数" if r["task"] == "macro" else r["task"]
-        lines.append(f"| {name} | {r['seq_correct']} | {r['mix_correct']} | {fmt(r['seq_pct'])} "
-                     f"| {fmt(r['mix_pct'])} | {fmt(r['gap_pp'], True)} |")
+        lines.append(f"| {name} | {r['seq_a_correct']} / {r['seq_correct']} | "
+                     f"{r['mix_a_correct']} / {r['mix_correct']} | {fmt(r['seq_a_pct'])} / {fmt(r['seq_pct'])} "
+                     f"| {fmt(r['mix_a_pct'])} / {fmt(r['mix_pct'])} | {fmt(r['gap_pp'], True)} |")
     lines.extend([
         "", "## 相同的累计样本暴露", "",
         "按全局步数和样本暴露对齐。中途见过的任务、独立样本与监督 token 数会随顺序变化。"
