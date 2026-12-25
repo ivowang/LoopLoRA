@@ -6,12 +6,12 @@
 
 | 底座与基准 | InfLoRA A | InfLoRA B | InfLoRA 去重 | InfLoRA 即时分 | 串行原始 LoRA 去重 | 串行原始 LoRA 即时分 |
 | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| [Ouro-1.4B Base × CRG](ouro-crg/README.md) | 9/9 | 50/50 | 54/54 | [90/90](ouro-crg/immediate.md) | 53/54 | [80/90](ouro-crg/immediate.md) |
+| [Ouro-1.4B Base × CRG](ouro-crg/README.md) | 9/9 | 50/50 | 54/54 | [90/90](ouro-crg/immediate.md) | 54/54 | [90/90](ouro-crg/immediate.md) |
 | [Ouro-1.4B Base × TRACE](ouro-trace/README.md) | 9/9 | — | 9/9 | [65/72](ouro-trace/immediate.md) | — | — |
 | [Inkling 2 Mini Base × CRG](inkling-crg/README.md) | 9/9 | — | 9/9 | [72/90](inkling-crg/immediate.md) | — | — |
 | [Inkling 2 Mini Base × TRACE](inkling-trace/README.md) | 8/9 | — | 8/9 | [29/72](inkling-trace/immediate.md) | — | — |
 
-InfLoRA 已配对 80/81 个位置。A 有 36 个终点，B 有 50 个阶段，共用 5 个终点。串行原始 LoRA 的 A 已配对 8/9，B 已配对 50/50，去重后为 53/54。仅补测当前任务的检查点不计入配对数。
+InfLoRA 已配对 80/81 个位置。A 有 36 个终点，B 有 50 个阶段，共用 5 个终点。串行原始 LoRA 的 A 已配对 9/9，B 已配对 50/50，去重后为 54/54。仅补测当前任务的检查点不计入配对数。
 
 [配对均分与分解 CSV](means.csv)。下表均为开发集百分制得分，差值单位为百分点。两侧完整分数相减后再舍入。
 
@@ -26,7 +26,7 @@ InfLoRA 已配对 80/81 个位置。A 有 36 个终点，B 有 50 个阶段，�
 | Ouro × CRG | 4k | 26.99 | 18.20 | 13.48 | −13.52 | 25.82 | 25.86 | −1.13 |
 | Ouro × CRG | 8k | 32.27 | 29.84 | 17.97 | −14.30 | 34.18 | 34.14 | +1.88 |
 | Ouro × CRG | 16k | 42.54 | 39.69 | 19.34 | −23.20 | 41.25 | 41.29 | −1.25 |
-| Ouro × CRG | 32k | 46.52 | — | — | — | 45.00 | 45.31 | −1.21 |
+| Ouro × CRG | 32k | 46.52 | 45.35 | 25.43 | −21.09 | 45.00 | 45.31 | −1.21 |
 | Ouro × CRG | 64k | 49.06 | 50.74 | 27.46 | −21.60 | 47.19 | 47.27 | −1.80 |
 | Ouro × CRG | 128k | 50.98 | 54.14 | 27.30 | −23.67 | 50.47 | 50.23 | −0.74 |
 | Ouro × CRG | 256k | 55.20 | 54.77 | 25.94 | −29.26 | 55.00 | 54.88 | −0.31 |
