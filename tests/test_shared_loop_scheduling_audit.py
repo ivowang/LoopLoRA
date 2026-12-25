@@ -78,3 +78,16 @@ def test_report_rejects_duplicate_arms_and_unexpected_raw_fields():
         audit.index(rows[:1] * 2, key, 2)
     with pytest.raises(ValueError):
         audit.report.public_receipt({"profile": {}, "generated_ids": [[0]]}, "hash", [1.] * 32)
+
+
+def test_equal_replays_can_still_score_copies_of_a_prompt_differently():
+    tasks = {"C-STANCE": [{"target": "A"}, {"target": "B"}], "ScienceQA": [{"target": "D"}]}
+    first = ["A", "B", "C", "B", "A", "B", "D", "D: yes", "D"]
+    assert audit.combine(audit.scored_pairs(tasks, [first], [first], 3))["score_changes"] == 0
+    result = audit.copy_differences(tasks, first, 3)
+    assert result == [
+        dict(task="C-STANCE", prompts=2, differing_text=1, differing_score=1),
+        dict(task="ScienceQA", prompts=1, differing_text=1, differing_score=0),
+    ]
+    with pytest.raises(ValueError):
+        audit.copy_differences(tasks, first[:-1], 3)

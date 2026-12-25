@@ -6,6 +6,8 @@
 
 [旧题和当期题的分支变化](../../../experiments/shared_loop/report/local-sources.md) · [训练过程和历史项复算](../../../experiments/shared_loop/report/optimization.md) · [开发集分支回退](rollback.md) · [vLLM 调度测量](throughput.md)
 
+**推理调度。** [八个末阶段检查点](throughput.md#已完成的调度对照)的开发集工程负载上，跨任务合并请求在 Inkling 加速 2.06–2.80 倍，在 Ouro 加速 1.09–1.56 倍。权重不变时换调度仍可改变判分。[12 个配对结果](../../../experiments/shared_loop/report/queue-comparison.pdf)独立于下列正式测试。
+
 ## 固定预算下的结果
 
 [完整矩阵](../../../experiments/shared_loop/report/overview.md) · [逐项交互对比](../../../experiments/shared_loop/report/trajectories.html) · [配对区间](../../../experiments/shared_loop/report/paired.md) · [旧任务保留](../../../experiments/shared_loop/report/old-task-retention.pdf) · [分差图](../../../experiments/shared_loop/report/paired-effects.pdf) · [逐次切换图](../../../experiments/shared_loop/report/sd-switches.pdf)

@@ -72,6 +72,17 @@ def scored_pairs(tasks, left, right, copies):
     return out
 
 
+def copy_differences(tasks, first, copies):
+    """Count a prompt once if any of its copies within the first window differ."""
+    baseline = []
+    for group in tasks.values():
+        start = len(baseline)
+        baseline.extend(first[start:start + len(group)] * copies)
+    rows = scored_pairs(tasks, [baseline], [first], copies)
+    return [dict(task=r["task"], prompts=r["unique"], differing_text=r["unique_text"],
+                 differing_score=r["unique_score"]) for r in rows]
+
+
 def combine(rows):
     """Change rates count request pairs. The score delta weights tasks equally."""
     total = {k: sum(row[k] for row in rows) for k in
@@ -118,7 +129,7 @@ def inspect(model, bench, arm, tokenizer, receipt, archive):
     by_mode = {x["mode"]: x for x in times}
     texts = [decode(r, tokenizer) for r in runs]
     tag = dict(model=model, bench=bench, arm=arm)
-    summary, tasks, batch = [], [], []
+    summary, tasks, batch, copies = [], [], [], []
     for reference, mode, left, right in pairs([r["mode"] for r in runs]):
         result = scored_pairs(rows, [texts[i] for i in left], [texts[i] for i in right], throughput.COPIES)
         joined = combine(result)
@@ -126,6 +137,8 @@ def inspect(model, bench, arm, tokenizer, receipt, archive):
             equal(joined["text_pct"], by_mode[mode]["text_change_pct"])
         else:
             equal(joined["text_changes"], by_mode[mode]["repeat_text"])
+            copies.extend(tag | dict(mode=mode) | item for item in
+                          copy_differences(rows, texts[left[0]], throughput.COPIES))
         base = tag | dict(comparison=reference, mode=mode)
         summary.append(base | joined)
         tasks.extend([base | item for item in result])
@@ -140,7 +153,7 @@ def inspect(model, bench, arm, tokenizer, receipt, archive):
             equal(current[col], float(archive[model, bench, arm, k][col]))
         batch.append(tag | dict(mode=k, steps=current["steps"], **group,
                                 **decomposition(by_mode["original"], current)))
-    return summary, tasks, batch
+    return summary, tasks, batch, copies
 
 
 def render(summary, batch):
@@ -184,22 +197,24 @@ def main():
                      lambda r: (r["profile"]["model"], r["profile"]["bench"], r["profile"]["arm"]), 8)
     with (OUTPUT / "throughput.csv").open() as f:
         archive = index(list(csv.DictReader(f)), lambda r: (r["model"], r["bench"], r["arm"], r["mode"]), 20)
-    summary, tasks, batch = [], [], []
+    summary, tasks, batch, copies = [], [], [], []
     for m in ("inkling", "ouro"):
         cfg = p.recipe(m, "trace", "lag")
         tok = AutoTokenizer.from_pretrained(str(model_snapshot(m, cfg.cache_dir)),
                                            local_files_only=True, trust_remote_code=m == "ouro")
         for b in ("trace", "crg"):
             for a in throughput.ARMS:
-                for dest, part in zip((summary, tasks, batch), inspect(m, b, a, tok, receipts[m, b, a], archive),
+                for dest, part in zip((summary, tasks, batch, copies), inspect(m, b, a, tok, receipts[m, b, a], archive),
                                       strict=True):
                     dest.extend(part)
-    if ((len(summary),len(tasks),len(batch)) != (32,288,20)
+    if ((len(summary),len(tasks),len(batch),len(copies)) != (32,288,20,180)
+            or sum(r["prompts"] for r in copies) != 11090
+            or not all(0 <= r["differing_score"] <= r["differing_text"] <= r["prompts"] for r in copies)
             or sum(r["pairs"] for r in summary if r["comparison"] == "original") != 53232
             or sum(r["pairs"] for r in summary if r["comparison"] == "repeat") != 44360
             or not all(math.isfinite(r["score_delta"]) for r in summary)):
         raise ValueError("Incomplete scheduling measurements.")
-    for name, result in (("steps",batch), ("tasks",tasks), ("scores",summary)):
+    for name, result in (("steps",batch), ("tasks",tasks), ("scores",summary), ("copies",copies)):
         csv_file(OUTPUT / f"scheduling-{name}.csv", result)
     (OUTPUT / "scheduling.md").write_text(render(summary, batch))
 

@@ -14,6 +14,8 @@
 
 同日补充了[四条开发集分支回退记录](../../experiments/shared_loop/report/rollback-swanlab.csv)，状态均为 `FINISHED`。每个底座的 TRACE 记录含 570 个标量，CRG 含 710 个。2,560 个标量的步号和值经在线回读一致。逐题分数与按任务的分解见[本地报表](../../experiments/shared_loop/report/rollback.md)。
 
+[四条 vLLM 调度记录](../../experiments/shared_loop/report/throughput-swanlab.csv)均为 `FINISHED`。两个底座在 TRACE 和 CRG 各一条。Inkling 每条含 120 个标量，Ouro 每条含 80 个标量。合计 400 个汇总标量的步号与数值在线回读一致。[计时、批量和判分](../studies/cross-loop-operators/throughput.md#已完成的调度对照)另附本地逐任务表。在线记录不含逐题文本和 token。
+
 ## 跨轮工作记忆
 
 [方法](../studies/working-memory/method.md) · [三组实验协议](../studies/working-memory/README.md) · [复现与追踪命令](../../experiments/working_memory/README.md)

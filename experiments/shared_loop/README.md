@@ -14,6 +14,7 @@
 | CRG 的两项矩阵题 | [逐阶段保留图](report/matrix-retention.pdf) · [正确、格式无效、错误照抄和其他错误](report/matrix-errors.md) · [原始计数](report/matrix-errors.csv) |
 | SD-LoRA 在什么阶段变化 | [旧方向范数及旧题分差](report/sd-switches.pdf) · [原生、保护、联合三组数据](report/optimization-sd-directions.csv) · [SD-LoRA 的逐次干预](report/sd-interventions.md) |
 | 推理开销 | [四卡进程分配](report/queue-timing.md) · [设备利用率图](report/gpu-utilization.pdf) · [正式测试中 1,023,520 次请求](report/timing.md) · [vLLM 设备利用率与调度设置](../../docs/studies/cross-loop-operators/throughput.md) |
+| 固定权重换请求队列 | [12 组配对图](report/queue-comparison.pdf) · [完整计时](report/throughput.md) · [调度与判分](report/scheduling.md) · [逐任务变化](report/scheduling-tasks.csv) |
 
 ![四组设置下旧项刚学完和末阶段均分](report/old-task-retention.png)
 
@@ -231,6 +232,8 @@ CUDA_VISIBLE_DEVICES="" "$track" -m experiments.shared_loop.rollback_tracking
 ```
 
 ## 单检查点 vLLM 请求调度
+
+2026 年 12 月 25 日完成八个检查点、40 段计时与 88,720 个请求的复核。[生成耗时与设备采样](report/throughput.csv)按同一检查点两次计时合并。[判分复核](report/scheduling-scores.csv)保留跨调度和同调度两类对照。相同调度同一位置的 44,360 对重放均一致。合并对原始的 35,488 对中，7,454 对改变文本，2,930 对改变得分。开发调参片负载中每题复制四遍。[同题副本差异](report/scheduling-copies.csv)分别检查每种调度第一轮的四份文本与分数，每个检查点的每道题最多计一次。正式结果继续使用原队列。
 
 [计时协议](../../docs/studies/cross-loop-operators/throughput.md) · [逐请求上限与还原](../../looplora/shared_loop/serving.py) · [执行](throughput.py) · [复核](throughput_report.py)
 
