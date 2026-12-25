@@ -83,3 +83,8 @@ class Report(unittest.TestCase):
             self.assertIn("50.00 / 50.00", (records.parent/"README.md").read_text())
             self.assertIn("**50.00**", (records.parent/"ouro-crg-64k.md").read_text())
             self.assertEqual(len((records.parent/"decoders.csv").read_text().splitlines()),20)
+            page = (records.parent/"trajectories.html").read_text()
+            self.assertIn("Ouro × CRG",page)
+            self.assertNotIn("%%TRAJECTORY_DATA%%",page)
+            self.assertNotIn("https://",page)
+            self.assertNotIn("fetch(",page)

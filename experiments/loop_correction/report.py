@@ -2,6 +2,7 @@
 import argparse
 from collections import defaultdict
 import csv
+import json
 from pathlib import Path
 from statistics import fmean
 
@@ -206,12 +207,35 @@ def readout_tables(raw, frames, trajectory):
     return [dict(stage=k,**r) for r in rows], dict(stage=k,relative_pct=100*seq[-1]["relative"],**means,**counts)
 
 
+def viewer_row(title, names, totals, tasks, cells, margins, training, paired):
+    """Include sufficient statistics for a local viewer, excluding all prompt data."""
+    scores = {(c["k"],c["j"]): c["score"] for c in cells if c["method"] == "ours"}
+    axis = range(1,len(names)+1)
+    out = dict(title=title, names=names, totals=totals, tasks=tasks, margins=margins,
+               paired=paired, stages=training,
+               matrix=[[scores[i,j] for j in axis] for i in axis])
+    for j, values in enumerate(tasks["ours"]):
+        require(abs(values["A"]-out["matrix"][j][j]) < 1e-7 and
+                abs(values["P"]-out["matrix"][-1][j]) < 1e-7, "Viewer misaligned")
+    return out
+
+
+def write_viewer(output, rows):
+    text = Path(__file__).with_name("trajectory-view.html").read_text(encoding="utf-8")
+    placeholder = "%%TRAJECTORY_DATA%%"
+    require(text.count(placeholder) == 1, "Missing viewer data slot")
+    data = json.dumps(rows, allow_nan=False, ensure_ascii=False, separators=(",",":")).replace("<", r"\u003c")
+    (output/"trajectories.html").write_text(text.replace(placeholder,data),encoding="utf-8")
+
+
 def run(records=RECORDS, output=None):
     output = output or records.parent
     output.mkdir(exist_ok=True,parents=True)
     datasets = defaultdict(list)
+    viewer = []
     overview = ["# 历史冲突下的分轮校正 · 开发集结果", "",
-                "[论文 §4.16](../../../paper.md#416-历史冲突下的分轮校正) · [方法与复现](../README.md) · [数值归档](records) · [旧版原生解码曲线](../../long_training_retention/report/overview.md)", "",
+                "[逐任务交互图](trajectories.html) · [论文 §4.16](../../../paper.md#416-历史冲突下的分轮校正) · [方法与复现](../README.md) · [数值归档](records) · [旧版原生解码曲线](../../long_training_retention/report/overview.md)", "",
+                "交互图下载后可直接用浏览器打开。点击任务行可查看每一阶段的分数，并对照退出该任务时保留的历史统计。", "",
                 "固定种子 101。每个预算独立完成 TRACE 8 项或 CRG 10 项训练。1k 为 1,000 次样本暴露，重复出现也计数。以下各列按同一预算、同一底座和相同 vLLM 设置比较。跨引擎复测在分组页另列。", "",
                 "## 最终分 P 和刚学完的分数 A", "",
                 "每个顺序方法列依次显示 P / A，越高越好。Mixed 只列 P。点击组名查看该预算的完整训练阶段 × 评测任务矩阵、逐题变化和历史间隔检查。", ""]
@@ -276,6 +300,7 @@ def run(records=RECORDS, output=None):
                 alternate.append(measures)
                 datasets["native"].append(dict(meta,**measures))
         title = MODELS[tag]+" "+str(n//1000)+"k"
+        viewer.append(viewer_row(title,names,totals,tasks,cells,margins,training,paired))
         page = displays(title, totals, tasks, panel, names, paired, paths, training, margins, alternate)
         lines = []
         for file in sorted(path.glob("readout-*.json.gz"),key=lambda f:int(f.name.split("-")[1].split(".")[0])):
@@ -329,6 +354,7 @@ def run(records=RECORDS, output=None):
                  " · ".join(f"[{f}.csv]({f}.csv)" for f in datasets),""]
     for name,rows in datasets.items():
         save_csv(output/(name+".csv"),rows)
+    write_viewer(output,viewer)
     (output/"README.md").write_text("\n".join(overview),encoding="utf-8")
 
 

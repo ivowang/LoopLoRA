@@ -1,0 +1,209 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>分轮校正 · 逐任务学习与保留</title>
+<style>
+:root {
+  color-scheme:light dark;
+  --ink:light-dark(#172733,#eef3f5); --muted:light-dark(#50626d,#aec0cd);
+  --axis:light-dark(#d6dfe5,#3b4c54); --back:light-dark(#fff,#142029);
+  --mine:light-dark(#165f98,#75c1ff); --ref:light-dark(#8a5419,#ffbd70);
+  --up:light-dark(#027653,#6dd9ac); --down:light-dark(#ac3b32,#ff9c8d);
+  --wash:color-mix(in srgb,var(--mine) 7%,var(--back));
+  --grid:color-mix(in srgb,var(--axis) 70%,transparent);
+}
+* {box-sizing:border-box}
+body {margin:0;background:var(--back);color:var(--ink);font:15px/1.5 Lato,system-ui,"Noto Sans SC",sans-serif;font-variant-numeric:tabular-nums}
+main {margin:auto;max-width:1220px;padding:32px 4vw}
+header, .bar, .key {display:flex;align-items:center;justify-content:space-between;gap:12px 20px;flex-wrap:wrap}
+header {margin-bottom:22px}
+.controls {display:flex;gap:14px;flex-wrap:wrap;max-width:100%}
+label, .note {font-size:13px;color:var(--muted)}
+label {max-width:100%}
+select {display:block;font:inherit;font-size:15px;background:var(--back);color:var(--ink);border:1px solid var(--axis);border-radius:5px;padding:8px;margin-top:4px;max-width:100%}
+h1,h2,h3,p {margin:0;line-height:1.4}
+h1 {font-size:clamp(22px,3vw,29px);font-weight:650;letter-spacing:.02em}
+h2 {font-size:19px;margin:7px 0;overflow-wrap:anywhere}
+h3 {font-size:15px;margin-top:22px}
+p {margin:6px 0}
+.key {justify-content:flex-start;gap:6px 16px;font-size:13px}
+.mine {color:var(--mine)} .ref {color:var(--ref)}
+.grid {display:grid;grid-template-columns:minmax(164px,1.25fr) minmax(220px,2.9fr) repeat(3,minmax(52px,.44fr)) repeat(2,minmax(58px,.52fr)) minmax(58px,.55fr);gap:10px;align-items:center}
+.axis {margin:18px 0 2px;color:var(--muted);font-size:13px}
+.ticks {display:flex;justify-content:space-between;margin:0 5px;font-size:12px}
+.grid > span:not(:first-child) {text-align:right}
+.row {font:inherit;font-size:14px;font-variant-numeric:tabular-nums;text-align:left;width:100%;background:transparent;color:var(--ink);border:0;border-top:1px solid var(--axis);padding:4px 0;min-height:44px}
+.label {overflow-wrap:anywhere;padding:0 6px}
+.row[aria-pressed=true], .row:hover {background:var(--wash)}
+.row[aria-pressed=true] .label {color:var(--mine);font-weight:700;text-decoration:underline;text-underline-offset:4px}
+.mean {font-weight:700;border-top:2px solid var(--ink);border-bottom:1px solid var(--axis)}
+.plot {display:block;position:relative;margin:0 6px;background:repeating-linear-gradient(to right,var(--grid) 0 1px,transparent 1px 25%);height:36px}
+.plot::after {position:absolute;right:0;top:0;bottom:0;width:1px;background:var(--grid);content:""}
+.segment {height:0;border-top:2px solid currentColor;position:absolute;top:9px;z-index:1}
+.segment.ref {top:24px}
+.dot {width:9px;height:9px;border-radius:50%;position:absolute;top:-1px;background:var(--back);border:1.8px solid currentColor;transform:translate(-50%,-50%)}
+.dot.end {background:currentColor}
+.equal .dot.end {width:4px;height:4px}
+.dpos {color:var(--up)} .dneg {color:var(--down)}
+.delta {margin:12px 0 20px;font-size:14px}
+.detail {display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:32px}
+.panel {min-width:0}
+.scroll {overflow-x:auto}
+table {width:100%;border-collapse:collapse;font-size:14px}
+th,td {text-align:right;border-bottom:1px solid var(--axis);padding:6px 5px;white-space:nowrap}
+th {font-weight:500;font-size:13px;color:var(--muted)}
+th:first-child,td:first-child {text-align:left;padding-left:0}
+#plot svg {display:block;width:100%;font-size:12px;overflow:visible}
+#plot {margin-top:10px}
+#detail-title {border-top:1px solid var(--ink);padding-top:17px}
+footer {margin-top:24px;border-top:1px solid var(--axis);padding:10px 0}
+a {color:var(--mine)}
+@media (max-width:910px) {
+ .grid {grid-template-columns:minmax(146px,1fr) minmax(145px,2fr) repeat(3,minmax(44px,.36fr)) minmax(46px,.38fr);gap:6px}
+ .refscore {display:none} .detail {grid-template-columns:1fr;gap:5px}
+}
+@media (max-width:620px) {
+ main {padding:16px 12px} .controls {gap:7px} select {font-size:16px}
+ .grid {grid-template-columns:minmax(90px,1fr) minmax(85px,1.6fr) 47px 47px;gap:4px}
+ .row {font-size:13px;min-height:48px}
+ .compact, .ticks span:nth-child(even) {display:none} .label {padding:0 3px}
+ .axis {font-size:12px} .key {gap:2px 12px}
+}
+</style>
+<main>
+<header>
+  <div><h1>逐任务学习与保留</h1><p class="note">历史冲突下的分轮校正 · 开发集 · vLLM · 种子 101</p></div>
+  <div class="controls">
+    <label>模型、基准与样本暴露量<select id="run"></select></label>
+    <label>顺序训练对照<select id="ref"><option value="inflora">InfLoRA</option><option value="fisher">多深度 Fisher</option></select></label>
+  </div>
+</header>
+<div class="key">
+  <strong class="mine">上排 · 分轮校正</strong><strong class="ref" id="refkey"></strong>
+  <span>○ 刚学完 A</span><span>● 终点 P</span><span>净遗忘 F = A − P</span>
+</div>
+<div class="grid axis">
+  <span class="label">评测任务</span>
+  <div class="ticks"><span>0</span><span>25</span><span>50</span><span>75</span><span>100</span></div>
+  <span class="mine compact">A</span><span class="mine">P</span><span class="mine compact">F</span>
+  <span class="ref refscore">对照 A</span><span class="ref refscore">对照 P</span><span>ΔP</span>
+</div>
+<div id="rows"></div>
+<div id="summary" class="delta" aria-live="polite"></div>
+<section aria-live="polite">
+  <h2 id="detail-title"></h2>
+  <div class="detail">
+    <div class="panel">
+      <p>分轮校正在各阶段结束时的分数</p>
+      <div id="plot"></div>
+      <p id="movement"></p>
+      <p class="note" id="flips"></p>
+    </div>
+    <div class="panel">
+      <div class="scroll"><table aria-label="所选任务的进入分、学习和最终分数">
+        <thead><tr><th>方法</th><th>进入 U</th><th>A − U</th><th>A</th><th>P</th><th>F</th></tr></thead>
+        <tbody id="detail"></tbody>
+      </table></div>
+      <h3>该阶段的历史冲突</h3>
+      <p id="updates"></p>
+      <div id="oracle"></div>
+    </div>
+  </div>
+</section>
+<footer class="note">
+<p>每个任务内按题平均，各任务等权。ΔP 为分轮校正减去顺序训练对照。区间按各任务内相同提示分组，对固定训练结果作 4,000 次配对重采样。末项没有后继训练。</p>
+<p>开发集使用自由生成。训练标定使用参考前缀，计算目标 token 对最高分非目标 token 的 logit 间隔。预测取退出任务时的一阶近似。固定竞争者沿用当时的次选，当前竞争者用新模型重选。</p>
+</footer>
+</main>
+<script type="application/json" id="measurements">%%TRAJECTORY_DATA%%</script>
+<script>
+"use strict";
+const el = id => document.getElementById(id);
+const data = JSON.parse(el("measurements").textContent);
+const q = (x,d=2) => x==null?"—":x.toFixed(d);
+const s = (x,d=2) => (x>0?"+":"")+q(x,d);
+const txt = value => String(value).replaceAll("&","&amp;").replaceAll("<","&lt;").replaceAll(">","&gt;");
+const color = x => x>0?"dpos":x<0?"dneg":"";
+const method = {ours:"分轮校正",inflora:"InfLoRA",fisher:"多深度 Fisher",mixed:"Mixed LoRA"};
+let run, ref, index = 0;
+data.forEach((r,i)=>el("run").add(new Option(r.title,i)));
+function lane(a,p,name) {
+  const l = Math.min(a,p);
+  return '<i class="segment '+name+(a===p?" equal":"")+'" style="left:'+l+'%;width:'+Math.abs(a-p)+'%">'+
+    '<i class="dot" style="left:'+(a>p?100:0)+'%"></i><i class="dot end" style="left:'+(a>p?0:100)+'%"></i></i>';
+}
+function scoreRow(parent,title,a,b,i) {
+  const row = document.createElement(i==null?"div":"button");
+  const gap = a.P-b.P;
+  row.className="grid row"+(i==null?" mean":"");
+  row.setAttribute("aria-label",title+"，分轮校正刚学完 "+q(a.A)+"，最终 "+q(a.P)+"，对照刚学完 "+q(b.A)+"，最终 "+q(b.P));
+  row.innerHTML='<span class="label">'+txt(title).replaceAll("_","_<wbr>")+'</span><span class="plot" aria-hidden="true">'+
+    lane(a.A,a.P,"mine")+lane(b.A,b.P,"ref")+'</span><span class="mine compact">'+q(a.A)+'</span>'+
+    '<span class="mine">'+q(a.P)+'</span><span class="mine compact">'+q(a.F)+'</span>'+
+    '<span class="ref refscore">'+q(b.A)+'</span><span class="ref refscore">'+q(b.P)+'</span><span class="'+color(gap)+'">'+s(gap)+'</span>';
+  if(i!=null) {
+    row.type="button";
+    row.addEventListener("click",()=>{index=i; showTask()});
+  }
+  parent.append(row);
+}
+function lineChart(){
+  const w=el("plot").clientWidth, h=211, left=31, end=w-18;
+  const a=run.matrix.map(row=>row[index]);
+  const x=i=>left+i*(end-left)/(a.length-1), y=score=>177-score*1.51;
+  const parts=['<svg role="img" aria-label="分轮校正逐阶段分数 '+a.map(v=>q(v)).join("，")+'" height="'+h+'">'];
+  for(let v of [0,25,50,75,100]) {
+    parts.push('<path d="M'+left+' '+y(v)+'H'+end+'" stroke="var(--grid)"/><text x="0" y="'+(y(v)+4)+'" fill="var(--muted)">'+v+'</text>');
+  }
+  parts.push('<path d="M'+x(index)+' 20V179" stroke="var(--mine)" stroke-dasharray="3,4"/>');
+  parts.push('<polyline fill="none" stroke="var(--mine)" stroke-width="2" points="'+a.map((v,i)=>x(i)+","+y(v)).join(" ")+'"/>');
+  a.forEach((v,i)=>{
+    const label=w>440 || [index,a.length-1].includes(i);
+    parts.push('<circle cx="'+x(i)+'" cy="'+y(v)+'" r="'+(i===index?5:3.5)+'" fill="'+(i===index?"var(--back)":"var(--mine)")+'" stroke="var(--mine)" stroke-width="2"/>');
+    if(label) parts.push('<text x="'+x(i)+'" y="'+(y(v)-11)+'" fill="var(--mine)" text-anchor="middle">'+q(v,1)+'</text>');
+    parts.push('<text x="'+x(i)+'" y="201" fill="var(--ink)" text-anchor="middle">'+(i+1)+(i===index?" A":"")+'</text>');
+  });
+  el("plot").innerHTML=parts.join("")+"</svg>";
+}
+function showTask() {
+  document.querySelectorAll("#rows button").forEach((b,i)=>b.setAttribute("aria-pressed",i===index));
+  const a=run.tasks.ours[index], stage=run.stages[index];
+  el("detail-title").textContent=(index+1)+" · "+a.task+"　"+a.count+" 题";
+  const rows=["ours",ref,"mixed"].map(m=>{
+    const obs=run.tasks[m][index];
+    return '<tr><td class="'+(m==="ours"?"mine":m===ref?"ref":"")+'">'+method[m]+"</td>"+
+      ["U","learning","A","P","F"].map(k=>"<td>"+q(obs[k])+"</td>").join("")+"</tr>";
+  });
+  el("detail").innerHTML=rows.join("");
+  const values=run.matrix.map(row=>row[index]);
+  if(index+1<values.length){
+    const delta=values.map((v,i)=>i<=index?null:v-values[i-1]);
+    const low=Math.min(...delta.slice(index+1)), k=delta.indexOf(low);
+    el("movement").textContent=(low<0?"最大单段下降发生在":"后续各段均未下降，最小变化在")+"第 "+(k+1)+" 项 "+run.names[k]+"，"+q(values[k-1])+" → "+q(values[k])+"（"+s(low)+"）。";
+  } else el("movement").textContent="最后一项训练结束即终点。";
+  el("flips").textContent=a.lost==null?"逐题失分 "+q(a.loss)+"，得分 "+q(a.gain)+"。":"从刚学完到终点，对转错 "+a.lost+" 题，错转对 "+a.new+" 题。";
+  el("updates").textContent=index===0?"首段没有历史约束。":"触发 "+stage.active+" / "+stage.steps+" 步（"+q(stage.fraction)+"%），其中 "+stage.nonzero+" 步写入非零轮次校正。";
+  const checks=run.margins.filter(v=>v.origin===index+1);
+  el("oracle").innerHTML=!checks.length?"":'<h3>训练标定题的间隔变化</h3><div class="scroll"><table><thead><tr><th>阶段</th><th>预测</th><th>固定竞争者</th><th>当前竞争者</th></tr></thead><tbody>'+
+    checks.map(v=>'<tr><td>'+v.after+'</td>'+["predicted","fixed_delta","actual_delta"].map(k=>'<td class="'+color(v[k])+'">'+s(v[k])+'</td>').join("")+'</tr>').join("")+"</tbody></table></div>";
+  lineChart();
+}
+function draw(e){
+  const old=run;
+  run=data[+el("run").value]; ref=el("ref").value;
+  if (!old||old.names.join()!==run.names.join()) index=0;
+  el("refkey").textContent="下排 · "+method[ref];
+  el("rows").replaceChildren();
+  run.names.forEach((task,i)=>scoreRow(el("rows"),(i+1)+"  "+task,run.tasks.ours[i],run.tasks[ref][i],i));
+  scoreRow(el("rows"),"等权平均",run.totals.ours,run.totals[ref]);
+  const c=run.paired[ref];
+  el("summary").textContent="相对 "+method[ref]+"，刚学完 ΔA "+s(c.A)+"，旧任务净遗忘 ΔF "+s(c.F_old)+"，终点 ΔP "+s(c.P)+"（95% 区间 "+s(c.P_lo)+" 至 "+s(c.P_hi)+"）。";
+  showTask();
+}
+el("run").addEventListener("change",draw);
+el("ref").addEventListener("change",draw);
+draw();
+new ResizeObserver(lineChart).observe(el("plot"));
+</script>
+</html>
