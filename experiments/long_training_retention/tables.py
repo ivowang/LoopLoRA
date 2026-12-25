@@ -16,13 +16,13 @@ def title(tag):
     return f"{m.capitalize()} × {b.upper()}"
 
 
-def table(header, rows):
+def table(header, rows, left=1):
     def line(vals):
         require(len(header) == len(vals), "Wrong column count")
-        return "| " + " | ".join(vals) + " |"
+        return "| " + " | ".join(map(str, vals)) + " |"
 
     return "\n".join(
-        [line(header), line(["---"] + ["---:"] * (len(header) - 1)), *(line(row) for row in rows)]
+        [line(header), line(["---"] * left + ["---:"] * (len(header) - left)), *(line(row) for row in rows)]
     )
 
 

@@ -624,6 +624,34 @@ InfLoRA 固定输入因子，两种 Fisher 基线同时学习输入、输出因�
 
 在相同主监督预算下，批内样本长度分布随分组改变。计入提示、答案和填充后，混合训练处理的 token 数在 Ouro TRACE、Ouro CRG、Inkling TRACE、Inkling CRG 上分别为顺序 LoRA 的 1.640、1.950、1.157、1.303 倍。 [有效批和微批统计](experiments/mixed-lora-seed11/report/supervision.md#有效批和微批)
 
+#### 固定预算下的即时成绩与后续变化
+
+沿用 §4.13 的记号。$M$ 为混合终点，$A$ 为在一条顺序轨迹内各项刚学完的分数均值，$P$ 为顺序终点，$F=A-P$。末任务计入均分，后续变化为零。下表的两组均全程更新同一对秩 8 因子，使用种子 11、测试集和主表原始解码。TRACE 为 35.235k、CRG 为 48k 次监督样本暴露。$A$ 没有跨预算选取最高点。
+
+| 底座和基准 | 混合 M | 即时 A | 顺序最终 P | M − A | 净遗忘 F | M − P |
+|---|---:|---:|---:|---:|---:|---:|
+| Ouro TRACE | 57.115 | 57.795 | 42.089 | −0.680 | 15.707 | 15.027 |
+| Ouro CRG | 46.725 | 45.500 | 26.775 | +1.225 | 18.725 | 19.950 |
+| Inkling TRACE | 64.069 | 65.323 | 22.888 | −1.255 | 42.435 | 41.180 |
+| Inkling CRG | 47.000 | 48.275 | 30.625 | −1.275 | 17.650 | 16.375 |
+
+Ouro 和 Inkling 的 TRACE 在四项整串匹配任务中去掉输出两端的空白，$F$ 分别为 11.557、11.425。混合终点没有变化。两组 CRG 逐题丢分和得分分别为 20.850 与 2.125、21.225 与 3.575。
+
+**每任务增加同秩分支的对照。** 对照两边均在每个阶段新增一对秩 8 因子，已学分支冻结。下表为 Multi-depth Fisher 减无 Fisher。记 $U_i=R_{i-1,i}$ 为该项训练开始前的分数，$U$ 表示任务均分。首项采用相同的冻结底座。段内增益为 $A-U$。每项按截断后的提示 token 分簇，配对重抽 2,000 次。区间为固定轨迹的 95% 分位区间。
+
+| 底座和基准 | Δ开训前 | Δ段内增益 | Δ即时 A | Δ净遗忘 F | Δ最终 P |
+|---|---:|---:|---:|---:|---:|
+| Ouro TRACE | −0.521 | −1.417 [−2.820, −0.110] | −1.937 [−3.206, −0.748] | −30.196 | +28.258 |
+| Ouro CRG | +1.250 | +0.450 [−0.600, +1.500] | +1.700 [+0.850, +2.575] | −17.425 | +19.125 |
+| Inkling TRACE | −9.219 | +8.527 [+7.130, +9.895] | −0.692 [−1.828, +0.303] | −28.774 | +28.082 |
+| Inkling CRG | +3.075 | +0.350 [−0.900, +1.575] | +3.425 [+2.525, +4.325] | −11.950 | +15.375 |
+
+两条轨迹的首阶段 LoRA 因子相同。第二项的即时差在 Ouro TRACE、Ouro CRG、Inkling TRACE、Inkling CRG 上分别为 −2.22 [−4.84, +0.40]、+2.50 [−2.00, +7.26]、−0.20 [−3.23, +2.82]、−2.25 [−5.75, +1.25]。之后各段从各自的历史权重继续。
+
+TRACE 的 NumGLUE-cm 对两底座的即时差分别贡献 −1.235、−0.772 分。去除此列后，其余七项均值之差为 −0.803、+0.091。CRG 的末任务 ab 分别贡献 +1.675、+2.925 分，去除此列后其余九项之差为 +0.028、+0.556。上述任务是在查看结果后选出的。
+
+[四组设置的逐项表](experiments/long_training_retention/report/learning-gaps/README.md) · [同结构对照图](experiments/long_training_retention/report/learning-gaps/same-structure.png) · [逐任务贡献与区间](experiments/long_training_retention/report/learning-gaps/fisher-tasks.csv)
+
 ### 4.9 旧任务上的预测漂移与细化漂移
 
 本节在两个底座和两个基准上，比较表 1 的八种基线和秩 32 的容量对照。三种工作记忆配置未测量本节的预测漂移与细化漂移。每组另含两条秩 8 对照轨迹，分别为无 Fisher 和 Fisher(2,4)（Ouro）或 Fisher(2)（Inkling）。各方法使用 §4.4 至 §4.6 的训练检查点。生成分数取自原有 vLLM 评测，漂移用原生 PyTorch 教师强制前向计算。
@@ -1241,6 +1269,24 @@ $$
 MeetingBank 从即时到最终的降幅分别为 5.94 和 11.46 分。只看第八项 20Minuten 训练前后，128k 从 47.64 到 45.36，256k 从 47.32 到 39.50，末阶段变化的跨档差为 −5.54 [−8.08, −2.97]。仅取两档四次输出均自然结束的 156 题，末阶段变化分别为 −2.35 和 −6.37，跨档差为 −4.02 [−7.41, −0.60]。该子集按生成结果选取。任务及区间为查看数据后选取，区间逐项计算。
 
 [高预算 InfLoRA 分项表](experiments/long_training_retention/report/inflora-budgets/README.md) · [阶段矩阵](experiments/long_training_retention/report/inflora-budgets/stages.csv) · [逐项剔除](experiments/long_training_retention/report/inflora-budgets/task-changes.csv) · [末任务前后](experiments/long_training_retention/report/inflora-budgets/last-transition.csv)
+
+#### 256k 的同预算分差与原机复测
+
+汇总两种方法在 256k 的完整即时和终点记录。$S$ 表示原机顺序终点，$M$ 表示同一设备上的混合终点。Multi-depth Fisher 的 $A$ 与 $P$ 均使用本机复测，因此 $M-A$ 含跨设备差异。静态 InfLoRA 的 $A$、$P$ 使用原机测量，$P$ 与 $S$ 共用同一批输出。各列在舍入前满足 $M-S=(M-A)+(A-P)+(P-S)$。单任务和均值的分差均在同一道题上配对。
+
+| 底座和基准 | 方法 | M − A | 净遗忘 A − P | 复测差 P − S | 原机差 M − S |
+|---|---|---:|---:|---:|---:|
+| Ouro TRACE | InfLoRA | +4.36 [+1.99, +6.77] | +1.90 [+0.39, +3.40] | 0.00 | +6.26 |
+| Ouro TRACE | Multi-depth Fisher | +3.14 [+1.00, +5.33] | +1.03 [−0.59, +2.60] | +0.47 | +4.64 |
+| Inkling TRACE | Multi-depth Fisher | +0.83 [−1.44, +3.08] | +1.34 [−0.08, +2.82] | −0.50 | +1.68 |
+| Ouro CRG | InfLoRA | +0.20 [−1.05, +1.45] | +0.12 [−0.43, +0.66] | 0.00 | +0.31 |
+| Ouro CRG | Multi-depth Fisher | −0.55 [−1.68, +0.59] | +1.41 [+0.78, +2.03] | +0.20 | +1.05 |
+| Inkling CRG | InfLoRA | +2.73 [+1.52, +3.95] | +0.27 [−0.35, +0.90] | 0.00 | +3.01 |
+| Inkling CRG | Multi-depth Fisher | +2.46 [+1.25, +3.67] | −0.82 [−1.56, −0.12] | −0.74 | +0.90 |
+
+Ouro TRACE 的 $(M-A)-(A-P)$ 在静态 InfLoRA 和 Multi-depth Fisher 上分别为 +2.46 [−0.72, +5.67] 和 +2.11 [−0.92, +5.28]。同预算的 MeetingBank 从刚学完到最终分别下降 11.46 和 10.77 分，Inkling TRACE 的 Multi-depth Fisher 下降 4.76 分。Ouro CRG 上静态 InfLoRA 相对混合终点在 string_manipulation 低 7.42 分，在 binary_alternation 高 5.86 分。
+
+[分项图和区间](experiments/long_training_retention/report/learning-gaps/task-gaps.pdf) · [Ouro TRACE](experiments/long_training_retention/report/learning-gaps/ouro-trace.md) · [Inkling TRACE](experiments/long_training_retention/report/learning-gaps/inkling-trace.md) · [Ouro CRG](experiments/long_training_retention/report/learning-gaps/ouro-crg.md) · [Inkling CRG](experiments/long_training_retention/report/learning-gaps/inkling-crg.md)
 
 [完整预算与阶段表](experiments/long_training_retention/report/overview.md) · [比较区间与阶段测量](docs/studies/long-training-retention/README.md) · [固定题失答率](experiments/long_training_retention/report/figures/fixed-cohort.pdf) · [推理与统计代码](experiments/long_training_retention/README.md) · [TRACE 逐任务分解](experiments/long_training_retention/report/figures/trace-tasks.pdf) · [Ouro 末档](experiments/long_training_retention/report/figures/trace-last.pdf) · [CRG 逐任务分解](experiments/long_training_retention/report/figures/crg-tasks.pdf)
 

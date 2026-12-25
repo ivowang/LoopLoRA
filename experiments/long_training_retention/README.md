@@ -176,3 +176,21 @@ CUDA_VISIBLE_DEVICES='' OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 \
 - `tasks.csv` 按位置列举 66 项，`loss` 和 `gain` 是 A 到 P 逐题正、负变化分别取绝对值后的均分，其中 loss 对应下降。二值题给出 `lost` 和 `gained` 数量。各阶段的 `limit` 表示触及生成上限的题数，`tokens` 表示每题生成长度均值，CRG 的 `invalid` 表示格式错误数。
 - `task-changes.csv` 的 48 行是高预算减低预算，`share` 按全部任务数作分母，`without` 将当前项从评测宏均分剔除。训练过程不变。对应五组均分及区间见 `contrasts.csv`。重抽种子与原机首批统计保持一致。
 - `last-transition.csv` 比较最后一项学习前后对各旧任务的影响，包含所有题及两个预算、两个时点均自然结束的同一批题。在每个候选子集内以规范化提示为单位有放回抽样 20,000 次，固定随机种子 101。
+
+## 同预算的即时差、后续变化与复测差
+
+[总表与四组分项页](report/learning-gaps/README.md) · [10 页分差图](report/learning-gaps/task-gaps.pdf) · [对照设计讨论稿](../../docs/studies/long-training-retention/research-plan.md)
+
+在主分支根目录运行下面的命令。逐题分数已经入库。用 NumPy 复算区间和表格，画图另需 Matplotlib 和 Droid Sans Fallback 字体。
+
+```bash
+export CUDA_VISIBLE_DEVICES='' OMP_NUM_THREADS=1 MKL_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1
+python -m experiments.long_training_retention.task_gaps
+python -m experiments.long_training_retention.gap_figures
+```
+
+- [fixed_pairs.py](fixed_pairs.py) 使用 32 条种子 11 的顺序轨迹和 4 份训练量相同的混合终点。固定预算均沿用原主表的严格计分与解码。原始文件由各运行记录中的 `run_dir` 给出。在具备模型分词器、基准和原始预测的运行环境，先用 `python -m experiments.long_training_retention.fixed_pairs` 复算 [fixed.csv.gz](report/learning-gaps/fixed.csv.gz)。逐项核对配置、数据暴露次数、监督 token、优化步数、输出摘要、题号和原始分数。每行按同一题给出该任务开训前、刚学完、最终和同预算混合分。各组首项是二值题，冻结底座在首项上的得分均为零，因此核验零总分和题号后首项的每道题都为零。后续各项的开训前分数均从上一阶段的逐题预测复算。四项整串匹配去首尾空白仅作敏感性分析。每种顺序方法使用同一混合终点，不重复计作新训练。
+- [task_gaps.py](task_gaps.py) 汇总固定预算的 188,704 条数值，以及 64k 及以上有同环境即时与终点读出的 15 条 Multi-depth Fisher 和 7 条静态 InfLoRA 轨迹。后两组分别复用 [observations.csv.gz](report/observations.csv.gz) 的 32,261 行和 [items.csv.gz](report/inflora-budgets/items.csv.gz) 的 16,166 行。合计 237,131 条配对行，生成 [54 组汇总](report/learning-gaps/summary.csv)与 [490 行逐任务比较](report/learning-gaps/tasks.csv)。数字中含同一题在不同预算或方法下的重复观测。原机缺少 InfLoRA 阶段时只在覆盖表中展示终点，不填入分解表。
+- 在每一组中，M 为混合终点，A 为顺序即时分，P 为同一环境顺序终点，S 为原机顺序终点。M − S 等于 M − A、F = A − P 和 drift = P − S 之和。高预算 Fisher 的 M 和 A 来自不同设备。固定预算和原机 InfLoRA 的 S 与 P 共用预测。所有分差先逐题配对再按任务平均。二值任务单列失答与新增答对题数。高预算 TRACE 的空白检查还去除 ScienceQA 预测开头的空白，其他任务处理同原归档。
+- [Fisher 与无 Fisher](report/learning-gaps/fisher.csv) 及 [72 行逐任务结果](report/learning-gaps/fisher-tasks.csv)对照相同的每阶段新增秩 8 分支。所有列均为启用保护减关闭保护。`pre` 为开训前，`learn` 为同一题的 A 减开训前分。每一次提示簇重抽中，配对两种方法和所有时点。保留初始时点和即时分的相关性。按任务取均值后，各组满足 ΔA = Δpre + Δlearn、ΔP = ΔA − ΔF、ΔF = Δloss − Δgain。图中的净损失减少为 −ΔF。
+- [gap_figures.py](gap_figures.py) 从上述表读取区间及点估计。前八页为 256k 的汇总与逐项，最后两页为固定预算下的普通 LoRA 和控制分支数的 Fisher 对照。

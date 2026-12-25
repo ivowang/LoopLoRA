@@ -8,6 +8,42 @@
 
 原始终点曲线只能给出最后的总分变化。我们用已有权重重建各任务边界，补评 56 条串行轨迹的即时和终点得分，并对其中 9 条补齐所有中间阶段的旧任务得分。合计核验本机 1,217 个评测单元、294,301 条回答。另有[静态 InfLoRA 的高预算原机轨迹](#高预算的逐任务复核)，单独使用原机即时和终点评测。全部测量沿用现有训练结果。
 
+## 刚学完、后来保住多少、与混合差在哪里
+
+[完整分项表](../../../experiments/long_training_retention/report/learning-gaps/README.md) · [10 页图](../../../experiments/long_training_retention/report/learning-gaps/task-gaps.pdf) · [各项区间和剔除](../../../experiments/long_training_retention/report/learning-gaps/tasks.csv) · [待验证假设与同前缀实验](research-plan.md)
+
+读表时先选择相同的预算和任务，保留负差。$M$ 是同预算 mixed 的终点，$A$ 是顺序轨迹的即时分，$P$ 是同环境下顺序终点，$S$ 是原机顺序终点。原机差为
+
+$$
+M-S=(M-A)+(A-P)+(P-S).
+$$
+
+第一项表示刚学完时的混合差，第二项是后续净损失，第三项是评测环境的差别。各项都先按题计算、再对任务等权。$M$ 使用全部任务，$A$ 随训练顺序和前序状态变化。二者的差不直接等于保护造成的代价。
+
+![256k 各组分差与区间](../../../experiments/long_training_retention/report/learning-gaps/high-budget.png)
+
+- **相同预算，两个不同问题。** Ouro TRACE 的 InfLoRA 在 256k 的即时差为 +4.36 分，净损失为 +1.90。两项相减为 +2.46，配对 95% 区间 [−0.72, +5.67]。若比较 128k 和 256k 的轨迹，净损失从 +0.33 增至 +1.90，变化的区间是 [−0.80, +3.89]。前者比较同预算的两个来源，后者比较不同预算的遗忘程度。
+- **任务差异。** 在上述 256k 档，ScienceQA 的 $M-A$ 为 +11.72 分，MeetingBank 的 $A-P$ 为 +11.46 分。Multi-depth Fisher 在相同任务和预算上的两项分别为 +4.69 和 +10.77。该组 Fisher 使用本机即时分与原机 mixed，另列 $P-S$。Ouro CRG 的 InfLoRA 原机整体差仅 +0.31，但 string_manipulation 为 +7.42，binary_alternation 为 −5.86。
+- **不同的评测环境。** Inkling CRG 的 256k Multi-depth Fisher 复测差为 −0.74。混合减本机末阶段为 +1.64，原机上混合减顺序终点为 +0.90。两种差值分别保留。
+- **时间轴的另一端。** Ouro TRACE 的 512k Multi-depth Fisher 本机即时分为 58.32，混合终点为 57.96。即时差为 −0.36，净损失为 +3.70，复测差为 −0.36。此时原机终点差为 +2.98。
+
+![Ouro TRACE 256k 分项](../../../experiments/long_training_retention/report/learning-gaps/trace-256k.png)
+
+### 固定预算下启用和关闭 Fisher
+
+这项检查使用旧的固定预算，种子 11，TRACE 训练 35.235k、CRG 训练 48k，两者均在测试集计分。每阶段都新加秩 8 的低秩分支。表中为 Multi-depth Fisher 减无 Fisher，两边全程使用各自的训练历史。即时分等于开训前分数加本段增益。净遗忘以全任务数为分母，故负的 ΔF 表示净损失减少。
+
+| 底座及基准 | Δ开训前 | Δ本段增益 | Δ即时 | Δ净遗忘 | 对即时差贡献较大的列 | 剔除该列后的 Δ即时 |
+|---|---:|---:|---:|---:|---|---:|
+| Ouro TRACE | −0.521 | −1.417 | −1.937 | −30.196 | NumGLUE-cm | −0.803 |
+| Inkling TRACE | −9.219 | +8.527 | −0.692 | −28.774 | NumGLUE-cm | +0.091 |
+| Ouro CRG | +1.250 | +0.450 | +1.700 | −17.425 | ab | +0.028 |
+| Inkling CRG | +3.075 | +0.350 | +3.425 | −11.950 | ab | +0.556 |
+
+[配对分差](../../../experiments/long_training_retention/report/learning-gaps/fisher.csv) · [逐项分差、贡献与剔除](../../../experiments/long_training_retention/report/learning-gaps/fisher-tasks.csv)。剔除项在查看数据后选择，只移除评测列。开训前和刚学完的差值也受进入本项时的起点影响。前序状态相同、只切换本段保护强度时的即时差尚未在长程训练上测量。
+
+![按任务增加同秩分支的历史约束对照](../../../experiments/long_training_retention/report/learning-gaps/same-structure.png)
+
 ## 主要区间的观测
 
 下表列出 Multi-depth Fisher 的本机成对评测，所有分差均以高预算减低预算。TRACE 的起点是原机串行最高分所在档位，CRG 的对照统一从 256k 起。Ouro 在 CRG 上没有观测到峰后预算。[论文 §4.13](../../../paper.md#413-训练暴露量与旧任务保留)列出配对区间、原机分差和共同答对题目上的失答数。
