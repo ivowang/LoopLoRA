@@ -14,15 +14,20 @@ Lag 单独训练在 Ouro TRACE、Ouro CRG、Inkling TRACE、Inkling CRG 上的�
 
 按 Ouro TRACE、Ouro CRG、Inkling TRACE、Inkling CRG 排列，独立工作记忆的最终分数依次为 42.57、18.275、30.32、16.050。与 LoRA 联合训练时为 36.16、31.600、25.85、28.750，与 InfLoRA 联合训练时为 55.98、45.275、63.59、48.325。TRACE 报告 OP，CRG 报告平均 pass@1，两者均为百分制。
 
+在 Ouro-1.4B 的 CRG 长程训练实验中，跨轮梯度重组（LGR）将末轮损失的梯度按四次调用拆开，在历史题预测距离的局部约束下组合更新。以种子 101 训练 256k 题次，LGR、合并方向、按样本分组和输出回放的开发集终点平均 pass@1 分别为 45.82、46.99、43.95 和 51.64，同一训练量下 InfLoRA 与 Multi-depth Fisher 分别为 54.92 和 54.22。
+
 ## 实验结果汇总
 
 | 测量 | 每次训练的总监督样本暴露量 | 评测 |
 |---|---|---|
+| [§4.17 跨轮梯度重组](#417-ouro-在-crg-上的跨轮梯度重组) | Ouro CRG 完整流 256k，另从同一第八阶段模型训练第九项 25.6k | 种子 101，开发集 |
 | [§4.16 历史冲突下的分轮校正](#416-历史冲突下的分轮校正) | 64k，Ouro TRACE、Ouro CRG、Inkling CRG | 种子 101，开发集 |
 | [§4.13 训练量与旧任务保留](#413-训练暴露量与旧任务保留) | 整条任务流从 1k 开始分档，最高档随方法与底座而变 | 种子 101，开发集 |
 | 表 1、表 2、工作记忆与 [§4.15 跨轮 Q/V 适配](#415-同一-token-的跨轮-qv-适配) | TRACE 35.235k，CRG 48k，各一档 | 种子 11，测试集 |
 
-1k 为 1,000 次样本暴露。每次重复均计入，Fisher 标定单列。固定预算在分档实验的 32k 和 64k 之间。两组使用不同评测集，分别报告。
+1k 为 1,000 次样本暴露。每次重复均计入，Fisher 标定和旧题回放单列。表 1、表 2 的固定预算在分档实验的 32k 和 64k 之间。开发集和测试集分别报告。
+
+[跨轮梯度重组的定义](#24-跨轮梯度重组) · [256k 逐阶段矩阵](experiments/lgr/report/matrices.md) · [逐项习得和遗忘](experiments/lgr/report/tasks.md) · [共同答对题的保留](experiments/lgr/report/retention.md) · [缓存内外对照](experiments/lgr/report/coverage.md) · [实验图](experiments/lgr/report/figures/README.md)
 
 [跨轮 Q/V 适配的定义](#22-共享的跨轮-qv-适配) · [§4.15 固定配方的结果与干预](#415-同一-token-的跨轮-qv-适配) · [40 张同模式矩阵](experiments/shared_loop/report/overview.md) · [逐题配对区间](experiments/shared_loop/report/paired.md) · [逐任务交互对比](experiments/shared_loop/report/trajectories.html) · [复现与日志](experiments/shared_loop/README.md)
 

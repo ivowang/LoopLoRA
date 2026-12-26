@@ -40,6 +40,11 @@ class TestDecisions(unittest.TestCase):
             with (folder/'protection.csv').open() as src:
                 rows=list(csv.DictReader(src))
             self.assertEqual(len(rows),8)
+            # All eight tasks have exactly the same before panel. Its sum times
+            # eight is exact in binary, even across Python versions of sum().
+            expected=8*float(np.array([.1]*256).sum())
+            self.assertEqual({float(r['dev_before']) for r in rows},{expected})
+            self.assertEqual({r['dev_n'] for r in rows},{'2048'})
             self.assertEqual({r['lost_below_limit'] for r in rows},{'8'})
             self.assertEqual({r['lost_below_abs'] for r in rows},{'0'})
             data['after']['inflora'][0]['answers']['0']['threshold']=.001

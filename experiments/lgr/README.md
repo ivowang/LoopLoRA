@@ -6,7 +6,7 @@
 
 [配对差与区间](report/paired.md) · [失答、恢复与格式](report/retention.md) · [训练诊断与成本](report/training.md) · [缓存内外对照](report/coverage.md) · [实验图](report/figures/README.md)
 
-本次限定为 Ouro-1.4B、四次原生调用、CRG 原顺序、种子 101。训练池每项 1,600 题，开发集每项 256 题。主监督为末轮答案 token 的交叉熵，含 EOS。报告开发集贪心 pass@1，和种子 11 测试集结果分开。开始实验前固定以下比较，所有训练均以末步计分。
+本次限定为 Ouro-1.4B、四次原生调用、CRG 原顺序。训练和配对重抽样的种子为 101。[数据生成种子为 20261212](../crg-algorithmic-seed11/data-manifest.json)。训练池每项 1,600 题，开发集每项 256 题。主监督为末轮答案 token 的交叉熵，含 EOS。报告开发集贪心 pass@1，和种子 11 测试集结果分开。开始实验前固定以下比较，所有训练均以末步计分。
 
 ## 研究问题和对照
 
@@ -209,7 +209,9 @@ LGR 的完整流在第 8、9 项分别净少答对 97、88 道旧题。为检查
 
 首次沿用教师每批 12 题、读数每批 8 题的做法，在 LGR 个别开发题上观察到同模型自距离 0.787。为控制这个因素，各方法的主读数在历史任务出口和第十阶段均严格复用教师的原始批次。每批最多 12 题，先对刚学完时选入缓存的列表分批，再单独对其余训练题和开发题的拼接列表分批。每个列表的尾批独立，题序、提示、答案长度及填充都不变。所有同模型自距离必须小于等于 $10^{-12}$。另外以每批 8 题读出相同模型，保留每题的自距离和终点距离，统计高低分组变化。附加的局部敏感度和参考答案命中仍使用每批 8 题。
 
-每个完整轨迹归档后，在空闲卡上分别执行 `bash experiments/lgr/run.sh 0 stream_memory stream-loop`。其余标识为 `stream-tied`、`stream-sample`、`stream-replay`、`inflora`。上述五组和共同前缀的 `coverage` 完成后，运行 `bash experiments/lgr/run.sh cpu coverage_report`，可在同一报告中对照两种轨迹。
+**共同答对的开发题。** 为区分两种方法起初学会的题目与后续的保留情况，对前九项逐题比较。以两种方法各自刚学完该项时的对错将开发题划分为四组。各组终点答对数差和最后一项的答对数差相加，等于十项总差。以双方起初都答对的题为固定集合，再按双方终点的对错分组。在该集合内，每道题权重相同。每个模型以自己的历史分布为教师。分组在训练结束后完成，组别和距离只用于描述已观测的结果。
+
+每个完整轨迹归档后，在空闲卡上分别执行 `bash experiments/lgr/run.sh 0 stream_memory stream-loop`。其余标识为 `stream-tied`、`stream-sample`、`stream-replay`、`inflora`。上述五组和共同前缀的 `coverage`、`cache_layout` 完成后，运行 `bash experiments/lgr/run.sh cpu coverage_report`，可在同一报告中对照两种轨迹。
 
 ## 仅从 Git 记录重建
 

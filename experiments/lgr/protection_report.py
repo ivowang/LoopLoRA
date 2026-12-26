@@ -2,6 +2,7 @@
 import gzip
 from hashlib import sha256
 import json
+from math import fsum
 
 import numpy as np
 
@@ -90,7 +91,9 @@ def render(records=HERE/'records'/'256000',output=HERE/'report',path=None):
             require(entry.setdefault(j,common)==common, 'Changed entry trajectory or margin')
             per_task.append(dict(method=name,j=j+1,task=tasks[j],**r))
             group.append(r)
-        totals.append(dict(method=name,**{k:sum(r[k] for r in group) for k in group[0]}))
+        # Python 3.11 and 3.12+ use different float accumulation for sum().
+        totals.append(dict(method=name,**{k:(fsum if isinstance(v,float) else sum)(r[k] for r in group)
+                                         for k,v in group[0].items()}))
     save(output/'protection.csv',totals)
     save(output/'protection-tasks.csv',per_task)
     def score(k,r):
