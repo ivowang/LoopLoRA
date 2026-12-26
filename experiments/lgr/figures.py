@@ -195,36 +195,47 @@ def comparison(plt,rows):
     return fig
 
 
-def pressure_data(records,counts):
+def pressure_data(records,counts,trajectory=None):
     changes={r['task']:int(r['won'])-int(r['lost']) for r in counts if r['method']=='fork-loop'}
     values=[(r['task'],float(r['old8']),float(r['share']),changes[r['task']]) for r in records]
     m.require(len({r[0] for r in values})==len(values)==8 and abs(sum(r[2] for r in values)-100)<1.e-6
               and all(abs(a+100*net/256-float(r['old9']))<1.e-8
                       for (_,a,_,net),r in zip(values,records,strict=True)), 'Old task mismatch')
-    return values
+    if trajectory is None:
+        return values
+    shares={r['task']:float(r['share']) for r in trajectory}
+    m.require(len(trajectory)==8 and set(shares)=={v[0] for v in values}
+              and abs(sum(shares.values())-100)<1.e-6,'Different trajectory')
+    return [(task,a,s,shares[task],net) for task,a,s,net in values]
 
 
 def pressure_plot(plt,values):
-    fig,axes=plt.subplots(1,3,figsize=(13.4,6.6))
-    fig.subplots_adjust(left=.20,right=.937,bottom=.185,top=.69,wspace=.42)
+    complete=len(values[0])==5
+    titles=['入口 pass@1   (%)','贡献   64 步   (%)']
+    if complete:
+        titles.append('贡献   1,600 步   (%)')
+    titles.append('净增答对题数   /   256')
+    fig,axes=plt.subplots(1,len(titles),figsize=(15.4 if complete else 13.4,6.6))
+    fig.subplots_adjust(left=.177 if complete else .20,right=.949,bottom=.185,top=.69,wspace=.45)
     header(fig,'LGR   /   OLD TASKS','旧任务约束对单步优化的影响和开发集答对题数的变化',
-           '入口与终点对应第八和第九阶段。中图使用 64 个冻结状态，每个状态枚举八项历史约束构成的全部 256 个子集。')
+           '从同一个第八阶段模型学习第九项。每个更新枚举旧题约束的 256 个子集。64 步来自四个窗口，每个窗口 16 步。')
     labels=[f'{i:02}   {t.replace("_"," ")}' for i,(t,*_) in enumerate(values,1)]
-    for j,(ax,title) in enumerate(zip(axes,['入口 pass@1   (%)','约束贡献占比   (%)','净增答对题数   /   256'])):
+    for j,(ax,title) in enumerate(zip(axes,titles,strict=True)):
         stripes(ax,labels,j==0)
-        ax.set_title(title,pad=16,fontsize=13)
-        if j<2:
-            ax.set_xlim(0,100 if not j else max(50.,max(r[2] for r in values)*1.02))
+        ax.set_title(title,pad=16,fontsize=12.4)
+        last=j==len(axes)-1
+        if not last:
+            ax.set_xlim(0,100 if not j else max(50.,max(max(r[2:-1]) for r in values)*1.02))
         else:
-            delta=[r[3] for r in values]
+            delta=[r[-1] for r in values]
             ax.set_xlim(min(-2,1.08*min(delta)),max(2,1.08*max(delta)))
             ax.axvline(0,color=INK,lw=.9)
         ax.locator_params(axis='x',nbins=5)
         for i,r in enumerate(values):
             v=r[j+1]
-            color=BLUE if j==1 else '#537992' if j==0 else UP if v>0 else DOWN if v<0 else GRAY
+            color=(UP if v>0 else DOWN if v<0 else GRAY) if last else (BLUE if j==len(axes)-2 else '#537992')
             ax.barh(i,v,height=.4,color=color)
-            display=f'{v:.2f}' if j!=2 else f'{v:+d}' if v else '0'
+            display=f'{v:.2f}' if not last else f'{v:+d}' if v else '0'
             ax.text(1.04,i,display,transform=ax.get_yaxis_transform(),va='center',color=INK,fontsize=10.6)
     fig.text(.034,.059,'约束贡献按各项 Shapley 值分配局部目标的减少量。净增答对题数来自完整的 1,600 步更新，负数表示净失答。',color=GRAY,fontsize=10.4)
     return fig
@@ -254,7 +265,8 @@ def run(records=HERE/'records',report=HERE/'report',output=None):
     if (report/'finite-steps.csv').exists():
         save(plt,finite_plot(plt,read_csv('finite-steps.csv')),output,'finite')
     if (report/'constraints.csv').exists():
-        values=pressure_data(read_csv('constraints.csv'),read_csv('switch-tasks.csv'))
+        full=read_csv('trajectory-tasks.csv') if (report/'trajectory-tasks.csv').exists() else None
+        values=pressure_data(read_csv('constraints.csv'),read_csv('switch-tasks.csv'),full)
         save(plt,pressure_plot(plt,values),output,'constraints')
     views = [('switch','同一个第八阶段模型学习新任务'),('constraints','局部约束与旧题净变化'),
              ('paired','各方法的差异与区间'),

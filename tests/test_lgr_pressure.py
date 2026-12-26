@@ -1,4 +1,5 @@
 import unittest
+from unittest.mock import patch
 import numpy as np
 import torch
 from experiments.lgr import pressure, finite, finite_report
@@ -6,6 +7,38 @@ from experiments.lgr.optim import candidate
 
 
 class TestConstraintAttribution(unittest.TestCase):
+    def test_offline_recovery_discards_only_rows_within_every_admissible_step(self):
+        # G defines the ellipsoid 4a² + b² <= 1. The first cap binds at a=.25.
+        gram=np.diag([4.,1.])
+        gain=np.array([2.,0.])
+        h=np.array([[1.,0.],[1.,0.]])
+        q=np.array([np.zeros((2,2)),np.diag([1.,0.])])
+        budgets=np.array([.25,.76])
+        x,proof=pressure.certified_subset(gram,gain,h,q,budgets,1.)
+        self.assertEqual(proof['omitted'],[1])
+        self.assertLess(proof['gap'],1.e-8)
+        np.testing.assert_allclose(x,[.25,0.],atol=1.e-8)
+        with self.assertRaises(ArithmeticError):
+            pressure.certified_subset(gram,gain,h,q,np.array([.25,.74]),1.)
+        for fake in ([.12,0.],[.26,0.]):
+            with patch('looplora.lgr_solve.solve',return_value=np.array(fake)):
+                with self.assertRaises(ArithmeticError):
+                    pressure.certified_subset(gram,gain,h,q,budgets,1.)
+
+    def test_rare_retry_is_recorded_without_changing_the_coalition(self):
+        from looplora.lgr_solve import solve
+        game=dict(gram=np.eye(2),gain=[1.,0.],linear=[[1,0],[1,0]],quad=np.zeros((2,2,2)),
+                  limits=[.5,4.],radius=1.,chosen=.5)
+        def fail_together(*args):
+            if len(args[4])==2:
+                raise ArithmeticError('Recomposition solve failed (NumericalError)')
+            return solve(*args)
+        with patch('looplora.lgr_solve.solve',side_effect=fail_together):
+            record=pressure.shapley(game)
+        np.testing.assert_allclose(record['shares'],[.5,0.],atol=1.e-8)
+        self.assertEqual(record['recoveries'][0]['subset'],3)
+        self.assertEqual(record['recoveries'][0]['omitted'],[1])
+
     def test_influence_uses_total_cost_and_paired_task_shares(self):
         records = [dict(g=i,unrestricted=10.,all=10.-c,shares=[c*s,c*(1-s)])
                    for i,(c,s) in enumerate([(4.,1.),(1.,.5),(2.,.5),(1.,.5)])]

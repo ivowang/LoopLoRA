@@ -65,6 +65,17 @@ def transition(step):
     return dict(full=int((full>limit).sum()),after=int((post>limit).sum()))
 
 
+def excess(before,after):
+    a,b=[np.asarray(v,dtype=np.float32) for v in (before,after)]
+    require(a.shape==b.shape and a.size>0 and np.isfinite(a).all() and np.isfinite(b).all(),
+            'Incomplete risk readings')
+    delta=b-(np.maximum(a,np.float32(.01))+np.float32(1.e-6))
+    high=delta[delta>0].astype(float)
+    return dict(violations=high.size,median_excess=float(np.median(high)) if high.size else None,
+                max_excess=float(high.max()) if high.size else None,over_milli=int((high>.001).sum()),
+                over_cent=int((high>.01).sum()))
+
+
 def read(path):
     return json.loads(gzip.decompress(path.read_bytes()))
 
@@ -162,7 +173,8 @@ def aggregate(data,windows,names):
             return [r[k][j] for r in steps]
         stats=displacement(field('slots'),field('before'),field('after'),anchor['before'][j],anchor['after'][j])
         require(stats['visits']==50, 'Unequal visit counts')
-        task_rows.append(dict(j=j+1,task=task,share=total['share'+str(j)],**stats))
+        task_rows.append(dict(j=j+1,task=task,share=total['share'+str(j)],**stats,
+                              **excess(field('before'),field('after'))))
     checks=[]
     for name,flag in [('all',None),('checked',True),('unchecked',False)]:
         pairs=[(s,x) for s,x in zip(steps,measured) if flag is None or s['checked']==flag]
@@ -171,7 +183,10 @@ def aggregate(data,windows,names):
         for k in ('full','after'):
             item[k+'_steps']=sum(y[k]>0 for _,y in pairs)
             item[k+'_items']=sum(y[k] for _,y in pairs)
+        item.update(excess([x['before'] for x,_ in pairs],[x['after'] for x,_ in pairs]))
+        require(item['violations']==item['after_items'],'Inconsistent observed excess')
         checks.append(item)
+    require(sum(r['violations'] for r in task_rows)==checks[0]['violations'],'Unassigned violations')
     return task_rows,checks
 
 
@@ -182,6 +197,20 @@ def render(output=HERE/'report'):
     save(output/'trajectory-tasks.csv',rows)
     save(output/'trajectory-steps.csv',checks)
     costs=data['costs']
+    retries=[(c['g'],r) for c in costs for r in c.get('recoveries',[])]
+    require(all(-1.e-9<=r['gap']<=1.e-8 and 0<=r['violation']<=1.e-9 for _,r in retries),
+            'Uncertified recovered subset')
+    err=max(abs(s['game']['chosen']-c['all']) for s,c in zip(data['steps'],costs,strict=True))
+    note=(f"共 {2*256*len(costs):,} 个子问题，含合并方向的对照。"
+          f"全部约束下的局部目标与当时记录的最大绝对差为 {err:.3g}。"
+          f"逐项加入约束后，目标下降量的最小值为 {min(r['min_loss'] for r in costs):.3g}。"
+          "理论下界为零，数值检查容差为 $10^{-6}$。")
+    for g,r in retries:
+        local='、'.join(str(i+1) for i in r['omitted'])
+        note+=(f"第 {g-12800:,} 步子集 {r['subset']} 发生数值失败。"
+               f"复算时证明原第 {local} 行在更新球内冗余，并复核所有原约束。"
+               f"最大可行性误差为 {r['violation']:.3g}，目标值与支持上界的差为 {r['gap']:.3g}。"
+               "[离线核验规则](../README.md#整段重放与累计风险)")
     a,b=[np.mean([r[k] for r in costs]) for k in ('unrestricted','all')]
     bound=table(['核验','步数','缩步','至零','完整步超限步数','完整步超限题次','实际超限步数','实际超限题次'],
         [[name,row['n'],row['reduced'],row['zero'],row['full_steps'],row['full_items'],
@@ -192,6 +221,13 @@ def render(output=HERE/'report'):
     levels=table(['任务','入口高','抽中时 ↑ / ↓','两次抽中之间 ↑ / ↓','两端 ↑ / ↓','终点高'],
         [[r['task'],r['above_before'],*[str(r[k+'_up'])+' / '+str(r[k+'_down']) for k in ('selected','gap','edge')],
           r['above_after']] for r in rows])
+    def number(v):
+        return '—' if v is None else f"{v:.6f}"
+    severity=table(['旧任务','超限题次','超额中位数','超额最大值','超额 > 0.001','超额 > 0.01'],
+        [[r.get('task','合计'),r['violations'],number(r['median_excess']),number(r['max_excess']),
+          r['over_milli'],r['over_cent']] for r in [*rows,checks[0]]])
+    drift=table(['缓存题均值','首次前','抽中时','两次抽中之间','末次后','总变化'],
+        [['全部 256 题',*[f"{np.mean([r[k] for r in rows]):.5f}" for k in ('head','selected','gaps','tail','net')]]])
     text(output/'trajectory.md',['# 完整重放第九项的 1,600 次更新',
         '[结果入口](README.md) · [局部对照](finite.md) · [分项数据](trajectory-tasks.csv) · [实测超限](trajectory-steps.csv)',
         '在 64 个状态中观测到约束代价集中后追加。按原批次、动量和随机符号重放第九项，'
@@ -200,17 +236,20 @@ def render(output=HERE/'report'):
         '## 预测上限和实际写入',
         '每步各读八项中的一道旧训练题，共 12,800 个题次。完整步使用缩步前的提议，实际步使用原轨迹接受的更新。'
         '对每题比较更新后的风险与 $\\max(0.01,R_{\\mathrm{pre}})+10^{-6}$。缩步含缩至零。',
-        bound,'## 约束代价及各旧任务的累计风险变化',
+        bound,'下表只取实际写入后超过当步上限的题次。超额为实测风险减去该题当步上限。'
+        '每个任务共 1,600 个题次，一道题可多次超限。最后两列按超额大小计数，0.001 和 0.01 为事后描述阈值。',
+        severity,'## 约束代价及各旧任务的累计风险变化',
         '每一步重新求解全部 256 个旧题约束子集，固定含八道旧题的修复方向与候选空间。'
         f'平均一阶下降量由无旧题约束时的 {a:.6f} 变为 {b:.6f}。按 Shapley 值分配这些差额之和。'
         '贡献基于缩步前的局部目标。风险项基于实际写入的提议，单位为每道题在训练全程的累计变化，正值表示偏离退出时的教师。',
-        budget,
+        budget,drift,
         '每项的 32 道缓存题各出现 50 次。首次前为第一次更新前的风险减去合并模型入口风险，抽中时为 50 次更新前后之差的累计，'
         '两次抽中之间为 49 个间隔的累计，末次后为合并模型终点减去最后一次更新后的风险。逐题验证四项之和等于总变化，再按题取均值。'
         '间隔与两端的读数也可能受同批样本或合并时舍入影响。',
         '## 跨过 0.01 的次数',
         '高指风险大于 0.01。上箭头为低转高，下箭头为高转低。同一题可以多次跨过阈值，表中两端合计首次前与末次后。',
-        levels,*pressure.influence_text(costs,names,output,400,100,'trajectory-windows.csv')])
+        levels,*pressure.influence_text(costs,names,output,400,100,'trajectory-windows.csv'),
+        '## 数值核验',note])
 
 
 if __name__=='__main__':

@@ -34,6 +34,13 @@ class TestPlottedData(unittest.TestCase):
         counts = [dict(method='fork-loop',task=str(i),lost=str(i+2),won='2') for i in reversed(range(8))]
         result = figures.pressure_data(records,counts)
         self.assertEqual(result[3],('3',50.,12.5,-3))
+        complete=[dict(task=str(i),share=str((i+1)*100/36)) for i in reversed(range(8))]
+        result = figures.pressure_data(records,counts,complete)
+        self.assertEqual(result[3],('3',50.,12.5,400/36,-3))
+        with self.assertRaises(ValueError):
+            figures.pressure_data(records,counts,complete[:-1])
+        with self.assertRaises(ValueError):
+            figures.pressure_data(records,counts,[*complete,complete[-1]])
         counts[0]['lost']='50'
         with self.assertRaises(ValueError):
             figures.pressure_data(records,counts)

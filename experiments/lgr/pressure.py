@@ -11,19 +11,71 @@ from .metrics import digest, require
 from .report import HERE,save,table,text
 
 
+def certified_subset(gram,gain,h,q,b,radius):
+    """Offline rescue for a numerical failure, with a primal and a support bound.
+
+    On the whitened unit ball we can omit rows whose largest possible
+    linear plus quadratic response lies below the budget. Check every
+    original row afterwards and bound the optimum by tangent halfspaces.
+    """
+    from scipy.optimize import nnls
+    from looplora.lgr_solve import solve
+    if radius<=0 or np.linalg.cond(gram)>1.e7:
+        raise ArithmeticError('Need a well-conditioned, positive-definite span')
+    basis=radius*np.linalg.inv(np.linalg.cholesky(gram).T)
+    slopes=h@basis
+    curvature=basis.T@((q+q.transpose(0,2,1))*.5)@basis
+    eig=np.linalg.eigvalsh(curvature)
+    bound=np.linalg.norm(slopes,axis=1)+np.maximum(eig[:,-1],0.)
+    omit=bound+1.e-10*np.maximum(1.,bound)<b
+    if not omit.any():
+        raise ArithmeticError('No provably redundant rows')
+    coef=solve(gram,gain,h[~omit],q[~omit],b[~omit],radius)
+    y=np.linalg.solve(basis,coef)
+    cost=(curvature@y)@y
+    slack=b-slopes@y-cost
+    norm=float(y@y)
+    if norm>1.+1.e-9 or (slack < -1.e-9).any() or not np.isfinite(slack).all():
+        raise ArithmeticError('Retry failed primal feasibility')
+    # If Q has a tiny negative eigenvalue, bound its Taylor remainder
+    # over the ball by |lambda_min| * (1+||y||)^2.
+    correction=np.maximum(-eig[:,0],0.)*(1+np.sqrt(norm))**2
+    normals=np.vstack((2*y,slopes+2*(curvature@y)))
+    rhs=np.r_[1.+norm,b+cost+correction]
+    active=np.r_[1.-norm,slack]<1.e-7
+    objective=gain@basis
+    weights=nnls(normals[active].T,objective)[0] if active.any() else np.empty(0)
+    residual=np.linalg.norm(objective-weights@normals[active])
+    upper=float(weights@rhs[active]+residual)
+    gap=upper-float(gain@coef)
+    if not -1.e-9<=gap<=1.e-8:
+        raise ArithmeticError('Retry lacked a tight support bound')
+    return coef,dict(omitted=np.flatnonzero(omit).tolist(),gap=gap,upper=upper,
+                     violation=max(0.,norm-1.,float(-slack.min())))
+
+
 def shapley(game):
     from looplora.lgr_solve import solve
     gram,gain,h,q,b = [np.asarray(game[k],dtype=float) for k in ('gram','gain','linear','quad','limits')]
     n=len(b)
     require(1<=n<=8,"Unexpected number of old tasks")
     values=np.empty(1<<n)
+    retries=[]
     for subset in range(1<<n):
         keep=(subset & (1 << np.arange(n)))>0
         v=0.
         for cols in [np.arange(len(gain)),np.array([0,len(gain)-1])]:
             d=gain[cols]
+            args=(gram[cols][:,cols],d,h[keep][:,cols],q[keep][:,cols][:,:,cols],b[keep],game['radius'])
             try:
-                coeff=solve(gram[cols][:,cols],d,h[keep][:,cols],q[keep][:,cols][:,:,cols],b[keep],game['radius'])
+                try:
+                    coeff=solve(*args)
+                except ArithmeticError as error:
+                    if 'NumericalError' not in str(error):
+                        raise
+                    coeff,proof=certified_subset(*args)
+                    proof['omitted']=np.flatnonzero(keep)[proof['omitted']].tolist()
+                    retries.append(dict(subset=subset,cols=cols.tolist(),**proof))
             except (ArithmeticError,ValueError) as exc:
                 raise ArithmeticError(f"Failed subset {subset:08b} with columns {cols.tolist()}") from exc
             v=max(v,float(d@coeff))
@@ -44,7 +96,10 @@ def shapley(game):
         alone.append(values[-1-mask]-values[-1])
     require(abs(sum(shares)-(values[0]-values[-1]))<1.e-9 and minimum>=-1.e-6,
             "Unresolved numerical error in the constrained subproblems")
-    return dict(shares=shares,alone=alone,all=values[-1],unrestricted=values[0],min_loss=minimum)
+    out=dict(shares=shares,alone=alone,all=values[-1],unrestricted=values[0],min_loss=minimum)
+    if retries:
+        out['recoveries']=retries
+    return out
 
 
 def solve_all():

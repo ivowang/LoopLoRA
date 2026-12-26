@@ -94,3 +94,15 @@ class TestTrajectory(unittest.TestCase):
         for key,bad in {'before':[.0001,.09],'original':'other','g':13202}.items():
             with self.assertRaises(ValueError):
                 report.check_window(dict(d,**{key:bad}),v)
+
+    def test_excess_size_tracks_the_moving_limit_and_excludes_nonviolations(self):
+        stats=report.excess([0.,.009,.3,.4,.5],[.0105,.01,.303,.42,.5])
+        self.assertEqual(stats['violations'],3)
+        self.assertAlmostEqual(stats['median_excess'],.002999,places=6)
+        self.assertAlmostEqual(stats['max_excess'],.019999,places=6)
+        self.assertEqual((stats['over_milli'],stats['over_cent']), (2,1))
+        ok=report.excess([.08,.0],[.078,.006])
+        self.assertEqual(ok['violations'],0)
+        self.assertIsNone(ok['median_excess'])
+        with self.assertRaises(ValueError):
+            report.excess([.02],[.01,.02])

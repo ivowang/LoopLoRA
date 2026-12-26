@@ -1815,7 +1815,7 @@ TRACE 前六次切换的旧题 $\delta_a$ 均值在 Ouro 和 Inkling 上分别�
 
 LGR 等组每项添加一对秩 8 因子。部署时合并所有阶段的增量。InfLoRA 各项冻结输入因子，学习率 0.0005。LGR 等组学习率 0.0003。 顺序 LoRA 只更新一对秩 8 因子，沿用另一台机器上的连续优化器轨迹。两机的训练批次一致，首任务结束后的因子摘要不同。 Multi-depth Fisher 按第 2、3、4 轮读出标定。
 
-[全部阶段矩阵](experiments/lgr/report/matrices.md) · [逐次切换](experiments/lgr/report/switch.md) · [逐项习得与遗忘](experiments/lgr/report/tasks.md) · [旧题失答、恢复与格式](experiments/lgr/report/retention.md) · [配对差和区间](experiments/lgr/report/paired.md) · [训练量、缓存和求解诊断](experiments/lgr/report/training.md) · [旧题再抽样](experiments/lgr/report/revisit.md) · [同一状态的单步复算](experiments/lgr/report/finite.md) · [各项历史约束的作用](experiments/lgr/report/constraints.md) · [旧题保护与生成决策](experiments/lgr/report/protection.md) · [实验图](experiments/lgr/report/figures/README.md)
+[全部阶段矩阵](experiments/lgr/report/matrices.md) · [逐次切换](experiments/lgr/report/switch.md) · [逐项习得与遗忘](experiments/lgr/report/tasks.md) · [旧题失答、恢复与格式](experiments/lgr/report/retention.md) · [配对差和区间](experiments/lgr/report/paired.md) · [训练量、缓存和求解诊断](experiments/lgr/report/training.md) · [旧题再抽样](experiments/lgr/report/revisit.md) · [同一状态的单步复算](experiments/lgr/report/finite.md) · [各项历史约束的作用](experiments/lgr/report/constraints.md) · [完整重放第九项](experiments/lgr/report/trajectory.md) · [旧题保护与生成决策](experiments/lgr/report/protection.md) · [实验图](experiments/lgr/report/figures/README.md)
 <!-- /lgr-results -->
 
 **按训练阶段分解旧题变化。** 令 $C_k$ 为学习第 $k$ 项后，前 $k-1$ 项相对上一阶段新增答对数减去失答数。相邻阶段的差值沿每一道旧题求和，得到 $P-A=100\sum_{k=2}^{10} C_k/2560$。顺序 LoRA 在第 4、5、9 项分别为 $-263$、$+123$、$-278$ 题，九次切换合计为 $-744$ 题。InfLoRA 和 Multi-depth Fisher 在这九次切换中的合计分别为 $-7$、$-36$ 题。[逐次切换及核验次数](experiments/lgr/report/tasks.md#学习各项任务时的旧题变化)
@@ -1843,6 +1843,12 @@ LGR 的 60 个非核验步均按提议写入，其中 50 步至少有一道旧�
 **历史约束分解。** 对上述 64 个状态，固定候选空间、使用全部旧题信息的修复方向和更新半径，枚举八项旧题不等式的全部 256 个子集。全部约束下的平均最优一阶下降量为 0.041977，移除所有旧题不等式后为 0.042989。按 Shapley 值分摊二者之差，caesar_cipher 和 cryptarithm 合计占 79.50%，isomorphic_strings 和 rotate_matrix 合计占 0.92%。前两项在入口时的开发集分数分别为 0.00 和 0.39，后两项分别为 91.02 和 99.22。第九项完整训练后，前两项合计净失答 1 题，后两项合计净失答 50 题。[单步复算明细](experiments/lgr/report/finite.md) · [逐任务约束分解](experiments/lgr/report/constraints.md)
 
 这 64 个状态中，局部约束代价最高的 4 步合计占总代价的 72.20%。前述两组旧任务在入口分别答对 1 / 512 和 487 / 512 题。第二组失答 58 题、新答对 8 题。分解时固定了包含全部旧题信息的修复方向，只改变求解时纳入的约束子集。
+
+**共同起点下第九项的全部 1,600 步。** 在上述窗口分析后，沿原轨迹重放每个更新，逐步核对日志、四个保存点及终点因子。1,499 个未核验步中，1,168 步至少有一道被抽中的旧题超出当步上限，合计 1,990 / 11,992 题次。超额中位数为 0.002629，241 题次的超额大于 0.01。101 个核验步中，80 步缩小，包含 67 步缩至零，实际写入后超限 0 / 808 题次。
+
+每道缓存题各抽中 50 次。以每道题的风险累计变化计，抽中该题的更新合计平均 $-0.37848$，相邻两次抽中之间合计平均 $+0.34176$。首次抽中前及末次抽中后分别为 $+0.04086$、$+0.00188$，四项合计 $+0.00602$。首尾差包含权重合并和批次形状引起的舍入差异。
+
+在这 1,600 个状态上重新枚举旧题约束子集，无约束和有约束时的一阶下降量均值分别为 0.051140 和 0.049575。caesar_cipher 与 cryptarithm 共占约束代价的 54.79%，isomorphic_strings 与 rotate_matrix 共占 4.08%。代价最高的 100 步占总量的 80.86%。移除这 100 步后，前述两组分别占余下代价的 48.03% 和 2.93%。[逐项风险与约束分解、数值核验](experiments/lgr/report/trajectory.md)
 
 **旧题预测距离与失答。** 观察第九项的切换结果后，用各旧任务退出时的教师和参考答案前缀，在入口及出口重新计算预测距离 $R_8,R_9$。按 $R_9>\max(R_8,0.01)+10^{-6}$ 分组。下表的缓存风险为 256 道训练缓存题的平均 $R_9$，开发风险为入口答对的 1,050 道开发题的平均 $R_9$。末两列的分母分别是该方法中超额和未超额的入口答对题数，分子为其中的失答数。分组使用第九阶段结束后的预测。
 
