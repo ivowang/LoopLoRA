@@ -1,0 +1,30 @@
+import unittest
+import numpy as np
+from experiments.lgr import figures
+
+
+class TestPlottedData(unittest.TestCase):
+    def test_per_task_and_mean_decomposition(self):
+        a,b = np.zeros((10,10,4)),np.zeros((10,10,4))
+        a[0,0,:]=1
+        a[9,0,:2]=1
+        b[1,1,:]=1
+        a[9,9,:2]=1
+        scores = figures.gaps(a,b)
+        self.assertEqual(scores.shape,(11,3))
+        np.testing.assert_allclose(scores[0],[100,-50,50])
+        np.testing.assert_allclose(scores[1],[-100,100,0])
+        np.testing.assert_allclose(scores[-2],[50,0,50])
+        np.testing.assert_allclose(scores[-1],[5,5,10])
+        with self.assertRaises(ValueError):
+            figures.gaps(a,b*np.nan)
+
+    def test_measured_after_exit_masks_the_diagonal_and_future(self):
+        x = np.zeros((10,10,4))
+        x[0,0,:]=1
+        x[2,0,:1]=1
+        x[0,1,:]=1
+        changes = figures.after_exit(x)
+        self.assertEqual(np.isfinite(changes).sum(),45)
+        self.assertTrue(np.isnan(changes[0,1]))
+        self.assertEqual(changes[2,0],-75)

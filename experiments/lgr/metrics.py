@@ -53,6 +53,11 @@ def validate(archives, size=256):
                 require(anchors.setdefault((k,j),key)==key, "Different prefix weights or answers")
             values = c['pass']
             require(len(values)==size and set(values)<={0,1} and sum(values)==c['score']*size, "Wrong item counts")
+            require(all(len(c[key])==size and set(c[key])<={0,1} for key in ('length','valid'))
+                    and len(c['tokens'])==size and all(isinstance(t,int) and 0<t<=c['cap']
+                    and (t==c['cap'] or not capped) and ok<=v
+                    for t,capped,ok,v in zip(c['tokens'],c['length'],values,c['valid'],strict=True)),
+                    "Wrong generation counts or stop reasons")
             x[k-1,j-1] = values
     return index
 
@@ -93,11 +98,11 @@ def weights(size):
     return table
 
 
-def interval(arr):
+def interval(arr, start=0):
     """Mean paired difference and percentile interval in percentage points."""
     k,size = arr.shape
-    require(1<=k<=10 and np.isfinite(arr).all(), "Non-finite comparison")
-    boot = np.einsum('kbi,ki->b',weights(size)[:k],arr.astype(np.float32),optimize=False)
+    require(0<=start and 1<=k<=10-start and np.isfinite(arr).all(), "Invalid comparison")
+    boot = np.einsum('kbi,ki->b',weights(size)[start:start+k],arr.astype(np.float32),optimize=False)
     lo,hi = np.quantile(boot.astype(float)*(100./(size*k)),[.025,.975])
     return 100*float(arr.mean()),float(lo),float(hi)
 
@@ -117,10 +122,11 @@ def effects(panels,scope):
         elif name=='mixed' and scope=='stream':
             work[name] = dict(P=x[-1])
     out = {}
+    first = dict(new=8,gain=8) if scope=='fork' else dict(gain=1)
     for a,b in contrasts:
         if a in work and b in work:
-            out[f"{a} - {b}"] = {k:interval(work[a][k]-work[b][k]) for k in work[b]}
+            out[f"{a} - {b}"] = {k:interval(work[a][k]-work[b][k],first.get(k,0)) for k in work[b]}
     if {'loop','tied','loop-sep','tied-sep'} <= work.keys():
         out['interaction'] = {k:interval(work['loop'][k]-work['tied'][k]
-                                        -work['loop-sep'][k]+work['tied-sep'][k]) for k in work['loop']}
+                                        -work['loop-sep'][k]+work['tied-sep'][k],first.get(k,0)) for k in work['loop']}
     return out

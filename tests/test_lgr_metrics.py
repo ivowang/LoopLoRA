@@ -1,5 +1,6 @@
 import copy
 import unittest
+from unittest.mock import patch
 
 import numpy as np
 
@@ -13,7 +14,7 @@ def fixture(scope, arm, length=4):
     code = m.digest(dict(mode='fake'))
     cells = [dict(k=k,position=j+1,task=task,ids=f'id{j}',cap=13,prompts='q',hardware='dev',
                   projection_sha256=str(k),model='a',decoder=code,rows_sha256='b',
-                  score=0.,**{'pass':[0]*length})
+                  tokens=[2]*length,valid=[1]*length,length=[0]*length,score=0.,**{'pass':[0]*length})
              for k in ks for j,task in enumerate(tasks)]
     return dict(scope=scope,arm=arm,method=name,n=256000,stream_budget=[256000,0,0],
                 tasks=tasks,tag='ouro-crg',decoder=dict(mode='fake'),paired_order='h',
@@ -67,6 +68,16 @@ class TestCRGMetrics(unittest.TestCase):
         self.assertLess(lo[0],lo[2])
         self.assertEqual(m.interval(x),lo)
 
+    def test_bootstrap_draws_stay_with_the_original_task(self):
+        w=np.zeros((10,12,2))
+        w[:,:,0]=2
+        w[8,:,:]=[0,2]
+        with patch.object(m,'weights',return_value=w):
+            self.assertEqual(m.interval(np.array([[0,1]]),start=8),(50,100,100))
+            self.assertEqual(m.interval(np.array([[0,1]]),start=0),(50,0,0))
+            with self.assertRaises(ValueError):
+                m.interval(np.array([[0,1]]),start=10)
+
     def test_cell_completeness_and_pairing(self):
         ref,arm = fixture('control','inflora'), fixture('fork','loop')
         set_pass(arm,9,9,[0,0,1,1])
@@ -75,7 +86,8 @@ class TestCRGMetrics(unittest.TestCase):
         self.assertEqual(arrays['fork-loop'][8,8].mean(),.5)
         for keys in [dict(prompts='other'),dict(cap=2),dict(decoder='other'),dict(score=.5),
                      dict(ids='h'),dict(projection_sha256='other'),dict(task='name5'),
-                     dict(hardware='other'),dict(rows_sha256='other')]:
+                     dict(hardware='other'),dict(rows_sha256='other'),dict(tokens=[]),
+                     dict(tokens=[1,14,3,6]),dict(length=[0,0,1,0]),dict(valid=[1,1,4,1])]:
             changed = copy.deepcopy(arm)
             changed['cells'][0].update(keys)
             with self.subTest(**keys),self.assertRaises(ValueError):

@@ -321,6 +321,9 @@ def run(records=HERE/'records',n=256000,output=HERE/'report',paper=None):
     streams = full_tables(output,panels,names)
     links = ['[全部阶段矩阵](matrices.md)','[逐次切换](switch.md)','[逐项习得与遗忘](tasks.md)',
              pair_tables(output,panels,names),training_tables(output,archive)]
+    for name,path in (('同一状态的单步复算','finite.md'), ('实验图','figures/README.md')):
+        if (output/path).is_file():
+            links.append(f'[{name}]({path})')
     direct = ' · '.join(v for v in links if v)
     x=panels['inflora']
     start = (f"共同起点为 InfLoRA 学完第八项的权重，前八项平均 {100*x[7,:8].mean():.2f}，"

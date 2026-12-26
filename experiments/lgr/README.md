@@ -117,3 +117,12 @@ python -m experiments.lgr.finite_report --archive
 ~~~
 
 复算程序单独运行，不打断训练。未暂停时也可在对应断点仍为最新文件时执行保留命令。开发题读出使用训练后端的教师强制前向。pass@1 仍由 vLLM 给出。
+
+**仅从 Git 记录重建。** 结果页使用 Python 和 NumPy。绘图另需 Matplotlib 及中文字体。以下命令在主分支的仓库根目录运行，不需要模型、训练机或云端账号。已归档四个窗口后，第二条命令可重算单步表格。
+
+~~~bash
+python -m experiments.lgr.report
+python -m experiments.lgr.finite_report
+python -m experiments.lgr.figures
+python -m experiments.lgr.report --paper paper.md
+~~~
