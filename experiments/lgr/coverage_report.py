@@ -43,6 +43,7 @@ def rows(data,prior,tasks,methods):
 
 
 def render(records=ROOT,output=HERE/'report',path=None):
+    from .stream_memory import section
     def read(p):
         return json.loads(gzip.decompress(p.read_bytes()))
     data=read(path or records/'coverage.json.gz')
@@ -94,7 +95,8 @@ def render(records=ROOT,output=HERE/'report',path=None):
          '风险以每道题退出其原任务时的分布为锚，超额指终点风险高于 $\\max(R_8,0.01)+10^{-6}$。'
          '各行都在同一固定题目集合上读取。InfLoRA 和普通逐任务 LoRA 训练第九项时没有使用这个缓存。',
          '### LGR 各旧任务终点风险',breakdown('mean1'),
-         '不同集合的题目可能有难度差异。这里没有随机化是否接受原任务训练，无法据此估计训练暴露的因果作用。'])
+         '不同集合的题目可能有难度差异。这里没有随机化是否接受原任务训练，无法据此估计训练暴露的因果作用。',
+         *section(records,output)])
 
 
 if __name__=='__main__':

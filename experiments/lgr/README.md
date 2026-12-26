@@ -191,18 +191,26 @@ $$
 
 在 `single-step` 和 `protection` 归档完成后执行 `bash experiments/lgr/run.sh 0 coverage`。这一步可以与整段重放独立运行。数据盘保存训练材料，主分支只保存逐题数字、源文件摘要与分组汇总。
 
+## 完整训练中旧任务的分布变化
+
+LGR 的完整流在第 8、9 项分别净少答对 97、88 道旧题。为检查共同前缀切换实验中的缓存现象在独立训练中是否也存在，新增只读测量。对 LGR、合并方向、按样本分组、输出回放和 InfLoRA，分别以自身刚学完每个旧任务的权重为教师，读取第十阶段的预测。每个投影与当阶段 vLLM 生成用权重逐一复核。开发题沿参考答案路径读取，是否失答使用原评测中的生成结果。
+
+第 $i$ 项刚学完时，固定容量 256 的缓存分给该项 $\lfloor 256/i\rfloor$ 个位置。每次扩展到新任务时，旧任务只从原来入选的列表末尾移除若干题。前九项共 14,400 题，其中 256 题一直保留至学习第十项，466 题曾被缓存后移出，13,678 题从未入缓存。第九项没有后续移出。再取每项 256 道开发题。四个使用缓存的组按训练时原批次重建教师，逐一对照最后一份断点内的 256 道教师记录。InfLoRA 只复用相同的分组索引。各方法都用每批 12 题读取教师，每批 8 题读取各自任务出口和第十阶段的风险，报告任务出口因批次布局改变而产生的自距离。测量不向训练提供额外样本。
+
+每个完整轨迹归档后，在空闲卡上分别执行 `bash experiments/lgr/run.sh 0 stream_memory stream-loop`。其余标识为 `stream-tied`、`stream-sample`、`stream-replay`、`inflora`。上述五组和共同前缀的 `coverage` 完成后，运行 `bash experiments/lgr/run.sh cpu coverage_report`，可在同一报告中对照两种轨迹。
+
 ## 仅从 Git 记录重建
 
-结果页使用 Python 和 NumPy。绘图另需 Matplotlib 及中文字体。以下命令在主分支的仓库根目录运行，不需要模型、训练机或云端账号。单步复算、约束分解和生成路径检查各自需要已有归档。
+结果页使用 Python 和 NumPy。绘图另需 Matplotlib 及中文字体。以下命令在主分支的仓库根目录运行，不需要模型、训练机或云端账号。单步复算、约束分解和生成路径检查各自需要已有归档。整段重放与缓存分组结果分别需要 `records/256000/trajectory.json.gz` 与 `records/256000/coverage.json.gz`，脚本只重建已有材料。
 
 ~~~bash
 python -m experiments.lgr.report
 python -m experiments.lgr.revisit
 python -m experiments.lgr.finite_report
 python -m experiments.lgr.pressure
-python -m experiments.lgr.trajectory_report
+if test -f experiments/lgr/records/256000/trajectory.json.gz; then python -m experiments.lgr.trajectory_report; fi
 python -m experiments.lgr.protection_report
-python -m experiments.lgr.coverage_report
+if test -f experiments/lgr/records/256000/coverage.json.gz; then python -m experiments.lgr.coverage_report; fi
 python -m experiments.lgr.figures
 python -m experiments.lgr.report --paper paper.md
 ~~~
