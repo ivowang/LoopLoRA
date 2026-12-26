@@ -26,6 +26,8 @@
 
 [第八至九项生成核验](../../experiments/lgr/records/256000/outcomes-fork.json)覆盖同一 InfLoRA 前缀的八组评测。云端回读 96 条指标序列、192 个标量，与本地归档一致。
 
+[十任务生成核验](../../experiments/lgr/records/256000/outcomes-stream.json)覆盖七个顺序训练模型的全部阶段及 Mixed LoRA 终点，合计 102 条指标序列、914 个标量。单独的[训练记录](../../experiments/lgr/report/training.md)含七组第九项更新和四组完整训练的后九项，分别为 16,422 与 86,460 个标量。以上 11 条训练记录和 2 条评测记录均为 `FINISHED`。共用的历史权重不重复上传训练曲线。
+
 ## 历史冲突下的分轮校正
 
 [逐条已核验的训练记录](../../experiments/loop_correction/report/swanlab.csv) · [分组结果及运行链接](../../experiments/loop_correction/report/README.md#训练日志) · [复算与追踪命令](../../experiments/loop_correction/README.md#生成复核与日志)

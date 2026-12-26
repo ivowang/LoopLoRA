@@ -38,6 +38,12 @@
 
 ![相对合并方向的终点分差来源](gap-stream-tied.png)
 
+## 相对按样本分组的终点分差来源
+
+[矢量 PDF](gap-stream-sample.pdf)
+
+![相对按样本分组的终点分差来源](gap-stream-sample.png)
+
 ## 相对输出回放的终点分差来源
 
 [矢量 PDF](gap-stream-replay.pdf)
