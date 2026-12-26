@@ -18,7 +18,7 @@ Lag 单独训练在 Ouro TRACE、Ouro CRG、Inkling TRACE、Inkling CRG 上的�
 
 | 测量 | 每次训练的总监督样本暴露量 | 评测 |
 |---|---|---|
-| [§4.16 历史冲突下的分轮校正](#416-历史冲突下的分轮校正) | 从整条任务流 64k 开始，每个预算独立训练 | 种子 101，开发集 |
+| [§4.16 历史冲突下的分轮校正](#416-历史冲突下的分轮校正) | 64k，Ouro TRACE、Ouro CRG、Inkling CRG | 种子 101，开发集 |
 | [§4.13 训练量与旧任务保留](#413-训练暴露量与旧任务保留) | 整条任务流从 1k 开始分档，最高档随方法与底座而变 | 种子 101，开发集 |
 | 表 1、表 2、工作记忆与 [§4.15 跨轮 Q/V 适配](#415-同一-token-的跨轮-qv-适配) | TRACE 35.235k，CRG 48k，各一档 | 种子 11，测试集 |
 
@@ -1667,6 +1667,8 @@ TRACE 前六次切换的旧题 $\delta_a$ 均值在 Ouro 和 Inkling 上分别�
 [完整条件与区间](experiments/shared_loop/report/rollback.md) · [末阶段关闭分支图](experiments/shared_loop/report/rollback-dependence.pdf) · [逐次分差](experiments/shared_loop/report/rollback-switches.csv) · [各条件逐任务得分](experiments/shared_loop/report/rollback-tasks.csv)
 
 ### 4.16 历史冲突下的分轮校正
+
+本节报告完成全任务流训练和评测的三组 64k 结果。Inkling TRACE 64k 和 Ouro 扩展预算未完成，未计入比较。各组训练进度与断点见[实验归档](experiments/loop_correction/README.md#归档范围)。
 
 沿用 §4.13 的种子 101、训练池和开发集。Ouro 和 Inkling 分别运行 4 轮和 3 轮，TRACE 按官方顺序 1 学习 8 项任务，CRG 按发布顺序学习 10 项任务。训练只监督末轮，冻结底座。§2.3 的共享因子以 $3\times 10^{-4}$ 学习率和零权重衰减连续更新，梯度裁剪阈值为 1。128 条标定题均从当前任务已训练的样本中取，标定前向与反向另计。
 
