@@ -2,7 +2,9 @@
 
 [论文草稿](paper.md) · [写作与结果索引](docs/README.md) · [表 1 及对照的 72 条记录](docs/results.csv) · [两种 Fisher 基线及推导](docs/studies/shared-fisher-lora/method.md)
 
-本仓库研究循环语言模型的持续学习。写作以 main 分支为准。当前考察长程顺序训练中各任务的即时学习、旧题保留及分轮校正。历史方法、基线、容量和机制对照以及离线混合训练分别归档。[原始运行标识](docs/README.md#实验名称与归档标识)可用于查找检查点和日志。
+本仓库研究循环语言模型的持续学习。写作以 main 分支为准。当前考察长程顺序训练中各任务的即时学习、旧题保留及跨轮梯度重组。历史方法、基线、容量和机制对照以及离线混合训练分别归档。[原始运行标识](docs/README.md#实验名称与归档标识)可用于查找检查点和日志。
+
+**Ouro × CRG 256k 跨轮梯度重组**　[论文 §2.4](paper.md#24-跨轮梯度重组) · [实验 §4.17](paper.md#417-ouro-在-crg-上的跨轮梯度重组) · [方法和复现](experiments/lgr/README.md) · [已核验结果](experiments/lgr/report/README.md) · [逐任务矩阵](experiments/lgr/report/matrices.md)
 
 **历史冲突下的分轮校正**　[论文 §2.3](paper.md#23-历史冲突下的分轮校正) · [局部推导与验证问题](docs/studies/long-training-retention/research-plan.md) · [训练、生成与离线核验](experiments/loop_correction/README.md) · [完整逐任务表和校正诊断](experiments/loop_correction/report/README.md) · [交互图](experiments/loop_correction/report/trajectories.html)
 

@@ -147,13 +147,15 @@ class TestDriver(unittest.TestCase):
             self.assertEqual(y, z)
 
     def test_stage_receipt(self):
+        from unittest.mock import patch
         from pathlib import Path
         from tempfile import TemporaryDirectory
         from experiments.lgr.train import write_stage, load_stage, get_work
         with TemporaryDirectory() as td:
             dest = Path(td)
             history = {'projection':dict(updates=[(torch.zeros(1,2),torch.ones(2,1))], subspace=None)}
-            write_stage(dest, 1, history, 'sig', 400, 6400, 8500)
+            with patch('experiments.lgr.train.save',lambda path,state:torch.save(state,path)):
+                write_stage(dest, 1, history, 'sig', 400, 6400, 8500)
             out = load_stage(dest, 1, 'sig')
             self.assertTrue(torch.equal(out['projection']['updates'][0][0], torch.zeros(1,2)))
             with self.assertRaises(ValueError):

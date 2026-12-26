@@ -67,7 +67,7 @@ $$
 
 每批 15 至 17 题。按样本拆分用独立的批矩阵乘法梯度，因 BF16 规约次序不同，最长第九项批次的总梯度相对差约 0.00159。按调用拆分与直接反传的相对差小于 1e-8。所有组保留直接对梯度和更新的一阶矩，用 FP64 将分组更新的舍入差均摊回各列。求解时直接把合并步作为一列，保留其余独立列和修复方向。归一化后去掉低于最大特征值 1e-9 的方向。额外求解合并子问题，若它的局部收益更高，采用该可行解。数值求解报错时退到有效子问题或零步，逐步报告 solver_fallback。图表里将训练用历史探针、形成初始教师的前向及间隔核验的实际重试次数分开统计。
 
-固定目录在数据盘。复用 LOOP_CORRECTION_ROOT 下的 prefix 和 controls，前者的首任务可按上一节独立生成。后者仅需原版 InfLoRA 终点文件及其对应存档，逐阶段按已验证的因子数量截取。SwanLab 仅记录签名匹配且已经提交断点的标量，项目为 loora。
+启动脚本中的 LGR_TRAIN_PY、LGR_DECODE_PY 和 LGR_SWAN_PY 可分别指定训练、vLLM 和仅安装 SwanLab 的 Python。训练环境需要 Python 3.11、Clarabel 0.11.1、SciPy 1.17.1。命令中的 cpu 将 CUDA 设备列表设为空，不占用训练卡。固定目录在数据盘。复用 LOOP_CORRECTION_ROOT 下的 prefix 和 controls，前者的首任务可按上一节独立生成。后者仅需原版 InfLoRA 终点文件及其对应存档，逐阶段按已验证的因子数量截取。SwanLab 仅记录签名匹配且已经提交断点的标量，项目为 loora。
 
 ~~~bash
 export LGR_ROOT=/data0/ziyi/looplora/lgr-ouro-crg-101
@@ -77,8 +77,8 @@ bash experiments/lgr/run.sh 0 train fork loop 256000
 bash experiments/lgr/run.sh 0 evaluate fork 256000 loop
 bash experiments/lgr/run.sh 0 train stream loop 256000
 bash experiments/lgr/run.sh 0 evaluate stream 256000 loop
-CUDA_VISIBLE_DEVICES='' python -m experiments.lgr.tracking fork loop 256000
-CUDA_VISIBLE_DEVICES='' python -m experiments.lgr.tracking fork loop 256000 --verify
+bash experiments/lgr/run.sh cpu tracking fork loop 256000
+bash experiments/lgr/run.sh cpu tracking fork loop 256000 --verify
 ~~~
 
 将 loop 换成表中的其他标识即可切换优化规则。不同组分卡独立执行。训练日志里 g 保留原顺序流的全局步，fork 从 12801 开始，stream 首个任务复用已经核验的公共前缀。权重文件和含训练样本索引的断点只在数据盘保存。
@@ -87,9 +87,9 @@ CUDA_VISIBLE_DEVICES='' python -m experiments.lgr.tracking fork loop 256000 --ve
 
 ~~~bash
 bash experiments/lgr/run.sh 0 evaluate control 256000 inflora mixed serial fisher
-python -m experiments.lgr.audit control 256000 inflora mixed serial fisher
-python -m experiments.lgr.audit fork 256000 loop tied loop-sep tied-sep sample plain replay
-python -m experiments.lgr.audit stream 256000 loop tied sample replay
+bash experiments/lgr/run.sh cpu audit control 256000 inflora mixed serial fisher
+bash experiments/lgr/run.sh cpu audit fork 256000 loop tied loop-sep tied-sep sample plain replay
+bash experiments/lgr/run.sh cpu audit stream 256000 loop tied sample replay
 python -m experiments.lgr.report
 ~~~
 
@@ -109,11 +109,11 @@ python -m experiments.lgr.report
 
 四个窗口的 512 道旧训练题次共用到 237 道不同缓存题。重放时核对原始权重签名、批次、随机投影、裁剪前范数、候选步及实际更新。浮点值使用绝对误差 $10^{-8}$ 和相对误差 $10^{-6}$ 的联合容差。提议两端的当前批交叉熵均使用无梯度前向，起点与原训练损失逐步复验。
 
-重建这些窗口时，可在 fork loop 训练命令后依次加 `--pause 200`、`--pause 600`、`--pause 1000`、`--pause 1400`。暂停值是累计步数。每次到达该断点以相同环境在同一个数据盘上运行 `python -m experiments.lgr.finite --retain`，保留已核实的最近一次恢复文件。然后去掉暂停参数完成训练。复算命令如下。
+重建这些窗口时，可在 fork loop 训练命令后依次加 `--pause 200`、`--pause 600`、`--pause 1000`、`--pause 1400`。暂停值是累计步数。每次到达该断点以相同环境在同一个数据盘上运行 `bash experiments/lgr/run.sh cpu finite --retain`，保留已核实的最近一次恢复文件。然后去掉暂停参数完成训练。复算命令如下。
 
 ~~~bash
 bash experiments/lgr/run.sh 0 finite
-python -m experiments.lgr.finite_report --archive
+bash experiments/lgr/run.sh cpu finite_report --archive
 ~~~
 
 复算程序单独运行，不打断训练。未暂停时也可在对应断点仍为最新文件时执行保留命令。开发题读出使用训练后端的教师强制前向。pass@1 仍由 vLLM 给出。

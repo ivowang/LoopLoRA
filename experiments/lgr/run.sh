@@ -1,14 +1,21 @@
 #!/usr/bin/env bash
 set -euo pipefail
 cd "$(dirname "$0")/../.."
-gpu="${1:?select physical card 0 to 3}"
-module="${2:?preflight, train, or evaluate}"
+gpu="${1:?select cpu or physical card 0 to 3}"
+module="${2:?specify an LGR module}"
 shift 2
 case "$gpu" in
   0) cpulist=7-11,83-87 ;;
   1) cpulist=42-46,118-122 ;;
   2) cpulist=26-30,102-106 ;;
   3) cpulist=31-36,107-112 ;;
+  cpu)
+    case "$module" in
+      audit|tracking|report|finite_report) ;;
+      finite) [[ "$#" == 1 && "$1" == --retain ]] || exit 1 ;;
+      *) exit 1 ;;
+    esac
+    ;;
   *) exit 1 ;;
 esac
 base=${LOOPLORA_DATA:-/data0/ziyi/looplora}
@@ -23,7 +30,9 @@ export CUDA_VISIBLE_DEVICES="$gpu" CUDA_DEVICE_ORDER=PCI_BUS_ID CUBLAS_WORKSPACE
 export PYTORCH_ALLOC_CONF=expandable_segments:True HF_HUB_OFFLINE=1 TOKENIZERS_PARALLELISM=false
 export OMP_NUM_THREADS=3 MKL_NUM_THREADS=3 OPENBLAS_NUM_THREADS=1
 export PYTHONPATH="$PWD:$src:$HOME/.cache/looplora/vendor:$base/crg-deps"
-if [[ "$module" == evaluate ]]; then
+if [[ "$module" == tracking ]]; then
+  py=${LGR_SWAN_PY:-$HOME/.cache/looplora/swanlab-venv/bin/python}
+elif [[ "$module" == evaluate ]]; then
   py=${LGR_DECODE_PY:-$HOME/miniconda3/envs/sea/bin/python}
   export VLLM_ENABLE_V1_MULTIPROCESSING=0 VLLM_FLOAT32_MATMUL_PRECISION=highest VLLM_BATCH_INVARIANT=0
   export TRITON_CACHE_DIR=$base/envs/inkling-triton-cache VLLM_CACHE_ROOT=$base/envs/inkling-vllm-cache
@@ -31,6 +40,10 @@ if [[ "$module" == evaluate ]]; then
 else
   py=${LGR_TRAIN_PY:-$base/envs/inkling-mini-vllm035/bin/python}
   export PYTHONPATH="$LGR_ROOT/deps:$LOOP_CORRECTION_ROOT/ourodep:$prev/env:$PYTHONPATH"
+fi
+if [[ "$gpu" == cpu ]]; then
+  export CUDA_VISIBLE_DEVICES=""
+  exec "$py" -u -m "experiments.lgr.$module" "$@"
 fi
 mkdir -p "$HOME/.cache/looplora/gpu-leases"
 exec 9>"$HOME/.cache/looplora/gpu-leases/$gpu.lock"

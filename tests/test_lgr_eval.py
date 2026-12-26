@@ -41,12 +41,15 @@ class TestReview(unittest.TestCase):
             wanted("stream", [3,3])
 
     def test_checkpoint(self):
+        from unittest.mock import patch
         with TemporaryDirectory() as folder:
             base = Path(folder)
             doc = dict(tag="ouro-crg", budget=256000, arm='loop', scope='fork', depth=4, schedule='ourkey')
             sig = digest(doc)
             write(base/'manifest.json',doc)
-            write_stage(base,9,dict(p=torch.ones(2)),sig,14400,230400,4313616)
+            # The atomic writer is supplied by the frozen external training tree.
+            with patch('experiments.lgr.train.save',lambda path,state:torch.save(state,path)):
+                write_stage(base,9,dict(p=torch.ones(2)),sig,14400,230400,4313616)
             w, key = candidate_stage(base, 'fork', 'loop', 256000, 9, 'ourkey')
             self.assertTrue(w['p'].sum() == 2)
             self.assertEqual(len(key),64)

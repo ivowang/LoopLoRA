@@ -16,6 +16,12 @@
 
 [四条 vLLM 调度记录](../../experiments/shared_loop/report/throughput-swanlab.csv)均为 `FINISHED`。两个底座在 TRACE 和 CRG 各一条。Inkling 每条含 120 个标量，Ouro 每条含 80 个标量。合计 400 个汇总标量的步号与数值在线回读一致。[计时、批量和判分](../studies/cross-loop-operators/throughput.md#已完成的调度对照)另附本地逐任务表。在线记录不含逐题文本和 token。
 
+## 跨轮梯度重组
+
+在私有项目 `loora` 中选择 `lgr-ouro-crg-101` 分组。训练名称为 `lgr-fork-方法-256k` 或 `lgr-stream-方法-256k`。前者只训练第九项，后者复用本机第一项的普通 LoRA 模型，并完成后续任务。全局步号从 12,801 或 1,601 开始。每个断点提交后记录首步、每十步和末步的标量。没有历史约束的对照组不产生求解器指标。
+
+训练分类下的 gain 和 tied_gain 比较同一参数状态、同一批数据上的一阶下降量，scale 为训练实际使用的缩步系数。历史分类下的 risk 是更新前的旧训练题平均锚定距离。正式分数使用 [vLLM 评测矩阵](../../experiments/lgr/report/matrices.md)，训练标量不替代生成评测。项目仅接收配置与标量。训练内容、位置信息、梯度和模型均保存在本地。
+
 ## 历史冲突下的分轮校正
 
 [逐条已核验的训练记录](../../experiments/loop_correction/report/swanlab.csv) · [分组结果及运行链接](../../experiments/loop_correction/report/README.md#训练日志) · [复算与追踪命令](../../experiments/loop_correction/README.md#生成复核与日志)
