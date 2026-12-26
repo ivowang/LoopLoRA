@@ -11,8 +11,8 @@ def scores(prefix):
             if int(r["k"])==len(settings(r["tag"])[2])}
     labels = ["Ouro × CRG","Ouro × TRACE","Inkling × CRG","Inkling × TRACE"]
     lines = ["下表每组的三项分数依次为**混合 LoRA 终点 / 串行 InfLoRA 即时 / 串行 InfLoRA 最终**。"
-             "最后一列单列 Ouro × CRG 的**串行原始 LoRA 即时 / 最终**。均为开发集等权均分，"
-             "破折号表示相应结果尚未核齐。点击列名可查看每项任务的即时分和最终分。",""]
+             "最后一列单列 Ouro × CRG 的**串行原始 LoRA 即时 / 最终**。均为开发集等权均分。"
+             "点击列名可查看每项任务的即时分和最终分。",""]
     headers = ["总暴露"]+[f"[{label}]({prefix}{tag}/immediate.md)" for tag,label in zip(TAGS,labels,strict=True)]
     headers.append(f"[Ouro × CRG 串行原始 LoRA]({prefix}{TRACK}/immediate.md)")
     data = []
@@ -26,6 +26,8 @@ def scores(prefix):
         row.append(" / ".join(fmt(r.get("all_plain_"+key)) for key in ("immediate","final"))
                    if r.get("all_plain_final") else "—")
         data.append(row)
+    if any("—" in cell for row in data for cell in row):
+        lines[0] += "破折号表示相应结果尚未核齐。"
     table(lines,headers,data)
     lines.append(f"[逐任务曲线、阶段分解和未舍入分数]({prefix}README.md)")
     return lines

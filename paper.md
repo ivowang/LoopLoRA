@@ -379,7 +379,7 @@ Ouro 和 Inkling 分别使用原生四轮和三轮，种子均为 101。每对�
 
 <!-- scores -->
 
-下表每组的三项分数依次为**混合 LoRA 终点 / 串行 InfLoRA 即时 / 串行 InfLoRA 最终**。最后一列单列 Ouro × CRG 的**串行原始 LoRA 即时 / 最终**。均为开发集等权均分，破折号表示相应结果尚未核齐。点击列名可查看每项任务的即时分和最终分。
+下表每组的三项分数依次为**混合 LoRA 终点 / 串行 InfLoRA 即时 / 串行 InfLoRA 最终**。最后一列单列 Ouro × CRG 的**串行原始 LoRA 即时 / 最终**。均为开发集等权均分。点击列名可查看每项任务的即时分和最终分。
 
 | 总暴露 | [Ouro × CRG](experiments/inflora_scaling/report/ouro-crg/immediate.md) | [Ouro × TRACE](experiments/inflora_scaling/report/ouro-trace/immediate.md) | [Inkling × CRG](experiments/inflora_scaling/report/inkling-crg/immediate.md) | [Inkling × TRACE](experiments/inflora_scaling/report/inkling-trace/immediate.md) | [Ouro × CRG 串行原始 LoRA](experiments/inflora_scaling/report/ouro-crg/immediate.md) |
 | ---: | ---: | ---: | ---: | ---: | ---: |
@@ -391,11 +391,13 @@ Ouro 和 Inkling 分别使用原生四轮和三轮，种子均为 101。每对�
 | 32k | 46.52 / 45.00 / 45.31 | 56.48 / 57.43 / 57.01 | 47.27 / 48.48 / 48.20 | 65.10 / 65.18 / 65.36 | 45.35 / 25.43 |
 | 64k | 49.06 / 47.19 / 47.27 | 57.20 / 57.39 / 57.60 | 51.09 / 48.83 / 49.22 | 67.06 / 65.85 / 65.71 | 50.74 / 27.46 |
 | 128k | 50.98 / 50.47 / 50.23 | 56.75 / 55.23 / 54.91 | 52.03 / 50.27 / 50.59 | 65.67 / 66.31 / 66.42 | 54.14 / 27.30 |
-| 256k | 55.20 / 55.00 / 54.88 | 57.30 / 52.94 / 51.05 | 52.89 / 50.16 / 49.88 | — | 54.77 / 25.94 |
+| 256k | 55.20 / 55.00 / 54.88 | 57.30 / 52.94 / 51.05 | 52.89 / 50.16 / 49.88 | 65.42 / 65.86 / 64.68 | 54.77 / 25.94 |
 
 [逐任务曲线、阶段分解和未舍入分数](experiments/inflora_scaling/report/README.md)
 
 <!-- /scores -->
+
+四组共 36 个完整任务终点。InfLoRA 的最终均分在 8 个终点高于混合 LoRA，在 28 个终点低于混合 LoRA。各档混合模型共享训练轨迹，这些计数仅描述本次实验。对串行学习更直接的检验是，在相同数据顺序下加入持续学习机制后，刚学完的表现与全部学完后的表现分别怎样变化。我们只在 Ouro × CRG 上做了这一对照。
 
 [Ouro × CRG 的十任务均分图](experiments/inflora_scaling/report/ouro-crg/means.png)显示，只更新一组共享的原始 LoRA 因子时，串行组在九档预算下的最终分均低于同预算混合组。串行组的即时均分随预算增加从 12.70 升至 54.77，最终均分在 64k、128k 和 256k 分别为 27.46、27.30 和 25.94。
 
@@ -410,6 +412,8 @@ Ouro 和 Inkling 分别使用原生四轮和三轮，种子均为 101。每对�
 [Inkling × CRG](experiments/inflora_scaling/report/inkling-crg/exposure.png)在 128k 和 256k 的终点分差分别为 −1.45 和 −3.01 个百分点。以 256k 档的 jugs 为例，混合组答对 112/256，InfLoRA 组答对 84/256。对照[即时分与最终分](experiments/inflora_scaling/report/inkling-crg/immediate.md)，刚学完 jugs 时答对 86 题，继续学完三项后净少 2 题。这一任务的终点组间差为 28 题。
 
 [Ouro × TRACE](experiments/inflora_scaling/report/ouro-trace/README.md)在 128k 和 256k 的终点分差分别为 −1.84 和 −6.26 个百分点。256k 时，InfLoRA 组在 MeetingBank 从刚学完时的 50.96 降至终点的 39.50。NumGLUE-cm 在这两个阶段均答对 19/41，混合组终点答对 26/41。[逐项即时与最终分](experiments/inflora_scaling/report/ouro-trace/immediate.md)
+
+[Inkling × TRACE](experiments/inflora_scaling/report/inkling-trace/README.md)在 128k 时，InfLoRA 即时和最终均分为 66.31 和 66.42，混合 LoRA 为 65.67。256k 时，InfLoRA 即时和最终均分为 65.86 和 64.68，混合 LoRA 为 65.42。按未舍入值算，两个预算下的终点分差分别为 +0.76 和 −0.74 个百分点。
 
 TRACE 的原始指标对回答格式敏感。Inkling × TRACE 在 1k 下刚学完 ScienceQA 时，InfLoRA 原指标为 0/256，去掉开头空白后为 232/256。学完其余三项时，256 条回答均以空白开头，原指标仍为 0/256，去掉开头空白后为 231/256。混合 LoRA 终点在两种口径下均答对 232 题。这一档的零分在学习后续任务之前已经出现。两组同时对 ScienceQA 去掉开头空白，并对四项精确匹配任务去掉首尾空白，八项终点均分差由 −26.42 变为 −12.31 个百分点。到 8k 时，两组终点在 ScienceQA 均答对 233 题，复算前后的八项均分差均为 −1.73 个百分点。表与图保留原始计分。[补充核查与逐项计数](docs/studies/inflora-scaling/README.md#进度和评分核查)
 
