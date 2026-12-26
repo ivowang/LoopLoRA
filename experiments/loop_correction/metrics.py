@@ -1,5 +1,5 @@
 """Descriptive paired estimates. Resampling is within tasks, never across training runs."""
-from math import isfinite
+from math import fsum, isfinite
 from statistics import fmean
 
 import numpy as np
@@ -7,6 +7,107 @@ import numpy as np
 from experiments.long_training_retention.catalog import require, digest
 from looplora.crg_scoring import CRG_TASKS
 from looplora.scoring import task_metric
+
+
+def scale_differences(tasks, cells, anchor=64000):
+    """Separate the change in the diagonal and the change after leaving a task."""
+    runs, fingerprints = {}, {}
+    for r in tasks:
+        if r["method"]=="mixed":
+            continue
+        group = runs.setdefault((r["tag"],r["method"]),{})
+        stream = group.setdefault(r["budget"],{})
+        require(r["position"] not in stream, "Duplicate task in scale comparison")
+        stream[r["position"]] = r
+    comparisons = {key for key,group in runs.items() if anchor in group and len(group)>1}
+    for cell in cells:
+        if (cell["tag"],cell["method"]) not in comparisons:
+            continue
+        key = cell["tag"],cell["method"],cell["budget"],cell["j"]
+        fingerprint = tuple(cell[k] for k in ("task","rows","ids","prompts","cap","decoder","hardware"))
+        require(fingerprints.setdefault(key,fingerprint)==fingerprint, "Changed within-budget inputs")
+    overall, detail = [], []
+    for (tag,method),group in runs.items():
+        if (tag,method) not in comparisons:
+            continue
+        base = group[anchor]
+        size = len(base)
+        require(size>1 and set(base)==set(range(1,size+1)), "Missing reference task")
+        for n in sorted(group):
+            if n<=anchor:
+                continue
+            require(group[n].keys()==base.keys(), "Missing task in scale comparison")
+            meta = dict(tag=tag,method=method,anchor=anchor,budget=n)
+            rows = []
+            for j in range(1,size+1):
+                a,b = base[j],group[n][j]
+                src = fingerprints.get((tag,method,anchor,j))
+                require(src and src==fingerprints.get((tag,method,n,j))
+                        and all((x["task"],x["count"])==src[:2] for x in (a,b))
+                        and a["clusters"]==b["clusters"], "Unmatched scale inputs")
+                require(all(abs(x["U"]+x["learning"]-x["A"])<1e-8 and
+                            abs(x["A"]-x["P"]-x["F"])<1e-8 and
+                            (j<size or abs(x["F"])<1e-8) for x in (a,b)),
+                        "Invalid task decomposition")
+                delta = {"delta_"+k:b[k]-a[k] for k in ("U","learning","A","P","F")}
+                delta["delta_M"] = b["mixed"]-a["mixed"]
+                rows.append(dict(meta,position=j,task=a["task"],**delta,
+                                 delta_gap=delta["delta_P"]-delta["delta_M"],
+                                 acquisition_contribution=delta["delta_A"]/size,
+                                 retention_contribution=-delta["delta_F"]/size))
+            change = {k:fmean(r[k] for r in rows) for k in
+                      ("delta_U","delta_learning","delta_A","delta_P","delta_M","delta_gap")}
+            change["delta_F_old"] = fmean(r["delta_F"] for r in rows[:-1])
+            change["retention_contribution"] = fsum(r["retention_contribution"] for r in rows)
+            require(abs(change["delta_A"]+change["retention_contribution"]-change["delta_P"])<1e-8,
+                    "Inconsistent change in terminal score")
+            overall.append(dict(meta,**change))
+            detail.extend(rows)
+    return overall,detail
+
+
+def step_usage(training):
+    """Path length in the training metric, without the initial task that has no history."""
+    trajectory, steps = training["trajectory"], training["steps"]
+    require(len(trajectory)>=2 and trajectory[0]["stage"]==1, "Missing first stage")
+    start, rho = trajectory[0]["g"], trajectory[1]["rho"]
+    require(0 < start < len(steps) and isfinite(rho) and rho>0., "Invalid step metric")
+    keys = ("length","active","repeat","repeat_inactive","squared","depth_squared")
+
+    def ratios(row):
+        def pct(a,b):
+            return 100*a/b if b else None
+        return dict(row, active_pct=pct(row["active"],row["length"]),
+                    repeat_pct=pct(row["repeat"],row["length"]),
+                    repeat_inactive_pct=pct(row["repeat_inactive"],row["length"]),
+                    active_within_repeat_pct=pct(row["repeat"]-row["repeat_inactive"],row["repeat"]),
+                    depth_squared_pct=pct(row["depth_squared"],row["squared"]))
+
+    rows = []
+    for index, segment in enumerate(trajectory[1:],2):
+        end = segment["g"]
+        require(segment["stage"]==index and segment["rho"]==rho and start<end<=len(steps),
+                "Changed historical step metric or stage")
+        row = dict.fromkeys(keys,0.)
+        for s,new in zip(steps[start:end],segment["first_seen"],strict=True):
+            require(s["stage"]==index and 0<=new<=s["rows"] and s["conflicts"]>=0
+                    and all(isfinite(s[k]) and s[k]>=0 for k in ("radius","budget_used","z_norm")),
+                    "Malformed optimizer step")
+            length = s["radius"]*s["budget_used"]
+            depth = rho*s["z_norm"]**2
+            hit = s["conflicts"]>0
+            require(isfinite(length) and depth<=length**2*(1+1e-8) and (hit or not depth),
+                    "Coefficient displacement incompatible with written step")
+            row["length"] += length
+            row["active"] += length if hit else 0.
+            row["repeat"] += length if not new else 0.
+            row["repeat_inactive"] += length if not new and not hit else 0.
+            row["squared"] += length**2
+            row["depth_squared"] += depth
+        rows.append(dict(stage=index,task=segment["task"],**ratios(row)))
+        start = end
+    require(start==len(steps),"Uncommitted optimizer steps")
+    return ratios({k:fsum(r[k] for r in rows) for k in keys}), rows
 
 
 def choice_counts(rows, before=None):

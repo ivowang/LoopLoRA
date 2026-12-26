@@ -67,6 +67,16 @@
 | [Ouro × CRG 64k](ouro-crg-64k.md) | 196 / 900 | 21.78 | 83 / 2,700 | 3.07 |
 | [Inkling × CRG 64k](inkling-crg-64k.md) | 221 / 900 | 24.56 | 80 / 2,700 | 2.96 |
 
+### 按步长统计校正触发
+
+事后检查。排除首段，按训练度量下实际写入的步长加权。前三列的分母为步长之和。第四列仅在全为重复的更新中计算触发比例。末列把轮次系数部分的步长平方和除以全部步长平方和。各列单位为 %。未触发的更新仍沿用既有系数。该统计不度量输出变化或遗忘的因果贡献。
+
+| 组别 | 触发 | 全为重复 | 重复且未触发 | 重复中触发 | 系数平方占比 |
+|---|---:|---:|---:|---:|---:|
+| Ouro × TRACE 64k | 10.17 | 86.55 | 84.64 | 2.20 | 0.0097 |
+| Ouro × CRG 64k | 11.93 | 66.77 | 63.76 | 4.51 | 0.0078 |
+| Inkling × CRG 64k | 12.90 | 67.61 | 64.56 | 4.51 | 0.0251 |
+
 ### 逐行核对预测与实测方向
 
 每个有覆盖的标定组对应一条历史约束。按该组退出任务时选中的相同位置，分别在下一任务结束和整条任务流终点复算。仅在预测变化非负的行中统计实测下降。若沿用原竞争者时已下降，计入倒数第二列。若仅在重选竞争者后下降，计入末列。两列之和等于实测下降行数。对倒数第二个任务，两次读数来自同一权重。
@@ -125,4 +135,4 @@ SwanLab 私有项目 loora。每条记录按训练签名、步号、指标名与
 
 ## 数据文件
 
-[swanlab.csv](swanlab.csv) · [cells.csv](cells.csv) · [transitions.csv](transitions.csv) · [endpoint-loss.csv](endpoint-loss.csv) · [training.csv](training.csv) · [paths.csv](paths.csv) · [budgets.csv](budgets.csv) · [tasks.csv](tasks.csv) · [pairs.csv](pairs.csv) · [pair-tasks.csv](pair-tasks.csv) · [margin-groups.csv](margin-groups.csv) · [margins.csv](margins.csv) · [constraint-signs.csv](constraint-signs.csv) · [decoders.csv](decoders.csv) · [native.csv](native.csv) · [label-cells.csv](label-cells.csv) · [label-sensitivity.csv](label-sensitivity.csv) · [readout-tasks.csv](readout-tasks.csv) · [readout.csv](readout.csv) · [format-intervention.csv](format-intervention.csv) · [format-means.csv](format-means.csv) · [probes.csv](probes.csv) · [matrix-operations.csv](matrix-operations.csv) · [serial-source.csv](serial-source.csv)
+[swanlab.csv](swanlab.csv) · [cells.csv](cells.csv) · [transitions.csv](transitions.csv) · [endpoint-loss.csv](endpoint-loss.csv) · [training.csv](training.csv) · [step-usage.csv](step-usage.csv) · [step-lengths.csv](step-lengths.csv) · [paths.csv](paths.csv) · [budgets.csv](budgets.csv) · [tasks.csv](tasks.csv) · [pairs.csv](pairs.csv) · [pair-tasks.csv](pair-tasks.csv) · [margin-groups.csv](margin-groups.csv) · [margins.csv](margins.csv) · [constraint-signs.csv](constraint-signs.csv) · [decoders.csv](decoders.csv) · [native.csv](native.csv) · [label-cells.csv](label-cells.csv) · [label-sensitivity.csv](label-sensitivity.csv) · [readout-tasks.csv](readout-tasks.csv) · [readout.csv](readout.csv) · [format-intervention.csv](format-intervention.csv) · [format-means.csv](format-means.csv) · [probes.csv](probes.csv) · [matrix-operations.csv](matrix-operations.csv) · [serial-source.csv](serial-source.csv)

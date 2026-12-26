@@ -21,6 +21,61 @@ def data():
 
 
 class Metrics(unittest.TestCase):
+    def test_scale_differences_separate_retention_from_acquisition(self):
+        from experiments.loop_correction.metrics import scale_differences
+        tasks, frames = [], []
+        for budget, a, p, end in ((64000,80.,70.,30.), (128000,90.,60.,40.)):
+            for j,(A,P) in enumerate(((a,p),(end,end)),1):
+                meta = dict(tag="test",method="ours",task=str(j),budget=budget)
+                tasks.append(dict(meta,position=j,count=j,clusters=j,U=10.,learning=A-10.,
+                                  A=A,P=P,F=A-P,mixed=20.+budget/64000))
+                frames.append(dict(meta,j=j,rows=j,ids=str(j),prompts="same",cap=10,
+                                   decoder="vllm",hardware="same"))
+        pooled, rows = scale_differences(tasks,frames)
+        self.assertEqual(len(rows),2)
+        self.assertEqual(rows[0]["retention_contribution"],-10.)
+        self.assertEqual(rows[1]["retention_contribution"],0.)
+        self.assertEqual([pooled[0][k] for k in ("delta_A","delta_F_old","retention_contribution",
+                                                 "delta_P","delta_M","delta_gap")],
+                         [10.,20.,-10.,0.,1.,-1.])
+        with self.assertRaises(ValueError):
+            scale_differences(tasks[:-1],frames)
+        with self.assertRaises(ValueError):
+            scale_differences(tasks+[tasks[-1]],frames)
+        with self.assertRaises(ValueError):
+            scale_differences(tasks,frames[:-1]+[dict(frames[-1],prompts="changed")])
+        with self.assertRaises(ValueError):
+            scale_differences(tasks[:-1]+[dict(tasks[-1],F=5.)],frames)
+
+    def test_step_length_uses_written_motion_and_pools_before_dividing(self):
+        from experiments.loop_correction.metrics import step_usage
+        def row(i,radius,hit=0,used=1.,z=0.):
+            return dict(stage=i,rows=2,radius=radius,budget_used=used,z_norm=z,conflicts=hit)
+        evidence = dict(trajectory=[
+                dict(stage=1,g=1,task="a"),
+                dict(stage=2,g=3,task="b",rho=4.,first_seen=[1,0]),
+                dict(stage=3,g=5,task="c",rho=4.,first_seen=[2,0])],
+            steps=[{},row(2,8.,2,.5,1.),row(2,6.),row(3,0.,used=0.),row(3,2.,1,1.,.5)])
+        pooled, rows = step_usage(evidence)
+        self.assertEqual([r["stage"] for r in rows],[2,3])
+        self.assertEqual((pooled["length"],pooled["squared"],pooled["depth_squared"]),(12.,56.,5.))
+        self.assertAlmostEqual(pooled["active_pct"],50.)
+        self.assertAlmostEqual(pooled["repeat_pct"],800/12)
+        self.assertAlmostEqual(pooled["repeat_inactive_pct"],50.)
+        self.assertAlmostEqual(pooled["active_within_repeat_pct"],25.)
+        self.assertAlmostEqual(pooled["depth_squared_pct"],500/56)
+        evidence["steps"][2]["z_norm"]=1.
+        with self.assertRaises(ValueError):
+            step_usage(evidence)
+        evidence["steps"][2]["z_norm"]=0.
+        evidence["steps"][1]["z_norm"]=3.
+        with self.assertRaises(ValueError):
+            step_usage(evidence)
+        evidence["steps"][1]["z_norm"]=1.
+        evidence["trajectory"][2]["rho"]=2.
+        with self.assertRaises(ValueError):
+            step_usage(evidence)
+
     def test_format_sensitivity_only_changes_two_letter_and_two_number_scores(self):
         from experiments.loop_correction.metrics import format_sensitivity
         names = ["C-STANCE","FOMC","MeetingBank","Py150","ScienceQA","NumGLUE-cm",

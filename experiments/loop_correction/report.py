@@ -10,7 +10,7 @@ from experiments.long_training_retention.catalog import require, digest
 from looplora.scoring import task_metric
 from .archive import RECORDS, read_gz, validate_pair, ordered_evidence
 from .evaluate import select
-from .metrics import (summarize, pairs, diagnostic, influence, operation, margin_signs,
+from .metrics import (summarize, pairs, diagnostic, influence, operation, margin_signs, step_usage, scale_differences,
                       choice_counts, choice_sensitivity, format_sensitivity, regrade_readout)
 
 DISPLAY = dict(ours="分轮校正", inflora="InfLoRA", fisher="多深度 Fisher", mixed="Mixed LoRA",
@@ -493,6 +493,9 @@ def run(records=RECORDS, output=None, paper=None):
         datasets["transitions"] += [dict(meta,**r) for r in transitions]
         datasets["endpoint-loss"] += [dict(meta,**r) for r in endpoints]
         datasets["training"] += [dict(meta,**r) for r in training]
+        length, stages = step_usage(tr)
+        datasets["step-usage"].append(dict(meta,**length))
+        datasets["step-lengths"] += [dict(meta,**r) for r in stages]
         datasets["paths"] += [dict(meta,**r) for r in paths]
         for m in [*SERIAL,"mixed"]:
             datasets["budgets"].append(dict(meta,method=m,**totals[m]))
@@ -626,6 +629,18 @@ def run(records=RECORDS, output=None, paper=None):
                           for f in ("predicted","fixed_delta","actual_delta")]])
         print(title,"P",*(fmt(totals[m]["P"]) for m in [*SERIAL,"mixed"]))
     overview += table(scores_header,main)
+    scales, contributions = scale_differences(datasets["tasks"],datasets["cells"])
+    if scales:
+        datasets["scale-deltas"],datasets["scale-tasks"] = scales,contributions
+        overview += ["## 增加样本暴露量后的分差","",
+                     "固定同一底座、任务顺序、开发题和解码设置，以各方法的 64k 为参照。每个预算独立训练。"
+                     "ΔP = ΔA + 保留项，其中保留项等于旧任务净遗忘增量的相反数乘以旧任务占比。"
+                     "末列为该方法相对同预算 Mixed 的差距变化，正数表示相对分差上升。"
+                     "各项对 ΔP 的贡献见[逐任务分解](scale-tasks.csv)。",""]
+        overview += table(["任务流","方法","预算","ΔA","旧项 ΔF","保留项","ΔP","ΔMixed","Δ(P − Mixed)"],
+                          [[MODELS[r["tag"]],DISPLAY[r["method"]],str(r["budget"]//1000)+"k",
+                            *[f'{r[k]:+.2f}' for k in ("delta_A","delta_F_old","retention_contribution",
+                                                       "delta_P","delta_M","delta_gap")]] for r in scales])
     overview += ["## 旧任务净遗忘和双向变化", "",
                  "净遗忘 F = A − P，正数表示下降，负数表示净提升。各任务按题均分，任务间再作等权平均。末项不参与本表。失分与得分列分别表示所有题中下降与上升部分的均值，二者之差为 F。", ""]
     overview += table(["组别",*(DISPLAY[m]+" F" for m in SERIAL),
@@ -641,6 +656,13 @@ def run(records=RECORDS, output=None, paper=None):
     overview += ["### 按样本是否重复统计触发", "",
                  "只计有历史的阶段。依照原始训练行号，按有效批区分至少有一条初次出现的样本，或整批样本都在之前的更新中出现过。每列分别列出触发步数、总步数和比例。", ""]
     overview += table(["组别","有新样本","触发 %","全为重复","触发 %"],repeats)
+    overview += ["### 按步长统计校正触发","",
+                 "事后检查。排除首段，按训练度量下实际写入的步长加权。前三列的分母为步长之和。第四列仅在全为重复的更新中计算触发比例。末列把轮次系数部分的步长平方和除以全部步长平方和。各列单位为 %。未触发的更新仍沿用既有系数。该统计不度量输出变化或遗忘的因果贡献。",""]
+    overview += table(["组别","触发","全为重复","重复且未触发","重复中触发","系数平方占比"],
+                      [[MODELS[r["tag"]]+" "+str(r["budget"]//1000)+"k",
+                        *[fmt(r[k]) for k in ("active_pct","repeat_pct","repeat_inactive_pct",
+                                             "active_within_repeat_pct")],fmt(r["depth_squared_pct"],4)]
+                       for r in datasets["step-usage"]])
     if datasets.get("constraint-signs"):
         overview += ["### 逐行核对预测与实测方向", ""] + constraint_table(datasets["constraint-signs"])
     if labels:

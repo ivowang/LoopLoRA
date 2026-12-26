@@ -1,6 +1,6 @@
 # 长程顺序训练中的即时学习与旧任务保留
 
-**研究方案。** 独立版的[长程验证](../../../experiments/loop_correction/README.md)已于 2026-12-25 启动。 本页记录待验证的问题、候选机制和对照。实测结果见[分项表](../../../experiments/long_training_retention/report/learning-gaps/README.md)、[10 页图](../../../experiments/long_training_retention/report/learning-gaps/task-gaps.pdf)与[论文 §4.13](../../../paper.md#413-训练暴露量与旧任务保留)。
+**研究方案。** 本页记录问题、候选机制和拟议对照。独立版分轮校正的[复现说明](../../../experiments/loop_correction/README.md)、[实测矩阵和约束诊断](../../../experiments/loop_correction/report/README.md)、[论文 §4.16](../../../paper.md#416-历史冲突下的分轮校正)单独维护。前期的动机实验见[分项表](../../../experiments/long_training_retention/report/learning-gaps/README.md)、[10 页图](../../../experiments/long_training_retention/report/learning-gaps/task-gaps.pdf)与[论文 §4.13](../../../paper.md#413-训练暴露量与旧任务保留)。
 
 ## 1　哪些现象需要解释
 

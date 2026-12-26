@@ -4,11 +4,11 @@
 
 | 研究问题 | 训练预算 | 结果入口 |
 |---|---|---|
-| 一套共享因子能否借助轮次差异处理历史冲突 | 种子 101，两套底座、两个基准，从 64k 开始，开发集 | [论文 §2.3](../paper.md#23-历史冲突下的分轮校正) · [推导和对照](studies/long-training-retention/research-plan.md) · [实验代码和复现步骤](../experiments/loop_correction/README.md) · [完整逐任务表和校正诊断](../experiments/loop_correction/report/README.md) · [交互图](../experiments/loop_correction/report/trajectories.html) |
+| 一套共享因子能否借助轮次差异处理历史冲突 | 种子 101，两底座、两基准 64k，Ouro 扩展至 128k 和 256k，开发集 | [方法 §2.3](../paper.md#23-历史冲突下的分轮校正) · [结果 §4.16](../paper.md#416-历史冲突下的分轮校正) · [推导和对照](studies/long-training-retention/research-plan.md) · [实验代码和复现步骤](../experiments/loop_correction/README.md) · [完整逐任务表和校正诊断](../experiments/loop_correction/report/README.md) · [交互图](../experiments/loop_correction/report/trajectories.html) |
 | 暴露次数增加时，刚学完的分数和旧题保留怎样变化 | 种子 101，按整条任务流的样本暴露次数分档，开发集 | [论文 §4.13](../paper.md#413-训练暴露量与旧任务保留) · [按预算与任务拆分](studies/long-training-retention/README.md) · [静态 InfLoRA 高预算阶段表](../experiments/long_training_retention/report/inflora-budgets/README.md) |
 | 同一训练量下，各方法的最终表现和期间变化 | 种子 11，TRACE 35.235k、CRG 48k，测试集 | [完整矩阵](#主结果与阶段矩阵) · [Multi-depth Fisher 的秩 8 与秩 32 对照](../experiments/trace-native-ce-seed11/report/rank-contrast.md) |
 
-**即时学习与旧任务保留**　[同预算拆分与 10 页图](studies/long-training-retention/README.md#刚学完后来保住多少与混合差在哪里) · [按底座、基准和任务查看](../experiments/long_training_retention/report/learning-gaps/README.md) · [逐题分差与共同答对题](../experiments/long_training_retention/report/learning-gaps/paths.md) · [CRG 答对题交集与倒水题动作](../experiments/long_training_retention/report/learning-gaps/crg-histories.md) · [讨论稿，尚未训练的分轮校正与因果对照](studies/long-training-retention/research-plan.md)
+**即时学习与旧任务保留**　[同预算拆分与 10 页图](studies/long-training-retention/README.md#刚学完后来保住多少与混合差在哪里) · [按底座、基准和任务查看](../experiments/long_training_retention/report/learning-gaps/README.md) · [逐题分差与共同答对题](../experiments/long_training_retention/report/learning-gaps/paths.md) · [CRG 答对题交集与倒水题动作](../experiments/long_training_retention/report/learning-gaps/crg-histories.md) · [分轮校正的研究方案和待做的因果对照](studies/long-training-retention/research-plan.md)
 
 **Ouro CRG 的混合参照**　[只混合已见任务与混合全部任务](studies/long-training-retention/README.md#全部任务混合与只混合已见任务的差别) · [五档十任务表](../experiments/long_training_retention/report/learning-gaps/prefix.md)
 

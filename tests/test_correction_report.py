@@ -84,12 +84,14 @@ class Report(unittest.TestCase):
         cfg = dict(tag="ouro-crg",budget=64000,method="ours")
         def frames(keys):
             return [dict(method=m,k=k,j=j,task=names[j-1],projection="q",ids="idx",prompts="prompt",
+                         hardware="same",decoder="test",
                          cap=10,model=f"weights{k}", score=50.,values=[dict(value=100.*i,trim=100.*i,
                          cluster=i,tokens=7,length=0,valid=1,identity_target=1-i,identity_output=0,
                          hash=f"answer{i}") for i in (0,1)]) for m,k,j in keys]
         ev = dict(tag="ouro-crg",n=64000,engine="vllm",names=names,entries=frames(coverage(10,ALL)))
-        st = [dict(rows=2,tokens=8,micro=1,elapsed=j) for j in range(1,11)]
-        trajectory = [dict(stage=j,weights=f"weights{j}",task=name,calibration=[],conflicts=0,g=j,first_seen=[2],
+        st = [dict(rows=2,tokens=8,micro=1,elapsed=j,stage=j,radius=1.,budget_used=1.,
+                   conflicts=0,z_norm=0.) for j in range(1,11)]
+        trajectory = [dict(stage=j,weights=f"weights{j}",task=name,calibration=[],conflicts=0,g=j,first_seen=[2],rho=.01,
                            peak_bytes=12,cal_seconds=1.,b=[],recomputed=dict(error=0.),rms=0.,max_abs=0.)
                       for j,name in enumerate(names,1)]
         train = dict(configuration=cfg,signature=digest(cfg),partial=False,steps=st,
@@ -111,6 +113,8 @@ class Report(unittest.TestCase):
             self.assertEqual(len((records.parent/"decoders.csv").read_text().splitlines()),20)
             self.assertEqual(len((records.parent/"transitions.csv").read_text().splitlines()),46)
             self.assertEqual(len((records.parent/"endpoint-loss.csv").read_text().splitlines()),28)
+            self.assertEqual(len((records.parent/"step-lengths.csv").read_text().splitlines()),10)
+            self.assertIn("按步长统计", (records.parent/"README.md").read_text())
             page = (records.parent/"trajectories.html").read_text()
             self.assertIn("Ouro × CRG",page)
             self.assertNotIn("%%TRAJECTORY_DATA%%",page)
@@ -125,3 +129,11 @@ class Report(unittest.TestCase):
             save_gz(cell/"native.json.gz",ev|dict(engine="native",entries=probes,probes=[[4,4]]))
             with self.assertRaises(ValueError):
                 run(records)
+            save_gz(cell/"native.json.gz",ev|dict(engine="native",entries=frames(coverage(10,["ours"],True))))
+            other = records/"ouro-crg-128k"
+            cfg2 = dict(cfg,budget=128000)
+            save_gz(other/"training.json.gz",dict(train,configuration=cfg2,signature=digest(cfg2)))
+            save_gz(other/"vllm.json.gz",dict(ev,n=128000))
+            run(records)
+            self.assertEqual(len((records.parent/"scale-deltas.csv").read_text().splitlines()),4)
+            self.assertEqual(len((records.parent/"scale-tasks.csv").read_text().splitlines()),31)
