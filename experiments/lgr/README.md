@@ -174,6 +174,23 @@ $$
 
 先运行 `bash experiments/lgr/run.sh 0 trajectory`，然后在 CPU 运行 `bash experiments/lgr/run.sh cpu trajectory_report --archive`。两者均在第九项训练和四个窗口的复算归档完成后使用。正式训练和解码权重不变。仅保存每题在各自 32 题缓存中的位置、小矩阵、风险和复核摘要。
 
+## 缓存之外的旧训练题
+
+在第九项的 LGR 结果中，isomorphic_strings 和 rotate_matrix 的 64 道缓存题均未超过首尾风险上限，但同两项的 487 道入口答对的开发题中有 85 道超额。为区分仅对缓存的保护和对同一训练池其他题的保护，追加一次只读检查。
+
+第八阶段结束时，每项原先训练过的 1,600 题分为固定缓存中的 32 题和其余 1,568 题，两组均参加过原任务的 16 遍训练。每项另有 256 道开发题。逐题保留各自任务退出时的教师。在入口和八个出口上使用相同参考答案前缀读取风险。缓存和开发题复用 `protection` 的出口记录，并复核入口数值。缓存教师沿用训练期每批 12 题的记录，其余教师每批 8 题。入口和出口均每批 8 题。不同批形状可能引入舍入差异。其余训练题全部测量，不对 1,568 题再次采样。测量发生在第九项实验结束后。额外读出的训练题没有加入训练时的缓存或用于选步。
+
+**输出分布对 logits 的局部敏感度。** 固定原教师的 32 个单独类别和尾桶。设当前位置的输入为 logits $z$，$p=\operatorname{softmax}(z)$，分桶概率为 $s_b=\sum_{u\in b}p_u$。在第八阶段的模型上报告
+
+$$
+S=\left\|\frac{\partial (2\sqrt{s})}{\partial z}\right\|_F^2
+=\sum_{u}p_u^2\left(\frac{1}{s_{b(u)}}-1\right).
+$$
+
+等式来自 $\partial(2\sqrt{s_b})/\partial z_u=p_u(\mathbf 1_{u\in b}-s_b)/\sqrt{s_b}$。零质量桶按极限计零。每道题先按目标位置平均，再按题平均。这个量只衡量输出分布对 logits 的一阶响应，不包含循环核对参数的雅可比。参考答案逐位命中与整题命中也在同一次教师强制前向中测量。生成 pass@1 仍用 vLLM。
+
+在 `single-step` 和 `protection` 归档完成后执行 `bash experiments/lgr/run.sh 0 coverage`。这一步可以与整段重放独立运行。数据盘保存训练材料，主分支只保存逐题数字、源文件摘要与分组汇总。
+
 ## 仅从 Git 记录重建
 
 结果页使用 Python 和 NumPy。绘图另需 Matplotlib 及中文字体。以下命令在主分支的仓库根目录运行，不需要模型、训练机或云端账号。单步复算、约束分解和生成路径检查各自需要已有归档。
@@ -185,6 +202,7 @@ python -m experiments.lgr.finite_report
 python -m experiments.lgr.pressure
 python -m experiments.lgr.trajectory_report
 python -m experiments.lgr.protection_report
+python -m experiments.lgr.coverage_report
 python -m experiments.lgr.figures
 python -m experiments.lgr.report --paper paper.md
 ~~~

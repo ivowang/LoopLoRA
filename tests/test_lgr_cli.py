@@ -18,11 +18,12 @@ class TestLauncher(unittest.TestCase):
                                       cwd=Path(__file__).resolve().parents[1])
             for args in [('audit','control','256000','mixed'),('tracking','fork','loop','256000','--verify'),
                          ('finite','--retain'),('finite_report','--archive'),('outcomes','fork','--verify'),
-                         ('protection_report',),('revisit','--archive'),('trajectory_report','--archive')]:
+                         ('protection_report',),('revisit','--archive'),('trajectory_report','--archive'),
+                         ('coverage_report',)]:
                 out = launch('cpu',*args)
                 self.assertEqual(out.returncode,0)
                 self.assertEqual(out.stdout,'[] -u -m experiments.lgr.'+' '.join(args))
             for args in [('cpu','train'),('cpu','evaluate'),('cpu','finite'),('4','train'),('cpu','other'),
-                         ('cpu','protection'),('cpu','trajectory')]:
+                         ('cpu','protection'),('cpu','trajectory'),('cpu','coverage')]:
                 self.assertNotEqual(launch(*args).returncode,0)
             self.assertFalse((folder/'.cache').exists())

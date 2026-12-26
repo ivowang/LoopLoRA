@@ -327,6 +327,7 @@ def run(records=HERE/'records',n=256000,output=HERE/'report',paper=None):
                       ('各项历史约束的作用','constraints.md'),
                       ('完整重放第九项','trajectory.md'),
                       ('旧题保护与生成决策','protection.md'),
+                      ('缓存之外的旧题','coverage.md'),
                       ('实验图','figures/README.md')):
         if (output/path).is_file():
             links.append(f'[{name}]({path})')
