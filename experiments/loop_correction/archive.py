@@ -31,6 +31,26 @@ def output_hash(item):
     return key[:16]
 
 
+def choice_flags(alphabet, eos, target, ids):
+    """Supplementary TRACE check on raw token IDs. Do not trim or search the text."""
+    require(set(alphabet)==set("ABC") and target in alphabet and ids and
+            len(set(alphabet.values()))==3 and eos not in alphabet.values() and eos not in ids[:-1],
+            "Unexpected choice label or token sequence")
+    code = {alphabet[letter]:i for i,letter in enumerate("ABC",1)}
+    choice = code.get(ids[0],0)
+    return dict(choice=choice,first_right=int(ids[0]==alphabet[target]),
+                stopped=int(bool(choice) and len(ids)==2 and ids[1]==eos))
+
+
+def choice_alphabet(tok):
+    result = {}
+    for letter in "ABC":
+        ids = tok.encode(letter,add_special_tokens=False)
+        require(len(ids)==1 and tok.decode(ids)==letter,"Choice label not a single token")
+        result[letter] = ids[0]
+    return result
+
+
 def identity_flags(task, row, response):
     """Use the existing matrix grader to ask whether repeating the input can earn credit."""
     if task not in ("binary_matrix","rotate_matrix"):
@@ -279,6 +299,7 @@ def evaluation(tag, n, engine, methods, *, only=None, suffix="", probes=None):
     dev = ev.inputs(tag, "dev")
     tok = AutoTokenizer.from_pretrained(str(model_snapshot(model)), trust_remote_code=True,
                                         local_files_only=True)
+    alphabet = choice_alphabet(tok) if tag.endswith("-trace") and engine=="vllm" else {}
     parent = root()/"eval"/(engine+suffix)
     decoders, entries, by_task = {}, [], {}
     for method in methods:
@@ -328,6 +349,8 @@ def evaluation(tag, n, engine, methods, *, only=None, suffix="", probes=None):
                 for dev_row, item, value in zip(rows, items, values, strict=True):
                     value["hash"] = output_hash(item)
                     value.update(identity_flags(task,dev_row,item["prediction"]))
+                    if alphabet and task in ("C-STANCE","FOMC"):
+                        value.update(choice_flags(alphabet,tok.eos_token_id,dev_row["target"],item["token_ids"]))
                 record = dict(method=method, k=k, j=j, task=task, ids=ids, prompts=prompts,
                               hardware=meta["hardware"], device=digest(meta["gpu"])[:12],
                               model=key, projection=projection, cap=src["cap"], decoder=decoder,
@@ -345,6 +368,51 @@ def validate_pair(vllm, native):
     require(len(index) == len(vllm["entries"]), "Duplicate frame in vLLM")
     for r in native["entries"]:
         guard_frames(index[r["method"],r["k"],r["j"]], r)
+
+
+def format_probe(tag,n,frames,intervention):
+    """Recheck the four TRACE exact-match cells in each terminal intervention arm."""
+    from experiments.inflora_scaling import evaluate as ev
+    from looplora.backends import model_snapshot
+    from transformers import AutoTokenizer
+    from experiments.loop_correction import intervention as probe
+    from .metrics import format_values
+    from looplora.scoring import TRACE_EXACT_MATCH_TASKS
+    model,bench,names,_ = ev.settings(tag)
+    k = len(names)
+    require(bench=="trace" and k==8 and intervention["script"]==sha(probe.__file__)
+            and intervention["stage"]==k and intervention["tag"]==tag and intervention["n"]==n,
+            "Expected a terminal TRACE readout")
+    tok = AutoTokenizer.from_pretrained(str(model_snapshot(model)),trust_remote_code=True,local_files_only=True)
+    alphabet = choice_alphabet(tok)
+    rows = []
+    frames = {r["task"]:r for r in frames if r["method"]=="ours" and r["k"]==k}
+    for j,(task,dev) in enumerate(zip(names,ev.inputs(tag,"dev"),strict=True),1):
+        if task.casefold() not in TRACE_EXACT_MATCH_TASKS:
+            continue
+        parent,_ = probe.original(probe.parent(tag,n,k),tag,n,k,j,task,dev,intervention["key"])
+        ref = frames[task]
+        require(parent["rows_sha256"]==ref["rows_sha256"] and parent["source"]["decoder"]==ref["decoder"]
+                and parent["prompts"]==ref["prompts"] and parent["projection_sha256"]==ref["projection"],
+                "Different main generation")
+        arms = {}
+        for arm in ("repeat","zero"):
+            meta,items = verify_file(probe.files(tag,n,k,arm),probe.source(parent,arm),dev)
+            check_vllm(meta,items,dev,tok)
+            expected = intervention["rows"][j-1]
+            require(meta["projection_sha256"]==intervention["projection"][arm]
+                    and meta["prompts"]==ref["prompts"] and meta["hardware"]==ref["hardware"]
+                    and task==expected["task"] and expected[arm]==100*meta["score"],
+                    "Inconsistent intervention")
+            data = grade(task,dev,items,meta["score"])
+            if task in ("C-STANCE","FOMC"):
+                for r,row,item in zip(data,dev,items,strict=True):
+                    r.update(choice_flags(alphabet,tok.eos_token_id,row["target"],item["token_ids"]))
+            arms[arm] = dict(scores=[x["value"] for x in data],adjusted=format_values(task,data),
+                             digest=meta["rows_sha256"])
+        rows.append(dict(task=task,position=j,**arms))
+    require(len(rows)==4, "Unexpected TRACE task family")
+    return dict(tag=tag,n=n,readout=digest(intervention),rows=rows)
 
 
 def run(tag, n, sections, methods, partial, output, stages, native_pair=None):
@@ -365,6 +433,12 @@ def run(tag, n, sections, methods, partial, output, stages, native_pair=None):
         if not partial:
             validate_pair(read_gz(path/"vllm.json.gz"),data)
             save_gz(path/"native.json.gz",data)
+    if "formats" in sections:
+        panel = read_gz(path/"vllm.json.gz")
+        probe = format_probe(tag,n,panel["entries"],read_gz(path/"readout-8.json.gz"))
+        print(tag,n,"format checks",len(probe["rows"]))
+        if not partial:
+            save_gz(path/"formats.json.gz",probe)
     if "margins" in sections:
         train = read_gz(path/"training.json.gz")
         require(train["configuration"]["tag"] == tag and train["configuration"]["budget"] == n,
@@ -387,7 +461,7 @@ if __name__ == "__main__":
     cli = ArgumentParser()
     cli.add_argument("tag")
     cli.add_argument("n", type=int)
-    cli.add_argument("--sections", nargs="+", choices=["train","vllm","native","margins","cloud"], default=["train","vllm"])
+    cli.add_argument("--sections", nargs="+", choices=["train","vllm","native","margins","cloud","formats"], default=["train","vllm"])
     cli.add_argument("--methods", nargs="+", default=["ours"])
     cli.add_argument("--output", type=Path, default=RECORDS)
     cli.add_argument("--partial", action="store_true")

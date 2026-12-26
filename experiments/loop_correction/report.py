@@ -10,7 +10,8 @@ from experiments.long_training_retention.catalog import require, digest
 from looplora.scoring import task_metric
 from .archive import RECORDS, read_gz, validate_pair, ordered_evidence
 from .evaluate import select
-from .metrics import summarize, pairs, diagnostic, influence, operation, margin_signs
+from .metrics import (summarize, pairs, diagnostic, influence, operation, margin_signs,
+                      choice_counts, choice_sensitivity, format_sensitivity, regrade_readout)
 
 DISPLAY = dict(ours="分轮校正", inflora="InfLoRA", fisher="多深度 Fisher", mixed="Mixed LoRA",
                base="底座",plain="顺序 LoRA")
@@ -157,6 +158,73 @@ def stage_matrix(data,names,method):
         scores[k-1] = "**"+scores[k-1]+"**"
         return [str(k)+" "+names[k-1],*scores]
     return table([DISPLAY[method],*map(str,axis)],[row(k) for k in axis])
+
+
+def choice_diagnostics(data,names,totals,meta,datasets,title):
+    size = len(names)
+    require(names[:2]==["C-STANCE","FOMC"] and size==8, "Expected the fixed TRACE order")
+    cells,summary,details = {},[],[]
+    for (m,k,j),items in sorted(data.items()):
+        if j>2 or m=="base":
+            continue
+        prior = data[m,j,j] if k>j and m!="mixed" else None
+        counts = choice_counts(items,prior)
+        cells[m,k,j] = counts
+        datasets["label-cells"].append(dict(meta,method=m,stage=k,position=j,task=names[j-1],**counts))
+    columns = ("count","valid","exact","first_right","stopped","lost","lost_right","lost_wrong","lost_other")
+    for m in (*SERIAL,"mixed"):
+        end = [cells[m,size,j] for j in (1,2)]
+        start = [cells[m,j,j] for j in (1,2)] if m!="mixed" else None
+        result = choice_sensitivity(totals[m],size,end,start)
+        result.update(format_sensitivity(data,names,m))
+        counts = {k:sum(r[k] for r in end) if end[0][k] is not None else None for k in end[0]}
+        datasets["label-sensitivity"].append(dict(meta,method=m,**counts,**result,
+                                                  **{k:totals[m].get(k) for k in ("A","P","F_old")}))
+        summary.append([title,DISPLAY[m],f'{counts["exact"]} / {counts["count"]}',
+                        counts["first_right"],counts["stopped"],
+                        f'{counts["lost_right"]} / {counts["lost"]}' if start else "—",
+                        fmt(totals[m]["P"]),fmt(result["first_P"]),fmt(result["adjusted_P"]),
+                        fmt(result["adjusted_F_old"])])
+        for name,r in zip(names[:2],end,strict=True):
+            details.append([name,DISPLAY[m],*[r[k] if r[k] is not None else "—" for k in columns]])
+    lines = ["## TRACE 标签选择与停止位置","",
+             "以下为事后诊断。按原始生成 token 检查首位是否为 A、B 或 C，不跳过空白，也不在后文搜索。"
+             "“即停”要求标签后的下一位就是 EOS。终点的失答以刚学完时整串答对为前提，分为首位仍对但继续生成、选择其他标签、首位并非标签。"
+             "三列相加等于失答题数。各项均为题数。",""]
+    lines += table(["任务","方法","题数","首位为标签","整串对","首位对","即停","失答","仍对但继续","其他标签","非标签"],details)
+    keys = ("exact","first_right","stopped")
+    lines += ["### 分轮校正逐阶段复核","",
+              "每格依次给出整串正确、首个 token 正确和任一标签后立即停止的题数。三项可以重叠。",""]
+    lines += table(["刚学完",*names[:2]],[[names[k-1],*[
+        " / ".join(str(cells["ours",k,j][s]) for s in keys) for j in (1,2)]] for k in range(1,size+1)])
+    lines += ["### 数值题的首尾空白","",
+              "仅去除 NumGLUE 两项输出的首尾空白，再用原判分器整串匹配。其他字符原样保留。",""]
+    numbers = []
+    for j in (6,7):
+        for m in (*SERIAL,"mixed"):
+            def score(k,key):
+                return sum(x[key]==100 for x in data[m,k,j]) if (m,k,j) in data else "—"
+            numbers.append([names[j-1],DISPLAY[m],len(data[m,size,j]),score(j,"value"),score(j,"trim"),
+                            score(size,"value"),score(size,"trim")])
+    lines += table(["任务","方法","题数","即时对","即时去空白后对","终点对","终点去空白后对"],numbers)
+    lines += ["[各阶段统计](label-cells.csv) · [八项均分的敏感性](label-sensitivity.csv)",""]
+    return summary,"\n".join(lines)
+
+
+def choice_overview(rows):
+    return ["在 Ouro 64k 的终点分数出现后，另查 C-STANCE 与 FOMC 的首个生成 token。"
+            "前四个计数列合并两项开发题。即停统计任一合法标签后立即生成 EOS 的题数。"
+            "“仍对 / 失答”给出从整串答对转为答错的题中，首个 token 仍为正确标签的题数及分母。"
+            "两项检查仅将上述两项改为首个 token 命中。四项检查另对 NumGLUE-cm 和 NumGLUE-ds 的输出去除首尾空白，其他四项原样。"
+            "P 按八项等权，旧项 F 按七项等权。正式分数沿用原判分器。",""] + table(
+        ["组别","方法","整串对 / 题数","首位对","即停","仍对 / 失答","原 P","两项检查 P","四项检查 P","四项检查旧项 F"],rows)
+
+
+def format_means(rows):
+    return ["对推理时保留或置零分轮系数的同一批输出，也按上述四项检查重算八任务均分。两列分差均为原样复测减去置零。",""] + table(
+        ["组别","原评分差","检查后复测 P","检查后置零 P","检查后分差"],
+        [[MODELS[r["tag"]]+" "+str(r["budget"]//1000)+"k",fmt(r["delta"],3),fmt(r["adjusted_repeat"]),
+          fmt(r["adjusted_zero"]),fmt(r["adjusted_delta"],3)] for r in rows])
 
 
 def cell_rows(meta,observations):
@@ -378,10 +446,11 @@ def run(records=RECORDS, output=None, paper=None):
                 "[逐任务交互图](trajectories.html) · [论文 §4.16](../../../paper.md#416-历史冲突下的分轮校正) · [方法与复现](../README.md) · [数值归档](records) · [旧版原生解码曲线](../../long_training_retention/report/overview.md)", "",
                 "交互图下载后可直接用浏览器打开。点击任务行可查看每一阶段的分数，并对照退出该任务时保留的历史统计。", "",
                 "固定种子 101。每个预算独立完成 TRACE 8 项或 CRG 10 项训练。1k 为 1,000 次样本暴露，重复出现也计数。以下各列按同一预算、同一底座和相同 vLLM 设置比较。跨引擎复测在分组页另列。", "",
-                "## 最终分 P 和刚学完的分数 A", "",
-                "每个顺序方法列依次显示 P / A，越高越好。Mixed 只列 P。点击组名查看该预算的完整训练阶段 × 评测任务矩阵、逐题变化和历史间隔检查。", ""]
+                "## 刚学完的分数 A、最终分 P 和旧任务净遗忘", "",
+                "顺序训练列与论文 §4.16 同序。A 和 P 取全部任务的均值，净遗忘取旧任务的 A − P 均值。Mixed 只列 P。点击组名查看该预算的完整训练阶段 × 评测任务矩阵、逐题变化和历史间隔检查。", ""]
+    scores_header = ["底座、基准与预算",*(DISPLAY[m]+" A / P / 旧项 F" for m in SERIAL),"Mixed P"]
     main, retention, comparisons, effects, repeats = [], [], [], [], []
-    results, calibration, decoders, matrices, serial = [], [], [], [], []
+    results, calibration, decoders, matrices, serial, labels = [], [], [], [], [], []
     sources = [x for x in records.iterdir() if x.is_dir() and (x/"vllm.json.gz").exists()]
     require(sources, "No complete vLLM trajectory found")
     sources.sort(key=lambda p: (list(MODELS).index(p.name.rsplit("-",1)[0]),
@@ -470,6 +539,10 @@ def run(records=RECORDS, output=None, paper=None):
         viewer.append(viewer_row(title,names,totals,tasks,cells,margins,training,paired))
         page = displays(title, totals, tasks, panel, names, paired, paths, training, margins, alternate,
                         transitions, endpoints)
+        if tag.endswith("-trace"):
+            grouped,breakdown = choice_diagnostics(panel,names,totals,meta,datasets,title)
+            labels.extend(grouped)
+            page += "\n"+breakdown
         if matrix_rows:
             datasets["matrix-operations"] += [dict(meta,**r) for r in matrix_rows]
             description,details = matrix_table(matrix_rows,size,title)
@@ -496,14 +569,27 @@ def run(records=RECORDS, output=None, paper=None):
                 "在同一训练阶段冻结共享因子。在新进程中先按原队列复测，再将轮次系数设为零。相对幅度为各轮校正增量相对共享增量的合并 Frobenius 范数比，按合入 BF16 前计算。得分覆盖全部任务，含未训练任务。重复改分比较原结果与复测，置零改分比较复测和置零。该干预保留了校正对训练轨迹的影响。", "",
                 *table(["阶段","相对幅度 %","原结果","复测","置零","复测 − 置零","重复改分","置零改分","题数"],lines),
                 "[逐任务干预](readout-tasks.csv) · [汇总](readout.csv)",""])
+        if (path/"formats.json.gz").exists():
+            detail,alt = regrade_readout(read_gz(path/"readout-8.json.gz"),read_gz(path/"formats.json.gz"))
+            datasets["format-intervention"] += [dict(meta,**r) for r in detail]
+            datasets["format-means"].append(dict(meta,**alt))
+            page += "\n"+"\n".join(["### 分轮系数与输出格式","",
+                "以下为上表的同一批重放和置零回答，列出原评分与四项检查下答对的题数。末列为两种回答在检查后判分不同的题数。"
+                "两项标签题仅检查首个 token，两项数值题仅去除首尾空白。","",
+                *table(["任务","题数","复测对","置零对","复测检查后对","置零检查后对","检查后改分"],
+                       [[r[k] for k in ("task","count","repeat","zero","adjusted_repeat","adjusted_zero","changed_adjusted")]
+                        for r in detail]),
+                f'八任务等权。复测减置零按原评分为 {alt["delta"]:+.3f} 分，'
+                f'四项检查后为 {alt["adjusted_delta"]:+.3f} 分。',""])
         if (path/"serial.json.gz").exists():
             brief,detail = serial_comparison(ev,tr,read_gz(path/"serial.json.gz"),datasets,title)
             serial.append(brief)
             page += "\n"+detail
         (output/(path.name+".md")).write_text(page,encoding="utf-8")
         label = f"[{title}]({path.name}.md)"
-        main.append([label,*[fmt(totals[m]["P"])+" / "+fmt(totals[m]["A"]) for m in SERIAL],
-                     fmt(totals["mixed"]["P"])])
+        scores = [" / ".join(fmt(totals[m][k]) for k in ("A","P","F_old")) for m in SERIAL]
+        scores.append(fmt(totals["mixed"]["P"]))
+        main.append([label,*scores])
         retention.append([label,*[fmt(totals[m]["F_old"]) for m in SERIAL],
                           *[fmt(totals[m]["loss_old"])+" / "+fmt(totals[m]["gain_old"]) for m in SERIAL]])
         for ref,res in paired.items():
@@ -521,8 +607,7 @@ def run(records=RECORDS, output=None, paper=None):
         denom = sum(x["shared"] for x in training)
         end = [r for r in margins if r["after"] == size]
         ref = f"[{title}](experiments/loop_correction/report/{path.name}.md)"
-        results.append([ref,*[" / ".join(fmt(totals[m][k]) for k in ("A","P","F_old"))
-                              for m in SERIAL],fmt(totals["mixed"]["P"])])
+        results.append([ref,*scores])
         calibration.append([title,fmt(first*100/fresh),fmt(later*100/repeat if repeat else None),
                             fmt(gap*100/denom if denom else None,4),
                             *[fmt(fmean(r[k] for r in end) if end else None,3)
@@ -540,7 +625,7 @@ def run(records=RECORDS, output=None, paper=None):
                         *[fmt(fmean(r[f] for r in end) if end else None,3)
                           for f in ("predicted","fixed_delta","actual_delta")]])
         print(title,"P",*(fmt(totals[m]["P"]) for m in [*SERIAL,"mixed"]))
-    overview += table(["组别与预算",*(DISPLAY[m] for m in SERIAL),"Mixed"],main)
+    overview += table(scores_header,main)
     overview += ["## 旧任务净遗忘和双向变化", "",
                  "净遗忘 F = A − P，正数表示下降，负数表示净提升。各任务按题均分，任务间再作等权平均。末项不参与本表。失分与得分列分别表示所有题中下降与上升部分的均值，二者之差为 F。", ""]
     overview += table(["组别",*(DISPLAY[m]+" F" for m in SERIAL),
@@ -558,6 +643,10 @@ def run(records=RECORDS, output=None, paper=None):
     overview += table(["组别","有新样本","触发 %","全为重复","触发 %"],repeats)
     if datasets.get("constraint-signs"):
         overview += ["### 逐行核对预测与实测方向", ""] + constraint_table(datasets["constraint-signs"])
+    if labels:
+        overview += ["## TRACE 的标签选择与停止位置",""] + choice_overview(labels)
+    if datasets.get("format-means"):
+        overview += format_means(datasets["format-means"])
     if matrices:
         overview += ["## CRG 中需要改变输入矩阵的题", "",
                      "事后分组，按原判分器先排除原样输出即可答对的题。数值为这个固定子集上刚学完 → 终点的正确题数。Mixed 只测终点，最后一列另给原生解码器下的分轮校正。", ""]
@@ -585,8 +674,7 @@ def run(records=RECORDS, output=None, paper=None):
     (output/"README.md").write_text("\n".join(overview),encoding="utf-8")
     if paper:
         lines = ["**即时分、终点分与旧任务净遗忘。** 每个顺序训练单元格依次给出 $A$、$P$ 和旧任务上的 $A_i-P_i$，单位为百分点。末项计入前两列均值。预算按监督样本的暴露次数计，重复样本计入总量。链接对应各组完整的分轮校正训练阶段 × 评测任务矩阵。", ""]
-        lines += table(["底座、基准与预算","分轮校正 A / P / F","InfLoRA A / P / F",
-                        "多深度 Fisher A / P / F","Mixed P"],results)
+        lines += table(scores_header,results)
         if serial:
             lines += ["**普通顺序 LoRA 的同预算复测。**",""] + serial_table(serial)
         lines += ["**历史约束的触发与间隔复测。** 排除首段。有效批中有此前没出现过的训练行时记入“有新样本”，否则记入“全为重复”。前两列分别计算这两类更新的触发比例。局部增量为触发步骤中分轮解相对共享解的一阶目标收益增幅，分子分母分别求和。后三个间隔列按旧任务等权，使用训练标定位置上的目标 logit 减竞争者 logit，取终点相对退出任务时的变化。固定竞争者沿用退出时的次选，当前竞争者在终点重新取最强非目标。末列统计实际间隔下降的旧任务数。", ""]
@@ -596,6 +684,10 @@ def run(records=RECORDS, output=None, paper=None):
         if decoders:
             lines += ["**解码器复测与轮次系数干预。** 原生解码和 vLLM 使用同一套已合并的 Q/V 投影及相同提示。另在独立 vLLM 进程中固定训练终点的共享因子，先原样复测，再将全部轮次系数置零。两次生成的差值只度量推理时系数的直接作用，保留先前训练中共享因子已发生的变化。", ""]
             lines += table(["组别","原生 A","原生 P","vLLM P","原样复测","置零","复测 − 置零"],decoders)
+        if labels:
+            lines += ["**TRACE 标签题的事后诊断。**",""] + choice_overview(labels)
+        if datasets.get("format-means"):
+            lines += format_means(datasets["format-means"])
         if matrices:
             lines += ["**CRG 矩阵题的事后分组。** 观察到 Ouro 64k 的阶段分差后，对两个矩阵任务统一按输入输出关系分组。用每道题的输入矩阵作为回答，保留原判分器判错的题。表内为该固定子集上刚学完与终点的答对题数。Mixed 只列终点。末列另列原生解码复测。", ""]
             lines += table(["组别","任务","题数","分轮校正","InfLoRA","多深度 Fisher","Mixed","原生分轮校正"],matrices)

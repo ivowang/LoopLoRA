@@ -21,6 +21,76 @@ def data():
 
 
 class Metrics(unittest.TestCase):
+    def test_format_sensitivity_only_changes_two_letter_and_two_number_scores(self):
+        from experiments.loop_correction.metrics import format_sensitivity
+        names = ["C-STANCE","FOMC","MeetingBank","Py150","ScienceQA","NumGLUE-cm",
+                 "NumGLUE-ds","20Minuten"]
+        data = {}
+        for j in range(1,9):
+            for k in {j,8}:
+                data["ours",k,j] = [dict(value=0.,trim=100.,first_right=int(k==8))]
+        result = format_sensitivity(data,names,"ours")
+        self.assertEqual(result["adjusted_A"],25.)
+        self.assertEqual(result["adjusted_P"],50.)
+        self.assertAlmostEqual(result["adjusted_F_old"],-200/7)
+        mixed = {("mixed",k,j):r for (_,k,j),r in data.items() if k==8}
+        result = format_sensitivity(mixed,names,"mixed")
+        self.assertEqual(result["adjusted_P"],50.)
+        self.assertEqual((result["adjusted_A"],result["adjusted_F_old"]),(None,None))
+
+    def test_readout_sensitivity_uses_task_means_and_preserves_fixed_text_scores(self):
+        from experiments.loop_correction.metrics import regrade_readout
+        from experiments.long_training_retention.catalog import digest
+        names = ["C-STANCE","FOMC","MeetingBank","Py150","ScienceQA","NumGLUE-cm",
+                 "NumGLUE-ds","20Minuten"]
+        original,probes = [],[]
+        for j,name in enumerate(names,1):
+            original.append(dict(task=name,count=j,repeat=0.,zero=0.))
+            if j in (1,2,6,7):
+                probes.append(dict(position=j,task=name,
+                                   repeat=dict(scores=[0]*j,adjusted=[100]*j),
+                                   zero=dict(scores=[0]*j,adjusted=[0]*j)))
+            else:
+                original[-1]["zero"] = 40.
+        readout = dict(tag="ouro-trace",n=64000,stage=8,rows=original)
+        source = dict(tag="ouro-trace",n=64000,readout=digest(readout),rows=probes)
+        detail,total = regrade_readout(readout,source)
+        self.assertEqual(len(detail),4)
+        self.assertEqual((total["repeat"],total["zero"],total["adjusted_repeat"],
+                          total["adjusted_zero"],total["adjusted_delta"]), (0,20,50,20,30))
+        probes[0]["repeat"]["scores"] = [100]
+        with self.assertRaises(ValueError):
+            regrade_readout(readout,source)
+
+    def test_choice_diagnostic_splits_losses_and_counts_all_eligible_questions(self):
+        from experiments.loop_correction.metrics import choice_counts
+        def cell(cluster,score,choice,hit,stopped):
+            return dict(cluster=cluster,value=score,choice=choice,first_right=hit,stopped=stopped)
+        start = [cell(i,100,1,1,1) for i in range(4)]+[cell(4,0,2,0,1)]
+        last = [cell(0,100,1,1,1),cell(1,0,1,1,0),cell(2,0,2,0,1),
+                cell(3,0,0,0,0),cell(4,0,1,1,0)]
+        r = choice_counts(last,start)
+        self.assertEqual((r["count"],r["valid"],r["exact"],r["first_right"],r["stopped"]), (5,4,1,3,2))
+        self.assertEqual((r["lost"],r["lost_right"],r["lost_wrong"],r["lost_other"]), (3,1,1,1))
+        self.assertIsNone(choice_counts(last)["lost"])
+        with self.assertRaises(ValueError):
+            choice_counts(list(reversed(last)),start)
+        with self.assertRaises(ValueError):
+            choice_counts([cell(0,0,1,1,1)])
+
+    def test_choice_sensitivity_preserves_other_tasks_and_excludes_the_last_from_forgetting(self):
+        from experiments.loop_correction.metrics import choice_sensitivity
+        row = dict(A=60.,P=45.,F_old=20.)
+        def answers(individuals):
+            return [dict(count=n,exact=x,first_right=f) for n,x,f in individuals]
+        a = answers([(10,4,5),(20,6,6)])
+        p = answers([(10,0,4),(20,0,4)])
+        x = choice_sensitivity(row,4,p,a)
+        self.assertEqual((x["first_A"],x["first_P"]), (62.5,60.))
+        self.assertAlmostEqual(x["first_F_old"],10/3)
+        mixed = choice_sensitivity(dict(P=70.),4,p)
+        self.assertEqual((mixed["first_A"],mixed["first_P"],mixed["first_F_old"]), (None,85.,None))
+
     @staticmethod
     def history_groups():
         # The last old task contributes the same measurement to both horizons.

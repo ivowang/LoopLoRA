@@ -8,6 +8,19 @@ from experiments.loop_correction.archive import split_prediction, save_gz, read_
 
 
 class Archive(unittest.TestCase):
+    def test_first_label_uses_one_exact_token_and_counts_immediate_eos(self):
+        from experiments.loop_correction.archive import choice_flags
+        ids = {"A":12,"B":13,"C":14}
+        self.assertEqual(choice_flags(ids,0,"A",[12,0]),dict(choice=1,first_right=1,stopped=1))
+        self.assertEqual(choice_flags(ids,0,"A",[12,33,0]),dict(choice=1,first_right=1,stopped=0))
+        self.assertEqual(choice_flags(ids,0,"A",[14,0]),dict(choice=3,first_right=0,stopped=1))
+        self.assertEqual(choice_flags(ids,0,"A",[19,12,0]),dict(choice=0,first_right=0,stopped=0))
+        self.assertEqual(choice_flags(ids,0,"A",[0]),dict(choice=0,first_right=0,stopped=0))
+        for ids2,eos,gold,tokens in [(ids,0,"D",[12]),(ids,12,"A",[12]),(ids,0,"A",[]),
+                                    (dict(ids,C=13),0,"A",[12]),(ids,0,"A",[12,0,23])]:
+            with self.assertRaises(ValueError):
+                choice_flags(ids2,eos,gold,tokens)
+
     def test_matrix_copy_masks_treat_identity_targets_separately(self):
         from experiments.loop_correction.archive import identity_flags
         sample = dict(metadata=dict(matrix=[[0,1],[1,1]]))

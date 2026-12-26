@@ -6,14 +6,15 @@
 
 固定种子 101。每个预算独立完成 TRACE 8 项或 CRG 10 项训练。1k 为 1,000 次样本暴露，重复出现也计数。以下各列按同一预算、同一底座和相同 vLLM 设置比较。跨引擎复测在分组页另列。
 
-## 最终分 P 和刚学完的分数 A
+## 刚学完的分数 A、最终分 P 和旧任务净遗忘
 
-每个顺序方法列依次显示 P / A，越高越好。Mixed 只列 P。点击组名查看该预算的完整训练阶段 × 评测任务矩阵、逐题变化和历史间隔检查。
+顺序训练列与论文 §4.16 同序。A 和 P 取全部任务的均值，净遗忘取旧任务的 A − P 均值。Mixed 只列 P。点击组名查看该预算的完整训练阶段 × 评测任务矩阵、逐题变化和历史间隔检查。
 
-| 组别与预算 | 分轮校正 | InfLoRA | 多深度 Fisher | Mixed |
+| 底座、基准与预算 | 分轮校正 A / P / 旧项 F | InfLoRA A / P / 旧项 F | 多深度 Fisher A / P / 旧项 F | Mixed P |
 |---|---:|---:|---:|---:|
-| [Ouro × CRG 64k](ouro-crg-64k.md) | 23.87 / 48.83 | 47.58 / 47.54 | 50.35 / 50.47 | 48.98 |
-| [Inkling × CRG 64k](inkling-crg-64k.md) | 24.06 / 47.34 | 49.02 / 49.14 | 49.38 / 48.40 | 51.02 |
+| [Ouro × TRACE 64k](ouro-trace-64k.md) | 56.84 / 27.59 / 33.43 | 57.01 / 57.26 / -0.29 | 56.57 / 55.61 / 1.10 | 57.51 |
+| [Ouro × CRG 64k](ouro-crg-64k.md) | 48.83 / 23.87 / 27.73 | 47.54 / 47.58 / -0.04 | 50.47 / 50.35 / 0.13 | 48.98 |
+| [Inkling × CRG 64k](inkling-crg-64k.md) | 47.34 / 24.06 / 25.87 | 49.14 / 49.02 / 0.13 | 48.40 / 49.38 / -1.09 | 51.02 |
 
 ## 旧任务净遗忘和双向变化
 
@@ -21,6 +22,7 @@
 
 | 组别 | 分轮校正 F | InfLoRA F | 多深度 Fisher F | 分轮校正 失分 / 得分 | InfLoRA 失分 / 得分 | 多深度 Fisher 失分 / 得分 |
 |---|---:|---:|---:|---:|---:|---:|
+| [Ouro × TRACE 64k](ouro-trace-64k.md) | 33.43 | -0.29 | 1.10 | 35.35 / 1.92 | 2.36 / 2.65 | 3.99 / 2.89 |
 | [Ouro × CRG 64k](ouro-crg-64k.md) | 27.73 | -0.04 | 0.13 | 28.52 / 0.78 | 0.61 / 0.65 | 1.26 / 1.13 |
 | [Inkling × CRG 64k](inkling-crg-64k.md) | 25.87 | 0.13 | -1.09 | 27.73 / 1.87 | 0.78 / 0.65 | 1.09 / 2.17 |
 
@@ -30,6 +32,8 @@
 
 | 组别 | 对照 | ΔU | Δ(A − U) | ΔA | 旧项 ΔF | ΔP |
 |---|---:|---:|---:|---:|---:|---:|
+| [Ouro × TRACE 64k](ouro-trace-64k.md) | InfLoRA | +8.71 | -8.87 | -0.17 | +33.72 | -29.67 |
+| [Ouro × TRACE 64k](ouro-trace-64k.md) | 多深度 Fisher | -0.42 | +0.70 | +0.28 | +32.34 | -28.02 |
 | [Ouro × CRG 64k](ouro-crg-64k.md) | InfLoRA | +1.88 | -0.59 | +1.29 | +27.78 | -23.71 |
 | [Ouro × CRG 64k](ouro-crg-64k.md) | 多深度 Fisher | +1.99 | -3.63 | -1.64 | +27.60 | -26.48 |
 | [Inkling × CRG 64k](inkling-crg-64k.md) | InfLoRA | +3.63 | -5.43 | -1.80 | +25.74 | -24.96 |
@@ -49,6 +53,7 @@
 
 | 组别 | 触发 / 有历史步数 | 触发 % | 局部增量 % | 系数 RMS | 预测 | 固定竞争者 | 当前竞争者 |
 |---|---:|---:|---:|---:|---:|---:|---:|
+| [Ouro × TRACE 64k](ouro-trace-64k.md) | 287 / 3,480 | 8.25 | 0.0390 | 0.05095 | 2.741 | -2.112 | -8.524 |
 | [Ouro × CRG 64k](ouro-crg-64k.md) | 279 / 3,600 | 7.75 | 0.0276 | 0.01636 | 1.941 | -0.958 | -3.691 |
 | [Inkling × CRG 64k](inkling-crg-64k.md) | 301 / 3,600 | 8.36 | 0.0778 | 0.04128 | 3.587 | -0.796 | -4.834 |
 
@@ -58,6 +63,7 @@
 
 | 组别 | 有新样本 | 触发 % | 全为重复 | 触发 % |
 |---|---:|---:|---:|---:|
+| [Ouro × TRACE 64k](ouro-trace-64k.md) | 227 / 386 | 58.81 | 60 / 3,094 | 1.94 |
 | [Ouro × CRG 64k](ouro-crg-64k.md) | 196 / 900 | 21.78 | 83 / 2,700 | 3.07 |
 | [Inkling × CRG 64k](inkling-crg-64k.md) | 221 / 900 | 24.56 | 80 / 2,700 | 2.96 |
 
@@ -67,10 +73,29 @@
 
 | 组别 | 复算时点 | 有效行 | 预测非负 | 其中实测下降 | 固定时已下降 | 仅重选后下降 |
 |---|---:|---:|---:|---:|---:|---:|
+| Ouro × TRACE 64k | 下一项 | 28 | 28 | 25 | 12 | 13 |
+| Ouro × TRACE 64k | 终点 | 28 | 28 | 28 | 26 | 2 |
 | Ouro × CRG 64k | 下一项 | 36 | 36 | 27 | 13 | 14 |
 | Ouro × CRG 64k | 终点 | 36 | 36 | 32 | 27 | 5 |
 | Inkling × CRG 64k | 下一项 | 36 | 36 | 28 | 24 | 4 |
 | Inkling × CRG 64k | 终点 | 36 | 36 | 34 | 24 | 10 |
+
+## TRACE 的标签选择与停止位置
+
+在 Ouro 64k 的终点分数出现后，另查 C-STANCE 与 FOMC 的首个生成 token。前四个计数列合并两项开发题。即停统计任一合法标签后立即生成 EOS 的题数。“仍对 / 失答”给出从整串答对转为答错的题中，首个 token 仍为正确标签的题数及分母。两项检查仅将上述两项改为首个 token 命中。四项检查另对 NumGLUE-cm 和 NumGLUE-ds 的输出去除首尾空白，其他四项原样。P 按八项等权，旧项 F 按七项等权。正式分数沿用原判分器。
+
+| 组别 | 方法 | 整串对 / 题数 | 首位对 | 即停 | 仍对 / 失答 | 原 P | 两项检查 P | 四项检查 P | 四项检查旧项 F |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| Ouro × TRACE 64k | 分轮校正 | 0 / 512 | 293 | 1 | 243 / 309 | 27.59 | 41.90 | 48.17 | 9.91 |
+| Ouro × TRACE 64k | InfLoRA | 311 / 512 | 311 | 512 | 0 / 10 | 57.26 | 57.26 | 57.26 | -0.29 |
+| Ouro × TRACE 64k | 多深度 Fisher | 296 / 512 | 296 | 512 | 0 / 23 | 55.61 | 55.61 | 55.61 | 1.10 |
+| Ouro × TRACE 64k | Mixed LoRA | 305 / 512 | 305 | 512 | — | 57.51 | 57.51 | 57.51 | — |
+
+对推理时保留或置零分轮系数的同一批输出，也按上述四项检查重算八任务均分。两列分差均为原样复测减去置零。
+
+| 组别 | 原评分差 | 检查后复测 P | 检查后置零 P | 检查后分差 |
+|---|---:|---:|---:|---:|
+| Ouro × TRACE 64k | -4.256 | 48.17 | 48.79 | -0.615 |
 
 ## CRG 中需要改变输入矩阵的题
 
@@ -89,6 +114,7 @@ SwanLab 私有项目 loora。每条记录按训练签名、步号、指标名与
 
 | 组别 | 状态 | 步号数 | 指标序列 | 已核验标量 |
 |---|---:|---:|---:|---:|
+| [ours-ouro-trace-64k](https://swanlab.cn/@ziyiwang/loora/runs/looplora_c4c7a5bf2d977772f07a) | FINISHED | 420 | 28 | 6162 |
 | [ours-ouro-crg-64k](https://swanlab.cn/@ziyiwang/loora/runs/looplora_0f375eabfec0be7e9372) | FINISHED | 410 | 28 | 6224 |
 | [ours-inkling-crg-64k](https://swanlab.cn/@ziyiwang/loora/runs/looplora_a6a3fe700c8ed31dd1e4) | FINISHED | 410 | 28 | 6224 |
 
@@ -99,4 +125,4 @@ SwanLab 私有项目 loora。每条记录按训练签名、步号、指标名与
 
 ## 数据文件
 
-[swanlab.csv](swanlab.csv) · [cells.csv](cells.csv) · [transitions.csv](transitions.csv) · [endpoint-loss.csv](endpoint-loss.csv) · [training.csv](training.csv) · [paths.csv](paths.csv) · [budgets.csv](budgets.csv) · [tasks.csv](tasks.csv) · [pairs.csv](pairs.csv) · [pair-tasks.csv](pair-tasks.csv) · [margin-groups.csv](margin-groups.csv) · [margins.csv](margins.csv) · [constraint-signs.csv](constraint-signs.csv) · [probes.csv](probes.csv) · [decoders.csv](decoders.csv) · [native.csv](native.csv) · [matrix-operations.csv](matrix-operations.csv) · [readout-tasks.csv](readout-tasks.csv) · [readout.csv](readout.csv) · [serial-source.csv](serial-source.csv)
+[swanlab.csv](swanlab.csv) · [cells.csv](cells.csv) · [transitions.csv](transitions.csv) · [endpoint-loss.csv](endpoint-loss.csv) · [training.csv](training.csv) · [paths.csv](paths.csv) · [budgets.csv](budgets.csv) · [tasks.csv](tasks.csv) · [pairs.csv](pairs.csv) · [pair-tasks.csv](pair-tasks.csv) · [margin-groups.csv](margin-groups.csv) · [margins.csv](margins.csv) · [constraint-signs.csv](constraint-signs.csv) · [decoders.csv](decoders.csv) · [native.csv](native.csv) · [label-cells.csv](label-cells.csv) · [label-sensitivity.csv](label-sensitivity.csv) · [readout-tasks.csv](readout-tasks.csv) · [readout.csv](readout.csv) · [format-intervention.csv](format-intervention.csv) · [format-means.csv](format-means.csv) · [probes.csv](probes.csv) · [matrix-operations.csv](matrix-operations.csv) · [serial-source.csv](serial-source.csv)

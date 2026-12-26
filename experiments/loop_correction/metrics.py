@@ -4,9 +4,97 @@ from statistics import fmean
 
 import numpy as np
 
-from experiments.long_training_retention.catalog import require
+from experiments.long_training_retention.catalog import require, digest
 from looplora.crg_scoring import CRG_TASKS
 from looplora.scoring import task_metric
+
+
+def choice_counts(rows, before=None):
+    """Classify exact-match losses without assuming that the chosen label was lost."""
+    require(rows and all(x["choice"] in (0,1,2,3) and x["value"] in (0,100)
+                         and x["first_right"] in (0,1) and x["stopped"] in (0,1)
+                         and (x["choice"] or not (x["first_right"] or x["stopped"]))
+                         and (not x["stopped"] or x["value"]==100*x["first_right"])
+                         for x in rows), "Inconsistent label or stopping record")
+    out = dict(count=len(rows),valid=sum(x["choice"]!=0 for x in rows),
+               exact=sum(x["value"]==100 for x in rows),
+               first_right=sum(x["first_right"] for x in rows),
+               stopped=sum(x["stopped"] for x in rows),
+               lost=None,lost_right=None,lost_wrong=None,lost_other=None)
+    if before is not None:
+        require([x["cluster"] for x in rows]==[x["cluster"] for x in before],
+                "Unmatched label rows")
+        missed = [y for x,y in zip(before,rows,strict=True) if x["value"]==100 and y["value"]==0]
+        out.update(lost=len(missed),lost_right=sum(y["first_right"] for y in missed),
+                   lost_wrong=sum(bool(y["choice"]) and not y["first_right"] for y in missed),
+                   lost_other=sum(not y["choice"] for y in missed))
+        require(out["lost"]==out["lost_right"]+out["lost_wrong"]+out["lost_other"],
+                "Unaccounted label loss")
+    return out
+
+
+def choice_sensitivity(official,size,final,acquired=None):
+    """Replace only two per-task means. Pooled question counts are not task weights."""
+    def change(cells):
+        require(size>2 and len(cells)==2 and all(r["count"]>0 for r in cells),"Expected two old tasks")
+        return sum((r["first_right"]-r["exact"])*100/r["count"] for r in cells)
+    d_p = change(final)
+    result = dict(first_A=None,first_P=official["P"]+d_p/size,first_F_old=None)
+    if acquired is not None:
+        d_a = change(acquired)
+        result.update(first_A=official["A"]+d_a/size,first_F_old=official["F_old"]+(d_a-d_p)/(size-1))
+        require(abs(result["first_A"]-result["first_P"]-result["first_F_old"]*(size-1)/size)<1e-7,
+                "Choice sensitivity does not close")
+    return result
+
+
+def format_values(name, rows):
+    if name in ("C-STANCE","FOMC"):
+        return [100*r["first_right"] for r in rows]
+    key = "trim" if name in ("NumGLUE-cm","NumGLUE-ds") else "value"
+    return [r[key] for r in rows]
+
+
+def format_sensitivity(data,names,method):
+    """Two label decisions and two whitespace checks. Keep the four other metrics unchanged."""
+    def scores(last):
+        return [fmean(format_values(name,data[method,len(names) if last else j,j]))
+                for j,name in enumerate(names,1)]
+    final = scores(True)
+    out = dict(adjusted_A=None,adjusted_P=fmean(final),adjusted_F_old=None)
+    if method!="mixed":
+        start = scores(False)
+        out.update(adjusted_A=fmean(start),adjusted_F_old=fmean(start[:-1])-fmean(final[:-1]))
+    return out
+
+
+def regrade_readout(readout,probe):
+    require(probe["readout"]==digest(readout) and readout["stage"]==len(readout["rows"])==8
+            and all(probe[k]==readout[k] for k in ("tag","n"))
+            and [r["task"] for r in probe["rows"]]==["C-STANCE","FOMC","NumGLUE-cm","NumGLUE-ds"],
+            "Different TRACE readout")
+    arms = ("repeat","zero")
+    scores = {key:[r[key] for r in readout["rows"]] for key in arms}
+    total = {key:fmean(s) for key,s in scores.items()}
+    rows = []
+    for f in probe["rows"]:
+        i = f["position"]-1
+        require(0<=i<8 and f["task"]==readout["rows"][i]["task"],"Wrong readout task")
+        n = readout["rows"][i]["count"]
+        row = dict(task=f["task"],count=n)
+        for key in arms:
+            raw,adj = f[key]["scores"],f[key]["adjusted"]
+            require(len(raw)==len(adj)==n and set(raw+adj)<={0,100}
+                    and abs(fmean(raw)-scores[key][i])<1e-8, "Changed readout scores")
+            row[key],row["adjusted_"+key] = int(sum(raw)/100),int(sum(adj)/100)
+            scores[key][i] = fmean(adj)
+        row["changed_adjusted"] = sum(a!=b for a,b in zip(f["repeat"]["adjusted"],
+                                                           f["zero"]["adjusted"],strict=True))
+        rows.append(row)
+    total.update({"adjusted_"+key:fmean(s) for key,s in scores.items()})
+    total["delta"] = total["repeat"]-total["zero"]
+    total["adjusted_delta"] = total["adjusted_repeat"]-total["adjusted_zero"]
+    return rows,total
 
 
 def margin_signs(rows, size):

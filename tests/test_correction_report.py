@@ -100,8 +100,13 @@ class Report(unittest.TestCase):
             save_gz(cell/"vllm.json.gz",ev)
             save_gz(cell/"training.json.gz",train)
             save_gz(cell/"native.json.gz",ev|dict(engine="native",entries=frames(coverage(10,['ours'],True))))
-            run(records)
-            self.assertIn("50.00 / 50.00", (records.parent/"README.md").read_text())
+            paper = records.parent/"paper.md"
+            paper.write_text("<!-- correction-results -->\n<!-- /correction-results -->")
+            run(records,paper=paper)
+            for path in (records.parent/"README.md",paper):
+                opening = path.read_text().split("|---",1)
+                self.assertIn("分轮校正 A / P / 旧项 F", opening[0])
+                self.assertIn("50.00 / 50.00 / 0.00", opening[1].splitlines()[1])
             self.assertIn("**50.00**", (records.parent/"ouro-crg-64k.md").read_text())
             self.assertEqual(len((records.parent/"decoders.csv").read_text().splitlines()),20)
             self.assertEqual(len((records.parent/"transitions.csv").read_text().splitlines()),46)
