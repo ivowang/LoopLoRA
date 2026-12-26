@@ -86,6 +86,25 @@ class RecompositionSolve(unittest.TestCase):
         np.testing.assert_allclose(a, [1., -1e-6], atol=1e-9)
         self.assertTrue(np.all(linear @ a + (quad @ a) @ a <= 1e-12))
 
+    def test_mixed_nearly_parallel_faces_are_order_independent(self):
+        linear = np.array([[0., 1.], [1e-6, 1.], [-1., -1.]])
+        quad = np.zeros((3, 2, 2))
+        quad[2, 0, 0] = 1.
+        # y <= -1e-6 x and x² <= x + y both bind at the maximum.
+        expected = (1. - 1e-6) * np.array([1., -1e-6])
+        for order in ([0, 1, 2], [2, 0, 1], [1, 2, 0]):
+            a = solve(np.eye(2), [1, 1], linear[order], quad[order], np.zeros(3), 1.)
+            np.testing.assert_allclose(a, expected, atol=1e-8)
+
+    def test_almost_linear_active_face_keeps_the_larger_step(self):
+        for slope, curvature in [(1e-8, 1e-9), (1e-4, 1.)]:
+            linear = np.array([[0., 1.], [slope, 1.], [-1., -1.]])
+            quad = [np.diag([0., curvature])] * 2 + [np.diag([1., 0.])]
+            a = solve(np.eye(2), [1, 1], linear, quad, np.zeros(3), 1.)
+            x = 1. - slope - 2 * curvature * slope**2
+            # (x, x² - x) is feasible and has gain x².
+            self.assertGreaterEqual(a.sum(), x*x - 1e-8)
+
     def test_positive_dependence_of_three_zero_budget_rows(self):
         # Twice the second row plus the first and third gives y² <= 0.
         linear = [[1, 0, 0, 0], [0, 0, 1, 0], [-1, 0, -2, 0]]

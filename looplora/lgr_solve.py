@@ -166,7 +166,12 @@ def _trim(x, gain, rows, roots, limits):
     # plane of each violated row before considering a joint correction.
     quad = roots.transpose(0, 2, 1) @ roots
     step = x.copy()
-    for row, matrix, limit in zip(rows, quad, limits):
+    # At a binding row, shortening the step changes its cost at rate
+    # d + x' Q x. Project the most sensitive (nearly linear) rows last.
+    rate = limits + np.sum((roots @ x)**2, axis=1)
+    sensitivity = np.divide(lengths, rate, out=np.full_like(rate, np.inf), where=rate > 0)
+    for i in np.argsort(sensitivity, kind="stable"):
+        row, matrix, limit = rows[i], quad[i], limits[i]
         product = matrix @ step
         excess = (row + product) @ step - limit
         if excess > 0:
