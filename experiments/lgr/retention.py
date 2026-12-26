@@ -81,7 +81,7 @@ def shared_section(output,panels,tasks):
             '总差乘以 100 / 2,560 得终点分差的百分点数。[逐任务题数与分差](shared-answers.csv)']
 
 
-def render(output, archive, panels):
+def render(output, archive, panels, records=None):
     from .report import label, save, table, text
     all_rows, totals = [], []
     doc = ['# 旧题的失答、恢复和输出格式','[结果入口](README.md) · [逐项明细](retention-tasks.csv) · [汇总](retention.csv)',
@@ -111,5 +111,8 @@ def render(output, archive, panels):
     save(output/'retention.csv',totals)
     if 'stream-loop' in panels:
         doc.extend(shared_section(output,panels,archive['stream-loop']['tasks']))
+        if records is not None:
+            from .error_patterns import section
+            doc.extend(section(records,output,archive))
     text(output/'retention.md',doc)
     return '[旧题失答、恢复与格式](retention.md)'

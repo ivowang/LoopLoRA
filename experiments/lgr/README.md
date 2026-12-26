@@ -103,6 +103,20 @@ bash experiments/lgr/run.sh cpu audit stream 256000 loop tied sample replay
 python -m experiments.lgr.report
 ~~~
 
+**独立生成复核。** 最早生成的 InfLoRA 与 Mixed LoRA 记录保留了部署、模型与解码器的摘要，缺少外层 `evaluate.py` 的文件摘要。另在空目录中用当前脚本重跑 InfLoRA 十阶段及 Mixed LoRA 终点，按原题号比较。生成脚本在每个任务写完后检查文本、token、终止原因并重新计分。审计要求新记录逐格包含当前脚本的摘要，除显存峰值与耗时外，重新生成的归档字段必须全部一致。原归档保持不变。下列命令使用训练环境原有的依赖目录。复核时 InfLoRA 实际分成第 1 至 5 及第 6 至 10 阶段两组。
+
+~~~bash
+repeat_root=$(mktemp -d "$LGR_ROOT/repeat.XXXXXXXX")
+ln -s "$LGR_ROOT/deps" "$repeat_root/deps"
+LGR_ROOT="$repeat_root" bash experiments/lgr/run.sh 1 evaluate control 256000 inflora
+LGR_ROOT="$repeat_root" bash experiments/lgr/run.sh 2 evaluate control 256000 mixed
+LGR_ROOT="$repeat_root" bash experiments/lgr/run.sh cpu audit control 256000 inflora mixed --confirm-repeat
+~~~
+
+[InfLoRA 25,600 条](records/256000/repeat-inflora.json)及 [Mixed LoRA 2,560 条](records/256000/repeat-mixed.json)全部一致。复核文件中 `source` 标识原始压缩归档，`driver` 标识本次生成脚本，`matched` 标识去掉计时及显存字段的双方共同内容。
+
+**失答形式。** 在完整流归档后，按 LGR 净失答题数事后选出 binary_matrix、binary_alternation 和 rotate_matrix。从原开发集输出读取刚学完该项时的正确结果和第十阶段的错误结果，校验文件与逐题顺序。用评分器的解析规则处理整数和矩阵，先区分长度停止和无效格式，再比较有效答案数值。矩阵等于输入由原归档中的独立标记计算。执行 `python -m experiments.lgr.error_patterns "$LGR_ROOT"` 只保存匿名错误类别，再执行 `python -m experiments.lgr.report` 重建[各对照的失答计数](report/retention.md#三项旧任务的失答形式)。
+
 
 ## 同一权重上的单步复算
 

@@ -6,6 +6,17 @@ from experiments.lgr import audit
 
 
 class TestTrainingAudit(unittest.TestCase):
+    def test_repeat_audit_tolerates_timing_only_and_requires_identical_generation(self):
+        cell=dict(elapsed=.2,peak=880,model='same',rows_sha256='answers',**{'pass':[1,0]})
+        primary=dict(method='inflora',decoder='common',cells=[cell])
+        result=audit.repeat_summary(primary,dict(primary,cells=[dict(cell,elapsed=.1,peak=900)]))
+        self.assertEqual((result['cells'],result['rows']),(1,2))
+        for change in [dict(model='other'),dict(rows_sha256='changed'),{'pass':[0,1]}]:
+            with self.assertRaises(ValueError):
+                audit.repeat_summary(primary,dict(primary,cells=[dict(cell,**change)]))
+        with self.assertRaises(ValueError):
+            audit.repeat_summary(primary,dict(primary,decoder='different'))
+
     def test_trial_cost_counts_nonzero_forwards_only(self):
         r = dict(checks=False, scale=1., risk=[.02, .005])
         self.assertEqual(audit.trials(r), 0)

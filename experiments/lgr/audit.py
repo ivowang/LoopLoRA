@@ -1,5 +1,6 @@
 """Audit raw training steps, teachers and token-level outputs before exporting text-free evidence."""
 import argparse
+import gzip
 from hashlib import sha256
 from io import BytesIO
 import json
@@ -210,7 +211,7 @@ def prompt_split(train_rows,dev_rows):
     require(len(unique)==len(dev_rows) and not unique.intersection(keys(train_rows)), "Overlapping prompts")
 
 
-def generations(scope,arm,n,plan,names,dev,tok):
+def generations(scope,arm,n,plan,names,dev,tok,require_driver=False):
     from experiments.inflora_scaling import evaluate as locked
     method,_ = ev.deployment(scope,arm)
     root = train.root()/'eval'/'vllm'
@@ -239,7 +240,9 @@ def generations(scope,arm,n,plan,names,dev,tok):
             meta,items = ev.common.verify_file(folder,src,rows)
             ev.common.check_vllm(meta,items,rows,tok)
             require(meta['hardware']=='NVIDIA A800-SXM4-40GB' and meta['torch']==decoder['torch']
-                    and ('driver' not in meta or meta['driver']==sha(ev.__file__)), "Inconsistent driver")
+                    and (meta.get('driver')==sha(ev.__file__) or
+                         (not require_driver and 'driver' not in meta and scope=='control'
+                          and arm in ('inflora','mixed') and n==256000)), "Inconsistent driver")
             if projection is None:
                 projection = meta['projection_sha256']
             require(projection==meta['projection_sha256'], "Q/V changed within stage")
@@ -250,7 +253,18 @@ def generations(scope,arm,n,plan,names,dev,tok):
     return dict(decoder=decoder,cells=entries)
 
 
-def run(scope,n,arms,output=RECORDS):
+def repeat_summary(primary,fresh):
+    """Compare every field except elapsed time and peak GPU allocation."""
+    def signature(data):
+        cells=[{k:v for k,v in c.items() if k not in ('elapsed','peak')} for c in data['cells']]
+        return digest(dict(data,cells=cells))
+    key=signature(primary)
+    require(fresh['cells'] and signature(fresh)==key,'Repeated generation differs from the primary record')
+    return dict(method=fresh['method'],cells=len(fresh['cells']),rows=sum(len(c['pass']) for c in fresh['cells']),
+                matched=key,driver=sha(ev.__file__))
+
+
+def run(scope,n,arms,output=RECORDS,confirm_repeat=False):
     from transformers import AutoTokenizer
     from experiments.inflora_scaling import protocol as p
     model,_,names,depth = p.settings(TAG)
@@ -280,10 +294,17 @@ def run(scope,n,arms,output=RECORDS):
             work.update(schedule=actual)
         if arm=='mixed':
             work.update(min_tasks_per_batch=paired['min_mixed_tasks'],steps=paired['steps'],tokens=paired['target_tokens'])
-        data = generations(scope,arm,n,plan,names,dev,tok)
+        data = generations(scope,arm,n,plan,names,dev,tok,require_driver=confirm_repeat)
         data.update(scope=scope,arm=arm,tag=TAG,n=n,method=method,tasks=list(names),stream_budget=total,
                     schedule=actual,paired_order=plan.key,training=work)
         file = output/str(n)/(method+".json.gz")
+        if confirm_repeat:
+            result=repeat_summary(json.loads(gzip.decompress(file.read_bytes())),data)
+            result['source']=sha(file)
+            receipt=file.with_name('repeat-'+method+'.json')
+            receipt.write_text(json.dumps(result,sort_keys=True)+'\n')
+            print(method,result['rows'],'identical answers',flush=True)
+            continue
         archive.save_gz(file,data)
         print(method,len(data['cells']),'verified cells',sha(file),flush=True)
 
@@ -294,4 +315,6 @@ if __name__ == '__main__':
     parser.add_argument('n',type=int,choices=train.BUDGETS)
     parser.add_argument('arms',nargs='+')
     parser.add_argument('--output',type=Path,default=RECORDS)
+    parser.add_argument('--confirm-repeat',action='store_true',
+                        help='Check a fresh evaluation against the existing records without replacing them')
     run(**vars(parser.parse_args()))
