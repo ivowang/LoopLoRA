@@ -325,6 +325,7 @@ def run(records=HERE/'records',n=256000,output=HERE/'report',paper=None):
              retention.render(output,archive,panels),pair_tables(output,panels,names),training_tables(output,archive)]
     for name,path in (('旧题再抽样','revisit.md'),('同一状态的单步复算','finite.md'),
                       ('各项历史约束的作用','constraints.md'),
+                      ('完整重放第九项','trajectory.md'),
                       ('旧题保护与生成决策','protection.md'),
                       ('实验图','figures/README.md')):
         if (output/path).is_file():

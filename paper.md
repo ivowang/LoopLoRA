@@ -1808,10 +1808,11 @@ TRACE 前六次切换的旧题 $\delta_a$ 均值在 Ouro 和 Inkling 上分别�
 | 完整训练流 | 即时 A | 终点 P | 旧项 F | 学习增益 | 失答 | 新答对 |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
 | InfLoRA | 55.20 | 54.92 | +0.30 | +56.99 | 28 | 21 |
+| Multi-depth Fisher | 55.62 | 54.22 | +1.56 | +51.69 | 52 | 16 |
 | 顺序 LoRA | 54.92 | 25.86 | +32.29 | +51.39 | 773 | 29 |
 | Mixed LoRA | — | 55.47 | — | — | — | — |
 
-LGR 等组每项添加一对秩 8 因子。部署时合并所有阶段的增量。InfLoRA 各项冻结输入因子，学习率 0.0005。LGR 等组学习率 0.0003。 顺序 LoRA 只更新一对秩 8 因子，沿用另一台机器上的连续优化器轨迹。两机的训练批次一致，首任务结束后的因子摘要不同。
+LGR 等组每项添加一对秩 8 因子。部署时合并所有阶段的增量。InfLoRA 各项冻结输入因子，学习率 0.0005。LGR 等组学习率 0.0003。 顺序 LoRA 只更新一对秩 8 因子，沿用另一台机器上的连续优化器轨迹。两机的训练批次一致，首任务结束后的因子摘要不同。 Multi-depth Fisher 按第 2、3、4 轮读出标定。
 
 [全部阶段矩阵](experiments/lgr/report/matrices.md) · [逐次切换](experiments/lgr/report/switch.md) · [逐项习得与遗忘](experiments/lgr/report/tasks.md) · [旧题失答、恢复与格式](experiments/lgr/report/retention.md) · [配对差和区间](experiments/lgr/report/paired.md) · [训练量、缓存和求解诊断](experiments/lgr/report/training.md) · [旧题再抽样](experiments/lgr/report/revisit.md) · [同一状态的单步复算](experiments/lgr/report/finite.md) · [各项历史约束的作用](experiments/lgr/report/constraints.md) · [实验图](experiments/lgr/report/figures/README.md)
 <!-- /lgr-results -->

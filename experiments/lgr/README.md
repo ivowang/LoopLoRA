@@ -159,6 +159,21 @@ $$
 
 在单步重放和第九项全部归档之后，执行 `bash experiments/lgr/run.sh 0 protection`。该步骤不训练，仅读取权重、历史缓存、固定题目与已核验的生成记录，不会改写生成结果。归档保留匿名逐题统计，不包含生成文本、token ID 或分布。
 
+## 整段重放与累计风险
+
+首批 64 个冻结状态中，4 步占历史约束总代价的 72.20%。为衡量抽样窗口的影响，追加第九项完整重放。固定原 LGR 训练的全部批次、动量更新、随机探针和核验规则。从共同的第八阶段模型开始，逐步复算 1,600 个实际更新。重放过程单独读出每步的完整提议和实际写入后的旧题风险。附加读数不进入训练。逐一核验原日志、四份已留存断点和终点因子。所有子集求解均固定当步的候选空间和修复方向。以 400 步连续块和去除代价最大 100 步的汇总检查集中程度。
+
+每道旧题在训练中被抽到 50 次。用 $a_k,b_k$ 表示第 $k$ 次抽中这道题时的更新前、后实测风险，$R_8,R_9$ 为合并权重后的入口与终点风险。逐题计算
+
+$$
+R_9-R_8=(a_1-R_8)+\sum_{k=1}^{50}(b_k-a_k)
++\sum_{k=1}^{49}(a_{k+1}-b_k)+(R_9-b_{50}).
+$$
+
+这样可以分别观察抽中旧题时与两次抽中之间的累计变化。起止边界还包括第一次抽中之前、最后一次抽中之后的操作，以及低秩前向和合并权重的舍入差异。每个间隔的端点也可能有不同的同批样本。所有风险均针对固定 256 题的历史训练缓存。
+
+先运行 `bash experiments/lgr/run.sh 0 trajectory`，然后在 CPU 运行 `bash experiments/lgr/run.sh cpu trajectory_report --archive`。两者均在第九项训练和四个窗口的复算归档完成后使用。正式训练和解码权重不变。仅保存每题在各自 32 题缓存中的位置、小矩阵、风险和复核摘要。
+
 ## 仅从 Git 记录重建
 
 结果页使用 Python 和 NumPy。绘图另需 Matplotlib 及中文字体。以下命令在主分支的仓库根目录运行，不需要模型、训练机或云端账号。单步复算、约束分解和生成路径检查各自需要已有归档。
@@ -168,6 +183,7 @@ python -m experiments.lgr.report
 python -m experiments.lgr.revisit
 python -m experiments.lgr.finite_report
 python -m experiments.lgr.pressure
+python -m experiments.lgr.trajectory_report
 python -m experiments.lgr.protection_report
 python -m experiments.lgr.figures
 python -m experiments.lgr.report --paper paper.md
