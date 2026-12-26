@@ -1,6 +1,6 @@
 # Ouro × CRG　256k 跨轮梯度重组
 
-[全部阶段矩阵](matrices.md) · [逐次切换](switch.md) · [逐项习得与遗忘](tasks.md) · [旧题失答、恢复与格式](retention.md) · [配对差和区间](paired.md) · [训练量、缓存和求解诊断](training.md) · [旧题再抽样](revisit.md) · [实验图](figures/README.md)
+[全部阶段矩阵](matrices.md) · [逐次切换](switch.md) · [逐项习得与遗忘](tasks.md) · [旧题失答、恢复与格式](retention.md) · [配对差和区间](paired.md) · [训练量、缓存和求解诊断](training.md) · [旧题再抽样](revisit.md) · [同一状态的单步复算](finite.md) · [各项历史约束的作用](constraints.md) · [实验图](figures/README.md)
 
 [训练规则和复现](../README.md) · [评测记录摘要](records.csv) · [每一格的答对题数与权重摘要](cells.csv)
 
@@ -17,6 +17,7 @@
 | 合并方向 | 54.30 | 47.80 | -3.47 | 112 | 41 | 48.52 |
 | 按轮方向、逐轮平方 | 54.30 | 47.02 | -4.25 | 128 | 41 | 47.83 |
 | 按样本分组 | 51.17 | 47.71 | -3.56 | 110 | 37 | 48.09 |
+| 逐任务 LoRA | 56.25 | 35.99 | -15.28 | 361 | 48 | 38.24 |
 
 ## 从首任务开始的完整轨迹
 

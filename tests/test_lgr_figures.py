@@ -28,3 +28,12 @@ class TestPlottedData(unittest.TestCase):
         self.assertEqual(np.isfinite(changes).sum(),45)
         self.assertTrue(np.isnan(changes[0,1]))
         self.assertEqual(changes[2,0],-75)
+
+    def test_constraints_and_old_item_counts_are_paired_by_name(self):
+        records = [dict(task=str(i),old8='50',old9=str(50.-i*100/256),share='12.5') for i in range(8)]
+        counts = [dict(method='fork-loop',task=str(i),lost=str(i+2),won='2') for i in reversed(range(8))]
+        result = figures.pressure_data(records,counts)
+        self.assertEqual(result[3],('3',50.,12.5,-3))
+        counts[0]['lost']='50'
+        with self.assertRaises(ValueError):
+            figures.pressure_data(records,counts)

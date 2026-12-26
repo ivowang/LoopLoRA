@@ -1799,6 +1799,7 @@ TRACE 前六次切换的旧题 $\delta_a$ 均值在 Ouro 和 Inkling 上分别�
 | 合并方向 | 54.30 | 47.80 | -3.47 | 112 | 41 | 48.52 |
 | 按轮方向、逐轮平方 | 54.30 | 47.02 | -4.25 | 128 | 41 | 47.83 |
 | 按样本分组 | 51.17 | 47.71 | -3.56 | 110 | 37 | 48.09 |
+| 逐任务 LoRA | 56.25 | 35.99 | -15.28 | 361 | 48 | 38.24 |
 
 **十项任务的完整训练。** 即时和终点均分含十项，学习增益为第 2 至 10 项的平均 $A_i-U_i$，旧项 F 为第 1 至 9 项的平均 $A_i-P_i$。失答和新答对比较前九项各自刚学完和全部学完时的同一道题。
 
@@ -1809,8 +1810,22 @@ TRACE 前六次切换的旧题 $\delta_a$ 均值在 Ouro 和 Inkling 上分别�
 
 LGR 等组每项添加一对秩 8 因子。部署时合并所有阶段的增量。InfLoRA 各项冻结输入因子，学习率 0.0005。LGR 等组学习率 0.0003。
 
-[全部阶段矩阵](experiments/lgr/report/matrices.md) · [逐次切换](experiments/lgr/report/switch.md) · [逐项习得与遗忘](experiments/lgr/report/tasks.md) · [旧题失答、恢复与格式](experiments/lgr/report/retention.md) · [配对差和区间](experiments/lgr/report/paired.md) · [训练量、缓存和求解诊断](experiments/lgr/report/training.md) · [旧题再抽样](experiments/lgr/report/revisit.md) · [实验图](experiments/lgr/report/figures/README.md)
+[全部阶段矩阵](experiments/lgr/report/matrices.md) · [逐次切换](experiments/lgr/report/switch.md) · [逐项习得与遗忘](experiments/lgr/report/tasks.md) · [旧题失答、恢复与格式](experiments/lgr/report/retention.md) · [配对差和区间](experiments/lgr/report/paired.md) · [训练量、缓存和求解诊断](experiments/lgr/report/training.md) · [旧题再抽样](experiments/lgr/report/revisit.md) · [同一状态的单步复算](experiments/lgr/report/finite.md) · [各项历史约束的作用](experiments/lgr/report/constraints.md) · [实验图](experiments/lgr/report/figures/README.md)
 <!-- /lgr-results -->
+
+**相同训练状态下的单步复算。** 观察到第九项的早期缩步后，在 LGR 第九项的第 200、600、1,000、1,400 步各保存一份权重和优化器状态。每处重放随后的 16 步，以原记录中的实际更新推进轨迹。各对照在同一状态、同一批新旧题和相同随机投影下计算完整提议，表中读数均在缩步前测量。各列交叉熵下降量以 $10^{-3}$ nat 为单位。当前训练批按答案 token 等权，开发题按题等权。新项共 256 题，旧项共 512 题。最后一列给出 512 个旧训练题次中实测风险超过 $\max(0.01,R_i)+10^{-6}$ 的题次。
+
+| 提议 | 训练一阶预测 | 训练实测 | 新项开发题 | 旧项开发题 | 实测超额题次 |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| LGR | 41.9775 | 29.5144 | −11.4985 | −1.9146 | 88 |
+| 合并方向 | 39.3304 | 28.0042 | −7.4917 | −4.4566 | 77 |
+| 按轮方向、逐轮平方 | 41.9946 | 29.4729 | −7.7972 | −1.5720 | 80 |
+| 合并方向、逐轮平方 | 39.9114 | 28.4400 | −7.2989 | −2.7179 | 75 |
+| 当前状态下的普通 Adam | 41.6064 | 29.3772 | −5.0737 | −2.1374 | 138 |
+
+LGR 的训练一阶预测在 64 个状态均高于合并方向，训练实测下降量在 35 个状态更大，新项开发题下降量在 29 个状态更大。四个受约束的提议均预测超额 0 题次。对 LGR 分别只在一次调用中写入提议，四个响应相加后的平方范数总和与逐轮平方范数总和之比为 2.592。合并方向的对应比值为 2.784。
+
+**历史约束分解。** 对上述 64 个状态，固定候选空间、使用全部旧题信息的修复方向和更新半径，枚举八项旧题不等式的全部 256 个子集。全部约束下的平均最优一阶下降量为 0.041977，移除所有旧题不等式后为 0.042989。按 Shapley 值分摊二者之差，caesar_cipher 和 cryptarithm 合计占 79.50%，isomorphic_strings 和 rotate_matrix 合计占 0.92%。前两项在入口时的开发集分数分别为 0.00 和 0.39，后两项分别为 91.02 和 99.22。第九项完整训练后，前两项合计净失答 1 题，后两项合计净失答 50 题。[单步复算明细](experiments/lgr/report/finite.md) · [逐任务约束分解](experiments/lgr/report/constraints.md)
 
 ## 5. 实验范围与重复计量
 
