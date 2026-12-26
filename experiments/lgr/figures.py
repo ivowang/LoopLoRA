@@ -57,7 +57,7 @@ def gap_plot(plt,x,ref,names,method,alt):
     fig.subplots_adjust(left=.198,right=.927,bottom=.145,top=.704,wspace=.39)
     header(fig,'TASK DECOMPOSITION',f'{method} 相对 {alt} 的终点分差',
            '逐项按同一批 256 道开发题计算。即时分差与保留贡献相加，得到终点分差。三个面板共用横轴尺度。')
-    for j,(ax,title) in enumerate(zip(axes,['即时分差   ΔA','保留贡献   −ΔF','终点分差   ΔP'])):
+    for j,(ax,title) in enumerate(zip(axes,['即时分差   ΔA','保留贡献   ΔP − ΔA','终点分差   ΔP'])):
         stripes(ax,tasks,j==0)
         ax.set_xlim(-limit,limit)
         ax.set_title(title,pad=15,fontsize=13)
@@ -70,7 +70,7 @@ def gap_plot(plt,x,ref,names,method,alt):
                 ax.barh(i,v,height=.42,color=col)
             ax.text(1.04,i,f'{v:+.2f}' if v else '0.00',color=col,fontsize=10.5,va='center',
                     weight='bold' if i==10 else 'normal',transform=ax.get_yaxis_transform())
-    fig.text(.034,.054,'单位为百分点。保留贡献为正表示相比对照少遗忘或有更多后续增益。末任务没有后续更新，贡献按零纳入十项分解。',color=GRAY,fontsize=10.5)
+    fig.text(.034,.054,'单位为百分点。保留贡献为正表示相比对照少遗忘或有更多后续增益。末任务贡献记为零，因此十项平均保留贡献为 −0.9ΔF。',color=GRAY,fontsize=10.5)
     return fig
 
 

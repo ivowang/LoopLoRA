@@ -14,6 +14,24 @@
 
 ![局部约束与旧题净变化](constraints.png)
 
+## 各方法的差异与区间
+
+[矢量 PDF](paired.pdf)
+
+![各方法的差异与区间](paired.png)
+
+## 相对 InfLoRA 的终点分差来源
+
+[矢量 PDF](gap-inflora.pdf)
+
+![相对 InfLoRA 的终点分差来源](gap-inflora.png)
+
+## 各旧任务学完后的逐阶段变化
+
+[矢量 PDF](after-exit.pdf)
+
+![各旧任务学完后的逐阶段变化](after-exit.png)
+
 ## 保留同一优化状态的单步复算
 
 [矢量 PDF](finite.pdf)
