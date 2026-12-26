@@ -147,6 +147,9 @@ class TestDecisions(unittest.TestCase):
         self.assertEqual((stats['lost'],stats['lost_below_limit'],stats['lost_output_low']),(2,1,2))
         self.assertEqual((stats['dev_excess'],stats['train_excess']),(2,0))
         self.assertEqual(stats['lost_peak_only'],2)
+        self.assertEqual((stats['start_excess'],stats['lost_excess']),(1,1))
+        self.assertEqual((stats['changed'],stats['torch_changed'],stats['all_agree']),(2,2,2))
+        self.assertAlmostEqual(stats['start_risk'],.05)
         with self.assertRaises(ValueError):
             report.summarize(data,before,[0,1,1,0],[0,1,0,0])
         for field,value in [('path_match',False),('torch_unchanged',True)]:

@@ -1814,7 +1814,7 @@ TRACE 前六次切换的旧题 $\delta_a$ 均值在 Ouro 和 Inkling 上分别�
 
 LGR 等组每项添加一对秩 8 因子。部署时合并所有阶段的增量。InfLoRA 各项冻结输入因子，学习率 0.0005。LGR 等组学习率 0.0003。 顺序 LoRA 只更新一对秩 8 因子，沿用另一台机器上的连续优化器轨迹。两机的训练批次一致，首任务结束后的因子摘要不同。 Multi-depth Fisher 按第 2、3、4 轮读出标定。
 
-[全部阶段矩阵](experiments/lgr/report/matrices.md) · [逐次切换](experiments/lgr/report/switch.md) · [逐项习得与遗忘](experiments/lgr/report/tasks.md) · [旧题失答、恢复与格式](experiments/lgr/report/retention.md) · [配对差和区间](experiments/lgr/report/paired.md) · [训练量、缓存和求解诊断](experiments/lgr/report/training.md) · [旧题再抽样](experiments/lgr/report/revisit.md) · [同一状态的单步复算](experiments/lgr/report/finite.md) · [各项历史约束的作用](experiments/lgr/report/constraints.md) · [实验图](experiments/lgr/report/figures/README.md)
+[全部阶段矩阵](experiments/lgr/report/matrices.md) · [逐次切换](experiments/lgr/report/switch.md) · [逐项习得与遗忘](experiments/lgr/report/tasks.md) · [旧题失答、恢复与格式](experiments/lgr/report/retention.md) · [配对差和区间](experiments/lgr/report/paired.md) · [训练量、缓存和求解诊断](experiments/lgr/report/training.md) · [旧题再抽样](experiments/lgr/report/revisit.md) · [同一状态的单步复算](experiments/lgr/report/finite.md) · [各项历史约束的作用](experiments/lgr/report/constraints.md) · [旧题保护与生成决策](experiments/lgr/report/protection.md) · [实验图](experiments/lgr/report/figures/README.md)
 <!-- /lgr-results -->
 
 **切换实验的预算。** 各组共用第八阶段模型和第九项的 153,536 个监督 token。InfLoRA 沿用原训练环境得到的权重，训练 786,432 个参数，两次标定另读 73,726 个输入 token。LGR 训练 1,572,864 个参数，为教师、历史题与核验另读 1,945,470 个输入 token。生成评测统一使用本机 vLLM 与合并的 BF16 权重。
@@ -1836,6 +1836,21 @@ LGR 的 60 个非核验步均按提议写入，其中 50 步至少有一道旧�
 **历史约束分解。** 对上述 64 个状态，固定候选空间、使用全部旧题信息的修复方向和更新半径，枚举八项旧题不等式的全部 256 个子集。全部约束下的平均最优一阶下降量为 0.041977，移除所有旧题不等式后为 0.042989。按 Shapley 值分摊二者之差，caesar_cipher 和 cryptarithm 合计占 79.50%，isomorphic_strings 和 rotate_matrix 合计占 0.92%。前两项在入口时的开发集分数分别为 0.00 和 0.39，后两项分别为 91.02 和 99.22。第九项完整训练后，前两项合计净失答 1 题，后两项合计净失答 50 题。[单步复算明细](experiments/lgr/report/finite.md) · [逐任务约束分解](experiments/lgr/report/constraints.md)
 
 这 64 个状态中，局部约束代价最高的 4 步合计占总代价的 72.20%。前述两组旧任务在入口分别答对 1 / 512 和 487 / 512 题。第二组失答 58 题、新答对 8 题。分解时固定了包含全部旧题信息的修复方向，只改变求解时纳入的约束子集。
+
+**旧题预测距离与失答。** 观察第九项的切换结果后，用各旧任务退出时的教师和参考答案前缀，在入口及出口重新计算预测距离 $R_8,R_9$。按 $R_9>\max(R_8,0.01)+10^{-6}$ 分组。下表的缓存风险为 256 道训练缓存题的平均 $R_9$，开发风险为入口答对的 1,050 道开发题的平均 $R_9$。末两列的分母分别是该方法中超额和未超额的入口答对题数，分子为其中的失答数。分组使用第九阶段结束后的预测。
+
+| 第九项训练 | 缓存风险 | 开发风险 | 超额组失答 | 未超额组失答 |
+| --- | ---: | ---: | ---: | ---: |
+| LGR | 0.0235 | 0.1116 | 108 / 290 | 9 / 760 |
+| 合并方向 | 0.0301 | 0.1221 | 104 / 282 | 8 / 768 |
+| 按轮方向、逐轮平方 | 0.0219 | 0.1100 | 117 / 294 | 11 / 756 |
+| 合并方向、逐轮平方 | 0.0259 | 0.1322 | 121 / 306 | 3 / 744 |
+| 按样本分组 | 0.0194 | 0.0910 | 98 / 270 | 12 / 780 |
+| 输出回放 | 0.0059 | 0.0493 | 35 / 185 | 14 / 865 |
+| 逐任务 LoRA | 0.7193 | 0.5447 | 355 / 521 | 6 / 529 |
+| InfLoRA | 0.0259 | 0.0097 | 5 / 59 | 7 / 991 |
+
+在 LGR 的 isomorphic_strings 和 rotate_matrix 两项上，64 道缓存题均未超额，487 道入口答对的开发题中有 85 道超额，其中 56 道失答。另取第八阶段原生成序列为前缀，以第八阶段分布为参照。117 道 LGR 失答中有 8 道题的平均距离不超过 0.01，6 道的首次分歧位置距离大于 0.01。训练后端与 vLLM 在首次分歧及之前均逐位一致的 98 道失答中，这两个计数分别为 6、5。[两种前缀和后端复核](experiments/lgr/report/protection.md)
 
 ## 5. 实验范围与重复计量
 

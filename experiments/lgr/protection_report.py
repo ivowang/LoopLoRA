@@ -40,7 +40,12 @@ def summarize(data, before, correct, after):
         return int(sum(bool(predicate(answers[i])) for i in indices))
     def certified(r):
         return r['risk']+1.e-7<r['threshold']
+    selected=np.asarray(correct,dtype=bool)
     measures.update(start=len(answers),lost=len(lost),
+                    start_risk=float(y[selected].sum()),start_excess=int((y[selected]>limit[selected]).sum()),
+                    lost_excess=int(sum(y[int(i)]>limit[int(i)] for i in lost)),
+                    changed=count(lambda r:r['first']>0),all_agree=count(lambda r:r['agree']),
+                    torch_changed=count(lambda r:r['path_match'] and not r['torch_unchanged']),
                     lost_below_limit=int(sum(y[int(i)]<=limit[int(i)] for i in lost)),
                     lost_below_abs=int(sum(y[int(i)]<=EPS for i in lost)),
                     path_match=count(lambda r:r['path_match']),safe_at_eps=count(lambda r:EPS<r['threshold']),
@@ -98,6 +103,14 @@ def render(records=HERE/'records'/'256000',output=HERE/'report',path=None):
         return table([heading,'起点答对','失答','均值小','首处大','后端一致','一致且均值小','一致且首处大'],[
             [r.get('task',label(r['method'])),r['start'],r['lost'],r['lost_output_low'],r['lost_peak_only'],
              r['lost_agree'],r['lost_low_agree'],r['lost_peak_agree']] for r in rows])
+    def initial_table(rows,heading):
+        def rate(a,b):
+            return f"{a} / {b} ({100*a/b:.1f}%)" if b else '—'
+        return table([heading,'起点答对','终点风险','超额组失答','未超额组失答'],[
+            [r.get('task',label(r['method'])),r['start'],
+             f"{r['start_risk']/r['start']:.4f}" if r['start'] else '—',
+             rate(r['lost_excess'],r['start_excess']),rate(r['lost_below_limit'],r['start']-r['start_excess'])]
+            for r in rows])
     initial=totals[0]
     old=[r for r in per_task if r['method']=='fork-loop']
     doc=['# 旧题风险与生成答案的变化',
@@ -113,6 +126,10 @@ def render(records=HERE/'records'/'256000',output=HERE/'report',path=None):
          '这是两端的诊断阈值，训练的单步约束只作用于当步采样的训练题。',
          '失答指开发集从对变错。末两列均只统计失答，其中未超额允许起点已偏离教师，最后一列直接比较终点风险与 0.01。',
          main_table(totals,'方法'),'### LGR 各旧任务',main_table(old,'任务'),
+         '## 限定为入口答对的题',
+         '仍按各项退出时的教师和参考答案前缀计算，表内为终点风险的题平均。每格按失答数、该组题数和失答比例列出。'
+         '超额分组使用第九阶段结束后的模型。不同方法的分组成员可能不同，这些比例描述同一模型内的关联。',
+         initial_table(totals,'方法'),initial_table(old,'LGR 各任务'),
          '## 以第八阶段答对时实际生成的 token 为前缀',
          '改以第八阶段在该生成路径上的预测为参照。均值小表示从对变错且整道题的平均风险不超过 0.01。'
          '首处大为其中首个发生分歧的 token 位置风险大于 0.01 的题。'
@@ -126,7 +143,14 @@ def render(records=HERE/'records'/'256000',output=HERE/'report',path=None):
          table(['方法','起点答对','完整复现','门限足够','实测足够','实测足够但 vLLM 失答'],[
              [label(r['method']),r['start'],r['path_match'],r['safe_at_eps'],r['certified'],r['lost_certified']]
              for r in totals]),
-         'CSV 中风险 before 和 after 是各自面板的题级总和，均值用对应的 n 归一化。']
+         '### 生成序列和读出的一致性',
+         'vLLM 序列改变包括改变答案后仍正确的题。训练后端列只统计第八阶段能完整复现的题，'
+         '检查第九阶段的 argmax 在原路线任一位置是否发生变化。它没有重新生成后续答案。'
+         '首处分歧一致列统计两种后端在首个 vLLM 分歧位置及其之前都相符的题，若无分歧则要求整段相符。',
+         table(['方法','起点答对','vLLM 序列改变','训练后端复现入口','训练后端选择改变','首处分歧一致'],[
+             [label(r['method']),r['start'],r['changed'],r['path_match'],r['torch_changed'],r['all_agree']]
+             for r in totals]),
+         'CSV 中风险 before 和 after 是各自面板的题级总和，均值用对应的 n 归一化。start_risk 用 start 归一化。']
     text(output/'protection.md',doc)
 
 
