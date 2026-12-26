@@ -4,6 +4,7 @@ import csv
 import gzip
 import hashlib
 import json
+from math import fsum
 from pathlib import Path
 
 import numpy as np
@@ -80,16 +81,16 @@ def diagnostic(method,blocks):
     def avg(key):
         return np.average([r[key] for r in blocks],weights=[r['steps'] for r in blocks],axis=0)
     def total(key):
-        return sum(r[key] for r in blocks)
+        return (fsum if isinstance(blocks[0][key],float) else sum)(r[key] for r in blocks)
     def ratio(x,y):
         return x/y if y else None
     grams = avg('cos')
     data = dict(method=method,steps=total('steps'),zero=total('zero'),rank=avg('effective_rank'),
                 cos14=grams[0,3],cos12=grams[0,1],cos23=grams[1,2],cos34=grams[2,3],
-                motion=avg('motion'),ce=sum(r["ce"]*r["tokens"] for r in blocks)/total("tokens"))
+                motion=avg('motion'),ce=fsum(r["ce"]*r["tokens"] for r in blocks)/total("tokens"))
     if 'risk' in blocks[0]:
         exposures = sum((r['k']-1)*r['steps'] for r in blocks)
-        data.update(mean_risk=sum(sum(r['risk'])*r['steps'] for r in blocks)/exposures,
+        data.update(mean_risk=fsum(fsum(r['risk'])*r['steps'] for r in blocks)/exposures,
                     over=100*sum(sum(r['over_by_task']) for r in blocks)/exposures)
     if 'gain' not in blocks[0]:
         return data

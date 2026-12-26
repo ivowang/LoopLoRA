@@ -2,6 +2,7 @@
 import argparse
 import gzip
 import json
+from math import fsum
 import os
 from pathlib import Path
 
@@ -83,7 +84,7 @@ def check_windows(windows,events,signature):
 
 def summary(rows):
     def total(key):
-        return sum(r[key] for r in rows)
+        return (fsum if isinstance(rows[0][key],float) else sum)(r[key] for r in rows)
     result = dict(arm=rows[0]['arm'],n=len(rows),violating_steps=sum(r['violating']>0 for r in rows),
                   violating=total('violating'),pred_violating=total('pred_violating'),
                   fallback=total('fallback'),ce_rises=sum(r['actual']<0 for r in rows))
@@ -124,6 +125,10 @@ def render(output=HERE/'report'):
             "Incomplete replay")
     arm_rows={a:[r for r in rows if r['arm']==a] for a in MODES}
     totals = [summary(v) for v in arm_rows.values()]
+    checked=[r for r in arm_rows['loop'] if r['checked']]
+    unchecked=summary([r for r in arm_rows['loop'] if not r['checked']])
+    require(len(checked)==4 and all(r['scale_used_on_original']==1. for r in arm_rows['loop']
+                                     if not r['checked']), 'Unexpected audit cadence')
     save(output/'finite-steps.csv',rows)
     save(output/'finite-totals.csv',totals)
     save(output/'finite-windows.csv',[dict(cut=c,**summary([r for r in arm_rows[a] if r['cut']==c]))
@@ -162,6 +167,9 @@ def render(output=HERE/'report'):
          '## 训练缓存中的局部风险',
          '每组 512 个题次。超额按更新后超过 $\\max(0.01,R_i)+10^{-6}$ 统计。线性和平方列将局部模型两项与'
          '实际残差变化的对应项分别比较。总误差是预测与实测风险增量的绝对差均值。平均变化及误差均乘 1,000。',risks,
+         f"原 LGR 训练中，4 个核验步有 {sum(r['scale_used_on_original']==0 for r in checked)} 步回退为零，"
+         f"核验后均满足当步上限。60 个非核验步按提议写入，其中 {unchecked['violating_steps']} 步有旧题超额，"
+         f"合计 {unchecked['violating']} / 480 题次。各状态含当前权重、动量和训练批次，权重在零步后相同。",
          '## 同一共享更新只作用于一次调用',
          '各项为缓存题上平方残差的平均值，除比值外均乘 1,000。S 将四个单独干预的响应分别平方相加，'
          'J 先将响应相加再平方。同时写入列为四次调用均改变时的实测平方响应。'

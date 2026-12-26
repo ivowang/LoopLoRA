@@ -2,7 +2,7 @@
 import argparse
 import gzip
 import json
-from math import comb
+from math import comb, fsum
 
 import numpy as np
 
@@ -60,6 +60,53 @@ def solve_all():
     (RECORD.parent/'constraints.json').write_text(json.dumps(out,sort_keys=True,allow_nan=False)+'\n')
 
 
+def influence(records, width, top):
+    """Keep whole chronological blocks intact. Also show sensitivity to extreme states."""
+    size=len(records)
+    require(0<top<size and 0<width<size and size%width==0 and
+            all(a['g']<b['g'] for a,b in zip(records,records[1:])), 'Invalid influence windows')
+    work=np.asarray([r['unrestricted'] for r in records])
+    cost=work-np.asarray([r['all'] for r in records])
+    shares=np.asarray([r['shares'] for r in records])
+    require(cost.sum()>0 and np.allclose(cost,shares.sum(1),atol=1.e-9,rtol=0.), 'Unbalanced cost')
+    ids=np.arange(size)
+    extreme=np.argsort(-cost,kind='stable')[:top]
+    cases=[('all',ids),('trim',np.delete(ids,extreme))]
+    for i in range(size//width):
+        cases.append((f'block{i+1}',ids[ids//width==i]))
+        cases.append((f'omit{i+1}',ids[ids//width!=i]))
+    items=[]
+    for name,idx in cases:
+        loss=cost[idx].sum()
+        local=100*shares[idx].sum(0)/loss if loss>1.e-12 else [None]*shares.shape[1]
+        items.append(dict(subset=name,count=len(idx),portion=100*loss/cost.sum(),
+                          cost_pct=100*loss/work[idx].sum() if work[idx].sum()>0 else None,
+                          **{f'share{j}':v for j,v in enumerate(local)}))
+    return items
+
+
+def influence_text(records,tasks,output,width,top,filename):
+    rows=influence(records,width,top)
+    save(output/filename,rows)
+    def fmt(v):
+        return '—' if v is None else f'{v:.2f}'
+    def describe(s):
+        if s in ('all','trim'):
+            return '全部' if s=='all' else f'移除代价最大的 {top} 步'
+        return ('只取第 ' if s.startswith('block') else '去掉第 ')+s.removeprefix('block').removeprefix('omit')+' 段'
+    grid=[]
+    for r in rows:
+        shares=[r[f'share{j}'] for j in range(len(tasks))]
+        high=int(np.argmax(shares)) if shares[0] is not None else None
+        grid.append([describe(r['subset']),r['count'],fmt(r['portion']),fmt(r['cost_pct']),
+                     tasks[high] if high is not None else '—',fmt(max(shares)) if high is not None else '—'])
+    return ['## 贡献的集中程度',
+            f'按记录顺序每 {width} 步一段。代价为相同候选空间内移除所有旧题约束后多得的一阶下降量。'
+            '总量占比为所选状态的代价之和占全部代价的比例。相对代价为这些状态的代价之和除以其无约束下降量之和。'
+            f'表格仅更换统计子集，所有模型和更新保持不变。[所有任务的比例]({filename})按任务次序从 share0 编至 share7。',
+            table(['记录子集','步数','总量占比 %','相对代价 %','贡献最高项','该项占比 %'],grid)]
+
+
 def render(output=HERE/'report'):
     data=json.loads(gzip.decompress(RECORD.read_bytes()))
     ref=json.loads(gzip.decompress((RECORD.parent/'fork-loop.json.gz').read_bytes()))
@@ -69,7 +116,7 @@ def render(output=HERE/'report'):
         s['g']==r['g'] and digest(s['game'])==r['digest'] and abs(s['game']['chosen']-r['all'])<1.e-6
         and abs(sum(r['shares'])-r['unrestricted']+r['all'])<1.e-9 and r['min_loss']>=-1.e-6
         for s,r in zip(steps,records,strict=True)), "Wrong pressure records")
-    total=sum(r['unrestricted']-r['all'] for r in records)
+    total=fsum(r['unrestricted']-r['all'] for r in records)
     require(total>0 and ref['training']['completion']['signature']==data['signature']
             and ref['training']['completion']['records']==data['training'],"Different experiment")
     before,after=[np.array(data['anchors'][k]) for k in ('before','after')]
@@ -80,7 +127,7 @@ def render(output=HERE/'report'):
         a,b=before[i],after[i]
         items.append(dict(task=t,old8=cells[8,i+1],old9=cells[9,i+1],risk_before=a.mean(),risk_after=b.mean(),
                           above_before=int((a>.01).sum()),above_after=int((b>.01).sum()),
-                          share=100*sum(r['shares'][i] for r in records)/total,
+                          share=100*fsum(r['shares'][i] for r in records)/total,
                           removed=1000*np.mean([r['alone'][i] for r in records])))
     save(output/'constraints.csv',items)
     summary=table(['任务','入口 pass@1','出口 pass@1','入口风险','出口风险','超额题数','约束贡献 %','单独移除'],
@@ -100,7 +147,8 @@ def render(output=HERE/'report'):
         f"加入全部八项后为 {np.mean([r['all'] for r in records]):.6f}。"
         '贡献列为每项 Shapley 值的总和除以两端下降量之差的总和。单独移除列只从全约束集合中拿掉一项，'
         '显示平均恢复的一阶下降量乘 1,000。冗余约束可能在单独移除时几乎没有作用。'
-        '该分解针对给定训练状态的局部目标。它不估计移除某任务后的整段训练效果或开发集得分。'])
+        '该分解针对给定训练状态的局部目标。它不估计移除某任务后的整段训练效果或开发集得分。',
+        *influence_text(records,ref['tasks'][:8],output,16,4,'constraints-windows.csv')])
 
 
 if __name__=='__main__':

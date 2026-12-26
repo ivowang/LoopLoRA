@@ -6,6 +6,18 @@ from experiments.lgr.optim import candidate
 
 
 class TestConstraintAttribution(unittest.TestCase):
+    def test_influence_uses_total_cost_and_paired_task_shares(self):
+        records = [dict(g=i,unrestricted=10.,all=10.-c,shares=[c*s,c*(1-s)])
+                   for i,(c,s) in enumerate([(4.,1.),(1.,.5),(2.,.5),(1.,.5)])]
+        a=pressure.influence(records,2,1)
+        self.assertEqual((a[0]['share0'],a[0]['cost_pct']),(75.,20.))
+        self.assertEqual((a[1]['portion'],a[1]['share0']),(50.,50.))
+        self.assertEqual(a[2]['portion'],62.5)
+        self.assertEqual(a[-1]['share0'],90.)
+        self.assertAlmostEqual(a[-1]['cost_pct'],25.)
+        with self.assertRaises(ValueError):
+            pressure.influence(records,3,1)
+
     def test_duplicate_constraints_have_equal_share(self):
         # Two copies of the same upper bound. Neither alone is necessary.
         game=dict(gram=np.eye(2).tolist(),gain=[1,0],linear=[[1,0],[1,0]],
