@@ -262,6 +262,9 @@ def run(scope,n,arms,output=RECORDS):
     tok = AutoTokenizer.from_pretrained(os.environ["LOOPLORA_OURO_SNAPSHOT"],trust_remote_code=True,
                                          local_files_only=True)
     plan,sizes = p.plan(TAG,n),p.lengths(TAG)
+    _,paired = p.inspect(TAG,n,p.rep.plan(p.schedule_tag(TAG),'mixed'),sizes)
+    require(paired['min_mixed_tasks']==10 and paired['inflora_sha256']==plan.key==digest(plan.batches),
+            "Mismatch between full mixed and serial schedules")
     total = cost(sizes,(x for group in plan.batches for x in group))
     require(total[0]==n and total[2]==p.target(TAG,n), "Wrong training pool")
     for arm in arms:
@@ -272,9 +275,14 @@ def run(scope,n,arms,output=RECORDS):
             work = dict(source=train.SOURCE)
         else:
             work = trace(scope,arm,n,plan,sizes)
+        actual = paired['mixed_sha256'] if arm=='mixed' else plan.key
+        if scope=='control':
+            work.update(schedule=actual)
+        if arm=='mixed':
+            work.update(min_tasks_per_batch=paired['min_mixed_tasks'],steps=paired['steps'],tokens=paired['target_tokens'])
         data = generations(scope,arm,n,plan,names,dev,tok)
         data.update(scope=scope,arm=arm,tag=TAG,n=n,method=method,tasks=list(names),stream_budget=total,
-                    schedule=plan.key,training=work)
+                    schedule=actual,paired_order=plan.key,training=work)
         file = output/str(n)/(method+".json.gz")
         archive.save_gz(file,data)
         print(method,len(data['cells']),'verified cells',sha(file),flush=True)

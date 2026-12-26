@@ -16,7 +16,8 @@ def fixture(scope, arm, length=4):
                   score=0.,**{'pass':[0]*length})
              for k in ks for j,task in enumerate(tasks)]
     return dict(scope=scope,arm=arm,method=name,n=256000,stream_budget=[256000,0,0],
-                tasks=tasks,tag='ouro-crg',decoder=dict(mode='fake'),schedule='h',cells=cells)
+                tasks=tasks,tag='ouro-crg',decoder=dict(mode='fake'),paired_order='h',
+                schedule='joint' if arm=='mixed' else 'h',cells=cells)
 
 
 def set_pass(data,k,j,correct):
@@ -93,6 +94,12 @@ class TestCRGMetrics(unittest.TestCase):
             m.stream(a['mixed'])
         with self.assertRaises(ValueError):
             m.switch(a['mixed'])
+        with self.assertRaises(ValueError):
+            m.validate([dict(mixed,schedule='h'),serial],4)
+        with self.assertRaises(ValueError):
+            m.validate([mixed,dict(serial,schedule='joint')],4)
+        with self.assertRaises(ValueError):
+            m.validate([dict(mixed,paired_order='z'),serial],4)
 
     def test_two_by_two_contrast_and_signed_forgetting(self):
         a = {f'fork-{arm}': np.zeros((10,10,4)) for arm in ['loop','tied','loop-sep','tied-sep']}

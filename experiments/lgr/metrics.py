@@ -27,8 +27,12 @@ def validate(archives, size=256):
         require(scope in ('control','stream','fork') and method not in index and
                 method==(arm if scope=='control' else f'{scope}-{arm}'), "Repeated or invalid method")
         require(item['tag']=='ouro-crg' and len(set(item['tasks']))==len(item['tasks'])==10
-                and all(item[k]==archives[0][k] for k in ('tasks','n','stream_budget','schedule','decoder')),
+                and all(item[k]==archives[0][k] for k in ('tasks','n','stream_budget','paired_order','decoder')),
                 "Unpaired streams or decoding")
+        require((item['schedule']==item['paired_order'])==(method!='mixed'), "Mixed and serial batches conflated")
+        if 'training' in item:
+            log = item['training'].get('configuration',item['training'])
+            require(log.get('schedule',item['schedule'])==item['schedule'], "Training schedule changed")
         ks = [8,9] if scope=='fork' else ([10] if method=='mixed' else range(1,11))
         required = {(k,j) for k in ks for j in range(1,11)}
         require(len(item['cells'])==len(required)==len({(x['k'],x['position']) for x in item['cells']})

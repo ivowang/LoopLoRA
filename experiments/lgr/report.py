@@ -308,6 +308,7 @@ def run(records=HERE/'records',n=256000,output=HERE/'report',paper=None):
         m.require(data['n']==n and data['method']==name,"Record name mismatch")
         archive[name] = data
         evidence.append(dict(method=name,sha256=hashlib.sha256(path.read_bytes()).hexdigest(),
+                             schedule=data['schedule'],paired_order=data['paired_order'],
                              cells=len(data['cells']),source=data['training'].get('source') or
                              data['training']['configuration']['source']))
     panels = m.validate(list(archive.values()))
@@ -338,7 +339,9 @@ def run(records=HERE/'records',n=256000,output=HERE/'report',paper=None):
     text(output/'README.md',[f"# Ouro × CRG　{n//1000}k 跨轮梯度重组",
         direct,'[训练规则和复现](../README.md) · [评测记录摘要](records.csv) · [每一格的答对题数与权重摘要](cells.csv)',
         '同机 vLLM 贪心生成。各项均为种子 101 的固定 256 道开发题。只列已复核的完整结果，'
-        '历史权重重新生成，同起点干预和独立顺序训练分表列出。', '## 同一第八任务前缀',start,switches,
+        '历史权重重新生成，同起点干预和独立顺序训练分表列出。'
+        'Mixed 每批包含十项。它与顺序流在每项内的样本顺序、样本出现次数、监督 token 总量和批宽分布相同。'
+        '记录摘要的 schedule 是各自的完整预算批次顺序，paired_order 是对应的顺序流。', '## 同一第八任务前缀',start,switches,
         '## 从首任务开始的完整轨迹',second,streams,' '.join(notes)])
     if paper:
         relative = direct.replace('](','](experiments/lgr/report/')
