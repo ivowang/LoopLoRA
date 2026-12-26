@@ -22,6 +22,8 @@
 
 训练分类下的 gain 和 tied_gain 比较同一参数状态、同一批数据上的一阶下降量，scale 为训练实际使用的缩步系数。历史分类下的 risk 是更新前的旧训练题平均锚定距离。正式分数使用 [vLLM 评测矩阵](../../experiments/lgr/report/matrices.md)，训练标量不替代生成评测。项目仅接收配置与标量。训练内容、位置信息、梯度和模型均保存在本地。
 
+每套配对结果审计完成后，`lgr-fork-pass1-256k` 与 `lgr-stream-pass1-256k` 分别记录固定起点切换和完整流的任务分数。各指标以方法名开头。seen 取已见任务均值，old8 固定取前八项。instant 是截至当前的对角均值，net_forgetting 排除当前项。Mixed LoRA 只有第 16,000 步。发布与在线回读分别使用 `bash experiments/lgr/run.sh cpu outcomes fork` 和 `bash experiments/lgr/run.sh cpu outcomes fork --verify`。将 fork 换为 stream 可核验完整流。
+
 ## 历史冲突下的分轮校正
 
 [逐条已核验的训练记录](../../experiments/loop_correction/report/swanlab.csv) · [分组结果及运行链接](../../experiments/loop_correction/report/README.md#训练日志) · [复算与追踪命令](../../experiments/loop_correction/README.md#生成复核与日志)

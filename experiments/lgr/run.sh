@@ -11,7 +11,7 @@ case "$gpu" in
   3) cpulist=31-36,107-112 ;;
   cpu)
     case "$module" in
-      audit|tracking|report|finite_report) ;;
+      audit|tracking|report|finite_report|outcomes) ;;
       finite) [[ "$#" == 1 && "$1" == --retain ]] || exit 1 ;;
       *) exit 1 ;;
     esac
@@ -30,7 +30,7 @@ export CUDA_VISIBLE_DEVICES="$gpu" CUDA_DEVICE_ORDER=PCI_BUS_ID CUBLAS_WORKSPACE
 export PYTORCH_ALLOC_CONF=expandable_segments:True HF_HUB_OFFLINE=1 TOKENIZERS_PARALLELISM=false
 export OMP_NUM_THREADS=3 MKL_NUM_THREADS=3 OPENBLAS_NUM_THREADS=1
 export PYTHONPATH="$PWD:$src:$HOME/.cache/looplora/vendor:$base/crg-deps"
-if [[ "$module" == tracking ]]; then
+if [[ "$module" == tracking || "$module" == outcomes ]]; then
   py=${LGR_SWAN_PY:-$HOME/.cache/looplora/swanlab-venv/bin/python}
 elif [[ "$module" == evaluate ]]; then
   py=${LGR_DECODE_PY:-$HOME/miniconda3/envs/sea/bin/python}

@@ -17,7 +17,7 @@ class TestLauncher(unittest.TestCase):
                 return subprocess.run(['bash','experiments/lgr/run.sh',*args],capture_output=True,text=True,env=env,
                                       cwd=Path(__file__).resolve().parents[1])
             for args in [('audit','control','256000','mixed'),('tracking','fork','loop','256000','--verify'),
-                         ('finite','--retain'),('finite_report','--archive')]:
+                         ('finite','--retain'),('finite_report','--archive'),('outcomes','fork','--verify')]:
                 out = launch('cpu',*args)
                 self.assertEqual(out.returncode,0)
                 self.assertEqual(out.stdout,'[] -u -m experiments.lgr.'+' '.join(args))
