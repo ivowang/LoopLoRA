@@ -2,7 +2,7 @@
 
 [研究入口](../../docs/README.md) · [实施计划](../../docs/superpowers/plans/2026-12-26-lgr.md) · [动机数据](https://github.com/ivowang/LoopLoRA/tree/ac6301d3fd2ab7fd9c791521e334d7d3b88a3b08/experiments/inflora_scaling/report/ouro-crg)
 
-[已核验的结果](report/README.md) · [逐阶段矩阵](report/matrices.md) · [第八至九项](report/switch.md) · [逐项习得与遗忘](report/tasks.md)
+[已核验的结果](report/README.md) · [逐阶段矩阵](report/matrices.md) · [第八至九项](report/switch.md) · [逐项习得与遗忘](report/tasks.md) · [按训练阶段分解](report/tasks.md#学习各项任务时的旧题变化)
 
 [配对差与区间](report/paired.md) · [失答、恢复与格式](report/retention.md) · [训练诊断与成本](report/training.md) · [实验图](report/figures/README.md)
 

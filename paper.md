@@ -1817,6 +1817,8 @@ LGR 等组每项添加一对秩 8 因子。部署时合并所有阶段的增量�
 [全部阶段矩阵](experiments/lgr/report/matrices.md) · [逐次切换](experiments/lgr/report/switch.md) · [逐项习得与遗忘](experiments/lgr/report/tasks.md) · [旧题失答、恢复与格式](experiments/lgr/report/retention.md) · [配对差和区间](experiments/lgr/report/paired.md) · [训练量、缓存和求解诊断](experiments/lgr/report/training.md) · [旧题再抽样](experiments/lgr/report/revisit.md) · [同一状态的单步复算](experiments/lgr/report/finite.md) · [各项历史约束的作用](experiments/lgr/report/constraints.md) · [旧题保护与生成决策](experiments/lgr/report/protection.md) · [实验图](experiments/lgr/report/figures/README.md)
 <!-- /lgr-results -->
 
+**按训练阶段分解旧题变化。** 令 $C_k$ 为学习第 $k$ 项后，前 $k-1$ 项相对上一阶段新增答对数减去失答数。相邻阶段的差值沿每一道旧题求和，得到 $P-A=100\sum_{k=2}^{10} C_k/2560$。顺序 LoRA 在第 4、5、9 项分别为 $-263$、$+123$、$-278$ 题，九次切换合计为 $-744$ 题。InfLoRA 和 Multi-depth Fisher 在这九次切换中的合计分别为 $-7$、$-36$ 题。[逐次切换及核验次数](experiments/lgr/report/tasks.md#学习各项任务时的旧题变化)
+
 **切换实验的预算。** 各组共用第八阶段模型和第九项的 153,536 个监督 token。InfLoRA 沿用原训练环境得到的权重，训练 786,432 个参数，两次标定另读 73,726 个输入 token。LGR 训练 1,572,864 个参数，为教师、历史题与核验另读 1,945,470 个输入 token。生成评测统一使用本机 vLLM 与合并的 BF16 权重。
 
 **相同训练状态下的单步复算。** 观察到第九项的早期缩步后，在 LGR 第九项的第 200、600、1,000、1,400 步各保存一份权重和优化器状态。每处重放随后的 16 步，以原记录中的实际更新推进轨迹。各对照在同一状态、同一批新旧题和相同随机投影下计算完整提议，表中读数均在缩步前测量。单步读出使用未合并的当前分支和参考答案前缀。各列交叉熵下降量以 $10^{-3}$ nat 为单位。当前训练批按答案 token 等权，开发题按题等权，最后对 64 步等权。新项共 256 题，旧项共 512 题。最后一列给出 512 个旧训练题次中实测风险超过 $\max(0.01,R_i)+10^{-6}$ 的题次。

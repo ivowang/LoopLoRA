@@ -212,8 +212,32 @@ def switch_tables(output,panels,names):
                   fmt(r['old_delta'],True),r['lost'],r['won'],fmt(r['seen'])] for r in scores])
 
 
-def full_tables(output,panels,names):
+def stage_effects(name,x,names,blocks):
+    """Attribute P-A to old-task score changes at each adjacent transition."""
+    summary = m.stream(x)
+    m.require(not name.startswith('stream-') or {b['k'] for b in blocks}==set(range(2,11)),
+              'Missing training stages')
+    rows = []
+    for i in range(1,10):
+        before,after = x[i-1,:i],x[i,:i]
+        flips = m.flips(before,after)
+        net = flips['won']-flips['lost']
+        row = dict(method=name,stage=i+1,task=names[i],U=100*x[i-1,i].mean(),A=100*x[i,i].mean(),
+                   gain=100*(x[i,i]-x[i-1,i]).mean(),old_at_entry=int(before.sum()),
+                   **flips,old_delta=100*net/before.size,to_P=100*net/x[-1].size)
+        stage = [b for b in blocks if b['k']==i+1]
+        for field in ('checks','reduced','cancelled','zero'):
+            row[field] = sum(b[field] for b in stage) if stage and field in stage[0] else None
+        rows.append(row)
+    difference = fsum(r['to_P'] for r in rows)
+    m.require(abs(difference-(summary['P']-summary['A']))<1.e-10
+              and abs(difference+.9*summary['F'])<1.e-10,'Inconsistent old-task changes')
+    return rows
+
+
+def full_tables(output,panels,names,archive):
     score,details,per_pair,changes = [],[],[],[]
+    effects,by_stage = [],[]
     for name,x in panels.items():
         if name.startswith('fork-'):
             continue
@@ -223,6 +247,13 @@ def full_tables(output,panels,names):
                 details.append(dict(method=name,j=j+1,task=task,P=100*x[9,j].mean()))
             continue
         score.append(dict(method=name,**m.stream(x)))
+        shifts = stage_effects(name,x,names,archive[name]['training'].get('diagnostics',[]))
+        effects.extend(shifts)
+        by_stage += [f'### {label(name)}', table(
+            ['新任务','即时 A','A − U','旧题原对','失答','新答对','旧项均分变化','对 P − A 的贡献','取消 / 核验'],
+            [[r['task'],fmt(r['A']),fmt(r['gain'],True),r['old_at_entry'],r['lost'],r['won'],
+              fmt(r['old_delta'],True),fmt(r['to_P'],True),
+              f"{r['cancelled']} / {r['checks']}" if r['checks'] else '—'] for r in shifts])]
         rows = []
         for j,task in enumerate(names):
             a,p = x[j,j],x[9,j]
@@ -242,9 +273,18 @@ def full_tables(output,panels,names):
     save(output/'stream.csv',score)
     save(output/'tasks.csv',details)
     save(output/'transitions.csv',changes)
-    text(output/'tasks.md',['# 逐任务即时学习与遗忘','[结果入口](README.md) · [每项明细](tasks.csv) · [每次切换的逐项变化](transitions.csv)',
+    save(output/'stage-effects.csv',effects)
+    text(output/'tasks.md',['# 逐任务即时学习与遗忘','[结果入口](README.md) · [每项明细](tasks.csv) · [每次切换的逐项变化](transitions.csv) · [按新任务分解](#学习各项任务时的旧题变化)',
         '在同一道开发题上比较刚学完和终点的对错。首任务未测进入前分数，末任务没有后续更新。'
-        '失答和新答对均按题计，分数和差值为百分制。',*per_pair])
+        '失答和新答对均按题计，分数和差值为百分制。',*per_pair,
+        '## 学习各项任务时的旧题变化',
+        '[按阶段合计](stage-effects.csv) · [核验与实际更新](training.md)',
+        '每行比较学习该任务前后在此前所有任务上的生成结果。旧题原对是该步切换前在旧任务上答对的题数。'
+        '在第 $k$ 项，旧项均分变化为新答对减失答，再除以 $(k-1)×256$，乘 100。'
+        '将分母固定为十项共 2,560 题，得到该次变化对终点与即时分差的贡献。'
+        '同题失答后又恢复会在不同阶段抵消。九行贡献之和等于 $P-A=-0.9F$，表内数字经四舍五入。',
+        '取消指核验后步长缩为零。分母仅为实测核验次数，每项训练共 1,600 步。'
+        '未启用核验的组用横线表示。任务难度、旧项数和训练状态会随阶段变化，表内为同一轨迹的观测。',*by_stage])
     table_rows = []
     for r in score:
         table_rows.append([label(r['method']),fmt(r.get('A')),fmt(r['P']),fmt(r.get('F'),True),
@@ -320,7 +360,7 @@ def run(records=HERE/'records',n=256000,output=HERE/'report',paper=None):
     save(output/'records.csv',evidence)
     matrices(output,archive,panels,names)
     switches = switch_tables(output,panels,names)
-    streams = full_tables(output,panels,names)
+    streams = full_tables(output,panels,names,archive)
     links = ['[全部阶段矩阵](matrices.md)','[逐次切换](switch.md)','[逐项习得与遗忘](tasks.md)',
              retention.render(output,archive,panels),pair_tables(output,panels,names),training_tables(output,archive)]
     for name,path in (('旧题再抽样','revisit.md'),('同一状态的单步复算','finite.md'),
