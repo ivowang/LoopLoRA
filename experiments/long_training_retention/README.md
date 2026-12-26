@@ -49,7 +49,7 @@ python -m "$study.figures"
 
 ```bash
 repo="$PWD"
-git fetch origin looplora/ouro-crg-e1-order
+git fetch origin motivation
 version=bcfc63a029d1437ba89c3d098034365983acb817
 export SOURCE="$WORK/source"
 mkdir -p "$SOURCE"
@@ -163,7 +163,7 @@ CUDA_VISIBLE_DEVICES='' python -m "$study.inflora_archive" \
 [高预算表与逐任务数据](report/inflora-budgets/README.md)仅检查种子 101、原生末轮、固定任务数下的 64k、128k 和 256k。原始输入固定到 `52575ccb4d9ad397fe16dc1914c8abca2402f30a`。在主分支根目录运行以下命令，使用已安装本仓库依赖及原生打分器的环境。需要原始 TRACE、CRG 的开发和测试划分（测试提示用于排除与开发集重叠的题目），无需模型权重或训练日志目录。
 
 ```bash
-git fetch origin looplora/ouro-crg-e1-order
+git fetch origin motivation
 git cat-file -e 52575ccb4d9ad397fe16dc1914c8abca2402f30a^{commit}
 CUDA_VISIBLE_DEVICES='' OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 \
   python -m experiments.long_training_retention.paired_history
