@@ -114,15 +114,19 @@ python -m experiments.lgr.report
 ~~~bash
 bash experiments/lgr/run.sh 0 finite
 bash experiments/lgr/run.sh cpu finite_report --archive
+bash experiments/lgr/run.sh cpu pressure --solve
 ~~~
 
 复算程序单独运行，不打断训练。未暂停时也可在对应断点仍为最新文件时执行保留命令。开发题读出使用训练后端的教师强制前向。pass@1 仍由 vLLM 给出。
+
+在前 900 步发现不同旧任务的抽样风险差异后，追加旧题约束的分解。对上述 64 个冻结状态，固定新任务梯度、候选空间、含全部历史信息的修复方向和随机符号，只改变参与求解的旧题约束子集。每个状态枚举全部 256 个子集。将无约束与全部约束下的一阶下降量之差按 Shapley 值分到八项，另报从全约束中单独移除一项释放的下降量。用两个入口和出口的合并模型复算相同 256 道缓存题上的风险，区分进入第九项时已经存在的漂移和新产生的变化。
 
 **仅从 Git 记录重建。** 结果页使用 Python 和 NumPy。绘图另需 Matplotlib 及中文字体。以下命令在主分支的仓库根目录运行，不需要模型、训练机或云端账号。已归档四个窗口后，第二条命令可重算单步表格。
 
 ~~~bash
 python -m experiments.lgr.report
 python -m experiments.lgr.finite_report
+python -m experiments.lgr.pressure
 python -m experiments.lgr.figures
 python -m experiments.lgr.report --paper paper.md
 ~~~

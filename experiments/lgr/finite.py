@@ -117,6 +117,39 @@ def proposals(steps,grad,cost,h,probe):
 
 
 @torch.no_grad()
+def game(steps,grad,cost,h,probe,chosen):
+    """Freeze the full physical basis, including the common repair column, for subset solves."""
+    total = steps.double().sum(0)
+    repair = -h.sum((0,1)).double()
+    radius = total.norm()
+    basis = torch.cat((total[None],steps.double()[:-1],
+                       (repair*(radius/repair.norm().clamp_min(1.e-30)))[None]))
+    linear,z = project_response(basis,h,probe)
+    response = z.sum(1,keepdim=True)
+    return dict(gram=(basis@basis.T).tolist(),gain=(-(basis@grad.double())).tolist(),
+                linear=linear.tolist(),quad=(response.mT@response).tolist(),
+                limits=(train.EPS-cost.double()).clamp_min(0).tolist(),
+                radius=float(radius),chosen=chosen)
+
+
+@torch.no_grad()
+def anchor_risks(bank,state,data,memo):
+    """Hold the entire cache fixed. Read the committed model with no active branch."""
+    bank.install(state)
+    groups=[]
+    for i in range(8):
+        ids=sorted(j for task,j in memo if task==i)
+        require(len(ids)==32,"Wrong memory size")
+        values=[]
+        for a in range(0,len(ids),8):
+            js=ids[a:a+8]
+            v=model._vectors(bank,[data[i][j] for j in js],[memo[i,j] for j in js])
+            values.extend(float(x.square().sum()) for x in v)
+        groups.append(values)
+    return groups
+
+
+@torch.no_grad()
 def measure(bank,w,rows,old,refs,dev,ce,cost,choices,h,probe):
     r = vectors(bank,w,old,refs)
     require(torch.allclose(torch.stack([v.square().sum() for v in r]),cost,atol=1.e-8,rtol=1.e-6),
@@ -189,7 +222,8 @@ def replay(bank,tip,events,groups,order,train_data,dev_data,cut):
         dev = [dev_data[i][v] for i,v in dev_index(slot)]
         measures = measure(bank,w,rows,old,refs,dev,ce,cost,choices,h,probe)
         out.append(dict(g=g,cut=cut,slot=slot,ce=ce,risk=cost.tolist(),updates=measures,scale=scale,
-                        checked=rec['checks'],exact=digest(rec)))
+                        checked=rec['checks'],exact=digest(rec),
+                        game=game(steps,grad.sum(0),cost,h,probe,info['gain'])))
         w = updated
         print(g,'verified finite responses',flush=True)
     return out
@@ -223,6 +257,13 @@ def run(cuts):
             results = replay(bank,tip,events,schedule[8]['groups'],order,train_data,dev_data,c)
             train.write(base/f'window-{c}.json',dict(signature=digest(cfg),snapshot=sha(snapshot),
                         source=sha(__file__),cut=c,steps=results,peak=torch.cuda.max_memory_allocated()))
+        if (work/'complete.json').is_file():
+            backend.model.eval()
+            memo=train.restore_memory(tip['memory'])
+            final=train.load_stage(work,9,digest(cfg))
+            train.write(base/'anchors.json',dict(signature=digest(cfg),source=sha(__file__),
+                        before=anchor_risks(bank,initial,train_data,memo),
+                        after=anchor_risks(bank,final,train_data,memo)))
 
 
 if __name__=='__main__':

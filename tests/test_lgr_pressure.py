@@ -1,0 +1,37 @@
+import unittest
+import numpy as np
+import torch
+from experiments.lgr import pressure, finite, finite_report
+from experiments.lgr.optim import candidate
+
+
+class TestConstraintAttribution(unittest.TestCase):
+    def test_duplicate_constraints_have_equal_share(self):
+        # Two copies of the same upper bound. Neither alone is necessary.
+        game=dict(gram=np.eye(2).tolist(),gain=[1,0],linear=[[1,0],[1,0]],
+                  quad=np.zeros((2,2,2)).tolist(),limits=[.5,.5],radius=1.,chosen=.5)
+        result=pressure.shapley(game)
+        np.testing.assert_allclose(result['shares'],[.25,.25],atol=1.e-7)
+        np.testing.assert_allclose(result['alone'],[0,0],atol=1.e-7)
+        self.assertAlmostEqual(result['unrestricted'],1.)
+
+    def test_coalition_and_candidate_use_the_same_physical_update(self):
+        torch.manual_seed(851)
+        steps=torch.randn(4,20,dtype=torch.float64)*.1
+        grad,cost=torch.randn(20),torch.tensor([0.,.06,.03])
+        h,probe=torch.randn(3,4,20),torch.randn(3,4,20)
+        move,info=candidate(steps,grad,cost,h,probe,.01,False)
+        game=finite.game(steps,grad,cost,h,probe,info['gain'])
+        finite_report.check_game(game,info)
+        for key in ('gain','linear','limits','radius','chosen'):
+            bad=dict(game)
+            bad[key]=(np.array(game[key])+.2).tolist()
+            with self.subTest(key=key),self.assertRaises(ValueError):
+                finite_report.check_game(bad,info)
+        s=pressure.shapley(game)
+        self.assertAlmostEqual(s['all'],info['gain'],places=6)
+        self.assertAlmostEqual(s['all'],float(-move@grad),places=5)
+        self.assertAlmostEqual(sum(s['shares']),s['unrestricted']-s['all'],places=6)
+        self.assertAlmostEqual(min([0.,*s['shares']]),0.,places=6)
+        with self.assertRaises(ValueError):
+            pressure.shapley(dict(game,chosen=info['gain']+.1))

@@ -43,6 +43,24 @@ def decode(r, arm):
     return result
 
 
+def check_game(game,event):
+    """Map logged physical coefficients back to the summed-column basis."""
+    alpha=np.asarray(event['alpha'])
+    coeff=np.r_[alpha[-2],alpha[:-2]-alpha[-2],alpha[-1]]
+    gram,gain,h,q,limits=(np.asarray(game[k]) for k in ('gram','gain','linear','quad','limits'))
+    cost=np.asarray(event['risk'])
+    require(abs(game['radius']-event['radius'])<1.e-8
+            and abs(game['chosen']-event['gain'])<1.e-7
+            and abs(gain[0]-event['raw_gain'])<1.e-7
+            and abs(coeff@gain-event['gain'])<1.e-7
+            and np.allclose(limits,np.maximum(0,.01-cost),atol=1.e-8,rtol=1.e-6)
+            and np.allclose(cost+h@coeff+(q@coeff)@coeff,event['predicted'],atol=1.e-7,rtol=1.e-6)
+            and np.allclose((q@coeff)@coeff,event['joint'],atol=1.e-7,rtol=1.e-6)
+            and np.allclose(q[:,0,0],event['raw_joint'],atol=1.e-7,rtol=1.e-6)
+            and coeff@gram@coeff <= event['radius']**2*(1.+1.e-5)+1.e-10,
+            "Constraint geometry does not reproduce the recorded optimum")
+
+
 def check_windows(windows,events,signature):
     require(len(windows)==4 and len(events)==1600,"Need all four windows and all original updates")
     rows=[]
@@ -51,6 +69,7 @@ def check_windows(windows,events,signature):
                 w['source']==windows[0]['source'], "Inconsistent frozen replay")
         for i,r in enumerate(w['steps']):
             step = events[cut+i]
+            check_game(r['game'],step)
             require(r['cut']==cut and r['slot']==16*CUTS.index(cut)+i
                     and r['g']==step['g']==12800+cut+i+1 and r['exact']==digest(step)
                     and r['checked']==step['checks'] and r['scale']==step['scale']
@@ -90,7 +109,9 @@ def archive(base):
         snap=base/'diagnostic'/'snapshots'/'loop'/f"restart-{12800+w['cut']:06d}.pt"
         require(sha(snap)==w['snapshot'] and w['source']==sha(finite.__file__),"Wrong replay source")
     check_windows(ws,events,sig)
-    save_gz(RECORD,dict(windows=ws,signature=sig,training=digest(events)))
+    anchors=read(base/'diagnostic'/'anchors.json')
+    require(anchors['signature']==sig and anchors['source']==sha(finite.__file__),"Wrong cache diagnostics")
+    save_gz(RECORD,dict(windows=ws,signature=sig,training=digest(events),anchors=anchors))
 
 
 def render(output=HERE/'report'):
