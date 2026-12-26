@@ -2,6 +2,8 @@
 
 [研究入口](../../docs/README.md) · [实施计划](../../docs/superpowers/plans/2026-12-26-lgr.md) · [动机数据](https://github.com/ivowang/LoopLoRA/tree/ac6301d3fd2ab7fd9c791521e334d7d3b88a3b08/experiments/inflora_scaling/report/ouro-crg)
 
+[已核验的结果](report/README.md) · [逐阶段矩阵](report/matrices.md) · [第八至九项](report/switch.md) · [逐项习得与遗忘](report/tasks.md)
+
 本次限定为 Ouro-1.4B、四次原生调用、CRG 原顺序、种子 101。训练池每项 1,600 题，开发集每项 256 题。主监督为末轮答案 token 的交叉熵，含 EOS。报告开发集贪心 pass@1，和种子 11 测试集结果分开。开始实验前固定以下比较，所有训练均以末步计分。
 
 ## 研究问题和对照
@@ -26,6 +28,8 @@ fork 的参照模型曾用 InfLoRA 训练第 1 至 8 项。该起点不用于估
 | replay | 同样分支、末轮 CE 加当前历史题平均预测距离，系数 1 | 锚定输出回放 |
 
 前五组共用旧题、梯度裁剪、更新半径和一个历史修复方向。最后两组是相同前缀与增量容量的额外对照。原生 InfLoRA 另列，其训练学习率为 0.0005，冻结输入因子。普通串行 LoRA 仅维护一对秩 8 因子，和这里的 plain 分开。混合训练可访问所有任务。后两类完整历史基准不可用作同一起点干预。
+
+本轮采用 256k。第八至九项用表中七组。完整任务流的首批四组为 loop、tied、sample、replay。对照组优先检验拆开循环调用的作用、按样本提供同样数量的方向，以及仅借助旧题回放时的表现。对照的原始权重为 InfLoRA、普通串行 LoRA、Multi-depth Fisher 与 Mixed LoRA。重用原训练，在本机同一环境重新生成。串行 LoRA 的 [256k 归档](https://github.com/ivowang/LoopLoRA/tree/ac6301d3fd2ab7fd9c791521e334d7d3b88a3b08/experiments/inflora_scaling/plain) 逐步核验了 16,000 次更新的有序训练 ID、题数及目标 token 数。其首任务训练后的因子与本机首任务权重不同。
 
 ## 方法
 
@@ -78,3 +82,13 @@ CUDA_VISIBLE_DEVICES='' python -m experiments.lgr.tracking fork loop 256000 --ve
 ~~~
 
 将 loop 换成表中的其他标识即可切换优化规则。不同组分卡独立执行。训练日志里 g 保留原顺序流的全局步，fork 从 12801 开始，stream 首个任务复用已经核验的公共前缀。权重文件和含训练样本索引的断点只在数据盘保存。
+
+**复测与统计。** 复测控制组使用同一脚本。审计使用与训练相同的 Python、依赖和冻结源码，CPU 即可。归档中保留逐题通过标记、终止标记、格式标记、评测输入及输出的摘要。训练归档每百步合计旧题读数及诊断量，逐步原始记录在数据盘以断点摘要核验。仅凭主分支与 NumPy 可重建表格。输出到论文时在最后一行命令后追加 `--paper paper.md`。
+
+~~~bash
+bash experiments/lgr/run.sh 0 evaluate control 256000 inflora mixed serial fisher
+python -m experiments.lgr.audit control 256000 inflora mixed serial fisher
+python -m experiments.lgr.audit fork 256000 loop tied loop-sep tied-sep sample plain replay
+python -m experiments.lgr.audit stream 256000 loop tied sample replay
+python -m experiments.lgr.report
+~~~
