@@ -11,7 +11,7 @@ case "$gpu" in
   3) cpulist=31-36,107-112 ;;
   cpu)
     case "$module" in
-      audit|tracking|report|finite_report|outcomes|pressure|protection_report) ;;
+      audit|tracking|report|finite_report|outcomes|pressure|protection_report|revisit) ;;
       finite) [[ "$#" == 1 && "$1" == --retain ]] || exit 1 ;;
       *) exit 1 ;;
     esac
