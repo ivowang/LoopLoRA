@@ -1809,7 +1809,7 @@ TRACE 前六次切换的旧题 $\delta_a$ 均值在 Ouro 和 Inkling 上分别�
 
 LGR 等组每项添加一对秩 8 因子。部署时合并所有阶段的增量。InfLoRA 各项冻结输入因子，学习率 0.0005。LGR 等组学习率 0.0003。
 
-[全部阶段矩阵](experiments/lgr/report/matrices.md) · [逐次切换](experiments/lgr/report/switch.md) · [逐项习得与遗忘](experiments/lgr/report/tasks.md) · [配对差和区间](experiments/lgr/report/paired.md) · [训练量、缓存和求解诊断](experiments/lgr/report/training.md) · [实验图](experiments/lgr/report/figures/README.md)
+[全部阶段矩阵](experiments/lgr/report/matrices.md) · [逐次切换](experiments/lgr/report/switch.md) · [逐项习得与遗忘](experiments/lgr/report/tasks.md) · [旧题失答、恢复与格式](experiments/lgr/report/retention.md) · [配对差和区间](experiments/lgr/report/paired.md) · [训练量、缓存和求解诊断](experiments/lgr/report/training.md) · [实验图](experiments/lgr/report/figures/README.md)
 <!-- /lgr-results -->
 
 ## 5. 实验范围与重复计量

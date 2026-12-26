@@ -9,6 +9,7 @@ from pathlib import Path
 import numpy as np
 
 from . import metrics as m
+from . import retention
 
 HERE = Path(__file__).resolve().parent
 ARMS = ('loop','tied','loop-sep','tied-sep','sample','replay','plain')
@@ -320,7 +321,7 @@ def run(records=HERE/'records',n=256000,output=HERE/'report',paper=None):
     switches = switch_tables(output,panels,names)
     streams = full_tables(output,panels,names)
     links = ['[全部阶段矩阵](matrices.md)','[逐次切换](switch.md)','[逐项习得与遗忘](tasks.md)',
-             pair_tables(output,panels,names),training_tables(output,archive)]
+             retention.render(output,archive,panels),pair_tables(output,panels,names),training_tables(output,archive)]
     for name,path in (('同一状态的单步复算','finite.md'),('各项历史约束的作用','constraints.md'),
                       ('实验图','figures/README.md')):
         if (output/path).is_file():
