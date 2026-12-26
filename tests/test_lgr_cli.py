@@ -17,10 +17,12 @@ class TestLauncher(unittest.TestCase):
                 return subprocess.run(['bash','experiments/lgr/run.sh',*args],capture_output=True,text=True,env=env,
                                       cwd=Path(__file__).resolve().parents[1])
             for args in [('audit','control','256000','mixed'),('tracking','fork','loop','256000','--verify'),
-                         ('finite','--retain'),('finite_report','--archive'),('outcomes','fork','--verify')]:
+                         ('finite','--retain'),('finite_report','--archive'),('outcomes','fork','--verify'),
+                         ('protection_report',)]:
                 out = launch('cpu',*args)
                 self.assertEqual(out.returncode,0)
                 self.assertEqual(out.stdout,'[] -u -m experiments.lgr.'+' '.join(args))
-            for args in [('cpu','train'),('cpu','evaluate'),('cpu','finite'),('4','train'),('cpu','other')]:
+            for args in [('cpu','train'),('cpu','evaluate'),('cpu','finite'),('4','train'),('cpu','other'),
+                         ('cpu','protection')]:
                 self.assertNotEqual(launch(*args).returncode,0)
             self.assertFalse((folder/'.cache').exists())

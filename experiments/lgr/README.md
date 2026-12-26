@@ -4,6 +4,8 @@
 
 [已核验的结果](report/README.md) · [逐阶段矩阵](report/matrices.md) · [第八至九项](report/switch.md) · [逐项习得与遗忘](report/tasks.md)
 
+[配对差与区间](report/paired.md) · [失答、恢复与格式](report/retention.md) · [训练诊断与成本](report/training.md) · [实验图](report/figures/README.md)
+
 本次限定为 Ouro-1.4B、四次原生调用、CRG 原顺序、种子 101。训练池每项 1,600 题，开发集每项 256 题。主监督为末轮答案 token 的交叉熵，含 EOS。报告开发集贪心 pass@1，和种子 11 测试集结果分开。开始实验前固定以下比较，所有训练均以末步计分。
 
 ## 研究问题和对照
@@ -67,7 +69,9 @@ $$
 
 每批 15 至 17 题。按样本拆分用独立的批矩阵乘法梯度，因 BF16 规约次序不同，最长第九项批次的总梯度相对差约 0.00159。按调用拆分与直接反传的相对差小于 1e-8。所有组保留直接对梯度和更新的一阶矩，用 FP64 将分组更新的舍入差均摊回各列。求解时直接把合并步作为一列，保留其余独立列和修复方向。归一化后去掉低于最大特征值 1e-9 的方向。额外求解合并子问题，若它的局部收益更高，采用该可行解。数值求解报错时退到有效子问题或零步，逐步报告 solver_fallback。图表里将训练用历史探针、形成初始教师的前向及间隔核验的实际重试次数分开统计。
 
-启动脚本中的 LGR_TRAIN_PY、LGR_DECODE_PY 和 LGR_SWAN_PY 可分别指定训练、vLLM 和仅安装 SwanLab 的 Python。训练环境需要 Python 3.11、Clarabel 0.11.1、SciPy 1.17.1。命令中的 cpu 将 CUDA 设备列表设为空，不占用训练卡。固定目录在数据盘。复用 LOOP_CORRECTION_ROOT 下的 prefix 和 controls，前者的首任务可按上一节独立生成。后者仅需原版 InfLoRA 终点文件及其对应存档，逐阶段按已验证的因子数量截取。SwanLab 仅记录签名匹配且已经提交断点的标量，项目为 loora。
+启动脚本中的 LGR_TRAIN_PY、LGR_DECODE_PY 和 LGR_SWAN_PY 可分别指定训练、vLLM 和仅安装 SwanLab 的 Python。训练环境需要 Python 3.11、Clarabel 0.11.1、SciPy 1.17.1。命令中的 cpu 将 CUDA 设备列表设为空，不占用训练卡。固定目录在数据盘。复用 LOOP_CORRECTION_ROOT 下的 prefix 和 controls，前者的首任务可按上一节独立生成。SwanLab 仅记录签名匹配且已经提交断点的标量，项目为 loora。
+
+第九项切换需要 controls 中的原版 InfLoRA 终点文件及其对应存档，逐阶段按已验证的因子数量截取。完整对照复测还需 [Fisher 和 Mixed 的终点](../loop_correction/README.md#生成复核与日志)及 [顺序 LoRA 的十个检查点](../loop_correction/serial_reference.py)，顺序 LoRA 放在 `$LOOP_CORRECTION_ROOT/controls/inflora-20261222/sequential_lora/ouro-crg/256000/models/`。两个历史提交 `56da0881bb3b1119746452cff5ddea658d1acd22` 和 `ac6301d3fd2ab7fd9c791521e334d7d3b88a3b08` 分别提供冻结的训练代码和顺序 LoRA 训练证据。可在主分支直接用 `git archive` 与 `git show` 读取，浅克隆需要先取得原始提交。权重和数据在 Git 外管理。
 
 ~~~bash
 export LGR_ROOT=/data0/ziyi/looplora/lgr-ouro-crg-101
@@ -121,12 +125,41 @@ bash experiments/lgr/run.sh cpu pressure --solve
 
 在前 900 步发现不同旧任务的抽样风险差异后，追加旧题约束的分解。对上述 64 个冻结状态，固定新任务梯度、候选空间、含全部历史信息的修复方向和随机符号，只改变参与求解的旧题约束子集。每个状态枚举全部 256 个子集。将无约束与全部约束下的一阶下降量之差按 Shapley 值分到八项，另报从全约束中单独移除一项释放的下降量。用两个入口和出口的合并模型复算相同 256 道缓存题上的风险，区分进入第九项时已经存在的漂移和新产生的变化。
 
-**仅从 Git 记录重建。** 结果页使用 Python 和 NumPy。绘图另需 Matplotlib 及中文字体。以下命令在主分支的仓库根目录运行，不需要模型、训练机或云端账号。已归档四个窗口后，第二条命令可重算单步表格。
+## 旧题保护与生成决策
+
+第九项的第一批结果中，LGR 在原八项有 117 道题从答对变为答错，其中 116 道仍有有效格式且正常停止。为区分抽样、分布误差和解码决策，追加以下离线检查。使用同一入口和全部八个出口。所有第九项更新完成后才读取开发题，保持原训练权重和评测结果不变。
+
+**各项退出时的分布。** 按每个旧任务退出时的教师和各题参考答案前缀，在固定的 32 道训练缓存题及全部 256 道开发题上分别读取 $R_8$ 和 $R_9$。概率读出复用训练后端，缓存教师来自原始断点，开发题教师来自同一阶段的合并模型。逐阶段 Q/V 权重核对 vLLM 的权重摘要。比较 $R_9$ 与 $\max(R_8,0.01)+10^{-6}$，同时给出绝对风险。这个首尾比较跨越 1,600 步。训练中每道题只在轮到它时参与约束，间隔核验也仅覆盖当步旧题。
+
+**原本答对的生成路径。** 第八阶段在八项上有 1,050 道开发题答对。对每道题使用其真实 vLLM 输出，包括生成的 EOS，在相同前缀上分别读第八和第九阶段的分布。教师和前 32 类都改用第八阶段，计算两端平均风险与首次输出分歧处的单位置风险。部分题允许多种正确答案，这两次计算的参考前缀可以不同。以 vLLM 生成判分，另计训练后端在首次分歧处及其所有前缀逐位复现两个模型贪心选择的题数。
+
+**给定前缀下保持贪心选择的充分条件。** 在第 $t$ 个位置，用 $q_t$ 表示入口的前 32 类与尾部总质量，用 $p_t$ 表示出口在同一分桶下的分布。设入口生成的 token 为 $u$，$b_t$ 是除 $u$ 外最大的分桶质量，包含尾部。定义
+
+$$
+G_t=(\sqrt{q_t(u)}-\sqrt{b_t})_+,\qquad D_t=4\|\sqrt{p_t}-\sqrt{q_t}\|_2^2.
+$$
+
+如果另一 token 的概率达到或超过 $p_t(u)$，它所在的桶的概率也不小于 $p_t(u)$。因此上述平方根向量在这两个坐标上的变化量之差至少为 $G_t$。由柯西不等式，$D_t\ge 2G_t^2$。对长为 $L$ 的整段输出，有
+
+$$
+\frac{1}{L}\sum_t D_t < \frac{2}{L}\min_t G_t^2
+\quad\Longrightarrow\quad
+\text{每个原前缀下的贪心选择均不变。}
+$$
+
+仅在训练后端能逐位复现原输出时计算此界，否则记为零。该界只适用于相同数值后端与前缀，实际风险高于界时无法据此判断是否失答。出口处的保守检查在实测平均风险上加 $10^{-7}$。比较 0.01 与该界用于解释题均风险的单位，训练所用教师、题目和前缀与生成路径检查分开。
+
+在单步重放和第九项全部归档之后，执行 `bash experiments/lgr/run.sh 0 protection`。该步骤不训练，仅读取权重、历史缓存、固定题目与已核验的生成记录，不会改写生成结果。归档保留匿名逐题统计，不包含生成文本、token ID 或分布。
+
+## 仅从 Git 记录重建
+
+结果页使用 Python 和 NumPy。绘图另需 Matplotlib 及中文字体。以下命令在主分支的仓库根目录运行，不需要模型、训练机或云端账号。单步复算、约束分解和生成路径检查各自需要已有归档。
 
 ~~~bash
 python -m experiments.lgr.report
 python -m experiments.lgr.finite_report
 python -m experiments.lgr.pressure
+python -m experiments.lgr.protection_report
 python -m experiments.lgr.figures
 python -m experiments.lgr.report --paper paper.md
 ~~~
