@@ -31,7 +31,7 @@ python -S -B -m unittest experiments.ouro_e1_order.test_e1
 - experiments/ouro_e1_order/README.md 记录实验及范围。plan 是原方案、3,000 个批次与 269 行观测表。checks 保留预检，review.md 汇总复核。
 - experiments/ouro_e1_order/report 包含报告、四张结果表、权重审计、终点生成复验与 records.zip。后者内有 6,000 步训练更新和 66,304 条独立开发集回答。
 - inputs/crg 仅包含 E1 使用的 train 和 dev。原仓库中用于离线核验及源码对照的文件在 looplora 和 experiments 下。
-- 本包不含数 GB 的权重和临时优化器状态。重新训练请使用完整仓库 looplora/ouro-crg-e1-order 分支，参照 experiments/ouro_e1_order/REPRODUCE.md。
+- 本包不含数 GB 的权重和临时优化器状态。重新训练请使用完整仓库 motivation 分支，参照 experiments/ouro_e1_order/REPRODUCE.md。
 """
 
 CHECK = '''"""Check the downloaded E1 evidence on CPU."""

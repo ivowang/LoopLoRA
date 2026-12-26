@@ -53,7 +53,7 @@ LOAD = """# Ouro-1.4B Base 的六个终点适配器
 
 每个 .pt 文件只包含推理用的 48 个 Q/V 投影上的 FP32 LoRA 因子。s 为串行 LoRA，o 为串行 LoopLoRA，m 为混合 LoRA。数字为每项任务的训练遍数。文件 SHA-256、底座摘要与分支数见 adapters.json。
 
-在 LoopLoRA 仓库的 looplora/ouro-crg-e1-order 分支安装复现环境，指定 LOOPLORA_OURO_SNAPSHOT 为固定的 Ouro-1.4B 快照，CUDA_VISIBLE_DEVICES 为单张卡。将适配器解压目录设为 ADAPTERS。下例把 o3 直接合入原始模型，获得可调用原生生成入口的 backend。切换方法时先重载底座。
+在 LoopLoRA 仓库的 motivation 分支安装复现环境，指定 LOOPLORA_OURO_SNAPSHOT 为固定的 Ouro-1.4B 快照，CUDA_VISIBLE_DEVICES 为单张卡。将适配器解压目录设为 ADAPTERS。下例把 o3 直接合入原始模型，获得可调用原生生成入口的 backend。切换方法时先重载底座。
 
 ```python
 import json, os, torch
