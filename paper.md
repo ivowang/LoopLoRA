@@ -1815,7 +1815,7 @@ TRACE 前六次切换的旧题 $\delta_a$ 均值在 Ouro 和 Inkling 上分别�
 
 LGR 等组每项添加一对秩 8 因子。部署时合并所有阶段的增量。InfLoRA 各项冻结输入因子，学习率 0.0005。LGR 等组学习率 0.0003。 顺序 LoRA 只更新一对秩 8 因子，沿用另一台机器上的连续优化器轨迹。两机的训练批次一致，首任务结束后的因子摘要不同。 Multi-depth Fisher 按第 2、3、4 轮读出标定。
 
-[全部阶段矩阵](experiments/lgr/report/matrices.md) · [逐次切换](experiments/lgr/report/switch.md) · [逐项习得与遗忘](experiments/lgr/report/tasks.md) · [旧题失答、恢复与格式](experiments/lgr/report/retention.md) · [配对差和区间](experiments/lgr/report/paired.md) · [训练量、缓存和求解诊断](experiments/lgr/report/training.md) · [旧题再抽样](experiments/lgr/report/revisit.md) · [同一状态的单步复算](experiments/lgr/report/finite.md) · [各项历史约束的作用](experiments/lgr/report/constraints.md) · [完整重放第九项](experiments/lgr/report/trajectory.md) · [旧题保护与生成决策](experiments/lgr/report/protection.md) · [实验图](experiments/lgr/report/figures/README.md)
+[全部阶段矩阵](experiments/lgr/report/matrices.md) · [逐次切换](experiments/lgr/report/switch.md) · [逐项习得与遗忘](experiments/lgr/report/tasks.md) · [旧题失答、恢复与格式](experiments/lgr/report/retention.md) · [配对差和区间](experiments/lgr/report/paired.md) · [训练量、缓存和求解诊断](experiments/lgr/report/training.md) · [旧题再抽样](experiments/lgr/report/revisit.md) · [同一状态的单步复算](experiments/lgr/report/finite.md) · [各项历史约束的作用](experiments/lgr/report/constraints.md) · [完整重放第九项](experiments/lgr/report/trajectory.md) · [旧题保护与生成决策](experiments/lgr/report/protection.md) · [缓存之外的旧题](experiments/lgr/report/coverage.md) · [实验图](experiments/lgr/report/figures/README.md)
 <!-- /lgr-results -->
 
 **按训练阶段分解旧题变化。** 令 $C_k$ 为学习第 $k$ 项后，前 $k-1$ 项相对上一阶段新增答对数减去失答数。相邻阶段的差值沿每一道旧题求和，得到 $P-A=100\sum_{k=2}^{10} C_k/2560$。顺序 LoRA 在第 4、5、9 项分别为 $-263$、$+123$、$-278$ 题，九次切换合计为 $-744$ 题。InfLoRA 和 Multi-depth Fisher 在这九次切换中的合计分别为 $-7$、$-36$ 题。[逐次切换及核验次数](experiments/lgr/report/tasks.md#学习各项任务时的旧题变化)
@@ -1864,6 +1864,20 @@ LGR 的 60 个非核验步均按提议写入，其中 50 步至少有一道旧�
 | InfLoRA | 0.0259 | 0.0097 | 5 / 59 | 7 / 991 |
 
 在 LGR 的 isomorphic_strings 和 rotate_matrix 两项上，64 道缓存题均未超额，487 道入口答对的开发题中有 85 道超额，其中 56 道失答。另取第八阶段原生成序列为前缀，以第八阶段分布为参照。117 道 LGR 失答中有 8 道题的平均距离不超过 0.01，这 8 道中有 6 道在首次分歧位置的距离大于 0.01。训练后端与 vLLM 在首次分歧及之前均逐位一致的 98 道失答中，6 道的题平均距离不超过 0.01，其中 5 道在首次分歧处超过 0.01。[两种前缀和后端复核](experiments/lgr/report/protection.md)
+
+**其余旧训练题。** 固定相同的第八阶段入口和八个第九阶段出口，补测每项未进入当前缓存的 1,568 道旧训练题。表内训练题均已在各自原任务上训练 16 遍。开发列包含全部 2,048 题，上表的开发列只统计入口答对的 1,050 题。各列均值在题内按目标位置等权，题间等权。InfLoRA 与逐任务 LoRA 只复用分组索引，训练第九项时未使用该缓存。
+
+| 阶段与方法 | 缓存 256 题 | 其他旧训练 12,544 题 | 开发 2,048 题 |
+| --- | ---: | ---: | ---: |
+| 共同入口 $R_8$ | 0.01753 | 0.01780 | 0.10419 |
+| LGR $R_9$ | 0.02355 | 0.15818 | 0.34563 |
+| 合并方向 $R_9$ | 0.03007 | 0.16018 | 0.34832 |
+| 按样本分组 $R_9$ | 0.01944 | 0.14580 | 0.31503 |
+| 输出回放 $R_9$ | 0.00594 | 0.04752 | 0.18494 |
+| 逐任务 LoRA $R_9$ | 0.71925 | 0.63140 | 0.76905 |
+| InfLoRA $R_9$ | 0.02594 | 0.02411 | 0.12722 |
+
+在 LGR 的 isomorphic_strings 上，缓存、同项其他训练题和开发题的平均 $R_9$ 依次为 0.000456、0.283140、0.408183。rotate_matrix 的相应均值为 0.000140、0.013283、0.018156。[八组结果、逐项数据与局部敏感度](experiments/lgr/report/coverage.md)
 
 ## 5. 实验范围与重复计量
 
