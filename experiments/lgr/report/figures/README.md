@@ -32,6 +32,18 @@
 
 ![各旧任务学完后的逐阶段变化](after-exit.png)
 
+## 相对合并方向的终点分差来源
+
+[矢量 PDF](gap-stream-tied.pdf)
+
+![相对合并方向的终点分差来源](gap-stream-tied.png)
+
+## 相对输出回放的终点分差来源
+
+[矢量 PDF](gap-stream-replay.pdf)
+
+![相对输出回放的终点分差来源](gap-stream-replay.png)
+
 ## 保留同一优化状态的单步复算
 
 [矢量 PDF](finite.pdf)
