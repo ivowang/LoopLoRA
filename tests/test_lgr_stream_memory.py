@@ -41,12 +41,47 @@ class TestStreamMemory(unittest.TestCase):
             with self.assertRaises(ValueError):
                 sm.references(bank,data,[*range(7)],13,3,bad)
 
+    def test_same_batch_order_including_short_tail_on_each_side_of_boundary(self):
+        torch.manual_seed(17)
+        bank=model.Bank(Tiny(),width=10)
+        data=[row(i) for i in range(32)]
+        original=bank.logits
+        seen=[]
+        def sensitive(batch):
+            logits,targets=original(batch)
+            seen.append(len(batch.ids))
+            logits[:,0]+=len(batch.ids)/4.
+            return logits,targets
+        bank.logits=sensitive
+        refs=sm.references(bank,data,[0,1],13,2,None)
+        from experiments.lgr import coverage
+        self.assertGreater(max(coverage.measure(bank,data,refs)),.001)
+        seen.clear()
+        self.assertEqual(max(sm.matched(bank,data,refs,13)),0.)
+        self.assertEqual(seen,[12,1,12,7])
+        self.assertGreater(max(sm.matched(bank,data,refs,14)),.001)
+        with self.assertRaises(ValueError):
+            sm.matched(bank,data,refs[:-1],13)
+
     def test_dev_flips_are_joined_only_to_originally_correct(self):
         x=np.array([.011,.009,.0001,.9,.011,.01])
         v=sm.failures(x,[1,1,0,0,1,1],[0,1,1,0,1,0])
         self.assertEqual(v,dict(solved=4,lost=2,above=2,lost_above=1))
         with self.assertRaises(ValueError):
             sm.failures(x[:-1],[1]*6,[0]*6)
+
+    def test_identical_logits_use_identical_precision_at_the_cutoff(self):
+        from experiments.lgr import coverage
+        z=torch.randn(1,42,generator=torch.Generator().manual_seed(4))
+        bank=model.Bank(Tiny(),width=10)
+        data=[row(2)]*24
+        bank.logits=lambda batch:(z.repeat(3*len(batch.ids),1),torch.tensor(data[0].target_ids*len(batch.ids)))
+        teacher=sm.references(bank,data,[],12,0,None)
+        z[0,0]+=1.798325715586543
+        original=sm.matched(bank,data,teacher,12)
+        other=coverage.measure(bank,data,teacher)
+        self.assertAlmostEqual(original[0],.01,places=7)
+        self.assertEqual(original,other)
 
     def test_unequal_cohort_size_does_not_weight_the_score(self):
         rows=[dict(panel='active',j=i+1,n=i+1,mean1=i+1,absolute=i+1,sensitivity=.2) for i in range(9)]
@@ -66,7 +101,8 @@ class TestStreamMemory(unittest.TestCase):
 
     def test_census_joins_the_held_out_scores_and_checks_all_counts(self):
         before=dict(risk=[0.]*1856,exact=[1]*1856,sensitivity=[.45]*1856,target=[1.]*1856)
-        steps=[dict(exit=before,end=[.1]*1600+[.02]*64+[.01]*192) for _ in range(9)]
+        steps=[dict(exit=before,end=[.1]*1600+[.02]*64+[.01]*192,
+                    alternate_end=[0.]*1856,alternate_self=[0.]*1856) for _ in range(9)]
         payload=dict(method='stream-loop',verified=256,rows=steps)
         payload['seal']=sm.digest(payload)
         record=dict(method='stream-loop',tasks=list('abcdefghij'),cells=[
@@ -75,6 +111,7 @@ class TestStreamMemory(unittest.TestCase):
         self.assertEqual(len(rows),35)
         self.assertEqual(sum(r['n'] for r in rows),16704)
         self.assertEqual([r['lost_above'] for r in rows if r['panel']=='dev'],[64]*9)
+        self.assertEqual(sm.layout_row('stream-loop',rows)[-1],64*9)
         self.assertEqual(sum(r['absolute'] for r in rows if r['panel']!='dev'),14400)
         self.assertEqual(sm.pool(rows,'released')['n'],466)
         payload['rows'][0]['end'].pop()
@@ -100,7 +137,8 @@ class TestStreamMemory(unittest.TestCase):
                 write(path,record)
                 source=dict(code=sm.sha(sm.__file__),source=sm.sha(path),cohorts='same',method=name,
                             reader=sm.sha(sm.HERE/'coverage.py'),inputs=list(range(9)),
-                            verified=0 if control else 256,rows=[dict(exit=initial,end=[.02]*1856)]*9)
+                            verified=0 if control else 256,rows=[dict(exit=initial,end=[.02]*1856,
+                            alternate_self=[0.]*1856,alternate_end=[.01]*1856)]*9)
                 source['seal']=sm.digest(source)
                 write(root/('memory-'+name+'.json.gz'),source)
             self.assertTrue(sm.section(root,root))

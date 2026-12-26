@@ -11,6 +11,25 @@ from test_lgr_run import Tiny, row
 
 
 class TestTrainingCoverage(unittest.TestCase):
+    def test_cache_layout_uses_own_entry_and_same_item(self):
+        before=np.zeros((8,32))
+        after=np.full((8,32),.011)
+        alternative=before.copy()
+        alternative[:4,:]=.02
+        r=report.paired_layout(before,after,alternative,after)
+        self.assertEqual(r['high8'],256)
+        self.assertEqual(r['high12'],128)
+        self.assertEqual(r['changed'],128)
+        with self.assertRaises(ValueError):
+            report.paired_layout(before,after[:,None,:],alternative,after)
+
+    def test_alternate_layout_does_not_broadcast_columns(self):
+        arrays=[dict(alternate_end=[.1]*1856,alternate_self=[0.]*1856) for _ in range(9)]
+        report.check_columns(arrays)
+        arrays[-1]['alternate_end']=[[.1]]*1856
+        with self.assertRaises(ValueError):
+            report.check_columns(arrays)
+
     def test_measured_risk_matches_trainer_for_all_positions(self):
         torch.manual_seed(819)
         torch.set_num_threads(1)

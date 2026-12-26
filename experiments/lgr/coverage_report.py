@@ -42,11 +42,57 @@ def rows(data,prior,tasks,methods):
     return result
 
 
+def check_columns(items):
+    require(len(items)==9 and all(np.shape(r[k])==(1856,) for r in items
+                                for k in ('alternate_end','alternate_self')),
+            'Unexpected alternate layout dimensions')
+
+
+def paired_layout(before8,end8,before12,end12):
+    a,b,c,d=[np.asarray(x,float) for x in (before8,end8,before12,end12)]
+    require(all(x.shape==(8,32) and np.isfinite(x).all() and x.min()>=0 and x.max()<8.00001
+                for x in (a,b,c,d)), 'Invalid matched cache readout')
+    original=b>np.maximum(a,.01)+1.e-6
+    matched=d>np.maximum(c,.01)+1.e-6
+    return dict(mean8=float(b.mean()),mean12=float(d.mean()),high8=int(original.sum()),
+                high12=int(matched.sum()),changed=int((original!=matched).sum()))
+
+
+def layout_section(records,path,source,names):
+    from . import stream_memory as sm
+    saved=records/'cache-layout.json.gz'
+    if not saved.is_file():
+        return []
+    data=sm.read(saved)
+    require(data['panel']==sm.sha(path) and data['reader']==sm.sha(sm.__file__) and
+            data['code']==sm.sha(HERE/'cache_layout.py') and set(data['after'])==set(names)
+            and data['seal']==digest({k:v for k,v in data.items() if k!='seal'}),'Different cache layout data')
+    before=[t['train'] for t in source['before']]
+    values=[]
+    for name in names:
+        row=paired_layout(before,[t['train'] for t in source['after'][name]],
+                          data['before'],data['after'][name])
+        values.append([label(name),f"{row['mean8']:.5f}",f"{row['mean12']:.5f}",
+                       row['high8'],row['high12'],row['changed']])
+    return ['### 固定前缀的缓存批次复核',
+            '上述 256 道缓存题的教师各按原题序每批最多 12 题计算。补测时从原断点逐题核验教师，'
+            '用每项原顺序的 12、12、8 题三批复算入口与出口。出口与入口都对齐同一题。'
+            '每组使用各自布局下的入口判定超额，末列为两种布局下超额判断不同的题数。'
+            f"入口平均风险从每批 8 题的 {np.mean(before):.5f} 变为原布局的 {np.mean(data['before']):.5f}。"
+            '其他训练题和开发题已在使用相同的 8 题布局，数值沿用上表。',
+            table(['第九项训练','出口 R 8','出口 R 原布局','超额 8','超额原布局','判断改变 / 256'],values)]
+
+
 def render(records=ROOT,output=HERE/'report',path=None):
-    from .stream_memory import section
+    from .stream_memory import METHODS,section
     def read(p):
         return json.loads(gzip.decompress(p.read_bytes()))
-    data=read(path or records/'coverage.json.gz')
+    path=path or records/'coverage.json.gz'
+    data=read(path)
+    for name in METHODS:
+        extra=records/('memory-'+name+'.json.gz')
+        if extra.is_file():
+            check_columns(read(extra)['rows'])
     prior=records/'protection.json.gz'
     require(data['protection']==sha256(prior.read_bytes()).hexdigest(),'Different previous comparison')
     source=read(prior)
@@ -96,7 +142,7 @@ def render(records=ROOT,output=HERE/'report',path=None):
          '各行都在同一固定题目集合上读取。InfLoRA 和普通逐任务 LoRA 训练第九项时没有使用这个缓存。',
          '### LGR 各旧任务终点风险',breakdown('mean1'),
          '不同集合的题目可能有难度差异。这里没有随机化是否接受原任务训练，无法据此估计训练暴露的因果作用。',
-         *section(records,output)])
+         *layout_section(records,path,source,names),*section(records,output)])
 
 
 if __name__=='__main__':

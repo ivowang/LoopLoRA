@@ -24,6 +24,7 @@ class TestLauncher(unittest.TestCase):
                 self.assertEqual(out.returncode,0)
                 self.assertEqual(out.stdout,'[] -u -m experiments.lgr.'+' '.join(args))
             for args in [('cpu','train'),('cpu','evaluate'),('cpu','finite'),('4','train'),('cpu','other'),
-                         ('cpu','protection'),('cpu','trajectory'),('cpu','coverage'),('cpu','stream_memory')]:
+                         ('cpu','protection'),('cpu','trajectory'),('cpu','coverage'),('cpu','stream_memory'),
+                         ('cpu','cache_layout')]:
                 self.assertNotEqual(launch(*args).returncode,0)
             self.assertFalse((folder/'.cache').exists())

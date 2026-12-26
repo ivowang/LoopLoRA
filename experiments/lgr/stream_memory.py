@@ -56,6 +56,25 @@ def references(bank,rows,keep,stop,i,memo):
     return refs
 
 
+def matched(bank,rows,refs,stop):
+    """Repeat capture's exact row order, batch size, padding and two tail batches."""
+    import torch
+    from .memory import residual
+    require(len(rows)==len(refs) and 0<stop<len(rows),'Different panel lengths')
+    risks=[]
+    for start,end in ((0,stop),(stop,len(rows))):
+        for a in range(start,end,12):
+            sl=slice(a,min(a+12,end))
+            ids,q=zip(*refs[sl])
+            sizes=[len(r.target_ids) for r in rows[sl]]
+            require(sizes==[len(v) for v in ids],'Different target lengths')
+            z,target=bank.logits(bank.pack(rows[sl]))
+            require(target.tolist()==[v for row in rows[sl] for v in row.target_ids],'Changed target offsets')
+            diff=residual(z,torch.cat(ids).to(z.device),torch.cat(q).to(z.device))
+            risks.extend(float(v.mean()) for v in diff.double().square().sum(-1).cpu().split(sizes))
+    return risks
+
+
 def sha(path):
     return sha256(Path(path).read_bytes()).hexdigest()
 
@@ -120,12 +139,20 @@ def run(method):
                     'Repeated training or development prompt')
             data['inputs'].append(digest([(r.ids,r.target_ids) for r in rows]))
             refs=references(bank,rows,keep,len(keep)+len(released),i,memo)
-            batch.append((rows,refs))
-            data['rows'].append(dict(exit=coverage.measure(bank,rows,refs,entry=True)))
+            stop=len(keep)+len(released)
+            batch.append((rows,refs,stop))
+            # Independent sensitivity / token readouts retain the common 8-row
+            # analysis batches. Distances use the original teacher batches.
+            meta=coverage.measure(bank,rows,refs,entry=True)
+            comparison=meta['risk']
+            meta['risk']=matched(bank,rows,refs,stop)
+            require(max(meta['risk'])<=1.e-12,'Nonzero distance on identical teacher batches')
+            data['rows'].append(dict(exit=meta,alternate_self=comparison))
             print(method,'checked teacher',i+1,flush=True)
         load(bank,10)
-        for i,(rows,refs) in enumerate(batch):
-            data['rows'][i]['end']=coverage.measure(bank,rows,refs)
+        for i,(rows,refs,stop) in enumerate(batch):
+            data['rows'][i]['end']=matched(bank,rows,refs,stop)
+            data['rows'][i]['alternate_end']=coverage.measure(bank,rows,refs)
             print(method,'checked endpoint',i+1,flush=True)
     data['seal']=digest(data)
     detail(data,record)
@@ -155,8 +182,13 @@ def detail(data,record):
     stats=[]
     for j,row in enumerate(data['rows'],1):
         sizes=split_sizes(j)
-        require(len(row['end'])==1856 and all(len(a)==1856 for a in row['exit'].values()),
+        require(all(len(row[k])==1856 for k in ('end','alternate_self','alternate_end'))
+                and all(len(a)==1856 for a in row['exit'].values()),
                 'Missing old prompts')
+        require(max(row['exit']['risk'])<=1.e-12,'Wrong teacher layout')
+        for field in ('alternate_self','alternate_end'):
+            v=np.asarray(row[field])
+            require(np.isfinite(v).all() and v.min()>=0 and v.max()<8.00001,'Invalid alternative readout')
         pos=0
         for panel,size in zip(PANELS,sizes,strict=True):
             if not size:
@@ -166,6 +198,11 @@ def detail(data,record):
             x={k:v[where] for k,v in row['exit'].items()}
             rec=dict(method=method,j=j,task=record['tasks'][j-1],panel=panel,
                      self_max=max(x['risk']),**summary(x,post))
+            rec.update(other_self=float(np.mean(row['alternate_self'][where])),
+                       other_max=max(row['alternate_self'][where]),
+                       other_end=float(np.mean(row['alternate_end'][where])),
+                       changed_group=int(np.sum((np.asarray(row['alternate_end'][where])>.01)
+                                                !=(np.asarray(post)>.01))))
             if panel=='dev':
                 rec.update(failures(post,cells[j,j],cells[10,j]))
             stats.append(rec)
@@ -231,9 +268,21 @@ def section(records,output):
             '### LGR 按旧任务分解',
             table(['旧任务','保留 R','移出 R','未入 R','开发 R','开发失答','原答对'],
                   [group_by_task(j) for j in range(1,10)]),
-            '逐任务文件的 self_max 为原教师在两种批次布局下的最大自距离。'
-            f"本次全部任务和分组的最大值为 {max(r['self_max'] for r in panels):.3g}。"
-            '对四个使用缓存的组，均逐位复核了最后 256 题所保存的类别和教师张量。']
+            '教师和评测都使用相同的 12 题分批、尾批、顺序和填充。'
+            f"在刚学完时重复计算，最大自距离为 {max(r['self_max'] for r in panels):.3g}。"
+            '对四个使用缓存的组，均逐位复核了最后 256 题所保存的类别和教师张量。',
+            '### 批次布局复核',
+            '下表仅用九项开发题，教师固定为原批次。另以 8 题一批重读相同模型，'
+            '统计自距离、终点距离和按 0.01 分组时改变分组的题数。逐任务文件中的 logits 敏感度和参考答案命中使用 8 题布局。',
+            table(['方法','自距离均值 8','自距离最大 8','终点 R 原布局','终点 R 8','改变分组 / 2,304'],
+                  [layout_row(name,panels) for name in METHODS])]
+
+
+def layout_row(name,panels):
+    rows=[r for r in panels if r['method']==name and r['panel']=='dev']
+    return [label(name),f"{np.mean([r['other_self'] for r in rows]):.6f}",
+            f"{max(r['other_max'] for r in rows):.6f}",f"{np.mean([r['mean1'] for r in rows]):.5f}",
+            f"{np.mean([r['other_end'] for r in rows]):.5f}",sum(r['changed_group'] for r in rows)]
 
 
 if __name__=='__main__':
