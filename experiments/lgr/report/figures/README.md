@@ -20,6 +20,12 @@
 
 ![各方法的差异与区间](paired.png)
 
+## 缓存内外与开发题的终点预测距离
+
+[矢量 PDF](memory.pdf)
+
+![缓存内外与开发题的终点预测距离](memory.png)
+
 ## 相对 InfLoRA 的终点分差来源
 
 [矢量 PDF](gap-inflora.pdf)

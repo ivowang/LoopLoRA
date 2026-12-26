@@ -1,4 +1,5 @@
 """Cached versus non-cached examples from the same old training tasks."""
+import csv
 import gzip
 from hashlib import sha256
 import json
@@ -86,6 +87,74 @@ def layout_section(records,path,source,names,output):
             table(['第九项训练','出口 R 8','出口 R 原布局','超额 8','超额原布局','判断改变 / 256'],values)]
 
 
+def first_eight(rows,method,panel,n):
+    group=[r for r in rows if r['method']==method and r['panel']==panel and int(r['j'])<=8]
+    require(sorted(int(r['j']) for r in group)==list(range(1,9)) and sum(int(r['n']) for r in group)==n,
+            'Different task set or count for the first eight tasks')
+    return float(np.mean([float(r['mean1']) for r in group]))
+
+
+def common_outcomes(x,y,rx,ry):
+    """Use the exact prompts answered correctly at both exits, including later recoveries."""
+    require(x.shape==y.shape and x.ndim==3 and x.shape[:2]==(10,10)
+            and rx.shape==ry.shape==(9,x.shape[2])
+            and all(np.isin(z,[0,1]).all() for z in (x,y))
+            and all(np.isfinite(v).all() and v.min()>=0 and v.max()<8.00001 for v in (rx,ry)),
+            'Unpaired distance or generation record')
+    idx=np.arange(9)
+    cohort=(x[idx,idx]==1)&(y[idx,idx]==1)
+    a,b=x[-1,:9]==1,y[-1,:9]==1
+    data=[]
+    for group,mask in [('all',cohort),('both_retained',cohort&a&b),('lgr_lost',cohort&~a&b),
+                       ('other_lost',cohort&a&~b),('both_lost',cohort&~a&~b)]:
+        rec=dict(group=group,n=int(mask.sum()))
+        for name,values in [('lgr',rx),('other',ry)]:
+            rec[name+'_r']=float(values[mask].mean()) if rec['n'] else None
+            rec[name+'_high']=int((values[mask]>.01).sum())
+        data.append(rec)
+    require(all(sum(r[k] for r in data[1:])==data[0][k] for k in ('n','lgr_high','other_high')),
+            'Inconsistent shared exit counts')
+    return data
+
+
+def common_section(records,output):
+    from . import stream_memory as sm
+    from .metrics import validate
+    records_by_name=[sm.read(records/(name+'.json.gz')) for name in sm.METHODS]
+    panels=validate(records_by_name)
+    dist={}
+    for name in sm.METHODS:
+        rows=sm.read(records/('memory-'+name+'.json.gz'))['rows']
+        # Each saved row has the original 1,600 training prompts, then 256 development prompts.
+        dist[name]=np.asarray([row['end'][1600:] for row in rows])
+    data,values=[],[]
+    target='stream-loop'
+    for other in sm.METHODS:
+        if other==target:
+            continue
+        groups=common_outcomes(panels[target],panels[other],dist[target],dist[other])
+        data.extend(dict(other=other,**row) for row in groups)
+        values.append([label(other),*[r['n'] for r in groups],
+                       *['—' if groups[0][k] is None else f"{groups[0][k]:.5f}" for k in ('lgr_r','other_r')]])
+    save(output/'common-memory.csv',data)
+    with (output/'stream-memory-tasks.csv').open() as handle:
+        task_rows=list(csv.DictReader(handle))
+    sizes=(228,466,12106,2048)
+    subset=[[label(name),*[f'{first_eight(task_rows,name,k,n):.5f}'
+                          for k,n in zip(sm.PANELS,sizes,strict=True)]] for name in sm.METHODS]
+    return ['### 完整流中统一只取前八项',
+            '第九项没有题目移出缓存。为让四列取自相同的任务，均只统计前八项，从各项刚学完时比较到第十阶段。'
+            '每列先按任务内的题目平均，再对八个任务等权。题号分组保持不变，InfLoRA 训练不读缓存。',
+            table(['方法','保留 228 题','移出 466 题','未入 12,106 题','开发 2,048 题'],subset),
+            '### 在相同的已答对开发题上比较',
+            '与[共同答对题分解](retention.md#两种方法刚学完时都答对的题)使用相同条件。逐个对照取前九项中，'
+            '两个方法刚学完该项时都答对的开发题。按第十阶段的生成结果进一步分为四组。'
+            '最后两列在该行的全部共同答对题中按题等权，使用相同题号和参考答案前缀，各自以自己的历史模型为教师。',
+            table(['对照','共同答对','终点都对','仅 LGR 失答','仅对照失答','终点都错','LGR 的 R','对照的 R'],values),
+            '分组使用训练后的生成结果，仅描述同题上的变化。'
+            '[每组的距离和高于 0.01 的题数](common-memory.csv)中 all 为合计，其余四组互斥。']
+
+
 def render(records=ROOT,output=HERE/'report',path=None):
     from .stream_memory import METHODS,section
     def read(p):
@@ -123,6 +192,10 @@ def render(records=ROOT,output=HERE/'report',path=None):
         [[title,r['n'],f"{100*r['target']:.2f}",f"{100*r['exact']:.2f}",f"{r['sensitivity']:.6f}",
           f"{r['mean0']:.5f}"] for title,r in zip(TITLE,combined[:3],strict=True)])
     outcomes=table(['第九项训练','缓存风险','其余训练风险','开发风险','缓存超额 %','其余训练超额 %','开发超额 %'],methods)
+    layouts=layout_section(records,path,source,names,output)
+    streams=section(records,output)
+    if streams:
+        streams.extend(common_section(records,output))
     def breakdown(k):
         row=[]
         for t in tasks:
@@ -145,7 +218,7 @@ def render(records=ROOT,output=HERE/'report',path=None):
          '各行都在同一固定题目集合上读取。InfLoRA 和普通逐任务 LoRA 训练第九项时没有使用这个缓存。',
          '### LGR 各旧任务终点风险',breakdown('mean1'),
          '不同集合的题目可能有难度差异。这里没有随机化是否接受原任务训练，无法据此估计训练暴露的因果作用。',
-         *layout_section(records,path,source,names,output),*section(records,output)])
+         *layouts,*streams])
 
 
 if __name__=='__main__':

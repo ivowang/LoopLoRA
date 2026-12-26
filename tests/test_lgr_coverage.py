@@ -11,6 +11,41 @@ from test_lgr_run import Tiny, row
 
 
 class TestTrainingCoverage(unittest.TestCase):
+    def test_first_eight_use_the_same_tasks_and_equal_task_weights(self):
+        rows=[dict(j=i,method='m',panel='active',n=i,mean1=i/10) for i in range(1,10)]
+        self.assertAlmostEqual(report.first_eight(rows,'m','active',36),.45)
+        with self.assertRaises(ValueError):
+            report.first_eight(rows,'m','active',45)
+        with self.assertRaises(ValueError):
+            report.first_eight(rows[1:]+[rows[2]],'m','active',38)
+
+    def test_paired_development_distance_conditions_on_both_having_solved_the_question(self):
+        x,y=np.zeros((10,10,5)),np.zeros((10,10,5))
+        x[1,1]=[1,1,1,1,1]
+        y[1,1]=[1,1,1,1,0]
+        x[-1,1]=[1,0,1,0,1]
+        y[-1,1]=[1,1,0,0,0]
+        x[-1,-1]=y[-1,-1]=1
+        rx,ry=np.zeros((9,5)),np.zeros((9,5))
+        rx[1]=[0,.02,.01,.05,5.]
+        ry[1]=[0,0,.02,.04,0]
+        counts=report.common_outcomes(x,y,rx,ry)
+        self.assertEqual([row['n'] for row in counts],[4,1,1,1,1])
+        self.assertEqual([row['group'] for row in counts],
+                         ['all','both_retained','lgr_lost','other_lost','both_lost'])
+        self.assertAlmostEqual(counts[0]['lgr_r'],.02)
+        self.assertAlmostEqual(counts[0]['other_r'],.015)
+        self.assertEqual([r['lgr_high'] for r in counts],[2,0,1,0,1])
+        self.assertAlmostEqual(counts[2]['lgr_r'],.02)
+        self.assertEqual(counts[2]['other_r'],0.)
+        with self.assertRaises(ValueError):
+            report.common_outcomes(x,y,rx,ry[:,None])
+        ry[1,2]=np.nan
+        with self.assertRaises(ValueError):
+            report.common_outcomes(x,y,rx,ry)
+        empty=report.common_outcomes(np.zeros_like(x),y,rx,rx)
+        self.assertTrue(all(row['n']==0 and row['other_r'] is None for row in empty))
+
     def test_cache_layout_uses_own_entry_and_same_item(self):
         before=np.zeros((8,32))
         after=np.full((8,32),.011)
