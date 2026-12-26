@@ -58,7 +58,7 @@ def paired_layout(before8,end8,before12,end12):
                 high12=int(matched.sum()),changed=int((original!=matched).sum()))
 
 
-def layout_section(records,path,source,names):
+def layout_section(records,path,source,names,output):
     from . import stream_memory as sm
     saved=records/'cache-layout.json.gz'
     if not saved.is_file():
@@ -68,13 +68,16 @@ def layout_section(records,path,source,names):
             data['code']==sm.sha(HERE/'cache_layout.py') and set(data['after'])==set(names)
             and data['seal']==digest({k:v for k,v in data.items() if k!='seal'}),'Different cache layout data')
     before=[t['train'] for t in source['before']]
-    values=[]
+    values,comparisons=[],[]
     for name in names:
         row=paired_layout(before,[t['train'] for t in source['after'][name]],
                           data['before'],data['after'][name])
+        comparisons.append(dict(method=name,**row))
         values.append([label(name),f"{row['mean8']:.5f}",f"{row['mean12']:.5f}",
                        row['high8'],row['high12'],row['changed']])
+    save(output/'cache-layout.csv',comparisons)
     return ['### 固定前缀的缓存批次复核',
+            '[按相同题号复算的两种布局](cache-layout.csv)',
             '上述 256 道缓存题的教师各按原题序每批最多 12 题计算。补测时从原断点逐题核验教师，'
             '用每项原顺序的 12、12、8 题三批复算入口与出口。出口与入口都对齐同一题。'
             '每组使用各自布局下的入口判定超额，末列为两种布局下超额判断不同的题数。'
@@ -142,7 +145,7 @@ def render(records=ROOT,output=HERE/'report',path=None):
          '各行都在同一固定题目集合上读取。InfLoRA 和普通逐任务 LoRA 训练第九项时没有使用这个缓存。',
          '### LGR 各旧任务终点风险',breakdown('mean1'),
          '不同集合的题目可能有难度差异。这里没有随机化是否接受原任务训练，无法据此估计训练暴露的因果作用。',
-         *layout_section(records,path,source,names),*section(records,output)])
+         *layout_section(records,path,source,names,output),*section(records,output)])
 
 
 if __name__=='__main__':

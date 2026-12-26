@@ -241,6 +241,57 @@ def pressure_plot(plt,values):
     return fig
 
 
+def memory_data(fork,layout,stream):
+    """Compare task means, preserving the different sampling frames at stages 9 and 10."""
+    from .stream_memory import METHODS as retained
+    by_method={r['method']:r for r in layout}
+    by_group={(scope,r['method'],r['panel']):r for scope,items in enumerate([fork,stream]) for r in items}
+    m.require(len(by_method)==len(layout) and len(by_group)==len(fork)+len(stream),
+              'Duplicate coverage row')
+    def read(scope,name,panel,n):
+        row=by_group.get((scope,name,panel))
+        m.require(row is not None and int(row['n'])==n,'Coverage population mismatch')
+        return float(row['mean1'])
+    common,full=[],[]
+    for name in retained:
+        other=name.replace('stream-','fork-')
+        matched=by_method.get(other)
+        m.require(matched is not None and abs(read(0,other,'cached',256)-float(matched['mean8']))<1.e-10,
+                  'Cache batch layout and coverage refer to different items')
+        common.append([float(matched['mean12']),read(0,other,'other',12544),read(0,other,'dev',2048)])
+        full.append([read(1,name,'active',256),read(1,name,'never',13678),read(1,name,'dev',2304)])
+    data=np.array([common,full])
+    m.require(np.isfinite(data).all() and data.min()>=0 and data.max()<8.00001, 'Invalid distance')
+    return [label(name) for name in retained],data
+
+
+def memory_plot(plt,names,data):
+    from matplotlib.colors import LinearSegmentedColormap, Normalize
+    fig,axes=plt.subplots(1,2,figsize=(13.6,6.8))
+    fig.subplots_adjust(left=.147,right=.963,bottom=.204,top=.607,wspace=.122)
+    header(fig,'OLD TASKS   /   REFERENCE PREFIX','旧题的终点预测距离',
+           '对每道题比较原任务刚学完和终点的输出分布。沿参考答案前缀计算距离 R，对各旧任务等权平均。两图颜色刻度相同。')
+    cmap=LinearSegmentedColormap.from_list('distance',['#f3f8fb','#a0c6df','#3071a6','#0d334d'])
+    norm=Normalize(vmin=0,vmax=max(.1,np.ceil(10*data.max())/10))
+    titles=['同一第八阶段模型更新一项  ·  前八项','各自训练到第十项  ·  前九项']
+    columns=[['缓存  256','其余训练  12,544','开发  2,048'],
+             ['缓存  256','从未入缓存  13,678','开发  2,304']]
+    for k,(ax,values) in enumerate(zip(axes,data,strict=True)):
+        ax.set_title(titles[k],pad=16,fontsize=13)
+        sm=ax.imshow(values,cmap=cmap,norm=norm,aspect='auto')
+        ax.set_xticks(range(3),columns[k])
+        ax.xaxis.tick_top()
+        ax.set_yticks(range(len(names)),names if not k else ['']*len(names))
+        ax.tick_params(length=0,pad=9,labelsize=10.7,labelcolor=INK)
+        for (i,j),v in np.ndenumerate(values):
+            dark=np.dot(cmap(norm(v))[:3],[.2126,.7152,.0722])<.54
+            ax.text(j,i,f'{v:.4f}',ha='center',va='center',fontsize=12.2,color='white' if dark else INK)
+    fig.colorbar(sm,cax=fig.add_axes([.728,.12,.234,.022]),orientation='horizontal').ax.tick_params(length=0,labelsize=9)
+    fig.text(.034,.121,'左图的其余训练题包含未进入第九阶段缓存的全部旧训练题。右图另排除曾入缓存后移出的 466 题。',color=GRAY,fontsize=10.4)
+    fig.text(.034,.055,'InfLoRA 只按相同题号分组。每种方法使用自身的历史教师。数值越大表示相对该教师变化越大。',color=GRAY,fontsize=10.4)
+    return fig
+
+
 def run(records=HERE/'records',report=HERE/'report',output=None):
     from experiments.long_training_retention.figures import setup, save
     plt=setup()
@@ -268,8 +319,12 @@ def run(records=HERE/'records',report=HERE/'report',output=None):
         full=read_csv('trajectory-tasks.csv') if (report/'trajectory-tasks.csv').exists() else None
         values=pressure_data(read_csv('constraints.csv'),read_csv('switch-tasks.csv'),full)
         save(plt,pressure_plot(plt,values),output,'constraints')
+    if (report/'stream-memory.csv').exists():
+        values=memory_data(read_csv('coverage.csv'),read_csv('cache-layout.csv'),read_csv('stream-memory.csv'))
+        save(plt,memory_plot(plt,*values),output,'memory')
     views = [('switch','同一个第八阶段模型学习新任务'),('constraints','局部约束与旧题净变化'),
              ('paired','各方法的差异与区间'),
+             ('memory','缓存内外与开发题的终点预测距离'),
              ('gap-inflora','相对 InfLoRA 的终点分差来源'), ('after-exit','各旧任务学完后的逐阶段变化'),
              ('gap-stream-tied','相对合并方向的终点分差来源'),
              ('gap-stream-sample','相对按样本分组的终点分差来源'),

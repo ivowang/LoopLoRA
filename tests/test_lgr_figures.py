@@ -4,6 +4,28 @@ from experiments.lgr import figures
 
 
 class TestPlottedData(unittest.TestCase):
+    def test_memory_panels_use_matched_batches_and_keep_the_two_estimates_separate(self):
+        fork,layout,stream=[],[],[]
+        for i,arm in enumerate(('loop','tied','sample','replay','inflora')):
+            left=arm if i==4 else 'fork-'+arm
+            right=arm if i==4 else 'stream-'+arm
+            for panel,n,avg in [('cached',256,.20),('other',12544,.23),('dev',2048,.34)]:
+                fork.append(dict(method=left,panel=panel,n=n,mean1=avg))
+            layout.append(dict(method=left,mean8=.20,mean12=.12+i*.01))
+            for panel,n,avg in [('active',256,.02),('released',466,.91),('never',13678,.35),('dev',2304,.47)]:
+                stream.append(dict(method=right,panel=panel,n=n,mean1=avg+i*.01))
+        labels,data=figures.memory_data(fork[::-1],layout[::-1],stream)
+        self.assertEqual(labels[0],'LGR')
+        self.assertEqual(data.shape,(2,5,3))
+        np.testing.assert_allclose(data[:,4],[[.16,.23,.34],[.06,.39,.51]])
+        with self.assertRaises(ValueError):
+            figures.memory_data(fork,[*layout,layout[1]],stream)
+        with self.assertRaises(ValueError):
+            figures.memory_data(fork,layout,stream[:-1])
+        layout[2]['mean8']=.21
+        with self.assertRaises(ValueError):
+            figures.memory_data(fork,layout,stream)
+
     def test_per_task_and_mean_decomposition(self):
         a,b = np.zeros((10,10,4)),np.zeros((10,10,4))
         a[0,0,:]=1

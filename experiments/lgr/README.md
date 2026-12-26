@@ -4,7 +4,7 @@
 
 [已核验的结果](report/README.md) · [逐阶段矩阵](report/matrices.md) · [第八至九项](report/switch.md) · [逐项习得与遗忘](report/tasks.md) · [按训练阶段分解](report/tasks.md#学习各项任务时的旧题变化)
 
-[配对差与区间](report/paired.md) · [失答、恢复与格式](report/retention.md) · [训练诊断与成本](report/training.md) · [实验图](report/figures/README.md)
+[配对差与区间](report/paired.md) · [失答、恢复与格式](report/retention.md) · [训练诊断与成本](report/training.md) · [缓存内外对照](report/coverage.md) · [实验图](report/figures/README.md)
 
 本次限定为 Ouro-1.4B、四次原生调用、CRG 原顺序、种子 101。训练池每项 1,600 题，开发集每项 256 题。主监督为末轮答案 token 的交叉熵，含 EOS。报告开发集贪心 pass@1，和种子 11 测试集结果分开。开始实验前固定以下比较，所有训练均以末步计分。
 
@@ -85,9 +85,13 @@ bash experiments/lgr/run.sh 0 train stream loop 256000
 bash experiments/lgr/run.sh 0 evaluate stream 256000 loop
 bash experiments/lgr/run.sh cpu tracking fork loop 256000
 bash experiments/lgr/run.sh cpu tracking fork loop 256000 --verify
+bash experiments/lgr/run.sh cpu tracking stream loop 256000
+bash experiments/lgr/run.sh cpu tracking stream loop 256000 --verify
 ~~~
 
-将 loop 换成表中的其他标识即可切换优化规则。不同组分卡独立执行。训练日志里 g 保留原顺序流的全局步，fork 从 12801 开始，stream 首个任务复用已经核验的公共前缀。权重文件和含训练样本索引的断点只在数据盘保存。
+将 loop 换成表中的其他标识即可切换优化规则。不同组分卡独立执行。训练日志里 g 保留原顺序流的全局步，fork 从 12801 开始，stream 首个任务复用已经核验的公共前缀。权重文件和含训练样本索引的断点只在数据盘保存。每个新增训练都需要先记录训练标量、再以 `--verify` 回读，之后才能执行下面的审计。训练清单建立后即可在另一个终端启动记录。已有完成记录时只需回读。
+
+生成可按已经写完的阶段分卡。以完整流 sample 为例，一张卡先跑 `bash experiments/lgr/run.sh 3 evaluate stream 256000 sample --stages 1 2 3 4 5 6 7 8 9`，第十阶段完成后另一张卡跑 `bash experiments/lgr/run.sh 0 evaluate stream 256000 sample --stages 10`。两部分写入独立的阶段目录，审计按完整的 100 格检查模型、解码器、输入题序和逐题判分。
 
 **复测与统计。** 复测控制组使用同一脚本。审计使用与训练相同的 Python、依赖和冻结源码，CPU 即可。归档中保留逐题通过标记、终止标记、格式标记、评测输入及输出的摘要。训练归档每百步合计旧题读数及诊断量，逐步原始记录在数据盘以断点摘要核验。仅凭主分支与 NumPy 可重建表格。输出到论文时在最后一行命令后追加 `--paper paper.md`。
 
