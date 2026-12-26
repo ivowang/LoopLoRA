@@ -11,6 +11,25 @@ from experiments.lgr.train import digest, write, write_stage
 
 
 class TestReview(unittest.TestCase):
+    def test_control_paths_cannot_collide_with_the_rank_growing_plain_arm(self):
+        from experiments.lgr.evaluate import ARMS, deployment
+        from experiments.lgr.train import ARMS as trained
+        self.assertEqual(ARMS, trained)
+        self.assertEqual(deployment('control','serial'),('serial','plain'))
+        self.assertEqual(deployment('stream','plain'),('stream-plain','inflora'))
+        self.assertEqual(deployment('fork','plain'),('fork-plain','inflora'))
+        for key in ('inflora','fisher','mixed'):
+            self.assertEqual(deployment('control',key),(key,key))
+        for mode,arm in [('control','plain'),('stream','serial'),('fork','mixed'),('control','../')]:
+            with self.assertRaises(ValueError):
+                deployment(mode,arm)
+
+    def test_mixed_has_no_fake_diagonal(self):
+        self.assertEqual(wanted('control', None, 'mixed'),[10])
+        self.assertEqual(wanted('control', None, 'serial'),list(range(1,11)))
+        with self.assertRaises(ValueError):
+            wanted('control',[9],'mixed')
+
     def test_scope(self):
         self.assertEqual(wanted("fork", None), [8,9])
         self.assertEqual(wanted("stream", [4,5]), [4,5])

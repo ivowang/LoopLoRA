@@ -1,5 +1,6 @@
 """Verified merged Q/V loading and common vLLM decoding for LGR and controls."""
 import argparse
+from functools import lru_cache
 from importlib.metadata import version
 import json
 import os
@@ -13,10 +14,37 @@ from experiments.long_training_retention.measure import grade
 from experiments.loop_correction import evaluate as common
 
 TAG = "ouro-crg"
+SERIAL_SOURCE = 'ac6301d3fd2ab7fd9c791521e334d7d3b88a3b08'
+CONTROLS = ('inflora', 'mixed', 'serial', 'fisher')
+# Evaluation runs in a vLLM environment without the training-time solver.
+ARMS = ('loop', 'tied', 'loop-sep', 'tied-sep', 'sample', 'plain', 'replay')
 
 
-def wanted(scope, stages):
-    allowed = {'fork': [8, 9], 'stream': list(range(1,11))}[scope]
+def deployment(scope, arm):
+    if scope == 'control' and arm in CONTROLS:
+        return arm, 'plain' if arm == 'serial' else arm
+    if scope in ('fork', 'stream') and arm in ARMS:
+        return f'{scope}-{arm}', 'inflora'
+    raise ValueError("Unsupported scope or method")
+
+
+@lru_cache(maxsize=3)
+def serial_loader(n):
+    from experiments.loop_correction import serial_reference as serial
+    return serial.loader({n:serial.published(n, SERIAL_SOURCE)})
+
+
+def control_stage(arm, n, k):
+    deployment('control', arm)
+    wanted('control', [k], arm)
+    if arm == 'serial':
+        return serial_loader(n)('plain', TAG, n, k)
+    return common.checkpoint(arm, TAG, n, k)
+
+
+def wanted(scope, stages, arm=None):
+    allowed = {'fork': [8, 9], 'stream': list(range(1,11)),
+               'control': [10] if arm == 'mixed' else list(range(1,11))}[scope]
     stages = allowed if stages is None else stages
     if not stages or len(set(stages)) != len(stages) or not set(stages).issubset(allowed):
         raise ValueError("Unexpected evaluation stage")
@@ -53,13 +81,16 @@ def run(scope, arms, n, stages):
     write(dest/'decoders'/(code+'.json'), decoder)
     with common.engines(TAG, 'vllm', ev) as (backend, worker):
         for arm in arms:
-            method = f'{scope}-{arm}'
-            for k in wanted(scope, stages):
-                state, key = candidate_stage(base/scope/str(n)/arm,scope,arm,n,k,schedule)
+            method, layout = deployment(scope,arm)
+            for k in wanted(scope, stages,arm):
+                if scope == 'control':
+                    state, key = control_stage(arm,n,k)
+                else:
+                    state, key = candidate_stage(base/scope/str(n)/arm,scope,arm,n,k,schedule)
                 out = dest/method/TAG/str(n)/f'stage-{k}'
                 # The serialization is a list of ordinary (A, B) pairs, in the same
                 # order and FP32 sum-before-cast convention as the InfLoRA reader.
-                with lock(out/'worker.lock'), common.installed(backend,worker,state,"inflora",4) as folded:
+                with lock(out/'worker.lock'), common.installed(backend,worker,state,layout,4) as folded:
                     for j, (name, rows) in enumerate(zip(names, dev, strict=True), 1):
                         cap = ev.EVAL_TOKENS[name]
                         src = dict(task=name, position=j, model=key, kind='primary', engine='vllm',
@@ -84,7 +115,7 @@ def run(scope, arms, n, stages):
 
 if __name__ == '__main__':
     parser = argparse.ArgumentParser()
-    parser.add_argument('scope', choices=['stream','fork'])
+    parser.add_argument('scope', choices=['stream','fork','control'])
     parser.add_argument('n', type=int)
     parser.add_argument('arms', nargs='+')
     parser.add_argument('--stages', nargs='+', type=int)
