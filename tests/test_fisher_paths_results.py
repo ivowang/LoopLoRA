@@ -42,6 +42,23 @@ def test_development_file_chain():
     assert sum(sum(x["counts"]) for x in proof["runs"].values()) == 240
 
 
+def test_historical_hash_is_strict_on_the_original_training_files(tmp_path):
+    import shutil
+    receipt = results.read(results.PRE / 'preparation.json')
+    snapshot = results.read(results.PRE / 'training-sources.json')
+    for name in snapshot['modules']:
+        shutil.copyfile(results.BASE.REPO / 'looplora' / name, tmp_path / name)
+    (tmp_path / 'later_module.py').write_text('# new experiment')
+    assert results.archived_hash(tmp_path) == receipt['source_sha256']
+    with (tmp_path / 'training.py').open('a') as changed:
+        changed.write('# changed')
+    with pytest.raises(ValueError):
+        results.archived_hash(tmp_path)
+    (tmp_path / 'training.py').unlink()
+    with pytest.raises(ValueError):
+        results.archived_hash(tmp_path)
+
+
 def test_history_uses_training_updates_not_average_of_stages():
     stage = {"task": "a", "updates": 2, "seconds": 3.2, "mean_weighted_regularizer": 0.0}
     cal = {"trace_sum": 3.0, "captured_trace_sum": 2.0, "tokens": 8, "seconds": 1.0}

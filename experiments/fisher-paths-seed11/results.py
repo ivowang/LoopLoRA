@@ -56,6 +56,22 @@ def journal(cfg, data, stage, row, checkpoint, expected):
         raise ValueError(f"Published score row {stage} does not match the stage journal.")
 
 
+def archived_hash(folder):
+    """Recompute the original wildcard hash over the receipt commit's module set.
+
+    Subsequent standalone experiments added modules to looplora/. Production
+    training still fingerprints the entire package at the time of each run.
+    """
+    manifest = read(PRE / "training-sources.json")
+    result = sha256()
+    for name, key in sorted(manifest["modules"].items()):
+        path = folder / name
+        if path.name != name or not path.is_file() or dataset_hash(path) != key:
+            raise ValueError(f"Changed or missing training source {name}")
+        result.update(name.encode() + b"\0" + bytes.fromhex(key))
+    return result.hexdigest()
+
+
 def development():
     dev = read(PRE / "receipt.json")
     scores = read(PRE / "rescore.json")
@@ -72,7 +88,7 @@ def development():
         if (
             set(prep["configs"]) != {f"{k}/config.json" for k in keys}
             or prep["code"] != runner.source()
-            or prep["source_sha256"] != runner.source_hash()
+            or prep["source_sha256"] != archived_hash(BASE.REPO / "looplora")
         ):
             raise ValueError("Training source or recipe changed after development.")
     for m, b in GROUPS:
