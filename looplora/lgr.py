@@ -62,16 +62,18 @@ class SplitAdam:
         options = dict(dtype=torch.float32, device=ref.device)
         self.m = torch.zeros(count, ref.numel(), **options)
         self.v = torch.zeros(ref.numel(), **options)
+        self.total_m = torch.zeros_like(self.v)
         self.t = 0
         if state is not None:
             if state['m'].shape != self.m.shape or state['v'].shape != self.v.shape or state['step'] < 0:
                 raise ValueError("Wrong optimizer layout")
             self.m.copy_(state['m'])
             self.v.copy_(state['v'])
+            self.total_m.copy_(state['total_m'])
             self.t = state['step']
 
     def state(self):
-        return dict(m=self.m.cpu(), v=self.v.cpu(), step=self.t)
+        return dict(m=self.m.cpu(), v=self.v.cpu(), total_m=self.total_m.cpu(), step=self.t)
 
     @torch.no_grad()
     def update(self, grad):
@@ -83,12 +85,21 @@ class SplitAdam:
         scale = (norm + 1.e-6).reciprocal().clamp_max_(1.)
         self.m.lerp_(grad * scale, .1)
         clipped = total * scale
+        self.total_m.lerp_(clipped, .1)
         self.v.mul_(.999).addcmul_(clipped, clipped, value=.001)
         denom = (self.v / (1. - .999**self.t)).sqrt_().add_(1.e-8)
-        return (-.0003 / (1. - .9**self.t)) * self.m / denom, norm
+        factor = -.0003 / (1. - .9**self.t)
+        tied = factor * self.total_m / denom
+        if len(grad) == 1:
+            return tied[None], norm
+        # A tiny common denominator can amplify FP32 cancellation of distinct
+        # first moments. Make the physical sum equal the direct Adam proposal.
+        steps = (factor * self.m / denom).double()
+        steps += (tied.double() - steps.sum(0))/len(steps)
+        return steps, norm
 
 
-def response(directions, history, probe):
+def project_response(directions, history, probe):
     """Per-history linear cost and two quadratic costs, same cross-task weights.
 
     Rows of directions are candidate updates. history is the exact per-example
@@ -99,5 +110,10 @@ def response(directions, history, probe):
     u = directions.double().mT.contiguous()
     linear = history.sum(1).double() @ u
     projected = (probe.flatten(0, 1).double() @ u).view(*probe.shape[:2], -1)
+    return linear, projected
+
+
+def response(directions, history, probe):
+    linear, projected = project_response(directions, history, probe)
     total = projected.sum(1, keepdim=True)
     return linear, total.mT @ total, projected.mT @ projected
