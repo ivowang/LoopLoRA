@@ -468,7 +468,7 @@ def run(records=HERE/'records',out=HERE/'report',primary=False,controls=None):
     text(out/'README.md',['# Ouro × CRG 256k　顺序 LoRA 与 InfLoRA 的优化器比较',
         '[预设协议与复现](../README.md) · [逐阶段矩阵](matrices.md) · [逐任务拆分](tasks.md) · [配对差](paired.md) · [共同答对与旧题去向](retention.md) · [训练和选向核验](training.md) · [总表 CSV](scores.csv)',
         '[实验图](figures/README.md) · [终点分差集中在哪些任务，在哪个阶段出现](path.md) · [原生对照与历史记录](../README.md#本机原生复跑与历史记录)',
-        '[倒水题的动作、二进制交替题的输出集中和矩阵原样返回](errors.md)',
+        '[倒水题的动作、二进制交替题的输出集中和矩阵原样返回](errors.md) · [一步长度和跨步抵消](motion.md)',
         'Ouro-1.4B，原生四轮，种子 101，十任务，每阶段每项 256 道开发题，统一 vLLM 贪心解码。每条训练流均为本轮从初始状态训练。所有同一宿主配置在第一项的梯度范数、逐步交叉熵、更新范数、结束因子和生成结果完全一致。',
         '本页列出已完成的两对主比较，附加对照另行训练。' if primary else
         ('本页包括两对主比较和已核验的机制对照。其余对照尚未纳入。' if len(arms)<len(ORDER) else ''),
