@@ -16,16 +16,21 @@ Lag 单独训练在 Ouro TRACE、Ouro CRG、Inkling TRACE、Inkling CRG 上的�
 
 在 Ouro-1.4B 的 CRG 长程训练实验中，跨轮梯度重组（LGR）将末轮损失的梯度按四次调用拆开，在历史题预测距离的局部约束下组合更新。以种子 101 训练 256k 题次，LGR、合并方向、按样本分组和输出回放的开发集终点平均 pass@1 分别为 45.82、46.99、43.95 和 51.64，同一训练量下 InfLoRA 与 Multi-depth Fisher 分别为 54.92 和 54.22。
 
+在同样的 256k 题次下，另一组实验用四次调用的梯度贡献调整同一宿主的 Adam 更新方向。顺序 LoRA 采用本轮原生 Adam 和跨轮优化器时，终点平均 pass@1 分别为 28.32 和 26.91。InfLoRA 的两项分数分别为 50.94 和 51.29。两组均使用种子 101，同机重新训练原生对照。
+
 ## 实验结果汇总
 
 | 测量 | 每次训练的总监督样本暴露量 | 评测 |
 |---|---|---|
+| [§4.18 跨轮优化器](#418-ouro-在-crg-上的跨轮优化器) | Ouro CRG 每组完整流 256k，使用历史响应的组另有 14.4k 无梯度标定 | 种子 101，开发集 |
 | [§4.17 跨轮梯度重组](#417-ouro-在-crg-上的跨轮梯度重组) | Ouro CRG 完整流 256k，另从同一第八阶段模型训练第九项 25.6k | 种子 101，开发集 |
 | [§4.16 历史冲突下的分轮校正](#416-历史冲突下的分轮校正) | 64k，Ouro TRACE、Ouro CRG、Inkling CRG | 种子 101，开发集 |
 | [§4.13 训练量与旧任务保留](#413-训练暴露量与旧任务保留) | 整条任务流从 1k 开始分档，最高档随方法与底座而变 | 种子 101，开发集 |
 | 表 1、表 2、工作记忆与 [§4.15 跨轮 Q/V 适配](#415-同一-token-的跨轮-qv-适配) | TRACE 35.235k，CRG 48k，各一档 | 种子 11，测试集 |
 
 1k 为 1,000 次样本暴露。每次重复均计入，Fisher 标定和旧题回放单列。表 1、表 2 的固定预算在分档实验的 32k 和 64k 之间。开发集和测试集分别报告。
+
+[跨轮优化器的定义](#25-固定步长与一阶下降量的跨轮优化器) · [同机配对总表](experiments/loop_adam/report/README.md) · [顺序 LoRA 和 InfLoRA 逐阶段矩阵](experiments/loop_adam/report/matrices.md) · [逐任务和逐阶段分差](experiments/loop_adam/report/path.md) · [实验图](experiments/loop_adam/report/figures/README.md)
 
 [跨轮梯度重组的定义](#24-跨轮梯度重组) · [256k 逐阶段矩阵](experiments/lgr/report/matrices.md) · [逐项习得和遗忘](experiments/lgr/report/tasks.md) · [共同答对题的保留](experiments/lgr/report/retention.md) · [缓存内外对照](experiments/lgr/report/coverage.md) · [实验图](experiments/lgr/report/figures/README.md)
 
@@ -1957,9 +1962,43 @@ LGR 的 60 个非核验步均按提议写入，其中 50 步至少有一道旧�
 
 第一行使用同一组随机探针选方向和计分。第二行每步分别求出八个方向，留出仅限该步。第三行另排除无先前记录的首步。最后 400 步含 399 个有效步。候选均未写回模型，该诊断没有测量改变方向后的真实损失或长期遗忘。[几何推导与对照](experiments/lgr/report/geometry.md) · [逐任务图](experiments/lgr/report/figures/geometry.pdf) · [逐步记录](experiments/lgr/report/geometry-steps.csv)
 
+### 4.18 Ouro 在 CRG 上的跨轮优化器
+
+[方法 §2.5](#25-固定步长与一阶下降量的跨轮优化器) · [预算与复现](experiments/loop_adam/README.md) · [结果汇总](experiments/loop_adam/report/README.md) · [阶段矩阵](experiments/loop_adam/report/matrices.md) · [逐任务结果](experiments/loop_adam/report/tasks.md) · [逐题配对区间](experiments/loop_adam/report/paired.md) · [训练日志与成本](experiments/loop_adam/report/training.md) · [实验图](experiments/loop_adam/report/figures/README.md)
+
+Ouro-1.4B 按 CRG 原顺序学习十项，种子 101。每项 1,600 道训练题各重复 16 次，全程 256,000 题次、4,616,784 个监督 token、16,000 次更新。仅在末轮计算任务交叉熵。每个阶段结束时，以 vLLM 在原生四轮下贪心生成全部十项各 256 道开发题。推理时不提供任务编号。各组独立训练，组间不共享后续检查点。
+
+顺序 LoRA 全程更新同一组秩 8 因子，连续保留 AdamW 状态，学习率为 0.0003。InfLoRA 每项建立至多秩 8 的分支，按原协议冻结输入基、重置 AdamW 并使用 0.0005 的学习率。两种方法各自重跑原生 AdamW 对照，下文简写为 Adam。启用历史响应的组离开前九项时各对当期训练池做一次无梯度前向，额外计 14,400 题次。InfLoRA 自身的输入基标定另计 2,560 题次。
+
+**同机配对。** 同一宿主下，原生 Adam 与跨轮组的首项逐步交叉熵、梯度范数、更新范数、结束因子及全部 2,560 道生成结果相同。与 §4.17 的原生记录相比，两种宿主各自的 16,000 个训练批次和监督 token 数相同，第一次更新前的批损失分别为本轮 4.678844、历史 4.689050。所有优化器分差均在本轮同机训练中计算。[原生复跑核验](experiments/loop_adam/README.md#本机原生复跑与历史记录)
+
+**主比较。** $A$ 为各任务刚学完时的十项均分，$P$ 为终点十项均分，$F$ 为前九项从刚学完到终点的平均净下降。三者满足 $P=A-0.9F$。失答和新答对按前九项的 2,304 道题计数。
+
+| 宿主 | 更新 | 即时 $A$ | 终点 $P$ | 净遗忘 $F$ | 失答 | 新答对 |
+|---|---|---:|---:|---:|---:|---:|
+| 顺序 LoRA | Adam | 55.55 | 28.32 | 30.25 | 742 | 45 |
+| 顺序 LoRA | 跨轮 | 55.04 | 26.91 | 31.25 | 755 | 35 |
+| InfLoRA | Adam | 51.02 | 50.94 | 0.09 | 32 | 30 |
+| InfLoRA | 跨轮 | 51.41 | 51.29 | 0.13 | 35 | 32 |
+
+下表为跨轮减同一宿主的 Adam，单位为百分点。括号中是按任务分层、同题配对重抽 10,000 次得到的 95% 区间。训练种子、任务顺序与模型均固定，区间只度量开发题抽样差异。
+
+| 宿主 | 即时差 $\Delta A$ | 净遗忘差 $\Delta F$ | 保留贡献 $-0.9\Delta F$ | 终点差 $\Delta P$ |
+|---|---:|---:|---:|---:|
+| 顺序 LoRA | −0.51 [−1.60, +0.59] | +1.00 [−0.56, +2.56] | −0.90 | −1.41 [−2.46, −0.35] |
+| InfLoRA | +0.39 [−0.82, +1.56] | +0.04 [−0.87, +0.95] | −0.04 | +0.35 [−0.90, +1.56] |
+
+**按任务和阶段分解。** 顺序 LoRA 的跨轮组刚学完合计少答对 13 题，之后的旧题净变化比 Adam 少 23 题，终点少 36 题。binary_alternation 刚学完少 23 题，终点少 33 题。jugs 刚学完多 4 题，终点少 29 题。跨轮组在第 7 至 10 阶段的 jugs 答对数依次为 84、59、0、0，格式有效数为 256、249、6、0。Adam 同期答对数为 80、49、52、29，格式有效数为 255、256、256、256。两组在这四个阶段的 jugs 均无输出达到长度上限。[逐格计数](experiments/loop_adam/report/cells.csv) · [逐阶段任务曲线](experiments/loop_adam/report/figures/scores-lora.pdf)
+
+InfLoRA 的跨轮组刚学完合计多答对 10 题，旧题净变化比 Adam 少 1 题，终点多 9 题。binary_alternation 多 15 题，binary_matrix 少 9 题，string_manipulation 少 7 题。固定全部训练过程、每次去掉一个评测任务后，九项终点均分差在顺序 LoRA 上为 −2.04 至 −0.13，在 InfLoRA 上为 −0.26 至 +0.78 个百分点。[分差来源](experiments/loop_adam/report/path.md) · [InfLoRA 任务曲线](experiments/loop_adam/report/figures/scores-inflora.pdf)
+
+在前九项刚学完时双方都答对的题目中，顺序 LoRA 的共同题为 1,076 道，跨轮与 Adam 在终点分别保留 385 和 405 道，其中 332 道双方都保留。InfLoRA 的共同题为 955 道，终点各保留 933 道，双方都保留 915 道，仅一方保留的各有 18 道。这里允许中途失答后恢复。[共同答对与旧题去向](experiments/loop_adam/report/retention.md) · [逐题交集](experiments/loop_adam/report/path.md)
+
+**实际更新。** 在有历史信息的 14,400 步中，顺序 LoRA 采用 12,546 次跨轮提议，InfLoRA 采用 13,432 次。实际采用的提议与同状态 Adam 步的距离除以 Adam 步长，中位数分别为 0.303 和 0.328。顺序 LoRA 在第八阶段有 876 步未通过写入精度复核，沿用 Adam，合计占该阶段原生提议步长之和的 0.483%。[更新复核](experiments/loop_adam/README.md#小步长时的写入复核) · [各阶段统计](experiments/loop_adam/report/steps.csv)
+
 ## 5. 实验范围与重复计量
 
-第 4.1 至 4.12 节的持续学习主实验及第 4.14、4.15 节使用训练种子 11。第 4.13、4.16、4.17 节使用种子 101，开发集与种子 11 的测试集分列。工作记忆的三种配置和 §4.15 的五种新配置各使用一档固定训练预算，未纳入第 4.13 节按训练量分档的实验。每套任务流只使用一个顺序。§4.15 中各联合组相对原方法同时改变了参数量、输入和历史约束。仅保护 SD-LoRA 组保留原适配器结构。输入侧 Fisher 将权重敏感度压缩为逐投影的低秩近似。表 2 在每个底座上列出三组启用 Fisher 的秩 8 配置。§4.10 新增三组，另复用表 2 的无 Fisher、Final Fisher 和 Multi-depth Fisher。各组在同一底座和基准内对齐标定样本、观测次数和摘要秩，前后向的总循环次数随读出集合与梯度路径而变。无 Fisher 配置跳过标定。项目早期对 TRACE 的结构与超参探索接触过官方测试集。不同底座上的结果各自对应其原生轮数、tokenizer 和评测精度。
+第 4.1 至 4.12 节的持续学习主实验及第 4.14、4.15 节使用训练种子 11。第 4.13、4.16、4.17、4.18 节使用种子 101，开发集与种子 11 的测试集分列。工作记忆的三种配置和 §4.15 的五种新配置各使用一档固定训练预算，未纳入第 4.13 节按训练量分档的实验。每套任务流只使用一个顺序。§4.15 中各联合组相对原方法同时改变了参数量、输入和历史约束。仅保护 SD-LoRA 组保留原适配器结构。输入侧 Fisher 将权重敏感度压缩为逐投影的低秩近似。表 2 在每个底座上列出三组启用 Fisher 的秩 8 配置。§4.10 新增三组，另复用表 2 的无 Fisher、Final Fisher 和 Multi-depth Fisher。各组在同一底座和基准内对齐标定样本、观测次数和摘要秩，前后向的总循环次数随读出集合与梯度路径而变。无 Fisher 配置跳过标定。项目早期对 TRACE 的结构与超参探索接触过官方测试集。不同底座上的结果各自对应其原生轮数、tokenizer 和评测精度。
 
 在 Ouro 的每个基准内，表 2 中四组秩 8 配置的首阶段 LoRA 因子逐张量一致。在同一 CPU 环境下按评测代码重建的 48 个 Q/V 投影也具有相同摘要。以下列出首阶段检查点在全部任务上的平均分，以及独立 vLLM 贪心评测中与 Fisher(2,3,4) 的输出文本不同的样本数。 [逐任务计数和权重摘要](experiments/trace-native-ce-seed11/report/first-stage.json) · [核验程序](experiments/trace-native-ce-seed11/first_stage.py)
 

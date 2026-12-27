@@ -1,9 +1,20 @@
 import unittest
 import numpy as np
-from experiments.loop_adam.figures import gains, retention_grid
+from experiments.loop_adam.figures import gains, retention_grid, seen_scores
 
 
 class FiguresTest(unittest.TestCase):
+    def test_trajectories_begin_at_exit(self):
+        x=np.ones((10,10,4))
+        x[3:,2,:3]=0
+        s=seen_scores(x)
+        self.assertTrue(np.isnan(s[2,:2]).all())
+        self.assertEqual(s[2,2],100.)
+        self.assertEqual(s[2,-1],25.)
+        self.assertEqual(np.isfinite(s).sum(),55)
+        with self.assertRaises(ValueError):
+            seen_scores(x[:7])
+
     def test_contrast(self):
         p=np.zeros((10,10,2))
         q=p.copy()

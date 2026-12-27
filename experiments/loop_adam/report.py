@@ -167,6 +167,77 @@ def retention(panels,archives,names,out):
         table(['跨轮','对照','共同答对','前者保留','后者保留','共同答对组','仅前者组','仅后者组','都错组','末项','总差'],shared,2)])
 
 
+def gap_path(x,y,names):
+    """Two partitions of the endpoint gap, by evaluation task and by arrival time."""
+    require(len(names)==10 and x.shape==y.shape and x.ndim==3 and x.shape[:2]==(10,10)
+            and x.shape[-1]>0 and np.isin(x,[0,1]).all() and np.isin(y,[0,1]).all(),
+            'Incomplete paired path')
+    gap=x.astype(np.int8)-y.astype(np.int8)
+    common=(x[TASKS,TASKS]==1)&(y[TASKS,TASKS]==1)
+    total=int(gap[-1].sum())
+    task,stage=[],[]
+    prev=both_prev=0
+    for i,name in enumerate(names):
+        arrival=int(gap[i,i].sum())
+        ending=int(gap[-1,i].sum())
+        keep={key:int(np.count_nonzero(common[i] & (x[-1,i]==u) & (y[-1,i]==v))) if i<9 else None
+              for key,u,v in [('keep_both',1,1),('keep_candidate',1,0),('keep_reference',0,1),('keep_neither',0,0)]}
+        if i<9:
+            require(sum(keep.values())==common[i].sum()
+                    and keep['keep_candidate']-keep['keep_reference']==gap[-1,i,common[i]].sum(),
+                    'Common exit-correct subset mismatch')
+        task.append(dict(task=name,immediate=arrival,retention=ending-arrival,final=ending,
+             common=int(common[i].sum()) if i<9 else None,
+             common_gap=int(gap[-1,i,common[i]].sum()) if i<9 else None,
+             without=100*(total-ending)/(9*gap.shape[2]),**keep))
+        current=int(gap[i,:i+1].sum())
+        old=int((gap[i,:i]-gap[i-1,:i]).sum()) if i else 0
+        both=int(gap[i,:i][common[:i]].sum())
+        require(current==prev+arrival+old,'Seen-task difference mismatch')
+        stage.append(dict(stage=i+1,incoming=name,immediate=arrival,old_change=old,
+                          both_change=both-both_prev,difference=current))
+        prev,both_prev=current,both
+    require(sum(q['final'] for q in task)==prev==total
+            and sum(q['common_gap'] for q in task[:-1])==both_prev
+            and sum(q['retention'] for q in task)==sum(s['old_change'] for s in stage),
+            'Endpoint partitions do not agree')
+    return task,stage
+
+
+def path_report(panels,names,out):
+    summary_rows,partitions,by_task,by_stage,shared=[],[],[],[],[]
+    for a,b in contrast_pairs(panels):
+        task,stage=gap_path(panels[a],panels[b],names)
+        by_task.extend(dict(candidate=a,reference=b,**r) for r in task)
+        by_stage.extend(dict(candidate=a,reference=b,**s) for s in stage)
+        gaps=[r['final'] for r in task]
+        omitted=[r['without'] for r in task]
+        signs='/'.join(str(sum(np.sign(v)==d for v in gaps)) for d in (1,0,-1))
+        summary_rows.append([label(a),label(b),signs,*(sum(r[k] for r in task) for k in
+                            ('immediate','retention','final')),fmt(min(omitted),True),fmt(max(omitted),True)])
+        shared.append([label(a),label(b),*(sum(r[k] for r in task[:-1]) for k in
+                       ('common','keep_both','keep_candidate','keep_reference','keep_neither'))])
+        partitions.extend([f'## {label(a)} 相对 {label(b)}',
+            '按评测任务拆分。前三个数字列相加关系为即时差 + 保留变化差 = 终点差。共同答对和其中终点差仅对前九项计算。末列逐次去掉本行的评测任务，重算其余九项的终点平均分差。',
+            table(['任务','即时差','保留变化差','终点差','共同答对','其中终点差','去掉该项后 ΔP'],
+                  [[r['task'],r['immediate'],r['retention'],r['final'],r['common'] if i<9 else '—',
+                    r['common_gap'] if i<9 else '—',fmt(r['without'],True)] for i,r in enumerate(task)]),
+            '按训练阶段拆分。每行的已见题累计差 = 上一行累计差 + 本项即时差 + 此阶段旧题净变化差。共同题一列已计入旧题列。',
+            table(['阶段','刚学完的任务','本项即时差','旧题净变化差','其中共同题变化差','已见题累计差'],
+                  [list(s.values()) for s in stage],2)])
+    save(out/'gap-tasks.csv',by_task)
+    save(out/'gap-stages.csv',by_stage)
+    text(out/'path.md',['# 终点分差集中在哪些任务，在哪个阶段出现',
+        '[结果汇总](README.md) · [配对区间](paired.md) · [每个任务](gap-tasks.csv) · [每个阶段](gap-stages.csv)',
+        '事后描述。均为跨轮组减同一宿主的对照。除 ΔP 的单位为百分点，其余差值都是答对题数之差。全十项每多答对一题，平均分增加 100/2,560 个百分点。共同题指两组在该项刚学完时都答对的题，后续可以失答或恢复。',
+        '正、零、负统计十项终点分差的符号。末两列给出每次去掉一项计分后九项均分差的最小值和最大值。所有模型都按原顺序学过十项，未删去任何训练任务。这两个值只衡量汇总结果对计分任务的敏感程度。',
+        table(['候选','对照','正/零/负','即时差','保留变化差','终点差','九项 ΔP 最小','九项 ΔP 最大'],
+              summary_rows,2),
+        '## 在刚学完时共同答对的旧题中，最终还答对哪些',
+        '前九项的共同题按终点逐题分为四组。双方都保留与仅一方保留相加，分别给出该方法保留的共同题总数。',
+        table(['候选','对照','共同题','终点都对','仅候选对','仅对照对','终点都错'],shared,2),*partitions])
+
+
 def comparisons(panels,names,out):
     full,bytask,rows,task_rows=[],[],[],[]
     for a,b in contrast_pairs(panels):
@@ -365,6 +436,7 @@ def run(records=HERE/'records',out=HERE/'report',primary=False):
     costs(arms,archives,records,out)
     matrices(arms,panels,base,names,archives,out)
     retention(panels,archives,names,out)
+    path_report(panels,names,out)
     paired_table=comparisons(panels,names,out)
     rows=[dict(arm=a,**summary(panels[a])) for a in arms]
     save(out/'scores.csv',rows)
@@ -373,6 +445,7 @@ def run(records=HERE/'records',out=HERE/'report',primary=False):
           t['lost'],t['won']] for t in rows])
     text(out/'README.md',['# Ouro × CRG 256k　顺序 LoRA 与 InfLoRA 的优化器比较',
         '[预设协议与复现](../README.md) · [逐阶段矩阵](matrices.md) · [逐任务拆分](tasks.md) · [配对差](paired.md) · [共同答对与旧题去向](retention.md) · [训练和选向核验](training.md) · [总表 CSV](scores.csv)',
+        '[实验图](figures/README.md) · [终点分差集中在哪些任务，在哪个阶段出现](path.md) · [原生对照与历史记录](../README.md#本机原生复跑与历史记录)',
         'Ouro-1.4B，原生四轮，种子 101，十任务，每阶段每项 256 道开发题，统一 vLLM 贪心解码。每条训练流均为本轮从初始状态训练。所有同一宿主配置在第一项的梯度范数、逐步交叉熵、更新范数、结束因子和生成结果完全一致。',
         '本页列出已完成的两对主比较，附加对照另行训练。' if primary else '',
         '## 逐组结果',scores,

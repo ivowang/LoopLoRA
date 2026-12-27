@@ -4,7 +4,9 @@
 
 新的实验观察随复算脚本、数据和适用范围一起归档到远程 `main`，从本页链接到对应实验。论文中的结果和待验证的方案分开记录。
 
-**跨轮优化器实验**　[顺序 LoRA 和 InfLoRA 的 256k 协议](../experiments/loop_adam/README.md) · [跨轮梯度怎样调整 Adam 方向](superpowers/specs/2026-12-27-loop-optimizer-design.md) · [累计响应与训练成本](superpowers/specs/2026-12-27-loop-optimizer-design.md#3-用什么衡量累计偏差) · [与各基线的接入方式](superpowers/specs/2026-12-27-loop-optimizer-design.md#5-怎样接入现有方法)
+**跨轮优化器实验**　[论文 §4.18](../paper.md#418-ouro-在-crg-上的跨轮优化器) · [配对总表](../experiments/loop_adam/report/README.md) · [阶段矩阵](../experiments/loop_adam/report/matrices.md) · [逐任务分数](../experiments/loop_adam/report/tasks.md) · [逐题配对区间](../experiments/loop_adam/report/paired.md) · [各次切换的贡献](../experiments/loop_adam/report/path.md) · [共同答对题](../experiments/loop_adam/report/retention.md) · [实验图](../experiments/loop_adam/report/figures/README.md)
+
+[顺序 LoRA 和 InfLoRA 的 256k 协议](../experiments/loop_adam/README.md) · [跨轮梯度怎样调整 Adam 方向](superpowers/specs/2026-12-27-loop-optimizer-design.md) · [累计响应](superpowers/specs/2026-12-27-loop-optimizer-design.md#3-用什么衡量累计偏差) · [与各基线的接入方式](superpowers/specs/2026-12-27-loop-optimizer-design.md#5-怎样接入现有方法) · [选向与训练开销](../experiments/loop_adam/report/training.md) · [同机 Adam 复跑与历史记录](../experiments/loop_adam/README.md#本机原生复跑与历史记录)
 
 | 研究问题 | 训练预算 | 结果入口 |
 |---|---|---|

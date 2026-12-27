@@ -31,6 +31,43 @@ def retention_grid(x):
     return arr
 
 
+def seen_scores(x):
+    require(x.ndim==3 and x.shape[:2]==(10,10) and x.shape[2]>0 and np.isin(x,[0,1]).all(),
+            'Wrong panel for task trajectories')
+    scores=x.mean(-1).T*100
+    scores[np.tril_indices(10,-1)]=np.nan
+    return scores
+
+
+def trajectories(plt,x,y,names,host):
+    from matplotlib.lines import Line2D
+    fig,axes=plt.subplots(2,5,figsize=(15,8.6))
+    fig.subplots_adjust(left=.052,right=.967,bottom=.19,top=.715,wspace=.23,hspace=1.)
+    header(fig,'TASK TRAJECTORIES',f'{host}  从刚学完到终点的逐任务成绩',
+           '纵轴为该任务的 pass@1（%）。横轴是训练阶段。每条线从学完该项开始，图下列出刚学完与终点的分数。')
+    curves=[('跨轮重组',seen_scores(x),BLUE,'-','o'),('原生 Adam',seen_scores(y),DOWN,'--','s')]
+    handles=[Line2D([],[],lw=1.8,color=c,linestyle=ls,marker=m,markersize=5,label=name)
+             for name,_,c,ls,m in curves]
+    fig.legend(handles=handles,loc='upper right',bbox_to_anchor=(.972,.89),frameon=False,
+               fontsize=11,ncol=2,handlelength=3)
+    for i,ax in enumerate(axes.flat):
+        ax.set(xlim=(.6,10.4),ylim=(-5,105))
+        ax.set_title(f'{i+1:02}   '+names[i].replace('_',' '),loc='left',fontsize=11.5,pad=9)
+        ax.set_xticks([1,4,7,10])
+        ax.set_yticks([0,50,100])
+        ax.tick_params(length=0,pad=4,labelsize=9.6,labelleft=i%5==0)
+        ax.grid(axis='y',color=GRID,linewidth=.8)
+        for j,(name,vals,color,ls,marker) in reversed(list(enumerate(curves))):
+            ax.plot(range(1,11),vals[i],lw=1.8,ls=ls,marker=marker,ms=4.1+1.2*j,
+                    mfc='none' if j else color,mew=1.2,color=color)
+            at=-.275-.151*j
+            ax.text(.01,at,name,color=color,fontsize=9.5,transform=ax.transAxes,va='center')
+            ax.text(.99,at,f'{vals[i,i]:.2f}  →  {vals[i,-1]:.2f}',ha='right',va='center',
+                    fontsize=10.2,color=color,transform=ax.transAxes)
+    fig.text(.034,.038,'每个点来自相同的 256 道开发题。末项 ab 只有一个已见阶段。各面板使用相同的百分制坐标。',color=GRAY,fontsize=10.5)
+    return fig
+
+
 def forest(plt,panels):
     pairs=list(contrast_pairs(panels))
     data=np.array([gains(panels[arm],panels[ref]) for arm,ref in pairs])
@@ -134,6 +171,7 @@ def run(records=HERE/'records',report=HERE/'report',primary=False):
     for h,name in HOSTS.items():
         a,b=(panels[h+'-'+q] for q in ('loop','adam'))
         emit(gap_plot(plt,a,b,names,name+' 跨轮重组','原生 Adam'),'tasks-'+h,name+' 的逐项终点分差来源')
+        emit(trajectories(plt,a,b,names,name),'scores-'+h,name+' 各任务刚学完以后的阶段分数')
     emit(old_by_stage(plt,panels,names),'transitions','每次任务切换的旧题变化')
     if (report/'transfer-states.csv').exists():
         with (report/'transfer-states.csv').open() as f:

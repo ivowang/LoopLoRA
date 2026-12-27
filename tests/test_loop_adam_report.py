@@ -27,6 +27,30 @@ def synthetic(arm):
 
 
 class ReportTests(unittest.TestCase):
+    def test_history_gap_counts_only_seen_tasks_and_separates_arrival(self):
+        a=np.zeros((10,10,4),dtype=float)
+        b=a.copy()
+        a[:,0,0]=b[:,0,0]=1
+        a[0,1:,0]=1  # prospective questions do not count
+        b[1:,0,0]=0
+        b[1:,1,1]=1
+        a[2:,1,2]=1
+        a[9,9,[1,2]]=1
+        task,stage=r.gap_path(a,b,[str(i) for i in range(10)])
+        self.assertEqual([q['difference'] for q in stage],[0,0,1,1,1,1,1,1,1,3])
+        self.assertEqual([q['immediate'] for q in stage[:3]],[0,-1,0])
+        self.assertEqual([q['old_change'] for q in stage[:3]],[0,1,1])
+        self.assertEqual([q['both_change'] for q in stage[:3]],[0,1,0])
+        self.assertEqual([q['final'] for q in task],[1,0,0,0,0,0,0,0,0,2])
+        self.assertEqual([q['common'] for q in task[:2]],[1,0])
+        self.assertEqual(task[0]['common_gap'],1)
+        self.assertEqual([task[0][q] for q in ('keep_both','keep_candidate','keep_reference','keep_neither')],
+                         [0,1,0,0])
+        self.assertIsNone(task[-1]['common_gap'])
+        self.assertAlmostEqual(task[-1]['without'],100/36)
+        with self.assertRaises(ValueError):
+            r.gap_path(a,b[:8],list(range(10)))
+
     def test_count_and_norm_mass_have_separate_denominators(self):
         rejected=dict(reason='constraint',radius=.5,norm=3.,ce=.05,
                       proposed_norm_error=2.e-5,proposed_gain_error=1.e-7)

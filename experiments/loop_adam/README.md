@@ -1,5 +1,7 @@
 # 跨轮调整 Adam 方向 · Ouro × CRG 256k
 
+[论文 §4.18](../../paper.md#418-ouro-在-crg-上的跨轮优化器) · [结果汇总](report/README.md) · [完整矩阵](report/matrices.md) · [逐任务读数](report/tasks.md) · [分差来源](report/path.md) · [失答与恢复](report/retention.md) · [训练成本](report/training.md) · [实验图](report/figures/README.md)
+
 [方法推导](../../docs/superpowers/specs/2026-12-27-loop-optimizer-design.md) · [原始几何观察](../lgr/report/geometry.md) · [历史成绩与预算](../lgr/report/README.md) · [实施与检查](../../docs/superpowers/plans/2026-12-27-loop-adam.md)
 
 ## 预先固定的比较
@@ -135,9 +137,15 @@ $$
 
 [本机 InfLoRA 原生 Adam](records/inflora-adam.json.gz)的即时、终点和前九项净遗忘依次为 51.02、50.94、0.09。即时至终点失答 32 题，新增答对 30 题。相对[历史 InfLoRA](../lgr/records/256000/inflora.json.gz)终点 54.92，本机终点少答对 102 题，差 −3.9844 个百分点。其中 binary_alternation 一项少 74 题，计入十项平均后贡献 −2.8906 个百分点。[本机逐步日志](records/logs/inflora-adam.json.gz)。
 
-### InfLoRA 的配对读数
+### 两个宿主的配对读数
+
+[顺序 LoRA 跨轮重组](records/lora-loop.json.gz)的即时、终点和净遗忘为 55.04、26.91、31.25。相对同机原生 Adam，即时少答对 13 题，终点少答对 36 题，终点分差为 −1.41 个百分点，95% 逐题配对区间为 [−2.46, −0.35]。在两组刚学完时共同答对的 1,076 道旧题中，终点共同答对 332 道，仅跨轮答对 53 道，仅 Adam 答对 73 道。[跨轮逐步日志](records/logs/lora-loop.json.gz)。
+
+#### InfLoRA 的配对读数
 
 [InfLoRA 跨轮重组](records/inflora-loop.json.gz)的即时、终点和净遗忘为 51.41、51.29、0.13。相对同机原生 Adam，即时多答对 10 题，终点多答对 9 题，终点分差为 +0.35 个百分点，95% 逐题配对区间为 [−0.90, +1.56]。前九项中两组刚学完时共同答对的 955 题，终点两组各保留 933 题。终点总差里，binary_alternation 多 15 题，binary_matrix 少 9 题，string_manipulation 少 7 题。[跨轮逐步日志](records/logs/inflora-loop.json.gz)。
+
+双方终点保留的 933 题中交集为 915 题，另有各 18 题仅一方保留。[共同题的交集与分差拆分](report/path.md)。所有配对区间只衡量本次训练中固定开发题的重抽样差异。
 
 ## 复现入口
 
@@ -169,3 +177,9 @@ bash experiments/loop_adam/run.sh cpu audit base lora-adam lora-loop
 一步生成使用 `bash experiments/loop_adam/run.sh 2 transfer_eval lora-loop` 和 `bash experiments/loop_adam/run.sh 3 transfer_eval inflora-loop`。生成结束后在 CPU 上分别运行 `bash experiments/loop_adam/run.sh cpu transfer_eval lora-loop --ingest` 与另一个宿主的同名命令。最后执行 `python -m experiments.loop_adam.transfer_eval` 从两份记录重建表格。
 
 运行 `python -m experiments.loop_adam.figures` 从逐题计分绘制分差区间、逐任务学习与保留、逐阶段旧题变化。只看主比较可加 `--primary`。若已生成一步诊断报告，另绘制相同状态下的损失差。绘图使用 NumPy、Matplotlib 和 Droid Sans Fallback 中文字体，导出 PNG 与矢量 PDF。
+
+### SwanLab
+
+私有项目 `loora` 的分组为 `loop-adam-ouro-crg-101`。每条训练流对应 `loop-adam-<宿主>-<方式>-256k`，上传每项首步及每十步的训练标量和阶段切换统计。[仓库内逐步记录](records/logs/)包含所有步。个别训练步的接受或回退次数从完整记录计数。
+
+十条记录全部归档、重建完整报告后，每个宿主可另上传一条阶段分数记录。分别运行 `bash experiments/loop_adam/run.sh cpu score_tracking lora` 和同命令加 `--verify`，另一组将 `lora` 换为 `inflora`。脚本使用校验和对应的已审计记录，只向同一私有项目上传百分制汇总数和实验配置。各任务曲线含全部十个阶段。`immediate` 是已见任务刚学完时的均分，`seen` 是当阶段的已见任务均分，`forgetting` 是前面各项相对刚学完时的净下降均值。三者在第十阶段的读数对应 $A,P,F$。首阶段没有旧任务，故无遗忘读数。
