@@ -47,4 +47,8 @@ fi
 mkdir -p "$HOME/.cache/looplora/gpu-leases"
 exec 9>"$HOME/.cache/looplora/gpu-leases/$gpu.lock"
 flock -n 9 || { echo "GPU $gpu leased" >&2; exit 1; }
+if [[ "$module" == train ]]; then
+  decision=$("$py" -m experiments.loop_adam.guard "$@")
+  if [[ "$decision" == done ]]; then echo "Pause target already reached"; exit 0; fi
+fi
 exec taskset -c "$cpulist" "$py" -u -m "experiments.loop_adam.$module" "$@"

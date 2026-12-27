@@ -9,6 +9,20 @@ from experiments.loop_adam import train as t
 
 
 class HostTest(unittest.TestCase):
+    def test_restart_guard(self):
+        from experiments.loop_adam.guard import should_run
+        with TemporaryDirectory() as directory:
+            folder=Path(directory)
+            self.assertTrue(should_run(folder,0))
+            (folder/"restart-000005.pt").touch()
+            with self.assertRaises(ValueError):
+                should_run(folder,0)
+            (folder/"tip.json").write_text(json.dumps({"g":5}))
+            self.assertFalse(should_run(folder,5))
+            self.assertFalse(should_run(folder,1))
+            self.assertTrue(should_run(folder,0))
+            self.assertTrue(should_run(folder,6))
+
     def test_runner(self):
         body = Path(t.__file__).with_name("run.sh").read_text()
         self.assertEqual(body.count(' -m "experiments.loop_adam.$module"'), 2)
