@@ -12,7 +12,7 @@
 | 方法间比较 | [各组相对 Adam](../experiments/loop_adam/report/adam.md) · [逐任务分数](../experiments/loop_adam/report/tasks.md) · [配对区间](../experiments/loop_adam/report/paired.md) · [各次切换的贡献](../experiments/loop_adam/report/path.md) · [共同答对题](../experiments/loop_adam/report/retention.md) |
 | 历史响应与保留 | [累计偏移](../experiments/loop_adam/report/cumulative.md) · [与净保留逐项对照](../experiments/loop_adam/report/figures/cumulative.pdf) · [输入来源敏感性](../experiments/loop_adam/report/input-sources.md) · [InfLoRA 输入谱](../experiments/loop_adam/README.md#inflora-旧输入上的响应) |
 | 固定状态换一步更新 | [损失与方向导数](../experiments/loop_adam/report/transfer.md) · [新旧题损失图](../experiments/loop_adam/report/figures/transfer.pdf) · [贪心生成](../experiments/loop_adam/report/transfer-generation.md) |
-| 训练与更新方向 | [选向和训练开销](../experiments/loop_adam/report/training.md) · [位移与学习增益](../experiments/loop_adam/report/figures/motion.pdf) · [训练损失与即时分数](../experiments/loop_adam/report/motion.md) · [相邻更新](../experiments/loop_adam/report/adjacent.md) · [夹角图](../experiments/loop_adam/report/figures/adjacent.pdf) |
+| 训练与更新方向 | [阶段均分曲线](../experiments/loop_adam/report/figures/stages.pdf) · [选向和训练开销](../experiments/loop_adam/report/training.md) · [位移与学习增益](../experiments/loop_adam/report/figures/motion.pdf) · [训练损失与即时分数](../experiments/loop_adam/report/motion.md) · [相邻更新](../experiments/loop_adam/report/adjacent.md) · [夹角图](../experiments/loop_adam/report/figures/adjacent.pdf) |
 | 输出错误 | [四个任务的错误类型](../experiments/loop_adam/report/errors.md) · [矩阵任务曲线](../experiments/loop_adam/report/figures/matrices.pdf) · [倒水题给定首个符号](../experiments/loop_adam/report/jug-prefix.md) |
 
 **其他实验与观察**

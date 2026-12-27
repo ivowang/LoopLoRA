@@ -25,6 +25,7 @@ A 和 P 分别为刚学完各任务时及训练结束时的十项均分。F 对�
 
 | 问题 | 数据与核对 |
 | --- | --- |
+| 从哪一阶段开始损失旧题得分 | [即时与已见均分图](figures/stages.pdf) · [逐阶段均分](stage-scores.csv) · [各任务得分](matrices.md) |
 | 哪些任务贡献了分差 | [配对差](paired.md) · [各次切换](path.md) · [共同答对与旧题去向](retention.md) |
 | 失答和恢复涉及哪类输出 | [四项错误分析](errors.md) · [倒水题给定首个符号](jug-prefix.md) |
 | 固定训练状态只换一步，分数怎么变 | [损失与方向导数](transfer.md) · [单步生成](transfer-generation.md) · [新旧题损失图](figures/transfer.pdf) |

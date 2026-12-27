@@ -68,6 +68,31 @@ class ReportTests(unittest.TestCase):
                 self.assertEqual(float(item['P'])-float(item['simultaneous_lo']),5.)
                 self.assertEqual(float(item['simultaneous_hi'])-float(item['P']),5.)
 
+    def test_prefix_means_match_swanlab_and_exclude_tasks_not_yet_trained(self):
+        from experiments.loop_adam.score_tracking import score_series
+        x=np.zeros((10,10,256),dtype=np.uint8)
+        for i in range(10):
+            x[i,i,:128]=1
+        x[0,1:]=1
+        x[1,0,:64]=1
+        x[2,0]=1
+        x[2,1]=1
+        expected=score_series({'loop':x.sum(axis=-1).tolist()},[f't{i}' for i in range(10)])
+        rows=r.stage_scores(x)
+        self.assertEqual(len(rows),10)
+        self.assertEqual(rows[0]['seen'],50.)
+        self.assertIsNone(rows[0]['forgetting'])
+        self.assertEqual(rows[1]['forgetting'],25.)
+        self.assertEqual(rows[2]['forgetting'],-50.)
+        for i,row in enumerate(rows,1):
+            self.assertEqual(row['stage'],i)
+            self.assertEqual(row['examples'],25600*i)
+            cloud=expected[f"step-{row['step']}"]
+            for metric in ('immediate','seen','forgetting'):
+                self.assertEqual(row[metric],cloud.get(f'{metric}/loop'))
+        with self.assertRaises(ValueError):
+            r.stage_scores(x[:-1])
+
     def test_turning_ceiling_uses_each_updates_projected_radius(self):
         # A half-radius movable component can at most rotate the full step by 60°.
         step=dict(stage=2,dim=3,accepted=True,motion=2.,radius=2.,movable=.5,shift=1.)

@@ -7,7 +7,8 @@ import numpy as np
 from experiments.lgr.figures import header, stripes, gap_plot, GRAY, INK, GRID, BLUE, UP, DOWN
 from experiments.lgr.metrics import require
 from experiments.lgr.report import text
-from .report import HERE, HOSTS, MODES, cube, read, check_panels, paired, contrast_pairs, select_arms, selection_options
+from .report import (HERE, HOSTS, MODES, cube, read, check_panels, paired, contrast_pairs,
+                     select_arms, selection_options, stage_scores)
 
 COLUMNS=('即时分差   ΔA','保留贡献   −0.9ΔF','终点分差   ΔP')
 
@@ -36,6 +37,41 @@ def seen_scores(x):
     scores=x.mean(-1).T*100
     scores[np.tril_indices(10,-1)]=np.nan
     return scores
+
+
+def stage_plot(plt,panels):
+    """Compare scores at task exit with scores at the current stage on the same task set."""
+    modes=[m for m in MODES if 'lora-'+m in panels]
+    series={arm:np.array([(r['immediate'],r['seen']) for r in stage_scores(x)]).T
+            for arm,x in panels.items()}
+    high=max(10.,10.*np.ceil(max(s.max() for s in series.values())/10.))
+    stages=np.arange(1,11)
+    fig,axes=plt.subplots(2,len(modes),figsize=(15.6,8.5),sharex=True,sharey=True)
+    fig.subplots_adjust(left=.078,right=.969,bottom=.208,top=.706,wspace=.18,hspace=.30)
+    header(fig,'STAGE TRAJECTORIES','刚学完时的成绩能保留到哪一阶段',
+           '第 k 阶段只统计前 k 项任务。虚线取各任务刚学完时的均分，实线取当前阶段重新评测的均分。两条线使用同一批题。')
+    for i,(host,caption) in enumerate(HOSTS.items()):
+        for j,mode in enumerate(modes):
+            ax=axes[i,j]
+            a,p=series[host+'-'+mode]
+            ax.set(xlim=(.65,10.35),ylim=(-2,high+2))
+            ax.set_xticks([1,3,5,7,10])
+            ax.set_yticks(np.arange(0,high+1,20))
+            ax.tick_params(length=0,pad=6,labelsize=10)
+            ax.grid(axis='y',color=GRID,lw=.8)
+            ax.fill_between(stages,a,p,color=BLUE,alpha=.085,linewidth=0)
+            ax.plot(stages,a,lw=1.8,ls='--',color='#995319',marker='s',ms=5.8,
+                    mfc='none',mew=1.2,label='刚学完时')
+            ax.plot(stages,p,lw=1.9,color=BLUE,marker='o',ms=3.9,label='当前阶段')
+            if i==0:
+                ax.set_title(MODES[mode],pad=11,fontsize=12.5)
+            if j==0:
+                ax.set_ylabel(caption+'   /   pass@1 (%)',fontsize=11.5,labelpad=10)
+    fig.legend(*axes[0,0].get_legend_handles_labels(),loc='upper right',bbox_to_anchor=(.975,.915),
+               fontsize=11.5,ncol=2,frameon=False,handlelength=3)
+    fig.text(.034,.098,'横轴为训练阶段，每阶段增加一项任务、25,600 个训练题次。不同阶段包含的任务不同，曲线的斜率同时受新任务难度和旧任务分数变化影响。',color=GRAY,fontsize=10.5)
+    fig.text(.034,.048,'同一阶段内，虚线减实线等于旧任务的平均净遗忘乘以 (k−1)/k。第 1 阶段没有旧任务。',color=GRAY,fontsize=10.5)
+    return fig
 
 
 def motion_grid(panels,rows):
@@ -443,6 +479,7 @@ def run(records=HERE/'records',report=HERE/'report',primary=False,controls=None)
         main={a:panels[a] for a in select_arms(primary=True)}
         emit(forest(plt,main),'primary','跨轮重组相对原生 Adam 的分差')
     emit(forest(plt,panels),'contrasts','同一宿主下的即时、保留和终点分差')
+    emit(stage_plot(plt,panels),'stages','各阶段刚学完时的均分与已见任务均分')
     if (report/'motion.csv').is_file():
         with (report/'motion.csv').open() as f:
             rows=list(csv.DictReader(f))

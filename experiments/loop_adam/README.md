@@ -6,10 +6,12 @@
 |---|---|
 | 方法与设定 | [推导](../../docs/superpowers/specs/2026-12-27-loop-optimizer-design.md) · [几何观察](../lgr/report/geometry.md) · [历史成绩与预算](../lgr/report/README.md) · [实施与检查](../../docs/superpowers/plans/2026-12-27-loop-adam.md) |
 | 任务分解 | [相对同宿主 Adam](report/adam.md) · [逐任务分数](report/tasks.md) · [分差来源](report/path.md) · [失答与恢复](report/retention.md) |
-| 训练过程 | [训练成本与转角](report/training.md) · [净位移、损失与即时得分](report/motion.md) · [相邻更新](report/adjacent.md) · [InfLoRA 输入谱](#inflora-旧输入上的响应) |
+| 训练过程 | [即时均分与已见均分](report/figures/stages.pdf) · [逐阶段数值](report/stage-scores.csv) · [训练成本与转角](report/training.md) · [净位移、损失与即时得分](report/motion.md) · [相邻更新](report/adjacent.md) · [InfLoRA 输入谱](#inflora-旧输入上的响应) |
 | 生成错误 | [四个任务的错误](report/errors.md) · [矩阵题曲线](report/figures/matrices.pdf) · [倒水题给定首个符号](report/jug-prefix.md) |
 | 同状态单步比较 | [损失与方向导数](report/transfer.md) · [单步生成](report/transfer-generation.md) · [新旧题损失图](report/figures/transfer.pdf) |
 | 跨任务累计偏移 | [共同历史输入](report/cumulative.md) · [偏移与净保留图](report/figures/cumulative.pdf) · [改变输入来源](report/input-sources.md) |
+
+[阶段曲线](report/figures/stages.png)比较同一批题在刚学完各任务时与当前阶段的平均分。前 $k$ 项训练完成后，两者之差为前 $k-1$ 项净遗忘的均值乘以 $(k-1)/k$。第 1 阶段没有旧任务。随着任务增加，题目组成发生变化，跨阶段的均分变化还会受到新任务难度的影响。
 
 ## 预先固定的比较
 
@@ -123,6 +125,8 @@ $$
 | 顺序 LoRA | 仅终点 | 9 | 9 | 4 | 2 | 3 |
 | InfLoRA | 仅终点 | 9 | 9 | 3 | 4 | 2 |
 
+[累计响应表](report/cumulative.md)中顺序 LoRA 原生 Adam 第 6 阶段的旧题净变化为 −408/1,280，即 −31.875 个百分点。该表先以浮点数计算各项比例再求均值，保留两位小数时该格显示为 −31.87。阶段曲线和逐阶段 CSV 直接从题数求和。
+
 只看偏移减少的 89 个组合，旧题净保留有 38 个提高、30 个持平、21 个降低。唯一偏移未减少的组合是 InfLoRA 在学完第 8 项后评测第 7 项 jugs，净保留持平。顺序 LoRA 在终点的 jugs 相对偏移减少 32.53 个百分点，答对数相对刚学完时的净变化却比 Adam 少 33 题。两个宿主均只使用一个训练顺序，同一任务在若干阶段复用同一批题目，表中各格相互关联。
 
 ### 对历史输入来源的敏感性
@@ -202,6 +206,8 @@ python -m experiments.loop_adam.input_sources
 ### 两个宿主的配对读数
 
 [顺序 LoRA 跨轮重组](records/lora-loop.json.gz)的即时、终点和净遗忘为 55.04、26.91、31.25。相对同机原生 Adam，即时少答对 13 题，终点少答对 36 题，终点分差为 −1.41 个百分点，95% 逐题配对区间为 [−2.46, −0.35]。在两组刚学完时共同答对的 1,076 道旧题中，终点共同答对 332 道，仅跨轮答对 53 道，仅 Adam 答对 73 道。[跨轮逐步日志](records/logs/lora-loop.json.gz)。
+
+顺序 LoRA 的旧题得分在第 4 项 caesar_cipher 和第 9 项 string_manipulation 学完时下降最多。相对上一阶段，跨轮组分别净少答对 289 和 274 道旧题，Adam 分别少 191 和 211 道。第 5 项结束时，跨轮组又净多答对 92 道旧题，Adam 多 10 道。这里的数量是同一组内相邻阶段间答对数的变化，含失答和恢复。[每次任务切换](report/retention.md) · [阶段均分图](report/figures/stages.pdf)
 
 #### InfLoRA 的配对读数
 

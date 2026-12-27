@@ -342,10 +342,30 @@ def comparisons(panels,names,out):
     return body
 
 
+def stage_scores(x):
+    """Aggregate only the tasks seen so far, retaining the original exit score of each."""
+    require(x.ndim==3 and x.shape[:2]==(10,10) and x.shape[2]>0 and np.isin(x,[0,1]).all(),
+            'Expected complete binary pass masks')
+    n=x.shape[2]
+    counts=x.sum(axis=2,dtype=np.int64)
+    result=[]
+    for k in range(1,11):
+        learned=int(np.trace(counts[:k,:k]))
+        seen=int(counts[k-1,:k].sum())
+        result.append(dict(stage=k,step=k*1600,examples=k*25600,
+                           immediate=100*learned/(k*n),seen=100*seen/(k*n),
+                           forgetting=100*(learned-seen)/((k-1)*n) if k>1 else None))
+    endpoint=summary(x)
+    for key,score in [('immediate','A'),('seen','P'),('forgetting','F')]:
+        require(abs(result[-1][key]-endpoint[score])<1e-9,'Stage aggregation mismatch')
+    return result
+
+
 def matrices(arms,panels,base,names,archives,out):
     cells,tasks=[],[]
-    matrix=['# 训练阶段 × 评测任务','[汇总](README.md) · [逐格 CSV](cells.csv) · [逐任务拆分](tasks.md)',
-            '行是已完成的训练阶段，列是评测任务的序号。每格为 256 道开发题的贪心 pass@1 百分数。对角线加粗，含未学习的未来任务。',
+    matrix=['# 训练阶段 × 评测任务','[汇总](README.md) · [逐格 CSV](cells.csv) · [逐任务拆分](tasks.md) · [阶段均分](stage-scores.csv) · [阶段曲线](figures/stages.pdf)',
+            '行是已完成的训练阶段，列是评测任务的序号。每格为 256 道开发题的贪心 pass@1 百分数。对角线加粗，右上三角是尚未学习的任务。',
+            '第 k 阶段的即时均分取前 k 个对角值，已见均分取第 k 行前 k 列。旧项净遗忘为前 k−1 个对角值减去第 k 行前 k−1 列后取平均。第一阶段没有旧项。第十阶段的三个数依次为 A、P、F。',
             table(['序号','任务','底座分数'],[[f'{i:02d}',name,fmt(100*base[0,i-1].mean())]
                                        for i,name in enumerate(names,1)],2)]
     items=['# 刚学完与最终保留','[汇总](README.md) · [阶段矩阵](matrices.md) · [逐项 CSV](tasks.csv)',
@@ -370,6 +390,7 @@ def matrices(arms,panels,base,names,archives,out):
                         fmt(rec['final']),fmt(rec['forgetting'],True),rec['lost'],rec['won']])
         items.extend([f'## {label(arm)}',table(['任务','U','A','A−U','P','F','失答','新答对'],sub)])
     save(out/'cells.csv',cells)
+    save(out/'stage-scores.csv',[dict(arm=arm,**r) for arm in arms for r in stage_scores(panels[arm])])
     save(out/'tasks.csv',tasks)
     text(out/'matrices.md',matrix)
     text(out/'tasks.md',items)
@@ -624,6 +645,7 @@ def run(records=HERE/'records',out=HERE/'report',primary=False,controls=None):
         'A 和 P 分别为刚学完各任务时及训练结束时的十项均分。F 对前九项计算刚学完到最终的净下降，故 P = A − 0.9 F。学习增益按第 2 至 10 项计算即时与学前之差，沿用此前的口径。逐项表另给出第一项的冻结底座分数。失答与新答对均在前九项的 2,304 道题上计数。',
         '## 按问题查阅',
         table(['问题','数据与核对'],[
+            ['从哪一阶段开始损失旧题得分','[即时与已见均分图](figures/stages.pdf) · [逐阶段均分](stage-scores.csv) · [各任务得分](matrices.md)'],
             ['哪些任务贡献了分差','[配对差](paired.md) · [各次切换](path.md) · [共同答对与旧题去向](retention.md)'],
             ['失答和恢复涉及哪类输出','[四项错误分析](errors.md) · [倒水题给定首个符号](jug-prefix.md)'],
             ['固定训练状态只换一步，分数怎么变','[损失与方向导数](transfer.md) · [单步生成](transfer-generation.md) · [新旧题损失图](figures/transfer.pdf)'],
