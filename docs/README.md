@@ -4,6 +4,8 @@
 
 新的实验观察随复算脚本、数据和适用范围一起归档到远程 `main`，从本页链接到对应实验。论文中的结果和待验证的方案分开记录。
 
+**待验证的优化器设计**　[跨轮梯度怎样调整 Adam 方向](superpowers/specs/2026-12-27-loop-optimizer-design.md) · [累计响应与训练成本](superpowers/specs/2026-12-27-loop-optimizer-design.md#3-用什么衡量累计偏差) · [与各基线的接入方式](superpowers/specs/2026-12-27-loop-optimizer-design.md#5-怎样接入现有方法) · [验证次序与判读](superpowers/specs/2026-12-27-loop-optimizer-design.md#7-验证次序与判读)
+
 | 研究问题 | 训练预算 | 结果入口 |
 |---|---|---|
 | 固定 Adam 步长和一阶下降量后，更新方向能改变多少 | Ouro CRG 256k，第 8 → 9 项，1,600 步离线复算 | [几何观察与推导](../experiments/lgr/report/geometry.md) · [论文 §4.17](../paper.md#固定-adam-步长的跨轮更新几何) · [八项旧任务图](../experiments/lgr/report/figures/geometry.pdf) · [逐步结果](../experiments/lgr/report/geometry-steps.csv) · [留一项与分段对照](../experiments/lgr/report/geometry-response.csv) |
