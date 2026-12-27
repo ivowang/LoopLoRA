@@ -56,6 +56,30 @@
 
 复算全部阶段执行 `bash experiments/loop_adam/run.sh cpu spectra`，可加 `--through 2` 限定到第二项。独立核验执行 `bash experiments/loop_adam/run.sh 3 spectra --verify`。对每个已提交的旧模型重读该项全部训练题，一路重建原始 FP32 输入矩并要求逐位相符，另一路先用 FP64 计算 $Ax$，直接累积其二阶矩。对每个有效基比较两条路径，报告矩阵差的最大谱范数。此项复核只读训练完成后的权重。
 
+### 累计响应核对
+
+训练过半、读取本轮生成分数前增加[事后核对](cumulative.py)。逐步比较的参照是从跨轮组当时状态出发的一个 Adam 步。连续训练后两条轨迹的状态会不同。因此另在对应宿主的两条完整轨迹上，测量从旧任务 $i$ 学完到阶段 $k>i$ 的累计响应变化。每种方法均以自己的退出权重为参照。
+
+令 $C_i^\star=(C_i^{\rm Adam}+C_i^{\rm loop})/2$，即两种方法在任务 $i$ 退出时的输入二阶矩等权平均。对 $m\in\{\rm Adam,loop\}$ 定义
+
+$$
+D^m_{ik}=\sum_\ell\|(M^m_{k\ell}-M^m_{i\ell})(C^\star_{i\ell})^{1/2}\|_F^2,\qquad
+E_i^\star=\frac12\sum_{m,\ell}\|M^m_{i\ell}(C^\star_{i\ell})^{1/2}\|_F^2 .
+$$
+
+两边共同使用同一输入分布和能量分母。表格逐项报告 $100D^m_{ik}/E_i^\star$。汇总时将跨任务的分子之和除以分母之和。并列报告同一阶段实际开发题成绩相对任务刚学完时的变化。这里把输入固定在历史状态，不含上游表征随训练改变的影响。两种输入分布在训练后汇总，不参与选向。另用各自的原生输入复算训练中记录的目标，核查计算差异。
+
+**第一次切换的独立算术复核。** 第一项结束时两种更新方式在同一宿主下权重相同。取第二项冻结状态中保存的首项输入二阶矩，使用 CPU 重建第一和第二阶段的 FP32 投影增量，将两者转为 FP64 后直接计算响应差。表中前三个数值列为平方响应的未归一化总量，后两列为相对退出能量的比例乘 100。这里直接比较两条轨迹，不将各步代理下降量相加。
+
+| 宿主 | 首项退出能量 | Adam 偏移 | 跨轮偏移 | Adam 相对偏移 | 跨轮相对偏移 |
+|---|---:|---:|---:|---:|---:|
+| 顺序 LoRA | 437.6031 | 415.1517 | 265.8960 | 94.8695 | 60.7619 |
+| InfLoRA | 3094.6244 | 7.8715 | 5.4301 | 0.2544 | 0.1755 |
+
+跨轮偏移与训练记录中 exit_risk 的绝对差除以退出能量分别为 $4.85\times10^{-8}$ 和 $5.90\times10^{-9}$。两种宿主的分母和适配参数化不同。偏移是历史 Q/V 输入上的连续量，不等于开发题失答率。
+
+两对主实验结束后各在一张空卡执行 `bash experiments/loop_adam/run.sh 2 cumulative lora` 与 `bash experiments/loop_adam/run.sh 3 cumulative inflora`。单宿主额外使用 27,200 个无梯度训练题次。归档用 `bash experiments/loop_adam/run.sh cpu cumulative --ingest`，从仓库复算用 `python -m experiments.loop_adam.cumulative`。
+
 ## 实现与预检
 
 [原生训练入口](train.py) · [记录实际反传和标定输入](optimizer.py) · [更新规则](../../looplora/loop_adam.py) · [历史统计](../../looplora/loop_adam_history.py) · [GPU 预检](preflight.py) · [日志](tracking.py)
