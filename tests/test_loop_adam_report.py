@@ -27,6 +27,21 @@ def synthetic(arm):
 
 
 class ReportTests(unittest.TestCase):
+    def test_numerical_reconstruction_is_not_a_step_constraint(self):
+        data=[dict(g=1,split_error=.001,sum_error=1.3,accepted=False),
+              dict(g=1601,split_error=.002,sum_error=1.1,accepted=True,shift=.0004),
+              dict(g=1602,split_error=.003,sum_error=.004,accepted=True,shift=.9)]
+        all_steps,starts,others=r.reconstruction(data)
+        self.assertEqual((all_steps['count'],starts['count'],others['count']),(3,2,1))
+        self.assertEqual((all_steps['max_sum_g'],others['max_sum_g']),(1,1602))
+        self.assertEqual((starts['max_sum_shift'],others['max_sum_shift']),(0,.9))
+        self.assertEqual(starts['large_sum'],2)
+        self.assertEqual(starts['large_sum_max_shift'],.0004)
+        self.assertEqual(others['large_sum_max_shift'],None)
+        self.assertFalse(r.reconstruction([dict(g=1)]))
+        with self.assertRaises(ValueError):
+            r.reconstruction(data+[dict(g=3)])
+
     def test_partial_reports_are_symmetric_across_hosts(self):
         primary=('lora-adam','lora-loop','inflora-adam','inflora-loop')
         self.assertEqual(r.select_arms(True),primary)

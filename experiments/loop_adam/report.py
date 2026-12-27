@@ -383,14 +383,42 @@ def verified_events(records,arm,train):
     return history
 
 
+def reconstruction(rows):
+    """Keep VJP roundoff separate from the accepted step and Adam state."""
+    if not any('split_error' in r or 'sum_error' in r for r in rows):
+        return []
+    for row in rows:
+        require(all(k in row and np.isfinite(row[k]) and row[k]>=0 for k in ('split_error','sum_error')),
+                'Missing split diagnostics')
+    def shift(r):
+        return r['shift'] if r['accepted'] else 0.
+    result=[]
+    for name,group in [('all',rows),('start',[r for r in rows if r['g']%1600==1]),
+                       ('other',[r for r in rows if r['g']%1600!=1])]:
+        if not group:
+            continue
+        largest=max(group,key=lambda r:r['sum_error'])
+        flagged=[r for r in group if r['sum_error']>.01]
+        obs=dict(which=name,count=len(group),max_sum_g=largest['g'],max_sum_shift=shift(largest),
+                 large_sum=len(flagged),large_sum_max_shift=max(map(shift,flagged),default=None))
+        for key in ('split_error','sum_error'):
+            q=np.quantile([r[key] for r in group],[.5,.99,1])
+            obs.update({key+'_'+s:float(v) for s,v in zip(('p50','p99','max'),q,strict=True)})
+        result.append(obs)
+    return result
+
+
 def costs(arms,archives,records,out):
-    main,details,mech,durations=[],[],[],[]
+    main,details,mech,durations,recon=[],[],[],[],[]
     checks=[]
     native,first=None,{}
     for arm in arms:
         a=archives[arm]
         tr=a['training']
         hist=verified_events(records,arm,tr)
+        checks_split=reconstruction(hist)
+        require(bool(checks_split)==arm.endswith(('-loop','-sample')),'Unexpected decomposition diagnostics')
+        recon.extend(dict(arm=arm,**q) for q in checks_split)
         config=tr['manifest']
         batches=digest([[r['batch'],r['rows'],r['tokens']] for r in hist])
         if native is None:
@@ -432,6 +460,10 @@ def costs(arms,archives,records,out):
                                     f"{stats['max_norm_error']:.2e}",f"{stats['max_gain_error']:.2e}"])
     save(out/'costs.csv',durations)
     save(out/'steps.csv',mech)
+    save(out/'reconstruction.csv',recon)
+    recon_rows=[[label(r['arm']), '各项首步' if r['which']=='start' else '其余步',r['count'],
+                 *(f"{r[k]:.3g}" for k in ('split_error_max','sum_error_p50','sum_error_p99','sum_error_max')),
+                 r['max_sum_g'],f"{r['max_sum_shift']:.3g}",r['large_sum']] for r in recon if r['which']!='all']
     text(out/'training.md',['# 训练与选向核验','[汇总](README.md) · [成本 CSV](costs.csv) · [逐阶段诊断 CSV](steps.csv)',
         '各组监督量都是 256,000 题次、4,616,784 个答案 token、16,000 次更新。InfLoRA 在各阶段开始与结束另用 128 题标定，合计 2,560 题次。表中历史标定列单独统计优化器增加的开销。训练时间为训练器累计计时，含历史标定和中途保存。生成时间为各格生成用时之和。峰值为训练进程分配的显存。SwanLab 项目为 loora，列出已通过云端读回核验的标量数。',
         table(['方法','训练 h','历史题次','历史处理 min','生成 min','峰值 GiB','已核标量'],main),
@@ -441,6 +473,10 @@ def costs(arms,archives,records,out):
         'InfLoRA 的 gram_median 对训练时保存的 FP32 投影矩阵求双精度特征值，再按 PyTorch 的定义取下中位数。[独立谱统计](../records/spectra.csv)从输入矩开始用双精度投影，对两个中间值取平均。',
         '可动比例是正维空间内的可动半径除以原生步长的中位数。相对位移是已接受的候选与原生步的距离除以原生步长的中位数。回退次数分原因列出。两个误差上界统计实际写入，回退步的误差为零。全空间对照使用历史梯度确定的平面。具体数值、候选试步和训练批摘要在各自压缩日志中。',
         table(['方法','接受','接受 %','可动比例','相对位移','无空间','非下降','代理未降','数值','约束','最大范数误差','最大内积误差'],details),
+        '## 四份贡献相加的数值误差',
+        '梯度误差是四份数据梯度相加并乘以原裁剪系数后，距实际总梯度的相对范数。方向误差是四份预条件方向之和距原生 Adam 参数增量的相对范数。原生提议来自实际 AdamW 更新，四份方向只用来确定候选空间。方向误差与最终写入的范数、内积误差是不同的量。',
+        '表中三列方向误差依次为中位数、第 99 百分位和最大值。峰值步号为方向误差最大的步骤。该步相对位移指实际调整与原生步的距离除以原生步长，未调整记零。最后一列是方向误差超过 0.01 的步数，只用于事后统计。各项首步均单列，顺序 LoRA 的动量跨项延续，InfLoRA 每项重置。[分组明细](reconstruction.csv)',
+        table(['方法','步骤','计数','梯度最大','方向中位','方向 P99','方向最大','峰值步号','该步相对位移','超过 0.01'],recon_rows,2),
         '## 写入复核未通过的阶段' if checks else '',
         '只列有约束回退的阶段，分母为该阶段全部 1,600 步。步长占比将这些步骤的原生步长相加，除以所有步的原生步长之和。长度超限与内积超限可以重叠，阈值均为 10⁻⁵。仅变号指两项误差都在阈值内但提议失去一阶下降的步骤。最后两列是约束回退步的中位数。回退步实际采用原生 Adam，步长占比不能换算成任务分数。' if checks else '',
         table(['方法','阶段','约束回退','步数占比','步长占比','长度超限','内积超限','同时超限','仅变号','CE','原生步长'],checks) if checks else ''])
