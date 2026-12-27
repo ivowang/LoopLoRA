@@ -2,7 +2,7 @@ import unittest
 
 import numpy as np
 
-from experiments.loop_adam.motion import displacements, travel
+from experiments.loop_adam.motion import displacements, travel, response_percent
 
 
 def block(*pairs):
@@ -10,6 +10,15 @@ def block(*pairs):
 
 
 class MotionTest(unittest.TestCase):
+    def test_use_previous_response_energy(self):
+        data=dict(prior_energy=50.,history_energy=100.,exit_risk=5.)
+        self.assertEqual(response_percent(data,True),10.)
+        self.assertIsNone(response_percent({},False))
+        with self.assertRaises(ValueError):
+            response_percent(data,False)
+        with self.assertRaises(ValueError):
+            response_percent(dict(data,prior_energy=0),True)
+
     def test_effective_increment_and_factor_displacement(self):
         z=np.random.default_rng(21)
         a,b=z.normal(size=(2,5)),z.normal(size=(5,2))

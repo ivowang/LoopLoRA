@@ -3,7 +3,6 @@ import argparse
 from itertools import pairwise
 import json
 import math
-from pathlib import Path
 
 import numpy as np
 
@@ -56,6 +55,17 @@ def travel(rows,distance):
                 first_ce=loss(rows[:400]),last_ce=loss(rows[-400:]))
 
 
+def response_percent(boundary,has_history):
+    if not has_history:
+        require('exit_risk' not in boundary,'Native trajectory unexpectedly has history')
+        return None
+    old=boundary.get('prior_energy')
+    value=boundary.get('exit_risk')
+    require(old is not None and math.isfinite(old) and old>0 and value is not None and math.isfinite(value),
+            'Missing previous response or energy')
+    return 100*value/old
+
+
 def collect(arms,through):
     import torch
     from experiments.inflora_scaling import protocol
@@ -77,7 +87,9 @@ def collect(arms,through):
             d,w=displacements(before,after,arm.startswith('lora-'))
             rows=hist[(k-1)*1600:k*1600]
             entries.append(dict(arm=arm,stage=k,start=left['weights'],end=right['weights'],
-                                distance=d,increment=w,journal=digest(rows),**travel(rows,d)))
+                                distance=d,increment=w,journal=digest(rows),
+                                response_pct=response_percent(right['boundary'],not arm.endswith('-adam')),
+                                **travel(rows,d)))
             before=after
         print(arm,'through stage',through,flush=True)
     return dict(through=through,arms=arms,entries=entries)
@@ -100,7 +112,9 @@ def recheck(data,records):
             k=q['stage']
             rows=hist[(k-1)*1600:k*1600]
             require(q['start']==tr['stages'][k-2]['weights'] and q['end']==tr['stages'][k-1]['weights']
-                    and q['journal']==digest(rows),'Movement is from different weights or steps')
+                    and q['journal']==digest(rows)
+                    and q['response_pct']==response_percent(tr['stages'][k-1]['boundary'],not arm.endswith('-adam')),
+                    'Movement is from different weights or steps')
             for key,value in travel(rows,q['distance']).items():
                 require(q[key]==value or (q[key] is not None and value is not None
                         and math.isclose(value,q[key],rel_tol=1e-10,abs_tol=1e-12)), 'Movement mismatch')
@@ -129,16 +143,18 @@ def run(ingest=False,primary=False,controls=None,through=10,records=HERE/'record
     def value(x):
         return '—' if x is None else f'{x:.3f}'
     def detail(items):
-        return table(['更新','阶段','总长 L','净位移 D','D/L %','D/S','Q/V 变化','转角 °','末 400 步 CE']+
+        return table(['更新','阶段','总长 L','净位移 D','D/L %','D/S','Q/V 变化','转角 °','响应偏移 %','末 400 步 CE']+
                      (['即时分数'] if complete else []),
                      [[label(r['arm']),r['stage'],*[value(r[name]) for name in
-                       ('path','distance','fraction','relative','increment','angle','last_ce')],
+                       ('path','distance','fraction','relative','increment','angle')],
+                       '—' if r['response_pct'] is None else f"{r['response_pct']:.4g}",f"{r['last_ce']:.4g}",
                        *([f"{r['immediate']:.2f}"] if complete else [])] for r in items])
     lines=['# 同样长的一步，累积后走了多远',
            '[成绩](README.md) · [接收与回退](training.md) · [逐阶段 CSV](motion.csv) · [核验记录](../records/motion.json) · [计算](../motion.py)',
            '事后诊断。比较每项的 1,600 个实际更新。第 1 项没有历史约束，从第 2 项开始统计。顺序 LoRA 的净位移 D 是共享 A、B 训练前后差的联合范数。InfLoRA 的输入方向固定，历史分支冻结，D 等于本项从零初始化的所有输出因子的联合范数。Q/V 变化是该项前后有效适配矩阵之差的联合 Frobenius 范数。两种宿主的参数坐标不同。',
            r'记第 $t$ 步实际写入的因子增量为 $s_t$，$L=\sum_t\|s_t\|$，$S=\sqrt{\sum_t\|s_t\|^2}$，$D=\|\sum_t s_t\|$。因此 $D^2-S^2=2\sum_{t<u}\langle s_t,s_u\rangle$。D/S 小于 1 表示阶段内成对内积之和为负，大于 1 表示为正。该等式不区分相邻与相距较远的步骤。',
-           '转角是实际接受的提议与同状态原生 Adam 步夹角的中位数。每一步约束仅在同一状态下比较两个提议。不同轨迹后续状态改变，路径总长可以不同。末 400 步 CE 按答案 token 数加权，未包含历史正则。']
+           '转角是实际接受的提议与同状态原生 Adam 步夹角的中位数。每一步约束仅在同一状态下比较两个提议。不同轨迹后续状态改变，路径总长可以不同。末 400 步 CE 按答案 token 数加权，未包含历史正则。',
+           r'响应偏移用本阶段退出时的历史响应误差除以该阶段开始时的历史响应能量，记作 $100\mathcal R/\sum_\ell b_\ell$。每组使用自己先前各项的历史输入与锚点。该百分数可以超过 100，原生 Adam 没有在训练中计算这个统计量。Q/V 变化直接比较相邻阶段的有效权重，响应偏移则使用全部旧阶段的输入分布。']
     if complete:
         summary=[]
         for arm in data['arms']:
