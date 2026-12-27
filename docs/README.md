@@ -8,6 +8,8 @@
 
 [顺序 LoRA 和 InfLoRA 的 256k 协议](../experiments/loop_adam/README.md) · [跨轮梯度怎样调整 Adam 方向](superpowers/specs/2026-12-27-loop-optimizer-design.md) · [累计响应](superpowers/specs/2026-12-27-loop-optimizer-design.md#3-用什么衡量累计偏差) · [与各基线的接入方式](superpowers/specs/2026-12-27-loop-optimizer-design.md#5-怎样接入现有方法) · [选向与训练开销](../experiments/loop_adam/report/training.md) · [同机 Adam 复跑与历史记录](../experiments/loop_adam/README.md#本机原生复跑与历史记录)
 
+[各阶段的净位移、损失与即时得分](../experiments/loop_adam/report/motion.md) · [四个任务的输出错误](../experiments/loop_adam/report/errors.md) · [倒水题给定 JSON 起始符号的条件生成](../experiments/loop_adam/report/jug-prefix.md)
+
 | 研究问题 | 训练预算 | 结果入口 |
 |---|---|---|
 | 固定 Adam 步长和一阶下降量后，更新方向能改变多少 | Ouro CRG 256k，第 8 → 9 项，1,600 步离线复算 | [几何观察与推导](../experiments/lgr/report/geometry.md) · [论文 §4.17](../paper.md#固定-adam-步长的跨轮更新几何) · [八项旧任务图](../experiments/lgr/report/figures/geometry.pdf) · [逐步结果](../experiments/lgr/report/geometry-steps.csv) · [留一项与分段对照](../experiments/lgr/report/geometry-response.csv) |
