@@ -103,20 +103,26 @@ def test_stale_files_and_cross_model_data(monkeypatch,tmp_path):
     from . import report,figure
     from .protocol import csv_file
     tag = "inkling-crg"
-    dest = tmp_path/tag
-    dest.mkdir()
+    dest = tmp_path/"tables"/tag
+    dest.mkdir(parents=True)
     monkeypatch.setattr(figure,"REPORT",tmp_path)
     monkeypatch.setattr(report,"REPORT",tmp_path)
     wrong = [{"tag":"ouro-crg"}]
-    for name in ("averages.csv","tasks.csv","serial.csv","serial.md"):
+    for name in ("averages.csv","tasks.csv","serial.csv","immediate.csv"):
         csv_file(dest/name,wrong)
     monkeypatch.setattr(figure,"paired",lambda _:(None,None,[{"tag":tag}],[]))
     with pytest.raises(ValueError,match="Wrong suite"):
         figure.load(tag)
-    (dest/"exposure.pdf").write_bytes(b"old")
+    chart = tmp_path/"figures"/tag/"exposure.pdf"
+    chart.parent.mkdir(parents=True)
+    chart.write_bytes(b"old")
+    page = tmp_path/"exposure"/tag
+    page.mkdir(parents=True)
+    (page/"immediate.md").write_bytes(b"old")
     monkeypatch.setattr(report,"paired",lambda _:({},{},[],[]))
     report.generate(tag,False)
-    assert {p.name for p in dest.iterdir()}=={"README.md"}
+    assert not any(dest.iterdir()) and not chart.exists()
+    assert {p.name for p in page.iterdir()}=={"README.md"}
 
 
 def test_a_serial_stage_without_a_control_is_only_in_the_serial_table(monkeypatch,tmp_path):
@@ -133,14 +139,14 @@ def test_a_serial_stage_without_a_control_is_only_in_the_serial_table(monkeypatc
     monkeypatch.setattr(report,"REPORT",tmp_path)
     info = report.generate(tag,False)
     assert info["inflora"]==3 and info["points"]==info["prefix"]==0
-    dest = tmp_path/tag
+    dest = tmp_path/"tables"/tag
     assert not (dest/"averages.csv").exists() and not (dest/"tasks.csv").exists()
     table = read_csv(dest/"serial.csv")
     assert [(r["budget"],r["k"],r["seen_mean"]) for r in table]==[
         ("128000","1","10.0"),("128000","3","21.0"),("256000","1","30.0")]
     assert int(table[1]["examples"])==expected[128000,3][0] and table[1]["last_task"]==tasks[2]
     assert float(table[1]["all_mean"])==20+(t-1)/2
-    page = (dest/"serial.md").read_text()
+    page = (tmp_path/"task-count"/tag/"128k.md").read_text()
     assert f"| {tasks[0]} | 10.00 | — | **10.00** | — | 20.00 |" in page
     assert f"| {tasks[2]} | 22.00 | — | *12.00* | — | **22.00** |" in page
 
@@ -182,36 +188,48 @@ def test_full_summary_and_shared_endpoints(monkeypatch,tmp_path):
                           for key in ("all","seen")}
                 rows.append(dict(tag=tag,budget=row["budget"],k=row["k"],mixed_model=sample_model,
                                  inflora_model=sample_model,raw_immediate=row["all_inflora_immediate"],**scores))
-            csv_file(tmp_path/tag/"format.csv",rows)
-            (tmp_path/tag/"format.md").touch()
-            (tmp_path/tag/"whitespace.csv").touch()
+            csv_file(tmp_path/"tables"/tag/"format.csv",rows)
+            (tmp_path/"exposure"/tag).mkdir(parents=True)
+            (tmp_path/"exposure"/tag/"format.md").touch()
+            (tmp_path/"tables"/tag/"whitespace.csv").touch()
     totals = report.run(final=True)
-    assert len(read_csv(tmp_path/TRACK/"changes.csv"))==180
+    assert len(read_csv(tmp_path/"tables"/TRACK/"changes.csv"))==180
     assert "| 4k | 串行原始 LoRA | 432 | 423 | 396 | 36 | 27 | 1845 | 9 |" in (
-        tmp_path/TRACK/"immediate.md").read_text()
+        tmp_path/"exposure"/TRACK/"immediate.md").read_text()
     assert [sum(c[key] for c in totals) for key in ("points","exposure","prefix","inflora","new_mixed")]==[
         81,36,50,81,45]
     assert sum(c["plain"] for c in totals)==54
     assert sum(c["inflora_immediate"] for c in totals)==324
     assert sum(c["plain_immediate"] for c in totals)==90
-    table = read_csv(tmp_path/"means.csv")
+    table = read_csv(tmp_path/"tables/means.csv")
     assert len({(r["tag"],r["budget"],r["k"]) for r in table})==len(table)==81
-    assert sum(len(read_csv(tmp_path/t/"tasks.csv")) for t in TAGS)==774
-    assert sum(len(read_csv(tmp_path/t/"immediate.csv")) for t in TAGS)==324
-    stages = read_csv(tmp_path/TRACK/"serial.csv")
-    assert not any((tmp_path/t/"serial.csv").exists() for t in TAGS if t!=TRACK)
+    assert sum(len(read_csv(tmp_path/"tables"/t/"tasks.csv")) for t in TAGS)==774
+    assert sum(len(read_csv(tmp_path/"tables"/t/"immediate.csv")) for t in TAGS)==324
+    stages = read_csv(tmp_path/"tables"/TRACK/"serial.csv")
+    assert not any((tmp_path/"tables"/t/"serial.csv").exists() for t in TAGS if t!=TRACK)
     matched = {(r["tag"],r["budget"],r["k"]):r for r in table}
     assert len(stages)==100
-    crg = (tmp_path/"ouro-crg"/"README.md").read_text()
-    assert "| 128k | 2 | binary_alternation | 25,600 | 50.00 |" in crg
-    assert crg.index("prefix-extra.png")<crg.index("### 完整序列 4k")
+    crg = (tmp_path/"exposure"/TRACK/"README.md").read_text()
+    assert "prefix-extra.png" not in crg and "## 串行原始 LoRA" in crg
+    assert "| [128k](immediate.md#总暴露量-128k) | 50.00 | 50.00 | 50.00 | +0.00 | +0.00 |" in crg
+    task = tmp_path/"task-count"
+    assert {p.name for p in (task/TRACK).glob("*.md")}=={"4k.md","16k.md","64k.md","128k.md","256k.md"}
+    assert "prefix-extra.png" in (task/"README.md").read_text()
+    page = (task/TRACK/"128k.md").read_text()
+    assert "| 2 | binary_alternation | 25,600 | 50.00 | 50.00 | 50.00 | 50.00 | +0.00 |" in page
+    assert "| 2 | binary_alternation | 25,600 | 50.00 | 10.00 | 10.00 | 10.00 | −40.00 |" in page
+    assert "### 串行原始 LoRA 的阶段矩阵" in page and "### 串行 InfLoRA 的阶段矩阵" in page
     for r in stages:
         pair = matched[r["tag"],r["budget"],r["k"]]
         assert pair["seen_"+r["method"]]==r["seen_mean"] and pair["all_"+r["method"]]==r["all_mean"]
-    page = (tmp_path/"README.md").read_text()
-    assert "| 128k | 2 | binary_alternation | 25,600 | 50.00 | 50.00 / 50.00 / 50.00 |" in page
-    assert "| Inkling × TRACE | 256k | 50.00 | — | — | — | 13.75 | 13.75 | −36.25 |" in page
-    fmt = tmp_path/"inkling-trace"/"format.csv"
+    assert not (tmp_path/"README.md").exists()  # The curated index is not a generator output.
+    page = (tmp_path/"exposure/README.md").read_text()
+    assert "[50.00](inkling-trace/immediate.md#总暴露量-256k)" in page
+    assert "[13.75](inkling-trace/immediate.md#总暴露量-256k)" in page
+    suite = (tmp_path/"exposure/inkling-trace/README.md").read_text()
+    assert "| [256k](immediate.md#总暴露量-256k) | 50.00 | 13.75 | 13.75 | −36.25 |" in suite
+    assert "串行原始 LoRA" not in suite
+    fmt = tmp_path/"tables"/"inkling-trace"/"format.csv"
     current = read_csv(fmt)
     for rows in (current[:-1],current[:-1]+current[:1]):
         csv_file(fmt,rows)

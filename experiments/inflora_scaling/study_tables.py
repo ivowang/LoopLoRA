@@ -1,20 +1,20 @@
 """Reproduce only the delimited scaling tables in this study and section 4.9."""
 from argparse import ArgumentParser
 from experiments.ouro_crg_full_sft.common import atomic, read
-from .protocol import DOC, GRID, HERE, REPO, TAGS, check, read_csv, settings
+from .protocol import GRID, HERE, REPO, TAGS, check, read_csv, settings
 from .report import REPORT, fmt, table
 from .scope import TRACK, budgets
 
 
 def scores(prefix):
-    rows = {(r["tag"],int(r["budget"])):r for r in read_csv(REPORT/"means.csv")
+    rows = {(r["tag"],int(r["budget"])):r for r in read_csv(REPORT/"tables/means.csv")
             if int(r["k"])==len(settings(r["tag"])[2])}
     labels = ["Ouro × CRG","Ouro × TRACE","Inkling × CRG","Inkling × TRACE"]
     lines = ["下表每组的三项分数依次为**混合 LoRA 终点 / 串行 InfLoRA 即时 / 串行 InfLoRA 最终**。"
              "最后一列单列 Ouro × CRG 的**串行原始 LoRA 即时 / 最终**。均为开发集等权均分。"
              "点击列名可查看每项任务的即时分和最终分。",""]
-    headers = ["总暴露"]+[f"[{label}]({prefix}{tag}/immediate.md)" for tag,label in zip(TAGS,labels,strict=True)]
-    headers.append(f"[Ouro × CRG 串行原始 LoRA]({prefix}{TRACK}/immediate.md)")
+    headers = ["总暴露"]+[f"[{label}]({prefix}exposure/{tag}/immediate.md)" for tag,label in zip(TAGS,labels,strict=True)]
+    headers.append(f"[Ouro × CRG 串行原始 LoRA]({prefix}exposure/{TRACK}/immediate.md)")
     data = []
     for n in GRID:
         row = [f"{n//1000}k"]
@@ -29,14 +29,15 @@ def scores(prefix):
     if any("—" in cell for row in data for cell in row):
         lines[0] += "破折号表示相应结果尚未核齐。"
     table(lines,headers,data)
-    lines.append(f"[逐任务曲线、阶段分解和未舍入分数]({prefix}README.md)")
+    lines.append(f"[逐任务曲线]({prefix}exposure/README.md) · [逐阶段比较]({prefix}task-count/README.md) · "
+                 f"[未舍入分数]({prefix}tables/means.csv)")
     return lines
 
 
 def formats():
     tag = "inkling-trace"
-    rows = {(int(r["budget"]),r["task"]):r for r in read_csv(REPORT/tag/"whitespace.csv")}
-    averages = {int(r["budget"]):r for r in read_csv(REPORT/tag/"format.csv")}
+    rows = {(int(r["budget"]),r["task"]):r for r in read_csv(REPORT/"tables"/tag/"whitespace.csv")}
+    averages = {int(r["budget"]):r for r in read_csv(REPORT/"tables"/tag/"format.csv")}
     lines,data = [],[]
     for n in GRID[:4]:
         r = averages[n]
@@ -90,10 +91,9 @@ def update(path,sections,verify):
 
 
 def run(verify=False):
-    prefix = "experiments/inflora_scaling/report/"
-    update(DOC/"README.md",{"all-endpoints":scores("../../../"+prefix),"inkling-format":formats(),
-                            "plain-checks":controls()},verify)
-    update(REPO/"paper.md",{"scores":scores(prefix)},verify)
+    update(REPORT/"notes/trace.md",{"inkling-format":formats()},verify)
+    update(REPORT/"notes/plain.md",{"plain-checks":controls()},verify)
+    update(REPO/"paper.md",{"scores":scores("docs/motivation/")},verify)
 
 
 if __name__=="__main__":

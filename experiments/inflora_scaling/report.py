@@ -10,7 +10,7 @@ from .scope import TRACK, budgets, stages
 from .observations import SERIAL, add_scores, complete_mean, extend, immediate
 from .paired_answers import paired_hits
 
-REPORT = HERE/"report"
+REPORT = REPO/"docs/motivation"
 TITLES = {"ouro":"Ouro-1.4B Base", "inkling":"Inkling 2 Mini Base"}
 
 
@@ -190,44 +190,37 @@ def methods(tag):
 
 
 LABEL = {"plain":"串行原始 LoRA","inflora":"串行 InfLoRA"}
-LEGEND = ("即时分取每项任务刚结束时的检查点，最终分取学完全部任务的检查点。"
-          "两种均分都按任务等权，最后一项的即时分和最终分来自同一份回答。"
-          "混合 LoRA 只在匹配的样本暴露量处取分。破折号表示尚无核验结果或不在范围内，缺项不求均分。")
+LEGEND = ("**即时**取各任务刚学完时的分数，**最终**取全部任务学完后在相同题目上的分数。"
+          "混合 LoRA 取该档完整预算的全任务检查点。各任务等权，分数为百分制，分差用未舍入值计算，单位为百分点。")
 
 
-def endpoint_table(lines,rows,tag=None):
-    arms = methods(tag or TRACK)
-    headers = (["底座与基准"] if not tag else [])+["总暴露","混合 LoRA"]
-    for arm in arms:
-        headers += [LABEL[arm]+" 即时","最终","最终 − 混合"]
+def budget(n):
+    return f"{int(n)//1000}k"
+
+
+def task_link(n):
+    return f"immediate.md#总暴露量-{budget(n)}"
+
+
+def endpoint_table(lines,rows,arm):
+    delta = "all_delta_pp" if arm=="inflora" else "all_plain_delta_pp"
     data = []
     for r in rows:
-        model,bench,_,_ = settings(r["tag"])
-        row = [] if tag else [f"{model.capitalize()} × {bench.upper()}"]
-        row += [f'{int(r["budget"])//1000}k',fmt(r["all_mixed"])]
-        for arm in arms:
-            delta = "all_delta_pp" if arm=="inflora" else "all_plain_delta_pp"
-            row += [fmt(r["all_"+arm+"_immediate"]),fmt(r["all_"+arm+"_final"]),fmt(r[delta],True)]
-        data.append(row)
-    table(lines,headers,data)
+        n = r["budget"]
+        data.append([f"[{budget(n)}]({task_link(n)})",fmt(r["all_mixed"]),
+                     fmt(r["all_"+arm+"_immediate"]),fmt(r["all_"+arm+"_final"]),
+                     fmt(r[delta],True),fmt(r["all_"+arm+"_change_pp"],True)])
+    table(lines,["总暴露量","混合终点","串行即时","串行最终","最终 − 混合","最终 − 即时"],data)
 
 
-def boundary_table(lines,rows):
-    headers = ["预算","k","第 k 项","已暴露","混合均分"]
-    for arm in methods(TRACK):
-        headers.extend([LABEL[arm]+" 已见均分","第 k 项","阶段 − 混合"])
+def boundary_table(lines,rows,arm):
+    key = "seen_"+arm
+    delta = "seen_delta_pp" if arm=="inflora" else "seen_plain_delta_pp"
     data = []
     for r in rows:
-        row = [f'{int(r["budget"])//1000}k',r["k"],r["last_task"],f'{int(r["examples"]):,}',fmt(r["seen_mixed"])]
-        for arm in methods(TRACK):
-            key = "seen_"+arm
-            delta = "seen_delta_pp" if arm=="inflora" else "seen_plain_delta_pp"
-            cells = [fmt(r[key+"_immediate"]),fmt(r[key]),fmt(r[key+"_final"])]
-            task = [fmt(r["new_"+arm+"_"+j]) for j in ("immediate","final")]
-            row.extend([" / ".join(cells) if cells[1]!="—" else "—",
-                        " / ".join(task) if task[0]!="—" else "—",fmt(r[delta],True)])
-        data.append(row)
-    table(lines,headers,data)
+        data.append([r["k"],r["last_task"],f'{int(r["examples"]):,}',fmt(r["seen_mixed"]),
+                     fmt(r[key+"_immediate"]),fmt(r[key]),fmt(r[key+"_final"]),fmt(r[delta],True)])
+    table(lines,["k","新增任务","累计暴露","混合","串行即时","串行当前","串行最终","当前 − 混合"],data)
 
 
 def answer_changes(lines,arms,dest):
@@ -251,7 +244,7 @@ def answer_changes(lines,arms,dest):
                   "末项 ab 的两次计分共用同一份回答，因此下表只合计前九项的 2,304 题。"
                   "由错变对的题数减去由对变错的题数，等于最终命中数减去即时命中数。"
                   "最后一列是由对变错的题中，终点回答未通过 CRG 格式检查的题数。只列已核齐的训练。","",
-                  "[逐项计数与模型摘要，含末项](changes.csv)",""])
+                  f"[逐项计数与模型摘要，含末项](../../tables/{TRACK}/changes.csv)",""])
     table(lines,["总暴露量","方法","即时命中","最终命中","两次均对","对变错","错变对","两次均错",
                  "对变错中格式无效"],summary)
 
@@ -259,7 +252,7 @@ def answer_changes(lines,arms,dest):
 def task_pairs(tag,detail,arms):
     """Publish one row per (budget, task) including the exact immediate evaluation position."""
     model,bench,tasks,_ = settings(tag)
-    dest = REPORT/tag
+    dest = REPORT/"tables"/tag
     rows = []
     refs = {(int(r["budget"]),int(r["k"])):r for r in read_csv(DOC/"active-stages.csv") if r["tag"]==tag}
     for r in detail:
@@ -274,18 +267,22 @@ def task_pairs(tag,detail,arms):
             for col in ("immediate","final","change_pp","immediate_model","final_model"):
                 x[arm+"_"+col] = r[arm+"_"+col]
         rows.append(x)
+    page = REPORT/"exposure"/tag/"immediate.md"
     if not rows:
-        for name in ("immediate.csv","immediate.md","changes.csv"):
-            (dest/name).unlink(missing_ok=True)
+        for path in (page,dest/"immediate.csv",dest/"changes.csv"):
+            path.unlink(missing_ok=True)
         return False
     csv_file(dest/"immediate.csv",rows)
-    lines = [f"# {TITLES[model]} × {bench.upper()} 的逐任务即时分与最终分","",
-             LEGEND,"","各分数使用百分制。变化为同一训练、同一任务的最终分减即时分，单位为百分点。"
-             "均分行先对未舍入的任务分数取平均。","",
-             "[返回均分和曲线](README.md) · [下载逐项分数、暴露量与模型摘要](immediate.csv)",""]
-    headers = ["任务","即时暴露量","混合终点"]
+    jumps = " · ".join(f"[{budget(n)}](#总暴露量-{budget(n)})" for n in GRID if any(x["budget"]==n for x in rows))
+    lines = [f"# {TITLES[model]} × {bench.upper()} 逐任务得分","",
+             "[动机实验](../../README.md) › [增加数据量](../README.md) › [均分与曲线](README.md)","",
+             LEGEND+" **串行即时暴露**是学完该项时的累计样本数。变化为最终减即时。"
+             +("表中 LoRA 指不带持续学习机制的串行原始 LoRA。" if tag==TRACK else ""),"",
+             jumps,"",f"[下载分数、暴露量和模型摘要](../../tables/{tag}/immediate.csv)",""]
+    headers = ["任务","串行即时暴露","混合终点"]
     for arm in methods(tag):
-        headers += [LABEL[arm]+" 即时","最终","变化"]
+        name = "LoRA" if arm=="plain" else "InfLoRA"
+        headers += [name+" 即时",name+" 最终","变化"]
     for n in GRID:
         group = [x for x in rows if x["budget"]==n]
         if not group:
@@ -298,14 +295,14 @@ def task_pairs(tag,detail,arms):
         table(lines,headers,data)
     if tag==TRACK:
         answer_changes(lines,arms,dest)
-    save_text(dest/"immediate.md",lines)
+    save_text(page,lines)
     return True
 
 
-def serial_stages(tag,expected,arms):
+def serial_stages(tag,expected,arms,series):
     """One matrix per original trajectory. Do not treat isolated diagonal entries as full stages."""
     model,bench,tasks,_ = settings(tag)
-    dest = REPORT/tag
+    dest = REPORT/"tables"/tag
     rows = []
     for arm in methods(tag):
         for (n,k),(examples,steps,tokens) in sorted(expected.items()):
@@ -320,23 +317,43 @@ def serial_stages(tag,expected,arms):
                        final=float(final[k-1]["score"]) if final else None,
                        seen_mean=fmean(scores[t] for t in tasks[:k]),all_mean=fmean(scores.values()))
             rows.append({**row,**scores})
-    if not rows:
-        for ext in ("md","csv"):
-            (dest/("serial."+ext)).unlink(missing_ok=True)
-        return False
-    csv_file(dest/"serial.csv",rows)
-    lines = [f"# {TITLES[model]} × {bench.upper()} 逐阶段得分","",
-             "每张表对应一次独立训练。第 k 列是在第 k 项学完后评测全部开发题的结果。"
-             "横向读一行可追踪同一任务。**粗体**表示刚学完，*斜体*表示尚未训练。"
-             "均分行的即时和最终列平均全部任务，已见均分只包含前 k 项。","",
-             "[匹配的混合对照](README.md) · [九档即时分和最终分](immediate.md) · [阶段矩阵 CSV](serial.csv)",""]
+    if rows:
+        csv_file(dest/"serial.csv",rows)
+    else:
+        (dest/"serial.csv").unlink(missing_ok=True)
+    if tag!=TRACK:
+        return
     for n in budgets(tag):
+        point = budget(n)
+        path = REPORT/"task-count"/tag/(point+".md")
+        paired_rows = [r for r in series if r["budget"]==n]
+        if not paired_rows and not any(r["budget"]==n for r in rows):
+            path.unlink(missing_ok=True)
+            continue
+        lines = [f"# {TITLES[model]} × {bench.upper()} · 增加任务数 · {point}","",
+                 "[动机实验](../../README.md) › [增加任务数](../README.md) · "
+                 f"[同预算下的十项终点](../../exposure/{tag}/{task_link(n)}) · "
+                 f"[阶段矩阵 CSV](../../tables/{tag}/serial.csv)","",
+                 " · ".join(f"**{point}**" if b==n else f"[{budget(b)}]({budget(b)}.md)" for b in budgets(tag)
+                            if b==n or any(r["budget"]==b for r in series+rows)),"",
+                 f"十项完整预算 **{point}**，每项 **{n//len(tasks):,}** 次样本暴露。"
+                 "每一行只比较前 k 项的等权均分。混合 LoRA 只训练这 k 项，累计暴露量与串行当前阶段相同。","",
+                 "**即时**取前 k 项各自刚学完时的分数，**当前**取第 k 项结束时的分数，"
+                 "**最终**取十项结束后这 k 项的分数。分差用当前减混合，单位为百分点。","",
+                 "[下方逐任务矩阵](#逐任务矩阵)单列每项的即时分和最终分，可以沿行查看后续变化。",""]
+        if paired_rows:
+            for arm in methods(tag):
+                lines += [f"## {LABEL[arm]}",""]
+                boundary_table(lines,paired_rows,arm)
+        lines += ["## 逐任务矩阵","",
+                  "每张表跟踪一次串行训练。横向看同一任务在各阶段的得分。"
+                  "**粗体**为刚学完，*斜体*为尚未训练。已见均分只算前 k 项，全部均分包括未见任务。",""]
         for arm in methods(tag):
             cols = {r["k"]:r for r in rows if r["budget"]==n and r["method"]==arm}
             if not cols:
                 continue
             ks = stages(tag,n)
-            lines.extend([f"## {n//1000}k · {LABEL[arm]}",""])
+            lines.extend([f"### {LABEL[arm]} 的阶段矩阵",""])
             data = []
             for i,task in enumerate(tasks,1):
                 values = []
@@ -352,20 +369,47 @@ def serial_stages(tag,expected,arms):
                          else fmt(cols[k][key]) for k in ks]
                 data.append([label,first,last,*cells])
             table(lines,["任务","即时","最终"]+[f"k={k}" for k in ks],data)
-    save_text(dest/"serial.md",lines)
-    return True
+        save_text(path,lines)
+    task_index(tag,series,rows)
 
 
-B_NOTE = ("主曲线和分差只用第 k 阶段的前 k 项。各串行方法的**已见均分**依次为这 k 项的"
-          "**各自即时 / 当前阶段 / 十项学完后**均分。**第 k 项**列只看新增任务，依次给出"
-          "**即时 / 最终**分。混合模型只训练相同的前 k 项，实际暴露量相同。"
-          "k=1 是单任务 LoRA，k=10 与 A 共用终点。")
+def task_index(tag,series,rows):
+    lines = ["# 增加已训练任务数 · Ouro-1.4B Base × CRG","",
+             "[动机实验](../README.md) · [固定十项，增加数据量](../exposure/ouro-crg/README.md) · "
+             "[配对方案](../protocol.md)","",
+             "选一档完整预算，沿曲线从 1 项读到 10 项。每增加一项，串行模型继续训练。"
+             "混合 LoRA 对每个任务集合独立训练，只看过同样的前 k 项。"
+             "纵轴是**当前阶段在前 k 项上的等权均分**。","",
+             "例如 128k 档每项 12,800 次。到第 2 项时，三组都只学过前两项，各累计 25,600 次暴露。"
+             "第 1 项的对照是单任务 LoRA，第 10 项与固定任务数实验共用终点。",""]
+    data = []
+    for n in budgets(tag):
+        point = budget(n)
+        path = f"{tag}/{point}.md"
+        pairs = sum(r["budget"]==n for r in series)
+        if pairs or any(r["budget"]==n for r in rows):
+            data.append([f"[{point}]({path})",f"{n//10:,}",f"{pairs}/10",
+                         f"[普通 LoRA]({path}#串行原始-lora)" if pairs else "—",
+                         f"[InfLoRA]({path}#串行-inflora)" if pairs else "—",
+                         f"[阶段矩阵]({path}#逐任务矩阵)"])
+    table(lines,["十项预算","每项暴露","配对阶段","混合 vs 串行原始 LoRA","混合 vs 串行 InfLoRA","逐项得分"],data)
+    lines += ["每档列出即时、当前和最终均分，以及逐任务阶段矩阵。[如何读前两项和最后两项](../notes/task-count.md)",""]
+    for interval,label,name in ((EXTRA,"4k、16k、64k","prefix-extra"),(LONG,"128k、256k","prefix")):
+        if sum(r["budget"] in interval for r in series)>=2:
+            base = f"../figures/{tag}/{name}"
+            lines += [f"## {label}","",f"![{label} 的已见任务均分]({base}.png)","",
+                      f"[下载 PDF]({base}.pdf) · [下载 SVG]({base}.svg)",""]
+    lines += [f"[配对均分与分解](../tables/{tag}/averages.csv) · [逐项分数](../tables/{tag}/tasks.csv) · "
+              f"[串行矩阵](../tables/{tag}/serial.csv) · [数据说明](../tables/README.md)"]
+    save_text(REPORT/"task-count/README.md",lines)
+
 
 def generate(tag,final):
     expected,arms,overview,detail = paired(tag)
     model,bench,tasks,depth = settings(tag)
     t = len(tasks)
-    dest = REPORT/tag
+    dest = REPORT/"tables"/tag
+    page = REPORT/"exposure"/tag
     full = [r for r in overview if r["k"]==t]
     series = [r for r in overview if r["budget"] in budgets(tag)]
     counts = dict(tag=tag,points=len(overview),total=len(expected),exposure=len(full),prefix=len(series),
@@ -385,7 +429,7 @@ def generate(tag,final):
                 check(all((n,i,arm+"_immediate") in arms for n in GRID for i in range(1,t+1)),
                       "Missing source for a paired CRG answer")
         if bench=="trace":
-            check(all((dest/file).is_file() for file in ("format.md","format.csv","whitespace.csv")),
+            check((page/"format.md").is_file() and all((dest/file).is_file() for file in ("format.csv","whitespace.csv")),
                   "Missing final TRACE format report")
     if overview:
         csv_file(dest/"averages.csv",overview)
@@ -400,23 +444,10 @@ def generate(tag,final):
         if size<2:
             for name in names:
                 for ext in ("pdf","png","svg"):
-                    (dest/f"{name}.{ext}").unlink(missing_ok=True)
-    lines = [f"# {TITLES[model]} × {bench.upper()}","",
-             f"原生深度 {depth}，seed 101。开发集分数为百分制，差值按未舍入分数计算，单位为百分点。"
-             f"已核对混合 LoRA 与串行 InfLoRA 的 {len(overview)}/{len(expected)} 个不同评测点。"
-             +(f'串行原始 LoRA 已配对 {counts["plain"]}/{len(expected)} 个。' if tag==TRACK else ""),
-             "",LEGEND,"","[方案与任务顺序](../../../../docs/studies/inflora-scaling/README.md) · "
-             f"[原全任务混合对照](../../controls/{tag}.csv)"]
-    if task_pairs(tag,detail,arms):
-        lines[-1] += " · **[逐任务即时分与最终分](immediate.md)** · [均分和分解](averages.csv) · [逐项明细](tasks.csv)"
-    for base,label in (("evidence","终点核验"),("records","原生回答"),("diagonal/records","即时分回答")):
-        if (HERE/base/tag).is_dir():
-            lines[-1] += f" · [{label}](../../{base}/{tag}/)"
-    if tag==TRACK:
-        lines[-1] += " · [补充阶段逐题回答](../../extra/records/ouro-crg/)"
-        if (HERE/"plain/records").exists():
-            lines[-1] += " · [串行原始 LoRA 逐题回答](../../plain/records/)"
-    if bench=="trace" and (dest/"format.md").is_file():
+                    (REPORT/"figures"/tag/f"{name}.{ext}").unlink(missing_ok=True)
+    has_tasks = task_pairs(tag,detail,arms)
+    has_format = bench=="trace" and (page/"format.md").is_file()
+    if has_format:
         by_key = {(r["budget"],r["k"]):r for r in overview}
         paired_ids = {(r["budget"],r["k"]):(r["mixed_model"],r["inflora_model"]) for r in detail}
         formats = read_csv(dest/"format.csv")
@@ -431,65 +462,124 @@ def generate(tag,final):
                   and (float(v["raw_immediate"]) if v["raw_immediate"] else None)==
                       by_key[key]["all_inflora_immediate"],
                   "Stale format results. Rebuild trace_formats first.")
-        lines[-1] += " · [空白敏感性核查](format.md)"
-    lines.extend(["","## A　固定任务数","",f"完整训练 {t} 项。曲线追踪终点的逐任务分数，横轴按样本暴露量翻倍。",""])
-    if full:
-        endpoint_table(lines,full,tag)
-        if counts["plain_exposure"]>=2:
-            lines.extend(["![两个串行方法的即时均分与三个方法的最终均分](means.png)","",
-                          "[十任务均分 PDF](means.pdf) · [逐任务即时分与最终分](immediate.md)",""])
-        if len(full)>=2:
-            lines.extend(["![逐任务分数随总样本暴露量的变化](exposure.png)","",
-                          "[曲线 PDF](exposure.pdf) · [混合 LoRA](mixed.png) · [串行 InfLoRA](inflora.png)"])
-        if counts["plain_exposure"]>=2:
-            lines.extend(["","![串行原始 LoRA 的逐任务最终分](plain.png)","",
-                          "[串行原始 LoRA 曲线 PDF](plain.pdf)"])
-    serial = serial_stages(tag,expected,arms)
+    serial_stages(tag,expected,arms,series)
+    lines = [f"# {TITLES[model]} × {bench.upper()} · 增加数据量","",
+             "[动机实验](../../README.md) › [增加数据量](../README.md) · [实验方案](../../protocol.md)","",
+             f"原生深度 {depth}，seed 101。固定 {t} 项任务，比较批内混合 LoRA 和串行训练。"
+             +("报告开发集宏平均 pass@1。" if bench=="crg" else "报告开发集八项原始指标的等权均分 OP。")+
+             "点击总暴露量查看该档的逐任务得分。","",LEGEND,""]
+    links = []
+    if has_tasks:
+        links += ["[逐任务即时分与最终分](immediate.md)",f"[均分 CSV](../../tables/{tag}/averages.csv)",
+                  f"[逐项 CSV](../../tables/{tag}/immediate.csv)"]
+    if has_format:
+        links.append("[空白敏感性核查](format.md)")
     if tag==TRACK:
-        lines.extend(["","## B　增加已训练任务数","",B_NOTE,""])
-        if serial:
-            lines.extend(["[逐阶段矩阵，可按任务追踪同一串行模型](serial.md)",""])
-        for interval,label,name in ((EXTRA,"4k、16k、64k","prefix-extra"),(LONG,"128k、256k","prefix")):
-            if sum(r["budget"] in interval for r in series)>=2:
-                lines.extend([f"![{label} 的已见任务均分]({name}.png)","",f"[{label} 曲线 PDF]({name}.pdf)",""])
-        for n in PANEL:
-            group = [r for r in series if r["budget"]==n]
-            if group:
-                lines.extend([f"### 完整序列 {n//1000}k",""])
-                boundary_table(lines,group)
-    save_text(dest/"README.md",lines)
+        links.append("[增加任务数](../../task-count/README.md)")
+    if full:
+        lines += [" · ".join(links),""]
+        for arm in methods(tag):
+            lines.extend([f"## {LABEL[arm]}",""])
+            endpoint_table(lines,full,arm)
+            if tag==TRACK and counts["plain_exposure"]>=2:
+                notes = "plain.md" if arm=="plain" else "inflora.md"
+                lines += [f"[混合曲线](../../figures/{tag}/mixed.png) · "
+                          f"[{LABEL[arm]} 曲线](../../figures/{tag}/{arm}.png) · "
+                          f"[结果解读](../../notes/{notes})",""]
+        base = f"../../figures/{tag}"
+        if counts["plain_exposure"]>=2:
+            lines.extend(["## 即时与最终均分","",
+                          f"![两种串行方法的即时均分和三种方法的最终均分]({base}/means.png)","",
+                          f"[均分图 PDF]({base}/means.pdf) · [逐任务答对情况](immediate.md#前九项中同一道题的答对情况)",""])
+        if len(full)>=2:
+            lines.extend(["## 逐任务曲线","",
+                          f"![混合 LoRA 和串行 InfLoRA 逐任务分数]({base}/exposure.png)","",
+                          f"[双图 PDF]({base}/exposure.pdf) · [混合 LoRA]({base}/mixed.png) · "
+                          f"[串行 InfLoRA]({base}/inflora.png)",""])
+        if counts["plain_exposure"]>=2:
+            lines.extend([f"![串行原始 LoRA 的逐任务最终分]({base}/plain.png)","",
+                          f"[串行原始 LoRA 曲线 PDF]({base}/plain.pdf) · [混合 LoRA 曲线 PDF]({base}/mixed.pdf)",""])
+        lines += [f"[图件下载]({base}/) · [分数与评测记录](../../tables/README.md)"]
+    save_text(page/"README.md",lines)
     return counts
 
 
 def comparison(counts):
     """Count a shared terminal checkpoint only once. Do not pool scores across benchmarks."""
-    rows = [r for c in counts if c["points"] for r in read_csv(REPORT/c["tag"]/"averages.csv")]
+    rows = [r for c in counts if c["points"] for r in read_csv(REPORT/"tables"/c["tag"]/"averages.csv")]
     if not rows:
-        (REPORT/"means.csv").unlink(missing_ok=True)
-        return []
+        (REPORT/"tables/means.csv").unlink(missing_ok=True)
+        (REPORT/"exposure/README.md").unlink(missing_ok=True)
+        return
     full = [r for r in rows if int(r["k"])==len(settings(r["tag"])[2])]
     series = [r for r in rows if int(r["budget"]) in budgets(r["tag"])]
     check(len(rows)==sum(c["points"] for c in counts) and len(full)==sum(c["exposure"] for c in counts)
           and len(series)==sum(c["prefix"] for c in counts),"Mismatched overview")
-    csv_file(REPORT/"means.csv",rows)
-    result = ["","[配对均分与分解 CSV](means.csv)。下表均为开发集百分制得分，差值单位为百分点。"
-              "两侧完整分数相减后再舍入。", "",LEGEND,""]
-    if full:
-        result.extend(["## A　全部任务的宏平均",""])
-        endpoint_table(result,full)
-    if series:
-        result.extend(["## B　Ouro × CRG 已见任务的宏平均","",B_NOTE,"",
-                       "[分档曲线](ouro-crg/README.md) · [逐任务轨迹](ouro-crg/serial.md)",""])
-        boundary_table(result,series)
-    return result
+    csv_file(REPORT/"tables/means.csv",rows)
+    lines = ["# 固定任务集合，增加每项数据量","",
+             "[动机实验](../README.md) · [改看增加任务数](../task-count/README.md) · [配对方案](../protocol.md)","",
+             "每组的混合 LoRA 沿一条训练轨迹取九个检查点。每种串行方法在每档预算从同一底座独立训练，"
+             "学完全部任务后与该档混合模型比较。","",LEGEND,"",
+             "## 串行原始 LoRA","",
+             "只在 **Ouro × CRG** 上比较同一套普通 LoRA 配方的两种数据顺序。"
+             "[九档均分与分差](ouro-crg/README.md#串行原始-lora) · "
+             "[即时与最终均分图](../figures/ouro-crg/means.png) · [逐任务得分](ouro-crg/immediate.md)","",
+             "## 串行 InfLoRA","",
+             "下表按基准分组。点击模型名查看分差与曲线，点击分数查看该档的逐项明细。",""]
+    pairs = {(r["tag"],int(r["budget"])):r for r in full}
+    for bench in ("crg","trace"):
+        tags = [tag for tag in TAGS if tag.endswith("-"+bench)]
+        if not any(tag in tags for tag,n in pairs):
+            continue
+        lines += [f"### {bench.upper()}",""]
+        headers = ["总暴露量"]
+        for tag in tags:
+            name = tag.split("-")[0].capitalize()
+            headers += [f"[{name}]({tag}/README.md#串行-inflora) 混合",f"{name} 即时",f"{name} 最终"]
+        data = []
+        for n in GRID:
+            row = [budget(n)]
+            for tag in tags:
+                r = pairs.get((tag,n))
+                for key in ("all_mixed","all_inflora_immediate","all_inflora_final"):
+                    cell = fmt(r[key]) if r else "—"
+                    row.append(f"[{cell}]({tag}/{task_link(n)})" if cell!="—" else cell)
+            data.append(row)
+        table(lines,headers,data)
+    lines += ["[全部未舍入均分](../tables/means.csv) · [数据说明与核验记录](../tables/README.md)"]
+    save_text(REPORT/"exposure/README.md",lines)
 
 
 def run(final=False):
     counts = [generate(tag,final) for tag in TAGS]
-    lines = ["# 混合 LoRA、串行原始 LoRA 与串行 InfLoRA","",
-             "[实验设计与预算](../../../docs/studies/inflora-scaling/README.md) · [复核方法](../README.md)","",
-             "各组均以相同任务和样本暴露量处的混合 LoRA 为对照。A 为固定任务数，B 为逐项增加任务数。"
-             "仅 Ouro × CRG 进行 B 和串行原始 LoRA 对比。点击组名查看曲线，点击即时分进度查看逐项分数。",""]
+    lines = ["# 分数表与评测记录","",
+             "[动机实验](../README.md) · [增加数据量](../exposure/README.md) · [增加任务数](../task-count/README.md) · "
+             "[复现与离线核验](../reproduce.md)","",
+             "[全部配对均分](means.csv) · [完成情况](progress.csv) · [训练与评测计划](../../studies/inflora-scaling/README.md)","",
+             "**筛选规则**　均分表每行由模型与基准 `tag`、完整预算 `budget` 和已学任务数 `k` 确定。"
+             "逐项表 `tasks.csv` 还要指定 `task`，阶段矩阵 `serial.csv` 还要指定 `method`。"
+             "即时与最终分表 `immediate.csv` 按模型、基准、完整预算和任务查找。","",
+             "固定任务数取 CRG 的 k=10 或 TRACE 的 k=8。增加任务数只取 ouro-crg 的五档预算，保留 k=1 到 10。"
+             "`examples` 是实际累计暴露量，`steps` 是优化步数，`target_tokens` 是监督 token 数。","",
+             "**方法**　`mixed` 是批内混合原始 LoRA，`plain` 是串行原始 LoRA，`inflora` 是串行 InfLoRA。"
+             "`immediate` 和 `final` 指即时与最终。`delta_pp` 是当前 InfLoRA 减混合，`plain_delta_pp` 是当前串行原始 LoRA 减混合。"
+             "`change_pp` 是最终减即时。分差单位为百分点。","",
+             "**任务范围**　`seen` 为前 k 项，`old` 为前 k−1 项，`new` 为第 k 项，`future` 为其余任务，`all` 为全体。"
+             "不适用或未核齐的字段留空。","",
+             "## 分组下载",""]
+    files = []
+    for c in counts:
+        tag = c["tag"]
+        model,bench,_,_ = settings(tag)
+        def link(key,title):
+            return f"[{title}]({tag}/{key}.csv)" if (REPORT/"tables"/tag/(key+".csv")).is_file() else "—"
+        other = (link("serial","阶段矩阵")+" · "+link("changes","答对变化") if tag==TRACK else
+                 link("format","空白均分")+" · "+link("whitespace","逐项核查") if bench=="trace" else "—")
+        files.append([f"[{TITLES[model]} × {bench.upper()}](../exposure/{tag}/README.md)",
+                      link("averages","均分"),link("immediate","即时与最终"),link("tasks","逐任务"),other])
+    table(lines,["模型与基准","均分分解","各项学完与全程结束","各评测点","补充数据"],files)
+    lines += ["## 覆盖情况","",
+              "A 为增加数据量，B 为增加已训练任务数。只补测刚学完任务的分数时，检查点不另计为配对位置。",""]
     data = []
     for c in counts:
         tag = c["tag"]
@@ -498,9 +588,9 @@ def run(final=False):
         def progress(key,total):
             label = f'{c[key]}/{total}'
             if key.endswith("_immediate") and c["exposure"]:
-                return f"[{label}]({tag}/immediate.md)"
+                return f"[{label}](../exposure/{tag}/immediate.md)"
             return label
-        data.append([f'[{TITLES[model]} × {bench.upper()}]({tag}/README.md)',progress("exposure",len(GRID)),
+        data.append([f'[{model.capitalize()} × {bench.upper()}](../exposure/{tag}/README.md)',progress("exposure",len(GRID)),
                      progress("prefix",len(PANEL)*t) if tag==TRACK else "—",progress("points",c["total"]),
                      progress("inflora_immediate",len(GRID)*t),
                      progress("plain",c["total"]) if tag==TRACK else "—",
@@ -512,9 +602,19 @@ def run(final=False):
     lines.extend([f"InfLoRA 已配对 {count}/81 个位置。A 有 36 个终点，B 有 50 个阶段，共用 5 个终点。"
                   f'串行原始 LoRA 的 A 已配对 {plain["plain_exposure"]}/9，B 已配对 {plain["plain_prefix"]}/50，'
                   f'去重后为 {plain["plain"]}/54。仅补测当前任务的检查点不计入配对数。'])
-    lines.extend(comparison(counts))
-    save_text(REPORT/"README.md",lines)
-    csv_file(REPORT/"progress.csv",counts)
+    lines += ["","## 核验材料",""]
+    src = "../../../experiments/inflora_scaling"
+    for tag in TAGS:
+        refs = [f"[混合基线]({src}/controls/{tag}.csv)"]
+        for base,label in (("evidence","核验"),("records","原生回答"),("diagonal/records","即时分回答")):
+            if (HERE/base/tag).is_dir():
+                refs.append(f"[{label}]({src}/{base}/{tag}/)")
+        if tag==TRACK:
+            refs += [f"[补充阶段]({src}/extra/records/{tag}/)",f"[串行原始 LoRA]({src}/plain/records/)"]
+        lines.append(f"- **{tag}**　"+" · ".join(refs))
+    comparison(counts)
+    save_text(REPORT/"tables/README.md",lines)
+    csv_file(REPORT/"tables/progress.csv",counts)
     print(count,"of 81 InfLoRA,",plain["plain"],"of 54 plain LoRA")
     return counts
 

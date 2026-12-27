@@ -87,11 +87,12 @@ def test_offline_comparison_checks_unpaired_and_stale_rows(monkeypatch,tmp_path)
     example = dict(immediate=60,final=60,both=60,lost=0,gained=0,neither=196,lost_invalid=0)
     monkeypatch.setattr(report,"paired_hits",lambda arms,n,arm:[example]*t)
     counts = report.generate(tag,True)
-    csv_file(tmp_path/"progress.csv",[counts])
+    csv_file(tmp_path/"tables/progress.csv",[counts])
     report.comparison([counts])
     assert verify_suite.tables(tag)==counts
-    for name in ("means.csv","progress.csv",tag+"/tasks.csv",tag+"/serial.md",tag+"/immediate.csv",
-                 tag+"/changes.csv",tag+"/immediate.md"):
+    for name in ("tables/means.csv","tables/progress.csv",f"tables/{tag}/tasks.csv",
+                 f"task-count/{tag}/128k.md","task-count/README.md",f"tables/{tag}/immediate.csv",
+                 f"tables/{tag}/changes.csv",f"exposure/{tag}/immediate.md",f"exposure/{tag}/README.md"):
         path = tmp_path/name
         previous = path.read_bytes()
         path.write_bytes(b"stale\n")

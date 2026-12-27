@@ -1,4 +1,13 @@
-# LoopLoRA
+# LoopLoRA · motivation
+
+## [动机实验报告总入口](docs/motivation/README.md)
+
+本分支比较批内混合 LoRA、串行原始 LoRA 和串行 InfLoRA。按[增加每项数据量](docs/motivation/exposure/README.md)或[增加已训练任务数](docs/motivation/task-count/README.md)查看曲线、即时成绩和最终成绩。[旧版实验](docs/motivation/archive/README.md)单独归档。
+
+[按模型、基准、方法和训练量查分](docs/motivation/README.md#按训练量查逐任务分数) · [结果解读](docs/motivation/notes/README.md) · [论文第 4.9 节](paper.md#49-混合训练与串行训练的数据量曲线)
+
+<details>
+<summary>主实验与论文资料（seed 11）</summary>
 
 LoopLoRA 在冻结循环核的各轮复用逐任务 LoRA 增量。它用多个读出标定共享权重的低秩 Fisher 摘要，并约束后续任务引入的历史权重位移。两档主实验秩为 8 和 32。 [论文草稿](paper.md) · [写作与结果索引](docs/README.md) · [方法推导](docs/studies/shared-fisher-lora/method.md)
 
@@ -24,3 +33,5 @@ Ouro-1.4B 和 Inkling 2 Mini Base 各自在 TRACE 和 CRG Algorithmic 上比较�
 - [早期谱分段及补充实验](docs/README.md#补充实验与历史记录)
 
 训练和推理在 [looplora/](looplora/)，核验在 [tests/](tests/)，配方、结果与日志在 [experiments/](experiments/)。
+
+</details>

@@ -142,7 +142,7 @@ def compare(bench, ouro, inkling, *, final=False):
 
 def overview(bench, macro):
     metric = "十项 pass@1 " if bench == "crg" else "八项原生指标（OP）"
-    ref = ("../../../ouro_peft_scaling/report/summary.md" if bench == "crg" else "../ouro-trace/README.md")
+    ref = ("../../../ouro-crg/report/summary.md" if bench == "crg" else "../ouro-trace/README.md")
     lines = [
         f"# {bench.upper()} 的跨模型对照", "",
         f"两个模型共同完成复核的档位为 **{len(macro)}/10**。每档报告开发集{metric}的等权平均。"
@@ -175,7 +175,7 @@ def overview(bench, macro):
         "只比较同一基准的共同已测档位。任务数描述差值方向，不代表显著性。"
         "两种方法还同时改变了分支容量、优化器切换、历史约束和任务在每步损失中的占比。"
         "单种子结果无法把差异归因于某一个因素。", "",
-        "[原始实验设计与分批](../../../../docs/studies/peft-scaling-replication/README.md)", ""]
+        "[原始实验设计与分批](../../study.md)", ""]
     return "\n".join(lines)
 
 

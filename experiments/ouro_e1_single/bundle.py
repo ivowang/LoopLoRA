@@ -24,7 +24,7 @@ python -B -S -m unittest experiments.ouro_e1_single.test_single
 
 复核会校验 SHA-256、读取全部 2,000 次训练更新、从回答重判每道题、检查终点的 5,120 份独立复跑文本，并重建全部 CSV、Markdown 和 HTML。不会启动训练或修改报告。
 
-本次单遍的完整原始记录在 experiments/ouro_e1_single/report/records.zip。与它并列的 events.zip 为进程日志。另含原 E1 的批次表和三遍归档，供独立核对共同批次的数值差异。inputs/crg 只含本次训练与开发集复核所需的 train 和 dev。包内不含模型权重或优化器文件。重新训练的说明见 experiments/ouro_e1_single/REPRODUCE.md。
+本次单遍的完整原始记录在 experiments/ouro_e1_single/report/records.zip。与它并列的 events.zip 为进程日志。另含原 E1 的批次表和三遍归档，供独立核对共同批次的数值差异。inputs/crg 只含本次训练与开发集复核所需的 train 和 dev。包内不含模型权重或优化器文件。重新训练的说明见[包内复现说明](experiments/ouro_e1_single/REPRODUCE.md)。
 """
 CHECK = '''"""Check the standalone one-epoch report without a model or site packages."""
 from pathlib import Path
@@ -60,8 +60,7 @@ def create(dest, html):
         require(sha(page) == sha(html), "HTML is stale")
     files = {Path("README.md"): INTRO.encode(), Path("verify.py"): CHECK.encode(),
              Path(HTML): html}
-    selected = [ARCHIVE, *HERE.glob("*.py"), HERE/"README.md", HERE/"review.md",
-                HERE/"REPRODUCE.md", HERE/"viewer.html", *(report/"checks").glob("*.json"),
+    selected = [ARCHIVE, *HERE.glob("*.py"), HERE/"viewer.html", *(report/"checks").glob("*.json"),
                 *(PARENT/"plan").glob("*.csv"), PARENT/"report/records.zip",
                 *(repo/"looplora").glob("*.py")]
     outputs = ("records.zip", "events.zip", "audit.json", "results.pdf", "summary.md",
@@ -84,6 +83,8 @@ def create(dest, html):
         for split in ("train", "dev"):
             name = Path("crg")/task/(split+".jsonl")
             files[Path("inputs")/name] = Path(os.environ["E1_INPUT_ROOT"])/name
+    from experiments.motivation_bundle import add_documents
+    add_documents(files, HERE)
     package(dest, files)
 
 

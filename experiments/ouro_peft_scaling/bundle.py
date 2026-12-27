@@ -18,7 +18,7 @@ INFO = """# Ouro-1.4B · CRG 训练数据量曲线
 
 打开 curves.html 可在离线环境中联动查看两张图、全部题数和差值。静态版本在 experiments/ouro_peft_scaling/report 内。curves 为合图，mixed 与 sequential 为分图，均有 PDF、PNG 和 SVG。series.csv 可直接用于重画两组曲线。
 
-[实验解读](docs/studies/crg-peft-scaling/README.md) · [论文第 4.9 节摘录](paper.md) · [复核记录](experiments/ouro_peft_scaling/review.md)
+[实验解读](experiments/ouro_peft_scaling/study.md) · [原论文第 4.9 节归档](paper.md) · [复核记录](experiments/ouro_peft_scaling/review.md)
 
 在该目录中执行下列命令即可校验文件、重判全部开发集回答并逐字比较独立重放。使用 Linux 或 WSL 和 Python 3.11 及以上版本，默认只需 Python 标准库。
 
@@ -27,7 +27,7 @@ python -B -S verify.py
 ```
 
 附带原始训练与开发切分、已用的实验代码及独立数值复核样本。可以在另有 PyTorch 的环境下运行 python -B verify.py --tensors，额外复算数值恢复的低秩近似误差。
-若需重训，在仓库内参考 experiments/ouro_peft_scaling/REPRODUCE.md。该压缩包不包含底座或优化器，推理适配器可单独保存。
+若需重训，在完整仓库内执行[包内复现说明](experiments/ouro_peft_scaling/REPRODUCE.md)中的命令。该压缩包不包含底座或优化器，推理适配器可单独保存。
 """
 CHECK = '''from argparse import ArgumentParser
 import hashlib
@@ -88,9 +88,8 @@ merge(backend, torch.load(path, map_location="cpu", weights_only=True), entry["b
 
 def companion_sources():
     selected = [ARCHIVE, *(HERE.parent/"ouro_e1_order/plan").glob("*.csv"),
-                *HERE.glob("*.md"), *HERE.glob("*.py"), HERE/"viewer.html",
+                *HERE.glob("*.py"), HERE/"viewer.html",
                 HERE/"verification"/"check-boundary.py", HERE/"verification"/"boundary.jsonl",
-                REPO/"docs"/"studies"/"crg-peft-scaling"/"README.md",
                 *(REPO/"looplora").glob("*.py")]
     shared = {
         "ouro_crg_full_sft": ("__init__", "analysis", "audit", "common", "decode", "model", "train", "inputs"),
@@ -118,11 +117,6 @@ def contents(report):
 def evidence(dest):
     verify(REPORT)
     files = companion_sources()
-    # Preserve the study's relative links without packaging the other experiments.
-    paper = (REPO/"paper.md").read_text(encoding="utf-8")
-    start = paper.index("### 4.9 混合训练与串行训练的数据量曲线")
-    section = paper[start:paper.index("\n## 5.", start)]
-    files[Path("paper.md")] = ("# LoopLoRA 论文摘录\n\n" + section).encode()
     files.update({Path("README.md"): INFO.encode(), Path("verify.py"): CHECK.encode(),
                   Path("curves.html"): html(REPORT).encode()})
     for path in REPORT.iterdir():
@@ -135,6 +129,8 @@ def evidence(dest):
             path = store()/name
             require(sha(path) == entry["sha256"], "Changed SVD witness")
             files[name] = path
+    from experiments.motivation_bundle import add_documents
+    add_documents(files, HERE, paper=True)
     package(dest, files)
 
 

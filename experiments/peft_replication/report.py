@@ -169,7 +169,7 @@ def summary(tag, data):
         counts = [[sum(x[k] for x in data["scores"] if x["examples"] == n and x['arm'] == arm)
                    for arm in ("mixed", f"cl{n//1000:03d}")] for k in fields]
         lines.append(f"| {n//1000}k | " + " | ".join(f"{a:,} / {b:,}" for a,b in counts) + " |")
-    lines += ["", "[实验设置和预算](../../../../docs/studies/peft-scaling-replication/README.md) · "
+    lines += ["", "[实验设置和预算](../../study.md) · "
               "[执行与核验](../../README.md)", ""]
     return "\n".join(lines)
 

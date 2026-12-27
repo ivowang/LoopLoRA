@@ -16,7 +16,7 @@ CURVES = [("mixed","#215EAD","s","-",9.2),("inflora","#B74818","o","--",6.4),
 
 
 def load(tag):
-    dest = REPORT/tag
+    dest = REPORT/"tables"/tag
     _,_,overview,detail = paired(tag)
     if not overview:
         check(not any((dest/c).exists() for c in ("averages.csv","tasks.csv")),"Stale published tables")
@@ -181,7 +181,8 @@ def render(tag):
     import matplotlib as mpl
     mpl.use("Agg")
     mpl.rcParams.update({"font.family":"DejaVu Sans","pdf.fonttype":42,"svg.hashsalt":"InfLoRA-101"})
-    suite = REPORT/tag
+    suite = REPORT/"figures"/tag
+    suite.mkdir(parents=True,exist_ok=True)
     values,scores = load(tag)
     if sum(k==len(settings(tag)[2]) for n,k in values)>=2:
         for modes,name in [(("mixed","inflora"),"exposure"),(("mixed",),"mixed"),(("inflora",),"inflora")]:

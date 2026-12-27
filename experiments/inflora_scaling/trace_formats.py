@@ -121,9 +121,11 @@ def run(tag,final=False):
         detail.extend(counts)
     check(not final or (len(rows)==len(expected) and
                         all(r["trimmed_immediate"] is not None for r in rows)),"Missing TRACE archives")
-    dest = REPORT/tag
+    dest = REPORT/"tables"/tag
+    page = REPORT/"exposure"/tag/"format.md"
     if not rows:
-        for name in ("format.md","format.csv","whitespace.csv"):
+        page.unlink(missing_ok=True)
+        for name in ("format.csv","whitespace.csv"):
             (dest/name).unlink(missing_ok=True)
         return
     csv_file(dest/"format.csv",rows)
@@ -134,7 +136,8 @@ def run(tag,final=False):
              "另外三项分数不变。两种方法应用同一规则。没有补生成或提取回答正文中的数值。","",
              "每行平均八项。串行即时均分来自各项学完时的模型，最终均分来自第八阶段。"
              "差值为串行最终均分减混合均分，单位为百分点。破折号表示即时分尚未核齐。","",
-             "[主结果](README.md) · [原始和去空白均分](format.csv) · [逐项命中、空白和变化计数](whitespace.csv)","",
+             f"[动机实验](../../README.md) · [主结果](README.md) · [原始和去空白均分](../../tables/{tag}/format.csv) · "
+             f"[逐项命中、空白和变化计数](../../tables/{tag}/whitespace.csv)","",
              "| 总暴露 | 混合原始 | 串行即时 | 串行最终 | 原始差值 | 混合去空白 | 串行即时去空白 | 串行最终去空白 | 去空白差值 |",
              "| ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |"]
     for r in rows:
@@ -143,7 +146,7 @@ def run(tag,final=False):
             values.extend([fmt(r[f"seen_{kind}_mixed"]),fmt(r[kind+"_immediate"]),
                            fmt(r[f"seen_{kind}_inflora"]),fmt(r[f"seen_{kind}_delta_pp"],True)])
         lines.append(f'| {r["budget"]//1000}k | '+" | ".join(values)+" |")
-    with atomic(dest/"format.md") as tmp:
+    with atomic(page) as tmp:
         tmp.write_text("\n".join(lines)+"\n",encoding="utf-8")
     print(tag,len(rows),"verified format checks")
 

@@ -21,7 +21,7 @@ python -B -S verify.py
 ```
 
 记录见 experiments/ouro_peft_order/report/records.zip，日志见同目录 events.zip。inputs/crg 只包含本研究使用的训练、标定与开发集。包内另有一份之前的 E1 记录供核对共同底座。
-模型及优化器状态不在此包中。六个终点适配器单独提供。重跑环境和固定底座见 experiments/ouro_peft_order/REPRODUCE.md。
+模型及优化器状态不在此包中。六个终点适配器单独提供。重跑环境和固定底座见[包内复现说明](experiments/ouro_peft_order/REPRODUCE.md)。
 """
 
 VERIFY = '''"""Offline re-scoring and reconstruction of all six reported runs."""
@@ -100,7 +100,7 @@ def evidence(dest, viewer):
         require((report/name).is_file(), f"Missing report output {name}")
     files = {Path("README.md"): INFO.encode(), Path("verify.py"): VERIFY.encode(),
              Path("LoopLoRA-PEFT-results.html"): viewer}
-    selected = [*HERE.glob("*.py"), *HERE.glob("*.md"), HERE/"viewer.html", *(HERE/"report").glob("*"),
+    selected = [*HERE.glob("*.py"), HERE/"viewer.html", *(HERE/"report").glob("*"),
                 ARCHIVE, *(REPO/"looplora").glob("*.py"),
                 *(e1/"plan").glob("*.csv"), e1/"report/records.zip",
                 HERE.parent/"trace-crg-shared-fisher-seed11/runner.py"]
@@ -114,6 +114,8 @@ def evidence(dest, viewer):
         for split in ("train", "calibration", "dev"):
             path = Path("crg")/t/(split+".jsonl")
             files[Path("inputs")/path] = Path(os.environ["E1_INPUT_ROOT"])/path
+    from experiments.motivation_bundle import add_documents
+    add_documents(files, HERE)
     package(dest, files)
 
 

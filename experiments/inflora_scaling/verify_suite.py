@@ -22,15 +22,17 @@ def tables(tag):
             if tag.endswith("-trace"):
                 trace_formats.run(tag,final=True)
             counts = report.generate(tag,final=True)
-        for path in (folder/tag).iterdir():
-            current = published/tag/path.name
-            check(current.read_bytes()==path.read_bytes(),f"Stale output: {current}")
+        for path in folder.rglob("*"):
+            if path.is_file():
+                current = published/path.relative_to(folder)
+                check(current.is_file() and current.read_bytes()==path.read_bytes(),f"Stale output: {current}")
         if tag!=TRACK:
-            check(not any((published/tag).glob("serial.*")) and not any((published/tag).glob("prefix*")),
+            check(not (published/"tables"/tag/"serial.csv").exists() and
+                  not (published/"task-count"/tag).exists() and not any((published/"figures"/tag).glob("prefix*")),
                   "Stale task-count reports")
-        for name,expected in (("means",read_csv(folder/tag/"averages.csv")),
+        for name,expected in (("means",read_csv(folder/"tables"/tag/"averages.csv")),
                               ("progress",[{k:str(v) for k,v in counts.items()}])):
-            rows = [r for r in read_csv(published/(name+".csv")) if r["tag"]==tag]
+            rows = [r for r in read_csv(published/"tables"/(name+".csv")) if r["tag"]==tag]
             check(rows==expected,f"Stale {name} table for {tag}")
     return counts
 

@@ -1,5 +1,7 @@
 # LoopLoRA 文档
 
+本分支的[动机实验报告总入口](motivation/README.md)按研究问题、模型与基准、训练量和串行方法组织。
+
 以 main 分支上的论文草稿为写作入口。本页索引完整分数、方法定义、复现实验和运行日志。 [paper.md](../paper.md) · [共享 LoRA 与多深度 Fisher](studies/shared-fisher-lora/method.md) · [指标定义](../paper.md#43-指标与矩阵)
 
 ## 论文与数据索引
@@ -11,8 +13,7 @@
 | 五项指标与训练资源 | [四套实验汇总](../experiments/trace-native-ce-seed11/report/comparison.md) · [参数量](../experiments/trace-native-ce-seed11/report/comparison.md#peak-trainable-parameters) · [末阶段状态大小](../experiments/trace-native-ce-seed11/report/comparison.md#final-adapter-state-in-mib) · [精确指标与校验摘要](../experiments/trace-native-ce-seed11/report/comparison.json) |
 | 方法定义 | [共享权重梯度与读出混合](../paper.md#32-共享权重的多读出-fisher) · [第三个任务的正则项](../paper.md#33-历史正则与合并) |
 | 即时分数与后续变化 | [同秩分差分解](../paper.md#47-同秩的-looplora-与-inflora) · [逐阶段变化图](../experiments/trace-native-ce-seed11/report/stage-transfer.md) |
-| 持续学习动机实验（混合 LoRA、串行 LoRA 和 InfLoRA） | [论文第 4.9 节](../paper.md#49-混合训练与串行训练的数据量曲线) · [训练量与任务数的配对方案](studies/inflora-scaling/README.md) · [曲线与均分表](../experiments/inflora_scaling/report/README.md) · [Ouro × CRG 逐项即时分与最终分](../experiments/inflora_scaling/report/ouro-crg/immediate.md) |
-| 旧版 LoopLoRA 曲线归档（1k 至 512k） | [原稿与四组记录](studies/inflora-scaling/archive.md) · [开发集曲线与逐题分差](studies/crg-peft-scaling/README.md) · [两幅图的可编辑工作簿](../experiments/ouro_peft_scaling/report/curves.xlsx) |
+| **[动机实验总入口](motivation/README.md)** | [增加数据量](motivation/exposure/README.md) · [增加任务数](motivation/task-count/README.md) · [按方法和训练量查分](motivation/README.md#按训练量查逐任务分数) · [历史实验](motivation/archive/README.md) |
 | 计分与核验 | [TRACE 空白敏感性](../experiments/trace-native-ce-seed11/report/trace-whitespace.md) · [CRG 逐题比较](../experiments/trace-native-ce-seed11/report/crg-pairs.md) · [实验范围与重复计量](../paper.md#5-实验范围与重复计量) |
 
 ## 主结果与阶段矩阵
