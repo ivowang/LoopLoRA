@@ -157,6 +157,7 @@ class TrackingTest(unittest.TestCase):
         self.assertEqual((verified["state"], verified["metrics"], verified["scalars"]),
                          ("FINISHED", 5, 1610*5))
         self.assertEqual(verified["signature"], self.signature)
+        self.assertEqual(verified["series"], tracking.digest(tracking.series(self.folder)))
         self.assertNotIn("owner", str(verified))
 
     def test_bad_completion_aborts_live_upload(self):

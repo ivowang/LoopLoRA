@@ -70,6 +70,8 @@ def series(folder, signature=None):
                 continue
             boundary = {}
             path = folder/f"boundary-{stage}.json"
+            if g%1600 == 0 and total==16000 and "history_rows" in cfg and not path.exists():
+                raise ValueError("Missing committed boundary")
             if g%1600 == 0 and path.exists():
                 boundary = read(path)
                 if boundary["signature"] != sig or boundary["stage"] != stage:
@@ -113,7 +115,7 @@ def run(arm, verify=False):
             remote = swanlab.Api().run(path_for(meta, name, sig))
             keys, count = check_series(remote, data)
             record = dict(name=name, project="loora", signature=sig, run_id=meta["id"],
-                          metrics=keys, scalars=count, state=remote.state)
+                          metrics=keys, scalars=count, state=remote.state, series=digest(data))
             write(disk/"verified.json", record)
             print(record)
             return

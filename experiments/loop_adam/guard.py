@@ -13,7 +13,7 @@ def should_run(folder,pause):
         if any(folder.glob('restart-*.pt')) or any(folder.glob('stage-*.pt')) or (folder/'complete.json').exists():
             raise ValueError('Found model files without the matching checkpoint tip')
         return True
-    return not pause or int(json.loads(tip.read_text())['g'])<pause
+    return pause in (0,16000) or int(json.loads(tip.read_text())['g'])<pause
 
 
 if __name__=='__main__':

@@ -1,0 +1,76 @@
+import copy
+import gzip
+import json
+from pathlib import Path
+import unittest
+import numpy as np
+
+from experiments.loop_adam import report as r
+from experiments.lgr.metrics import digest
+
+
+def synthetic(arm):
+    decoder={'engine':'vllm'}
+    names=[f't{j}' for j in range(10)]
+    stages=[0] if arm=='base' else range(1,11)
+    cells=[]
+    for k in stages:
+        for j,name in enumerate(names,1):
+            bit=[int(k==j),1,0,0]
+            m=dict(k=k,position=j,task=name,ids=str(j),score=sum(bit)/4,valid=[1]*4,
+                   tokens=[5]*4,length=[0]*4,cap=8,prompts=str(j),hardware='A800',model=str(k),
+                   rows_sha256=str((k,j)),projection_sha256=str(k),decoder=digest(decoder))
+            m['pass']=bit
+            cells.append(m)
+    return dict(arm=arm,tasks=names,decoder=decoder,driver='a',cells=cells,tag='ouro-crg',
+                schedule='fixed',budget=256000,training={'stages':[dict(weights=str(k),factors=str(k)) for k in stages]})
+
+
+class ReportTests(unittest.TestCase):
+    def test_different_acceptance_denominators(self):
+        yes=dict(stage=2,accepted=True,dim=2,tangent=.1,movable=.5,shift=.4,norm_error=0.,
+                 gain_error=0.,change=-2.,reason="accepted")
+        no=dict(yes,accepted=False,change=0.,reason="proxy")
+        stats=r.movement([no,yes,dict(no,stage=1)])
+        self.assertEqual(stats["improvement_all"],1.)
+        self.assertEqual(stats["improvement_accepted"],2.)
+        self.assertIsNone(r.movement([no])["improvement_accepted"])
+
+    def test_archived_reference(self):
+        for name,expect in (('serial',[54.92,25.86,32.29]),('inflora',[55.20,54.92,.30])):
+            folder=Path(__file__).resolve().parents[1]/'experiments/lgr/records/256000'
+            data=json.loads(gzip.decompress((folder/(name+'.json.gz')).read_bytes()))
+            matrix=r.cube(data)
+            obj=r.summary(matrix)
+            self.assertEqual([round(obj[k],2) for k in ('A','P','F')],expect)
+            self.assertAlmostEqual(obj['A']-.9*obj['F'],obj['P'])
+
+    def test_mask_and_forgetting(self):
+        a,b,c=map(synthetic,('lora-adam','lora-loop','base'))
+        r.check_panels([a,b,c],size=4)
+        x=r.cube(a,size=4)
+        s=r.summary(x)
+        self.assertEqual(s['A'],50.)
+        self.assertEqual(s['F'],25.)
+        self.assertAlmostEqual(s['P'],27.5)
+        self.assertEqual((s['lost'],s['won']),(9,0))
+        y=x.copy()
+        y[-1,0,2]=1
+        p=r.paired(y,x)
+        self.assertEqual(p['P'][0],2.5)
+        self.assertAlmostEqual(p['F'][0],-25/9)
+        self.assertAlmostEqual(p['P'][0],p['A'][0]-.9*p['F'][0])
+        self.assertTrue(np.array_equal(r.before(x,r.cube(c,4)),np.tile([0,1,0,0],(10,1))))
+
+    def test_no_unmatched_cells(self):
+        a=synthetic('lora-loop')
+        for key,value in [('model','stale'),('pass',[1,1,1,1]),('position',11),('valid',[0]*4),
+                          ('prompts','stale'),('task','stale'),('decoder','old'),('rows_sha256','altered')]:
+            b=synthetic('lora-adam')
+            b['cells'][0][key]=value
+            with self.assertRaises(ValueError):
+                r.check_panels([a,b],size=4)
+        bad=copy.deepcopy(a)
+        bad['cells'].pop()
+        with self.assertRaises(ValueError):
+            r.cube(bad,4)

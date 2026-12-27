@@ -22,6 +22,8 @@ class HostTest(unittest.TestCase):
             self.assertFalse(should_run(folder,1))
             self.assertTrue(should_run(folder,0))
             self.assertTrue(should_run(folder,6))
+            (folder/"tip.json").write_text(json.dumps({"g":16000}))
+            self.assertTrue(should_run(folder,16000))
 
     def test_runner(self):
         body = Path(t.__file__).with_name("run.sh").read_text()

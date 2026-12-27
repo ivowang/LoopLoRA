@@ -1,0 +1,314 @@
+"""Rebuild all score tables using only the versioned records, Python and NumPy."""
+import argparse
+from collections import Counter
+import gzip
+import hashlib
+import json
+from pathlib import Path
+
+import numpy as np
+
+from experiments.lgr.metrics import digest, flips, interval, parts, require, stream
+from experiments.lgr.report import fmt, save, table, text
+
+HERE=Path(__file__).resolve().parent
+HOSTS={'lora':'顺序 LoRA','inflora':'InfLoRA'}
+MODES={'adam':'Adam','loop':'跨轮重组','penalty':'历史正则','global':'全空间转向','sample':'按样本分组'}
+ORDER=tuple(f'{host}-{mode}' for host in HOSTS for mode in MODES)
+TASKS=np.arange(10)
+
+
+def read(path):
+    return json.loads(gzip.decompress(path.read_bytes()))
+
+
+def label(arm):
+    h,m=arm.split('-')
+    return f'{HOSTS[h]} · {MODES[m]}'
+
+
+def cube(data,size=256):
+    ks=[0] if data.get('arm')=='base' else list(range(1,11))
+    cells=data['cells']
+    require(len(cells)==10*len(ks) and {(c['k'],c['position']) for c in cells}==
+            {(k,j) for k in ks for j in range(1,11)},'Missing or repeated cell')
+    x=np.empty((len(ks),10,size),dtype=float)
+    for c in cells:
+        values=c['pass']
+        require(len(values)==size and set(values)<={0,1} and sum(values)==c['score']*size,
+                'Nonbinary or inconsistent pass counts')
+        x[ks.index(c['k']),c['position']-1]=values
+    return x
+
+
+def check_panels(archives,size=256):
+    inputs,first,stages,hosts={},{},{},{}
+    seen=set()
+    for item in archives:
+        arm=item['arm']
+        require(arm in (*ORDER,'base') and arm not in seen and item['tag']=='ouro-crg' and
+                len(set(item['tasks']))==len(item['tasks'])==10 and item['budget']==256000 and
+                all(item[key]==archives[0][key] for key in ('tasks','decoder','schedule','driver')),
+                'Mismatched generation protocol, arm or training budget')
+        seen.add(arm)
+        cube(item,size)
+        for c in item['cells']:
+            k,j=c['k'],c['position']
+            fields=tuple(c[key] for key in ('ids','prompts','task','cap','hardware'))
+            model=c['model'],c['projection_sha256']
+            require(inputs.setdefault(j,fields)==fields and c['task']==item['tasks'][j-1]
+                    and stages.setdefault((arm,k),model)==model and c['decoder']==digest(item['decoder']),
+                    'Mismatched panels or weights')
+            require(all(len(c[f])==size and set(c[f])<={0,1} for f in ('length','valid'))
+                    and len(c['tokens'])==size and all(
+                    0<n<=c['cap'] and (not capped or n==c['cap']) and ok<=v
+                    for n,capped,ok,v in zip(c['tokens'],c['length'],c['pass'],c['valid'],strict=True)),
+                    'Invalid answer metadata')
+            if k:
+                stage=item['training']['stages'][k-1]
+                require(c['model']==stage['weights'],'Modified checkpoint')
+                if k==1:
+                    host=arm.split('-')[0]
+                    key=c['projection_sha256'],c['rows_sha256'],digest(c['pass'])
+                    require(first.setdefault((host,j),key)==key and hosts.setdefault(host,stage['factors'])==stage['factors'],
+                            'Same-host first weights or decoded answers differ')
+
+
+def summary(x):
+    result=stream(x)
+    require(abs(result['P']-result['A']+.9*result['F'])<1e-9,'Inconsistent decomposition')
+    return result
+
+
+def before(x,base):
+    return np.concatenate((base[0,:1],x[TASKS[:-1],TASKS[1:]]))
+
+
+def paired(x,y):
+    left,right=parts(x,'stream'),parts(y,'stream')
+    return {k:interval(left[k]-right[k],int(k=='gain')) for k in ('A','F','P','gain')}
+
+
+def ci(values):
+    v,lo,hi=values
+    return f'{v:+.2f} [{lo:+.2f}, {hi:+.2f}]'
+
+
+def contrast_pairs(arms):
+    for h in HOSTS:
+        for ref in ('adam','global','sample','penalty'):
+            l,r=f'{h}-loop',f'{h}-{ref}'
+            if l in arms and r in arms:
+                yield l,r
+
+
+def per_task(x,base,names):
+    pre=before(x,base)
+    for i,name in enumerate(names):
+        a,p=x[i,i],x[-1,i]
+        yield dict(task=name,entry=100*pre[i].mean(),immediate=100*a.mean(),gain=100*(a-pre[i]).mean(),
+                   final=100*p.mean(),forgetting=100*(a-p).mean() if i<9 else None,**flips(a,p))
+
+
+def comparisons(panels,names,out):
+    full,bytask,rows,task_rows=[],[],[],[]
+    for a,b in contrast_pairs(panels):
+        left,right=panels[a],panels[b]
+        effects=paired(left,right)
+        full.append([label(a),label(b),*(ci(values) for values in effects.values())])
+        rows.extend(dict(candidate=a,reference=b,metric=k,mean=x,low=lo,high=hi)
+                    for k,(x,lo,hi) in effects.items())
+        sub=[]
+        for i,name in enumerate(names):
+            ai=left[i,i]-right[i,i]
+            pi=left[-1,i]-right[-1,i]
+            fi=ai-pi
+            ret=interval(pi[None],i)
+            sub.append([name,fmt(100*ai.mean(),True),fmt(100*fi.mean() if i<9 else None,True),
+                        ci(ret),int((pi==1).sum()),int((pi==-1).sum())])
+            task_rows.append(dict(candidate=a,reference=b,task=name,delta_A=100*ai.mean(),
+                                  delta_F=100*fi.mean() if i<9 else None,delta_P=ret[0],
+                                  low=ret[1],high=ret[2],only_candidate=int((pi==1).sum()),
+                                  only_reference=int((pi==-1).sum())))
+        bytask.extend([f'## {label(a)} 相对 {label(b)}',
+                       table(['任务','ΔA','ΔF','ΔP 与区间','仅前者终点答对','仅后者终点答对'],sub)])
+    body=table(['候选','参照','ΔA','ΔF','ΔP','Δ学习增益'],full,2)
+    text(out/'paired.md',['# 跨轮重组与同一宿主的逐题配对差','[汇总](README.md) · [整体 CSV](paired.csv) · [逐任务 CSV](paired-tasks.csv)',
+        '前者减后者，单位为百分点。ΔF 为负表示净遗忘减少。固定各项的 256 道开发题，按任务独立有放回重抽 10,000 次，种子 101。同一道题跨更新方式与阶段共用抽样权重。区间为第 2.5 和 97.5 百分位，未校正多重比较，不包含重复训练的不确定性。学习增益按第 2 至 10 项取平均。',
+        body,*bytask])
+    save(out/'paired.csv',rows)
+    save(out/'paired-tasks.csv',task_rows)
+    return body
+
+
+def matrices(arms,panels,base,names,archives,out):
+    cells,tasks=[],[]
+    matrix=['# 训练阶段 × 评测任务','[汇总](README.md) · [逐格 CSV](cells.csv) · [逐任务拆分](tasks.md)',
+            '行是已完成的训练阶段，列是评测任务的序号。每格为 256 道开发题的贪心 pass@1 百分数。对角线加粗，含未学习的未来任务。',
+            table(['序号','任务','底座分数'],[[f'{i:02d}',name,fmt(100*base[0,i-1].mean())]
+                                       for i,name in enumerate(names,1)],2)]
+    items=['# 刚学完与最终保留','[汇总](README.md) · [阶段矩阵](matrices.md) · [逐项 CSV](tasks.csv)',
+           'U 为学前分数，第一项使用冻结底座。A 为刚学完，P 为所有任务结束。F 为 A 减 P。失答指即时答对、终点答错，新答对为相反方向。最后一项没有后续任务。']
+    for arm in ['base',*arms]:
+        for c in archives[arm]['cells']:
+            cells.append(dict(arm=arm,stage=c['k'],position=c['position'],task=c['task'],score=100*c['score'],
+                              correct=sum(c['pass']),valid=sum(c['valid']),length_stops=sum(c['length']),
+                              tokens=sum(c['tokens']),seconds=c['elapsed'],weights=c['model'],
+                              projection=c['projection_sha256'],outputs=c['rows_sha256']))
+        if arm=='base':
+            continue
+        x=panels[arm]
+        mat=x.mean(-1)*100
+        rows=[[name,*[f'**{v:.2f}**' if i==j else fmt(v) for j,v in enumerate(row)]]
+              for i,(name,row) in enumerate(zip(names,mat,strict=True))]
+        matrix.extend([f'## {label(arm)}',table(['阶段',*[f'{j:02d}' for j in range(1,11)]],rows)])
+        sub=[]
+        for rec in per_task(x,base,names):
+            tasks.append(dict(arm=arm,**rec))
+            sub.append([rec['task'],fmt(rec['entry']),fmt(rec['immediate']),fmt(rec['gain'],True),
+                        fmt(rec['final']),fmt(rec['forgetting'],True),rec['lost'],rec['won']])
+        items.extend([f'## {label(arm)}',table(['任务','U','A','A−U','P','F','失答','新答对'],sub)])
+    save(out/'cells.csv',cells)
+    save(out/'tasks.csv',tasks)
+    text(out/'matrices.md',matrix)
+    text(out/'tasks.md',items)
+
+
+def movement(events):
+    """Summarize only steps with a historical target and matched constraints."""
+    rows=[r for r in events if 'accepted' in r and r['stage']>1]
+    if not rows:
+        return None
+    yes=[r for r in rows if r['accepted']]
+    active=[r for r in rows if r['dim']>0]
+    why=Counter(r['reason'] for r in rows)
+    def median(xs,k):
+        return float(np.median([r[k] for r in xs])) if xs else None
+    decrease=-sum(r['change'] for r in rows)
+    return dict(steps=len(rows),accepted=len(yes),accept_pct=100*len(yes)/len(rows),
+                improvement_all=decrease/len(rows),improvement_accepted=decrease/len(yes) if yes else None,
+                movable=median(active,'movable'),shift=median(yes,'shift'),
+                tangent=median(active,'tangent'),signed_change=sum(r['change'] for r in rows),
+                max_gain_error=max(r['gain_error'] for r in rows),
+                max_norm_error=max(r['norm_error'] for r in rows),
+                **{k:why[k] for k in ('no_space','non_descent','proxy','numerics','constraint')})
+
+
+def verified_events(records,arm,train):
+    cfg=train['manifest']
+    done=train['complete']
+    s=train['swanlab']
+    history=read(records/'logs'/(arm+'.json.gz'))
+    require(cfg['arm']==arm and cfg['host']+'-'+cfg['mode']==arm and cfg['rank']==8
+            and cfg['seed']==101 and cfg['depth']==4 and cfg['budget']==256000
+            and cfg['schedule']=='959aa7c8a5c7da7ffb8fc3b8c7d5f519c4778748d0f60ad6f92f44a57c7cc7ee'
+            and cfg['lr']==(.0003 if cfg['host']=='lora' else .0005)
+            and done['signature']==digest(cfg)==train['tip']['signature']
+            and done['records']==digest(history) and len(history)==done['g']==train['tip']['g']==16000
+            and sum(t['rows'] for t in history)==done['examples']==256000
+            and sum(t['tokens'] for t in history)==done['tokens']==4616784
+            and all(t['g']==g and t['stage']==(g-1)//1600+1 for g,t in enumerate(history,1))
+            and len(train['stages'])==10 and s['state']=='FINISHED' and s['records']==train['sampled_points']
+            and s['scalars']==train['scalars']>0,'Training record mismatch')
+    for k,stage in enumerate(train['stages'],1):
+        require(stage['signature']==stage['boundary']['signature']==done['signature']
+                and stage['g']==1600*k and stage['stage']==k==stage['boundary']['stage']
+                and stage['tokens']==sum(row['tokens'] for row in history[:1600*k])
+                and stage['examples']==25600*k,'Wrong stage alignment')
+    return history
+
+
+def costs(arms,archives,records,out):
+    main,details,mech,durations=[],[],[],[]
+    native,first=None,{}
+    for arm in arms:
+        a=archives[arm]
+        tr=a['training']
+        hist=verified_events(records,arm,tr)
+        config=tr['manifest']
+        batches=digest([[r['batch'],r['rows'],r['tokens']] for r in hist])
+        if native is None:
+            native=batches
+        prefix=digest([[r['ce'],r['norm'],r['motion']] for r in hist[:1600]])
+        require(batches==native and first.setdefault(config['host'],prefix)==prefix
+                and a['schedule']==config['schedule'],'Unpaired steps or host-native prefix')
+        t=tr['complete']
+        time=sum(c['elapsed'] for c in a['cells'])
+        boundaries=[s['boundary'] for s in tr['stages']]
+        cal=sum(b.get('history_questions',0) for b in boundaries)
+        extra=sum(b.get('history_seconds',0.) for b in boundaries)
+        require(cal==9*config['history_rows'],'Different calibration budgets')
+        main.append([label(arm),f"{t['elapsed']/3600:.2f}",cal,f"{extra/60:.2f}",f"{time/60:.2f}",
+                     f"{t['peak']/2**30:.2f}",tr['scalars']])
+        durations.append(dict(arm=arm,training_seconds=t['elapsed'],history_questions=cal,
+                              history_seconds=extra,decoding_seconds=time,peak_bytes=t['peak'],
+                              scalar_count=tr['scalars'],batch_sequence=batches,first_task=prefix,
+                              run=tr['swanlab']['name']))
+        for k in range(11):
+            group=hist[(k-1)*1600:k*1600] if k else hist
+            stats=movement(group)
+            if stats:
+                row=dict(arm=arm,stage=k if k else 'all',**stats)
+                if k:
+                    row.update({field:v for field,v in boundaries[k-1].items() if field.startswith('gram_')})
+                mech.append(row)
+                if not k:
+                    details.append([label(arm),stats['accepted'],fmt(stats['accept_pct']),
+                                    fmt(stats['movable']),fmt(stats['shift']),
+                                    *(stats[key] for key in ('no_space','non_descent','proxy','numerics','constraint')),
+                                    f"{stats['max_norm_error']:.2e}",f"{stats['max_gain_error']:.2e}"])
+    save(out/'costs.csv',durations)
+    save(out/'steps.csv',mech)
+    text(out/'training.md',['# 训练与选向核验','[汇总](README.md) · [成本 CSV](costs.csv) · [逐阶段诊断 CSV](steps.csv)',
+        '各组监督量都是 256,000 题次、4,616,784 个答案 token、16,000 次更新。InfLoRA 在各阶段开始与结束另用 128 题标定，合计 2,560 题次。表中历史标定列单独统计优化器增加的开销。训练时间为训练器累计计时，含历史标定和中途保存。生成时间为各格生成用时之和。峰值为训练进程分配的显存。SwanLab 项目为 loora，列出已通过云端读回核验的标量数。',
+        table(['方法','训练 h','历史题次','历史处理 min','生成 min','峰值 GiB','已核标量'],main),
+        '历史处理时间包括离开任务时的响应计分和标定，末项只计分。逐阶段诊断 CSV 的 improvement_all 与 improvement_accepted 分别以全部有历史的更新、其中接受的更新为分母，计算相对同状态 Adam 的平均代理误差下降。不同宿主和不同轨迹的代理绝对量纲受其历史响应影响。',
+        '## 有历史时的 14,400 次更新',
+        '可动比例是正维空间内的可动半径除以原生步长的中位数。相对位移是已接受的候选与原生步的距离除以原生步长的中位数。回退次数分原因列出。两个误差上界统计实际写入，回退步的误差为零。全空间对照使用历史梯度确定的平面。具体数值、候选试步和训练批摘要在各自压缩日志中。',
+        table(['方法','接受','接受 %','可动比例','相对位移','无空间','非下降','代理未降','数值','约束','最大范数误差','最大内积误差'],details)])
+
+
+def run(records=HERE/'records',out=HERE/'report',primary=False):
+    arms=[a for a in ORDER if not primary or a.split('-')[1] in ('adam','loop')]
+    archives={arm:read(records/(arm+'.json.gz')) for arm in ('base',*arms)}
+    require(all(data['arm']==arm for arm,data in archives.items()),'Mislabeled run')
+    check_panels(list(archives.values()))
+    panels={a:cube(archives[a]) for a in arms}
+    base=cube(archives['base'])
+    names=archives['base']['tasks']
+    out.mkdir(exist_ok=True,parents=True)
+    costs(arms,archives,records,out)
+    matrices(arms,panels,base,names,archives,out)
+    paired_table=comparisons(panels,names,out)
+    rows=[dict(arm=a,**summary(panels[a])) for a in arms]
+    save(out/'scores.csv',rows)
+    scores=table(['更新方式','即时 A','终点 P','旧项 F','学习增益','失答','新答对'],
+        [[label(t['arm']),fmt(t['A']),fmt(t['P']),fmt(t['F'],True),fmt(t['gain'],True),
+          t['lost'],t['won']] for t in rows])
+    text(out/'README.md',['# Ouro × CRG 256k　顺序 LoRA 与 InfLoRA 的优化器比较',
+        '[预设协议与复现](../README.md) · [逐阶段矩阵](matrices.md) · [逐任务拆分](tasks.md) · [配对差](paired.md) · [训练和选向核验](training.md) · [总表 CSV](scores.csv)',
+        'Ouro-1.4B，原生四轮，种子 101，十任务，每阶段每项 256 道开发题，统一 vLLM 贪心解码。每条训练流均为本轮从初始状态训练。所有同一宿主配置在第一项的梯度范数、逐步交叉熵、更新范数、结束因子和生成结果完全一致。',
+        '本页列出已完成的两对主比较，附加对照另行训练。' if primary else '',
+        '## 逐组结果',scores,
+        'A 和 P 分别为刚学完各任务时及训练结束时的十项均分。F 对前九项计算刚学完到最终的净下降，故 P = A − 0.9 F。学习增益按第 2 至 10 项计算即时与学前之差，沿用此前的口径。逐项表另给出第一项的冻结底座分数。失答与新答对均在前九项的 2,304 道题上计数。',
+        '## 跨轮方案相对各对照的配对差',paired_table,
+        '差值为前者减后者，单位为百分点。区间使用种子 101 按任务分层配对重抽 10,000 次。所有结论只覆盖当前训练预算、顺序、种子与开发题。',
+        '## 核验数据',
+        table(['更新方式','已核验逐题计分','训练步骤'],[[label(a),f'[计分](../records/{a}.json.gz)',
+                f'[逐步日志](../records/logs/{a}.json.gz)'] for a in arms],3),
+        '[冻结底座](../records/base.json.gz) · [复算脚本](../report.py) · [原始权重和生成核验](../audit.py)'])
+    hashes=[]
+    for arm in ('base',*arms):
+        for p in [records/(arm+'.json.gz')]+([] if arm=='base' else [records/'logs'/(arm+'.json.gz')]):
+            hashes.append(dict(path=str(p.relative_to(records)),sha256=hashlib.sha256(p.read_bytes()).hexdigest()))
+    save(out/'checksums.csv',hashes)
+    return rows
+
+
+if __name__=='__main__':
+    cli=argparse.ArgumentParser()
+    cli.add_argument('--records',type=Path,default=HERE/'records')
+    cli.add_argument('--out',type=Path,default=HERE/'report')
+    cli.add_argument('--primary',action='store_true')
+    for row in run(**vars(cli.parse_args())):
+        print(row)
