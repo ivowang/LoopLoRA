@@ -73,3 +73,9 @@
 [矢量 PDF](input-sources.pdf)
 
 ![改变历史输入来源后的终点响应偏移差](input-sources.png)
+
+## 末项最后 400 步的相邻更新夹角
+
+[矢量 PDF](adjacent.pdf)
+
+![末项最后 400 步的相邻更新夹角](adjacent.png)

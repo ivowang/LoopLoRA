@@ -30,6 +30,7 @@ A 和 P 分别为刚学完各任务时及训练结束时的十项均分。F 对�
 | 固定训练状态只换一步，分数怎么变 | [损失与方向导数](transfer.md) · [单步生成](transfer-generation.md) · [新旧题损失图](figures/transfer.pdf) |
 | 历史响应偏移和净保留是否一致 | [相同历史输入](cumulative.md) · [逐项图](figures/cumulative.pdf) · [改变输入来源](input-sources.md) |
 | 每步与原生 Adam 方向相差多少 | [转角上限与实测值](training.md#整步转角的上限与实测值) · [逐阶段位移和学习增益](motion.md) |
+| 连续两次更新是否互相抵消 | [第十项最后 400 步](adjacent.md) · [相邻更新余弦图](figures/adjacent.pdf) |
 | 训练开销和原生对照是否对齐 | [训练核验](training.md) · [同机复跑与历史记录](../README.md#本机原生复跑与历史记录) · [InfLoRA 输入谱](../records/spectra-direct.csv) |
 
 ## 跨轮方案相对各对照的配对差

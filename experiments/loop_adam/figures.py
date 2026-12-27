@@ -289,6 +289,75 @@ def cumulative_plot(plt,panels,rows,names):
     return fig
 
 
+def neighbor_cosines(steps):
+    ids=np.array([r['g'] for r in steps])
+    require(len(ids)>1 and np.all(np.diff(ids)==1),'Missing neighboring step')
+    def angles(key,product):
+        size=np.array([q[key] for q in steps],dtype=float)
+        require(np.isfinite(size).all() and (size>0).all() and steps[0][product] is None,
+                'Invalid replay interval')
+        cos=np.array([q[product] for q in steps[1:]])/(size[:-1]*size[1:])
+        require(np.isfinite(cos).all() and (abs(cos)<=1+1e-10).all(),'Invalid adjacent angle')
+        return cos
+    return angles('length','prev'),angles('adam','prev_adam')
+
+
+def neighbor_plot(plt,records,rows):
+    from matplotlib.colors import LinearSegmentedColormap
+    from . import adjacent
+    from .transfer_report import sha
+    table={r['arm']:r for r in rows}
+    require(len(rows)==6 and set(table)==set(adjacent.ARMS),'Incomplete adjacent-step report')
+    fig,axes=plt.subplots(2,1,figsize=(14.8,8.5))
+    fig.subplots_adjust(left=.168,right=.78,top=.738,bottom=.19,hspace=.45)
+    header(fig,'NEIGHBORING STEPS','末项最后 400 步，连续两次更新的夹角',
+           '每列是相邻两步的余弦值。提议取每步转向前的 Adam 增量，实际取写回后的增量。每种方法的提议和实际沿同一条轨迹取值。')
+    cmap=LinearSegmentedColormap.from_list('neighbor',[DOWN,'#f4f5f8',BLUE])
+    for (host,title),ax in zip(HOSTS.items(),axes,strict=True):
+        bands=[]
+        names=[]
+        for mode in ('adam','loop','global'):
+            arm=f'{host}-{mode}'
+            replay=read(records/f'adjacent-{arm}.json.gz')
+            adjacent.check_receipt(replay)
+            require(replay['arm']==arm and replay['program']==sha(HERE/'adjacent_replay.py') and
+                    replay['steps'][0]['g']==adjacent.START+1 and replay['steps'][-1]['g']==adjacent.END,
+                    'Different replay source')
+            actual,native=neighbor_cosines(replay['steps'])
+            for values,prefix in ((actual,''),(native,'adam_')):
+                require(int(np.sum(values<0))==int(table[arm][prefix+'negative']) and
+                        abs(np.median(values)-float(table[arm][prefix+'median']))<1.e-10,
+                        'Adjacent measurements disagree with the table')
+            if mode=='adam':
+                require(np.allclose(actual,native,rtol=0,atol=1e-10),'Native path changed')
+                names.append('原生 Adam')
+                bands.append(actual)
+            else:
+                names.extend([MODES[mode]+'    提议',MODES[mode]+'    实际'])
+                bands.extend([native,actual])
+        heat=ax.imshow(np.asarray(bands),vmin=-1,vmax=1,cmap=cmap,aspect='auto',
+                       extent=[adjacent.START+1.5,adjacent.END+.5,4.5,-.5],interpolation='none')
+        ax.set_title(title,loc='left',pad=10,fontsize=12)
+        ax.set_xticks([15602,15700,15800,15900,16000])
+        ax.set_yticks(range(5),names)
+        ax.tick_params(length=0,pad=7,labelsize=10)
+        for y in range(4):
+            ax.axhline(y+.5,color='white',lw=3.4 if y in (0,2) else 1.1)
+        for x,name in [(1.075,'余弦中位数'),(1.21,'夹角 > 90°')]:
+            ax.text(x,1.065,name,ha='center',transform=ax.transAxes,fontsize=10.5,color=GRAY)
+        for y,v in enumerate(bands):
+            ax.text(1.075,y,f'{np.median(v):+.3f}',ha='center',va='center',
+                    transform=ax.get_yaxis_transform(),color=INK,fontsize=11)
+            ax.text(1.21,y,f'{int(np.sum(v<0))} / 399',ha='center',va='center',
+                    transform=ax.get_yaxis_transform(),color=INK,fontsize=11)
+    colorbar=fig.colorbar(heat,cax=fig.add_axes([.168,.09,.28,.014]),orientation='horizontal',
+                         ticks=[-1,-.5,0,.5,1])
+    colorbar.outline.set_visible(False)
+    colorbar.ax.tick_params(length=0,labelsize=9.5)
+    fig.text(.485,.088,'横轴为后一步的步号。负内积表示夹角大于 90°。',fontsize=10.5,color=GRAY)
+    return fig
+
+
 def response_curves(rows,host):
     items=[r for r in rows if r['host']==host and int(r['stage'])==10]
     y={(int(r['anchor'] or 0),r['source']):100*float(r['reduction']) for r in items}
@@ -396,6 +465,9 @@ def run(records=HERE/'records',report=HERE/'report',primary=False,controls=None)
     if (report/'input-sources.csv').exists():
         with (report/'input-sources.csv').open() as f:
             emit(sources_plot(plt,list(csv.DictReader(f))),'input-sources','改变历史输入来源后的终点响应偏移差')
+    if (report/'adjacent.csv').exists() and 'lora-global' in panels:
+        with (report/'adjacent.csv').open() as f:
+            emit(neighbor_plot(plt,records,list(csv.DictReader(f))),'adjacent','末项最后 400 步的相邻更新夹角')
     text(dst/'README.md',pages)
 
 

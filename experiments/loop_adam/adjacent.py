@@ -114,7 +114,10 @@ def report(records=HERE/'records',out=HERE/'report',ingest=False):
             require(raw['restart']==file_sha(root/arm/f'restart-{START:06}.pt'),'Restart hash mismatch')
         else:
             raw=read(path)
-        neighbors.append(dict(arm=arm,**verify(raw,arm,body,events)))
+        result=verify(raw,arm,body,events)
+        signs=[step['dot'] for step in raw['steps']]
+        changes=sum(a*b<0 for a,b in pairwise(signs))
+        neighbors.append(dict(arm=arm,**result,adam_relative_switches=changes))
         if ingest:
             save_gz(path,raw)
         links.append(f'[{label(arm)}](../records/{path.name})')
@@ -131,13 +134,15 @@ def report(records=HERE/'records',out=HERE/'report',ingest=False):
                for r in counts if r['stage']=='all']),
         '## 第 15,601 至 16,000 步，两个相邻更新是否反向',
         '各组在独立副本恢复第 15,600 步，重放相同批次，核对原始 400 行日志的全部字段和第十阶段因子摘要。直接对实际写入前后的因子做双精度差分。原生提议在每次 AdamW 写入后、转向前读取。两条序列均来自同一条轨迹的状态。每组各 399 个相邻步对，负内积表示夹角大于 90°。',
-        table(['更新','实际负内积','原生提议负内积','实际余弦中位数','原生提议余弦中位数'],
-              [[label(r['arm']),r['negative'],r['adam_negative'],f"{r['median']:.4f}",f"{r['adam_median']:.4f}"] for r in neighbors]),
+        r'末列与首表的相邻异号使用同一定义，在这 399 对中直接根据 $\langle s_t,a_t\rangle$ 的符号计数。实际负内积列统计的是 $\langle s_t,s_{t+1}\rangle<0$。[逐步余弦图](figures/adjacent.pdf)',
+        table(['更新','实际负内积','原生提议负内积','实际余弦中位数','原生提议余弦中位数','相对 Adam 异号'],
+              [[label(r['arm']),r['negative'],r['adam_negative'],f"{r['median']:.4f}",f"{r['adam_median']:.4f}",
+                r['adam_relative_switches']] for r in neighbors]),
         '## 末段净位移的平方分解',
         r'以 $S^2=\sum_t\|s_t\|^2$ 归一化。净位移平方比 $D^2/S^2$ 等于 1 加相邻贡献 $2\sum_t\langle s_t,s_{t+1}\rangle/S^2$ 加其余步对贡献。后者由首尾距离和前两项相减得到。内积贡献同时取决于方向和长度。',
         table(['更新','净位移平方比','相邻贡献','其余步对贡献'],
               [[label(r['arm']),*(f"{r[k]:+.4f}" for k in ('net','adjacent','far'))] for r in neighbors]),
-        '两个重启文件只覆盖末项 ab 的最后四分之一。该区间内的夹角不代表其他区间。相邻步对共享更新，未按独立样本构造区间。',
+        '每组只保留第 15,600 和 16,000 步的重启文件，能重放的区间是末项 ab 的最后四分之一。该区间内的夹角不代表其他区间。相邻步对共享更新，未按独立样本构造区间。',
         '## 末段内积记录',' · '.join(links),'[重放代码](../adjacent_replay.py) · [汇总代码](../adjacent.py)'])
 
 

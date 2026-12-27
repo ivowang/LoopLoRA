@@ -6,7 +6,7 @@
 |---|---|
 | 方法与设定 | [推导](../../docs/superpowers/specs/2026-12-27-loop-optimizer-design.md) · [几何观察](../lgr/report/geometry.md) · [历史成绩与预算](../lgr/report/README.md) · [实施与检查](../../docs/superpowers/plans/2026-12-27-loop-adam.md) |
 | 任务分解 | [相对同宿主 Adam](report/adam.md) · [逐任务分数](report/tasks.md) · [分差来源](report/path.md) · [失答与恢复](report/retention.md) |
-| 训练过程 | [训练成本与转角](report/training.md) · [净位移、损失与即时得分](report/motion.md) · [InfLoRA 输入谱](#inflora-旧输入上的响应) |
+| 训练过程 | [训练成本与转角](report/training.md) · [净位移、损失与即时得分](report/motion.md) · [相邻更新](report/adjacent.md) · [InfLoRA 输入谱](#inflora-旧输入上的响应) |
 | 生成错误 | [四个任务的错误](report/errors.md) · [矩阵题曲线](report/figures/matrices.pdf) · [倒水题给定首个符号](report/jug-prefix.md) |
 | 同状态单步比较 | [损失与方向导数](report/transfer.md) · [单步生成](report/transfer-generation.md) · [新旧题损失图](report/figures/transfer.pdf) |
 | 跨任务累计偏移 | [共同历史输入](report/cumulative.md) · [偏移与净保留图](report/figures/cumulative.pdf) · [改变输入来源](report/input-sources.md) |
@@ -259,6 +259,8 @@ InfLoRA 全空间组第二项训练结束时，日志中的相对历史响应偏
 3. 用重放得到的 399 对相邻实际更新测量夹角，另测同一轨迹上相邻两次原生提议间的夹角。将区间净位移的平方拆成每步长度平方和、相邻步内积贡献与更远步对的内积贡献。该区间只覆盖第 10 项 ab 的最后四分之一。连续步对共享更新向量，全程统计与末段的测量分别报告。
 
 [末段重放](adjacent_replay.py)使用 `bash experiments/loop_adam/run.sh 2 adjacent_replay lora` 和 `bash experiments/loop_adam/run.sh 3 adjacent_replay inflora`。六组都完成后，以 `bash experiments/loop_adam/run.sh cpu adjacent --ingest` 核对重启文件、训练日志、因子摘要和重放记录。只读 Git 中的内积数据执行 `python -m experiments.loop_adam.adjacent` 即可[重新计算](adjacent.py)。原生步通过 AdamW 写入后的只读回调抓取，适配因子在转向结束后再次读取。归档只保存标量与核验摘要。
+
+[相邻内积与净位移平方分解](report/adjacent.md) · [399 个相邻步对的余弦图](report/figures/adjacent.png)。六组共 2,400 步均与日志逐字段相同，退出因子摘要也一致。顺序 LoRA 与 InfLoRA 全空间组在这段区间中，分别有 386、399 对实际更新的内积为负，同一轨迹上的相邻 Adam 提议均为 0 对。跨轮组实际为 26、51 对，原生 Adam 独立轨迹为 1、0 对。InfLoRA 全空间组在同一窗口内，相邻两步各自相对 Adam 提议的余弦异号只有 231 对。
 
 ### 固定倒水题首个输出 token 的事后实验
 

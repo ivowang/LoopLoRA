@@ -4,6 +4,18 @@ from experiments.loop_adam.figures import cumulative_grid, gains, matrix_paths, 
 
 
 class FiguresTest(unittest.TestCase):
+    def test_neighbor_cosines_use_the_previous_step_on_the_same_path(self):
+        from experiments.loop_adam.figures import neighbor_cosines
+        steps=[dict(g=15601,length=2.,adam=1.,prev=None,prev_adam=None),
+               dict(g=15602,length=3.,adam=5.,prev=-3.,prev_adam=5.),
+               dict(g=15603,length=4.,adam=2.,prev=9.,prev_adam=-8.)]
+        measured,native=neighbor_cosines(steps)
+        np.testing.assert_allclose(measured,[-.5,.75])
+        np.testing.assert_allclose(native,[1.,-.8])
+        for bad in [steps[::2],steps[:1],steps[:2]+[steps[2] | dict(prev=-13)]]:
+            with self.assertRaises(ValueError):
+                neighbor_cosines(bad)
+
     def test_source_curves_reproduce_the_pooled_values_and_keep_base_separate(self):
         from experiments.loop_adam.figures import response_curves
         rows=[dict(host='lora',stage='10',anchor=str(i) if i else '',source=s,
