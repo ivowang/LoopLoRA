@@ -40,6 +40,8 @@
 
 在两种跨轮训练各自的第 2 至 10 项，预先指定每项完成 400、800、1,200 步后的状态。每个宿主共 27 个。保留当时的历史摘要、分轮一阶矩和原生训练状态。诊断在冻结的副本上进行，未把比较结果写回任何正式训练。对应输出须与真实下一步的 CE、梯度范数、接受与写入情况核对。
 
+每个训练阶段将每项已见任务的 256 道开发题作固定乱序，分为 86、85、85 题，依次配给三个状态。因此每项在一个阶段只计一次，相同状态下的不同提议共用同一份题。各阶段重复使用开发题。诊断只评价这些单步改变，不对其累积效果作外推。
+
 1. 从相同参数和动量提出下一步 Adam、跨轮转向和不依赖分轮梯度的全空间历史梯度转向。另按[推导 第 6 节](../../docs/superpowers/specs/2026-12-27-loop-optimizer-design.md#允许任意方向的强对照)构造离 Adam 同样远的全空间候选。这项对照只在离线副本使用跨轮弦长。
 2. 核对当前训练批的实测 CE。每项开发题用独立于权重的固定排列，取不同片段评估新旧任务真实 CE 和历史方向上的导数。报告有符号变化、双方改善的比例和按任务拆分。当前任务的开发题不进入摘要，旧项按任务等权。若弦长为零、梯度或可动半径退化，单列结果与分母。
 3. 单独查看 InfLoRA 每阶段 $A C A^\top$ 的谱，核实可用历史信号。按当前调用分轮的候选范围受当前数据梯度和输入基共同限制。FP32 历史累计可能使理论上等于零的响应出现舍入残差，不能把一个微小正特征值直接解读为历史冲突。
@@ -57,6 +59,15 @@
 | [LoRA 跨轮](records/preflight/lora-loop.json) | 是 | 是 | 526,380 | 1.64 × 10⁻⁹ | 9.91 × 10⁻¹⁰ |
 | [InfLoRA 跨轮](records/preflight/inflora-loop.json) | 是 | 是 | 526,380 | 1.11 × 10⁻⁹ | 3.43 × 10⁻¹⁰ |
 
+### 正式训练的共同起点
+
+两种宿主在第一项各完成 1,600 步、25,600 题次和 122,704 个监督 token。每个宿主的 Adam 与跨轮组逐步交叉熵、梯度范数、实际位移、退出因子和保存的权重文件完全一致。[首项四份回执](records/first-task.csv)中的 native_fields_sha256 按步依次拼接每行的 `g, stage, batch, rows, micro, ce, norm, tokens, motion`，使用紧凑 JSON 的二维数组求摘要。不同宿主之间不要求权重相同。
+
+| 配对组 | 逐步摘要前 16 位 | 第一阶段因子摘要前 16 位 | 第一阶段权重文件前 16 位 |
+|---|---|---|---|
+| 顺序 LoRA | c118a54f8234b9c4 | a52dd163ad34e16e | 685876f6859cfba9 |
+| InfLoRA | ba6610f239bca8fc | 08f695095becf540 | 3ef2abe00cffde11 |
+
 ## 复现入口
 
 从仓库根目录运行，依赖路径见 [run.sh](run.sh)。`LOOP_ADAM_ROOT` 控制权重、重启与原始评测输出的根路径。每个训练命令占用一张物理 GPU。下列示例使用顺序 LoRA，替换 `lora` 为 `inflora` 即为另一个宿主。第一个参数设为 `cpu` 的命令不使用显卡。跟踪器从已经保存的步骤补传，可以与训练同时运行。
@@ -70,3 +81,12 @@ bash experiments/loop_adam/run.sh cpu tracking lora-loop --verify
 ~~~
 
 在跨轮训练开始后、第 2 项第 400 步前，同步运行 `bash experiments/loop_adam/run.sh cpu snapshots lora-loop` 保存局部诊断状态。训练目录只滚动保留两个用于重启的最近保存点。主结果的评测只需要各阶段已提交权重。三个额外训练模式为 `global`、`sample` 和 `penalty`。
+
+每组训练完成后从 GPU 0–3 中任选空闲卡评测。下例展示一个宿主的一对主比较和公共冻结底座。其他宿主与对照的调用方式一致。每条训练流完成日志传输及云端读回后再作完整归档。审计程序会复查全部批次、权重指纹、提示与逐题生成。完整解码指纹固定为旧 LGR 所用的 `7a5f47be70cbdf05b3039e434603d0516e449c808efbb1bae51ddbc22fdec914`。
+
+~~~bash
+bash experiments/loop_adam/run.sh 0 evaluate base lora-adam lora-loop
+bash experiments/loop_adam/run.sh cpu audit base lora-adam lora-loop
+~~~
+
+全部记录就绪后，在仓库根目录执行 `python -m experiments.loop_adam.report` 从已归档的无文本记录重建总表、矩阵与配对区间。只复算两个宿主的主比较可加 `--primary --out /tmp/loop-adam-primary`。报告脚本只需 Python 与 NumPy。
