@@ -11,7 +11,7 @@ case "$gpu" in
   3) cpulist=31-36,107-112 ;;
   cpu)
     case "$module" in
-      tracking|report|audit) ;;
+      tracking|report|audit|snapshots) ;;
       *) exit 1 ;;
     esac
     ;;
