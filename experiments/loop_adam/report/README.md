@@ -8,7 +8,7 @@
 
 [统一以同一宿主的原生 Adam 为参照](adam.md)
 
-[同一训练状态的单步损失与方向导数](transfer.md) · [新旧题损失图](figures/transfer.pdf) · [InfLoRA 的输入谱复核](../records/spectra-direct.csv)
+[同一训练状态的单步损失与方向导数](transfer.md) · [同状态的单步生成](transfer-generation.md) · [新旧题损失图](figures/transfer.pdf) · [InfLoRA 的输入谱复核](../records/spectra-direct.csv)
 
 Ouro-1.4B，原生四轮，种子 101，十任务，每阶段每项 256 道开发题，统一 vLLM 贪心解码。每条训练流均为本轮从初始状态训练。所有同一宿主配置在第一项的梯度范数、逐步交叉熵、更新范数、结束因子和生成结果完全一致。
 

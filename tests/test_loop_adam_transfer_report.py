@@ -24,6 +24,19 @@ def make(offset):
 
 
 class ReportTest(unittest.TestCase):
+    def test_weighting_training_deltas_does_not_reweight_the_dev_set(self):
+        from experiments.loop_adam.transfer_report import training_averages
+        batch=[dict(step=i,stage=i//2,n=n,train_tokens=t,loop_train=d) for i,(n,t,d) in enumerate(
+               [(3,1,2.),(1,3,-2.),(3,8,1.),(1,8,1.)])]
+        default,uniform,within,pooled=training_averages(batch,'loop_train')
+        self.assertAlmostEqual(default,1.)
+        self.assertAlmostEqual(uniform,.5)
+        self.assertAlmostEqual(within,0.)
+        self.assertAlmostEqual(pooled,.6)
+        for invalid in [[],batch+[batch[0]],[batch[0] | dict(train_tokens=0)]]:
+            with self.assertRaises(ValueError):
+                training_averages(invalid,'loop_train')
+
     def test_finite_screen(self):
         x=rejection(['accepted','non_descent','proxy','proxy','unchanged','unpaired'])
         self.assertEqual(x['accepted'],1)

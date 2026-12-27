@@ -143,6 +143,18 @@ def weighted(records,key):
     return float(np.average([r[key] for r in valid],weights=[r['n'] for r in valid]))
 
 
+def training_averages(rows,key):
+    """Aggregate the same per-batch loss changes under four weighting conventions."""
+    require(rows and len({r['step'] for r in rows})==len(rows) and
+            all(r['train_tokens']>0 and r['n']>0 and math.isfinite(r[key]) for r in rows),
+            'Invalid batch loss or duplicated training state')
+    def tokens(batch):
+        return float(np.average([r[key] for r in batch],weights=[r['train_tokens'] for r in batch]))
+    stages=sorted({r['stage'] for r in rows})
+    within=mean([tokens([r for r in rows if r['stage']==k]) for k in stages])
+    return weighted(rows,key),mean([r[key] for r in rows]),within,tokens(rows)
+
+
 def counts(rows,name,suffix=''):
     pairs=[(r[name+'_new'+suffix],r[name+'_old'+suffix]) for r in rows]
     pairs=[(a,b) for a,b in pairs if a is not None and b is not None]
@@ -228,6 +240,7 @@ def describe(items):
 
 def run(records=HERE/'records',out=HERE/'report',ingest=False):
     groups,rows,panels,sources={},[],[],[]
+    changes,rounding=[],[]
     for host in HOSTS:
         arm=host+'-loop'
         path=records/('transfer-'+arm+'.json.gz')
@@ -235,12 +248,24 @@ def run(records=HERE/'records',out=HERE/'report',ingest=False):
             collect(records,arm,path)
         data=read(path)
         body=read(records/(arm+'.json.gz'))
-        verify(data,body,verified_events(records,arm,body['training']))
+        events=verified_events(records,arm,body['training'])
+        verify(data,body,events)
         states=[]
         for p in data:
             row,tasks=contributions(p,body['tasks'])
+            row['train_tokens']=events[row['step']-1]['tokens']
+            if row['pairable']:
+                result=p['result']
+                gap=abs(result['original']['chord']-result['matched']['chord'])/result['actual']['radius']
+                require(gap<=2.e-5,'Matched proposal exceeds the chord tolerance')
+                row['chord_error']=gap
             states.append(row)
             panels.extend(tasks)
+        matched=[r['chord_error'] for r in states if r['pairable']]
+        rounding.append([HOSTS[host],len(matched),f'{max(matched):.4g}' if matched else '—'])
+        for field,name in [('loop_train','跨轮'),('global_free_train','全空间自选幅度')]:
+            changes.append([HOSTS[host],name,sum(r['train_tokens'] for r in states),
+                            *map(form,training_averages(states,field))])
         groups[host]=states
         rows.extend(states)
         sources.append([f'[{HOSTS[host]}](../records/{path.name})',sha(path)])
@@ -251,10 +276,13 @@ def run(records=HERE/'records',out=HERE/'report',ingest=False):
     signs=['有效','新旧均降','仅新降','仅旧降','新旧均升','至少一项持平']
     text(out/'transfer.md',['# 同一训练状态下，一步更新怎样影响新旧题',
         '[结果汇总](README.md) · [预设方案](../README.md#补充诊断) · [54 个状态](transfer-states.csv) · [逐任务分片](transfer-panels.csv)',
-        '每条跨轮训练轨迹各 27 个冻结状态，在第 2 至 10 项的第 401、801、1,201 步重放。训练日志逐字段匹配。训练批按原来答案 token 加权。每项开发题按 86、85、85 分片，先平均题内答案 token，再平均题。每个状态先对旧任务等权取均值，再记录新旧两组的符号。完整的总体均值对阶段等权，在阶段内按分片题数加权。对子集只用入选状态，按各自分片题数加权。最后六列按状态计数。',
+        '每条跨轮训练轨迹各 27 个冻结状态，在第 2 至 10 项的第 401、801、1,201 步重放。训练日志逐字段匹配。训练批内按监督 token 加权。每项开发题按 86、85、85 分片，先平均题内答案 token，再平均题。每个状态先对旧任务等权取均值，再记录新旧两组的符号。完整比较中各列均对阶段等权，在阶段内按分片题数加权，训练批列也使用这一组状态权重。对子集只用入选状态，按各自分片题数加权。最后六列按状态计数。',
         '## 有限更新的实测损失',
         '前三个数值列是参照减候选的末轮交叉熵，单位为 $10^{-4}$ nat/token。正数表示候选损失更低。参照为同状态的 Adam，仅“跨轮相对同弦长”以同弦长的全空间提议为参照。全部状态使用各方法复核后的实际步，包括沿用 Adam 的情况。同弦长子集仅保留非零且可匹配的原始提议。共同通过子集再要求两边均通过相同的代理和约束复核。',
         table(['宿主','子集','候选','训练批','新题','旧题',*signs],finite,3),
+        '## 训练批损失的汇总口径',
+        '这里对同一组 27 个实际更新做事后复算，单位和符号同上。每批内部一律按监督 token 加权。第一种汇总沿用上表的 86、85、85 权重，第二种让每个状态等权，第三种先在阶段内按 token 汇总再对阶段等权，第四种直接合并所有监督 token。最后一种使长答案较多的任务权重更高。仅本表改变训练批损失的汇总方式。开发题和生成结果保持原口径。',
+        table(['宿主','候选','监督 token','按开发题分片','状态等权','阶段内按 token','全部 token 合并'],changes,2),
         '## 可动球面上最速降低代理误差的切向',
         '在 Adam 提议处，用给定答案的独立开发题梯度估计两个方向的交叉熵下降率，单位为 $10^{-4}$ nat/token/rad。弧度以各自可动分量的转角定义。新题在原参数处沿相同速度的下降率为“批间项”，因训练梯度与速度正交。由原参数走到 Adam 提议后的下降率之差为“路径项”。两项相加等于新题的局部下降率。不可定义的方向不纳入分母。',
         table(['宿主','方向','批间项','路径项','新题','旧题',*signs],local,2),
@@ -264,6 +292,8 @@ def run(records=HERE/'records',out=HERE/'report',ingest=False):
         '## 配对范围与数值核验',
         '同弦长对照匹配原始提议离 Adam 的欧氏距离。下表的全空间采用指自行选择幅度的对照。最后一列为同一 Adam 参数下有梯度与无梯度前向所得分片平均 CE 的最大绝对差，单位为 nat/token，未乘倍率。实测损失全部使用无梯度前向。方向导数使用训练路径的自动微分估计。',
         table(['宿主','状态','非零弦长','可配对','共同通过','全空间采用','最大 CE 差'],divide),
+        r'匹配时以原生 Adam 步长为分母，实际两条弦的长度差绝对值除以该分母须不超过 $2\times10^{-5}$。FP32 写入后若超限则不配对。逐状态数值见 CSV 的 chord_error 列。',
+        table(['宿主','匹配状态','最大归一化弦长差'],rounding),
         '跨轮与自选幅度两组以 27 个预定状态为分母。同弦长组单列零弦长和无法配对的状态，并从拒绝率分母扣除。',
         table(['宿主','提议','分母','接受','拒绝','拒绝率','非下降','无空间','代理未降','等式','数值','零弦长','无法配对'],checks,2),
         '这里均沿跨轮轨迹取状态。同一任务的开发题在不同阶段重复使用。一项内三个状态的题目不同。结果限于这些给定状态和题目上的局部读数。生成成绩使用完整独立训练流各阶段的 vLLM 评测。CSV 保留未乘倍率的值。',

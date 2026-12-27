@@ -10,7 +10,7 @@
 
 [同一宿主下各组相对原生 Adam](../experiments/loop_adam/report/adam.md) · [各阶段的净位移与学习增益](../experiments/loop_adam/report/figures/motion.pdf) · [训练损失与即时得分](../experiments/loop_adam/report/motion.md) · [矩阵题的逐阶段曲线](../experiments/loop_adam/report/figures/matrices.pdf) · [四个任务的输出错误](../experiments/loop_adam/report/errors.md) · [倒水题给定 JSON 起始符号的条件生成](../experiments/loop_adam/report/jug-prefix.md)
 
-[同一训练状态的单步损失与方向导数](../experiments/loop_adam/report/transfer.md) · [新旧题损失图](../experiments/loop_adam/report/figures/transfer.pdf) · [InfLoRA 输入谱核对](../experiments/loop_adam/README.md#inflora-旧输入上的响应)
+[同一训练状态的单步损失与方向导数](../experiments/loop_adam/report/transfer.md) · [同状态的单步生成](../experiments/loop_adam/report/transfer-generation.md) · [新旧题损失图](../experiments/loop_adam/report/figures/transfer.pdf) · [InfLoRA 输入谱核对](../experiments/loop_adam/README.md#inflora-旧输入上的响应)
 
 | 研究问题 | 训练预算 | 结果入口 |
 |---|---|---|
