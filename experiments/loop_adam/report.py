@@ -620,6 +620,7 @@ def run(records=HERE/'records',out=HERE/'report',primary=False,controls=None):
         '[各阶段的净位移、损失与即时得分](motion.md) · [倒水题动作、二进制交替题输出和矩阵原样返回](errors.md) · [给定 JSON 起始符号的条件生成](jug-prefix.md)',
         '[统一以同一宿主的原生 Adam 为参照](adam.md)' if len(arms)>4 else '',
         '[同一训练状态的单步损失与方向导数](transfer.md) · [同状态的单步生成](transfer-generation.md) · [新旧题损失图](figures/transfer.pdf) · [InfLoRA 的输入谱复核](../records/spectra-direct.csv)',
+        '[相同旧输入上的累计响应偏移](cumulative.md) · [逐项响应偏移与净保留图](figures/cumulative.pdf)',
         'Ouro-1.4B，原生四轮，种子 101，十任务，每阶段每项 256 道开发题，统一 vLLM 贪心解码。每条训练流均为本轮从初始状态训练。所有同一宿主配置在第一项的梯度范数、逐步交叉熵、更新范数、结束因子和生成结果完全一致。',
         '本页列出已完成的两对主比较，附加对照另行训练。' if primary else
         ('本页包括两对主比较和已核验的机制对照。其余对照尚未纳入。' if len(arms)<len(ORDER) else ''),

@@ -12,6 +12,8 @@
 
 [同一训练状态的单步损失与方向导数](../experiments/loop_adam/report/transfer.md) · [同状态的单步生成](../experiments/loop_adam/report/transfer-generation.md) · [新旧题损失图](../experiments/loop_adam/report/figures/transfer.pdf) · [InfLoRA 输入谱核对](../experiments/loop_adam/README.md#inflora-旧输入上的响应)
 
+[相同旧输入上的累计响应偏移](../experiments/loop_adam/report/cumulative.md) · [逐项响应偏移与净保留图](../experiments/loop_adam/report/figures/cumulative.pdf)
+
 | 研究问题 | 训练预算 | 结果入口 |
 |---|---|---|
 | 固定 Adam 步长和一阶下降量后，更新方向能改变多少 | Ouro CRG 256k，第 8 → 9 项，1,600 步离线复算 | [几何观察与推导](../experiments/lgr/report/geometry.md) · [论文 §4.17](../paper.md#固定-adam-步长的跨轮更新几何) · [八项旧任务图](../experiments/lgr/report/figures/geometry.pdf) · [逐步结果](../experiments/lgr/report/geometry-steps.csv) · [留一项与分段对照](../experiments/lgr/report/geometry-response.csv) |

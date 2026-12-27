@@ -8,6 +8,8 @@
 
 [同一训练状态的单步损失与方向导数](report/transfer.md) · [同状态的单步生成](report/transfer-generation.md) · [新旧题损失图](report/figures/transfer.pdf) · [InfLoRA 输入谱](#inflora-旧输入上的响应)
 
+[相同旧输入上的累计响应偏移](report/cumulative.md) · [逐项响应偏移与净保留图](report/figures/cumulative.pdf)
+
 ## 预先固定的比较
 
 首要问题是同一宿主下跨轮优化器相对原生 Adam 的即时学习和旧题保留。第二个问题是加入历史响应后，按轮重组自身有多少贡献。2026-12-27 在运行前固定以下方案。所有组各自沿完整顺序流训练。历史机器上的分数单独列出，不充当本机的配对参照。
@@ -110,6 +112,17 @@ $$
 跨轮偏移与训练记录中 exit_risk 的绝对差除以退出能量分别为 $4.85\times10^{-8}$ 和 $5.90\times10^{-9}$。两种宿主的分母和适配参数化不同。偏移是历史 Q/V 输入上的连续量，不等于开发题失答率。
 
 两对主比较与两个历史正则组全部归档后，各在一张空卡执行 `bash experiments/loop_adam/run.sh 2 cumulative lora` 与 `bash experiments/loop_adam/run.sh 3 cumulative inflora`。单宿主额外使用 27,200 个无梯度训练题次。归档用 `bash experiments/loop_adam/run.sh cpu cumulative --ingest`，从仓库复算用 `python -m experiments.loop_adam.cumulative`。
+
+[完整结果](report/cumulative.md) · [逐项图](report/figures/cumulative.png) · [逐项数值](report/cumulative-tasks.csv)。每个宿主共有 45 个旧任务 $i$ 与后续阶段 $k>i$ 的组合。偏移减少表示跨轮组的归一化平方响应差低于同一宿主的 Adam。后三列比较两组自刚学完时起的答对题数变化，覆盖该行的全部组合。
+
+| 宿主 | 范围 | 组合数 | 偏移减少 | 旧题净保留更多 | 持平 | 更少 |
+|---|---|---:|---:|---:|---:|---:|
+| 顺序 LoRA | 全部阶段 | 45 | 45 | 18 | 15 | 12 |
+| InfLoRA | 全部阶段 | 45 | 44 | 20 | 16 | 9 |
+| 顺序 LoRA | 仅终点 | 9 | 9 | 4 | 2 | 3 |
+| InfLoRA | 仅终点 | 9 | 9 | 3 | 4 | 2 |
+
+只看偏移减少的 89 个组合，旧题净保留有 38 个提高、30 个持平、21 个降低。唯一偏移未减少的组合是 InfLoRA 在学完第 8 项后评测第 7 项 jugs，净保留持平。顺序 LoRA 在终点的 jugs 相对偏移减少 32.53 个百分点，答对数相对刚学完时的净变化却比 Adam 少 33 题。两个宿主均只使用一个训练顺序，同一任务在若干阶段复用同一批题目，表中各格相互关联。
 
 ## 实现与预检
 

@@ -227,6 +227,68 @@ def old_by_stage(plt,panels,names):
     return fig
 
 
+def cumulative_grid(panels,rows,names,host):
+    """Align normalized response reduction with the net number of old answers gained."""
+    native,loop=(panels[host+'-'+m] for m in ('adam','loop'))
+    require(native.shape==loop.shape and native.shape[:2]==(10,10) and native.ndim==3
+            and native.shape[2]>0 and len(names)==10,'Invalid history panel')
+    delta=loop.sum(axis=-1,dtype=np.int64)-native.sum(axis=-1,dtype=np.int64)
+    reductions=np.full((9,9),np.nan)
+    net=np.full_like(reductions,np.nan)
+    for row in rows:
+        if row['host']!=host:
+            continue
+        k,j=int(row['stage']),int(row['anchor'])
+        require(1<=j<k<=10 and names[j-1]==row['task'] and np.isnan(net[j-1,k-2]),
+                'Wrong old task or duplicate response')
+        a,b=float(row['adam_relative']),float(row['loop_relative'])
+        change=delta[k-1,j-1]-delta[j-1,j-1]
+        require(np.isfinite([a,b]).all() and min(a,b)>=0 and
+                abs(a-b-float(row['drift_reduction']))<1e-10 and
+                abs(100*change/native.shape[2]-float(row['retention_gain']))<1e-10,
+                'Response or retention does not match the plotted comparison')
+        reductions[j-1,k-2]=100*(a-b)
+        net[j-1,k-2]=change
+    require(np.isfinite(net).sum()==45,'Incomplete history grid')
+    return reductions,net
+
+
+def cumulative_plot(plt,panels,rows,names):
+    from matplotlib.colors import ListedColormap
+    fig,axes=plt.subplots(2,2,figsize=(15.,10.8))
+    fig.subplots_adjust(left=.15,right=.965,top=.745,bottom=.138,wspace=.15,hspace=.32)
+    header(fig,'HISTORICAL RESPONSE','旧任务上的响应偏移与答对题数',
+           '跨轮重组相对同一宿主的 Adam。每行是一个已学任务，每列是结束的训练阶段。绿色为正，棕色为负，灰色为零。')
+    cmap=ListedColormap(['#f8dfd4','#eef1f4','#d1ede6'])
+    for i,(host,caption) in enumerate(HOSTS.items()):
+        drift,net=cumulative_grid(panels,rows,names,host)
+        for col,values in enumerate((drift,net)):
+            ax=axes[i,col]
+            ax.imshow(np.sign(values),cmap=cmap,vmin=-1.,vmax=1.,interpolation='none',aspect='auto')
+            for (r,c),v in np.ndenumerate(values):
+                if not np.isfinite(v):
+                    continue
+                label=f'{v:+.{1+i}f}' if col==0 else f'{v:+.0f}'
+                if v==0:
+                    label='0'
+                elif col==0 and abs(v)<.05/(10**i):
+                    label=f'{v:+.1g}'
+                ax.text(c,r,label,ha='center',va='center',fontsize=10.5,color=INK)
+            ax.set_title(caption+'   /   '+('相对响应偏移减少   (百分点)' if not col else '旧题净保留增加   (题)'),
+                         loc='left',pad=11,fontsize=12)
+            ax.set_xticks(range(9),range(2,11))
+            ids=[f'{j}   {name}' for j,name in enumerate(names[:-1],1)] if not col else range(1,10)
+            ax.set_yticks(range(9),ids)
+            ax.set_xticks(np.arange(.5,8.9),minor=True)
+            ax.set_yticks(np.arange(.5,8.9),minor=True)
+            ax.grid(which='minor',color='white',linewidth=1)
+            ax.tick_params(which='minor',length=0)
+            ax.tick_params(length=0,pad=7,labelsize=10.5)
+    fig.text(.034,.063,'左图是 Adam 减跨轮，两者的输入和归一化分母相同。右图先算各组相对刚学完时的答对数变化，再取跨轮减 Adam。',color=GRAY,fontsize=10.5)
+    fig.text(.034,.032,'每任务 256 道开发题。空白表示尚未进入后续训练。颜色只区分符号。',color=GRAY,fontsize=10.5)
+    return fig
+
+
 def transfer_plot(plt,rows):
     fig,axes=plt.subplots(1,2,figsize=(13.6,7.8))
     fig.subplots_adjust(left=.08,right=.969,bottom=.24,top=.724,wspace=.18)
@@ -283,6 +345,10 @@ def run(records=HERE/'records',report=HERE/'report',primary=False,controls=None)
     if (report/'transfer-states.csv').exists():
         with (report/'transfer-states.csv').open() as f:
             emit(transfer_plot(plt,list(csv.DictReader(f))),'transfer','同状态下的单步开发题损失')
+    if (report/'cumulative-tasks.csv').exists():
+        with (report/'cumulative-tasks.csv').open() as f:
+            emit(cumulative_plot(plt,panels,list(csv.DictReader(f)),names),'cumulative',
+                 '旧任务的累计响应偏移与净保留')
     text(dst/'README.md',pages)
 
 

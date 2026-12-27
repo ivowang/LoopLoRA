@@ -61,3 +61,9 @@
 [矢量 PDF](transfer.pdf)
 
 ![同状态下的单步开发题损失](transfer.png)
+
+## 旧任务的累计响应偏移与净保留
+
+[矢量 PDF](cumulative.pdf)
+
+![旧任务的累计响应偏移与净保留](cumulative.png)

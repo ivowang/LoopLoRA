@@ -1,9 +1,36 @@
 import unittest
 import numpy as np
-from experiments.loop_adam.figures import gains, matrix_paths, motion_grid, retention_grid, seen_scores
+from experiments.loop_adam.figures import cumulative_grid, gains, matrix_paths, motion_grid, retention_grid, seen_scores
 
 
 class FiguresTest(unittest.TestCase):
+    def test_response_and_net_correct_count_use_the_same_task_and_exit(self):
+        a=np.zeros((10,10,4),dtype=np.uint8)
+        b=a.copy()
+        a[0,0,:3]=1
+        a[9,0,:1]=1
+        b[0,0,:1]=1
+        b[9,0,:1]=1
+        names=[f't{i}' for i in range(10)]
+        panels={'lora-adam':a,'lora-loop':b}
+        rows=[dict(host='lora',stage=k,anchor=i,task=names[i-1],
+                   adam_relative=.25,loop_relative=.27,drift_reduction=-.02,
+                   retention_gain=50 if i==1 else 0) for k in range(2,11) for i in range(1,k)]
+        drift,net=cumulative_grid(panels,rows[::-1],names,'lora')
+        self.assertEqual(drift.shape,(9,9))
+        self.assertEqual(np.isfinite(net).sum(),45)
+        self.assertTrue(np.isnan(drift[1,0]))
+        self.assertAlmostEqual(drift[0,-1],-2.)
+        self.assertEqual(net[0,-1],2)
+        self.assertEqual(net[-1,-1],0)
+        variants=[rows[:-1],rows+rows[:1]]
+        for patch in (dict(task='t2'),dict(drift_reduction=.02),dict(retention_gain=-50),
+                      dict(loop_relative=float('nan')),dict(anchor=2)):
+            variants.append([rows[0] | patch]+rows[1:])
+        for broken in variants:
+            with self.assertRaises(ValueError):
+                cumulative_grid(panels,broken,names,'lora')
+
     def test_matrix_plot_uses_nonidentity_denominator(self):
         cells=[]
         for k in (9,10):
