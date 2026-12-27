@@ -27,6 +27,18 @@ def synthetic(arm):
 
 
 class ReportTests(unittest.TestCase):
+    def test_count_and_norm_mass_have_separate_denominators(self):
+        rejected=dict(reason='constraint',radius=.5,norm=3.,ce=.05,
+                      proposed_norm_error=2.e-5,proposed_gain_error=1.e-7)
+        data=[rejected,dict(rejected,proposed_gain_error=1.e-4),dict(reason='accepted',radius=9.)]
+        x=r.precision(data)
+        self.assertEqual(x['length_violations'],2)
+        self.assertEqual(x['gain_violations'],1)
+        self.assertEqual(x['joint_violations'],1)
+        self.assertAlmostEqual(x['proposal_path_pct'],10.)
+        self.assertAlmostEqual(x['count_pct'],200/3)
+        self.assertIsNone(r.precision(data[2:]))
+
     def test_transition_telescope_and_common_items(self):
         names=list(map(str,range(10)))
         x=r.cube(synthetic('lora-adam'),4)

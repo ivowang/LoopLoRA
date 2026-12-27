@@ -231,6 +231,21 @@ def matrices(arms,panels,base,names,archives,out):
     text(out/'tasks.md',items)
 
 
+def precision(rows):
+    rejected=[r for r in rows if r.get('reason')=='constraint']
+    if not rejected:
+        return None
+    n=sum(r['proposed_norm_error']>1.e-5 for r in rejected)
+    g=sum(r['proposed_gain_error']>1.e-5 for r in rejected)
+    both=sum(min(r['proposed_norm_error'],r['proposed_gain_error'])>1.e-5 for r in rejected)
+    return dict(reverted=len(rejected),count_pct=100*len(rejected)/len(rows),
+                length_violations=n,gain_violations=g,joint_violations=both,
+                sign_only=len(rejected)-n-g+both,
+                proposal_path_pct=100*sum(r['radius'] for r in rejected)/sum(r['radius'] for r in rows),
+                median_ce=float(np.median([r['ce'] for r in rejected])),
+                median_radius=float(np.median([r['radius'] for r in rejected])))
+
+
 def movement(events):
     """Summarize only steps with a historical target and matched constraints."""
     rows=[r for r in events if 'accepted' in r and r['stage']>1]
@@ -278,6 +293,7 @@ def verified_events(records,arm,train):
 
 def costs(arms,archives,records,out):
     main,details,mech,durations=[],[],[],[]
+    checks=[]
     native,first=None,{}
     for arm in arms:
         a=archives[arm]
@@ -309,6 +325,13 @@ def costs(arms,archives,records,out):
                 row=dict(arm=arm,stage=k if k else 'all',**stats)
                 if k:
                     row.update({field:v for field,v in boundaries[k-1].items() if field.startswith('gram_')})
+                    error=precision(group)
+                    if error:
+                        row.update(error)
+                        checks.append([label(arm),k,error['reverted'],f"{error['count_pct']:.2f}%",
+                                       f"{error['proposal_path_pct']:.3f}%",error['length_violations'],
+                                       error['gain_violations'],error['joint_violations'],error['sign_only'],
+                                       f"{error['median_ce']:.3g}",f"{error['median_radius']:.3g}"])
                 mech.append(row)
                 if not k:
                     details.append([label(arm),stats['accepted'],fmt(stats['accept_pct']),
@@ -324,7 +347,10 @@ def costs(arms,archives,records,out):
         '## 有历史时的 14,400 次更新',
         '逐阶段 CSV 中 dim_0 至 dim_4 记录去掉当前梯度方向后的空间维数。非下降步在构造空间前回退，一并计入 dim_0。按样本与跨轮对照各自沿完整训练流更新，不能视为同一状态的比较。',
         '可动比例是正维空间内的可动半径除以原生步长的中位数。相对位移是已接受的候选与原生步的距离除以原生步长的中位数。回退次数分原因列出。两个误差上界统计实际写入，回退步的误差为零。全空间对照使用历史梯度确定的平面。具体数值、候选试步和训练批摘要在各自压缩日志中。',
-        table(['方法','接受','接受 %','可动比例','相对位移','无空间','非下降','代理未降','数值','约束','最大范数误差','最大内积误差'],details)])
+        table(['方法','接受','接受 %','可动比例','相对位移','无空间','非下降','代理未降','数值','约束','最大范数误差','最大内积误差'],details),
+        '## 写入复核未通过的阶段' if checks else '',
+        '只列有约束回退的阶段，分母为该阶段全部 1,600 步。步长占比将这些步骤的原生步长相加，除以所有步的原生步长之和。长度超限与内积超限可以重叠，阈值均为 10⁻⁵。仅变号指两项误差都在阈值内但提议失去一阶下降的步骤。最后两列是约束回退步的中位数。回退步实际采用原生 Adam，步长占比不能换算成任务分数。' if checks else '',
+        table(['方法','阶段','约束回退','步数占比','步长占比','长度超限','内积超限','同时超限','仅变号','CE','原生步长'],checks) if checks else ''])
 
 
 def run(records=HERE/'records',out=HERE/'report',primary=False):
