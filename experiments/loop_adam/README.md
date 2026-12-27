@@ -132,6 +132,15 @@ $$
 
 再用从未加载过任何适配权重的冻结 Ouro，按同样的四轮、有效位置和逐题权重读取前九项训练池。每项输入矩 $C_i^0$ 只计算一次，六条已完成的训练轨迹共用。额外开销为 9 × 1,600 个无梯度题次。记录各阶段各旧任务的偏移和终点排序，核验权重摘要、输入位置数与已有结果。冻结输入来自相同训练题和给定答案，可能与适配后实际遇到的表征不同。该诊断不涉及选步或重新生成。
 
+[冻结输入测量](frozen_response.py)在一张空卡上执行。它只读六条轨迹的 60 份阶段权重，不将其写入前向传播所用的模型。历史输入的记录使用先前已归档的两份累计测量。首次归档后只用最后一条命令即可从 Git [复算输入来源的影响](input_sources.py)。
+
+~~~bash
+export LOOP_ADAM_ROOT="${LOOP_ADAM_ROOT:-${LOOPLORA_DATA:-/data0/ziyi/looplora}/loop-adam-ouro-crg-101}"
+bash experiments/loop_adam/run.sh 3 frozen_response
+python -m experiments.loop_adam.input_sources --ingest "$LOOP_ADAM_ROOT/cumulative/frozen.json"
+python -m experiments.loop_adam.input_sources
+~~~
+
 ## 实现与预检
 
 [原生训练入口](train.py) · [记录实际反传和标定输入](optimizer.py) · [更新规则](../../looplora/loop_adam.py) · [历史统计](../../looplora/loop_adam_history.py) · [GPU 预检](preflight.py) · [日志](tracking.py)
