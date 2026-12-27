@@ -88,6 +88,42 @@ def matrix_stats(c):
                 changed_target=len(c['pass'])-same,changed_solved=sum(c['pass'])-right,wrong_copy=wrong)
 
 
+def matrix_pairs(candidate,native):
+    require(candidate['k']==native['k']==10 and
+            all(candidate[k]==native[k] for k in ('ids','task','identity_target')),
+            'Different endpoint question sets')
+    x,y=matrix_stats(candidate),matrix_stats(native)
+    joint=left=right=native_copy=candidate_copy=0
+    native_invalid=native_capped=candidate_invalid=candidate_capped=uncapped_won=uncapped_lost=0
+    for i,same in enumerate(candidate['identity_target']):
+        if same:
+            continue
+        a,b=candidate['pass'][i],native['pass'][i]
+        ac,bc=candidate['identity_output'][i],native['identity_output'][i]
+        joint+=a*b
+        left+=a*(1-b)
+        right+=(1-a)*b
+        native_copy+=a*bc
+        candidate_copy+=b*ac
+        clean=all(v['valid'][i] and not v['length'][i] for v in (candidate,native))
+        if a and not b:
+            native_invalid+=1-native['valid'][i]
+            native_capped+=native['length'][i]
+            uncapped_won+=int(clean)
+        if b and not a:
+            candidate_invalid+=1-candidate['valid'][i]
+            candidate_capped+=candidate['length'][i]
+            uncapped_lost+=int(clean)
+    require(left+joint==x['changed_solved'] and right+joint==y['changed_solved'],
+            'Paired counts do not agree')
+    return dict(eligible=x['changed_target'],joint=joint,only_candidate=left,only_native=right,
+                native_copy=native_copy,candidate_copy=candidate_copy,net=left-right,
+                native_invalid=native_invalid,native_capped=native_capped,
+                candidate_invalid=candidate_invalid,candidate_capped=candidate_capped,
+                both_valid_uncapped_won=uncapped_won,both_valid_uncapped_lost=uncapped_lost,
+                identity_net=x['copy_solved']-y['copy_solved'])
+
+
 def selected(body):
     return {(c['task'],c['k']):c for c in body['cells'] if c['position']<=c['k']}
 
@@ -151,7 +187,11 @@ def run(primary=False,ingest=False,records=HERE/'records',out=HERE/'report',cont
     require((len(jugs),len(integers),len(matrices))==tuple(len(bodies)*m for m in (4,9,11)),
             'Incomplete task coverage')
     require(sum(anchors['ten'])==1,'Unexpected reference panel')
+    panels={b['arm']:selected(b) for b in bodies}
+    pairs=[dict(arm=a,task=t,**matrix_pairs(data[t,10],panels[a.split('-')[0]+'-adam'][t,10]))
+           for a,data in panels.items() if not a.endswith('-adam') for t in ('binary_matrix','rotate_matrix')]
     out.mkdir(exist_ok=True,parents=True)
+    save(out/'errors-matrix-pairs.csv',pairs)
     for name,rows in [('jugs',jugs),('binary',integers),('matrices',matrices)]:
         save(out/('errors-'+name+'.csv'),rows)
     text(out/'errors.md',['# 倒水题、二进制交替题和矩阵题的输出变化',
@@ -173,7 +213,12 @@ def run(primary=False,ingest=False,records=HERE/'records',out=HERE/'report',cont
          table(['更新','任务','阶段','答对','原样即可得分','其中答对','必须改动','其中答对','错误原样返回'],
               [[label(r['arm']),r['task'],r['stage'],*(r[k] for k in ('correct','copy_target','copy_solved',
                 'changed_target','changed_solved','wrong_copy'))] for r in matrices
-                if r['stage'] in (order.index(r['task'])+1,10)],2)])
+                if r['stage'] in (order.index(r['task'])+1,10)],2),
+         '## 必须改变矩阵的题目中，哪些题在终点答对',
+         '查看历史正则的结果后增加同题配对。每一行与同宿主 Adam 比较。两列原样返回均为前一列的子集，分别计 Adam 和该组答错时原样返回输入的次数。末列另计原样返回即可得分的题目，两个分差相加得到该任务总分差，单位均为题。[计数 CSV](errors-matrix-pairs.csv)另列只有一方答对的题目中，双方都格式有效且均未达长度上限的题数。格式无效和达到长度上限可能重叠。',
+         table(['更新','任务','必须改动','共同答对','仅该组对','其中 Adam 原样返回','仅 Adam 对','其中该组原样返回','改动题净差','其余题净差'],
+              [[label(r['arm']),r['task'],*(r[k] for k in ('eligible','joint','only_candidate','native_copy',
+                'only_native','candidate_copy','net','identity_net'))] for r in pairs],2)])
 
 
 if __name__=='__main__':

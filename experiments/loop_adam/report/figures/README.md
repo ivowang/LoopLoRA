@@ -49,3 +49,9 @@
 [矢量 PDF](transitions.pdf)
 
 ![每次任务切换的旧题变化](transitions.png)
+
+## 顺序 LoRA 在需要变换输入的矩阵题上的答对与错误原样返回
+
+[矢量 PDF](matrices.pdf)
+
+![顺序 LoRA 在需要变换输入的矩阵题上的答对与错误原样返回](matrices.png)

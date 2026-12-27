@@ -1,9 +1,23 @@
 import unittest
 import numpy as np
-from experiments.loop_adam.figures import gains, motion_grid, retention_grid, seen_scores
+from experiments.loop_adam.figures import gains, matrix_paths, motion_grid, retention_grid, seen_scores
 
 
 class FiguresTest(unittest.TestCase):
+    def test_matrix_plot_uses_nonidentity_denominator(self):
+        cells=[]
+        for k in (9,10):
+            cell=dict(identity_target=[1,0,0],identity_output=[1,0,int(k==10)],
+                      valid=[1,1,1],task='matrix',k=k)
+            cell['pass']=[1,1,int(k==9)]
+            cells.append(cell)
+        paths=matrix_paths([{'arm':'lora-penalty','cells':cells}],('lora-penalty',),'matrix',9)
+        self.assertEqual(paths[0],2)
+        np.testing.assert_array_equal(paths[1],[[2,1]])
+        np.testing.assert_array_equal(paths[2],[[0,1]])
+        with self.assertRaises(ValueError):
+            matrix_paths([{'arm':'lora-penalty','cells':cells}],('lora-penalty',),'matrix',8)
+
     def test_motion_pairs_each_switch_to_its_own_task(self):
         x=np.zeros((10,10,4),dtype=np.uint8)
         x[0,1,:3]=1

@@ -1,9 +1,25 @@
 import unittest
 
-from experiments.loop_adam.errors import classify_plan, jug_stats, matrix_stats, serialize_actions, ten_stats
+from experiments.loop_adam.errors import classify_plan, jug_stats, matrix_pairs, matrix_stats, serialize_actions, ten_stats
 
 
 class DiagnosisTests(unittest.TestCase):
+    def test_matrix_pairs_separate_identity_and_transform_questions(self):
+        common=dict(identity_target=[1,0,0,0,0],valid=[1]*5,length=[0]*5,task='binary_matrix',k=10,ids='dev')
+        a=dict(common,identity_output=[1,0,0,1,0])
+        b=dict(common,identity_output=[0,1,0,0,0])
+        a['pass']=[1,1,1,0,1]
+        b['pass']=[0,0,0,1,1]
+        z=matrix_pairs(a,b)
+        self.assertEqual((z['eligible'],z['joint'],z['only_candidate'],z['only_native']),(4,1,2,1))
+        self.assertEqual((z['native_copy'],z['candidate_copy']),(1,1))
+        self.assertEqual((z['both_valid_uncapped_won'],z['both_valid_uncapped_lost']),(2,1))
+        first=matrix_pairs(a,dict(b,valid=[1,1,0,1,1],length=[0,0,1,0,0]))
+        self.assertEqual((first['native_invalid'],first['native_capped'],first['both_valid_uncapped_won']),(1,1,1))
+        self.assertEqual((z['net'],z['identity_net']),(1,1))
+        with self.assertRaises(ValueError):
+            matrix_pairs(a,dict(b,ids='other'))
+
     def test_punctuation_only(self):
         moves=['fill B','pour B->C','empty B']
         for value in ['fill B\npour B->C\nempty B','fill B, pour B->C, empty B']:

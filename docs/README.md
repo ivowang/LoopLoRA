@@ -8,7 +8,7 @@
 
 [顺序 LoRA 和 InfLoRA 的 256k 协议](../experiments/loop_adam/README.md) · [跨轮梯度怎样调整 Adam 方向](superpowers/specs/2026-12-27-loop-optimizer-design.md) · [累计响应](superpowers/specs/2026-12-27-loop-optimizer-design.md#3-用什么衡量累计偏差) · [与各基线的接入方式](superpowers/specs/2026-12-27-loop-optimizer-design.md#5-怎样接入现有方法) · [选向与训练开销](../experiments/loop_adam/report/training.md) · [同机 Adam 复跑与历史记录](../experiments/loop_adam/README.md#本机原生复跑与历史记录)
 
-[各阶段的净位移、损失与即时得分](../experiments/loop_adam/report/motion.md) · [净位移比与学习增益图](../experiments/loop_adam/report/figures/motion.pdf) · [四个任务的输出错误](../experiments/loop_adam/report/errors.md) · [倒水题给定 JSON 起始符号的条件生成](../experiments/loop_adam/report/jug-prefix.md)
+[同一宿主下各组相对原生 Adam](../experiments/loop_adam/report/adam.md) · [各阶段的净位移与学习增益](../experiments/loop_adam/report/figures/motion.pdf) · [训练损失与即时得分](../experiments/loop_adam/report/motion.md) · [矩阵题的逐阶段曲线](../experiments/loop_adam/report/figures/matrices.pdf) · [四个任务的输出错误](../experiments/loop_adam/report/errors.md) · [倒水题给定 JSON 起始符号的条件生成](../experiments/loop_adam/report/jug-prefix.md)
 
 | 研究问题 | 训练预算 | 结果入口 |
 |---|---|---|

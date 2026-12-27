@@ -8,7 +8,7 @@ from pathlib import Path
 
 import numpy as np
 
-from experiments.lgr.metrics import digest, flips, interval, parts, require, stream
+from experiments.lgr.metrics import digest, flips, interval, parts, require, stream, weights
 from experiments.lgr.report import fmt, save, table, text
 from experiments.lgr.retention import decompose, joint_exit
 
@@ -114,6 +114,58 @@ def paired(x,y):
 def ci(values):
     v,lo,hi=values
     return f'{v:+.2f} [{lo:+.2f}, {hi:+.2f}]'
+
+
+def endpoint_radius(effects,draws):
+    """A common band for the full family's endpoint differences, in percentage points."""
+    require(effects.ndim==draws.ndim==3 and len(effects)>0 and draws.shape[1]>0 and
+            effects.shape[1:]==draws.shape[::2] and np.isin(effects,[-1,0,1]).all() and
+            np.all(draws>=0) and np.all(draws.sum(2)==draws.shape[-1]),'Invalid paired draws')
+    change=[]
+    for delta in effects:
+        totals=np.einsum('kbi,ki->b',draws,delta.astype(np.float32),optimize=False)
+        change.append(np.abs(totals.astype(float)-float(delta.sum()))*100./delta.size)
+    return float(np.quantile(np.max(change,axis=0),.95))
+
+
+def native_comparisons(panels,names,out):
+    pairs=[(arm,arm.split('-')[0]+'-adam') for arm in panels if not arm.endswith('-adam')]
+    require(all(ref in panels for _,ref in pairs),'Missing same-host reference')
+    band=None
+    if set(panels)==set(ORDER):
+        difference=np.stack([panels[a][-1]-panels[b][-1] for a,b in pairs])
+        band=endpoint_radius(difference,weights(difference.shape[-1]))
+    rows,tasks,estimates,sensitivity=[],[],[],[]
+    for arm,ref in pairs:
+        left,right=panels[arm],panels[ref]
+        effects=paired(left,right)
+        v=effects['P'][0]
+        task,_=gap_path(left,right,names)
+        low=min(r['without'] for r in task)
+        high=max(r['without'] for r in task)
+        counts=[sum(r[k] for r in task) for k in ('immediate','retention','final')]
+        tasks.extend(dict(candidate=arm,reference=ref,**r) for r in task)
+        result=dict(candidate=arm,reference=ref)
+        for key,(point,l,h) in effects.items():
+            result.update({key:point,key+'_lo':l,key+'_hi':h})
+        rows.append(dict(result,simultaneous_lo=v-band if band is not None else None,
+                         simultaneous_hi=v+band if band is not None else None,
+                         min_without=low,max_without=high))
+        estimates.append([label(arm),*(ci(effects[k]) for k in ('A','F','P')),
+                          *([f'[{v-band:+.2f}, {v+band:+.2f}]'] if band is not None else [])])
+        sensitivity.append([label(arm),*counts,fmt(low,True),fmt(high,True)])
+    save(out/'adam.csv',rows)
+    save(out/'adam-tasks.csv',tasks)
+    text(out/'adam.md',['# 各种更新相对同一宿主原生 Adam 的变化',
+        '[主结果](README.md) · [跨轮方案对各参照](paired.md) · [汇总 CSV](adam.csv) · [逐项分差与共同答对题](adam-tasks.csv)',
+        '跨轮与 Adam 的两对比较为预设主比较。读到 InfLoRA 历史正则的分数后增加本页，统一报告各组相对 Adam 的差值。其余比较均为探索性分析。单位为百分点。正的 ΔF 表示旧项净下降更大。',
+        '每项固定 256 道开发题，按任务内有放回抽样 10,000 次，种子 101。相同任务在不同宿主、更新方式和阶段共用相同题目权重。各单项区间取 2.5% 和 97.5% 分位数。全部区间都只衡量固定模型的题目抽样误差。',
+        (f'最后一列是八个终点分差的近似同时 95% 区间。每次重抽样先计算各分差与其点估计的绝对偏差，再取八者中最大值。最大值分布的 95% 分位数为 {band:.3f} 个百分点，用作共同半宽。范围仅包括这八个终点比较。' if band is not None else
+         '阶段性报告仅列单个分差的 95% 区间。全部十组归档后再对八个终点分差同时计算区间。'),
+        table(['更新','ΔA','ΔF','ΔP']+(['ΔP 同时区间'] if band is not None else []),estimates),
+        '## 终点差从哪些题目产生',
+        '前三列为十项刚学完时的答对数之差、之后旧题净变化之差、终点答对数之差。前两列相加等于第三列。最后两列逐次从计分中去掉一项，给出其余九项终点均分差的范围。训练课程完整保留。',
+        table(['更新','即时差','保留变化差','终点差','九项 ΔP 最小','九项 ΔP 最大'],sensitivity)])
 
 
 def contrast_pairs(arms):
@@ -496,6 +548,8 @@ def run(records=HERE/'records',out=HERE/'report',primary=False,controls=None):
     retention(panels,archives,names,out)
     path_report(panels,names,out)
     paired_table=comparisons(panels,names,out)
+    if len(arms)>4:
+        native_comparisons(panels,names,out)
     rows=[dict(arm=a,**summary(panels[a])) for a in arms]
     save(out/'scores.csv',rows)
     scores=table(['更新方式','即时 A','终点 P','旧项 F','学习增益','失答','新答对'],
@@ -505,6 +559,7 @@ def run(records=HERE/'records',out=HERE/'report',primary=False,controls=None):
         '[预设协议与复现](../README.md) · [逐阶段矩阵](matrices.md) · [逐任务拆分](tasks.md) · [配对差](paired.md) · [共同答对与旧题去向](retention.md) · [训练和选向核验](training.md) · [总表 CSV](scores.csv)',
         '[实验图](figures/README.md) · [终点分差集中在哪些任务，在哪个阶段出现](path.md) · [原生对照与历史记录](../README.md#本机原生复跑与历史记录)',
         '[各阶段的净位移、损失与即时得分](motion.md) · [倒水题动作、二进制交替题输出和矩阵原样返回](errors.md) · [给定 JSON 起始符号的条件生成](jug-prefix.md)',
+        '[统一以同一宿主的原生 Adam 为参照](adam.md)' if len(arms)>4 else '',
         'Ouro-1.4B，原生四轮，种子 101，十任务，每阶段每项 256 道开发题，统一 vLLM 贪心解码。每条训练流均为本轮从初始状态训练。所有同一宿主配置在第一项的梯度范数、逐步交叉熵、更新范数、结束因子和生成结果完全一致。',
         '本页列出已完成的两对主比较，附加对照另行训练。' if primary else
         ('本页包括两对主比较和已核验的机制对照。其余对照尚未纳入。' if len(arms)<len(ORDER) else ''),

@@ -119,6 +119,52 @@ def trajectories(plt,x,y,names,host):
     return fig
 
 
+def matrix_paths(data,arms,task,start):
+    from .errors import matrix_stats
+    cells={(b['arm'],c['k']):c for b in data for c in b['cells']
+           if b['arm'] in arms and c['task']==task and c['k']>=start}
+    keys=[(arm,k) for arm in arms for k in range(start,11)]
+    require(len(cells)==len(keys) and set(cells)==set(keys) and
+            len({tuple(c['identity_target']) for c in cells.values()})==1,'Inconsistent matrix panels')
+    stats=[matrix_stats(cells[key]) for key in keys]
+    n=stats[0]['changed_target']
+    require(n>0,'No matrix requiring transformation')
+    return n,*(np.array([s[key] for s in stats]).reshape(len(arms),-1)
+               for key in ('changed_solved','wrong_copy'))
+
+
+def matrices(plt,data):
+    from matplotlib.lines import Line2D
+    curves=[('lora-adam','原生 Adam',DOWN,'--','s'),('lora-loop','跨轮重组',BLUE,':','o'),
+            ('lora-penalty','历史正则',UP,'-','D')]
+    fig,axes=plt.subplots(2,2,figsize=(14.,9.1))
+    fig.subplots_adjust(left=.080,right=.962,top=.718,bottom=.157,wspace=.18,hspace=.82)
+    header(fig,'MATRIX TASKS','顺序 LoRA 在必须改变输入的矩阵题上的表现',
+           '横轴为训练阶段。第一行显示答对比例，第二行显示错误地原样返回输入的比例。下方列出终点题数。')
+    handles=[Line2D([],[],lw=2,color=c,linestyle=ls,marker=m,markersize=5,label=name)
+             for _,name,c,ls,m in curves]
+    fig.legend(handles=handles,loc='upper right',bbox_to_anchor=(.972,.91),frameon=False,
+               fontsize=11,ncol=3,handlelength=3)
+    for j,(task,start) in enumerate([('binary_matrix',3),('rotate_matrix',8)]):
+        n,correct,copies=matrix_paths(data,[c[0] for c in curves],task,start)
+        for i,values in enumerate((correct,copies)):
+            ax=axes[i,j]
+            ax.set_title(f"{task}   /   {n} 题     "+('答对' if i==0 else '错误原样返回'),
+                         loc='left',fontsize=12,pad=10)
+            ax.set(xlim=(start-.065*(10-start),10+.065*(10-start)),ylim=(-5,105))
+            ax.set_xticks(range(start,11))
+            ax.set_yticks([0,25,50,75,100],[f'{p}%' for p in (0,25,50,75,100)])
+            ax.grid(axis='y',linewidth=.85,color=GRID)
+            ax.tick_params(axis='both',length=0,pad=6,labelsize=10)
+            for idx,(_,name,c,ls,m) in enumerate(curves):
+                ax.plot(range(start,11),values[idx]*100./n,ls=ls,color=c,lw=2.,marker=m,
+                        ms=7-idx,mfc='none' if idx<2 else c,mew=1.3)
+                ax.text((.01,.36,.69)[idx],-.285,f'{name}   {values[idx,-1]} / {n}',transform=ax.transAxes,
+                        fontsize=10.3,color=c)
+    fig.text(.034,.038,'仅含原样返回输入会判错的开发题，分母在各阶段和三组之间相同。未列出的错误还包括其他错误矩阵和格式无效。',color=GRAY,fontsize=10.4)
+    return fig
+
+
 def forest(plt,panels):
     pairs=list(contrast_pairs(panels))
     data=np.array([gains(panels[arm],panels[ref]) for arm,ref in pairs])
@@ -232,6 +278,8 @@ def run(records=HERE/'records',report=HERE/'report',primary=False,controls=None)
         emit(gap_plot(plt,a,b,names,name+' 跨轮重组','原生 Adam'),'tasks-'+h,name+' 的逐项终点分差来源')
         emit(trajectories(plt,a,b,names,name),'scores-'+h,name+' 各任务刚学完以后的阶段分数')
     emit(old_by_stage(plt,panels,names),'transitions','每次任务切换的旧题变化')
+    if 'lora-penalty' in panels:
+        emit(matrices(plt,data),'matrices','顺序 LoRA 在需要变换输入的矩阵题上的答对与错误原样返回')
     if (report/'transfer-states.csv').exists():
         with (report/'transfer-states.csv').open() as f:
             emit(transfer_plot(plt,list(csv.DictReader(f))),'transfer','同状态下的单步开发题损失')

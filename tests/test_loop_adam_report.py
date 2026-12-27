@@ -1,7 +1,9 @@
 import copy
+import csv
 import gzip
 import json
 from pathlib import Path
+from tempfile import TemporaryDirectory
 import unittest
 import numpy as np
 
@@ -27,6 +29,36 @@ def synthetic(arm):
 
 
 class ReportTests(unittest.TestCase):
+    def test_simultaneous_endpoint_radius_pools_matched_draws(self):
+        # One pair of tasks, two questions per task and four common resamples.
+        delta=np.array([[[1,0],[0,0]],[[0,0],[1,-1]]],dtype=float)
+        draws=np.array([[[2,0],[0,2],[1,1],[1,1]],[[1,1],[1,1],[2,0],[0,2]]])
+        self.assertEqual(r.endpoint_radius(delta,draws),50.)
+        self.assertEqual(r.endpoint_radius(delta[:1],draws),25.)
+        self.assertEqual(r.endpoint_radius(np.ones_like(delta),draws),0.)
+        with self.assertRaises(ValueError):
+            r.endpoint_radius(delta,draws[:1])
+        with self.assertRaises(ValueError):
+            r.endpoint_radius(delta,draws*2)
+
+    def test_secondary_table_has_one_shared_endpoint_radius_and_matched_references(self):
+        panels={a:np.zeros((10,10,2)) for a in r.ORDER}
+        panels['lora-adam'][-1,2,0]=1
+        panels['inflora-penalty'][-1,0,1]=1
+        with TemporaryDirectory() as d:
+            out=Path(d)
+            r.native_comparisons(panels,list(range(10)),out)
+            with (out/'adam.csv').open() as f:
+                rows={p['candidate']:p for p in csv.DictReader(f)}
+            self.assertEqual(len(rows),8)
+            self.assertEqual(float(rows['lora-loop']['P']),-5)
+            self.assertEqual(float(rows['inflora-penalty']['P']),5)
+            self.assertEqual(float(rows['inflora-global']['P']),0)
+            for name,item in rows.items():
+                self.assertEqual(item['reference'],name.split('-')[0]+'-adam')
+                self.assertEqual(float(item['P'])-float(item['simultaneous_lo']),5.)
+                self.assertEqual(float(item['simultaneous_hi'])-float(item['P']),5.)
+
     def test_numerical_reconstruction_is_not_a_step_constraint(self):
         data=[dict(g=1,split_error=.001,sum_error=1.3,accepted=False),
               dict(g=1601,split_error=.002,sum_error=1.1,accepted=True,shift=.0004),
