@@ -437,8 +437,8 @@ def generate(tag,final):
     else:
         for name in ("averages.csv","tasks.csv"):
             (dest/name).unlink(missing_ok=True)
-    for size,names in ((len(full),("exposure","mixed","inflora")),
-                       (counts["plain_exposure"],("plain","means")),
+    for size,names in ((len(full),("exposure","mixed","inflora","mean-inflora")),
+                       (counts["plain_exposure"],("plain","means","mean-plain")),
                        (sum(r["budget"] in LONG for r in series),("prefix",)),
                        (sum(r["budget"] in EXTRA for r in series),("prefix-extra",))):
         if size<2:
@@ -504,6 +504,16 @@ def generate(tag,final):
     return counts
 
 
+def mean_chart(tag,arm):
+    model,bench,_,_ = settings(tag)
+    title = f"{TITLES[model]} × {bench.upper()}"
+    path = f"../figures/{tag}/mean-{arm}"
+    section = "串行原始-lora" if arm=="plain" else "串行-inflora"
+    return [f"![{title} 的混合 LoRA 终点、{LABEL[arm]} 即时与最终均分]({path}.png)","",
+            f"**{title}** · [九档均分与分差]({tag}/README.md#{section}) · "
+            f"[逐任务得分]({tag}/immediate.md) · [PDF]({path}.pdf) · [SVG]({path}.svg)",""]
+
+
 def comparison(counts):
     """Count a shared terminal checkpoint only once. Do not pool scores across benchmarks."""
     rows = [r for c in counts if c["points"] for r in read_csv(REPORT/"tables"/c["tag"]/"averages.csv")]
@@ -518,20 +528,33 @@ def comparison(counts):
     csv_file(REPORT/"tables/means.csv",rows)
     lines = ["# 固定任务集合，增加每项数据量","",
              "[动机实验](../README.md) · [改看增加任务数](../task-count/README.md) · [配对方案](../protocol.md)","",
-             "每组的混合 LoRA 沿一条训练轨迹取九个检查点。每种串行方法在每档预算从同一底座独立训练，"
-             "学完全部任务后与该档混合模型比较。","",LEGEND,"",
-             "## 串行原始 LoRA","",
-             "只在 **Ouro × CRG** 上比较同一套普通 LoRA 配方的两种数据顺序。"
-             "[九档均分与分差](ouro-crg/README.md#串行原始-lora) · "
-             "[即时与最终均分图](../figures/ouro-crg/means.png) · [逐任务得分](ouro-crg/immediate.md)","",
-             "## 串行 InfLoRA","",
-             "下表按基准分组。点击模型名查看分差与曲线，点击分数查看该档的逐项明细。",""]
+             "横轴是完整训练预算，1k 表示 1,000 次样本暴露，重复样本重复计数。"
+             "批内混合 LoRA 沿同一条训练轨迹取九个检查点，串行方法在每档预算从底座独立训练。","",
+             "方块是**混合终点**。空心菱形是**串行即时均分**，汇总同一档训练中各任务刚学完时的不同检查点。"
+             "实心圆是**串行最终均分**，所有任务都用该档最后一个检查点。各任务等权。","",
+             "右侧标出 256k 的得分。图下两行分别是**最终 − 混合**和**最终 − 即时**，"
+             "用未舍入值计算，单位为百分点（pp）。",""]
+    if any(c["tag"]==TRACK and c["plain_exposure"]>=2 for c in counts):
+        lines += ["## 串行原始 LoRA","",
+                  "仅在 Ouro × CRG 上比较同一套普通 LoRA 配方的两种数据顺序。"
+                  "[查看两种串行方法与混合组的合图](../figures/ouro-crg/means.png)",""]
+        lines += mean_chart(TRACK,"plain")
     pairs = {(r["tag"],int(r["budget"])):r for r in full}
+    if pairs:
+        links = " 和 ".join(f"[{b.upper()}](#{b})" for b in ("crg","trace")
+                           if any(tag.endswith("-"+b) for tag,_ in pairs))
+        lines += ["## 串行 InfLoRA","",
+                  f"{links} 的串行组采用静态 InfLoRA。同一基准的两个模型使用相同纵轴范围。"
+                  "点击表中分数可查看该档的逐任务结果。",""]
     for bench in ("crg","trace"):
         tags = [tag for tag in TAGS if tag.endswith("-"+bench)]
         if not any(tag in tags for tag,n in pairs):
             continue
-        lines += [f"### {bench.upper()}",""]
+        metric = "十项任务的平均 pass@1" if bench=="crg" else "八项原始指标的平均分 OP"
+        lines += [f"### {bench.upper()}","",f"纵轴为开发集{metric}。",""]
+        for tag in tags:
+            if sum((tag,n) in pairs for n in GRID)>=2:
+                lines += mean_chart(tag,"inflora")
         headers = ["总暴露量"]
         for tag in tags:
             name = tag.split("-")[0].capitalize()

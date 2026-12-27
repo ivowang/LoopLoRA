@@ -270,6 +270,53 @@ def test_mean_panels_use_distinct_serial_observations():
     plt.close(fig)
 
 
+@pytest.mark.parametrize("tag,arm",[(tag,"inflora") for tag in TAGS]+[(TRACK,"plain")])
+def test_exposure_overlays_against_task_scores(tag,arm):
+    from statistics import fmean
+    mpl = pytest.importorskip("matplotlib")
+    mpl.use("Agg")
+    from matplotlib import pyplot as plt
+    from .figure import exposure_comparison
+    from .protocol import read_csv
+    from .report import REPORT, fmt
+
+    folder = REPORT/"tables"/tag
+    rows = {(int(r["budget"]),int(r["k"])):r for r in read_csv(folder/"averages.csv")}
+    tasks = read_csv(folder/"immediate.csv")
+    fig = exposure_comparison(tag,rows,arm)
+    ax, = fig.axes
+    assert ax.get_xscale()=="log" and len(ax.lines)==3
+    assert all(list(line.get_xdata())==list(GRID) for line in ax.lines)
+    assert len({line.get_marker() for line in ax.lines})==3
+    labels = {item.get_gid():item.get_text() for item in ax.texts if item.get_gid()}
+    for i,n in enumerate(GRID):
+        group = [r for r in tasks if int(r["budget"])==n]
+        assert len(group)==len(settings(tag)[2])
+        expected = [fmean(float(r[key]) for r in group)
+                    for key in ("mixed",arm+"_immediate",arm+"_final")]
+        assert [line.get_ydata()[i] for line in ax.lines]==pytest.approx(expected)
+        mixed,immediate,final = expected
+        delta = "all-delta-pp" if arm=="inflora" else "all-plain-delta-pp"
+        assert labels[f"{delta}-{n}"]==fmt(final-mixed,True)
+        assert labels[f"all-{arm}-change-pp-{n}"]==fmt(final-immediate,True)
+    plt.close(fig)
+
+
+def test_exposure_overlay_does_not_substitute_partial_stages():
+    mpl = pytest.importorskip("matplotlib")
+    mpl.use("Agg")
+    from matplotlib import pyplot as plt
+    from .figure import exposure_comparison
+    row = dict(all_mixed=10,all_plain_immediate=50,all_plain_final=20)
+    fig = exposure_comparison(TRACK,{(4000,2):row,(1000,10):dict(row,all_plain_immediate="")},"plain")
+    mixed,now,last = fig.axes[0].lines
+    assert isnan(now.get_ydata()[0]) and last.get_ydata()[0]==20
+    assert all(isnan(line.get_ydata()[2]) for line in (mixed,now,last))
+    with pytest.raises(ValueError,match="Unmeasured"):
+        exposure_comparison("ouro-trace",{},"plain")
+    plt.close(fig)
+
+
 def test_crg_response_binding():
     import gzip
     import json

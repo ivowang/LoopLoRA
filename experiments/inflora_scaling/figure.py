@@ -6,7 +6,7 @@ from statistics import fmean
 from experiments.ouro_peft_scaling.figure import GRID_LINE, INK, MUTED, style
 from experiments.ouro_peft_scaling.report import LABELS
 from .protocol import GRID, LONG, TAGS, check, read_csv, settings
-from .report import REPORT, TITLES, paired
+from .report import REPORT, TITLES, fmt, methods, paired
 from .extra.schedule import EXTRA
 from .scope import TRACK
 
@@ -134,6 +134,72 @@ def means(values):
     return fig
 
 
+def exposure_comparison(tag,values,arm):
+    """The three columns of the exposure overview, at full-task budgets only."""
+    from matplotlib import pyplot as plt
+    from matplotlib.transforms import blended_transform_factory
+    check(arm in methods(tag),"Unmeasured sequential method")
+    model,bench,tasks,_ = settings(tag)
+    rows = [values.get((n,len(tasks)),{}) for n in GRID]
+    fig = plt.figure(figsize=(11.2,4.9),facecolor="white")
+    ax = fig.add_axes([.08,.285,.645,.55])
+    ax.set_xscale("log",base=2)
+    ax.set_xlim(GRID[0]/1.24,GRID[-1]*1.24)
+    axis(ax,GRID,[f"{n//1000}k" for n in GRID],"Full training budget (examples)",
+         "Mean dev pass@1 (%)" if bench=="crg" else "Dev OP (%)")
+    fig.text(.03,.925,f"{TITLES[model]} × {bench.upper()}",fontsize=16,weight="bold",color=INK)
+    method = NAMES[arm].removeprefix("Sequential ")
+    fig.text(.97,.925,f"Mixed LoRA vs. sequential {method}",ha="right",fontsize=13,color=MUTED)
+    final_color = next(c for mode,c,*_ in CURVES if mode==arm)
+    # An open diamond surrounds the final score when the two serial scores coincide.
+    specs = [("all_mixed","Mixed LoRA",CURVES[0][1],"s","-",9.6),
+             (f"all_{arm}_immediate",f"{method} immediate","#7847A0","D",(0,(3,2.3)),9.6),
+             (f"all_{arm}_final",f"{method} final",final_color,"o","-",5.9)]
+    labels = []
+    lo,hi = (10,60) if bench=="crg" else (20,70)
+    for key,label,color,marker,ls,size in specs:
+        y = [float(r[key]) if r.get(key) not in ("",None) else nan for r in rows]
+        for v in y:
+            if isfinite(v):
+                lo,hi = min(lo,10*(v//10)),max(hi,10*ceil(v/10))
+        hollow = marker=="D"
+        line, = ax.plot(GRID,y,label=label,color=color,linewidth=2.2,ls=ls,marker=marker,
+                        markersize=size,markerfacecolor="none" if hollow else color,
+                        markeredgecolor=color if hollow else "white",markeredgewidth=1.6 if hollow else .8)
+        line.set_gid(key.replace("_","-"))
+        labels.append((y[-1],label,color,marker))
+    ax.set_yticks(range(int(lo),int(hi)+1,10))
+    ax.set_ylim(lo-2,hi+2)
+
+    # Move only the labels. Keep the markers at their measured scores, including ties.
+    labels.sort(key=lambda item:item[0] if isfinite(item[0]) else lo)
+    step = (hi-lo)*.115
+    previous = lo-step
+    transform = ax.get_yaxis_transform()
+    for i,(v,label,color,marker) in enumerate(labels):
+        position = min(hi-(len(labels)-1-i)*step,max(previous+step,v if isfinite(v) else lo))
+        previous = position
+        if isfinite(v):
+            ax.annotate("",xy=(GRID[-1],v),xytext=(1.046,position),textcoords=transform,
+                        arrowprops=dict(arrowstyle="-",color=color,lw=1.1,shrinkA=5,shrinkB=6))
+        ax.scatter([1.046],[position],marker=marker,s=36,transform=transform,clip_on=False,
+                   edgecolors=color,facecolors="none" if marker=="D" else color,linewidths=1.4)
+        ax.text(1.066,position,label,transform=transform,color=color,va="center",fontsize=11.2)
+        ax.text(1.38,position,fmt(v) if isfinite(v) else "—",transform=transform,
+                color=color,va="center",ha="right",fontsize=11.5,weight="bold")
+
+    # Small score gaps are otherwise hard to distinguish at README width.
+    columns = blended_transform_factory(ax.transData,fig.transFigure)
+    delta = "all_delta_pp" if arm=="inflora" else "all_plain_delta_pp"
+    for key,title,y in ((delta,"Final − mixed (pp)",.093),(f"all_{arm}_change_pp","Final − immediate (pp)",.035)):
+        for n,r in zip(GRID,rows,strict=True):
+            cell = ax.text(n,y,fmt(r.get(key),True),transform=columns,
+                           ha="center",va="center",fontsize=10,color=INK)
+            cell.set_gid(f"{key.replace('_','-')}-{n}")
+        fig.text(.76,y,title,color=MUTED,va="center",fontsize=10.5)
+    return fig
+
+
 def prefixes(tag,values,budgets=LONG):
     from matplotlib import pyplot as plt
     model,bench,tasks,depth = settings(tag)
@@ -187,6 +253,9 @@ def render(tag):
     if sum(k==len(settings(tag)[2]) for n,k in values)>=2:
         for modes,name in [(("mixed","inflora"),"exposure"),(("mixed",),"mixed"),(("inflora",),"inflora")]:
             save(exposures(tag,values,scores,modes),suite/name)
+        for arm in methods(tag):
+            if sum(k==len(settings(tag)[2]) and bool(r["all_"+arm]) for (n,k),r in values.items())>=2:
+                save(exposure_comparison(tag,values,arm),suite/("mean-"+arm))
     if tag!=TRACK:
         return
     if sum(k==len(settings(tag)[2]) and bool(r["all_plain"]) for (n,k),r in values.items())>=2:

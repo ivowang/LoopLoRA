@@ -25,6 +25,15 @@ def test_motivation_entry_points():
     assert not (REPO/"experiments/inflora_scaling/report").exists()
 
 
+def test_exposure_page_embeds_all_five_comparisons():
+    page = (REPORT/"exposure/README.md").read_text()
+    images = re.findall(r"!\[[^\]]*\]\(([^)]+)\)",page)
+    charts = [f"../figures/{TRACK}/mean-plain"]+[f"../figures/{tag}/mean-inflora" for tag in TAGS]
+    assert sorted(images)==sorted(path+".png" for path in charts)
+    for path in charts:
+        assert f"({path}.pdf)" in page and f"({path}.svg)" in page
+
+
 def test_local_navigation():
     # Only follow Markdown links inside this study. Check external repository targets
     # for existence, without pulling other branches' experiments into our index.
