@@ -2,8 +2,11 @@
 
 以 main 分支上的论文草稿为写作入口。本页索引完整分数、方法定义、复现实验和运行日志。 [paper.md](../paper.md) · [表 1 及对照的 72 条记录](results.csv) · [两种 Fisher 基线及推导](studies/shared-fisher-lora/method.md) · [指标定义](../paper.md#43-指标与矩阵) · [归档标识](#实验名称与归档标识)
 
+新的实验观察随复算脚本、数据和适用范围一起归档到远程 `main`，从本页链接到对应实验。论文中的结果和待验证的方案分开记录。
+
 | 研究问题 | 训练预算 | 结果入口 |
 |---|---|---|
+| 固定 Adam 步长和一阶下降量后，更新方向能改变多少 | Ouro CRG 256k，第 8 → 9 项，1,600 步离线复算 | [几何观察与推导](../experiments/lgr/report/geometry.md) · [论文 §4.17](../paper.md#固定-adam-步长的跨轮更新几何) · [八项旧任务图](../experiments/lgr/report/figures/geometry.pdf) · [逐步结果](../experiments/lgr/report/geometry-steps.csv) · [留一项与分段对照](../experiments/lgr/report/geometry-response.csv) |
 | 按调用重组梯度能否同时保留旧任务和学习新任务 | Ouro CRG，种子 101，训练 256k 题次，按开发集计分 | [方法 §2.4](../paper.md#24-跨轮梯度重组) · [实验 §4.17](../paper.md#417-ouro-在-crg-上的跨轮梯度重组) · [LGR 方法与配对实验](../experiments/lgr/README.md) · [同机复测及阶段矩阵](../experiments/lgr/report/README.md) · [实验图](../experiments/lgr/report/figures/README.md) · [旧题风险与生成失答](../experiments/lgr/report/protection.md) · [缓存内外对照](../experiments/lgr/report/coverage.md) |
 | 一套共享因子能否借助轮次差异处理历史冲突 | 种子 101，64k 开发集，完成 Ouro TRACE、Ouro CRG 与 Inkling CRG，其他组已停止 | [方法 §2.3](../paper.md#23-历史冲突下的分轮校正) · [结果 §4.16](../paper.md#416-历史冲突下的分轮校正) · [推导和对照](studies/long-training-retention/research-plan.md) · [归档范围与复现步骤](../experiments/loop_correction/README.md) · [完整逐任务表和校正诊断](../experiments/loop_correction/report/README.md) · [交互图](../experiments/loop_correction/report/trajectories.html) |
 | 暴露次数增加时，刚学完的分数和旧题保留怎样变化 | 种子 101，按整条任务流的样本暴露次数分档，开发集 | [论文 §4.13](../paper.md#413-训练暴露量与旧任务保留) · [按预算与任务拆分](studies/long-training-retention/README.md) · [静态 InfLoRA 高预算阶段表](../experiments/long_training_retention/report/inflora-budgets/README.md) |

@@ -1823,7 +1823,7 @@ TRACE 前六次切换的旧题 $\delta_a$ 均值在 Ouro 和 Inkling 上分别�
 
 LGR 等组每项添加一对秩 8 因子。部署时合并所有阶段的增量。InfLoRA 各项冻结输入因子，学习率 0.0005。LGR 等组学习率 0.0003。 顺序 LoRA 只更新一对秩 8 因子，沿用另一台机器上的连续优化器轨迹。两机的训练批次一致，首任务结束后的因子摘要不同。 Multi-depth Fisher 按第 2、3、4 轮读出标定。
 
-[全部阶段矩阵](experiments/lgr/report/matrices.md) · [逐次切换](experiments/lgr/report/switch.md) · [逐项习得与遗忘](experiments/lgr/report/tasks.md) · [旧题失答、恢复与格式](experiments/lgr/report/retention.md) · [配对差和区间](experiments/lgr/report/paired.md) · [训练量、缓存和求解诊断](experiments/lgr/report/training.md) · [旧题再抽样](experiments/lgr/report/revisit.md) · [同一状态的单步复算](experiments/lgr/report/finite.md) · [各项历史约束的作用](experiments/lgr/report/constraints.md) · [完整重放第九项](experiments/lgr/report/trajectory.md) · [旧题保护与生成决策](experiments/lgr/report/protection.md) · [缓存之外的旧题](experiments/lgr/report/coverage.md) · [实验图](experiments/lgr/report/figures/README.md)
+[全部阶段矩阵](experiments/lgr/report/matrices.md) · [逐次切换](experiments/lgr/report/switch.md) · [逐项习得与遗忘](experiments/lgr/report/tasks.md) · [旧题失答、恢复与格式](experiments/lgr/report/retention.md) · [配对差和区间](experiments/lgr/report/paired.md) · [训练量、缓存和求解诊断](experiments/lgr/report/training.md) · [Adam 等步长几何](experiments/lgr/report/geometry.md) · [旧题再抽样](experiments/lgr/report/revisit.md) · [同一状态的单步复算](experiments/lgr/report/finite.md) · [各项历史约束的作用](experiments/lgr/report/constraints.md) · [完整重放第九项](experiments/lgr/report/trajectory.md) · [旧题保护与生成决策](experiments/lgr/report/protection.md) · [缓存之外的旧题](experiments/lgr/report/coverage.md) · [实验图](experiments/lgr/report/figures/README.md)
 <!-- /lgr-results -->
 
 **按训练阶段分解旧题变化。** 令 $C_k$ 为学习第 $k$ 项后，前 $k-1$ 项相对上一阶段新增答对数减去失答数。相邻阶段的差值沿每一道旧题求和，得到 $P-A=100\sum_{k=2}^{10} C_k/2560$。顺序 LoRA 在第 4、5、9 项分别为 $-263$、$+123$、$-278$ 题，九次切换合计为 $-744$ 题。InfLoRA 和 Multi-depth Fisher 在这九次切换中的合计分别为 $-7$、$-36$ 题。[逐次切换及核验次数](experiments/lgr/report/tasks.md#学习各项任务时的旧题变化)
@@ -1914,6 +1914,24 @@ LGR 的 60 个非核验步均按提议写入，其中 50 步至少有一道旧�
 读出时对齐两次前向的题序、填充和每批最多 12 题的布局，五种方法重复读取同一模型的最大自距离均为 0。固定教师并将另一端改成每批 8 题，LGR 在开发题上的最大自距离为 0.786939，终点距离均值由 0.54284 变为 0.54277，按 $R>0.01$ 划分时有 19 题改变组别。
 
 在 LGR 刚学完时答对的 1,142 道旧开发题中，终点 $R>0.01$ 的 523 题失答 279 题，其余 619 题失答 5 题。在 LGR 与 InfLoRA 起初都答对的 1,042 题上，按题等权的终点平均距离分别为 0.23776 和 0.01383。其中 792 题终点均答对，235 题仅 LGR 失答，10 题仅 InfLoRA 失答，5 题终点均答错。该分组使用训练结束后的预测。[完整流和逐任务分组](experiments/lgr/report/coverage.md#从各任务学完到第十项终点) · [同题统计](experiments/lgr/report/common-memory.csv) · [两种轨迹下的预测距离](experiments/lgr/report/figures/memory.pdf)
+
+#### 固定 Adam 步长的跨轮更新几何
+
+在第八至第九项切换的原 LGR 轨迹上，逐步固定参数、批次和动量，以同状态的 Adam 提议 $s_0=\sum_{d=1}^4 u_d$ 为参照。候选空间 $\mathcal S=\operatorname{span}\{u_1,\ldots,u_4\}$ 只含四轮方向，去掉 §2.4 的历史修复方向。步长 $r=\|s_0\|_2$ 在可训练 LoRA 因子坐标中度量。记 $g$ 为当前批末轮交叉熵的梯度，$g_\parallel$ 为其在 $\mathcal S$ 上的正交投影。
+
+固定步长时，最大一阶下降量为 $m=r\|g_\parallel\|_2$。再令 $-g^\top s=-g^\top s_0$，可行更新沿 $-g_\parallel$ 的投影固定。设 $c=-g^\top s_0/m$，正交分量的范数为 $r\sqrt{1-c^2}$。将正交分量反向可达到最大夹角 $2\arccos c$。
+
+1,600 步中有 1,599 步的 Adam 一阶下降量为正。对这些步骤，最大相对提升 $1/c-1$ 的中位数为 **1.66%**，最大可行转角的中位数为 **20.74°**，最大相对步差的中位数为 35.99%。三者均为同一个 $c$ 的函数。
+
+在固定步长和一阶下降量的条件下，用 §2.4 的探针估计各旧题残差变化的平方范数，只用二次项选方向。下表报告局部平方扰动相对同状态 Adam 的变化。总量先求和再计算相对变化，任务等权列先对每一项分别计算比例。
+
+| 选方向时使用的探针 | 有效步数 | 总量变化 | 八项等权 | 最后 400 步总量变化 |
+|---|---:|---:|---:|---:|
+| 当步八项，原探针计分 | 1,599 | −28.25% | −19.90% | −21.87% |
+| 当步另七项，留出项计分 | 1,599 | −2.54% | −0.87% | +5.70% |
+| 截至上一步的最近至多 32 步，当步计分 | 1,598 | −7.55% | −2.61% | +4.98% |
+
+第一行使用同一组随机探针选方向和计分。第二行每步分别求出八个方向，留出仅限该步。第三行另排除无先前记录的首步。最后 400 步含 399 个有效步。候选均未写回模型，该诊断没有测量改变方向后的真实损失或长期遗忘。[几何推导与对照](experiments/lgr/report/geometry.md) · [逐任务图](experiments/lgr/report/figures/geometry.pdf) · [逐步记录](experiments/lgr/report/geometry-steps.csv)
 
 ## 5. 实验范围与重复计量
 

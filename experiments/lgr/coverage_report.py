@@ -155,6 +155,44 @@ def common_section(records,output):
             '[每组的距离和高于 0.01 的题数](common-memory.csv)中 all 为合计，其余四组互斥。']
 
 
+def entry_matched(data, source, tasks, methods, output):
+    """Condition both training panels on the same prefix-only S8 measurements."""
+    detail, scores = [], []
+    for name in methods:
+        selected = []
+        for i, (task, entry) in enumerate(zip(tasks, data['before'], strict=True)):
+            mask = ((np.asarray(entry['exact'][:1600]) == 1)
+                    & (np.asarray(entry['risk'][:1600]) <= .01))
+            if not (mask[:32].any() and mask[32:].any()):
+                continue
+            cached = np.asarray(source['after'][name][i]['train'])[mask[:32]]
+            other = np.asarray(data['other'][name][i])[mask[32:]]
+            row = dict(method=name, task=task, cached_n=len(cached), other_n=len(other),
+                       cached_mean=float(cached.mean()), other_mean=float(other.mean()),
+                       cached_high=int((cached > .01).sum()), other_high=int((other > .01).sum()))
+            selected.append(row)
+            detail.append(row)
+        require([r['task'] for r in selected] == [t for t in tasks if t != 'cryptarithm']
+                and sum(r['cached_n'] for r in selected) == 172
+                and sum(r['other_n'] for r in selected) == 8079, 'Changed S8 selection')
+        rotate = next(r for r in selected if r['task'] == 'rotate_matrix')
+        require((rotate['cached_n'], rotate['other_n']) == (32, 1568), 'Incomplete rotation panel')
+        scores.append([label(name),
+                       *[f"{np.mean([r[key] for r in selected]):.5f}" for key in ('cached_mean','other_mean')],
+                       f"{rotate['cached_high']} / 32", f"{rotate['other_high']} / 1,568"])
+    save(output/'coverage-entry-matched.csv', detail)
+    return ['## 入口逐位全对且风险较低的旧训练题',
+            '在观察到缓存内外差异后追加。仅用第八项结束时的共同入口筛选训练题。'
+            '要求参考答案及 EOS 逐位命中且 $R_8\\leq 0.01$。cryptarithm 的缓存内没有符合条件的题，'
+            '两组都排除该项。其余七项合计有 172 道缓存题和 8,079 道其他题。'
+            '前两列为各任务内按题平均、再将七项等权的 $R_9$。末两列只计 rotate_matrix，'
+            '该项全部 1,600 道训练题均通过入口筛选。',
+            table(['第九项训练','缓存风险','其余训练风险','旋转矩阵缓存 $R_9>0.01$','旋转矩阵其余 $R_9>0.01$'], scores),
+            '另看 rotate_matrix 的自由生成，入口答对 254 道开发题。LGR、合并方向、输出回放、InfLoRA '
+            '分别失答 29、31、6、0 道。训练题风险按参考前缀计算，开发题失答使用 vLLM 贪心生成。'
+            '入口筛选不保证两组题目难度相同。[逐任务及分母](coverage-entry-matched.csv) · [逐题得失数](switch-tasks.csv)']
+
+
 def render(records=ROOT,output=HERE/'report',path=None):
     from .stream_memory import METHODS,section
     def read(p):
@@ -218,7 +256,7 @@ def render(records=ROOT,output=HERE/'report',path=None):
          '各行都在同一固定题目集合上读取。InfLoRA 和普通逐任务 LoRA 训练第九项时没有使用这个缓存。',
          '### LGR 各旧任务终点风险',breakdown('mean1'),
          '不同集合的题目可能有难度差异。这里没有随机化是否接受原任务训练，无法据此估计训练暴露的因果作用。',
-         *layouts,*streams])
+         *entry_matched(data,source,tasks,names,output),*layouts,*streams])
 
 
 if __name__=='__main__':

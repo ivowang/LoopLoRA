@@ -322,7 +322,11 @@ def run(records=HERE/'records',report=HERE/'report',output=None):
     if (report/'stream-memory.csv').exists():
         values=memory_data(read_csv('coverage.csv'),read_csv('cache-layout.csv'),read_csv('stream-memory.csv'))
         save(plt,memory_plot(plt,*values),output,'memory')
-    views = [('switch','同一个第八阶段模型学习新任务'),('constraints','局部约束与旧题净变化'),
+    if (report/'geometry-summary.json').exists():
+        from .geometry_figure import plot
+        save(plt,plot(plt,report),output,'geometry')
+    views = [('geometry','四轮梯度与 Adam 的等步长几何'),
+             ('switch','同一个第八阶段模型学习新任务'),('constraints','局部约束与旧题净变化'),
              ('paired','各方法的差异与区间'),
              ('memory','缓存内外与开发题的终点预测距离'),
              ('gap-inflora','相对 InfLoRA 的终点分差来源'), ('after-exit','各旧任务学完后的逐阶段变化'),
@@ -332,7 +336,8 @@ def run(records=HERE/'records',report=HERE/'report',output=None):
     doc=['# Ouro × CRG　256k 实验图','[结果与表格](../README.md) · [数值明细](../cells.csv)']
     for name,title in views:
         if (output/(name+'.pdf')).is_file():
-            doc.append(f'## {title}\n\n[矢量 PDF]({name}.pdf)\n\n![{title}]({name}.png)')
+            extra=' · [推导、留一项检查与逐步数据](../geometry.md)' if name=='geometry' else ''
+            doc.append(f'## {title}\n\n[矢量 PDF]({name}.pdf){extra}\n\n![{title}]({name}.png)')
     if len(doc)>2:
         (output/'README.md').write_text('\n\n'.join(doc)+'\n')
 

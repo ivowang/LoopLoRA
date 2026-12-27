@@ -227,6 +227,29 @@ LGR 的完整流在第 8、9 项分别净少答对 97、88 道旧题。为检查
 
 每个完整轨迹归档后，在空闲卡上分别执行 `bash experiments/lgr/run.sh 0 stream_memory stream-loop`。其余标识为 `stream-tied`、`stream-sample`、`stream-replay`、`inflora`。上述五组和共同前缀的 `coverage`、`cache_layout` 完成后，运行 `bash experiments/lgr/run.sh cpu coverage_report`，可在同一报告中对照两种轨迹。
 
+## 固定 Adam 步长的几何复算
+
+[推导和离线结果](report/geometry.md) · [八个旧任务的图](report/figures/geometry.pdf) · [逐步数据](report/geometry-steps.csv) · [历史探针的留一项分析](report/geometry-response.csv)
+
+直接读取 `records/256000/trajectory.json.gz`，只取四轮梯度方向，排除独立历史修复方向。先固定参数更新范数求一阶下降量的上界，再同时固定范数和 Adam 的一阶下降量求最大转角。三种选向规则均在原轨迹上逐步计算，未改变训练。单独复算用 `python -m experiments.lgr.geometry`。
+
+### 待验证的优化器方案
+
+前述离线分析用当步或历史探针衡量局部平方扰动。下面记录的是后续实验候选，尚无这一方案的训练结果。
+
+取宿主方法原本的 Adam 更新 $s_0$，在各轮数据梯度的预条件方向张成的空间中，找出与当前任务梯度正交的子空间 $\mathcal N$。若宿主有显式历史正则，再要求与正则梯度正交。记 $p=\Pi_{\mathcal N}s_0$，用 $s=s_0-p+z$ 更新，其中 $z\in\mathcal N$ 且 $\|z\|_2=\|p\|_2$。这样保持参数步长与两个一阶变化量。没有历史信息或可行调整时沿用 Adam。
+
+选向可使用旧任务结束时压缩的输入二阶矩因子 $X_{i,\ell}$ 和当时 Q/V 有效权重的响应 $Y_{i,\ell}=W_{i,\ell}X_{i,\ell}$。按历史任务等权比较候选更新的累计响应偏差
+
+$$
+\mathcal C(s)=\frac{1}{k-1}\sum_{i<k}\sum_\ell
+\left\|W_\ell(\theta+s)X_{i,\ell}-Y_{i,\ell}\right\|_F^2.
+$$
+
+先用局部线性化在小矩阵上选方向，再用实际低秩因子乘积复核，未改善则沿用 Adam。这一统计量描述固定旧输入上的投影变化。需要另计摘要存储和标定成本，并在摘要外的旧题、新任务独立批次及完整训练流上验证。
+
+对照包括原生 Adam、使用同一历史摘要的普通正则，以及候选维数相同的按样本或时间分组。仅置换四列的顺序不改变候选空间。顺序 LoRA 保持全程一对因子，InfLoRA 仍只训练输出因子，SD-LoRA 保留历史幅度和分组学习率。
+
 ## 仅从 Git 记录重建
 
 结果页使用 Python 和 NumPy。绘图另需 Matplotlib 及中文字体。以下命令在主分支的仓库根目录运行，不需要模型、训练机或云端账号。单步复算、约束分解和生成路径检查各自需要已有归档。整段重放与缓存分组结果分别需要 `records/256000/trajectory.json.gz` 与 `records/256000/coverage.json.gz`，脚本只重建已有材料。
@@ -236,7 +259,10 @@ python -m experiments.lgr.report
 python -m experiments.lgr.revisit
 python -m experiments.lgr.finite_report
 python -m experiments.lgr.pressure
-if test -f experiments/lgr/records/256000/trajectory.json.gz; then python -m experiments.lgr.trajectory_report; fi
+if test -f experiments/lgr/records/256000/trajectory.json.gz; then
+    python -m experiments.lgr.trajectory_report
+    python -m experiments.lgr.geometry
+fi
 python -m experiments.lgr.protection_report
 if test -f experiments/lgr/records/256000/coverage.json.gz; then python -m experiments.lgr.coverage_report; fi
 python -m experiments.lgr.figures

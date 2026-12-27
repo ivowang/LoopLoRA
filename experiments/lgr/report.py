@@ -364,7 +364,8 @@ def run(records=HERE/'records',n=256000,output=HERE/'report',paper=None):
     links = ['[全部阶段矩阵](matrices.md)','[逐次切换](switch.md)','[逐项习得与遗忘](tasks.md)',
              retention.render(output,archive,panels,records/str(n)),pair_tables(output,panels,names),
              training_tables(output,archive)]
-    for name,path in (('旧题再抽样','revisit.md'),('同一状态的单步复算','finite.md'),
+    for name,path in (('Adam 等步长几何','geometry.md'),
+                      ('旧题再抽样','revisit.md'),('同一状态的单步复算','finite.md'),
                       ('各项历史约束的作用','constraints.md'),
                       ('完整重放第九项','trajectory.md'),
                       ('旧题保护与生成决策','protection.md'),

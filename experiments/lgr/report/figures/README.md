@@ -2,6 +2,12 @@
 
 [结果与表格](../README.md) · [数值明细](../cells.csv)
 
+## 四轮梯度与 Adam 的等步长几何
+
+[矢量 PDF](geometry.pdf) · [推导、留一项检查与逐步数据](../geometry.md)
+
+![四轮梯度与 Adam 的等步长几何](geometry.png)
+
 ## 同一个第八阶段模型学习新任务
 
 [矢量 PDF](switch.pdf)

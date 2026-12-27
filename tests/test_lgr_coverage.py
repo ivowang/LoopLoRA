@@ -1,3 +1,6 @@
+import csv
+from pathlib import Path
+from tempfile import TemporaryDirectory
 import unittest
 
 import numpy as np
@@ -11,6 +14,23 @@ from test_lgr_run import Tiny, row
 
 
 class TestTrainingCoverage(unittest.TestCase):
+    def test_entry_matched_panels_use_the_same_seven_tasks_for_each_arm(self):
+        with TemporaryDirectory() as folder:
+            report.render(output=Path(folder))
+            with (Path(folder)/'coverage-entry-matched.csv').open() as f:
+                rows=list(csv.DictReader(f))
+            self.assertEqual(len(rows),56)
+            self.assertNotIn('cryptarithm',{r['task'] for r in rows})
+            for method in {r['method'] for r in rows}:
+                group=[r for r in rows if r['method']==method]
+                self.assertEqual(len({r['task'] for r in group}),7)
+                self.assertEqual(sum(int(r['cached_n']) for r in group),172)
+                self.assertEqual(sum(int(r['other_n']) for r in group),8079)
+            rot={r['method']:r for r in rows if r['task']=='rotate_matrix'}
+            self.assertEqual(rot['fork-loop']['cached_high'],'0')
+            self.assertEqual(rot['fork-loop']['other_high'],'220')
+            self.assertEqual(rot['inflora']['other_high'],'0')
+
     def test_first_eight_use_the_same_tasks_and_equal_task_weights(self):
         rows=[dict(j=i,method='m',panel='active',n=i,mean1=i/10) for i in range(1,10)]
         self.assertAlmostEqual(report.first_eight(rows,'m','active',36),.45)
