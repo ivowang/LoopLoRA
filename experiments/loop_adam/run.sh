@@ -11,7 +11,7 @@ case "$gpu" in
   3) cpulist=31-36,107-112 ;;
   cpu)
     case "$module" in
-      tracking|report|audit|snapshots|spectra|transfer_report) ;;
+      tracking|report|audit|snapshots|spectra|transfer_report|transfer_eval) ;;
       *) exit 1 ;;
     esac
     ;;
@@ -31,7 +31,7 @@ export OMP_NUM_THREADS=3 MKL_NUM_THREADS=3 OPENBLAS_NUM_THREADS=1
 export PYTHONPATH="$PWD:$src:$HOME/.cache/looplora/vendor:$base/crg-deps"
 if [[ "$module" == tracking ]]; then
   py=${LOOP_ADAM_SWAN_PY:-$HOME/.cache/looplora/swanlab-venv/bin/python}
-elif [[ "$module" == evaluate ]]; then
+elif [[ "$module" == evaluate || ("$module" == transfer_eval && "$gpu" != cpu) ]]; then
   py=${LOOP_ADAM_DECODE_PY:-$HOME/miniconda3/envs/sea/bin/python}
   export VLLM_ENABLE_V1_MULTIPROCESSING=0 VLLM_FLOAT32_MATMUL_PRECISION=highest VLLM_BATCH_INVARIANT=0
   export TRITON_CACHE_DIR=$base/envs/inkling-triton-cache VLLM_CACHE_ROOT=$base/envs/inkling-vllm-cache

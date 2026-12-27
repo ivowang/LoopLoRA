@@ -48,6 +48,8 @@
 
 [状态采集](snapshots.py) · [一步重放](transfer.py)。冻结状态用原生训练路径在给定答案上测量交叉熵。开发题先在每道题内对答案 token 平均，再对题目平均。当前训练批仍按原始监督 token 加权。损失读数使用无梯度前向，方向导数用反向传播估计。分开保存实际写入的跨轮步、回退前提议、同弦长对照和独立选择幅度的全空间对照。两个原始提议均须通过相同的下降、代理与等式检查才进入共同通过子集。开发题的生成表现另由各阶段的 vLLM 计分，不把单步损失当作 pass@1。
 
+**补充的单步生成核对。** 在四组训练进入第三项、读取任何本轮生成结果前，另将上述单步提议按与主实验相同的 Q/V 合并顺序和 vLLM 配置部署。每条轨迹每种实际步评测 2,304 个新题次与 11,520 个旧题次，复用同一状态完全相同的参数。逐步保存提议摘要和输出指纹，检查 InfLoRA 旧分支、现有输入基和实际更新距离。这里直接测量同状态的生成变化，另外报告各方法独立训练到终点的生成结果。局部设定不包含按样本分组的一阶动量，该对照只在独立训练流比较。
+
 ### InfLoRA 旧输入上的响应
 
 [保存状态的特征值统计](records/spectra.csv) · [计算与直接复核](spectra.py)。第 2 项的 48 个输入基各有 8 个有效方向。把各投影 $A C A^\top$ 的 384 个特征值放在一起，最小值 0.002659，中位数 0.020825，最大值 0.045476。这里先使用训练时存下的 FP32 输入矩，再转为 FP64 计算投影。中位数取中间两数的平均。该统计描述给定输入基下的旧输入能量，不能直接反映遗忘程度。
@@ -112,5 +114,7 @@ bash experiments/loop_adam/run.sh cpu audit base lora-adam lora-loop
 全部记录就绪后，在仓库根目录执行 `python -m experiments.loop_adam.report` 从已归档的无文本记录重建总表、矩阵与配对区间。只复算两个宿主的主比较可加 `--primary --out /tmp/loop-adam-primary`。报告脚本只需 Python 与 NumPy。
 
 两个跨轮组都完成训练归档和一步重放后，执行 `bash experiments/loop_adam/run.sh cpu transfer_report --ingest` 逐份核对冻结状态、下一步日志和开发题分片。只使用仓库内的记录复算时执行 `python -m experiments.loop_adam.transfer_report`。每个状态先对旧任务等权平均，再计算新旧损失变化的符号组合。每阶段每项的 256 题各使用一次。同一道题会随阶段再次出现，各状态不作为独立重复训练处理。
+
+一步生成使用 `bash experiments/loop_adam/run.sh 2 transfer_eval lora-loop` 和 `bash experiments/loop_adam/run.sh 3 transfer_eval inflora-loop`。生成结束后在 CPU 上分别运行 `bash experiments/loop_adam/run.sh cpu transfer_eval lora-loop --ingest` 与另一个宿主的同名命令。最后执行 `python -m experiments.loop_adam.transfer_eval` 从两份记录重建表格。
 
 运行 `python -m experiments.loop_adam.figures` 从逐题计分绘制分差区间、逐任务学习与保留、逐阶段旧题变化。只看主比较可加 `--primary`。若已生成一步诊断报告，另绘制相同状态下的损失差。绘图使用 NumPy、Matplotlib 和 Droid Sans Fallback 中文字体，导出 PNG 与矢量 PDF。

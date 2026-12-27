@@ -16,7 +16,7 @@ from experiments.loop_correction.prefix import load_backend
 from experiments.loop_correction.train import write
 from looplora.loop_adam import frame, rotate
 from looplora.training import _autocast, pack_examples, target_logits
-from . import optimizer, snapshots, train
+from . import optimizer, snapshots, train, proposals
 
 
 def panel(stage,task,offset):
@@ -200,7 +200,7 @@ def _compare(rep,rows,states,velocities,is_current):
     return dict(ce=losses,slopes=after,entry_slopes=before,grad_ce=grad_ce)
 
 
-def probe(e,trainer,group,rows,stage,offset,logged,dev):
+def probe(e,trainer,group,rows,stage,offset,logged,dev,dest=None):
     capture={}
     def observe(x,y,g,u,response):
         change=response.change
@@ -232,6 +232,7 @@ def probe(e,trainer,group,rows,stage,offset,logged,dev):
     require(torch.equal(rep.values(),z),'Different parameter write')
     velocities={'loop':local,'global':whole}
     states=dict(before=x,adam=y,loop=z,raw_loop=raw,global_free=other,equal_chord=same)
+    artifacts=proposals.freeze(dest,states,rep.ranks,rep.fixed()) if dest is not None else None
     current={key:_measure(rep,w,rows,train_batch=True)[0] for key,w in states.items() if w is not None}
     require(math.isclose(action['ce'],current['before'],rel_tol=2e-5,abs_tol=1e-6),'Changed training CE')
     panels=[]
@@ -241,7 +242,7 @@ def probe(e,trainer,group,rows,stage,offset,logged,dev):
         panels.append(dict(task=i,indices=ids,**observed))
     spectrum_info=(spectrum(rep.fixed(),trainer.history.c,rep.ranks) if not e.mixed else None)
     return dict(current=current,panels=panels,geometry=info,actual=action,global_free=global_info,
-                original=original,matched=paired,replay_sha256=snapshots._digest(z.cpu()),
+                original=original,matched=paired,replay_sha256=snapshots._digest(z.cpu()),updates=artifacts,
                 spectrum=spectrum_info)
 
 
@@ -277,6 +278,8 @@ def run(arm,only=None):
                 cached=json.loads(output.read_text())
                 require(cached['identity']==identity,'Stale probe')
                 check_step(events[g],cached['result']['actual'])
+                proposals.load(output.with_suffix('.pt'),cached['result']['updates'],
+                               cached['result']['replay_sha256'],arm)
                 continue
             state=snapshots.restore(snap,g,signature)
             e.restore(state['native'])
@@ -285,7 +288,7 @@ def run(arm,only=None):
             del state
             batch=plan.batches[g]
             rows=[train_data[i][j] for i,j in batch]
-            result=probe(e,trainer,batch,rows,k,g%1600,events[g],dev)
+            result=probe(e,trainer,batch,rows,k,g%1600,events[g],dev,output.with_suffix('.pt'))
             write(output,dict(identity=identity,result=result,elapsed=time.monotonic()-start))
             print(arm,g+1,'checked',round(time.monotonic()-start,2),flush=True)
             del trainer

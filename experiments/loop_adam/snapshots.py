@@ -6,7 +6,6 @@ import time
 import torch
 
 from experiments.loop_correction.train import digest,sha,write
-from .train import root
 
 
 def steps():
@@ -81,6 +80,7 @@ def restore(dest,g,sig):
 
 
 def collect(arm):
+    from .train import root
     source=root()/arm
     dest=root()/'snapshots'/arm
     cfg=json.loads((source/'manifest.json').read_text())

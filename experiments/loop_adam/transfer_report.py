@@ -82,7 +82,7 @@ def verify(data,body,events):
 
 def collect(folder,arm,target):
     from experiments.loop_correction.archive import save_gz
-    from . import snapshots,train
+    from . import snapshots,train,proposals
     root=train.root()
     probes=root/'transfer'/arm
     data=[]
@@ -91,7 +91,13 @@ def collect(folder,arm,target):
         snap=root/'snapshots'/arm
         require(json.loads((snap/f'state-{g}.json').read_text())==item['identity']['source'],
                 'Replaced local receipt')
-        snapshots.restore(snap,g,item['identity']['signature'])
+        sig=item['identity']['signature']
+        native=snapshots.restore(snap,g,sig)['native']
+        result=item['result']
+        pack=proposals.load(probes/f'step-{g+1}.pt',result['updates'],result['replay_sha256'],arm)
+        previous=train.load_stage(root/arm,g//1600,sig) if arm=='inflora-loop' else {}
+        proposals.check_native(pack,native,previous,result['actual']['motion'])
+        del native,pack,previous
         data.append(item)
     body=read(folder/(arm+'.json.gz'))
     verify(data,body,verified_events(folder,arm,body['training']))
