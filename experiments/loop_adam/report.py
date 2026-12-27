@@ -411,6 +411,31 @@ def movement(events):
                 **{k:why[k] for k in ('no_space','non_descent','proxy','numerics','constraint')})
 
 
+def turning_limits(events):
+    """Separate the maximum rotation of the whole step from the turn actually used."""
+    rows=[r for r in events if r['stage']>1 and r.get('accepted')]
+    if not rows:
+        return None
+    dims,frac,chord,motion,radius=np.asarray([
+        [r['dim'],r['movable'],r['shift'],r['motion'],r['radius']] for r in rows
+    ],dtype=float).T
+    require(np.isfinite([dims,frac,chord,motion,radius]).all()
+            and np.isin(dims,(1,2,3,4)).all() and (frac>0).all() and (frac<=1+1e-6).all()
+            and (chord>=0).all() and (radius>0).all() and (motion>0).all(),
+            'Invalid realized rotation')
+    ratio=motion/radius
+    cosine=(1+ratio**2-chord**2)/(2*ratio)
+    require((np.abs(cosine)<=1+1e-6).all(),'Impossible update angle')
+    # The antipode of the projected Adam vector maximizes the chord.
+    limit=np.degrees(2*np.arcsin(np.minimum(frac,1.)))
+    actual=np.degrees(np.arccos(np.clip(cosine,-1.,1.)))
+    return dict(accepted=len(rows),dim_min=int(dims.min()),dim_max=int(dims.max()),
+                limit_deg=float(np.median(limit)),actual_deg=float(np.median(actual)),
+                chord_fraction=float(np.median(chord/(2*frac))),
+                max_chord_excess=float(max(0.,(chord-2*frac).max())),
+                possible_obtuse=int((frac>np.sqrt(.5)).sum()),actual_obtuse=int((cosine<0).sum()))
+
+
 def verified_events(records,arm,train):
     cfg=train['manifest']
     done=train['complete']
@@ -472,7 +497,7 @@ def penalty_scale(rows):
 
 def costs(arms,archives,records,out):
     main,details,mech,durations,recon=[],[],[],[],[]
-    checks,relative=[],[]
+    checks,relative,turns=[],[],[]
     native,first=None,{}
     for arm in arms:
         a=archives[arm]
@@ -510,6 +535,9 @@ def costs(arms,archives,records,out):
             stats=movement(group)
             if stats:
                 row=dict(arm=arm,stage=k if k else 'all',**stats)
+                rotation=turning_limits(group)
+                if rotation:
+                    turns.append(dict(arm=arm,stage=k or 'all',**rotation))
                 if k:
                     row.update({field:v for field,v in boundaries[k-1].items() if field.startswith('gram_')})
                     error=precision(group)
@@ -527,6 +555,11 @@ def costs(arms,archives,records,out):
                                     f"{stats['max_norm_error']:.2e}",f"{stats['max_gain_error']:.2e}"])
     save(out/'costs.csv',durations)
     save(out/'steps.csv',mech)
+    save(out/'turns.csv',turns)
+    turn_rows=[[label(r['arm']),r['accepted'],
+                r['dim_min'] if r['dim_min']==r['dim_max'] else f"{r['dim_min']}–{r['dim_max']}",
+                fmt(r['limit_deg']),fmt(r['actual_deg']),fmt(100*r['chord_fraction']),
+                r['possible_obtuse'],r['actual_obtuse']] for r in turns if r['stage']=='all']
     save(out/'reconstruction.csv',recon)
     recon_rows=[[label(r['arm']), '各项首步' if r['which']=='start' else '其余步',r['count'],
                  *(f"{r[k]:.3g}" for k in ('split_error_max','sum_error_p50','sum_error_p99','sum_error_max')),
@@ -541,6 +574,10 @@ def costs(arms,archives,records,out):
         'InfLoRA 的 gram_median 对训练时保存的 FP32 投影矩阵求双精度特征值，再按 PyTorch 的定义取下中位数。[独立谱统计](../records/spectra.csv)从输入矩开始用双精度投影，对两个中间值取平均。',
         '可动比例是正维空间内的可动半径除以原生步长的中位数。相对位移是已接受的候选与原生步的距离除以原生步长的中位数。回退次数分原因列出。两个误差上界统计实际写入，回退步的误差为零。全空间对照使用历史梯度确定的平面。具体数值、候选试步和训练批摘要在各自压缩日志中。',
         table(['方法','接受','接受 %','可动比例','相对位移','无空间','非下降','代理未降','数值','约束','最大范数误差','最大内积误差'],details),
+        '## 整步转角的上限与实测值' if turns else '',
+        r'事后按实际接受的更新统计。维数指去掉当前梯度方向后可动子空间的维数。记原生步长为 $r$，它在此子空间内的投影长度为 $\rho$。固定子空间外的分量时，将投影反向得到最长弦 $2\rho$，故整步与同状态 Adam 的夹角上限是 $2\arcsin(\rho/r)$。实测角用两步的实际长度和它们之间的距离按余弦定理计算。夹角的参照是同一步的 Adam 提议。' if turns else '',
+        '角度单位为度。上限、实测角与弦长占比均为逐步计算后的中位数。弦长占比为实际位移差除以最长弦。末两列是理论上可超过 90 度及实际超过 90 度的步数。不同轨迹使用各自的状态。浮点写入后超过理论最长弦的最大正偏差除以原生步长，见[逐阶段 CSV](turns.csv) 的 max_chord_excess 列。' if turns else '',
+        table(['方法','接受步数','维数','上限','实测角','弦长占比 %','可达钝角','实际钝角'],turn_rows) if turns else '',
         '## 历史正则在联合裁剪前的梯度量级' if relative else '',
         '历史列和合计列分别为历史正则梯度、任务与正则相加后的总梯度的范数中位数。比值列先逐步相除再取分位数，分母含历史梯度。当两个向量部分抵消时，比值可超过 100%。这些量在裁剪和 AdamW 预处理之前测量，无法直接换算成参数更新中的比例。[各阶段 CSV](penalty.csv)' if relative else '',
         table(['方法','步数','历史','合计','比值 P10 %','比值 P50 %','比值 P90 %','超过 100% 的步数'],

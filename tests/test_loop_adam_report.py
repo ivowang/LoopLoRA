@@ -68,6 +68,32 @@ class ReportTests(unittest.TestCase):
                 self.assertEqual(float(item['P'])-float(item['simultaneous_lo']),5.)
                 self.assertEqual(float(item['simultaneous_hi'])-float(item['P']),5.)
 
+    def test_turning_ceiling_uses_each_updates_projected_radius(self):
+        # A half-radius movable component can at most rotate the full step by 60°.
+        step=dict(stage=2,dim=3,accepted=True,motion=2.,radius=2.,movable=.5,shift=1.)
+        self.assertIsNone(r.turning_limits([dict(step,accepted=False)]))
+        stats=r.turning_limits([step,dict(step,stage=1),dict(step,accepted=False,movable=0)])
+        self.assertEqual((stats['accepted'],stats['dim_min'],stats['dim_max']),(1,3,3))
+        self.assertAlmostEqual(stats['limit_deg'],60.)
+        self.assertAlmostEqual(stats['actual_deg'],60.)
+        self.assertAlmostEqual(stats['chord_fraction'],1.)
+        self.assertEqual(stats['actual_obtuse'],0)
+        # Changing the signed angle at fixed dimension changes the available
+        # and the realized motion separately. Use the actual logged length.
+        steps=[dict(step,movable=1.,shift=1.8),dict(step,movable=.9,shift=.9),
+               dict(step,movable=.25,shift=.45,motion=2.00001)]
+        stats=r.turning_limits(steps)
+        self.assertEqual((stats['accepted'],stats['possible_obtuse'],stats['actual_obtuse']),(3,2,1))
+        self.assertAlmostEqual(stats['chord_fraction'],.9)
+        self.assertAlmostEqual(stats['limit_deg'],np.degrees(2*np.arcsin(.9)))
+        shifted=r.turning_limits(steps[2:])
+        self.assertAlmostEqual(shifted['actual_deg'],np.degrees(np.arccos(
+            (2**2+2.00001**2-(2*.45)**2)/(4*2.00001))))
+        for invalid in [dict(movable=0),dict(movable=1.2),dict(dim=0),dict(shift=2.1),
+                        dict(radius=0),dict(shift=np.nan)]:
+            with self.assertRaises(ValueError):
+                r.turning_limits([step | invalid])
+
     def test_numerical_reconstruction_is_not_a_step_constraint(self):
         data=[dict(g=1,split_error=.001,sum_error=1.3,accepted=False),
               dict(g=1601,split_error=.002,sum_error=1.1,accepted=True,shift=.0004),
