@@ -67,3 +67,9 @@
 [矢量 PDF](cumulative.pdf)
 
 ![旧任务的累计响应偏移与净保留](cumulative.png)
+
+## 改变历史输入来源后的终点响应偏移差
+
+[矢量 PDF](input-sources.pdf)
+
+![改变历史输入来源后的终点响应偏移差](input-sources.png)

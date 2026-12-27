@@ -93,13 +93,14 @@ def report(records=HERE/'records',out=HERE/'report',ingest=None):
         mixture.append([label,f"{100*effects['loop']:+.4f}",f"{100*effects['adam']:+.4f}",
                         '无唯一交点' if alpha is None else f'{alpha:.6f}'])
     text(out/'input-sources.md',['# 固定适配权重，改变历史输入的来源',
-        '[累计偏移](cumulative.md) · [事后测量方案](../README.md#对历史输入来源的敏感性) · [各阶段和逐任务数据](input-sources.csv)',
+        '[累计偏移](cumulative.md) · [事后测量方案](../README.md#对历史输入来源的敏感性) · [各阶段和逐任务数据](input-sources.csv) · [矢量图](figures/input-sources.pdf)',
         '同一宿主内，三种方法均相对自己刚学完时的映射计算平方响应差。表中前三个偏移数值为终点九项合计的百分比。分母固定为原实验两组历史输入和退出能量的等权组合。只替换分子的输入，终点减少列为 Adam 减跨轮，单位为百分点。CSV 用未乘 100 的比例记录偏移，保留增益的单位为百分点。',
         '每个宿主有 45 个旧任务与后续阶段的组合。末四列先计数跨轮偏移更小的组合，再在这些组合内统计跨轮组相对 Adam 的净保留变化。生成结果在不同输入口径之间保持不变。同一旧任务在各阶段重复评测。',
         table(['宿主','输入','Adam 偏移','跨轮偏移','正则偏移','终点减少','偏移更小','保留提高','持平','降低'],summary,2),
         '## 输入混合比例与终点排序',
         r'令 $\alpha$ 是 Adam 退出输入的权重，$1-\alpha$ 是跨轮退出输入的权重。每一项的平方响应差对输入二阶矩是线性的。因此终点偏移减少量满足 $G(\alpha)=\alpha G(1)+(1-\alpha)G(0)$。表中列出 $[0,1]$ 内两组偏移相等的位置。交点只用于描述敏感性。',
         table(['宿主','G(0)','G(1)','交点 α'],mixture),
+        '![两种宿主的终点响应偏移差随历史输入来源的变化](figures/input-sources.png)',
         '冻结底座从未加载适配器权重。对前九项各 1,600 道训练题，分别按原生四轮和相同题内位置权重采集输入二阶矩。六条轨迹复用这 14,400 题次，各自的增量在前向结束后才用于计算。冻结输入与适配后的真实输入可能不同。测量未包含后续隐状态变化，也未修改训练或生成。',
         f"[冻结记录](../records/{path.name}) · [测量](../frozen_response.py) · [复算](../input_sources.py)　耗时 {obj['elapsed']/60:.1f} 分钟，记录 SHA-256 为 {sha(path)}。"])
     return rows

@@ -1,14 +1,15 @@
 # 跨轮调整 Adam 方向 · Ouro × CRG 256k
 
-[论文 §4.18](../../paper.md#418-ouro-在-crg-上的跨轮优化器) · [结果汇总](report/README.md) · [完整矩阵](report/matrices.md) · [逐任务读数](report/tasks.md) · [分差来源](report/path.md) · [失答与恢复](report/retention.md) · [训练成本](report/training.md) · [实验图](report/figures/README.md)
+[论文 §4.18](../../paper.md#418-ouro-在-crg-上的跨轮优化器) · [结果汇总](report/README.md) · [逐阶段矩阵](report/matrices.md) · [实验图](report/figures/README.md) · [复现入口](#复现入口)
 
-[方法推导](../../docs/superpowers/specs/2026-12-27-loop-optimizer-design.md) · [原始几何观察](../lgr/report/geometry.md) · [历史成绩与预算](../lgr/report/README.md) · [实施与检查](../../docs/superpowers/plans/2026-12-27-loop-adam.md)
-
-[各组相对同宿主 Adam](report/adam.md) · [净位移、损失与即时得分](report/motion.md) · [四个任务的输出错误](report/errors.md) · [矩阵题的逐阶段曲线](report/figures/matrices.pdf) · [倒水题给定首个符号](report/jug-prefix.md)
-
-[同一训练状态的单步损失与方向导数](report/transfer.md) · [同状态的单步生成](report/transfer-generation.md) · [新旧题损失图](report/figures/transfer.pdf) · [InfLoRA 输入谱](#inflora-旧输入上的响应)
-
-[相同旧输入上的累计响应偏移](report/cumulative.md) · [逐项响应偏移与净保留图](report/figures/cumulative.pdf)
+| 内容 | 入口 |
+|---|---|
+| 方法与设定 | [推导](../../docs/superpowers/specs/2026-12-27-loop-optimizer-design.md) · [几何观察](../lgr/report/geometry.md) · [历史成绩与预算](../lgr/report/README.md) · [实施与检查](../../docs/superpowers/plans/2026-12-27-loop-adam.md) |
+| 任务分解 | [相对同宿主 Adam](report/adam.md) · [逐任务分数](report/tasks.md) · [分差来源](report/path.md) · [失答与恢复](report/retention.md) |
+| 训练过程 | [训练成本与转角](report/training.md) · [净位移、损失与即时得分](report/motion.md) · [InfLoRA 输入谱](#inflora-旧输入上的响应) |
+| 生成错误 | [四个任务的错误](report/errors.md) · [矩阵题曲线](report/figures/matrices.pdf) · [倒水题给定首个符号](report/jug-prefix.md) |
+| 同状态单步比较 | [损失与方向导数](report/transfer.md) · [单步生成](report/transfer-generation.md) · [新旧题损失图](report/figures/transfer.pdf) |
+| 跨任务累计偏移 | [共同历史输入](report/cumulative.md) · [偏移与净保留图](report/figures/cumulative.pdf) · [改变输入来源](report/input-sources.md) |
 
 ## 预先固定的比较
 
@@ -131,6 +132,8 @@ $$
 据此补充以下事后测量。所有权重和输入任务不变，复用上节的 $E_i^\star$。先将分子里的输入矩换为 $\alpha C_i^{\rm Adam}+(1-\alpha)C_i^{\rm loop}$，分别列出 $\alpha=0,0.5,1$ 的结果。分子对 $\alpha$ 线性，终点两方法相等时，直接从两端的响应差解出交点。保留两端原始结果，不用交点选择报告口径。
 
 再用从未加载过任何适配权重的冻结 Ouro，按同样的四轮、有效位置和逐题权重读取前九项训练池。每项输入矩 $C_i^0$ 只计算一次，六条已完成的训练轨迹共用。额外开销为 9 × 1,600 个无梯度题次。记录各阶段各旧任务的偏移和终点排序，核验权重摘要、输入位置数与已有结果。冻结输入来自相同训练题和给定答案，可能与适配后实际遇到的表征不同。该诊断不涉及选步或重新生成。
+
+[输入来源对照](report/input-sources.md) · [混合比例与终点排序](report/figures/input-sources.pdf)。在冻结底座输入上，顺序 LoRA 和 InfLoRA 分别有 45/45 和 44/45 个组合的跨轮偏移小于 Adam，唯一例外仍是 InfLoRA 在第 8 阶段的 jugs。以原实验的固定分母计算，终点偏移差分别为 +57.8582 和 +1.3080 个百分点。只混合两组适配后的历史输入时，顺序 LoRA 的终点差在整个区间均为正。InfLoRA 在 Adam 输入占比 63.11% 处两组相等，占比更高时 Adam 的偏移较小。
 
 [冻结输入测量](frozen_response.py)在一张空卡上执行。它只读六条轨迹的 60 份阶段权重，不将其写入前向传播所用的模型。历史输入的记录使用先前已归档的两份累计测量。首次归档后只用最后一条命令即可从 Git [复算输入来源的影响](input_sources.py)。
 

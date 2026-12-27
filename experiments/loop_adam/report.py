@@ -615,17 +615,22 @@ def run(records=HERE/'records',out=HERE/'report',primary=False,controls=None):
         [[label(t['arm']),fmt(t['A']),fmt(t['P']),fmt(t['F'],True),fmt(t['gain'],True),
           t['lost'],t['won']] for t in rows])
     text(out/'README.md',['# Ouro × CRG 256k　顺序 LoRA 与 InfLoRA 的优化器比较',
-        '[预设协议与复现](../README.md) · [逐阶段矩阵](matrices.md) · [逐任务拆分](tasks.md) · [配对差](paired.md) · [共同答对与旧题去向](retention.md) · [训练和选向核验](training.md) · [总表 CSV](scores.csv)',
-        '[实验图](figures/README.md) · [终点分差集中在哪些任务，在哪个阶段出现](path.md) · [原生对照与历史记录](../README.md#本机原生复跑与历史记录)',
-        '[各阶段的净位移、损失与即时得分](motion.md) · [倒水题动作、二进制交替题输出和矩阵原样返回](errors.md) · [给定 JSON 起始符号的条件生成](jug-prefix.md)',
-        '[统一以同一宿主的原生 Adam 为参照](adam.md)' if len(arms)>4 else '',
-        '[同一训练状态的单步损失与方向导数](transfer.md) · [同状态的单步生成](transfer-generation.md) · [新旧题损失图](figures/transfer.pdf) · [InfLoRA 的输入谱复核](../records/spectra-direct.csv)',
-        '[相同旧输入上的累计响应偏移](cumulative.md) · [逐项响应偏移与净保留图](figures/cumulative.pdf)',
+        '[实验协议与复现](../README.md) · [阶段矩阵](matrices.md) · [逐任务分数](tasks.md) · [各组与 Adam 的差值](adam.md) · [实验图](figures/README.md) · [总表 CSV](scores.csv)' if len(arms)>4 else
+        '[实验协议与复现](../README.md) · [阶段矩阵](matrices.md) · [逐任务分数](tasks.md) · [实验图](figures/README.md) · [总表 CSV](scores.csv)',
         'Ouro-1.4B，原生四轮，种子 101，十任务，每阶段每项 256 道开发题，统一 vLLM 贪心解码。每条训练流均为本轮从初始状态训练。所有同一宿主配置在第一项的梯度范数、逐步交叉熵、更新范数、结束因子和生成结果完全一致。',
         '本页列出已完成的两对主比较，附加对照另行训练。' if primary else
         ('本页包括两对主比较和已核验的机制对照。其余对照尚未纳入。' if len(arms)<len(ORDER) else ''),
         '## 逐组结果',scores,
         'A 和 P 分别为刚学完各任务时及训练结束时的十项均分。F 对前九项计算刚学完到最终的净下降，故 P = A − 0.9 F。学习增益按第 2 至 10 项计算即时与学前之差，沿用此前的口径。逐项表另给出第一项的冻结底座分数。失答与新答对均在前九项的 2,304 道题上计数。',
+        '## 按问题查阅',
+        table(['问题','数据与核对'],[
+            ['哪些任务贡献了分差','[配对差](paired.md) · [各次切换](path.md) · [共同答对与旧题去向](retention.md)'],
+            ['失答和恢复涉及哪类输出','[四项错误分析](errors.md) · [倒水题给定首个符号](jug-prefix.md)'],
+            ['固定训练状态只换一步，分数怎么变','[损失与方向导数](transfer.md) · [单步生成](transfer-generation.md) · [新旧题损失图](figures/transfer.pdf)'],
+            ['历史响应偏移和净保留是否一致','[相同历史输入](cumulative.md) · [逐项图](figures/cumulative.pdf) · [改变输入来源](input-sources.md)'],
+            ['每步与原生 Adam 方向相差多少','[转角上限与实测值](training.md#整步转角的上限与实测值) · [逐阶段位移和学习增益](motion.md)'],
+            ['训练开销和原生对照是否对齐','[训练核验](training.md) · [同机复跑与历史记录](../README.md#本机原生复跑与历史记录) · [InfLoRA 输入谱](../records/spectra-direct.csv)']
+        ],2),
         '## 跨轮方案相对各对照的配对差',paired_table,
         '差值为前者减后者，单位为百分点。区间使用种子 101 按任务分层配对重抽 10,000 次。所有结论只覆盖当前训练预算、顺序、种子与开发题。',
         '## 核验数据',

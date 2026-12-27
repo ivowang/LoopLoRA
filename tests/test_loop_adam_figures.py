@@ -4,6 +4,20 @@ from experiments.loop_adam.figures import cumulative_grid, gains, matrix_paths, 
 
 
 class FiguresTest(unittest.TestCase):
+    def test_source_curves_reproduce_the_pooled_values_and_keep_base_separate(self):
+        from experiments.loop_adam.figures import response_curves
+        rows=[dict(host='lora',stage='10',anchor=str(i) if i else '',source=s,
+                   reduction=d+.01*i) for i in range(10)
+              for s,d in [('loop',.05),('adam',-.03),('pooled',.01),('frozen',.15)]]
+        lines,neutral=response_curves(rows[::-1],'lora')
+        np.testing.assert_allclose(lines[0],[5.,-3.])
+        np.testing.assert_allclose(lines[9],[14.,6.])
+        self.assertAlmostEqual(neutral,15.)
+        broken=[rows[0] | dict(reduction=1.)]+rows[1:]
+        for invalid in (broken,rows[1:],rows+[rows[1]]):
+            with self.assertRaises(ValueError):
+                response_curves(invalid,'lora')
+
     def test_response_and_net_correct_count_use_the_same_task_and_exit(self):
         a=np.zeros((10,10,4),dtype=np.uint8)
         b=a.copy()

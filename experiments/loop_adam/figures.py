@@ -289,6 +289,50 @@ def cumulative_plot(plt,panels,rows,names):
     return fig
 
 
+def response_curves(rows,host):
+    items=[r for r in rows if r['host']==host and int(r['stage'])==10]
+    y={(int(r['anchor'] or 0),r['source']):100*float(r['reduction']) for r in items}
+    require(len(items)==len(y)==40 and set(y)=={(i,s) for i in range(10)
+            for s in ('loop','adam','pooled','frozen')} and np.isfinite(list(y.values())).all(),
+            'Incomplete source sensitivity table')
+    slopes=np.asarray([[y[i,'loop'],y[i,'adam']] for i in range(10)])
+    require(np.allclose(slopes.mean(1),[y[i,'pooled'] for i in range(10)],rtol=0,atol=1.e-9),
+            'Inconsistent pooled measurement')
+    return slopes,y[0,'frozen']
+
+
+def sources_plot(plt,rows):
+    from .input_sources import crossing
+    fig,axes=plt.subplots(1,2,figsize=(14.4,7.5))
+    fig.subplots_adjust(left=.071,right=.96,top=.70,bottom=.25,wspace=.19)
+    header(fig,'INPUT SOURCE','终点响应偏移差随历史输入来源的变化',
+           '纵轴为 Adam 偏移减跨轮偏移，单位为百分点。正值表示跨轮偏移更小。蓝线按九项的能量总和归一化，灰线为单项结果。')
+    for (host,name),ax in zip(HOSTS.items(),axes,strict=True):
+        lines,base=response_curves(rows,host)
+        start,end=lines[0]
+        p=crossing(end,start)
+        ax.set_title(f'{name}      冻结底座输入单独测量  {base:+.3f}',fontsize=12,loc='left',pad=15)
+        ax.grid(axis='y',color=GRID,lw=.7)
+        ax.axhline(0,color=GRAY,lw=1.)
+        ax.plot([0,1],lines[1:].T,lw=1.35,color='#afbdc9')
+        ax.plot([0,.5,1],[start,(start+end)/2,end],lw=2.6,color=BLUE,marker='o',ms=6)
+        for x,v,side in [(0,start,'right'),(1,end,'left')]:
+            ax.annotate(f'{v:+.2f}',(x,v),xytext=(-8 if x==0 else 8,0),
+                        textcoords='offset points',ha=side,va='center',color=BLUE,fontsize=11)
+        ax.set_xticks([0,.25,.5,.75,1],['0%','25%','50%','75%','100%'])
+        ax.set_xlabel('Adam 组输入二阶矩的权重',labelpad=11)
+        ax.set_xlim(-.18,1.18)
+        ax.margins(y=.09)
+        if p is not None:
+            ax.scatter([p],[0],s=35,c=INK,zorder=5)
+            ax.annotate(f'两组相等   {p:.1%}',(p,0),xytext=(.68,.87),textcoords='axes fraction',
+                        ha='center',fontsize=10.5,color=INK,arrowprops=dict(arrowstyle='-',color=INK,lw=.9))
+        ax.tick_params(length=0,pad=7)
+    fig.text(.034,.091,'0% 只用跨轮组的历史输入，100% 只用 Adam 组的历史输入。其余位置按比例混合输入二阶矩，保持退出能量分母不变。',color=GRAY,fontsize=10.5)
+    fig.text(.034,.044,'两种宿主的纵轴刻度不同。各条线表示固定权重下的解析插值，生成分数保持不变。',color=GRAY,fontsize=10.5)
+    return fig
+
+
 def transfer_plot(plt,rows):
     fig,axes=plt.subplots(1,2,figsize=(13.6,7.8))
     fig.subplots_adjust(left=.08,right=.969,bottom=.24,top=.724,wspace=.18)
@@ -349,6 +393,9 @@ def run(records=HERE/'records',report=HERE/'report',primary=False,controls=None)
         with (report/'cumulative-tasks.csv').open() as f:
             emit(cumulative_plot(plt,panels,list(csv.DictReader(f)),names),'cumulative',
                  '旧任务的累计响应偏移与净保留')
+    if (report/'input-sources.csv').exists():
+        with (report/'input-sources.csv').open() as f:
+            emit(sources_plot(plt,list(csv.DictReader(f))),'input-sources','改变历史输入来源后的终点响应偏移差')
     text(dst/'README.md',pages)
 
 

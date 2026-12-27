@@ -4,15 +4,18 @@
 
 新的实验观察随复算脚本、数据和适用范围一起归档到远程 `main`，从本页链接到对应实验。论文中的结果和待验证的方案分开记录。
 
-**跨轮优化器实验**　[论文 §4.18](../paper.md#418-ouro-在-crg-上的跨轮优化器) · [配对总表](../experiments/loop_adam/report/README.md) · [阶段矩阵](../experiments/loop_adam/report/matrices.md) · [逐任务分数](../experiments/loop_adam/report/tasks.md) · [逐题配对区间](../experiments/loop_adam/report/paired.md) · [各次切换的贡献](../experiments/loop_adam/report/path.md) · [共同答对题](../experiments/loop_adam/report/retention.md) · [实验图](../experiments/loop_adam/report/figures/README.md)
+**跨轮优化器实验 · Ouro × CRG 256k**　[论文 §4.18](../paper.md#418-ouro-在-crg-上的跨轮优化器) · [配对总表](../experiments/loop_adam/report/README.md) · [阶段矩阵](../experiments/loop_adam/report/matrices.md) · [实验图](../experiments/loop_adam/report/figures/README.md)
 
-[顺序 LoRA 和 InfLoRA 的 256k 协议](../experiments/loop_adam/README.md) · [跨轮梯度怎样调整 Adam 方向](superpowers/specs/2026-12-27-loop-optimizer-design.md) · [累计响应](superpowers/specs/2026-12-27-loop-optimizer-design.md#3-用什么衡量累计偏差) · [与各基线的接入方式](superpowers/specs/2026-12-27-loop-optimizer-design.md#5-怎样接入现有方法) · [选向与训练开销](../experiments/loop_adam/report/training.md) · [同机 Adam 复跑与历史记录](../experiments/loop_adam/README.md#本机原生复跑与历史记录)
+| 主题 | 文档与数据 |
+|---|---|
+| 方法与复现 | [实验协议](../experiments/loop_adam/README.md) · [跨轮梯度怎样调整 Adam 方向](superpowers/specs/2026-12-27-loop-optimizer-design.md) · [与基线的接入方式](superpowers/specs/2026-12-27-loop-optimizer-design.md#5-怎样接入现有方法) · [同机复跑与历史记录](../experiments/loop_adam/README.md#本机原生复跑与历史记录) |
+| 方法间比较 | [各组相对 Adam](../experiments/loop_adam/report/adam.md) · [逐任务分数](../experiments/loop_adam/report/tasks.md) · [配对区间](../experiments/loop_adam/report/paired.md) · [各次切换的贡献](../experiments/loop_adam/report/path.md) · [共同答对题](../experiments/loop_adam/report/retention.md) |
+| 历史响应与保留 | [累计偏移](../experiments/loop_adam/report/cumulative.md) · [与净保留逐项对照](../experiments/loop_adam/report/figures/cumulative.pdf) · [输入来源敏感性](../experiments/loop_adam/report/input-sources.md) · [InfLoRA 输入谱](../experiments/loop_adam/README.md#inflora-旧输入上的响应) |
+| 固定状态换一步更新 | [损失与方向导数](../experiments/loop_adam/report/transfer.md) · [新旧题损失图](../experiments/loop_adam/report/figures/transfer.pdf) · [贪心生成](../experiments/loop_adam/report/transfer-generation.md) |
+| 训练与更新方向 | [选向和训练开销](../experiments/loop_adam/report/training.md) · [位移与学习增益](../experiments/loop_adam/report/figures/motion.pdf) · [训练损失与即时分数](../experiments/loop_adam/report/motion.md) |
+| 输出错误 | [四个任务的错误类型](../experiments/loop_adam/report/errors.md) · [矩阵任务曲线](../experiments/loop_adam/report/figures/matrices.pdf) · [倒水题给定首个符号](../experiments/loop_adam/report/jug-prefix.md) |
 
-[同一宿主下各组相对原生 Adam](../experiments/loop_adam/report/adam.md) · [各阶段的净位移与学习增益](../experiments/loop_adam/report/figures/motion.pdf) · [训练损失与即时得分](../experiments/loop_adam/report/motion.md) · [矩阵题的逐阶段曲线](../experiments/loop_adam/report/figures/matrices.pdf) · [四个任务的输出错误](../experiments/loop_adam/report/errors.md) · [倒水题给定 JSON 起始符号的条件生成](../experiments/loop_adam/report/jug-prefix.md)
-
-[同一训练状态的单步损失与方向导数](../experiments/loop_adam/report/transfer.md) · [同状态的单步生成](../experiments/loop_adam/report/transfer-generation.md) · [新旧题损失图](../experiments/loop_adam/report/figures/transfer.pdf) · [InfLoRA 输入谱核对](../experiments/loop_adam/README.md#inflora-旧输入上的响应)
-
-[相同旧输入上的累计响应偏移](../experiments/loop_adam/report/cumulative.md) · [逐项响应偏移与净保留图](../experiments/loop_adam/report/figures/cumulative.pdf)
+**其他实验与观察**
 
 | 研究问题 | 训练预算 | 结果入口 |
 |---|---|---|
