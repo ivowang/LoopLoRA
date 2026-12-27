@@ -2,11 +2,23 @@
 
 [结果汇总](../README.md) · [配对分差](../paired.md) · [旧题保留](../retention.md)
 
+## 跨轮重组相对原生 Adam 的分差
+
+[矢量 PDF](primary.pdf)
+
+![跨轮重组相对原生 Adam 的分差](primary.png)
+
 ## 同一宿主下的即时、保留和终点分差
 
 [矢量 PDF](contrasts.pdf)
 
 ![同一宿主下的即时、保留和终点分差](contrasts.png)
+
+## 参数净位移与当前任务学习增益
+
+[矢量 PDF](motion.pdf)
+
+![参数净位移与当前任务学习增益](motion.png)
 
 ## 顺序 LoRA 的逐项终点分差来源
 

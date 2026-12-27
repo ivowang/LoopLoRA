@@ -38,6 +38,58 @@ def seen_scores(x):
     return scores
 
 
+def motion_grid(panels,rows):
+    """Align each within-task path with the before/after scores for that task."""
+    pairs=[((r['arm'],int(r['stage'])),r) for r in rows if r['arm'] in panels]
+    index=dict(pairs)
+    require(len(pairs)==len(index) and set(index)=={(a,k) for a in panels for k in range(2,11)},
+            'Missing or duplicate path measurements')
+    ratios,gain=np.empty((2,len(panels),9))
+    for i,(arm,x) in enumerate(panels.items()):
+        for k in range(2,11):
+            item=index[arm,k]
+            a=float(x[k-1,k-1].mean())*100.
+            require(float(item['immediate'])==a,'Mismatched immediate score')
+            gain[i,k-2]=a-100.*float(x[k-2,k-1].mean())
+            ratios[i,k-2]=float(item['relative'])
+    require(np.isfinite(ratios).all() and np.all(ratios>=0),'Invalid motion ratios')
+    return ratios,gain
+
+
+def motion_plot(plt,panels,rows,names):
+    from matplotlib.colors import LinearSegmentedColormap
+    ratios,gain=motion_grid(panels,rows)
+    fig,axs=plt.subplots(2,2,figsize=(15.,8.7))
+    fig.subplots_adjust(left=.113,right=.965,top=.738,bottom=.19,wspace=.225,hspace=.56)
+    header(fig,'UPDATE PATHS','各阶段的参数净位移与当前任务学习增益',
+           '每列是新学任务的序号。D/S 小于 1 表示阶段内各对更新的内积之和为负。学习增益为刚学完的得分减学前得分。')
+    neutral='#f6f7f8'
+    colors=[LinearSegmentedColormap.from_list('motion',['#934d19',neutral,'#20577c']),
+            LinearSegmentedColormap.from_list('gain',[DOWN,neutral,UP])]
+    values=(ratios,gain)
+    scales=(np.log2(np.maximum(ratios,.125))/3.,gain/100.)
+    for i,(host,caption) in enumerate(HOSTS.items()):
+        ids=[j for j,a in enumerate(panels) if a.startswith(host+'-')]
+        labels=[MODES[list(panels)[j].split('-')[1]] for j in ids]
+        for col,ax in enumerate(axs[i]):
+            z=scales[col][ids]
+            ax.imshow(z,cmap=colors[col],vmin=-1.,vmax=1.,interpolation='none',aspect='auto')
+            for (r,c),value in np.ndenumerate(values[col][ids]):
+                label=f'{value:.2f}' if col==0 else f'{value:+.1f}' if value else '0'
+                rgb=np.asarray(colors[col]((z[r,c]+1.)/2.)[:3])
+                linear=np.where(rgb<=.04045,rgb/12.92,((rgb+.055)/1.055)**2.4)
+                color='white' if linear @ [.2126,.7152,.0722]<.179 else 'black'
+                ax.text(c,r,label,ha='center',va='center',fontsize=10.5,color=color)
+            ax.set_xticks(range(9),range(2,11))
+            ax.set_yticks(range(len(ids)),labels)
+            ax.tick_params(length=0,pad=7,labelsize=10.5)
+            ax.set_title(caption+'   /   '+('净位移比   D/S' if col==0 else '学习增益   (百分点)'),
+                         loc='left',pad=11,fontsize=12)
+    fig.text(.034,.106,'D 为首尾因子的距离，S 为各步长度平方和的平方根。左图按对数着色，0.125 以下与 8 以上用端点颜色，标值为实际比值。',color=GRAY,fontsize=10.3)
+    fig.text(.034,.055,'     '.join(f'{j}  {task}' for j,task in enumerate(names[1:],2)),color=GRAY,fontsize=9.7)
+    return fig
+
+
 def trajectories(plt,x,y,names,host):
     from matplotlib.lines import Line2D
     fig,axes=plt.subplots(2,5,figsize=(15,8.6))
@@ -166,7 +218,15 @@ def run(records=HERE/'records',report=HERE/'report',primary=False,controls=None)
     def emit(fig,key,title):
         save(plt,fig,dst,key)
         pages.append(f'## {title}\n\n[矢量 PDF]({key}.pdf)\n\n![{title}]({key}.png)')
+    if len(panels)>4:
+        main={a:panels[a] for a in select_arms(primary=True)}
+        emit(forest(plt,main),'primary','跨轮重组相对原生 Adam 的分差')
     emit(forest(plt,panels),'contrasts','同一宿主下的即时、保留和终点分差')
+    if (report/'motion.csv').is_file():
+        with (report/'motion.csv').open() as f:
+            rows=list(csv.DictReader(f))
+        if rows and 'immediate' in rows[0]:
+            emit(motion_plot(plt,panels,rows,names),'motion','参数净位移与当前任务学习增益')
     for h,name in HOSTS.items():
         a,b=(panels[h+'-'+q] for q in ('loop','adam'))
         emit(gap_plot(plt,a,b,names,name+' 跨轮重组','原生 Adam'),'tasks-'+h,name+' 的逐项终点分差来源')

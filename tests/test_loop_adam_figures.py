@@ -1,9 +1,25 @@
 import unittest
 import numpy as np
-from experiments.loop_adam.figures import gains, retention_grid, seen_scores
+from experiments.loop_adam.figures import gains, motion_grid, retention_grid, seen_scores
 
 
 class FiguresTest(unittest.TestCase):
+    def test_motion_pairs_each_switch_to_its_own_task(self):
+        x=np.zeros((10,10,4),dtype=np.uint8)
+        x[0,1,:3]=1
+        x[1,1,:2]=1
+        x[9,9,:2]=1
+        rows=[dict(arm='lora-adam',stage=k,relative=.25*k,immediate=x[k-1,k-1].mean()*100)
+              for k in range(2,11)]
+        m,u=motion_grid({'lora-adam':x},rows[::-1])
+        self.assertEqual(m.shape,(1,9))
+        self.assertEqual((m[0,0],m[0,-1]),(.5,2.5))
+        self.assertEqual((u[0,0],u[0,-1]),(-25.,50.))
+        for bad in (rows[:-1],rows+[rows[0]],[rows[0] | dict(immediate=0)]+rows[1:],
+                    [rows[0] | dict(relative=-1)]+rows[1:]):
+            with self.assertRaises(ValueError):
+                motion_grid({'lora-adam':x},bad)
+
     def test_trajectories_begin_at_exit(self):
         x=np.ones((10,10,4))
         x[3:,2,:3]=0
