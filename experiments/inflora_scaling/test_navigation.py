@@ -25,13 +25,28 @@ def test_motivation_entry_points():
     assert not (REPO/"experiments/inflora_scaling/report").exists()
 
 
-def test_exposure_page_embeds_all_five_comparisons():
-    page = (REPORT/"exposure/README.md").read_text()
+def check_embeds(page,charts):
     images = re.findall(r"!\[[^\]]*\]\(([^)]+)\)",page)
-    charts = [f"../figures/{TRACK}/mean-plain"]+[f"../figures/{tag}/mean-inflora" for tag in TAGS]
-    assert sorted(images)==sorted(path+".png" for path in charts)
+    assert images==[path+".png" for path in charts]
     for path in charts:
         assert f"({path}.pdf)" in page and f"({path}.svg)" in page
+
+
+def test_exposure_page_expands_each_mean_in_place():
+    page = (REPORT/"exposure/README.md").read_text()
+    suites = [(TRACK,"plain")]+[(tag,"inflora") for bench in ("crg","trace")
+                                for tag in TAGS if tag.endswith("-"+bench)]
+    check_embeds(page,[f"../figures/{tag}/{view}-{method}"
+                       for tag,method in suites for view in ("mean","tasks")])
+
+
+def test_task_count_page_expands_every_budget_under_its_group():
+    page = (REPORT/"task-count/README.md").read_text()
+    charts = ["prefix-extra","prefix-tasks-4k","prefix-tasks-16k","prefix-tasks-64k",
+              "prefix","prefix-tasks-128k","prefix-tasks-256k"]
+    check_embeds(page,[f"../figures/{TRACK}/{name}" for name in charts])
+    for n in budgets(TRACK):
+        assert f"(#{n//1000}k)" in page and f"({TRACK}/{n//1000}k.md#逐任务矩阵)" in page
 
 
 def test_local_navigation():

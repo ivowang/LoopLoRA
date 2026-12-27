@@ -373,32 +373,54 @@ def serial_stages(tag,expected,arms,series):
     task_index(tag,series,rows)
 
 
+def prefix_groups(tag,points):
+    """Use identical publication rules for the README, rendering and stale plots."""
+    t = len(settings(tag)[2])
+    pairs = set(points)
+    for interval,name in ((EXTRA,"prefix-extra"),(LONG,"prefix")):
+        ks = [k for n,k in pairs if n in interval]
+        yield interval,name,len(ks) if any(k<t for k in ks) else 0
+
+
 def task_index(tag,series,rows):
     lines = ["# 增加已训练任务数 · Ouro-1.4B Base × CRG","",
              "[动机实验](../README.md) · [固定十项，增加数据量](../exposure/ouro-crg/README.md) · "
              "[配对方案](../protocol.md)","",
              "选一档完整预算，沿曲线从 1 项读到 10 项。每增加一项，串行模型继续训练。"
              "混合 LoRA 对每个任务集合独立训练，只看过同样的前 k 项。"
-             "纵轴是**当前阶段在前 k 项上的等权均分**。","",
+             "均分图的纵轴是**当前阶段在前 k 项上的等权均分**。","",
              "例如 128k 档每项 12,800 次。到第 2 项时，三组都只学过前两项，各累计 25,600 次暴露。"
-             "第 1 项的对照是单任务 LoRA，第 10 项与固定任务数实验共用终点。",""]
+             "第 1 项的对照是单任务 LoRA，第 10 项与固定任务数实验共用终点。","",
+             "每档均分下方按训练顺序展开十个任务的当前得分。第 i 项从 k = i 开始计入均分，"
+             "灰底表示尚未训练，不计为零分。两条串行曲线的首点是即时分，末点是最终分。"
+             "末项 AB 只有 k = 10 一个点。各小图右上角标出三组在 k = 10 的得分。",""]
     data = []
-    for n in budgets(tag):
+    paired_counts = {n:sum(r["budget"]==n for r in series) for n in budgets(tag)}
+    for n,pairs in paired_counts.items():
         point = budget(n)
         path = f"{tag}/{point}.md"
-        pairs = sum(r["budget"]==n for r in series)
         if pairs or any(r["budget"]==n for r in rows):
+            link = f"[曲线](#{point}) · " if pairs>=2 else ""
             data.append([f"[{point}]({path})",f"{n//10:,}",f"{pairs}/10",
                          f"[普通 LoRA]({path}#串行原始-lora)" if pairs else "—",
                          f"[InfLoRA]({path}#串行-inflora)" if pairs else "—",
-                         f"[阶段矩阵]({path}#逐任务矩阵)"])
+                         f"{link}[阶段矩阵]({path}#逐任务矩阵)"])
     table(lines,["十项预算","每项暴露","配对阶段","混合 vs 串行原始 LoRA","混合 vs 串行 InfLoRA","逐项得分"],data)
     lines += ["每档列出即时、当前和最终均分，以及逐任务阶段矩阵。[如何读前两项和最后两项](../notes/task-count.md)",""]
-    for interval,label,name in ((EXTRA,"4k、16k、64k","prefix-extra"),(LONG,"128k、256k","prefix")):
-        if sum(r["budget"] in interval for r in series)>=2:
+    for interval,name,size in prefix_groups(tag,((r["budget"],r["k"]) for r in series)):
+        if size>=2:
+            label = "、".join(map(budget,interval))
             base = f"../figures/{tag}/{name}"
             lines += [f"## {label}","",f"![{label} 的已见任务均分]({base}.png)","",
-                      f"[下载 PDF]({base}.pdf) · [下载 SVG]({base}.svg)",""]
+                      f"[均分 PDF]({base}.pdf) · [均分 SVG]({base}.svg)",""]
+            for n in interval:
+                if paired_counts[n]<2:
+                    continue
+                point = budget(n)
+                grid = f"../figures/{tag}/prefix-tasks-{point}"
+                lines += [f"### {point}","",
+                          f"![Ouro × CRG 在 {point} 档的十个任务，每项比较混合 LoRA、串行 InfLoRA 和串行原始 LoRA 的当前得分]({grid}.png)","",
+                          f"[阶段矩阵]({tag}/{point}.md#逐任务矩阵) · [分项 PDF]({grid}.pdf) · [分项 SVG]({grid}.svg)",""]
     lines += [f"[配对均分与分解](../tables/{tag}/averages.csv) · [逐项分数](../tables/{tag}/tasks.csv) · "
               f"[串行矩阵](../tables/{tag}/serial.csv) · [数据说明](../tables/README.md)"]
     save_text(REPORT/"task-count/README.md",lines)
@@ -437,10 +459,13 @@ def generate(tag,final):
     else:
         for name in ("averages.csv","tasks.csv"):
             (dest/name).unlink(missing_ok=True)
-    for size,names in ((len(full),("exposure","mixed","inflora","mean-inflora")),
-                       (counts["plain_exposure"],("plain","means","mean-plain")),
-                       (sum(r["budget"] in LONG for r in series),("prefix",)),
-                       (sum(r["budget"] in EXTRA for r in series),("prefix-extra",))):
+    charts = [(len(full),("exposure","mixed","inflora","mean-inflora","tasks-inflora")),
+              (counts["plain_exposure"],("plain","means","mean-plain","tasks-plain"))]
+    for _,name,size in prefix_groups(tag,((r["budget"],r["k"]) for r in series)):
+        charts.append((size,(name,)))
+    for n in budgets(tag):
+        charts.append((sum(r["budget"]==n for r in series),("prefix-tasks-"+budget(n),)))
+    for size,names in charts:
         if size<2:
             for name in names:
                 for ext in ("pdf","png","svg"):
@@ -505,13 +530,15 @@ def generate(tag,final):
 
 
 def mean_chart(tag,arm):
-    model,bench,_,_ = settings(tag)
+    model,bench,tasks,_ = settings(tag)
     title = f"{TITLES[model]} × {bench.upper()}"
     path = f"../figures/{tag}/mean-{arm}"
+    grid = f"../figures/{tag}/tasks-{arm}"
     section = "串行原始-lora" if arm=="plain" else "串行-inflora"
     return [f"![{title} 的混合 LoRA 终点、{LABEL[arm]} 即时与最终均分]({path}.png)","",
-            f"**{title}** · [九档均分与分差]({tag}/README.md#{section}) · "
-            f"[逐任务得分]({tag}/immediate.md) · [PDF]({path}.pdf) · [SVG]({path}.svg)",""]
+            f"![{title} 的 {len(tasks)} 项任务各自的混合 LoRA 终点、{LABEL[arm]} 即时与最终得分]({grid}.png)","",
+            f"[九档均分与分差]({tag}/README.md#{section}) · [逐任务得分]({tag}/immediate.md) · "
+            f"[均分 PDF]({path}.pdf) · [均分 SVG]({path}.svg) · [分项 PDF]({grid}.pdf) · [分项 SVG]({grid}.svg)",""]
 
 
 def comparison(counts):
@@ -526,20 +553,32 @@ def comparison(counts):
     check(len(rows)==sum(c["points"] for c in counts) and len(full)==sum(c["exposure"] for c in counts)
           and len(series)==sum(c["prefix"] for c in counts),"Mismatched overview")
     csv_file(REPORT/"tables/means.csv",rows)
+    pairs = {(r["tag"],int(r["budget"])):r for r in full}
+    plain = any(c["tag"]==TRACK and c["plain_exposure"]>=2 for c in counts)
+    charts = {c["tag"] for c in counts if c["exposure"]>=2}
     lines = ["# 固定任务集合，增加每项数据量","",
              "[动机实验](../README.md) · [改看增加任务数](../task-count/README.md) · [配对方案](../protocol.md)","",
              "横轴是完整训练预算，1k 表示 1,000 次样本暴露，重复样本重复计数。"
              "批内混合 LoRA 沿同一条训练轨迹取九个检查点，串行方法在每档预算从底座独立训练。","",
              "方块是**混合终点**。空心菱形是**串行即时均分**，汇总同一档训练中各任务刚学完时的不同检查点。"
              "实心圆是**串行最终均分**，所有任务都用该档最后一个检查点。各任务等权。","",
-             "右侧标出 256k 的得分。图下两行分别是**最终 − 混合**和**最终 − 即时**，"
-             "用未舍入值计算，单位为百分点（pp）。",""]
-    if any(c["tag"]==TRACK and c["plain_exposure"]>=2 for c in counts):
+             "均分图下两行分别是**最终 − 混合**和**最终 − 即时**，用未舍入值计算，单位为百分点（pp）。"
+             "下方的分项图按训练顺序排列，沿用相同标记。各小图右上角标出 256k 档的三项得分。",""]
+    if charts:
+        jumps = []
+        for bench in ("crg","trace"):
+            links = [f"[{tag.split('-')[0].capitalize()}](#{tag.split('-')[0]}-在-{bench}-上的表现)"
+                     for tag in TAGS if tag in charts and tag.endswith("-"+bench)]
+            if links:
+                links.append(f"[均分表](#{bench}-均分表)")
+                jumps.append([bench.upper(),"[Ouro](#串行原始-lora)" if plain and bench=="crg" else "—",
+                              " · ".join(links)])
+        table(lines,["基准","串行原始 LoRA","串行 InfLoRA"],jumps)
+    if plain:
         lines += ["## 串行原始 LoRA","",
                   "仅在 Ouro × CRG 上比较同一套普通 LoRA 配方的两种数据顺序。"
                   "[查看两种串行方法与混合组的合图](../figures/ouro-crg/means.png)",""]
         lines += mean_chart(TRACK,"plain")
-    pairs = {(r["tag"],int(r["budget"])):r for r in full}
     if pairs:
         links = " 和 ".join(f"[{b.upper()}](#{b})" for b in ("crg","trace")
                            if any(tag.endswith("-"+b) for tag,_ in pairs))
@@ -550,11 +589,15 @@ def comparison(counts):
         tags = [tag for tag in TAGS if tag.endswith("-"+bench)]
         if not any(tag in tags for tag,n in pairs):
             continue
-        metric = "十项任务的平均 pass@1" if bench=="crg" else "八项原始指标的平均分 OP"
-        lines += [f"### {bench.upper()}","",f"纵轴为开发集{metric}。",""]
+        metric = ("十项任务均用开发集 pass@1，均分取十项的算术平均。" if bench=="crg" else
+                  "MeetingBank 用 ROUGE-L，Py150 用编辑相似度，20Minuten 用 SARI，另外五项用准确率。"
+                  "均分 OP 取八项开发集原始得分的算术平均。")
+        lines += [f"### {bench.upper()}","",metric,""]
         for tag in tags:
-            if sum((tag,n) in pairs for n in GRID)>=2:
+            if tag in charts:
+                lines += [f"#### {tag.split('-')[0].capitalize()} 在 {bench.upper()} 上的表现",""]
                 lines += mean_chart(tag,"inflora")
+        lines += [f"#### {bench.upper()} 均分表",""]
         headers = ["总暴露量"]
         for tag in tags:
             name = tag.split("-")[0].capitalize()

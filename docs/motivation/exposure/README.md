@@ -6,7 +6,12 @@
 
 方块是**混合终点**。空心菱形是**串行即时均分**，汇总同一档训练中各任务刚学完时的不同检查点。实心圆是**串行最终均分**，所有任务都用该档最后一个检查点。各任务等权。
 
-右侧标出 256k 的得分。图下两行分别是**最终 − 混合**和**最终 − 即时**，用未舍入值计算，单位为百分点（pp）。
+均分图下两行分别是**最终 − 混合**和**最终 − 即时**，用未舍入值计算，单位为百分点（pp）。下方的分项图按训练顺序排列，沿用相同标记。各小图右上角标出 256k 档的三项得分。
+
+| 基准 | 串行原始 LoRA | 串行 InfLoRA |
+| ---: | ---: | ---: |
+| CRG | [Ouro](#串行原始-lora) | [Ouro](#ouro-在-crg-上的表现) · [Inkling](#inkling-在-crg-上的表现) · [均分表](#crg-均分表) |
+| TRACE | — | [Ouro](#ouro-在-trace-上的表现) · [Inkling](#inkling-在-trace-上的表现) · [均分表](#trace-均分表) |
 
 ## 串行原始 LoRA
 
@@ -14,7 +19,9 @@
 
 ![Ouro-1.4B Base × CRG 的混合 LoRA 终点、串行原始 LoRA 即时与最终均分](../figures/ouro-crg/mean-plain.png)
 
-**Ouro-1.4B Base × CRG** · [九档均分与分差](ouro-crg/README.md#串行原始-lora) · [逐任务得分](ouro-crg/immediate.md) · [PDF](../figures/ouro-crg/mean-plain.pdf) · [SVG](../figures/ouro-crg/mean-plain.svg)
+![Ouro-1.4B Base × CRG 的 10 项任务各自的混合 LoRA 终点、串行原始 LoRA 即时与最终得分](../figures/ouro-crg/tasks-plain.png)
+
+[九档均分与分差](ouro-crg/README.md#串行原始-lora) · [逐任务得分](ouro-crg/immediate.md) · [均分 PDF](../figures/ouro-crg/mean-plain.pdf) · [均分 SVG](../figures/ouro-crg/mean-plain.svg) · [分项 PDF](../figures/ouro-crg/tasks-plain.pdf) · [分项 SVG](../figures/ouro-crg/tasks-plain.svg)
 
 ## 串行 InfLoRA
 
@@ -22,15 +29,25 @@
 
 ### CRG
 
-纵轴为开发集十项任务的平均 pass@1。
+十项任务均用开发集 pass@1，均分取十项的算术平均。
+
+#### Ouro 在 CRG 上的表现
 
 ![Ouro-1.4B Base × CRG 的混合 LoRA 终点、串行 InfLoRA 即时与最终均分](../figures/ouro-crg/mean-inflora.png)
 
-**Ouro-1.4B Base × CRG** · [九档均分与分差](ouro-crg/README.md#串行-inflora) · [逐任务得分](ouro-crg/immediate.md) · [PDF](../figures/ouro-crg/mean-inflora.pdf) · [SVG](../figures/ouro-crg/mean-inflora.svg)
+![Ouro-1.4B Base × CRG 的 10 项任务各自的混合 LoRA 终点、串行 InfLoRA 即时与最终得分](../figures/ouro-crg/tasks-inflora.png)
+
+[九档均分与分差](ouro-crg/README.md#串行-inflora) · [逐任务得分](ouro-crg/immediate.md) · [均分 PDF](../figures/ouro-crg/mean-inflora.pdf) · [均分 SVG](../figures/ouro-crg/mean-inflora.svg) · [分项 PDF](../figures/ouro-crg/tasks-inflora.pdf) · [分项 SVG](../figures/ouro-crg/tasks-inflora.svg)
+
+#### Inkling 在 CRG 上的表现
 
 ![Inkling 2 Mini Base × CRG 的混合 LoRA 终点、串行 InfLoRA 即时与最终均分](../figures/inkling-crg/mean-inflora.png)
 
-**Inkling 2 Mini Base × CRG** · [九档均分与分差](inkling-crg/README.md#串行-inflora) · [逐任务得分](inkling-crg/immediate.md) · [PDF](../figures/inkling-crg/mean-inflora.pdf) · [SVG](../figures/inkling-crg/mean-inflora.svg)
+![Inkling 2 Mini Base × CRG 的 10 项任务各自的混合 LoRA 终点、串行 InfLoRA 即时与最终得分](../figures/inkling-crg/tasks-inflora.png)
+
+[九档均分与分差](inkling-crg/README.md#串行-inflora) · [逐任务得分](inkling-crg/immediate.md) · [均分 PDF](../figures/inkling-crg/mean-inflora.pdf) · [均分 SVG](../figures/inkling-crg/mean-inflora.svg) · [分项 PDF](../figures/inkling-crg/tasks-inflora.pdf) · [分项 SVG](../figures/inkling-crg/tasks-inflora.svg)
+
+#### CRG 均分表
 
 | 总暴露量 | [Ouro](ouro-crg/README.md#串行-inflora) 混合 | Ouro 即时 | Ouro 最终 | [Inkling](inkling-crg/README.md#串行-inflora) 混合 | Inkling 即时 | Inkling 最终 |
 | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
@@ -46,15 +63,25 @@
 
 ### TRACE
 
-纵轴为开发集八项原始指标的平均分 OP。
+MeetingBank 用 ROUGE-L，Py150 用编辑相似度，20Minuten 用 SARI，另外五项用准确率。均分 OP 取八项开发集原始得分的算术平均。
+
+#### Ouro 在 TRACE 上的表现
 
 ![Ouro-1.4B Base × TRACE 的混合 LoRA 终点、串行 InfLoRA 即时与最终均分](../figures/ouro-trace/mean-inflora.png)
 
-**Ouro-1.4B Base × TRACE** · [九档均分与分差](ouro-trace/README.md#串行-inflora) · [逐任务得分](ouro-trace/immediate.md) · [PDF](../figures/ouro-trace/mean-inflora.pdf) · [SVG](../figures/ouro-trace/mean-inflora.svg)
+![Ouro-1.4B Base × TRACE 的 8 项任务各自的混合 LoRA 终点、串行 InfLoRA 即时与最终得分](../figures/ouro-trace/tasks-inflora.png)
+
+[九档均分与分差](ouro-trace/README.md#串行-inflora) · [逐任务得分](ouro-trace/immediate.md) · [均分 PDF](../figures/ouro-trace/mean-inflora.pdf) · [均分 SVG](../figures/ouro-trace/mean-inflora.svg) · [分项 PDF](../figures/ouro-trace/tasks-inflora.pdf) · [分项 SVG](../figures/ouro-trace/tasks-inflora.svg)
+
+#### Inkling 在 TRACE 上的表现
 
 ![Inkling 2 Mini Base × TRACE 的混合 LoRA 终点、串行 InfLoRA 即时与最终均分](../figures/inkling-trace/mean-inflora.png)
 
-**Inkling 2 Mini Base × TRACE** · [九档均分与分差](inkling-trace/README.md#串行-inflora) · [逐任务得分](inkling-trace/immediate.md) · [PDF](../figures/inkling-trace/mean-inflora.pdf) · [SVG](../figures/inkling-trace/mean-inflora.svg)
+![Inkling 2 Mini Base × TRACE 的 8 项任务各自的混合 LoRA 终点、串行 InfLoRA 即时与最终得分](../figures/inkling-trace/tasks-inflora.png)
+
+[九档均分与分差](inkling-trace/README.md#串行-inflora) · [逐任务得分](inkling-trace/immediate.md) · [均分 PDF](../figures/inkling-trace/mean-inflora.pdf) · [均分 SVG](../figures/inkling-trace/mean-inflora.svg) · [分项 PDF](../figures/inkling-trace/tasks-inflora.pdf) · [分项 SVG](../figures/inkling-trace/tasks-inflora.svg)
+
+#### TRACE 均分表
 
 | 总暴露量 | [Ouro](ouro-trace/README.md#串行-inflora) 混合 | Ouro 即时 | Ouro 最终 | [Inkling](inkling-trace/README.md#串行-inflora) 混合 | Inkling 即时 | Inkling 最终 |
 | ---: | ---: | ---: | ---: | ---: | ---: | ---: |

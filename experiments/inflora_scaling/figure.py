@@ -6,9 +6,8 @@ from statistics import fmean
 from experiments.ouro_peft_scaling.figure import GRID_LINE, INK, MUTED, style
 from experiments.ouro_peft_scaling.report import LABELS
 from .protocol import GRID, LONG, TAGS, check, read_csv, settings
-from .report import REPORT, TITLES, fmt, methods, paired
-from .extra.schedule import EXTRA
-from .scope import TRACK
+from .report import REPORT, TITLES, budget, fmt, methods, paired, prefix_groups
+from .scope import TRACK, budgets
 
 NAMES = {"mixed":"Mixed LoRA","inflora":"Sequential InfLoRA","plain":"Sequential LoRA"}
 CURVES = [("mixed","#215EAD","s","-",9.2),("inflora","#B74818","o","--",6.4),
@@ -134,6 +133,16 @@ def means(values):
     return fig
 
 
+def exposure_styles(arm):
+    """Share field names, colors and markers between the mean and per-task curves."""
+    method = NAMES[arm].removeprefix("Sequential ")
+    final_color = next(c for mode,c,*_ in CURVES if mode==arm)
+    # An open diamond surrounds the final score when the two serial scores coincide.
+    return [("mixed","Mixed LoRA",CURVES[0][1],"s","-",9.6),
+            (f"{arm}_immediate",f"{method} immediate","#7847A0","D",(0,(3,2.3)),9.6),
+            (f"{arm}_final",f"{method} final",final_color,"o","-",5.9)]
+
+
 def exposure_comparison(tag,values,arm):
     """The three columns of the exposure overview, at full-task budgets only."""
     from matplotlib import pyplot as plt
@@ -150,14 +159,10 @@ def exposure_comparison(tag,values,arm):
     fig.text(.03,.925,f"{TITLES[model]} × {bench.upper()}",fontsize=16,weight="bold",color=INK)
     method = NAMES[arm].removeprefix("Sequential ")
     fig.text(.97,.925,f"Mixed LoRA vs. sequential {method}",ha="right",fontsize=13,color=MUTED)
-    final_color = next(c for mode,c,*_ in CURVES if mode==arm)
-    # An open diamond surrounds the final score when the two serial scores coincide.
-    specs = [("all_mixed","Mixed LoRA",CURVES[0][1],"s","-",9.6),
-             (f"all_{arm}_immediate",f"{method} immediate","#7847A0","D",(0,(3,2.3)),9.6),
-             (f"all_{arm}_final",f"{method} final",final_color,"o","-",5.9)]
     labels = []
     lo,hi = (10,60) if bench=="crg" else (20,70)
-    for key,label,color,marker,ls,size in specs:
+    for field,label,color,marker,ls,size in exposure_styles(arm):
+        key = "all_"+field
         y = [float(r[key]) if r.get(key) not in ("",None) else nan for r in rows]
         for v in y:
             if isfinite(v):
@@ -232,6 +237,85 @@ def prefixes(tag,values,budgets=LONG):
     return fig
 
 
+def task_grid(tag,scores,*,arm=None,n=None):
+    """Expand one exposure or task-count mean into exactly its constituent tasks."""
+    from matplotlib import pyplot as plt
+    from matplotlib.patches import Patch
+    model,bench,tasks,_ = settings(tag)
+    total = len(tasks)
+    labels = LABELS if bench=="crg" else tasks
+    check(len(labels)==total and total%2==0,"Unexpected task layout")
+    by_count = n is not None
+    if by_count:
+        check(arm is None and n in budgets(tag),"Unmeasured task-count panel")
+        x = list(range(1,total+1))
+        points = [(n,k) for k in x]
+        styles = [(mode,NAMES[mode],*attrs) for mode,*attrs in CURVES]
+        subtitle = f"{budget(n)} full budget   ·   {n//total:,} examples per task"
+        xlabel = "Number of tasks trained"
+    else:
+        check(arm in methods(tag),"Unmeasured sequential method")
+        x = GRID
+        points = [(b,total) for b in GRID]
+        styles = exposure_styles(arm)
+        subtitle = f"Mixed LoRA vs. sequential {NAMES[arm].removeprefix('Sequential ')}"
+        xlabel = "Full training budget (examples)"
+
+    # Use the same physical panel size for eight-task and ten-task benchmarks.
+    row_height = 2.25
+    height = 1.36 + row_height*(total//2)
+    fig = plt.figure(figsize=(11.2,height),facecolor="white")
+    fig.text(.03,1-.38/height,f"{TITLES[model]} × {bench.upper()}",fontsize=16,weight="bold",color=INK)
+    fig.text(.97,1-.38/height,subtitle,ha="right",fontsize=13,color=MUTED)
+    unit = "Dev pass@1 (%)" if bench=="crg" else "Dev task score (%)"
+    end = f"k = {total}" if by_count else budget(GRID[-1])
+    fig.text(.97,1-.81/height,f"{unit}   ·   Values at {end}",ha="right",fontsize=10.5,color=MUTED)
+    fig.text(.5,.12/height,xlabel,ha="center",color=INK,fontsize=11)
+    for i,(task,name) in enumerate(zip(tasks,labels,strict=True),1):
+        row,col = divmod(i-1,2)
+        ax = fig.add_axes([.063+col*.492,1-(2.83+row_height*row)/height,.414,1.48/height])
+        if by_count:
+            ax.set_xlim(.68,total+.32)
+            if i>1:
+                ax.axvspan(.68,i-.5,facecolor="#ECF1F6",zorder=0)
+        else:
+            ax.set_xscale("log",base=2)
+            ax.set_xlim(GRID[0]/1.24,GRID[-1]*1.24)
+        axis(ax,x,x if by_count else [budget(b) for b in GRID],"","")
+        ax.set_yticks([0,25,50,75,100])
+        ax.set_ylim(-6,106)
+        ax.tick_params(pad=4,labelsize=9.5)
+        ax.text(-.075,1.11,f"{i:02}",transform=ax.transAxes,va="center",fontsize=10,color=MUTED)
+        ax.text(-.01,1.11,name,transform=ax.transAxes,va="center",fontsize=11.5,weight="bold",color=INK)
+
+        # Before stage i task i is absent from the seen mean, even if it was evaluated.
+        rows = [scores.get((b,k,task),{}) if k>=i else {} for b,k in points]
+        for j,(key,label,color,marker,ls,size) in enumerate(styles):
+            y = [float(r[key]) if r.get(key) not in (None,"") else nan for r in rows]
+            hollow = marker=="D"
+            face = "none" if hollow else color
+            line, = ax.plot(x,y,label=label,color=color,marker=marker,ls=ls,linewidth=1.65,
+                            markersize=size*.8,markerfacecolor=face,markeredgecolor=color if hollow else "white",
+                            markeredgewidth=1.25 if hollow else .55)
+            gid = f"task-{i:02}-"+key.replace("_","-")
+            line.set_gid(gid)
+            # Matching markers keep the three rightmost scores readable even at ties.
+            right = 1.01-(2-j)*.153
+            ax.scatter([right-.121],[1.11],marker=marker,s=22,transform=ax.transAxes,clip_on=False,
+                       edgecolors=color,facecolors=face,linewidths=1.15)
+            value = ax.text(right,1.11,fmt(y[-1]) if isfinite(y[-1]) else "—",transform=ax.transAxes,
+                            ha="right",va="center",fontsize=9.5,color=color)
+            value.set_gid(gid+"-end")
+
+    handles = fig.axes[0].lines[:]
+    if by_count:
+        handles.append(Patch(facecolor="#ECF1F6",label="Not yet trained"))
+    fig.legend(handles=handles,loc="center left",bbox_to_anchor=(.03,1-.755/height),borderaxespad=0,
+               borderpad=0,handlelength=2.1,columnspacing=1.4,handletextpad=.6,ncols=len(handles),
+               frameon=False,fontsize=10.5,labelcolor=INK)
+    return fig
+
+
 def save(fig,dest):
     from matplotlib import pyplot as plt
     for ext in ("png","pdf","svg"):
@@ -256,16 +340,18 @@ def render(tag):
         for arm in methods(tag):
             if sum(k==len(settings(tag)[2]) and bool(r["all_"+arm]) for (n,k),r in values.items())>=2:
                 save(exposure_comparison(tag,values,arm),suite/("mean-"+arm))
+                save(task_grid(tag,scores,arm=arm),suite/("tasks-"+arm))
     if tag!=TRACK:
         return
     if sum(k==len(settings(tag)[2]) and bool(r["all_plain"]) for (n,k),r in values.items())>=2:
         save(means(values),suite/"means")
         save(exposures(tag,values,scores,("plain",)),suite/"plain")
-    if sum(n in LONG for n,k in values)>=2:
-        save(prefixes(tag,values),suite/"prefix")
-    if sum(n in EXTRA for n,k in values)>=2 and any(
-            n in EXTRA and k<len(settings(tag)[2]) for n,k in values):
-        save(prefixes(tag,values,EXTRA),suite/"prefix-extra")
+    for interval,name,size in prefix_groups(tag,values):
+        if size>=2:
+            save(prefixes(tag,values,interval),suite/name)
+    for n in budgets(tag):
+        if sum(b==n for b,k in values)>=2:
+            save(task_grid(tag,scores,n=n),suite/("prefix-tasks-"+budget(n)))
 
 
 if __name__=="__main__":

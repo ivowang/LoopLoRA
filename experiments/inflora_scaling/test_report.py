@@ -5,7 +5,7 @@ import pytest
 
 from .protocol import GRID, TAGS, settings
 from .report import controls, gather, planned, summarize
-from .scope import TRACK, count
+from .scope import TRACK, budgets, count
 
 
 @pytest.mark.parametrize("tag",TAGS)
@@ -116,12 +116,14 @@ def test_stale_files_and_cross_model_data(monkeypatch,tmp_path):
     chart = tmp_path/"figures"/tag/"exposure.pdf"
     chart.parent.mkdir(parents=True)
     chart.write_bytes(b"old")
+    grid = chart.with_name("tasks-inflora.svg")
+    grid.write_bytes(b"old")
     page = tmp_path/"exposure"/tag
     page.mkdir(parents=True)
     (page/"immediate.md").write_bytes(b"old")
     monkeypatch.setattr(report,"paired",lambda _:({},{},[],[]))
     report.generate(tag,False)
-    assert not any(dest.iterdir()) and not chart.exists()
+    assert not any(dest.iterdir()) and not chart.exists() and not grid.exists()
     assert {p.name for p in page.iterdir()}=={"README.md"}
 
 
@@ -315,6 +317,82 @@ def test_exposure_overlay_does_not_substitute_partial_stages():
     with pytest.raises(ValueError,match="Unmeasured"):
         exposure_comparison("ouro-trace",{},"plain")
     plt.close(fig)
+
+
+@pytest.mark.parametrize("tag,arm,n",[(tag,"inflora",None) for tag in TAGS]+[(TRACK,"plain",None)]+
+                         [(TRACK,None,n) for n in budgets(TRACK)])
+def test_task_panels_reconstruct_parent_mean(tag,arm,n):
+    from statistics import fmean
+    mpl = pytest.importorskip("matplotlib")
+    mpl.use("Agg")
+    from matplotlib import pyplot as plt
+    from .figure import task_grid
+    from .protocol import read_csv
+    from .report import REPORT, fmt
+
+    folder = REPORT/"tables"/tag
+    scores = {(int(r["budget"]),int(r["k"]),r["task"]):r for r in read_csv(folder/"tasks.csv")}
+    overview = {(int(r["budget"]),int(r["k"])):r for r in read_csv(folder/"averages.csv")}
+    endpoints = {(int(r["budget"]),r["task"]):r for r in read_csv(folder/"immediate.csv")}
+    tasks = settings(tag)[2]
+    if n is None:
+        x = list(GRID)
+        points = [(b,len(tasks)) for b in GRID]
+        keys = ("mixed",arm+"_immediate",arm+"_final")
+        prefix = "all_"
+    else:
+        x = list(range(1,len(tasks)+1))
+        points = [(n,k) for k in x]
+        keys = ("mixed","inflora","plain")
+        prefix = "seen_"
+        stages = {(int(r["k"]),r["method"]):r for r in read_csv(folder/"serial.csv") if int(r["budget"])==n}
+    fig = task_grid(tag,scores,arm=arm,n=n)
+    assert len(fig.axes)==len(tasks)
+    for i,(ax,task) in enumerate(zip(fig.axes,tasks,strict=True),1):
+        assert ax.get_xscale()==("log" if n is None else "linear")
+        assert len(ax.patches)==int(n is not None and i>1)
+        labels = {t.get_gid():t.get_text() for t in ax.texts}
+        for key,line in zip(keys,ax.lines,strict=True):
+            assert list(line.get_xdata())==x
+            assert line.get_gid()==f"task-{i:02}-"+key.replace("_","-")
+            y = line.get_ydata()
+            assert labels[line.get_gid()+"-end"]==fmt(y[-1])
+            for (b,k),value in zip(points,y,strict=True):
+                if k<i:
+                    assert isnan(value)
+                elif n is None:
+                    assert value==float(endpoints[b,task][key])
+                elif key=="mixed":
+                    assert value==float(scores[b,k,task]["mixed"])
+                else:
+                    assert value==float(stages[k,key][task])
+                    if k==i:
+                        assert value==float(endpoints[b,task][key+"_immediate"])
+                    if k==len(tasks):
+                        assert value==float(endpoints[b,task][key+"_final"])
+    for j,(b,k) in enumerate(points):
+        for index,key in enumerate(keys):
+            mean = fmean(ax.lines[index].get_ydata()[j] for ax in fig.axes[:k])
+            assert mean==float(overview[b,k][prefix+key])
+    plt.close(fig)
+
+
+def test_task_panels_preserve_missing_and_zero_scores():
+    mpl = pytest.importorskip("matplotlib")
+    mpl.use("Agg")
+    from matplotlib import pyplot as plt
+    from .figure import task_grid
+    task = settings(TRACK)[2][0]
+    data = {(1000,10,task):dict(mixed="0",plain_immediate="",plain_final="5"),
+            (2000,2,task):dict(mixed="45",plain_immediate="52",plain_final="20")}
+    fig = task_grid(TRACK,data,arm="plain")
+    mixed,now,last = fig.axes[0].lines
+    assert mixed.get_ydata()[0]==0 and isnan(now.get_ydata()[0]) and last.get_ydata()[0]==5
+    assert all(isnan(line.get_ydata()[1]) for line in (mixed,now,last))
+    plt.close(fig)
+    for args in (dict(arm="plain"),dict(n=128000),dict(n=128000,arm="inflora")):
+        with pytest.raises(ValueError,match="Unmeasured"):
+            task_grid("inkling-trace",{},**args)
 
 
 def test_crg_response_binding():
