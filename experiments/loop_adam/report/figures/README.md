@@ -55,3 +55,9 @@
 [矢量 PDF](matrices.pdf)
 
 ![顺序 LoRA 在需要变换输入的矩阵题上的答对与错误原样返回](matrices.png)
+
+## 同状态下的单步开发题损失
+
+[矢量 PDF](transfer.pdf)
+
+![同状态下的单步开发题损失](transfer.png)
