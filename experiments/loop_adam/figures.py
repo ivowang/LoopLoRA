@@ -1,0 +1,149 @@
+"""Scientific figures for the same-host comparisons. All panels use original pass masks."""
+import argparse
+import csv
+from pathlib import Path
+
+import numpy as np
+from experiments.lgr.figures import header, stripes, gap_plot, GRAY, INK, GRID, BLUE, UP, DOWN
+from experiments.lgr.metrics import require
+from experiments.lgr.report import text
+from .report import HERE, HOSTS, MODES, ORDER, cube, read, check_panels, paired, contrast_pairs
+
+COLUMNS=('即时分差   ΔA','保留贡献   −0.9ΔF','终点分差   ΔP')
+ACTUAL=('adam','loop')
+
+
+def gains(x,y):
+    effects=paired(x,y)
+    v,lo,hi=effects['F']
+    ret=(-.9*v,-.9*hi,-.9*lo)
+    require(abs(ret[0]+effects['A'][0]-effects['P'][0])<1e-9,'Incorrect decomposition')
+    return [effects['A'],ret,effects['P']]
+
+
+def retention_grid(x):
+    """Row = old task. Column = newly learned task. Values are net changed answers."""
+    require(x.shape[:2]==(10,10) and np.isin(x,[0,1]).all(),'Wrong matrix layout')
+    arr=np.full((10,10),np.nan)
+    for k in range(1,10):
+        arr[:k,k]=(x[k,:k].astype(float)-x[k-1,:k]).sum(-1)
+    require(np.nansum(arr)==float(x[-1].sum())-float(x[np.arange(10),np.arange(10)].sum()),'Lost old answers')
+    return arr
+
+
+def forest(plt,panels):
+    pairs=list(contrast_pairs(panels))
+    data=np.array([gains(panels[arm],panels[ref]) for arm,ref in pairs])
+    labels=[f"{HOSTS[h]}  /  {MODES[q]}" for _,ref in pairs for h,q in [ref.split('-')]]
+    n=len(pairs)
+    fig,axes=plt.subplots(1,3,figsize=(14.,7.7 if n>2 else 5.6))
+    fig.subplots_adjust(left=.205,right=.946,bottom=.18,top=.696,wspace=.37)
+    header(fig,'PAIRED EFFECTS','跨轮重组相对同一宿主各对照的分差',
+           '每行标出宿主和参照。正值有利于跨轮重组。点为分差，线为同题配对重抽样的 95% 区间。')
+    for j,(ax,title) in enumerate(zip(axes,COLUMNS,strict=True)):
+        stripes(ax,labels,j==0)
+        span=max(1.,np.ceil(abs(data[:,j,:]).max()*1.075))
+        ax.set_xlim(-span,span)
+        ax.set_yticks(np.arange(n),labels if j==0 else ['']*n)
+        ax.set_xticks([-span,0,span])
+        ax.axvline(0,color=GRAY,lw=1,zorder=0)
+        ax.axhline(n/2-.5,color=GRAY,lw=.9)
+        ax.set_title(title,fontsize=13,pad=13)
+        for i,(v,lo,hi) in enumerate(data[:,j,:]):
+            color=UP if v>0 else DOWN if v<0 else GRAY
+            ax.plot([lo,hi],[i,i],lw=2.2,color=color)
+            ax.scatter(v,i,s=39,color=color,marker='o' if i<n//2 else 'D',zorder=5)
+            ax.text(1.04,i,f'{v:+.2f}',color=color,va='center',transform=ax.get_yaxis_transform(),
+                    weight='bold' if j==2 else 'normal')
+    fig.text(.034,.049,'单位为百分点。各列使用独立横轴。即时分差与保留贡献之和等于终点分差。区间只衡量开发题抽样变异。',color=GRAY,fontsize=10.5)
+    return fig
+
+
+def old_by_stage(plt,panels,names):
+    from matplotlib.colors import LinearSegmentedColormap
+    grids={}
+    for h in HOSTS:
+        a,b=(retention_grid(panels[f'{h}-{m}']) for m in ('loop','adam'))
+        grids[h]=a-b
+    fig,axes=plt.subplots(1,2,figsize=(14.1,8.4))
+    fig.subplots_adjust(left=.173,right=.968,bottom=.169,top=.724,wspace=.116)
+    header(fig,'RETAINED ANSWERS','每次任务切换后，旧题答对数的变化差',
+           '行是旧任务，列是新学任务。格内为跨轮组的净新增答对数减同一宿主 Adam 的净新增答对数。最下行汇总各列。')
+    span=max(1.,*(np.nanmax(abs(a)) for a in grids.values()))
+    cmap=LinearSegmentedColormap.from_list('response',[DOWN,'#f1f5f7',UP])
+    for index,((h,name),ax) in enumerate(zip(HOSTS.items(),axes,strict=True)):
+        matrix=grids[h][:9,1:]
+        ax.imshow(matrix,interpolation='none',aspect='auto',vmin=-span,vmax=span,cmap=cmap)
+        for i,j in zip(*np.where(np.isfinite(matrix))):
+            v=matrix[i,j]
+            ax.text(j,i,str(int(v)) if v<=0 else f'+{v:.0f}',ha='center',va='center',fontsize=10.5,
+                    color='white' if abs(v)>.7*span else INK)
+        for k,total in enumerate(np.nansum(matrix,axis=0)):
+            ax.text(k,9.2,f'{total:+.0f}' if total else '0',ha='center',va='center',weight='bold',
+                    fontsize=10.5,color=UP if total>0 else DOWN if total<0 else GRAY)
+        ax.axhline(8.68,color=GRID,lw=1.)
+        ax.set_ylim(9.75,-.5)
+        ax.set_title(name,fontsize=13,pad=12)
+        labs=[f'{i:02}  {n.replace("_"," ")}' for i,n in enumerate(names[:9],1)]+['合计']
+        ax.set_yticks([*range(9),9.2],labs if not index else ['']*10)
+        ax.set_xticks(range(9),[f'{i:02}' for i in range(2,11)])
+        ax.tick_params(axis='both',length=0,labelsize=10.6,pad=6)
+    fig.text(.034,.073,'净新增答对数为本阶段新答对减失答。正数表示跨轮组相对多保留或多恢复了题目。两个面板颜色尺度相同。',fontsize=10.5,color=GRAY)
+    fig.text(.034,.037,'每格对应同一旧任务的 256 道开发题。所有单元格的总和乘以 100 / 2,560，得到该宿主的保留贡献（百分点）。',fontsize=10.5,color=GRAY)
+    return fig
+
+
+def transfer_plot(plt,rows):
+    fig,axes=plt.subplots(1,2,figsize=(13.6,7.8))
+    fig.subplots_adjust(left=.08,right=.969,bottom=.24,top=.724,wspace=.18)
+    header(fig,'FROZEN STATES','同一状态下，真实一步更新后的新旧题损失差',
+           '参照为当前状态的 Adam。正值表示该方向降低了独立开发题损失。每种宿主沿跨轮轨迹取 27 个状态。')
+    for (host,title),ax in zip(HOSTS.items(),axes,strict=True):
+        group=[r for r in rows if r['arm']==host+'-loop']
+        require(len(group)==27 and len({r['step'] for r in group})==27,'Missing diagnostic states')
+        ax.set_title(title,pad=14,fontsize=13)
+        ax.axvline(0,color=GRAY,lw=1)
+        ax.axhline(0,color=GRAY,lw=1)
+        ax.grid(color=GRID,lw=.68)
+        for mode,style,name,color in [('global_free','^','全空间自选幅度',GRAY),('loop','o','跨轮重组',BLUE)]:
+            x,y=np.array([[float(r[mode+'_'+s]) for r in group] for s in ('new','old')])*10000.
+            both=int(np.sum((x>0)&(y>0)))
+            ax.scatter(x,y,s=44,c=color,alpha=.76,marker=style,label=f'{name}   双降 {both} / 27')
+        ax.legend(loc='upper center',bbox_to_anchor=(.5,-.18),ncol=2,frameon=False,fontsize=10)
+        ax.set_xlabel('新题损失下降',labelpad=9)
+        ax.set_ylabel('旧题损失下降',labelpad=7)
+        ax.tick_params(axis='both',length=0,pad=6)
+    fig.text(.034,.045,'单位为 10⁻⁴ nat/token。各面板按数值范围独立标度。旧任务等权，右上象限表示新旧题的损失都下降。回退到 Adam 的点重合于原点。',fontsize=10.5,color=GRAY)
+    return fig
+
+
+def run(records=HERE/'records',report=HERE/'report',primary=False):
+    from experiments.long_training_retention.figures import setup,save
+    plt=setup()
+    arms=[a for a in ORDER if not primary or a.split('-')[1] in ACTUAL]
+    data=[read(records/(a+'.json.gz')) for a in arms]
+    check_panels(data)
+    names=data[0]['tasks']
+    panels={rec['arm']:cube(rec) for rec in data}
+    dst=report/'figures'
+    pages=['# Ouro × CRG 256k　优化器实验图','[结果汇总](../README.md) · [配对分差](../paired.md) · [旧题保留](../retention.md)']
+    def emit(fig,key,title):
+        save(plt,fig,dst,key)
+        pages.append(f'## {title}\n\n[矢量 PDF]({key}.pdf)\n\n![{title}]({key}.png)')
+    emit(forest(plt,panels),'contrasts','同一宿主下的即时、保留和终点分差')
+    for h,name in HOSTS.items():
+        a,b=(panels[h+'-'+q] for q in ('loop','adam'))
+        emit(gap_plot(plt,a,b,names,name+' 跨轮重组','原生 Adam'),'tasks-'+h,name+' 的逐项终点分差来源')
+    emit(old_by_stage(plt,panels,names),'transitions','每次任务切换的旧题变化')
+    if (report/'transfer-states.csv').exists():
+        with (report/'transfer-states.csv').open() as f:
+            emit(transfer_plot(plt,list(csv.DictReader(f))),'transfer','同状态下的单步开发题损失')
+    text(dst/'README.md',pages)
+
+
+if __name__=='__main__':
+    cli=argparse.ArgumentParser(description=__doc__)
+    cli.add_argument('--records',type=Path,default=HERE/'records')
+    cli.add_argument('--report',type=Path,default=HERE/'report')
+    cli.add_argument('--primary',action='store_true')
+    run(**vars(cli.parse_args()))

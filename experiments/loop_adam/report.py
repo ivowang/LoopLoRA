@@ -10,6 +10,7 @@ import numpy as np
 
 from experiments.lgr.metrics import digest, flips, interval, parts, require, stream
 from experiments.lgr.report import fmt, save, table, text
+from experiments.lgr.retention import decompose, joint_exit
 
 HERE=Path(__file__).resolve().parent
 HOSTS={'lora':'顺序 LoRA','inflora':'InfLoRA'}
@@ -108,6 +109,62 @@ def per_task(x,base,names):
         a,p=x[i,i],x[-1,i]
         yield dict(task=name,entry=100*pre[i].mean(),immediate=100*a.mean(),gain=100*(a-pre[i]).mean(),
                    final=100*p.mean(),forgetting=100*(a-p).mean() if i<9 else None,**flips(a,p))
+
+
+def transitions(x,names,arm):
+    require(x.shape[:2]==(10,10) and len(names)==10 and np.isin(x,[0,1]).all(),'Incomplete transition history')
+    rows=[]
+    for k in range(1,10):
+        for j in range(k):
+            f=flips(x[k-1,j],x[k,j])
+            rows.append(dict(arm=arm,stage=k+1,incoming=names[k],position=j+1,old_task=names[j],
+                             net=f['won']-f['lost'],**f))
+    require(sum(r['net'] for r in rows)==x[-1].sum()-x[TASKS,TASKS].sum(),'Broken loss accounting')
+    return rows
+
+
+def joint(x,y,names,arm,ref):
+    """Restrict retention to items both methods learned, plus the complementary strata."""
+    rows=[]
+    for q in joint_exit(x,y,names,ref):
+        rows.append(dict(candidate=arm,reference=ref,task=q['task'],group=q['group'].replace('lgr','candidate'),
+                         n=q['n'],candidate_correct=q['lgr_correct'],reference_correct=q['other_correct'],gap=q['gap']))
+    shared=[r for r in rows if r['group']=='both']
+    summary={k:sum(r[k] for r in shared) for k in ('n','candidate_correct','reference_correct')}
+    for k in ('both','candidate_only','other_only','neither','last'):
+        summary[k]=sum(r['gap'] for r in rows if r['group']==k)
+    return rows,dict(summary,end_gap=sum(r['gap'] for r in rows))
+
+
+def retention(panels,archives,names,out):
+    stage,flow,joints,alive,paths,shared=[],[],[],[],[],[]
+    cols=('start','always','back','lost','won','capped','invalid_uncapped','valid_uncapped')
+    for arm,x in panels.items():
+        cells=transitions(x,names,arm)
+        flow.extend(cells)
+        stage.append([label(arm),*(sum(c['net'] for c in cells if c['stage']==j) for j in range(2,11)),
+                      sum(c['net'] for c in cells)])
+        parts=decompose(dict(archives[arm],method=arm),x,'stream')
+        paths.extend(parts)
+        alive.append([label(arm),*(sum(q[key] for q in parts) for key in cols)])
+    for arm,ref in contrast_pairs(panels):
+        rows,group=joint(panels[arm],panels[ref],names,arm,ref)
+        joints.extend(rows)
+        shared.append([label(arm),label(ref),*group.values()])
+    save(out/'transitions.csv',flow)
+    save(out/'shared.csv',joints)
+    save(out/'retention.csv',paths)
+    text(out/'retention.md',['# 从刚学完到终点，哪些题发生了变化',
+        '[汇总](README.md) · [逐项切换](transitions.csv) · [共同答对题](shared.csv) · [旧题去向](retention.csv)',
+        '## 各训练阶段对旧题的净影响',
+        '第 k 列统计学完第 k 项之后，前 k−1 项相对上一阶段新答对减失答的题数。逐项相邻差求和等于终点答对数减各项刚学完的答对数。总和乘以 100 / 2,560 得到 P−A，乘以 −100 / 2,304 得到 F。',
+        table(['更新方式',*range(2,11),'合计'],stage),
+        '## 从即时答对的旧题出发',
+        '前九项即时答对数等于始终答对、曾失答后恢复和终点失答之和。恢复和始终答对以十个阶段结束时的生成结果判定。新答对从即时答错的题中统计。最后三列将终点失答依次分为触及长度上限、未触及上限且格式无效、未触及上限且格式有效。',
+        table(['更新方式','即时答对','始终答对','恢复','失答','新答对','长度上限','格式无效','格式有效'],alive),
+        '## 在相同题目上比较保留',
+        '前三个数字分别为两组在前九项刚学完时都答对的题数，以及其中前者和后者在终点仍答对的题数。随后五列为各组题目对终点答对数差值的贡献，前者减后者。第十项不再经历后续训练，单列计入总差。分组依赖于两条训练轨迹的即时结果，属于事后描述。',
+        table(['跨轮','对照','共同答对','前者保留','后者保留','共同答对组','仅前者组','仅后者组','都错组','末项','总差'],shared,2)])
 
 
 def comparisons(panels,names,out):
@@ -279,6 +336,7 @@ def run(records=HERE/'records',out=HERE/'report',primary=False):
     out.mkdir(exist_ok=True,parents=True)
     costs(arms,archives,records,out)
     matrices(arms,panels,base,names,archives,out)
+    retention(panels,archives,names,out)
     paired_table=comparisons(panels,names,out)
     rows=[dict(arm=a,**summary(panels[a])) for a in arms]
     save(out/'scores.csv',rows)
@@ -286,7 +344,7 @@ def run(records=HERE/'records',out=HERE/'report',primary=False):
         [[label(t['arm']),fmt(t['A']),fmt(t['P']),fmt(t['F'],True),fmt(t['gain'],True),
           t['lost'],t['won']] for t in rows])
     text(out/'README.md',['# Ouro × CRG 256k　顺序 LoRA 与 InfLoRA 的优化器比较',
-        '[预设协议与复现](../README.md) · [逐阶段矩阵](matrices.md) · [逐任务拆分](tasks.md) · [配对差](paired.md) · [训练和选向核验](training.md) · [总表 CSV](scores.csv)',
+        '[预设协议与复现](../README.md) · [逐阶段矩阵](matrices.md) · [逐任务拆分](tasks.md) · [配对差](paired.md) · [共同答对与旧题去向](retention.md) · [训练和选向核验](training.md) · [总表 CSV](scores.csv)',
         'Ouro-1.4B，原生四轮，种子 101，十任务，每阶段每项 256 道开发题，统一 vLLM 贪心解码。每条训练流均为本轮从初始状态训练。所有同一宿主配置在第一项的梯度范数、逐步交叉熵、更新范数、结束因子和生成结果完全一致。',
         '本页列出已完成的两对主比较，附加对照另行训练。' if primary else '',
         '## 逐组结果',scores,

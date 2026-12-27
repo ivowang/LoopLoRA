@@ -76,6 +76,10 @@
 | 顺序 LoRA | c118a54f8234b9c4 | a52dd163ad34e16e | 685876f6859cfba9 |
 | InfLoRA | ba6610f239bca8fc | 08f695095becf540 | 3ef2abe00cffde11 |
 
+### 第一次任务切换
+
+[第 2 项完整的 1,600 步统计](records/first-transition.csv)。顺序 LoRA 有 1,542 步采用跨轮提议，InfLoRA 有 1,549 步。两者分别有 58、51 步因原生一阶下降量非正而沿用原生更新，其他回退次数为零。已接受步离原生提议的距离除以原生步长，中位数分别为 0.284 和 0.404。实际写入的最大相对步长误差分别为 $5.66\times10^{-8}$ 以下和 $4.76\times10^{-8}$ 以下。上述是一步更新的数值核对，不包含生成准确率。逐步记录前 3,200 行的摘要保存在 journal 列。
+
 ## 复现入口
 
 从仓库根目录运行，依赖路径见 [run.sh](run.sh)。`LOOP_ADAM_ROOT` 控制权重、重启与原始评测输出的根路径。每个训练命令占用一张物理 GPU。下列示例使用顺序 LoRA，替换 `lora` 为 `inflora` 即为另一个宿主。第一个参数设为 `cpu` 的命令不使用显卡。跟踪器从已经保存的步骤补传，可以与训练同时运行。
@@ -102,3 +106,5 @@ bash experiments/loop_adam/run.sh cpu audit base lora-adam lora-loop
 全部记录就绪后，在仓库根目录执行 `python -m experiments.loop_adam.report` 从已归档的无文本记录重建总表、矩阵与配对区间。只复算两个宿主的主比较可加 `--primary --out /tmp/loop-adam-primary`。报告脚本只需 Python 与 NumPy。
 
 两个跨轮组都完成训练归档和一步重放后，执行 `bash experiments/loop_adam/run.sh cpu transfer_report --ingest` 逐份核对冻结状态、下一步日志和开发题分片。只使用仓库内的记录复算时执行 `python -m experiments.loop_adam.transfer_report`。每个状态先对旧任务等权平均，再计算新旧损失变化的符号组合。每阶段每项的 256 题各使用一次。同一道题会随阶段再次出现，各状态不作为独立重复训练处理。
+
+运行 `python -m experiments.loop_adam.figures` 从逐题计分绘制分差区间、逐任务学习与保留、逐阶段旧题变化。只看主比较可加 `--primary`。若已生成一步诊断报告，另绘制相同状态下的损失差。绘图使用 NumPy、Matplotlib 和 Droid Sans Fallback 中文字体，导出 PNG 与矢量 PDF。

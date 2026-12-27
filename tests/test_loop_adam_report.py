@@ -27,6 +27,24 @@ def synthetic(arm):
 
 
 class ReportTests(unittest.TestCase):
+    def test_transition_telescope_and_common_items(self):
+        names=list(map(str,range(10)))
+        x=r.cube(synthetic('lora-adam'),4)
+        y=x.copy()
+        y[-1,0,0]=1
+        y[-1,0,2]=1
+        s=r.transitions(x,names,'lora-adam')
+        self.assertEqual(len(s),45)
+        self.assertEqual(sum(v['net'] for v in s),-9)
+        rows,totals=r.joint(y,x,names,'lora-loop','lora-adam')
+        self.assertEqual(totals['both'],1)
+        self.assertEqual(totals['neither'],1)
+        self.assertEqual(totals['n'],18)
+        self.assertEqual(totals['end_gap'],2)
+        self.assertEqual(sum(v['gap'] for v in rows),2)
+        with self.assertRaises(ValueError):
+            r.transitions(x[:-1],names,'bad')
+
     def test_different_acceptance_denominators(self):
         yes=dict(stage=2,accepted=True,dim=2,tangent=.1,movable=.5,shift=.4,norm_error=0.,
                  gain_error=0.,change=-2.,reason="accepted")
