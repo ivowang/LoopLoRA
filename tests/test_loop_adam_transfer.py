@@ -116,3 +116,13 @@ class TransferTest(unittest.TestCase):
         self.assertEqual(verdict(x,y,g,2*z,risk)['reason'],'constraint')
         self.assertEqual(verdict(x,y,-g,z,risk)['reason'],'non_descent')
         self.assertEqual(verdict(x,y,g,torch.tensor([1.,0.,-1.]),risk)['reason'],'proxy')
+
+    def test_insufficient_chord_precision(self):
+        x=torch.ones(3)
+        y=x+torch.tensor([.0003,.0003,0.])
+        g=torch.tensor([-1.,0.,0.])
+        v=torch.tensor([0.,0.,float(y[1]-x[1])])
+        notes={}
+        self.assertIsNone(matched(x,y,g,v,.00015,notes))
+        self.assertEqual(notes['unpaired_reason'],'rounding')
+        self.assertGreater(notes['construction_error'],2.e-5)

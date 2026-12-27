@@ -1,5 +1,6 @@
 """Recompute the 54 frozen-state comparisons from text-free archived records."""
 import argparse
+from collections import Counter
 import hashlib
 import json
 import math
@@ -23,6 +24,16 @@ def sha(path):
     return hashlib.sha256(path.read_bytes()).hexdigest()
 
 
+def rejection(reasons):
+    freq=Counter(reasons)
+    labels=('accepted','non_descent','no_space','proxy','constraint','numerics','unchanged','unpaired')
+    require(set(freq)<=set(labels),'Invalid screening reason')
+    n=len(reasons)-freq['unchanged']-freq['unpaired']
+    k=n-freq['accepted']
+    return dict(checked=n,rejected=k,rejection_pct=100*k/n if n else None,
+                **{name:freq[name] for name in labels})
+
+
 def check_panels(item):
     ident,res=item['identity'],item['result']
     k,offset=ident['stage'],ident['offset']
@@ -30,6 +41,11 @@ def check_panels(item):
             'Invalid diagnostic state')
     orig,matched=res['original'],res['matched']
     require(orig['accepted']==res['actual']['accepted'],'Inconsistent applied proposal')
+    for a in (orig,matched,res['actual'],res['global_free']):
+        require((a['reason']=='accepted')==a['accepted'],'Incorrect rejection status')
+        if a['accepted']:
+            require(a['change']<0 and 0<=a['gain_error']<=1.e-5 and 0<=a['norm_error']<=1.e-5,
+                    'Accepted an invalid finite proposal')
     if matched['chord'] is not None:
         require(abs(orig['chord']-matched['chord'])<=2.e-5*res['actual']['radius'],'Unequal chords')
     require(len(res['panels'])==k,'Missing task')
@@ -37,6 +53,14 @@ def check_panels(item):
     if matched['chord'] is not None:
         keys.add('equal_chord')
     require(set(res['current'])==keys|{'before'},'Invalid training intervention')
+    meta=res.get('updates')
+    if meta is not None:
+        aliases=meta['aliases']
+        require(set(aliases)==keys and set(aliases.values())==set(meta['signatures'].values())
+                and aliases['loop']==aliases['raw_loop' if orig['accepted'] else 'adam']
+                and meta['signatures'][res['replay_sha256']]==aliases['loop']
+                and (res['global_free']['accepted'] or aliases['global_free']==aliases['adam']),
+                'Inconsistent proposal archive')
     for i,p in enumerate(res['panels'],1):
         ids=list(range(256))
         random.Random(101000+100*k+i).shuffle(ids)
@@ -47,6 +71,9 @@ def check_panels(item):
         for d in [p['ce'],res['current']]:
             require(all(math.isfinite(x) and x>=0 for x in d.values()),'Invalid loss')
             require(d['loop']==d['raw_loop' if orig['accepted'] else 'adam'],'Mismatched applied CE')
+            require(res['global_free']['accepted'] or d['global_free']==d['adam'],'Global fallback mismatch')
+            if meta is not None:
+                require(all(d[name]==d[ref] for name,ref in aliases.items()),'Duplicates with different CE')
 
 
 def stats(history,events,arm):
@@ -141,6 +168,8 @@ def contributions(item,names):
     pairable=nonzero and match['chord'] is not None
     row=dict(common,n=len(panels[0]['indices']),**res['geometry'],action=res['actual']['reason'],
              matched=match['reason'],nonzero=nonzero,pairable=pairable,chord=orig['chord'],
+             unpaired_reason=match.get('unpaired_reason'),construction_error=match.get('construction_error'),
+             global_reason=res['global_free']['reason'],
              both_pass=bool(pairable and orig['accepted'] and match['accepted']),
              global_accepted=res['global_free']['accepted'],
              ce_path_gap=max(abs(p['grad_ce']-p['ce']['adam']) for p in panels))
@@ -166,11 +195,18 @@ def form(v):
 
 
 def describe(items):
-    finite,local,divide,stages=[],[],[],[]
+    finite,local,divide,stages,checks=[],[],[],[],[]
     for host,rows in items.items():
         h=HOSTS[host]
         pairs=[r for r in rows if r['pairable']]
         both=[r for r in rows if r['both_pass']]
+        for key,title in [('action','跨轮'),('global_reason','全空间自选幅度'),('matched','全空间同弦长')]:
+            stat=rejection([r[key] for r in rows])
+            rate=stat['rejection_pct']
+            checks.append([h,title,stat['checked'],stat['accepted'],stat['rejected'],
+                           '—' if rate is None else f'{rate:.1f}%',
+                           *(stat[field] for field in ('non_descent','no_space','proxy','constraint','numerics',
+                                                        'unchanged','unpaired'))])
         divide.append([h,len(rows),sum(r['nonzero'] for r in rows),len(pairs),len(both),
                        sum(r['global_accepted'] for r in rows),f"{max(r['ce_path_gap'] for r in rows):.3g}"])
         for mode in ('loop','global'):
@@ -187,7 +223,7 @@ def describe(items):
             require(sum(r['n'] for r in group)==256,'Incomplete within-stage weighting')
             stages.append([h,k,*(form(weighted(group,mode+j)) for mode in ACTUAL for j in ('_new','_old')),
                            sum(r['action']=='accepted' for r in group)])
-    return finite,local,divide,stages
+    return finite,local,divide,stages,checks
 
 
 def run(records=HERE/'records',out=HERE/'report',ingest=False):
@@ -209,7 +245,7 @@ def run(records=HERE/'records',out=HERE/'report',ingest=False):
         rows.extend(states)
         sources.append([f'[{HOSTS[host]}](../records/{path.name})',sha(path)])
     out.mkdir(exist_ok=True,parents=True)
-    finite,local,divide,stages=describe(groups)
+    finite,local,divide,stages,checks=describe(groups)
     save(out/'transfer-states.csv',rows)
     save(out/'transfer-panels.csv',panels)
     signs=['有效','新旧均降','仅新降','仅旧降','新旧均升','至少一项持平']
@@ -228,6 +264,8 @@ def run(records=HERE/'records',out=HERE/'report',ingest=False):
         '## 配对范围与数值核验',
         '同弦长对照匹配原始提议离 Adam 的欧氏距离。下表的全空间采用指自行选择幅度的对照。最后一列为同一 Adam 参数下有梯度与无梯度前向所得分片平均 CE 的最大绝对差，单位为 nat/token，未乘倍率。实测损失全部使用无梯度前向。方向导数使用训练路径的自动微分估计。',
         table(['宿主','状态','非零弦长','可配对','共同通过','全空间采用','最大 CE 差'],divide),
+        '跨轮与自选幅度两组以 27 个预定状态为分母。同弦长组单列零弦长和无法配对的状态，并从拒绝率分母扣除。',
+        table(['宿主','提议','分母','接受','拒绝','拒绝率','非下降','无空间','代理未降','等式','数值','零弦长','无法配对'],checks,2),
         '这里均沿跨轮轨迹取状态。同一任务的开发题在不同阶段重复使用。一项内三个状态的题目不同。结果限于这些给定状态和题目上的局部读数。生成成绩使用完整独立训练流各阶段的 vLLM 评测。CSV 保留未乘倍率的值。',
         table(['逐状态记录','SHA-256'],sources)])
     return rows

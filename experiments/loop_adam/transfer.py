@@ -100,14 +100,18 @@ def geometry(s,g,u,t):
     return local,whole,info
 
 
-def matched(x,y,g,velocity,chord):
+def matched(x,y,g,velocity,chord,notes=None):
+    if notes is None:
+        notes={}
     if not chord:
         return y
     if velocity is None:
+        notes['unpaired_reason']='no_tangent'
         return None
     v=velocity.double().reshape_as(y)
     r=float(v.norm())
     if not r or chord>2*r*(1+1e-5):
+        notes['unpaired_reason']='radius'
         return None
     g=g.double()
     s=(y-x).double()
@@ -117,7 +121,10 @@ def matched(x,y,g,velocity,chord):
     err=max(abs(float((z-x).double().norm()/s.norm())-1),
             abs(float((g*(z-y)).sum()/(s.norm()*g.norm()).clamp_min(1e-300))),
             abs(float((z-y).double().norm())-chord)/float(s.norm()))
-    require(err<=2e-5,'Unmatched equal-chord intervention')
+    notes['construction_error']=err
+    if err>2.e-5:
+        notes['unpaired_reason']='rounding'
+        return None
     return z
 
 
@@ -225,8 +232,9 @@ def probe(e,trainer,group,rows,stage,offset,logged,dev,dest=None):
     original=verdict(x,y,g,raw,proxy.change)
     require(original['accepted']==action['accepted'],'Replay acceptance mismatch')
     chord=original['chord']
-    same=matched(x,y,g,whole,chord)
-    paired=verdict(x,y,g,same,proxy.change)
+    notes={}
+    same=matched(x,y,g,whole,chord,notes)
+    paired=dict(verdict(x,y,g,same,proxy.change),**notes)
     other,global_info=rotate(x,y,g,None,proxy)
     rep=trainer.rep
     require(torch.equal(rep.values(),z),'Different parameter write')

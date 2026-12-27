@@ -1,8 +1,19 @@
 import unittest
-from experiments.loop_adam.transfer_eval import check_capture, summarize
+from experiments.loop_adam.transfer_eval import check_capture, summarize, check_model
+from experiments.lgr.metrics import digest
 
 
 class GenerationTests(unittest.TestCase):
+    def test_weight_and_count_binding(self):
+        body=dict(tasks=['first','second'],arm='inflora-loop',
+                  training=dict(stages=[dict(weights='prefix')]))
+        cell=dict(position=2,name='loop',task='second',model=digest(['p','loop','prefix']),
+                  score=.5,status=[1,0])
+        check_model(body,2,{'file':'p'},cell)
+        for d in ({'position':1},{'task':'wrong'},{'name':'global_free'},{'model':'stale'},{'score':.8}):
+            with self.assertRaises(ValueError):
+                check_model(body,2,{'file':'p'},dict(cell,**d))
+
     def test_layout_and_matched_alternatives(self):
         cells=[dict(name='adam',position=1,ids='u',prompts='v',projection='x',status=[0,1]),
                dict(name='adam',position=2,ids='w',prompts='z',projection='x',status=[1,0]),

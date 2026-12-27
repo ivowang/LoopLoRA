@@ -2,7 +2,7 @@ import copy
 import unittest
 
 from experiments.loop_adam.transfer import panel
-from experiments.loop_adam.transfer_report import contributions, check_panels, weighted, counts
+from experiments.loop_adam.transfer_report import contributions, check_panels, weighted, counts, rejection
 
 
 def make(offset):
@@ -15,14 +15,26 @@ def make(offset):
         panels.append(dict(task=i,indices=panel(3,i,offset),ce=ce,grad_ce=4.,
                            entry_slopes=dict(loop=.25,**{'global':.2}) if i==3 else None,
                            slopes=slopes))
-    rec=dict(panels=panels,actual=dict(accepted=True,reason='accepted',radius=1.),
-             original=dict(accepted=True,chord=1.),matched=dict(accepted=False,chord=1.,reason='proxy'),
+    yes=dict(accepted=True,reason='accepted',change=-1.,norm_error=0.,gain_error=0.)
+    rec=dict(panels=panels,actual=dict(yes,radius=1.),
+             original=dict(yes,chord=1.),matched=dict(accepted=False,chord=1.,reason='proxy',change=.25),
              current=dict(before=5.,adam=4.,loop=3.,raw_loop=3.,equal_chord=4.,global_free=5.),
-             global_free=dict(accepted=True),geometry=dict(rho=1.,rho_all=1.2))
+             global_free=dict(yes),geometry=dict(rho=1.,rho_all=1.2))
     return dict(identity=ident,result=rec)
 
 
 class ReportTest(unittest.TestCase):
+    def test_finite_screen(self):
+        x=rejection(['accepted','non_descent','proxy','proxy','unchanged','unpaired'])
+        self.assertEqual(x['accepted'],1)
+        self.assertEqual(x['proxy'],2)
+        self.assertEqual(x['rejected'],3)
+        self.assertEqual(x['checked'],4)
+        self.assertEqual(x['rejection_pct'],75.)
+        self.assertIsNone(rejection(['unpaired'])['rejection_pct'])
+        with self.assertRaises(ValueError):
+            rejection(['invalid'])
+
     def test_reject_repeats_and_skip(self):
         a=make(400)
         check_panels(a)
@@ -35,6 +47,16 @@ class ReportTest(unittest.TestCase):
                 b['result']['panels'].pop()
             else:
                 b['result']['matched']['chord']=.8
+            with self.assertRaises(ValueError):
+                check_panels(b)
+
+    def test_inconsistent_finite_proposals(self):
+        for section,edit in [('global_free',dict(accepted=False,reason='proxy')),
+                             ('matched',dict(accepted=True)),
+                             ('matched',dict(accepted=True,reason='accepted',norm_error=0.,gain_error=0.)),
+                             ('global_free',dict(norm_error=.01))]:
+            b=make(800)
+            b['result'][section].update(edit)
             with self.assertRaises(ValueError):
                 check_panels(b)
 

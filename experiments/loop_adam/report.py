@@ -248,6 +248,7 @@ def movement(events):
                 tangent=median(active,'tangent'),signed_change=sum(r['change'] for r in rows),
                 max_gain_error=max(r['gain_error'] for r in rows),
                 max_norm_error=max(r['norm_error'] for r in rows),
+                **{f'dim_{i}':sum(r['dim']==i for r in rows) for i in range(5)},
                 **{k:why[k] for k in ('no_space','non_descent','proxy','numerics','constraint')})
 
 
@@ -321,6 +322,7 @@ def costs(arms,archives,records,out):
         table(['方法','训练 h','历史题次','历史处理 min','生成 min','峰值 GiB','已核标量'],main),
         '历史处理时间包括离开任务时的响应计分和标定，末项只计分。逐阶段诊断 CSV 的 improvement_all 与 improvement_accepted 分别以全部有历史的更新、其中接受的更新为分母，计算相对同状态 Adam 的平均代理误差下降。不同宿主和不同轨迹的代理绝对量纲受其历史响应影响。',
         '## 有历史时的 14,400 次更新',
+        '逐阶段 CSV 中 dim_0 至 dim_4 记录去掉当前梯度方向后的空间维数。非下降步在构造空间前回退，一并计入 dim_0。按样本与跨轮对照各自沿完整训练流更新，不能视为同一状态的比较。',
         '可动比例是正维空间内的可动半径除以原生步长的中位数。相对位移是已接受的候选与原生步的距离除以原生步长的中位数。回退次数分原因列出。两个误差上界统计实际写入，回退步的误差为零。全空间对照使用历史梯度确定的平面。具体数值、候选试步和训练批摘要在各自压缩日志中。',
         table(['方法','接受','接受 %','可动比例','相对位移','无空间','非下降','代理未降','数值','约束','最大范数误差','最大内积误差'],details)])
 

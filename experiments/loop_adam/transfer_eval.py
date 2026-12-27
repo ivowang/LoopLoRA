@@ -2,6 +2,7 @@
 import argparse
 from contextlib import nullcontext
 import json
+import math
 import os
 from pathlib import Path
 import time
@@ -38,6 +39,15 @@ def summarize(x,y):
     return dict(new=float(d[-1].mean()),old=float(d[:-1].mean()),
                 new_lost=int((d[-1]<0).sum()),new_won=int((d[-1]>0).sum()),
                 old_lost=int((d[:-1]<0).sum()),old_won=int((d[:-1]>0).sum()))
+
+
+def check_model(body,k,meta,cell):
+    prev=body['training']['stages'][k-2]['weights'] if body['arm']=='inflora-loop' else None
+    j=cell['position']
+    require(1<=j<=k and body['tasks'][j-1]==cell['task'] and
+            cell['model']==digest([meta['file'],cell['name'],prev]) and
+            math.isclose(sum(cell['status']),len(cell['status'])*cell['score'],abs_tol=1.e-10,rel_tol=0),
+            'Unmatched proposal, prompt panel or score')
 
 
 def process(root,arm,info,plan,ev,names,dev,spec,backend,worker,tok):
@@ -92,7 +102,7 @@ def process(root,arm,info,plan,ev,names,dev,spec,backend,worker,tok):
                             and header['torch']==spec['torch'],'Altered deployment')
                     scores=grade(task,rows,raw,header['score'])
                     cells.append(dict(name=name,position=j,task=task,ids=src['ids'],prompts=header['prompts'],
-                              model=model,projection=header['projection_sha256'],outputs=header['rows_sha256'],
+                              model=model,score=header['score'],projection=header['projection_sha256'],outputs=header['rows_sha256'],
                               status=[int(r['value']/100) for r in scores],elapsed=header['elapsed']))
             del weight
     check_capture(cells,meta['aliases'],k,len(res['panels'][0]['indices']))
@@ -146,6 +156,8 @@ def rows_for(probes,generations,body):
                 r['decoder']==digest(body['decoder']),'Wrong proposal or decoder')
         k=ident['stage']
         n=len(res['panels'][0]['indices'])
+        for c in r['cells']:
+            check_model(body,k,res['updates'],c)
         by=check_capture(r['cells'],res['updates']['aliases'],k,n)
         pairable=res['original']['chord']>0 and res['matched']['chord'] is not None
         for name,baseline in [('loop','adam'),('global_free','adam')]+([('raw_loop','equal_chord')] if pairable else []):
@@ -157,6 +169,7 @@ def rows_for(probes,generations,body):
 
 def report(records=HERE/'records',out=HERE/'report'):
     rows,summary,orig=[],[],[]
+    out.mkdir(parents=True,exist_ok=True)
     for h in HOSTS:
         arm=h+'-loop'
         probes=read(records/('transfer-'+arm+'.json.gz'))
