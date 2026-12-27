@@ -7,10 +7,9 @@ import numpy as np
 from experiments.lgr.figures import header, stripes, gap_plot, GRAY, INK, GRID, BLUE, UP, DOWN
 from experiments.lgr.metrics import require
 from experiments.lgr.report import text
-from .report import HERE, HOSTS, MODES, ORDER, cube, read, check_panels, paired, contrast_pairs
+from .report import HERE, HOSTS, MODES, cube, read, check_panels, paired, contrast_pairs, select_arms, selection_options
 
 COLUMNS=('即时分差   ΔA','保留贡献   −0.9ΔF','终点分差   ΔP')
-ACTUAL=('adam','loop')
 
 
 def gains(x,y):
@@ -154,10 +153,10 @@ def transfer_plot(plt,rows):
     return fig
 
 
-def run(records=HERE/'records',report=HERE/'report',primary=False):
+def run(records=HERE/'records',report=HERE/'report',primary=False,controls=None):
     from experiments.long_training_retention.figures import setup,save
     plt=setup()
-    arms=[a for a in ORDER if not primary or a.split('-')[1] in ACTUAL]
+    arms=select_arms(primary,controls)
     data=[read(records/(a+'.json.gz')) for a in arms]
     check_panels(data)
     names=data[0]['tasks']
@@ -183,5 +182,5 @@ if __name__=='__main__':
     cli=argparse.ArgumentParser(description=__doc__)
     cli.add_argument('--records',type=Path,default=HERE/'records')
     cli.add_argument('--report',type=Path,default=HERE/'report')
-    cli.add_argument('--primary',action='store_true')
+    selection_options(cli)
     run(**vars(cli.parse_args()))

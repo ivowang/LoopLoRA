@@ -165,6 +165,8 @@ $$
 
 本项利用已知的输出语法指定首 token。结论只描述给定起始符号后的条件生成，既不能替代无干预的模型成绩，也不能把全部续写差异解释成格式错误。该试验不改训练和部署时的解码规则。
 
+执行[条件生成与校验](jug_prefix.py)用 `bash experiments/loop_adam/run.sh 2 jug_prefix --generate`。生成完毕后用 `bash experiments/loop_adam/run.sh cpu jug_prefix --ingest` 读回原始 token、验证并存档。用 `python -m experiments.loop_adam.jug_prefix` 从仓库记录重建 `report/jug-prefix.md` 和同名 CSV。若变动了生成程序，需将原始生成目录与新版本分开保存。
+
 ## 复现入口
 
 从仓库根目录运行，依赖路径见 [run.sh](run.sh)。`LOOP_ADAM_ROOT` 控制权重、重启与原始评测输出的根路径。每个训练命令占用一张物理 GPU。下列示例使用顺序 LoRA，替换 `lora` 为 `inflora` 即为另一个宿主。第一个参数设为 `cpu` 的命令不使用显卡。跟踪器从已经保存的步骤补传，可以与训练同时运行。
@@ -189,6 +191,8 @@ bash experiments/loop_adam/run.sh cpu audit base lora-adam lora-loop
 ~~~
 
 全部记录就绪后，在仓库根目录执行 `python -m experiments.loop_adam.report` 从已归档的无文本记录重建总表、矩阵与配对区间。只复算两个宿主的主比较可加 `--primary --out /tmp/loop-adam-primary`。报告脚本只需 Python 与 NumPy。
+
+`report`、`errors` 和 `figures` 可用相同的范围参数。只重建四条主实验时加 `--primary`，重建主实验及全空间、正则两组对照时加 `--controls global penalty`。每个对照同时读取两个宿主的完整结果，任何一份不全都会中止。全部十条实验就绪后无需范围参数。
 
 两个跨轮组都完成训练归档和一步重放后，执行 `bash experiments/loop_adam/run.sh cpu transfer_report --ingest` 逐份核对冻结状态、下一步日志和开发题分片。只使用仓库内的记录复算时执行 `python -m experiments.loop_adam.transfer_report`。每个状态先对旧任务等权平均，再计算新旧损失变化的符号组合。每阶段每项的 256 题各使用一次。同一道题会随阶段再次出现，各状态不作为独立重复训练处理。
 

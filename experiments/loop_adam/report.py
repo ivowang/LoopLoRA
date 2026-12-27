@@ -17,6 +17,27 @@ HOSTS={'lora':'顺序 LoRA','inflora':'InfLoRA'}
 MODES={'adam':'Adam','loop':'跨轮重组','penalty':'历史正则','global':'全空间转向','sample':'按样本分组'}
 ORDER=tuple(f'{host}-{mode}' for host in HOSTS for mode in MODES)
 TASKS=np.arange(10)
+CONTROLS=('global','penalty','sample')
+
+
+def select_arms(primary=False,controls=None):
+    """Keep both hosts and both native controls even in an interim report."""
+    if controls is None:
+        if not primary:
+            return ORDER
+        controls=()
+    else:
+        require(not primary and len(set(controls))==len(controls)>0 and set(controls)<=set(CONTROLS),
+                'Specify complete control pairs only')
+    modes={'adam','loop',*controls}
+    return tuple(a for a in ORDER if a.split('-')[1] in modes)
+
+
+def selection_options(cli):
+    group=cli.add_mutually_exclusive_group()
+    group.add_argument('--primary',action='store_true')
+    group.add_argument('--controls',nargs='+',choices=CONTROLS,
+                       help='Include both hosts for the main experiment and these control pairs')
 
 
 def read(path):
@@ -425,8 +446,8 @@ def costs(arms,archives,records,out):
         table(['方法','阶段','约束回退','步数占比','步长占比','长度超限','内积超限','同时超限','仅变号','CE','原生步长'],checks) if checks else ''])
 
 
-def run(records=HERE/'records',out=HERE/'report',primary=False):
-    arms=[a for a in ORDER if not primary or a.split('-')[1] in ('adam','loop')]
+def run(records=HERE/'records',out=HERE/'report',primary=False,controls=None):
+    arms=select_arms(primary,controls)
     archives={arm:read(records/(arm+'.json.gz')) for arm in ('base',*arms)}
     require(all(data['arm']==arm for arm,data in archives.items()),'Mislabeled run')
     check_panels(list(archives.values()))
@@ -449,7 +470,8 @@ def run(records=HERE/'records',out=HERE/'report',primary=False):
         '[实验图](figures/README.md) · [终点分差集中在哪些任务，在哪个阶段出现](path.md) · [原生对照与历史记录](../README.md#本机原生复跑与历史记录)',
         '[倒水题的动作、二进制交替题的输出集中和矩阵原样返回](errors.md)',
         'Ouro-1.4B，原生四轮，种子 101，十任务，每阶段每项 256 道开发题，统一 vLLM 贪心解码。每条训练流均为本轮从初始状态训练。所有同一宿主配置在第一项的梯度范数、逐步交叉熵、更新范数、结束因子和生成结果完全一致。',
-        '本页列出已完成的两对主比较，附加对照另行训练。' if primary else '',
+        '本页列出已完成的两对主比较，附加对照另行训练。' if primary else
+        ('本页包括两对主比较和已核验的机制对照。其余对照尚未纳入。' if len(arms)<len(ORDER) else ''),
         '## 逐组结果',scores,
         'A 和 P 分别为刚学完各任务时及训练结束时的十项均分。F 对前九项计算刚学完到最终的净下降，故 P = A − 0.9 F。学习增益按第 2 至 10 项计算即时与学前之差，沿用此前的口径。逐项表另给出第一项的冻结底座分数。失答与新答对均在前九项的 2,304 道题上计数。',
         '## 跨轮方案相对各对照的配对差',paired_table,
@@ -470,6 +492,6 @@ if __name__=='__main__':
     cli=argparse.ArgumentParser()
     cli.add_argument('--records',type=Path,default=HERE/'records')
     cli.add_argument('--out',type=Path,default=HERE/'report')
-    cli.add_argument('--primary',action='store_true')
+    selection_options(cli)
     for row in run(**vars(cli.parse_args())):
         print(row)

@@ -9,7 +9,7 @@ import re
 
 from experiments.lgr.metrics import digest, require
 from experiments.lgr.report import save, table, text
-from .report import HERE, ORDER, check_panels, label, read
+from .report import HERE, check_panels, label, read, select_arms, selection_options
 
 
 # The entire prediction must be made of original moves and separators. No
@@ -114,9 +114,8 @@ def collect(body,root,dev):
     return dict(arm=body['arm'],source=digest(body),masks=masks,ref10=ref10)
 
 
-def run(primary=False,ingest=False,records=HERE/'records',out=HERE/'report'):
-    bodies=[read(records/(arm+'.json.gz')) for arm in ORDER
-            if not primary or arm.split('-')[1] in ('adam','loop')]
+def run(primary=False,ingest=False,records=HERE/'records',out=HERE/'report',controls=None):
+    bodies=[read(records/(arm+'.json.gz')) for arm in select_arms(primary,controls)]
     check_panels(bodies)
     order=bodies[0]['tasks']
     require([order[i] for i in (1,2,6,7)]==['binary_alternation','binary_matrix','jugs','rotate_matrix'],
@@ -179,6 +178,6 @@ def run(primary=False,ingest=False,records=HERE/'records',out=HERE/'report'):
 
 if __name__=='__main__':
     p=argparse.ArgumentParser(description=__doc__)
-    p.add_argument('--primary',action='store_true')
+    selection_options(p)
     p.add_argument('--ingest',action='store_true')
     run(**vars(p.parse_args()))

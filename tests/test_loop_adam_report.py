@@ -27,6 +27,18 @@ def synthetic(arm):
 
 
 class ReportTests(unittest.TestCase):
+    def test_partial_reports_are_symmetric_across_hosts(self):
+        primary=('lora-adam','lora-loop','inflora-adam','inflora-loop')
+        self.assertEqual(r.select_arms(True),primary)
+        self.assertEqual(r.select_arms(),r.ORDER)
+        self.assertEqual(r.select_arms(controls=['global']),primary[:2]+('lora-global',)+primary[2:]+('inflora-global',))
+        self.assertEqual(len(r.select_arms(controls=['global','penalty'])),8)
+        for bad in ([],['global','global'],['not-a-control'],['loop']):
+            with self.assertRaises(ValueError):
+                r.select_arms(controls=bad)
+        with self.assertRaises(ValueError):
+            r.select_arms(True,['global'])
+
     def test_history_gap_counts_only_seen_tasks_and_separates_arrival(self):
         a=np.zeros((10,10,4),dtype=float)
         b=a.copy()
