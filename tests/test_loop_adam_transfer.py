@@ -1,4 +1,5 @@
 import unittest
+from unittest.mock import patch
 import torch
 import numpy as np
 from experiments.loop_adam.transfer import panel, geometry, matched, spectrum, check_step, verdict
@@ -62,6 +63,16 @@ class TransferTest(unittest.TestCase):
         l,w,m=geometry(s,g,u[:1],u[3])
         self.assertIsNone(l)
         self.assertIsNotNone(w)
+
+    def test_report_degenerate_frame(self):
+        u=torch.eye(4,dtype=torch.double)
+        with patch('experiments.loop_adam.transfer.frame',side_effect=ArithmeticError):
+            l,w,geo=geometry(u.sum(0),-u[0],u,-u[-1])
+        self.assertIsNone(l)
+        self.assertIsNotNone(w)
+        self.assertIsNone(geo['tangent_fraction'])
+        self.assertIsNone(geo['slope_loop'])
+        self.assertFalse(geo['frame_ok'])
 
     def test_spectrum_and_zero_rank(self):
         a=torch.tensor([[[1.,0.],[0.,1.]],[[0.,1.],[0.,0.]]])

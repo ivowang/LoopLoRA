@@ -58,9 +58,13 @@ def geometry(s,g,u,t):
     """Descent velocity per radian of the movable component in each space."""
     cols=torch.cat([s[None],g[None],u]).flatten(1).double()
     gram=(cols@cols.T).cpu().numpy()
-    B,p=frame(gram)
-    E=torch.as_tensor(B.T,device=u.device)@cols[2:]
-    rho=float(np.linalg.norm(p))
+    try:
+        if not np.isfinite(gram).all():
+            raise ArithmeticError('Non-finite frame')
+        B,p=frame(gram)
+    except (ArithmeticError,np.linalg.LinAlgError):
+        B,p=None,np.empty(0)
+    rho=float(np.linalg.norm(p)) if B is not None else None
     t=t.double().flatten()
     tol=max(1e-15,1e-11*float(t.norm()))
     p=torch.as_tensor(p,device=u.device)
@@ -72,6 +76,7 @@ def geometry(s,g,u,t):
     local=None
     local_length=0.
     if len(p)>1 and rho>1e-10:
+        E=torch.as_tensor(B.T,device=u.device)@cols[2:]
         projected=remove(E@t,p)@E
         local_length=float(projected.norm())
         if local_length>tol:
@@ -88,8 +93,10 @@ def geometry(s,g,u,t):
         else:
             full_length=0.
     require(local_length<=full_length*(1+1e-5)+1e-10,'Invalid tangent nesting')
-    info=dict(rho=rho,rho_all=full_radius,slope_loop=rho*local_length,
-              slope_global=full_radius*full_length,tangent_fraction=local_length/full_length if full_length else None)
+    info=dict(frame_ok=B is not None,rho=rho,rho_all=full_radius,
+              slope_loop=rho*local_length if B is not None else None,
+              slope_global=full_radius*full_length,
+              tangent_fraction=local_length/full_length if B is not None and full_length else None)
     return local,whole,info
 
 

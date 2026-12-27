@@ -52,7 +52,8 @@ def persist(dest,payload):
     hrec=history.with_suffix('.json')
     if hrec.exists():
         meta=json.loads(hrec.read_text())
-        if meta['signature']!=sig or meta['content']!=history_hash or not history.is_file():
+        if (meta['signature']!=sig or meta['content']!=history_hash or not history.is_file()
+                or sha(history)!=meta['sha']):
             raise ValueError('History changed during stage')
         hs=meta['sha']
     else:
@@ -89,8 +90,7 @@ def collect(arm):
     for g in steps():
         record=dest/f'state-{g}.json'
         if record.exists():
-            if json.loads(record.read_text())['signature']!=sig:
-                raise ValueError('Stale snapshot')
+            restore(dest,g,sig)
             continue
         while not (source/'tip.json').exists() or json.loads((source/'tip.json').read_text())['g']<g:
             time.sleep(15)

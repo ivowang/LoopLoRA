@@ -28,3 +28,6 @@ class Snapshots(unittest.TestCase):
             (path/"state-2400.pt").write_bytes(b"mutated")
             with self.assertRaises(ValueError):
                 restore(path,2400,"k")
+            (path/'history-2.pt').write_bytes(b'mutated')
+            with self.assertRaises(ValueError):
+                persist(path,data)
