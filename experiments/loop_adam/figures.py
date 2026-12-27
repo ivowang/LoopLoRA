@@ -125,7 +125,7 @@ def old_by_stage(plt,panels,names):
         ax.set_yticks([*range(9),9.2],labs if not index else ['']*10)
         ax.set_xticks(range(9),[f'{i:02}' for i in range(2,11)])
         ax.tick_params(axis='both',length=0,labelsize=10.6,pad=6)
-    fig.text(.034,.073,'净新增答对数为本阶段新答对减失答。正数表示跨轮组相对多保留或多恢复了题目。两个面板颜色尺度相同。',fontsize=10.5,color=GRAY)
+    fig.text(.034,.073,'净新增答对数为本阶段新答对减失答。正数表示跨轮组增幅更大或降幅更小，也可能两组都在下降。两个面板颜色尺度相同。',fontsize=10.5,color=GRAY)
     fig.text(.034,.037,'每格对应同一旧任务的 256 道开发题。所有单元格的总和乘以 100 / 2,560，得到该宿主的保留贡献（百分点）。',fontsize=10.5,color=GRAY)
     return fig
 
