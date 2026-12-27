@@ -129,6 +129,8 @@ $$
 
 两种宿主在第一次更新前的初始批 CE 均为本机 4.678844、历史记录 4.689050。此时还未执行跨轮转向。该对照未分离计算环境中各因素的作用。所有优化器分差均采用本机同一宿主的重新训练结果。归档复算需要本地 Git 可读取 CSV 中的两个源提交。完整归档后运行 `python -m experiments.loop_adam.reference`。
 
+[本机 InfLoRA 原生 Adam](records/inflora-adam.json.gz)的即时、终点和前九项净遗忘依次为 51.02、50.94、0.09。即时至终点失答 32 题，新增答对 30 题。相对[历史 InfLoRA](../lgr/records/256000/inflora.json.gz)终点 54.92，本机终点少答对 102 题，差 −3.9844 个百分点。其中 binary_alternation 一项少 74 题，计入十项平均后贡献 −2.8906 个百分点。[本机逐步日志](records/logs/inflora-adam.json.gz)。
+
 ## 复现入口
 
 从仓库根目录运行，依赖路径见 [run.sh](run.sh)。`LOOP_ADAM_ROOT` 控制权重、重启与原始评测输出的根路径。每个训练命令占用一张物理 GPU。下列示例使用顺序 LoRA，替换 `lora` 为 `inflora` 即为另一个宿主。第一个参数设为 `cpu` 的命令不使用显卡。跟踪器从已经保存的步骤补传，可以与训练同时运行。
