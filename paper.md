@@ -249,6 +249,30 @@ $$
 
 [训练实现、对照与预算](experiments/lgr/README.md)
 
+### 2.5 固定步长与一阶下降量的跨轮优化器
+
+每批只计算末轮任务交叉熵。将共享参数 $\theta$ 的四次使用视为数值相同的四个变量，记通过完整循环反传得到的贡献为 $g_d$，总梯度为 $g=\sum_d g_d$。原生 AdamW 使用裁剪后的总梯度，产生更新 $s_A$。另用同一裁剪系数分别累积四份一阶矩，结合总梯度的二阶矩得到
+
+$$
+u_d=-\eta\frac{\hat m_d}{\sqrt{\hat v}+\epsilon},\qquad
+\mathcal N=\operatorname{span}\{u_1,\ldots,u_4\}\cap g^\perp.
+$$
+
+取 $\mathcal N$ 的正交列基 $E$，令 $p=E^\top s_A$。在 $\|z\|=\|p\|$ 上选取 $s=s_A+E(z-p)$。由于 $g^\top E=0$，两步对当前损失的一阶变化相等。沿 $\mathcal N$ 的分量由 $Ep$ 替换为等长的 $Ez$，其正交补不变，因此 $\|s\|=\|s_A\|$。等式以同一训练状态下的可训练因子为坐标。原生一阶矩和二阶矩不因重组而改写。
+
+每项 $i$ 结束时，记各投影 $\ell$ 的有效适配增量为 $M_{i\ell}$，投影输入的未中心化二阶矩为 $C_{i\ell}$。每道训练题与每次调用等权，在题内对非填充位置取平均。第 $k$ 项的历史响应误差为
+
+$$
+\mathcal R(M)=\frac{1}{k-1}\sum_{i<k,\ell}
+\left\|(M_\ell-M_{i\ell})C_{i\ell}^{1/2}\right\|_F^2.
+$$
+
+保存各投影的 $C_{i\ell}$、$M_{i\ell}C_{i\ell}$ 和 $\operatorname{tr}(M_{i\ell}C_{i\ell}M_{i\ell}^\top)$ 的历史均值即可计算该量。在 $\theta+s_A$ 处线性化适配增量，求解球面上的二次最小化，再以实际写入精度的因子乘积复核。只对原生下降步采用严格降低 $\mathcal R$ 且通过等式误差检查的候选，其他情况沿用原生步。第一项无历史约束。
+
+顺序 LoRA 在同一对输入与输出因子上连续更新。InfLoRA 的输入基按任务确定，优化器只调整当前可训练输出因子的更新。两者均在推理前将增量合入 Q/V。训练中额外保存的历史统计和分轮动量不参与推理。
+
+[完整推导与局部迁移判据](docs/superpowers/specs/2026-12-27-loop-optimizer-design.md) · [预算、对照与复现](experiments/loop_adam/README.md)
+
 ## 3. 两种 Fisher 基线
 
 两种秩 8 配置使用相同的逐任务 LoRA、标定样本、探针观测总数、摘要秩和历史正则。区别在于估计 Fisher 时使用哪些读出以及如何分配六次观测。
