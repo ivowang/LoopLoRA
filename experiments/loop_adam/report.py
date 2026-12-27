@@ -460,14 +460,29 @@ def reconstruction(rows):
     return result
 
 
+def penalty_scale(rows):
+    p=np.array([q['penalty_norm'] for q in rows])
+    n=np.array([q['norm'] for q in rows])
+    require(len(rows) and np.isfinite(p).all() and np.isfinite(n).all() and (p>=0).all() and
+            (n>0).all(),'Undefined history gradient scale')
+    q=np.quantile(100*p/n,[.1,.5,.9])
+    return dict(count=len(rows),regularizer=float(np.median(p)),combined=float(np.median(n)),
+                pct_p10=q[0],pct_p50=q[1],pct_p90=q[2],over_100=int(np.sum(p>n)))
+
+
 def costs(arms,archives,records,out):
     main,details,mech,durations,recon=[],[],[],[],[]
-    checks=[]
+    checks,relative=[],[]
     native,first=None,{}
     for arm in arms:
         a=archives[arm]
         tr=a['training']
         hist=verified_events(records,arm,tr)
+        if arm.endswith('-penalty'):
+            require(all(('penalty_norm' in r)==(r['stage']>1) for r in hist),'Incorrect penalty coverage')
+            for k in (0,*range(2,11)):
+                steps=[r for r in hist if r['stage']>1 and (k==0 or r['stage']==k)]
+                relative.append(dict(arm=arm,stage=k or 'all',**penalty_scale(steps)))
         checks_split=reconstruction(hist)
         require(bool(checks_split)==arm.endswith(('-loop','-sample')),'Unexpected decomposition diagnostics')
         recon.extend(dict(arm=arm,**q) for q in checks_split)
@@ -516,6 +531,7 @@ def costs(arms,archives,records,out):
     recon_rows=[[label(r['arm']), '各项首步' if r['which']=='start' else '其余步',r['count'],
                  *(f"{r[k]:.3g}" for k in ('split_error_max','sum_error_p50','sum_error_p99','sum_error_max')),
                  r['max_sum_g'],f"{r['max_sum_shift']:.3g}",r['large_sum']] for r in recon if r['which']!='all']
+    save(out/'penalty.csv',relative)
     text(out/'training.md',['# 训练与选向核验','[汇总](README.md) · [成本 CSV](costs.csv) · [逐阶段诊断 CSV](steps.csv)',
         '各组监督量都是 256,000 题次、4,616,784 个答案 token、16,000 次更新。InfLoRA 在各阶段开始与结束另用 128 题标定，合计 2,560 题次。表中历史标定列单独统计优化器增加的开销。训练时间为训练器累计计时，含历史标定和中途保存。生成时间为各格生成用时之和。峰值为训练进程分配的显存。SwanLab 项目为 loora，列出已通过云端读回核验的标量数。',
         table(['方法','训练 h','历史题次','历史处理 min','生成 min','峰值 GiB','已核标量'],main),
@@ -525,6 +541,12 @@ def costs(arms,archives,records,out):
         'InfLoRA 的 gram_median 对训练时保存的 FP32 投影矩阵求双精度特征值，再按 PyTorch 的定义取下中位数。[独立谱统计](../records/spectra.csv)从输入矩开始用双精度投影，对两个中间值取平均。',
         '可动比例是正维空间内的可动半径除以原生步长的中位数。相对位移是已接受的候选与原生步的距离除以原生步长的中位数。回退次数分原因列出。两个误差上界统计实际写入，回退步的误差为零。全空间对照使用历史梯度确定的平面。具体数值、候选试步和训练批摘要在各自压缩日志中。',
         table(['方法','接受','接受 %','可动比例','相对位移','无空间','非下降','代理未降','数值','约束','最大范数误差','最大内积误差'],details),
+        '## 历史正则在联合裁剪前的梯度量级' if relative else '',
+        '历史列和合计列分别为历史正则梯度、任务与正则相加后的总梯度的范数中位数。比值列先逐步相除再取分位数，分母含历史梯度。当两个向量部分抵消时，比值可超过 100%。这些量在裁剪和 AdamW 预处理之前测量，无法直接换算成参数更新中的比例。[各阶段 CSV](penalty.csv)' if relative else '',
+        table(['方法','步数','历史','合计','比值 P10 %','比值 P50 %','比值 P90 %','超过 100% 的步数'],
+              [[label(r['arm']),r['count'],*(f"{r[key]:.5g}" for key in
+                ('regularizer','combined','pct_p10','pct_p50','pct_p90')),r['over_100']]
+               for r in relative if r['stage']=='all']) if relative else '',
         '## 四份贡献相加的数值误差',
         '梯度误差是四份数据梯度相加并乘以原裁剪系数后，距实际总梯度的相对范数。方向误差是四份预条件方向之和距原生 Adam 参数增量的相对范数。原生提议来自实际 AdamW 更新，四份方向只用来确定候选空间。方向误差与最终写入的范数、内积误差是不同的量。',
         '表中三列方向误差依次为中位数、第 99 百分位和最大值。峰值步号为方向误差最大的步骤。该步相对位移指实际调整与原生步的距离除以原生步长，未调整记零。最后一列是方向误差超过 0.01 的步数，只用于事后统计。各项首步均单列，顺序 LoRA 的动量跨项延续，InfLoRA 每项重置。[分组明细](reconstruction.csv)',

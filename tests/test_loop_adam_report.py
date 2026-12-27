@@ -29,6 +29,15 @@ def synthetic(arm):
 
 
 class ReportTests(unittest.TestCase):
+    def test_regularizer_scale_is_a_quantile_of_preclip_ratios(self):
+        rows=[dict(penalty_norm=p,norm=n) for p,n in [(0.,1.),(.1,.2),(3.,2.)]]
+        ratios=r.penalty_scale(rows)
+        self.assertEqual(ratios['pct_p50'],50.)
+        self.assertEqual(ratios['over_100'],1)
+        self.assertAlmostEqual(ratios['pct_p90'],130.)
+        with self.assertRaises(ValueError):
+            r.penalty_scale([dict(penalty_norm=.1,norm=0.)])
+
     def test_simultaneous_endpoint_radius_pools_matched_draws(self):
         # One pair of tasks, two questions per task and four common resamples.
         delta=np.array([[[1,0],[0,0]],[[0,0],[1,-1]]],dtype=float)

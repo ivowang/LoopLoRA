@@ -1,9 +1,25 @@
 import unittest
 import torch
-from experiments.loop_adam.cumulative import energy, mapping, branches, grouped, check_anchors
+from experiments.loop_adam.cumulative import energy, mapping, branches, grouped, check_anchors, fixed_penalty
 
 
 class CumulativeTest(unittest.TestCase):
+    def test_regularizer_uses_the_unchanged_primary_denominator(self):
+        pairs=[dict(stage=3,old=i,model='penalty',source=s,energy=50.*i,response=2.*i+d)
+               for i in (1,2) for s,d in [('adam',0.),('loop',2.)]]
+        import numpy as np
+        x=np.zeros((10,10,2),dtype=float)
+        x[0,0]=1
+        x[2,0,0]=1
+        result=fixed_penalty(pairs,x,3,8.)
+        self.assertAlmostEqual(result['penalty_relative'],.5)
+        self.assertAlmostEqual(result['penalty_retention'],-25.)
+        self.assertAlmostEqual(fixed_penalty(pairs,x,3,2.,1)['penalty_relative'],1.5)
+        with self.assertRaises(ValueError):
+            fixed_penalty(pairs[1:],x,3,8.)
+        with self.assertRaises(ValueError):
+            fixed_penalty(pairs+[pairs[0]],x,3,8.)
+
     def test_anchor_consistency(self):
         inp=[dict(old=1,stage=i,model=m,source=s,energy=4.,response=float(i)+(m=='loop'))
              for i in range(2,11) for m in ('adam','loop') for s in ('adam','loop')]

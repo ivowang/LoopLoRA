@@ -2014,6 +2014,8 @@ $$
 
 **历史正则与同宿主 Adam 的事后比较。** 顺序 LoRA 刚学完少答对 44 题，之后旧题的净变化多 257 题，终点多答对 213 题，均分差 +8.32 个百分点。终点增量中 binary_matrix 和 rotate_matrix 分别占 88 和 84 题。前九项刚学完时共同答对 1,060 题，历史正则组在终点保留 604 题，Adam 保留 404 题，其中 342 题两组均保留。InfLoRA 刚学完多答对 30 题，之后旧题的净变化多 3 题，终点多答对 33 题，均分差 +1.29 个百分点。binary_alternation 贡献 23 题。[同一宿主下的配对差](experiments/loop_adam/report/adam.md) · [逐项拆分](experiments/loop_adam/report/adam-tasks.csv)
 
+在两条历史正则轨迹的第 2 至 10 项，每一步用正则梯度范数除以任务与正则相加后的总梯度范数。顺序 LoRA 的 14,400 个比值中位数为 7.942%，InfLoRA 为 0.0338%。测量在梯度裁剪和 AdamW 预处理之前进行。两项梯度可能部分抵消，顺序 LoRA 有 313 步的比值超过 100%。[各阶段梯度分位数](experiments/loop_adam/report/penalty.csv)
+
 顺序 LoRA 在必须改变输入的 233 道 binary_matrix 题中，Adam 和历史正则刚学完分别答对 232 和 229 题，学完下一项后为 68 和 223 题，终点为 0 和 80 题。相应的 192 道 rotate_matrix 题中，刚学完分别答对 191 和 178 题，学完下一项后为 46 和 103 题，终点为 5 和 89 题。两个子集在终点合计有 164 题只有历史正则答对，其中 160 题两组的输出均格式有效且未到长度上限。Adam 在这 160 题中有 75 题原样返回输入，85 题输出其他错误矩阵。没有只由 Adam 答对的题。[矩阵题逐阶段曲线](experiments/loop_adam/report/figures/matrices.pdf) · [同题计数](experiments/loop_adam/report/errors-matrix-pairs.csv)
 
 **阶段内的位移。** 事后对每项的 1,600 个实际因子更新 $s_t$ 计算 $D=\|\sum_t s_t\|$ 和 $S=\sqrt{\sum_t\|s_t\|^2}$。由 $D^2-S^2=2\sum_{t<u}\langle s_t,s_u\rangle$，$D/S<1$ 表示各对更新的内积和为负。第 2 至 10 阶段，两种宿主的全空间转向均有 9 个阶段满足此条件，原生 Adam 与跨轮重组均为 0 个。按 Adam、跨轮、全空间的顺序，顺序 LoRA 的九阶段 $D/S$ 中位数为 4.012、3.792、0.363，InfLoRA 为 4.768、4.278、0.042。各轨迹独立演化，单步约束在同一状态内核对。[逐阶段训练损失、位移与即时得分](experiments/loop_adam/report/motion.md) · [净位移比与学习增益图](experiments/loop_adam/report/figures/motion.pdf)

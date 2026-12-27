@@ -75,7 +75,9 @@ D^m_{ik}=\sum_\ell\|(M^m_{k\ell}-M^m_{i\ell})(C^\star_{i\ell})^{1/2}\|_F^2,\qqua
 E_i^\star=\frac12\sum_{m,\ell}\|M^m_{i\ell}(C^\star_{i\ell})^{1/2}\|_F^2 .
 $$
 
-两边共同使用同一输入分布和能量分母。表格逐项报告 $100D^m_{ik}/E_i^\star$。汇总时将跨任务的分子之和除以分母之和。并列报告同一阶段实际开发题成绩相对任务刚学完时的变化。这里把输入固定在历史状态，不含上游表征随训练改变的影响。两种输入分布在训练后汇总，不参与选向。另用各自的原生输入复算训练中记录的目标，核查计算差异。
+两边共同使用同一输入分布和能量分母。表格逐项报告 $100D^m_{ik}/E_i^\star$。汇总时将跨任务的分子之和除以分母之和。并列报告同一阶段实际开发题成绩相对任务刚学完时的变化。这里把输入固定在历史状态，不含上游表征随训练改变的影响。两种输入分布在训练后汇总，不参与选向。另在跨轮组自己的历史输入上复算训练时记录的响应偏移，核查计算差异。
+
+**事后加入历史正则的权重。** 历史正则的生成结果出来后、完整的累计响应测量开始前，补充测量第三条轨迹在上述相同输入上的偏移。固定 $C_i^\star$ 与 $E_i^\star$，只替换分子里的历史正则组退出增量和阶段 $k$ 的增量。额外读取两种宿主各十份已训练权重，没有额外的训练题前向。该组既不提供输入分布也不参与分母，故这个量不等于历史正则训练时在自己特征上计算的目标。主比较的输入、分母和模型均保持不变。
 
 **第一次切换的独立算术复核。** 第一项结束时两种更新方式在同一宿主下权重相同。取第二项冻结状态中保存的首项输入二阶矩，使用 CPU 重建第一和第二阶段的 FP32 投影增量，将两者转为 FP64 后直接计算响应差。表中前三个数值列为平方响应的未归一化总量，后两列为相对退出能量的比例乘 100。这里直接比较两条轨迹，不将各步代理下降量相加。
 
@@ -86,7 +88,7 @@ $$
 
 跨轮偏移与训练记录中 exit_risk 的绝对差除以退出能量分别为 $4.85\times10^{-8}$ 和 $5.90\times10^{-9}$。两种宿主的分母和适配参数化不同。偏移是历史 Q/V 输入上的连续量，不等于开发题失答率。
 
-两对主实验结束后各在一张空卡执行 `bash experiments/loop_adam/run.sh 2 cumulative lora` 与 `bash experiments/loop_adam/run.sh 3 cumulative inflora`。单宿主额外使用 27,200 个无梯度训练题次。归档用 `bash experiments/loop_adam/run.sh cpu cumulative --ingest`，从仓库复算用 `python -m experiments.loop_adam.cumulative`。
+两对主比较与两个历史正则组全部归档后，各在一张空卡执行 `bash experiments/loop_adam/run.sh 2 cumulative lora` 与 `bash experiments/loop_adam/run.sh 3 cumulative inflora`。单宿主额外使用 27,200 个无梯度训练题次。归档用 `bash experiments/loop_adam/run.sh cpu cumulative --ingest`，从仓库复算用 `python -m experiments.loop_adam.cumulative`。
 
 ## 实现与预检
 

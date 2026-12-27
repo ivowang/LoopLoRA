@@ -14,6 +14,7 @@ from .report import HERE,HOSTS,read,cube,check_panels
 from .transfer_report import sha
 
 PAIR=('adam','loop')
+MODELS=(*PAIR,'penalty')
 
 
 def branches(state,plain):
@@ -76,6 +77,19 @@ def check_anchors(rows):
                     'Identical first-task inputs with unequal scores')
 
 
+def fixed_penalty(rows,x,k,base,old=None):
+    """Evaluate a third trajectory on exactly the two primary input distributions."""
+    ids=range(1,k) if old is None else [old]
+    subset=[r for r in rows if r['stage']==k and r['old'] in ids]
+    require(len(subset)==2*len(ids) and {(r['source'],r['old']) for r in subset}==set(product(PAIR,ids))
+            and all(r['model']=='penalty' and math.isfinite(r['response']) and r['response']>=0.
+                    and math.isfinite(r['energy']) and r['energy']>0. for r in subset)
+            and math.isfinite(base) and base>0.,'Invalid regularizer measurements')
+    pooled=float(np.mean([r['response'] for r in subset]))
+    return dict(penalty_pooled=pooled,penalty_relative=pooled/base,
+                penalty_retention=float(100*np.mean([x[k-1,j-1]-x[j-1,j-1] for j in ids])))
+
+
 def run(host):
     import torch
     from experiments.inflora_scaling import engine
@@ -88,7 +102,7 @@ def run(host):
     data={}
     manifests={}
     info={}
-    for m in PAIR:
+    for m in MODELS:
         folder=train.root()/f'{host}-{m}'
         cfg=json.loads((folder/'manifest.json').read_bytes())
         require(cfg==train.configuration(host,m,train.SCHEDULE,engine.identity(train.TAG)),'Training source mismatch')
@@ -96,8 +110,9 @@ def run(host):
         require(json.loads((folder/'complete.json').read_bytes())['signature']==sig,'Expected finished run')
         data[m]={k:train.load_stage(folder,k,sig) for k in range(1,11)}
         info[m]=[json.loads((folder/f'stage-{k}.json').read_bytes())['weights'] for k in range(1,11)]
-    require(info['loop'][0]==info['adam'][0],'First checkpoint differs')
+    require(len({info[m][0] for m in MODELS})==1,'First checkpoint differs')
     stats=[]
+    extra=[]
     timing=[]
     with torch.no_grad(),load_backend(train.TAG) as backend:
         e=engine.Learner(train.TAG,backend,mixed=plain)
@@ -122,23 +137,24 @@ def run(host):
             require(original['signature']==manifests['loop'] and original['history']['count']==i and
                     torch.equal(history.cpu(),original['history']['c']),'Online and offline input moments differ')
             del original
-            for m in PAIR:
+            for m in MODELS:
                 anchor=mapping(data[m][i],2048,device)
+                dest=stats if m in PAIR else extra
                 base={source:energy(anchor,cc) for source,cc in cov.items()}
                 for k in range(i+1,11):
                     change=mapping(data[m][k],2048,device).sub_(anchor)
                     for source,cc in cov.items():
-                        stats.append(dict(stage=k,old=i,model=m,source=source,energy=base[source],
-                                          response=energy(change,cc)))
+                        dest.append(dict(stage=k,old=i,model=m,source=source,energy=base[source],
+                                         response=energy(change,cc)))
                     del change
                 del anchor
             e.check_base()
             timing.append(dict(old=i,positions=positions,passes=1 if i==1 else 2,history_exact=True,
                                seconds=time.monotonic()-start))
             print(host,timing[-1],flush=True)
-    check_anchors(stats)
+    check_anchors(stats+extra)
     write(train.root()/'cumulative'/(host+'.json'),dict(host=host,signatures=manifests,weights=info,
-          driver=sha(Path(__file__)),rows=stats,timing=timing,elapsed=time.monotonic()-t))
+          driver=sha(Path(__file__)),rows=stats,penalty=extra,timing=timing,elapsed=time.monotonic()-t))
 
 
 def measure(rows,arrays,k,names,old=None):
@@ -155,18 +171,21 @@ def measure(rows,arrays,k,names,old=None):
 def verify(obj,host,records):
     require(obj['host']==host and len(obj['rows'])==180 and len(obj['timing'])==9 and
             obj['driver']==sha(Path(__file__)),'Wrong drift experiment')
-    check_anchors(obj['rows'])
-    runs={m:read(records/f'{host}-{m}.json.gz') for m in PAIR}
+    require(len(obj['penalty'])==90,'Incomplete secondary trajectory')
+    check_anchors(obj['rows']+obj['penalty'])
+    runs={m:read(records/f'{host}-{m}.json.gz') for m in MODELS}
     check_panels(list(runs.values()))
     for m,r in runs.items():
         train=r['training']
         require(r['arm']==host+'-'+m and digest(train['manifest'])==obj['signatures'][m]
                 and [s['weights'] for s in train['stages']]==obj['weights'][m],'Changed weights')
-    require(obj['weights']['loop'][0]==obj['weights']['adam'][0],'Not matched at first exit')
+    require(len({obj['weights'][m][0] for m in MODELS})==1,'Not matched at first exit')
     loop=runs['loop']['training']['stages']
     panels={m:cube(r) for m,r in runs.items()}
     def one(k,old=None):
-        return dict(host=host,**measure(obj['rows'],panels,k,runs['loop']['tasks'],old))
+        primary=measure(obj['rows'],panels,k,runs['loop']['tasks'],old)
+        extra=fixed_penalty(obj['penalty'],panels['penalty'],k,primary['shared_energy'],old)
+        return dict(host=host,**primary,**extra)
     aggregate=[]
     task=[]
     for k in range(2,11):
@@ -209,13 +228,21 @@ def report(ingest=False,records=HERE/'records',out=HERE/'report'):
                          scale(r['adam_relative']),scale(r['loop_relative']),scale(r['drift_reduction']),
                          fmt(r['adam_retention'],True),fmt(r['loop_retention'],True),fmt(r['retention_gain'],True)])
         return table(['宿主','旧任务' if bytask else '阶段','Adam 偏移','跨轮偏移','偏移减少','Adam 保留','跨轮保留','保留增益'],rows,2)
+    def compare(data):
+        return table(['宿主','旧任务','Adam 偏移','跨轮偏移','正则偏移','Adam 保留','跨轮保留','正则保留'],
+                     [[HOSTS[r['host']],r['task'] if r['anchor'] else '合计',
+                       *(f"{100*r[m+'_relative']:.4f}" for m in MODELS),
+                       *(fmt(r[m+'_retention'],True) for m in MODELS)] for r in data],2)
     text(out/'cumulative.md',['# 相同历史输入上的累计响应偏移',
          '[主结果](README.md) · [协议](../README.md#累计响应核对) · [逐阶段 CSV](cumulative.csv) · [逐阶段与旧任务 CSV](cumulative-tasks.csv)',
          '每个旧任务分别用两种方法在刚学完该任务时的模型读取训练池。两份输入二阶矩等权混合，供两种方法共同计分。每种方法均相对于自己刚学完时的 Q/V 增量测量平方响应差。分母为两种方法刚学完时在共同输入上的平均增量能量。合并多项时先分别对分子、分母平均，再求比例。偏移乘 100，偏移减少取 Adam 减跨轮。',
          '保留列为该阶段旧题 pass@1 减去各项刚学完的 pass@1，单位为百分点。保留增益为跨轮减 Adam。偏移减少和保留增益同为正时，对应旧响应偏移更小且生成保留更好。各阶段重复使用同一任务的题目。以下为事后描述。',
          '## 旧任务合计',display(total,False),'## 终点的九个旧任务',display([r for r in detail if r['stage']==10],True),
+         '## 在同一组历史输入上计量历史正则的终点偏移',
+         '看到历史正则的生成成绩后加入。分子中的适配权重来自历史正则组，输入和分母固定为上述两条主轨迹的平均值。正则组没有提供输入，故这里的正则偏移与其训练中记录的历史目标不同。保留均为终点相对刚学完的得分变化。',
+         compare([r for h in HOSTS for r in total+detail if r['stage']==10 and r['host']==h]),
          '## 与训练记录的核对',
-         '额外使用各组自己的输入复算训练所用的历史响应目标。跨轮组每阶段的 FP32 输入二阶矩与训练时保存的值逐位一致。将 FP32 适配增量提升至 FP64 后直接计算逐任务响应差，再与训练时汇总计算的误差核对。最后一列之前的最大差取绝对误差除以各阶段的历史平均能量。每个宿主共 17 次整池无梯度前向，首项模型相同只读取一次，额外 27,200 题次均发生在训练完成后。',
+         '另在跨轮组自己的历史输入上复算训练时记录的响应偏移。跨轮组每阶段的 FP32 输入二阶矩与训练时保存的值逐位一致。将 FP32 适配增量提升至 FP64 后直接计算逐任务响应差，再与训练时汇总计算的误差核对。最后一列之前的最大差取绝对误差除以各阶段的历史平均能量。每个宿主共 17 次整池无梯度前向，首项模型相同只读取一次，额外 27,200 题次均发生在训练完成后。',
          table(['记录','耗时 min','最大归一化差','SHA-256'],links)])
 
 
