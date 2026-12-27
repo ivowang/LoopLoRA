@@ -4,7 +4,7 @@
 
 新的实验观察随复算脚本、数据和适用范围一起归档到远程 `main`，从本页链接到对应实验。论文中的结果和待验证的方案分开记录。
 
-**待验证的优化器设计**　[跨轮梯度怎样调整 Adam 方向](superpowers/specs/2026-12-27-loop-optimizer-design.md) · [累计响应与训练成本](superpowers/specs/2026-12-27-loop-optimizer-design.md#3-用什么衡量累计偏差) · [与各基线的接入方式](superpowers/specs/2026-12-27-loop-optimizer-design.md#5-怎样接入现有方法) · [验证次序与判读](superpowers/specs/2026-12-27-loop-optimizer-design.md#7-验证次序与判读)
+**跨轮优化器实验**　[顺序 LoRA 和 InfLoRA 的 256k 协议](../experiments/loop_adam/README.md) · [跨轮梯度怎样调整 Adam 方向](superpowers/specs/2026-12-27-loop-optimizer-design.md) · [累计响应与训练成本](superpowers/specs/2026-12-27-loop-optimizer-design.md#3-用什么衡量累计偏差) · [与各基线的接入方式](superpowers/specs/2026-12-27-loop-optimizer-design.md#5-怎样接入现有方法)
 
 | 研究问题 | 训练预算 | 结果入口 |
 |---|---|---|

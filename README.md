@@ -4,7 +4,7 @@
 
 本仓库研究循环语言模型的持续学习。写作以 main 分支为准。当前考察长程顺序训练中各任务的即时学习、旧题保留及跨轮梯度重组。历史方法、基线、容量和机制对照以及离线混合训练分别归档。[原始运行标识](docs/README.md#实验名称与归档标识)可用于查找检查点和日志。
 
-**优化器设计，尚未训练**　[在相同一阶下降量下用跨轮梯度调整 Adam 方向](docs/superpowers/specs/2026-12-27-loop-optimizer-design.md) · [怎样接入 LoRA、InfLoRA、SD-LoRA 等方法](docs/superpowers/specs/2026-12-27-loop-optimizer-design.md#5-怎样接入现有方法) · [验证次序与判读](docs/superpowers/specs/2026-12-27-loop-optimizer-design.md#7-验证次序与判读)
+**Ouro × CRG 256k 优化器实验**　[顺序 LoRA 与 InfLoRA 上的五组配对方案](experiments/loop_adam/README.md) · [跨轮调整 Adam 的推导](docs/superpowers/specs/2026-12-27-loop-optimizer-design.md) · [验证次序与判读](docs/superpowers/specs/2026-12-27-loop-optimizer-design.md#7-验证次序与判读)
 
 **优化器几何观察**　[固定 Adam 步长后，四轮梯度还能怎样调整](experiments/lgr/report/geometry.md) · [论文 §4.17](paper.md#固定-adam-步长的跨轮更新几何) · [图与八项对照](experiments/lgr/report/figures/geometry.pdf) · [1,600 步数据](experiments/lgr/report/geometry-steps.csv)
 
