@@ -22,6 +22,7 @@ Lag 单独训练在 Ouro TRACE、Ouro CRG、Inkling TRACE、Inkling CRG 上的�
 
 | 测量 | 每次训练的总监督样本暴露量 | 评测 |
 |---|---|---|
+| [§4.20 相邻阶段的逐轮 Q/V 混合](#420-相邻阶段的逐轮-qv-混合) | 复用 §4.18 顺序 LoRA + AdamW 的 256k 轨迹，无新增训练或标定 | 种子 101，开发集，19 种安排及 1 组补测 |
 | [§4.19 旧状态续算与首次失答](#419-旧状态续算与首次失答) | 复用 §4.18 四条 256k 轨迹。每条另做 14.4k 题次离线标定 | 种子 101，训练池和开发集分列 |
 | [§4.18 跨轮优化器](#418-ouro-在-crg-上的跨轮优化器) | Ouro CRG 每组完整流 256k，使用历史响应的组另有 14.4k 无梯度标定 | 种子 101，开发集 |
 | [§4.17 跨轮梯度重组](#417-ouro-在-crg-上的跨轮梯度重组) | Ouro CRG 完整流 256k，另从同一第八阶段模型训练第九项 25.6k | 种子 101，开发集 |
@@ -30,6 +31,8 @@ Lag 单独训练在 Ouro TRACE、Ouro CRG、Inkling TRACE、Inkling CRG 上的�
 | 表 1、表 2、工作记忆与 [§4.15 跨轮 Q/V 适配](#415-同一-token-的跨轮-qv-适配) | TRACE 35.235k，CRG 48k，各一档 | 种子 11，测试集 |
 
 1k 为 1,000 次样本暴露。每次重复均计入，Fisher 标定和旧题回放单列。表 1、表 2 的固定预算在分档实验的 32k 和 64k 之间。开发集和测试集分别报告。
+
+[相邻检查点的 19 张矩阵](experiments/depth_mix/report/README.md) · [逐轮效应与配对区间](experiments/depth_mix/report/placement.md) · [终点逐任务与失答](experiments/depth_mix/report/terminal.md) · [逐题变化](experiments/depth_mix/report/answers.md) · [秩 8 对照](experiments/depth_mix/report/rank/README.md) · [实验图](experiments/depth_mix/README.md#七张图)
 
 [跨轮优化器的定义](#25-固定步长与一阶下降量的跨轮优化器) · [同机配对总表](experiments/loop_adam/report/README.md) · [顺序 LoRA 和 InfLoRA 逐阶段矩阵](experiments/loop_adam/report/matrices.md) · [逐任务和逐阶段分差](experiments/loop_adam/report/path.md) · [实验图](experiments/loop_adam/report/figures/README.md)
 
@@ -2180,7 +2183,7 @@ $$
 W_{k,d}=W_0+(1-\alpha_d)M_{k-1}+\alpha_d M_k.
 $$
 
-四轮依次使用同一项任务切换对应的两套检查点。每组系数跨样本、生成位置及 24 个物理层固定。K 和其余底座权重冻结，输入从提示开始，隐状态逐轮连续计算。没有向前向过程传递任务编号。混合只作用于本阶段的推理，下一阶段仍读取原始训练轨迹。§4.19 使用旧题所属任务刚结束时的检查点，本节的旧检查点对所有旧任务和新任务统一取 $k-1$。
+四轮依次使用同一项任务切换对应的两套检查点。每组系数跨样本、生成位置及 24 个物理层固定。K 和其余底座权重冻结，输入从提示开始，隐状态逐轮连续计算。前向计算不接收任务编号。混合只作用于本阶段的推理，下一阶段仍读取原始训练轨迹。§4.19 使用旧题所属任务刚结束时的检查点，本节的旧检查点对所有旧任务和新任务统一取 $k-1$。
 
 N 表示 $\alpha_d=1$，O 表示 $\alpha_d=0$，从左到右为第 1 至第 4 轮。16 种二值组合包括全新 NNNN 和全旧 OOOO。另设四轮均用同一系数的 U25、U50、U75，分别取 0.25、0.50、0.75。先在 FP32 计算两个低秩乘积的加权和，再加冻结权重并转换为 BF16。设 $D=M_k-M_{k-1}$。在 BF16 舍入之前，当前轮数占比为 $\lambda$ 的硬切换和系数为 $\lambda$ 的均匀插值，相对全新的四轮位移平方和分别为 $4(1-\lambda)\lVert D\rVert_F^2$ 与 $4(1-\lambda)^2\lVert D\rVert_F^2$。
 
