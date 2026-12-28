@@ -2356,6 +2356,8 @@ CRG 使用原生补齐训练。TRACE 主表采用独立序列的变长注意力�
 
 [两条 InfLoRA 8 训练记录的逐任务差值](experiments/depth_reuse/report/crg/reference.md)
 
+逐轮复用完成十项训练后，按各任务即时至终点的得分下降量选取两项作事后分析。学习第 8 项 rotate_matrix 前后，binary_matrix 的整题正确数从 248 题降至 121 题。两次的 256 份输出均格式合法，均未触及生成长度上限。在 5,906 个矩阵元素中，错误数从 12 格增至 266 格。后者有 154 格将至少为 2 的距离写成 1，有 69 题只错一格。binary_alternation 从第 2 项结束时的 204 题正确降至终点的 140 题，有解且非负计数相差 1 的题数从 13 增至 75。[逐组错误计数](experiments/depth_reuse/report/crg/errors.md)
+
 [训练结束后的逐轮响应能量](experiments/depth_reuse/report/crg/response.md)
 
 ## 5. 实验范围与重复计量

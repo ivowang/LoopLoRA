@@ -160,3 +160,17 @@ python -m experiments.depth_reuse.paper --check
 `paper --check` 从已核验的归档逐项校对论文 §4.21，从“一阶预测与实际交叉熵”小节起至第 5 节之前。只在需要更新这些表格时使用 `paper --write`，随后查看 `git diff -- paper.md`。`paper --complete --check` 还核对全部组别是否齐备。
 
 小步长补测在原始 forecast 全部完成后执行。依次运行 `bash experiments/depth_reuse/run.sh 0 locality ouro-crg` 与 `bash experiments/depth_reuse/run.sh cpu locality_report --archive ouro-crg`。两档原始 forecast 与三档补测的 SwanLab 运行名分别以 `forecast`、`locality` 区分。日志中的 `eval/P` 在每次切换后取截至当前的已见任务均值，最后一次才是全任务终点。`eval/A` 同样只计已见任务的对角线。所有降幅均明确标出正负方向。
+
+## 事后分析与复核
+
+逐轮复用的 CRG 开发集全部解码后，按刚学完到终点的损失选取最高的两项，复算 [binary_matrix、binary_alternation 的错误类型](report/crg/errors.md)。所有完成的对照均使用相同两项。原始评分保持不变，单格错误、相差 1 和少数类答对数只用于定位变化。执行 `python -m experiments.depth_reuse.errors --archive` 可以从数据盘的原始答卷重算，执行 `python -m experiments.depth_reuse.errors --check` 可以只用仓库核对汇总表。公开归档包含各类计数和题序摘要，不包含单题文本。运行前对训练目录和评测目录使用默认的 CRG 路径，或设置 `LOOPLORA_DATA`、`REP_DATA` 和 `DEPTH_REUSE_ROOT`。
+
+[响应能量表](report/crg/response.md)按轮加总 48 个 Q/V 投影，再用后两轮的额外能量除以四轮的额外能量。同步列出同次切换前后的旧项平均变化与最低单项变化。各轮同时作用于模型，能量占比不能解释为损失归因比例。
+
+对预先固定的“关闭当期额外分支”实验再按旧任务分解。记 $S_{ij}$ 为主模型学完第 $i$ 项时对任务 $j$ 的得分，$Q_{ij}$ 为同一模型只关闭这次提交的额外分支后的得分。则
+
+$$
+S_{Tj}-S_{jj}=\sum_{i=j+1}^T(S_{ij}-Q_{ij})+\sum_{i=j+1}^T(Q_{ij}-S_{i-1,j}).
+$$
+
+第一项是依次开启各次额外分支的同阶段差值之和。第二项包含共同训练的共享更新等剩余变化。恒等式左侧只使用主模型的两个得分，没有将 $Q$ 当成单独的一条训练轨迹。两个和可以相互抵消。这个分解无法确定如果训练时就移除某一分支会发生什么。

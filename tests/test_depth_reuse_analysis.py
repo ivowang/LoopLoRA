@@ -104,3 +104,23 @@ def test_rolling_intervention_does_not_form_a_retention_curve():
     assert affected[0]['stage']==2 and affected[1]['stage']==3
     bounded=[dict(row,method='bounded') for row in disabled]
     assert a.intervention(toy(),bounded,'bounded')[0]['new']==-75.
+
+
+def test_signed_updates_partition_actual_changes_by_item_and_prior_task():
+    full = toy()
+    off = [dict(row,method='current-off') for row in toy()]
+    off[3].update(values=[100,50],score=.75)
+    off[4].update(values=[100,100],score=1.)
+    off[6].update(values=[0,50],score=.25)
+    off[7].update(values=[50,100],score=.75)
+    moves,totals=a.partition(full,off)
+    assert len(moves)==5 and len(totals)==3
+    assert [(v['stage'],v['position']) for v in moves]==[(2,1),(2,2),(3,1),(3,2),(3,3)]
+    x=moves[0]
+    assert x['on_delta']==-75 and x['remaining']==25 and x['change']==-50
+    assert x['lower']==2 and x['higher']==0
+    assert totals[0]['on_delta']==-50 and totals[0]['remaining']==50 and totals[0]['change']==0
+    assert totals[1]['on_delta']==-50 and totals[1]['remaining']==0 and totals[1]['change']==-50
+    assert totals[-1]['change']==totals[-1]['on_delta']==totals[-1]['remaining']==0
+    with pytest.raises(ValueError):
+        a.partition(full,[dict(v,method='bounded') for v in off])

@@ -57,6 +57,23 @@ def locality(key):
                      f'[三档步长的预测与实测图]({LINK}/{key}/figures/locality.pdf)')
 
 
+def error_counts(ours):
+    from . import errors as e
+    data=e.verify('ours',ours,r.l.load(e.DEST/'ours.json.gz'))
+    index={(x['task'],x['stage']):x for x in data}
+    y,z=index[e.MATRIX,7],index[e.MATRIX,8]
+    u,v=index[e.ALT,2],index[e.ALT,10]
+    r.require(y["valid"]==z["valid"]==256 and y["capped"]==z["capped"]==0, "Changed CRG format tally")
+    return (f"逐轮复用完成十项训练后，按各任务即时至终点的得分下降量选取两项作事后分析。"
+            f"学习第 8 项 rotate_matrix 前后，binary_matrix 的整题正确数从 {y['correct']} 题降至 {z['correct']} 题。"
+            "两次的 256 份输出均格式合法，均未触及生成长度上限。"
+            f"在 {z['valid_cells']:,} 个矩阵元素中，错误数从 {y['wrong']} 格增至 {z['wrong']} 格。"
+            f"后者有 {z['to_one']} 格将至少为 2 的距离写成 1，有 {z['one_bad']} 题只错一格。"
+            f"binary_alternation 从第 2 项结束时的 {u['correct']} 题正确降至终点的 {v['correct']} 题，"
+            f"有解且非负计数相差 1 的题数从 {u['near']} 增至 {v['near']}。"
+            f"[逐组错误计数]({LINK}/crg/errors.md)")
+
+
 def scores(key,arms):
     base=f'{LINK}/{key}'
     body=[f'##### {r.TITLE[key]}',
@@ -67,6 +84,8 @@ def scores(key,arms):
                       [[s.NAMES[m],*[r.num(arms[m]['metrics'][k]) for k in r.METRIC]] for m in selected]))
     if key=='crg' and {'inflora','historical'}<=arms.keys():
         body.append(f'[两条 InfLoRA 8 训练记录的逐任务差值]({base}/reference.md)')
+    if key=='crg' and 'ours' in arms:
+        body.append(error_counts(arms['ours']))
     if any(m in arms for m in r.l.BRANCH):
         body.append(f'[训练结束后的逐轮响应能量]({base}/response.md)')
     return r.combine(*body).rstrip()

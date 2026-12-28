@@ -35,4 +35,6 @@ CRG 的 LoRA、InfLoRA 使用此前同机重跑的完整记录。CRG 的 Multi-d
 
 [逐任务核对两条 InfLoRA 的终点差距](crg/reference.md)
 
+[两个二值输入任务的逐阶段错误类型](crg/errors.md)
+
 [论文图与原始数据](crg/figures/README.md)

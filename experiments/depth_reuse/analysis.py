@@ -134,3 +134,32 @@ def intervention(parent,trial,mode):
         out.append(dict(stage=k,task=base[k,k]['task'],new=vals[-1],old=fmean(vals[:-1]),
                         seen=fmean(vals),by_position=vals))
     return out
+
+
+def partition(parent,off):
+    """Account for each actual score transition using a matched within-stage ablation."""
+    effects=intervention(parent,off,'current-off')
+    base,n,_=indexed(parent)
+    disabled,_,_=indexed(off,diagnostic=True)
+    moves = []
+    for step in effects:
+        k=step['stage']
+        for j,delta in enumerate(step['by_position'],1):
+            prev,partial,full = (np.asarray(cell['values'],dtype=float)
+                                 for cell in (base[k-1,j],disabled[k,j],base[k,j]))
+            remain = float((partial-prev).mean())
+            change = float((full-prev).mean())
+            require(math.isclose(change,remain+delta,abs_tol=1.e-8),'Unmatched split by task')
+            moves.append(dict(stage=k,current=step['task'],position=j,task=base[k,j]['task'],old=j<k,
+                              before=float(prev.mean()),disabled=float(partial.mean()),after=float(full.mean()),
+                              on_delta=delta,remaining=remain,change=change,
+                              lower=int((full<partial).sum()),higher=int((full>partial).sum()),rows=len(full)))
+    totals = []
+    for j in range(1,n+1):
+        old = [x for x in moves if x['position']==j and x['old']]
+        delta,remain = [math.fsum(x[k] for x in old) for k in ('on_delta','remaining')]
+        change = 100*(base[n,j]['score']-base[j,j]['score'])
+        require(len(old)==n-j and math.isclose(delta+remain,change,abs_tol=1.e-8),
+                'Intervention sum does not recover P minus A')
+        totals.append(dict(position=j,task=base[j,j]['task'],on_delta=delta,remaining=remain,change=change))
+    return moves,totals

@@ -104,3 +104,28 @@ def test_audited_native_costs_have_matching_training_clocks_and_factor_sizes():
     assert d['rows']==1152 and d['tokens']==21694
     assert d['history']==pytest.approx(118.67,abs=.01)
     assert d['gradient']==pytest.approx(121.38,abs=.01)
+
+
+def test_old_response_by_depth_uses_ratio_of_energy_totals():
+    root=r.l.ROOT/'crg'
+    tape=r.l.load(root/'ours-training.json.gz')
+    samples=audit.responses(tape,r.l.load(root/'ours-response.json.gz'))
+    rows=r.by_depth(dict(arm='ours',tag='ouro-crg',response=samples))
+    assert len(rows)==9 and rows[6]['stage']==8
+    assert rows[6]['late_share']==pytest.approx(.9727,abs=1.e-4)
+    assert sum(rows[6][f'extra_{i}'] for i in range(1,5))==pytest.approx(1.6845651)
+    assert sum(rows[6][f'shared_{i}'] for i in range(1,5))==pytest.approx(8.2446226)
+    with pytest.raises(ValueError):
+        r.by_depth(dict(arm='ours',tag='ouro-crg',response=samples[:-1]))
+
+
+def test_first_real_branch_response_uses_its_own_transition_and_omits_untrained_columns():
+    data=baseline('ours')
+    page=r.response_page('crg',{'ours':data})
+    assert 'binary_matrix -49.61' in page and '97.3%' in page
+    off={'cells':[dict(x,method="current-off") for x in data["cells"]]}
+    arms={'ours':data,'current-off':off}
+    assert 'rotate_matrix | binary_matrix | 96.88 | 47.27 | 47.27' in r.intervention_page('crg',arms)
+    csv=r.data_files(arms)
+    assert len(csv['transition-parts.csv'].splitlines())==55
+    assert len(csv['response-by-depth.csv'].splitlines())==10

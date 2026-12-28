@@ -108,6 +108,8 @@ def main_page(checked,out):
                          totals(arms,s.SUPPLEMENT)]
             if context(arms):
                 sections += ['[逐任务核对两条 InfLoRA 的终点差距](crg/reference.md)']
+            if (out/key/'errors.md').exists():
+                sections += ['[两个二值输入任务的逐阶段错误类型](crg/errors.md)']
         if set(arms)&set(s.intervention.MODES):
             sections += [f'[关闭当期额外分支与历史响应缩放]({key}/interventions.md)']
         if (out/key/'figures/README.md').exists():
@@ -425,20 +427,49 @@ def energies(d):
     return out
 
 
+def by_depth(d):
+    result=[]
+    for item in energies(d):
+        k=item['stage']
+        group=[x for x in d['response'] if x['stage']==k]
+        require(len(group)==len({(x['layer'],x['d']) for x in group})==4*48
+                and all(sum(x['d']==j for x in group)==48 for j in range(1,5)),
+                'Incomplete depth response grid')
+        stats={f'{field}_{j}':fsum(x[field] for x in group if x['d']==j)
+               for field in ('shared','extra','cross','joint') for j in range(1,5)}
+        share=(stats['extra_3']+stats['extra_4'])/item['extra'] if item['extra'] else None
+        result.append(dict(arm=d['arm'],stage=k,task=item['task'],late_share=share,**stats))
+    return result
+
+
 def response_page(key,arms):
     parts = [f'# {TITLE[key]} · 实际提交的权重在历史输入上的响应能量',
-             '[本组汇总](README.md) · [各阶段合计](response.csv) · [逐层、逐轮能量](response-by-layer.csv)',
+             '[本组汇总](README.md) · [各阶段合计](response.csv) · [分轮合计](response-by-depth.csv) · '
+             '[逐层、逐轮能量](response-by-layer.csv)',
              '每行将本项真实 FP32 增量作用于进入任务时保存的旧输入二阶矩。按 48 个 Q/V 投影、四轮加总。'
              '联合能量等于共享、额外和交叉三项之和。这里没有岭项、BF16 合并舍入、后续隐状态传播或旧题重放。'
-             '各方法从第二次切换开始进入的模型和历史统计可能不同。']
+             '各方法从第二次切换开始进入的模型和历史统计可能不同。',
+             '分轮表给出额外分支自身的能量。后三列分别为第 3 与 4 轮的合计占比、该次切换的旧任务平均分差、'
+             '单个旧任务的最低分差。分差为学习当前任务后减学习前，单位为百分点。各轮均在前向中共同生效，'
+             '这些观测量不区分哪一轮造成分差。']
     for arm,d in arms.items():
         if 'response' not in d:
             continue
         values = energies(d)
+        paths = d['metrics']['paths'][1:]
+        depth_rows = []
+        for item,change in zip(by_depth(d),paths,strict=True):
+            require(item['stage']==change['stage'],'Mismatched response and score transition')
+            movement=change['old_shifts']
+            worst=min(range(len(movement)),key=movement.__getitem__)
+            depth_rows.append([item['stage'],item['task'],*[f"{item[f'extra_{j}']:.4f}" for j in range(1,5)],
+                               f"{item['late_share']:.1%}" if item['late_share'] is not None else '—',
+                               num(fmean(movement),True),f"{l.TASKS[d['tag']][worst]} {num(movement[worst],True)}"])
         parts += [f'## {s.NAMES[arm]}',
                   table(['阶段','任务','共享','额外','交叉','联合','额外 / 共享'],
                         [[r['stage'],r['task'],num(r['shared']),num(r['extra']),num(r['cross'],True),num(r['joint']),
-                          f"{r['extra']/r['shared']:.1%}" if r['shared'] else '—'] for r in values])]
+                          f"{r['extra']/r['shared']:.1%}" if r['shared'] else '—'] for r in values]),
+                  table(['阶段','任务','第 1 轮','第 2 轮','第 3 轮','第 4 轮','后两轮','旧项均差','最低分差'],depth_rows)]
     return combine(*parts)
 
 
@@ -465,11 +496,28 @@ def intervention_page(key,arms):
         parts += [table(names,result),
                   f"切换等权均值为新项 {num(fmean(x['new'] for x in rows),True)}，"
                   f"旧项 {num(fmean(x['old'] for x in rows),True)}。"]
+        if mode=='current-off':
+            moves,totals=a.partition(arms['ours']['cells'],arms[mode]['cells'])
+            cols=('on_delta','remaining','change')
+            table_rows=[[x['task'],*[num(x[z],True) for z in cols]] for x in totals]
+            table_rows.append(['均值',*[num(fmean(x[z] for x in totals),True) for z in cols]])
+            parts += ['### 逐次分解原模型的旧项分数变化',
+                      '在同一次切换中，对同一个旧任务，完整增量后的分数减去关掉本次额外分支的分数，'
+                      '记为开启贡献。关闭后的分数减上个任务结束时的分数，记为其余变化，包含与额外分支共同训练的共享权重。'
+                      '这两项相加等于本次旧任务的真实分差。仅在该任务学完后的切换上求和，得到原模型的终点减即时。'
+                      '这项分解使用同一条训练轨迹，无法估计从训练开始就取消额外分支的结果。[逐切换与逐任务明细](transition-parts.csv)',
+                      table(['旧任务','开启贡献之和','其余变化之和','终点减即时'],table_rows),
+                      '以下列出每次切换中分差最低的旧任务，平局取较早训练的一项。三列分数均针对同一个任务。',
+                      table(['阶段','当前任务','旧任务','上一步','当期关闭','当期开启','开启贡献','其余变化','实际分差'],
+                            [[x['stage'],x['current'],x['task'],*[num(x[z]) for z in ('before','disabled','after')],
+                              *[num(x[z],True) for z in cols]] for x in
+                             (min((v for v in moves if v['stage']==k and v['old']),key=lambda z:z['change'])
+                              for k in range(2,len(totals)+1))])]
     return combine(*parts)
 
 
 def data_files(arms):
-    cells,tasks,changes,training,totals_by_layer,by_depth = [],[],[],[],[],[]
+    cells,tasks,changes,training,totals_by_layer,detailed,depths = [],[],[],[],[],[],[]
     for arm,d in arms.items():
         for c in d['cells']:
             cells.append(dict(arm=arm,k=c['k'],j=c['position'],task=c['task'],n=len(c['values']),score=c['score']*100,
@@ -488,16 +536,19 @@ def data_files(arms):
             training.extend(training_rows(d))
         if 'response' in d:
             totals_by_layer.extend(energies(d))
-            by_depth.extend(dict(arm=arm,**x) for x in d['response'])
+            detailed.extend(dict(arm=arm,**x) for x in d['response'])
+            depths.extend(by_depth(d))
     data = dict(cells=cells,tasks=tasks,transitions=changes,training=training,response=totals_by_layer,
-                **{'response-by-layer':by_depth})
+                **{'response-by-layer':detailed,'response-by-depth':depths})
+    if 'current-off' in arms:
+        data['transition-parts'],data['retention-parts']=a.partition(arms['ours']['cells'],arms['current-off']['cells'])
     return {key+'.csv':to_csv(rows) for key,rows in data.items() if rows}
 
 
 def index(key,arms,out,files):
     links = [('matrices.md','阶段 × 任务矩阵'),('tasks.md','即时学习与旧题得失'),('path.md','逐阶段变化'),
              ('paired.md','分差与置信区间'),('reference.md','复跑差异'),('training.md','成本与校验'),('response.md','真实权重响应'),
-             ('interventions.md','冻结权重干预'),('figures/README.md','图表')]
+             ('interventions.md','冻结权重干预'),('errors.md','错误类型'),('figures/README.md','图表')]
     routes = ' · '.join(f'[{label}]({path})' for path,label in links if path in files or (out/key/path).is_file())
     order = s.MAIN if key!='trace-native' else s.EXPECTED[key]
     parts = [f'# {TITLE[key]} · 256k 开发集','[全部实验](../README.md) · '+routes,
