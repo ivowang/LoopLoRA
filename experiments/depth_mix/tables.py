@@ -152,13 +152,36 @@ def final_answers(names, terminal, exit_bits):
     return rows
 
 
+def terminal_support(names, terminal, exit_bits):
+    """Count distinct end-of-stream losses touched by any measured non-endpoint."""
+    require(len(names) == 10 and terminal.shape == (19,10,256) and exit_bits.shape == (9,256)
+            and np.isin(terminal, [0,1]).all() and np.isin(exit_bits, [0,1]).all(),
+            "Need all 19 interventions and the exits of the first nine tasks")
+    by = dict(zip(p.POLICIES, terminal[:, :9].astype(bool), strict=True))
+    losses = exit_bits.astype(bool) & ~by[p.CURRENT]
+    hard = np.logical_or.reduce([by[s] for s in p.BINARY[1:-1]])
+    uniform = np.logical_or.reduce([by[s] for s in p.CONTROLS])
+    out = []
+    for previous in (1,0):
+        subset = losses & (by[p.OLD] == previous)
+        for i, task in enumerate(["all", *names[:9]]):
+            take = slice(None) if i == 0 else i-1
+            masks = dict(losses=subset, hard=subset & hard, uniform=subset & uniform,
+                         either=subset & (hard | uniform), neither=subset & ~(hard | uniform))
+            out.append(dict(previous=previous, i=i, task=task,
+                            **{k: int(v[take].sum()) for k,v in masks.items()}))
+    return out
+
+
 def compute(names, lookup, draws=10000):
     y = a.values(lookup)
     means, paired, depths = a.paired(y, draws=draws)
     event_rows, strata, stages, gaps = detailed(names, y)
     summary = total_scores(means, event_rows, stages)
     cells, endpoints = receipts(lookup)
+    exits = y[p.POLICIES.index(p.CURRENT),range(9),range(9)]
     return dict(summary=summary, paired=paired, depths=depths, stages=stages, gaps=gaps, events=event_rows,
                 strata=strata, cells=cells, endpoints=endpoints, boundary=frontier.analyze(summary),
                 switches=switches.metrics(y), formats=format_checks(lookup, y),
-                terminal=final_answers(names, y[:,-1], y[p.POLICIES.index(p.CURRENT),range(9),range(9)]))
+                terminal=final_answers(names, y[:,-1], exits),
+                support=terminal_support(names, y[:,-1], exits))

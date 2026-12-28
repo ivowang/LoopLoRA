@@ -566,3 +566,26 @@ def test_boundary_counts_distinguish_strict_and_tied_and_skip_endpoints():
     assert (r["hard"], r["hard_tied"], r["uniform"], r["uniform_tied"]) == (1,2,1,1)
     with pytest.raises(ValueError):
         report.boundary_counts(stages[:-1]+stages[:1])
+
+
+def test_terminal_support_counts_union_not_sum_and_never_includes_anchors():
+    from experiments.depth_mix import tables
+    x = np.zeros((len(p.POLICIES),10,256), dtype=int)
+    exits = np.zeros((9,256), dtype=int)
+    exits[0,:6] = 1
+    x[p.POLICIES.index("OOOO"),0,:2] = 1
+    x[p.POLICIES.index("NNNN"),0,5] = 1
+    x[p.POLICIES.index("ONNN"),0,[0,2,5,7]] = 1
+    x[p.POLICIES.index("NNNO"),0,[0,2]] = 1
+    x[p.POLICIES.index("U50"),0,[2,3]] = 1
+    # Neither correct at exit and still correct now, nor a tenth-task question, is a prior loss.
+    x[:,9,:] = 1
+    rows = tables.terminal_support(p.reference()["tasks"], x, exits)
+    assert len(rows) == 20
+    for i in (0,1):
+        r, = [r for r in rows if r["i"]==i and r["previous"] == 1]
+        assert (r["losses"],r["hard"],r["uniform"],r["either"],r["neither"]) == (2,1,0,1,1)
+        r, = [r for r in rows if r["i"]==i and r["previous"] == 0]
+        assert (r["losses"],r["hard"],r["uniform"],r["either"],r["neither"]) == (3,1,2,2,1)
+    with pytest.raises(ValueError):
+        tables.terminal_support(p.reference()["tasks"], x[:-1], exits)

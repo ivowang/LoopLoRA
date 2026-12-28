@@ -10,7 +10,7 @@ from tempfile import TemporaryDirectory
 from experiments.long_training_retention.catalog import read_csv, require, sha
 from . import bridge, policy as p, records as rec, report, rank_report
 
-KEYS = ("summary", "paired", "depths", "stages", "gaps", "events", "strata", "cells", "endpoints", "prefixes", "boundary", "switches", "formats", "terminal")
+KEYS = ("summary", "paired", "depths", "stages", "gaps", "events", "strata", "cells", "endpoints", "prefixes", "boundary", "switches", "formats", "terminal", "support")
 
 
 def check(row, **expected):
@@ -111,6 +111,16 @@ def audit(data, lookup):
             return fmean(percentage(label, k, k-lag) for k in range(lag+1,11))
         current = gap(r["label"])
         check(r, score=current, delta=current-gap("NNNN"))
+    for r in data["support"]:
+        i, previous = int(r["i"]), int(r["previous"])
+        lost = {(j,q) for j in range(1,10) if not i or i == j for q in range(256)
+                if cell("NNNN",j,j)[q] and not cell("NNNN",10,j)[q] and cell("NNNN",9,j)[q] == previous}
+        def touch(labels):
+            return {(j,q) for j,q in lost if any(cell(label,10,j)[q] for label in labels)}
+        hard = touch([s for s in p.POLICIES if "O" in s and "N" in s])
+        uniform = touch(["U25","U50","U75"])
+        check(r, losses=len(lost), hard=len(hard), uniform=len(uniform),
+              either=len(hard|uniform), neither=len(lost-hard-uniform))
 
 
 def proof(root=report.OUT):
@@ -121,7 +131,8 @@ def proof(root=report.OUT):
             == data["prefixes"], "Wrong first-deviation comparison")
     counts = {k: len(x) for k, x in data.items()}
     require(counts == dict(summary=19, paired=35, depths=4, stages=171, gaps=171, events=1026, strata=95,
-                           cells=1720, endpoints=280, prefixes=19, boundary=14, switches=14, formats=38, terminal=19), "Wrong table lengths")
+                           cells=1720, endpoints=280, prefixes=19, boundary=14, switches=14, formats=38, terminal=19,
+                           support=20), "Wrong table lengths")
     figures = ["tradeoff","transitions","positions","answers","prefix","marginal"]
     assets = {f"figures/{k}.{ext}" for k in figures for ext in ("png","pdf")}
     require({str(x.relative_to(root)) for x in (root/"figures").iterdir() if x.is_file()} == assets,

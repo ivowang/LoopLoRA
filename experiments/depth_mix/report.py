@@ -358,8 +358,13 @@ def audit_page(out, data):
     ])
 
 
-def terminal_page(out, names, rows):
+def terminal_page(out, names, rows, support):
     ordered = sorted(rows, key=lambda r:-r["total"])
+    def coverage(previous):
+        return md(["任务", "第十阶段失答", "硬切换有答对", "均匀插值有答对", "至少一组答对", "17 组都错"],
+                  [[f'{r["i"]} {r["task"]}' if r["i"] else "合计",
+                    *[r[x] for x in ("losses","hard","uniform","either","neither")]]
+                   for r in support if r["previous"] == previous])
     write(out/"terminal.md", [
         "# 第 10 阶段逐任务比较",
         "[实验设置](../README.md) · [逐项答对数](terminal.csv)",
@@ -373,7 +378,16 @@ def terminal_page(out, names, rows):
         "这里的旧题新增包括两端都错的题，与三元组里只算上一阶段仍对的 101 口径不同。",
         md(["安排", "总答对", "旧题新增", "旧题损失", "旧题净变化", "第十项净变化", "总变化", "历史恢复", "历史损失"],
            [[r["label"], r["total"], r["old_won"], r["old_lost"], r["old_net"], r["new_net"],
-             r["old_net"] + r["new_net"], r["exit_won"], r["exit_lost"]] for r in ordered])
+             r["old_net"] + r["new_net"], r["exit_won"], r["exit_lost"]] for r in ordered]),
+        "## 在相邻的两个快照之间还能找回哪些旧题",
+        "只看原轨迹各任务刚学完时答对、第 10 阶段 NNNN 答错的旧题。再用第 9 阶段的判分划分两组。"
+        "硬切换列统计 14 种非端点切换中至少有一种答对的题数，均匀插值列统计三种插值中至少一种答对的题数。"
+        "两列可能重叠，倒数第二列按题取并集。这里不含额外秩 8 对照。",
+        "该事后统计只用于检查 17 组回答的覆盖范围。它使用了判分信息，未将不同安排拼成一种可部署的策略。"
+        "所有混合都答错的题仍可能通过其他检查点、权重系数或训练方式答对。",
+        "### 第 9 阶段仍答对", coverage(1),
+        "### 第 9 阶段已经答错", coverage(0),
+        "[逐题覆盖计数](support.csv) · [单一安排的恢复与破坏](answers.md)"
     ])
 
 
@@ -381,7 +395,7 @@ def publish(out, names, data):
     for key, rows in data.items():
         csv_table(out/f"{key}.csv", rows)
     overview(out, names, data)
-    terminal_page(out, names, data["terminal"])
+    terminal_page(out, names, data["terminal"], data["support"])
     for label in p.POLICIES:
         matrix(out, names, data, label)
     comparisons(out, data)
