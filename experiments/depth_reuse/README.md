@@ -25,7 +25,7 @@ InfLoRA 各组沿用标定上限 128、DualGPM、任务边界重置 AdamW、总�
 
 ## Forecast
 
-[实测报告、逐次切换与离线复算](report/forecast/README.md)
+[实测报告、逐次切换与离线复算](report/forecast/README.md) · [小步长补测及误差分解](report/forecast/locality/README.md)
 
 以静态 InfLoRA 学完第 $k-1$ 项时的真实模型为起点，覆盖每次切换。128 条当前训练记录用于计算方向。另取不在该项标定集中的固定训练题，当前最多 64，历史每项最多 16。历史题曾参与原轨迹训练，和本次方向标定题分离。旧任务 CE 在全部旧题的监督 token 上加权，另列每项 CE。旧题只做离线打分，不参与方向构造、训练或选模。各候选共用相同输入。先测量预测收益、受保护梯度能量、跨轮相干程度、历史分轮差异，再临时施加实际更新，测量新旧末轮 CE 的变化并还原。单位响应预算按相应投影历史输出能量的 $10^{-5}$ 和 $10^{-4}$ 两档缩放，额外记录不含岭项的响应代价。这里的预算按因子转换为 BF16 前的数值计算，实测 CE 使用 BF16 前向。对每个状态核对共享与逐轮最优值的不等式。预测与实测不一致时同时列出，完整训练仍按既定方法执行。
 
@@ -154,6 +154,9 @@ python -m experiments.depth_reuse.report --check
 python -m experiments.depth_reuse.figures
 python -m experiments.depth_reuse.report
 python -m experiments.depth_reuse.figures --check
+python -m experiments.depth_reuse.paper --check
 ```
+
+`paper --check` 从已核验的归档逐项校对论文 §4.21，从“一阶预测与实际交叉熵”小节起至第 5 节之前。只在需要更新这些表格时使用 `paper --write`，随后查看 `git diff -- paper.md`。`paper --complete --check` 还核对全部组别是否齐备。
 
 小步长补测在原始 forecast 全部完成后执行。依次运行 `bash experiments/depth_reuse/run.sh 0 locality ouro-crg` 与 `bash experiments/depth_reuse/run.sh cpu locality_report --archive ouro-crg`。两档原始 forecast 与三档补测的 SwanLab 运行名分别以 `forecast`、`locality` 区分。日志中的 `eval/P` 在每次切换后取截至当前的已见任务均值，最后一次才是全任务终点。`eval/A` 同样只计已见任务的对角线。所有降幅均明确标出正负方向。

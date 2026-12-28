@@ -63,13 +63,34 @@ def aggregate(points):
     return rows
 
 
-def decomposition(points):
-    """Signed terms of predicted minus observed loss reduction at each step size."""
+def grid(points):
     positions = {(p['stage'],p['mode'],p['cap']) for p in points}
     stages = {p['stage'] for p in points}
     require(stages and len(positions)==len(points) and
             positions=={(k,m,c) for k in stages for m in f.MODES for c in CAPS},
             'Incomplete or repeated transition grid')
+    return sorted(stages)
+
+
+def paired(points):
+    stages = grid(points)
+    data = {(p['stage'],p['mode'],p['cap']):p for p in points}
+    matches = []
+    for cap in CAPS:
+        for mode in ('tied','pooled'):
+            def delta(k,metric):
+                return data[k,'ours',cap][metric]-data[k,mode,cap][metric]
+            rows = [(delta(k,'new_gain'),delta(k,'old_gain')) for k in stages]
+            matches.append(dict(cap=cap,mode=mode,count=len(rows),
+                                new=fmean(x for x,y in rows),old=fmean(y for x,y in rows),
+                                new_wins=sum(x>0 for x,y in rows),old_wins=sum(y>0 for x,y in rows),
+                                both=sum(x>0 and y>0 for x,y in rows)))
+    return matches
+
+
+def decomposition(points):
+    """Signed terms of predicted minus observed loss reduction at each step size."""
+    grid(points)
     for p in points:
         f.close(p['curvature'],p['symmetric']-p['new_gain'],'even part')
     records = []
@@ -119,14 +140,23 @@ def render(check=False):
         rows = verify(tag,l.load(path))
         summaries = aggregate(rows)
         terms = decomposition(rows)
+        contrasts = paired(rows)
         docs[f'{tag}.csv']=to_csv(rows)
         docs[f'{tag}-gap.csv']=to_csv(terms)
+        docs[f'{tag}-paired.csv']=to_csv(contrasts)
         parts += [f"## {tag.split('-')[-1].upper()} · {len(f.TASKS[tag])-1} 次切换",
                   f'[逐项与实际预算比例]({tag}.csv) · [原始 CE 与对齐证据]({tag}.json.gz)',
                   table(['c','方案','标定预测','新题预测','中心','实测新','偶次项','旧题','旧题等权','新题下降','旧题下降'],
                         [[v['cap'],v['mode'],*[f"{v[k]:+.4f}" for k in ('predicted','held_prediction','symmetric',
                           'new_gain','curvature','old_gain','old_macro')],f"{v['positive']}/{v['count']}",
                           f"{v['old_positive']}/{v['count']}"] for v in summaries]),
+                  f'### [逐轮复用减去各对照]({tag}-paired.csv)',
+                  '同一次切换按相同的 c 比较两种实测下降量，逐项相减后再平均。'
+                  '新题和旧题分别计严格正差的次数，双优要求两项实测差都为正。旧题按监督 token 加权。',
+                  table(['c','对照','新题差','旧题差','新题占优','旧题占优','双优'],
+                        [[v['cap'],v['mode'],f"{v['new']:+.5f}",f"{v['old']:+.5f}",
+                          *[f"{v[k]}/{v['count']}" for k in ('new_wins','old_wins','both')]]
+                         for v in contrasts]),
                   f'### [预测与实测新题的差额分解]({tag}-gap.csv)',
                   table(['c','方案','样本差','奇次差','偶次项','合计'],
                         [[v['cap'],v['mode'],*[f"{v[k]:+.5f}" for k in ('sample','odd','even','gap')]]

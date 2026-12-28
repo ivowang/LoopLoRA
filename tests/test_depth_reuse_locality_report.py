@@ -69,3 +69,21 @@ def test_finite_step_decomposition_distinguishes_sampling_and_signed_response():
         r.decomposition(points+points)
     with pytest.raises(ValueError):
         r.decomposition([dict(p,curvature=.01) for p in points])
+
+
+def test_small_scale_comparisons_use_common_transition_and_preserve_ties():
+    ref,sample=synthetic()
+    rows = r.check_transition(sample,ref)
+    rows = [dict(x,new_gain={'ours':0.,'tied':-1.,'pooled':0.}[x['mode']],
+                  old_gain={'ours':1.,'tied':0.,'pooled':2.}[x['mode']]) for x in rows]
+    extra = [dict(x,stage=x['stage']+1,new_gain=-x['new_gain']) for x in rows]
+    paired = r.paired(list(reversed(rows))+extra)
+    assert len(paired)==6
+    a,b=paired[:2]
+    assert a['mode']=='tied' and a['count']==2 and a['new']==0 and a['old']==1
+    assert (a['new_wins'],a['old_wins'],a['both'])==(1,2,1)
+    assert b['mode']=='pooled' and b['new_wins']==b['old_wins']==b['both']==0
+    with pytest.raises(ValueError):
+        r.paired(rows[:-1])
+    with pytest.raises(ValueError):
+        r.paired(rows+rows)

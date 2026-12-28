@@ -1,0 +1,147 @@
+"""Recompute the numerical part of paper §4.21 from the audited public records."""
+import argparse
+from statistics import fmean
+
+from . import audit, forecast_report as f, locality_report as loc, report as r, scores as s
+
+BEGIN = '#### 一阶预测与实际交叉熵'
+END = '## 5. 实验范围与重复计量'
+LINK = 'experiments/depth_reuse/report'
+ORDER = ('tied','pooled','ours')
+
+
+def fmt(x):
+    return f'{x:.4f}'.replace('-', '−')
+
+
+def forecast(key):
+    audit.forecast_tracking(key,'forecast')
+    tag,_ = r.l.GROUPS[key]
+    data = f.load(f.REPORT/f'{tag}.json.gz')
+    rows = f.audit(tag,data)
+    results = []
+    for c in f.FRACTIONS:
+        for m in ORDER:
+            group = f.summarize([x for x in rows if x['fraction']==c and x['mode']==m])
+            n = group['count']
+            scale = '$10^{-5}$' if c==1.e-5 else '$10^{-4}$'
+            results.append([scale,s.NAMES[m],*[fmt(group[k]) for k in f.GAINS[:3]],
+                            *[f"{group['positive'][k]}/{n}" for k in ('new','old_token')]])
+    count = len(data['rows'])*len(f.PROJECTIONS)
+    bench = r.name(key)
+    return r.combine(r.table([bench+' 预算比例','方向与统计','预测新题下降','实测新题下降','实测旧题下降',
+                              '新题下降次数','旧题下降次数'],results),
+                     f'{bench} 的 {n} 次切换共核对 {count} 个 Q/V 投影的 DualGPM 子空间摘要，'
+                     f'均与训练检查点相同。[逐次切换]({LINK}/forecast/{tag}.md)')
+
+
+def locality(key):
+    audit.forecast_tracking(key,'locality')
+    tag,_ = r.l.GROUPS[key]
+    points = loc.verify(tag,r.l.load(loc.OUT/f'{tag}.json.gz'))
+    groups = {(v['cap'],v['mode']):v for v in loc.aggregate(points)}
+    matched = {(v['cap'],v['mode']):v for v in loc.paired(points)}
+    rows,counts = [],[]
+    for c in loc.CAPS:
+        for m in ORDER:
+            v=groups[c,m]
+            n=v['count']
+            rows.append([c,s.NAMES[m],*[fmt(v[k]) for k in ('predicted','held_prediction','new_gain','old_gain')],
+                         f"{v['positive']}/{n}",f"{v['old_positive']}/{n}"])
+        counts.append([c,*[f'{matched[c,m][k]}/{n}' for k in ('new_wins','both') for m in ('tied','pooled')]])
+    bench = r.name(key)
+    return r.combine(r.table([bench+' 上限 c','方向与统计','标定预测','独立新题预测','实测新题下降',
+                              '实测旧题下降','新题下降次数','旧题下降次数'],rows),
+                     r.table([bench+' 上限 c','新题优于共享','新题优于合并','新旧均优于共享','新旧均优于合并'],counts),
+                     f'[逐项与预算比例]({LINK}/forecast/locality/{tag}.csv) · '
+                     f'[三档步长的预测与实测图]({LINK}/{key}/figures/locality.pdf)')
+
+
+def scores(key,arms):
+    base=f'{LINK}/{key}'
+    body=[f'##### {r.TITLE[key]}',
+          f'[阶段 × 任务矩阵]({base}/matrices.md) · [逐任务得失]({base}/tasks.md) · '
+          f'[配对差值]({base}/paired.md) · [训练与评测开销]({base}/training.md)']
+    selected = [m for m in s.EXPECTED[key] if m in arms]
+    body.append(r.table(['方法','即时 A','终点 P','净降 A−P','旧项净降 F','学习增量','下降量','回升量'],
+                      [[s.NAMES[m],*[r.num(arms[m]['metrics'][k]) for k in r.METRIC]] for m in selected]))
+    if key=='crg' and {'inflora','historical'}<=arms.keys():
+        body.append(f'[两条 InfLoRA 8 训练记录的逐任务差值]({base}/reference.md)')
+    if any(m in arms for m in r.l.BRANCH):
+        body.append(f'[训练结束后的逐轮响应能量]({base}/response.md)')
+    return r.combine(*body).rstrip()
+
+
+def effects(checked):
+    rows = []
+    for key,arms in checked.items():
+        for m in s.intervention.MODES:
+            if m in arms:
+                grid = r.a.intervention(arms['ours']['cells'],arms[m]['cells'],m)
+                name = '开启当期分支' if m=='current-off' else '按响应上限缩放'
+                rows.append([f'[{r.name(key)}]({LINK}/{key}/interventions.md)',name,
+                             *[r.num(fmean(v[k] for v in grid),True) for k in ('new','old','seen')]])
+    if not rows:
+        return ''
+    return r.combine('#### 解码时改变已学分支',
+                     '各次任务切换等权，单位为百分点。开启当期分支取原模型减去仅关掉当期额外分支的模型。'
+                     '按响应上限缩放取校正后减去原模型。新项为刚学完的任务，旧项对更早的任务等权，'
+                     '已见对当期及所有更早的任务等权。同一阶段的两次解码共用训练检查点。两项干预均不参与后续训练。',
+                     r.table(['基准','干预','新项差','旧项差','已见差'],rows))
+
+
+def body(checked):
+    def groups(probe):
+        return [key for key in ('crg','trace') if (r.l.ROOT/key/'tracking'/f'{probe}.json').exists()]
+    parts = ['CRG 使用 §4.18 的同机静态 InfLoRA 8，TRACE 使用本节去补齐训练的静态 InfLoRA 8。'
+             '每次切换从刚学完前一任务的模型出发，临时加入下一任务的候选分支。每个投影分配的代价等于历史输出能量乘以给定比例。'
+             '预测使用当前任务的 128 条训练标定题。实测使用与各自标定题分离的固定训练题，当前任务至多 64 题，每个旧任务至多 16 题。'
+             '旧题曾参与顺序训练。下降量为更新前减更新后的末轮 CE，单位为 nat/监督 token，包含 EOS。'
+             '每次切换内旧题按所有旧任务的监督 token 合并加权，随后各次切换等权平均。'
+             '临时更新在打分后移除。完整训练时新增输出因子以零初始化。']
+    parts.extend(forecast(k).rstrip() for k in groups('forecast'))
+    if groups('locality'):
+        parts += ['#### 小步长补测',
+                  '每次切换使用同一能量比例，将三种方向中最大的标定预测降幅限定为 $c$。'
+                  '各方向固定后，另用独立新题计算同一更新的一阶预测。每个基准的第二张表统计逐轮复用相对两种对照的实测下降量严格更大的次数。'
+                  f'[正负扰动、误差分解和逐次比较]({LINK}/forecast/locality/README.md)']
+        parts.extend(locality(k).rstrip() for k in groups('locality'))
+    if checked:
+        parts += ['#### 完整训练后的生成评测',
+                  '以下只列出已经完成全部预定训练和生成的配置。原生 vLLM 四轮贪心生成，'
+                  'CRG 取严格 pass@1，TRACE 按任务评分，均为百分制。即时 A 为刚学完各任务的对角线均值，终点 P 为末行均值。'
+                  '旧项净降 F 排除最后一项。学习增量对第二项起的每项计算刚学完减去学习前的分差，再取均值。'
+                  '下降量、回升量对逐题即时与终点的差分别取正部和负部的绝对值，再按任务等权平均，两者之差为 A−P。'
+                  '混合训练只评终点。各列用未舍入数值计算。',
+                  'CRG 使用原生补齐训练。TRACE 主表采用独立序列的变长注意力，保留训练顺序、监督 token 和优化器更新边界。'
+                  'TRACE 原生补齐复核单列。两种 TRACE 路径的微批、注意力内核及浮点归约有差异。'
+                  'Multi-depth Fisher、混合训练与历史 InfLoRA 的训练机器和本次实验不同，均在本机按相同推理协议计分。'
+                  'CRG 的历史 InfLoRA 8 与 InfLoRA 8 加历史响应正则为补充参照。'
+                  f'[全部结果和来源]({LINK}/README.md)']
+        parts.extend(scores(k,arms) for k,arms in checked.items())
+        parts.append(effects(checked).rstrip())
+    return r.combine(*parts)
+
+
+def replace(text,content):
+    r.require(text.count(BEGIN)==text.count(END)==1 and text.index(BEGIN)<text.index(END),
+              'Expected a unique numerical section before section 5')
+    return text.split(BEGIN)[0]+BEGIN+'\n\n'+content.strip()+'\n\n'+END+text.split(END)[1]
+
+
+if __name__=='__main__':
+    parser=argparse.ArgumentParser(description=__doc__)
+    option=parser.add_mutually_exclusive_group(required=True)
+    option.add_argument('--write',action='store_true')
+    option.add_argument('--check',action='store_true')
+    parser.add_argument('--complete',action='store_true')
+    args=parser.parse_args()
+    paper=r.l.REPO/'paper.md'
+    text=paper.read_text()
+    checked=r.collect(strict=args.complete)
+    r.render(checked,check=True)
+    proposal=replace(text,body(checked))
+    if args.write:
+        paper.write_text(proposal)
+    else:
+        r.require(text==proposal,'Paper §4.21 differs from the audited records')
