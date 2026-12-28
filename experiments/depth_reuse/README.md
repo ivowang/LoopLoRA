@@ -209,4 +209,17 @@ bash "$run" cpu score_tracking crg alignment-ours
 bash "$run" cpu score_tracking crg alignment-ours --verify
 ```
 
-测量在各个任务入口进行，SwanLab 步号采用被测增量实际提交的训练步。保留每个物理投影的 2×2 数值摘要和内积。`python -m experiments.depth_reuse.report --check --complete --supplements` 同时要求首轮完整结果、逐步约束补测和全部三份方向测量的独立核验记录。
+测量在各个任务入口进行，SwanLab 步号采用被测增量实际提交的训练步。保留每个物理投影的 2×2 数值摘要和内积。`python -m experiments.depth_reuse.report --check --complete --supplements` 同时要求首轮完整结果、逐步约束补测、全部三份方向测量和两组逐轮开关的独立核验记录。
+
+### 同一次任务切换中四轮各自的影响
+
+[阶段选择与计算](../../docs/studies/depth-reuse/depth-effects.md) 固定选择两次原轨迹中降幅最大的切换。每次启用或关闭某轮的本期额外分支，保留旧增量和当前共享分支，在四轮 vLLM 上跑所有已见任务。此项需先归档对应的 `ours` 和 `current-off`。下面为 CRG，去补齐组切换目录并将 `crg` 改为 `trace`。
+
+```bash
+run=experiments/depth_reuse/run.sh
+bash "$run" 0 depth_effects crg
+bash "$run" cpu score_tracking crg depth-effects
+bash "$run" cpu score_tracking crg depth-effects --verify
+```
+
+SwanLab 的 1 至 16 步依次是开关集合编号加 1，第 1 轮对应最低位。字符串从左到右按调用次序书写。每个集合都按原评分器重算，关闭和开启两端要求逐题生成与原记录一致。本节只使用已经完成的主模型检查点，没有额外训练。

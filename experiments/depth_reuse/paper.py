@@ -121,6 +121,20 @@ def scores(key,arms):
                         '计算新增输出的实际一阶量与同代价下最优一阶量之比，最优值不加各轮上限，各次切换等权。'
                         f'标定组均值 {ratios[0]:+.4f}，标定外的当前任务训练题均值 {ratios[1]:+.4f}。'
                         f'[各次切换的方向与数值]({base}/alignment.md)')
+    if 'depth_effects' in arms.get('current-off',{}):
+        _,entries=arms['current-off']['depth_effects']
+        k,j=r.depth_report.CASES[key]
+        tasks=r.l.TASKS[r.l.GROUPS[key][0]]
+        rows=[]
+        for task in (tasks[k-1],tasks[j-1],'old'):
+            cells=[e for e in entries if e['task']==task]
+            rows.append(['旧项均值' if task=='old' else task,
+                         r.num(cells[0]['on']-cells[0]['off'],True),*[r.num(e['share'],True) for e in cells]])
+        body += [f'在原逐轮复用轨迹上，事后选取旧任务单次降幅最大的第 {k} 阶段。'
+                 '固定共享更新与往期增量，在相同已见任务上评测本期额外分支的 16 种轮次开关组合。'
+                 '下表按全部 24 种加入顺序平均各轮的边际分差，单位为百分点。'
+                 f'[逐轮开关与分摊方法]({base}/depth-effects.md)',
+                 r.table(['任务','全开减全关','第 1 轮','第 2 轮','第 3 轮','第 4 轮'],rows)]
     return r.combine(*body).rstrip()
 
 

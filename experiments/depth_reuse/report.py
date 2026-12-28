@@ -5,7 +5,7 @@ from io import StringIO
 from math import fsum
 from statistics import fmean
 
-from . import alignment_report, analysis as a, audit, ledger as l, lengths, scores as s
+from . import alignment_report, analysis as a, audit, depth_report, ledger as l, lengths, scores as s
 from .forecast_report import REPORT as FORECAST
 from experiments.long_training_retention.catalog import require
 
@@ -57,6 +57,8 @@ def collect(root=l.ROOT,strict=False):
             d = audit.verify(key,arm,root=root)
             if (root/key/'tracking'/f'alignment-{arm}.json').is_file():
                 d.update(alignment=alignment_report.tracked(key,arm,root=root))
+            if arm=='current-off' and (root/key/'tracking/depth-effects.json').is_file():
+                d.update(depth_effects=depth_report.tracked(key,root))
             if arm not in s.intervention.MODES:
                 d.update(metrics=a.analyze(d['cells']))
             arms[arm] = d
@@ -70,6 +72,12 @@ def check_additions(checked):
     """Check the extra trajectory and all angle measurements separately from the fixed panel."""
     for key,m in (('crg','ours'),('trace','ours'),('crg','projected')):
         require('alignment' in checked.get(key,{}).get(m,{}),f'Missing measurement {key}/{m}')
+
+
+def check_masks(checked):
+    for key in depth_report.CASES:
+        require('depth_effects' in checked.get(key,{}).get('current-off',{}),
+                f'Missing depth effects on {key}')
 
 
 def totals(arms,order):
@@ -125,6 +133,8 @@ def main_page(checked,out):
             sections += ['[MeetingBank 逐阶段与八任务长度分组](trace/lengths.md)']
         if any('alignment' in d for d in arms.values()):
             sections += [f'[对比任务入口方向和实际提交增量]({key}/alignment.md)']
+        if 'depth_effects' in arms.get('current-off',{}):
+            sections += [f'[旧项最大单次降幅发生时的 16 种轮次开关]({key}/depth-effects.md)']
         if set(arms)&set(s.intervention.MODES):
             sections += [f'[关闭当期额外分支与历史响应缩放]({key}/interventions.md)']
         if (out/key/'figures/README.md').exists():
@@ -638,7 +648,7 @@ def targets(key,arms,method):
 
 def index(key,arms,out,files):
     links = [('matrices.md','阶段 × 任务矩阵'),('tasks.md','即时学习与旧题得失'),('path.md','逐阶段变化'),
-             ('lengths.md','长度分组'),('alignment.md','初始方向与提交增量'),
+             ('lengths.md','长度分组'),('alignment.md','初始方向与提交增量'),('depth-effects.md','四轮开关'),
              ('paired.md','分差与置信区间'),('reference.md','复跑差异'),('training.md','成本与校验'),('response.md','真实权重响应'),
              ('interventions.md','冻结权重干预'),('errors.md','错误类型'),('figures/README.md','图表')]
     routes = ' · '.join(f'[{label}]({path})' for path,label in links if path in files or (out/key/path).is_file())
@@ -711,6 +721,11 @@ def render(checked,out=OUT,check=False):
             block['response.md']=response_page(key,arms)
         if set(arms)&set(s.intervention.MODES):
             block['interventions.md']=intervention_page(key,arms)
+        if 'depth_effects' in arms.get('current-off',{}):
+            effects=arms['current-off']['depth_effects']
+            block['depth-effects.md']=depth_report.page(key,effects)
+            block['depth-subsets.csv']=to_csv(effects[0])
+            block['depth-effects.csv']=to_csv(effects[1])
         if 'training.csv' not in block:
             block['training.md']=block['training.md'].replace(' · [训练分段](training.csv)','')
         if 'transitions.csv' not in block:
@@ -739,9 +754,10 @@ if __name__=='__main__':
     p=argparse.ArgumentParser(description=__doc__)
     p.add_argument('--check',action='store_true')
     p.add_argument('--complete',action='store_true',help='Require the original comparisons and diagnostics')
-    p.add_argument('--supplements',action='store_true',help='Require projected and all three angle records')
+    p.add_argument('--supplements',action='store_true',help='Require projected, alignment and all depth subsets')
     args=p.parse_args()
     verified=collect(strict=args.complete)
     if args.supplements:
         check_additions(verified)
+        check_masks(verified)
     print('Report files',render(verified,check=args.check),{k:len(v) for k,v in verified.items()})

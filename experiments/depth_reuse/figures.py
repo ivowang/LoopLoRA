@@ -289,6 +289,57 @@ def effects(key,arms):
     return fig
 
 
+def depth_switches(key,values):
+    """All subsets. No development-selected operating point."""
+    plt=setup()
+    from matplotlib.lines import Line2D
+    scores,contributions=values
+    k,j=r.depth_report.CASES[key]
+    names=r.l.TASKS[r.l.GROUPS[key][0]]
+    new,affected=names[k-1],names[j-1]
+    title,old=short([new,affected])
+    fig,(ax,bx)=plt.subplots(1,2,figsize=(11.8,5.65))
+    fig.subplots_adjust(left=.085,right=.98,top=.708,bottom=.179,wspace=.32)
+    heading(fig,f'{r.name(key)}   /   Activating the rank-2 branch in different loops',
+            f'Checkpoint {k} · largest single earlier-task drop · fixed shared branch and earlier updates · all 16 loop subsets')
+    base(ax)
+    ax.grid(axis='y',color=GRID,lw=.65)
+    ax.set_title('Observed scores',pad=14)
+    for count,color,mark in [(1,'#6ca5c1','o'),(2,'#457daa','s'),(3,'#204369','^'),(0,ORANGE,'X'),(4,TEAL,'D')]:
+        group=[row for row in scores if row['mask'].count('1')==count]
+        ax.scatter([row['affected'] for row in group],[row['new'] for row in group],color=color,
+                   s=99 if len(group)==1 else 54,marker=mark,edgecolors='white',linewidths=.7,
+                   zorder=4 if len(group)==1 else 3,label=('Off' if count==0 else 'All' if count==4 else str(count)))
+    ax.set_xlabel(f'Earlier task · {old}',labelpad=8)
+    ax.set_ylabel(f'Current task · {title}',labelpad=7)
+    ax.margins(.1)
+    ax.legend(loc='lower center',bbox_to_anchor=(.5,1.107),ncol=5,frameon=False,
+              fontsize=9,handletextpad=.25,columnspacing=1.65)
+    base(bx)
+    bx.set_title('Mean marginal contribution',pad=14)
+    bx.set_yticks(range(4),['Loop 1','Loop 2','Loop 3','Loop 4'])
+    bx.set_ylim(3.55,-.55)
+    bx.axvline(0,color=INK,lw=.85)
+    mag=max([1.]+[abs(row['share']) for row in contributions if row['task'] in (new,affected)])
+    bx.set_xlim(-1.38*mag,1.38*mag)
+    handles=[]
+    for task,off,color,label in [(new,-.16,BLUE,title),(affected,.16,PURPLE,old)]:
+        handles.append(Line2D([0],[0],lw=6,color=color,label=label))
+        for row in contributions:
+            if row['task']!=task:
+                continue
+            v=row['share']
+            y=row['depth']-1+off
+            bx.barh(y,v,color=color,height=.28)
+            sign=1 if v>=0 else -1
+            bx.text(v+sign*.052*mag,y,r.num(v,True),va='center',ha='left' if sign>0 else 'right',fontsize=8.6)
+    bx.legend(handles=handles,loc='lower center',bbox_to_anchor=(.5,1.107),ncol=2,frameon=False,fontsize=9)
+    bx.set_xlabel('Score change (pp)',labelpad=8)
+    fig.text(.025,.031,'Markers count active calls. Marginal contributions average all 24 orders of addition. The model always runs four loops.',
+             fontsize=9,color=MUTED)
+    return fig
+
+
 def write(path,body,check):
     if check:
         require(path.is_file() and path.read_bytes()==body,f'Different figure {path}')
@@ -342,6 +393,11 @@ def generate(checked,out=r.OUT,check=False):
                     '正负扰动中心差分及新题实测。最后一幅按 c 列出旧题实测，纵轴单列。'
                     '各次切换等权。正值表示交叉熵下降。'
                     '[数值与误差分解](../../forecast/locality/README.md)',locality(tag))
+        if 'depth_effects' in arms.get('current-off',{}):
+            add('depth-effects','同一检查点上逐轮开关的作用',
+                '左图是固定共享分支后当前任务和降幅最大旧任务的得分，标记按启用额外分支的轮数区分。'
+                '右图是各轮的顺序平均边际贡献。[全部 16 组合和效应](../depth-effects.md)',
+                depth_switches(key,arms['current-off']['depth_effects']))
         if len(parts)>2:
             write(folder/'README.md',r.combine(*parts).encode(),check)
             count += (len(parts)-2)//3

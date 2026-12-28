@@ -48,3 +48,21 @@ def test_draw_all_full_comparison_panels(tmp_path):
     for name,draw in [('shifts',f.shifts),('differences',f.task_differences),('scores',f.levels)]:
         f.export(draw('crg',arms),tmp_path,name,False)
         assert (tmp_path/(name+'.pdf')).read_bytes()[:4]==b'%PDF'
+
+
+def test_depth_plot_pairs_the_old_and_new_tasks_without_selecting_a_mask(tmp_path):
+    pytest.importorskip('matplotlib')
+    from experiments.depth_reuse import depth_report as dr
+    pairs=[]
+    for m in range(16):
+        pairs.append(dict(mask=dr.bits(m),new=35+m,affected=75-m,old=60))
+    effects=[]
+    for task,signal in (('binary_matrix','affected'),('rotate_matrix','new')):
+        y=dr.effects({m:r[signal] for m,r in enumerate(pairs)})
+        effects.extend(dict(task=task,**d) for d in y)
+    fig=f.depth_switches('crg',(pairs,effects))
+    assert len(fig.axes)==2
+    assert sum(len(c.get_offsets()) for c in fig.axes[0].collections)==16
+    assert len(fig.axes[1].patches)==8
+    f.export(fig,tmp_path,'masks',False)
+    assert (tmp_path/'masks.pdf').is_file()
