@@ -209,6 +209,7 @@ def outcomes(out, names, data):
     summary = {r["label"]: r for r in data["summary"]}
     steps = {(r["label"], r["k"]): r for r in data["stages"]}
     choices = [r for r in data["switches"] if r["i"] == 0]
+    failures = {(r["label"], r["scope"]): r for r in data["formats"]}
     titles = {"new": "新题新增正确", "old": "旧题失答", "previous": "仅上一任务", "earlier": "仅更早任务",
               "terminal": "仅终点旧九项"}
     total = []
@@ -254,6 +255,13 @@ def outcomes(out, names, data):
         md(["当前任务", *FOCUS[:4]], [[f"{k} {names[k-1]}"]+
            [frac(steps[s, k]["kept"], steps[s, k]["acquired"]) for s in FOCUS[:4]] for k in range(2,11)]),
         "![保留与破坏的题次](figures/answers.png)",
+        "## 答错的题是否格式异常或触发长度上限",
+        "新题只看 010，检查混合方案答错时的输出。旧题只看 101，检查全新模型原本答错时的输出。"
+        "格式合法由每项原始评分函数判定。格式异常和触顶可能重叠，末列扣除的是二者的并集。",
+        md(["安排", "新题损失", "格式异常", "触顶", "格式合法且未触顶", "旧题救回", "原格式异常", "原触顶", "原格式合法且未触顶"],
+           [[s, *[failures[s,scope][key] for scope in ("new","old") for key in
+                  ("n","invalid","cap","valid_not_capped")]] for s in ORDER]),
+        "[格式与上限的重叠](formats.csv)",
         "## 多换一轮旧权重的结果是否总朝同一方向变化",
         "这项事后分析只看两端点得分不同的题。对新题，统计固定其余三轮为 N 时，哪一轮单独换旧会丢掉新学会的题。"
         "对旧题，统计同样条件下能挽回的题。四列可能重叠。另对每道题检查 32 种相邻切换。"

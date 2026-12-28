@@ -498,3 +498,18 @@ def test_all_binary_switches_use_real_outputs_and_anchored_subset():
     assert pooled["new",0]["n"] == pooled["new",0]["four"] == 1237
     assert pooled["previous",0]["n"] == 509 and pooled["earlier",0]["n"] == 642
     assert all(r["nonmonotone"] == 0 for r in result)
+
+
+def test_format_and_cap_are_separate_flags_on_the_failed_side():
+    from experiments.depth_mix import tables
+    import numpy as np
+    result = tables.failed(np.array([1,1,1,1,0]),np.array([0,0,1,1,1]),np.array([0,1,0,1,0]))
+    assert result == dict(n=4, invalid=2, cap=2, invalid_cap=1, valid_not_capped=1)
+    names, panel = toy_panel()
+    rows = tables.format_checks(panel, a.values(panel))
+    assert len(rows) == 19 * 2
+    topics = {(row["label"],row["scope"]):row for row in rows}
+    assert topics["OOOO","new"]["n"] == 1237
+    assert topics["OOOO","old"]["n"] == 1151
+    assert topics["NNNN","new"]["n"] == topics["NNNN","old"]["n"] == 0
+    assert all(r["n"] == r["invalid"]+r["cap"]-r["invalid_cap"]+r["valid_not_capped"] for r in rows)

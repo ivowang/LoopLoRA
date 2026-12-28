@@ -114,6 +114,30 @@ def receipts(lookup):
     return cells, anchors
 
 
+def failed(mask, valid, length):
+    hit, ok, cap = (x.astype(bool) for x in (mask, valid, length))
+    return dict(n=int(hit.sum()), invalid=int((hit & ~ok).sum()), cap=int((hit & cap).sum()),
+                invalid_cap=int((hit & ~ok & cap).sum()), valid_not_capped=int((hit & ok & ~cap).sum()))
+
+
+def format_checks(lookup, y):
+    """Score failure flags on the actual failing side, not on the successful output."""
+    valid = a.values(lookup, "valid")
+    length = a.values(lookup, "length")
+    k, i = np.indices((10,10))
+    new = ((i == k) & (k > 0))[:,:,None]
+    old = (i < k)[:,:,None]
+    n = p.POLICIES.index(p.CURRENT)
+    o = p.POLICIES.index(p.OLD)
+    rows = []
+    for j, s in enumerate(p.POLICIES):
+        lost = new & (y[o] == 0) & (y[n] == 1) & (y[j] == 0)
+        saved = old & (y[o] == 1) & (y[n] == 0) & (y[j] == 1)
+        rows.append(dict(label=s, scope="new", **failed(lost,valid[j],length[j])))
+        rows.append(dict(label=s, scope="old", **failed(saved,valid[n],length[n])))
+    return rows
+
+
 def compute(names, lookup, draws=10000):
     y = a.values(lookup)
     means, paired, depths = a.paired(y, draws=draws)
@@ -122,4 +146,4 @@ def compute(names, lookup, draws=10000):
     cells, endpoints = receipts(lookup)
     return dict(summary=summary, paired=paired, depths=depths, stages=stages, gaps=gaps, events=event_rows,
                 strata=strata, cells=cells, endpoints=endpoints, boundary=frontier.analyze(summary),
-                switches=switches.metrics(y))
+                switches=switches.metrics(y), formats=format_checks(lookup, y))
