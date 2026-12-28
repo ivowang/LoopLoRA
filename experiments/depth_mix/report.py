@@ -131,7 +131,7 @@ def overview(out, names, data):
         "每个策略名链接到其 10×10 矩阵和逐格分差。上一项仅取任务 $k-1$，更早项取 $i<k-1$ 并从第 3 阶段平均。"
         "十项即时包含共用的第一项，终点旧九项与终点十项只用第 10 阶段。",
         md(["安排", "N 占比", "A", "R", "Δ新", "Δ旧", "上一项", "更早项", "十项即时", "终点旧九项", "终点十项"], rows),
-        "[精确均分与旧题分解](summary.csv) · [全部 171 个阶段](stages.csv) · [按任务间隔](gaps.csv) · "
+        "[终点 19 组逐任务并排比较](terminal.md) · [精确均分与旧题分解](summary.csv) · [全部 171 个阶段](stages.csv) · [按任务间隔](gaps.csv) · "
         "[1,720 个实际生成单元](cells.csv)",
         "## 单次切换",
         "每格按新任务 / 旧任务列出 pass@1（%）。",
@@ -332,10 +332,30 @@ def audit_page(out, data):
     ])
 
 
+def terminal_page(out, names, rows):
+    ordered = sorted(rows, key=lambda r:-r["total"])
+    write(out/"terminal.md", [
+        "# 第 10 阶段逐任务比较",
+        "[实验设置](../README.md) · [逐项答对数](terminal.csv)",
+        "所有题均用第 9 阶段的 O 和第 10 阶段的 N。各列为 pass@1（%），每列 256 题。"
+        "各行按十项平均分排序，无按任务选取策略。顺序是原始训练课程。",
+        md(["安排", "进制转换", "二进制交替", "二进制矩阵", "凯撒移位", "字母算式", "同构字符串",
+            "水壶", "矩阵旋转", "字符串操作", "ab", "均分"],
+           [[r["label"], *[fmt(100*r[name]/256) for name in names], fmt(100*r["total"]/2560)] for r in ordered]),
+        "## 相对 NNNN 的逐题变化",
+        "旧题前九项共 2,304 题。新增指 NNNN 错而当前安排对，损失则相反。最后两列仅对旧任务刚学完时答对的题计数。"
+        "这里的旧题新增包括两端都错的题，与三元组里只算上一阶段仍对的 101 口径不同。",
+        md(["安排", "总答对", "旧题新增", "旧题损失", "旧题净变化", "第十项净变化", "总变化", "历史恢复", "历史损失"],
+           [[r["label"], r["total"], r["old_won"], r["old_lost"], r["old_net"], r["new_net"],
+             r["old_net"] + r["new_net"], r["exit_won"], r["exit_lost"]] for r in ordered])
+    ])
+
+
 def publish(out, names, data):
     for key, rows in data.items():
         csv_table(out/f"{key}.csv", rows)
     overview(out, names, data)
+    terminal_page(out, names, data["terminal"])
     for label in p.POLICIES:
         matrix(out, names, data, label)
     comparisons(out, data)

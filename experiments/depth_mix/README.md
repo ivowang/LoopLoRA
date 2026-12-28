@@ -1,6 +1,6 @@
 # 在四轮里混合上一阶段与当前阶段的 LoRA
 
-[逐阶段新旧任务和终点分差图](report/figures/transitions.png) · [可缩放版本](report/figures/transitions.pdf) · [论文 §4.20](../../paper.md#420-相邻阶段的逐轮-qv-混合)
+[终点逐任务比较](report/terminal.md) · [逐阶段新旧任务和终点分差图](report/figures/transitions.png) · [可缩放版本](report/figures/transitions.pdf) · [论文 §4.20](../../paper.md#420-相邻阶段的逐轮-qv-混合)
 
 [实验设计与冻结比较](../../docs/superpowers/specs/2026-12-28-depth-mix-design.md) · [执行清单](../../docs/superpowers/plans/2026-12-28-depth-mix.md) · [原始训练轨迹](../loop_adam/) · [均匀插值的秩 8 补充对照](rank-control.md)
 

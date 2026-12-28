@@ -138,6 +138,20 @@ def format_checks(lookup, y):
     return rows
 
 
+def final_answers(names, terminal, exit_bits):
+    require(terminal.shape == (19,10,256) and exit_bits.shape == (9,256) and len(set(names)) == len(names) == 10,
+            "Need all terminal answers and historical exits")
+    rows = []
+    for label, result in zip(p.POLICIES, terminal.astype(np.int64), strict=True):
+        diff = result-terminal[p.POLICIES.index(p.CURRENT)]
+        hist = diff[:9]*exit_bits
+        rows.append(dict(label=label, total=int(result.sum()), old_won=int((diff[:9]>0).sum()),
+                         old_lost=int((diff[:9]<0).sum()), old_net=int(diff[:9].sum()), new_net=int(diff[9].sum()),
+                         exit_won=int((hist>0).sum()),exit_lost=int((hist<0).sum()),
+                         **dict(zip(names, result.sum(-1).tolist(), strict=True))))
+    return rows
+
+
 def compute(names, lookup, draws=10000):
     y = a.values(lookup)
     means, paired, depths = a.paired(y, draws=draws)
@@ -146,4 +160,5 @@ def compute(names, lookup, draws=10000):
     cells, endpoints = receipts(lookup)
     return dict(summary=summary, paired=paired, depths=depths, stages=stages, gaps=gaps, events=event_rows,
                 strata=strata, cells=cells, endpoints=endpoints, boundary=frontier.analyze(summary),
-                switches=switches.metrics(y), formats=format_checks(lookup, y))
+                switches=switches.metrics(y), formats=format_checks(lookup, y),
+                terminal=final_answers(names, y[:,-1], y[p.POLICIES.index(p.CURRENT),range(9),range(9)]))

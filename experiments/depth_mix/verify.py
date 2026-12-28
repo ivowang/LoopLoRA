@@ -10,7 +10,7 @@ from tempfile import TemporaryDirectory
 from experiments.long_training_retention.catalog import read_csv, require, sha
 from . import bridge, policy as p, records as rec, report, rank_report
 
-KEYS = ("summary", "paired", "depths", "stages", "gaps", "events", "strata", "cells", "endpoints", "prefixes", "boundary", "switches", "formats")
+KEYS = ("summary", "paired", "depths", "stages", "gaps", "events", "strata", "cells", "endpoints", "prefixes", "boundary", "switches", "formats", "terminal")
 
 
 def check(row, **expected):
@@ -80,6 +80,12 @@ def audit(data, lookup):
             def average(char):
                 return fmean(float(base[s][key]) for s in p.BINARY if s[int(row["depth"])-1] == char)
             check(row, **{key: average("N") - average("O")})
+    n = sum(sum(cell(p.CURRENT,10,i)) for i in range(1,11))
+    for r in data["terminal"]:
+        old = bins[r["label"], "terminal"]
+        check(r, old_won=int(old["n101"])+int(old["n001"]), old_lost=int(old["n010"])+int(old["n110"]),
+              old_net=int(old["net"]), exit_won=int(old["recovered_recent"])+int(old["recovered_past"]),
+              exit_lost=int(old["exit_broken"]), total=n+int(r["old_net"])+int(r["new_net"]))
     for r in data["formats"]:
         code = "n010" if r["scope"] == "new" else "n101"
         check(r, n=int(bins[r["label"],r["scope"]][code]),
@@ -115,7 +121,7 @@ def proof(root=report.OUT):
             == data["prefixes"], "Wrong first-deviation comparison")
     counts = {k: len(x) for k, x in data.items()}
     require(counts == dict(summary=19, paired=35, depths=4, stages=171, gaps=171, events=1026, strata=95,
-                           cells=1720, endpoints=280, prefixes=19, boundary=14, switches=14, formats=38), "Wrong table lengths")
+                           cells=1720, endpoints=280, prefixes=19, boundary=14, switches=14, formats=38, terminal=19), "Wrong table lengths")
     figures = ["tradeoff","transitions","positions","answers","prefix"]
     assets = {f"figures/{k}.{ext}" for k in figures for ext in ("png","pdf")}
     require({str(x.relative_to(root)) for x in (root/"figures").iterdir() if x.is_file()} == assets,

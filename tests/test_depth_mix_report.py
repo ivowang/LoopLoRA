@@ -513,3 +513,18 @@ def test_format_and_cap_are_separate_flags_on_the_failed_side():
     assert topics["OOOO","old"]["n"] == 1151
     assert topics["NNNN","new"]["n"] == topics["NNNN","old"]["n"] == 0
     assert all(r["n"] == r["invalid"]+r["cap"]-r["invalid_cap"]+r["valid_not_capped"] for r in rows)
+
+
+def test_final_answers_close_by_task_and_question():
+    from experiments.depth_mix import tables
+    names, lookup = toy_panel()
+    y = a.values(lookup)
+    rows = tables.final_answers(names, y[:, -1], y[0,range(9),range(9)])
+    old, = [r for r in rows if r["label"] == "OOOO"]
+    assert old["total"] == 495 and old["old_won"] == 123 and old["old_lost"] == 113
+    assert old["old_net"] == 10 and old["new_net"] == -240
+    assert old["exit_won"] == 103 and old["exit_lost"] == 85
+    assert sum(old[name] for name in names) == old["total"]
+    assert rows[0]["total"] == 725
+    with pytest.raises(ValueError):
+        tables.final_answers(names[:-1], y[:,-1], y[0,range(9),range(9)])
