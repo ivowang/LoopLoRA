@@ -7,15 +7,21 @@ import re
 from statistics import fmean
 
 from experiments.long_training_retention.catalog import digest, require, sha
-from . import ledger as l
+from . import ledger as l, intervention
 from .forecast_report import TASKS, REPO
 
+MAIN = ('lora','inflora','r10','tied','pooled','ours','fisher','mixed')
+SUPPLEMENT = ('historical','penalty')
 EXPECTED = {
-    'crg':('lora','inflora','r10','tied','pooled','ours','fisher','mixed','historical','penalty'),
-    'trace':('lora','inflora','r10','tied','pooled','ours','fisher','mixed'),
+    'crg':MAIN+SUPPLEMENT,
+    'trace':MAIN,
     'trace-native':('ours','historical','fisher','mixed'),
 }
-NAMES = {'lora':'LoRA', 'inflora':'InfLoRA 8','r10':'InfLoRA 10','tied':'共享方向',
+def allowed(key):
+    return EXPECTED[key]+(intervention.MODES if key in ('crg','trace') else ())
+
+
+NAMES = {'current-off':'关闭当期额外分支','bounded':'按响应上限缩放','lora':'LoRA', 'inflora':'InfLoRA 8','r10':'InfLoRA 10','tied':'共享方向',
          'pooled':'合并二阶矩','ours':'逐轮复用','fisher':'Multi-depth Fisher 8',
          'mixed':'Mixed LoRA','historical':'历史 InfLoRA 8','penalty':'InfLoRA 8 + 历史响应正则'}
 FROZEN = {
@@ -125,9 +131,9 @@ def same_first(a,b):
     return sum(len(r['values']) for r in first[0])
 
 
-def verify(key,arm,record):
+def verify(key,arm,record,root=l.ROOT):
     tag,packed = l.GROUPS[key]
-    require(arm in EXPECTED[key] and not (key=='crg' and arm in FROZEN), 'Wrong evaluation group')
+    require(arm in allowed(key) and not (key=='crg' and arm in FROZEN), 'Wrong evaluation group')
     manifest, data = record['manifest'], record['scores']
     serial = arm!='mixed'
     schedule = l.SCHEDULE[tag] if serial else MIXED[tag]
@@ -140,6 +146,14 @@ def verify(key,arm,record):
             'Evaluation source or header mismatch')
     if arm in l.ARMS:
         require(manifest==l.configuration(tag,packed,arm),'Unexpected model configuration')
+    elif arm in intervention.MODES:
+        parent, cfg = intervention.design(key,arm,root=root)
+        intervention.prove(data['stages'],parent['stages'],cfg['coefficients'],record.get('verified_factors',[]))
+        require(manifest==cfg and len(data['stages'])==len(parent['stages'])
+                and all(a['parent']==b['weights'] and a['coefficients']==co
+                        and a['optimizer_step']==b['optimizer_step'] and a['training']==cfg['training']
+                        for a,b,co in zip(data['stages'],parent['stages'],cfg['coefficients'],strict=True)),
+                'Invalid counterfactual model lineage')
     else:
         require(manifest['training']=='external_archive' and manifest['protocol']==l.SOURCE
                 and digest(manifest)==REFERENCE_MANIFEST[(key,arm)]
@@ -165,6 +179,8 @@ def archive(key,arm,source):
     folder = source/tag/'256000'/arm
     raw = blob(folder/'records.json.gz')
     record = dict(manifest=l.read(folder/'manifest.json'),scores=raw)
+    if arm in intervention.MODES:
+        record['verified_factors'] = intervention.run(key,arm,verify_only=True,source=source)
     n = verify(key,arm,record)
     for r in raw['cells']:
         sub = folder/'eval'/f"stage-{r['k']}"

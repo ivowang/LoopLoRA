@@ -79,6 +79,12 @@ def first_task(key,arm,tape):
 def cohorts(key,arms):
     """Check the shared entry across separately trained methods and their greedy answers."""
     checked = {}
+    for mode in set(arms)&set(s.intervention.MODES):
+        require('ours' in arms,'Missing parent arm')
+        a,b = arms[mode]['cells'],arms['ours']['cells']
+        n = s.same_first(a,b)
+        require(a[0]['projection_sha256']==b[0]['projection_sha256'],'Changed first deployed projection')
+        checked[mode] = dict(answers=n)
     if key=='trace-native' or 'inflora' not in arms:
         return checked
     for method in sorted(set(arms)&l.BRANCH):
@@ -96,10 +102,17 @@ def tracking(key,arm,tag,cells,binding,folder):
     path = folder/'tracking'/f'{arm}.json'
     require(path.exists(),'Missing API metric check')
     proof = l.read(path)
-    data = evaluation(tag,arm,cells)
+    extra = {}
+    base = None
+    if arm in s.intervention.MODES:
+        reference = l.load(folder/'ours-scores.json.gz')
+        s.verify(key,'ours',reference,root=folder.parent)
+        base = reference['scores']['cells']
+        extra.update(role='decoder_intervention',parent=reference['scores']['receipt'])
+    data = evaluation(tag,arm,cells,base=base)
     series = digest(data)
     sig = digest(dict(project='loora',cohort=key,tag=tag,arm=arm,budget=256000,seed=101,depth=4,
-                      series=series,binding=binding))
+                      series=series,binding=binding,**extra))
     n = sum(len(x) for x in data.values())
     require(proof==dict(name=f'depth-reuse-eval-{key}-{arm}-256k',project='loora',state='FINISHED',
                         signature=sig,series=series,metrics=len(set().union(*data.values())),scalars=n),
@@ -109,7 +122,7 @@ def tracking(key,arm,tag,cells,binding,folder):
 
 def verify(key,arm,root=l.ROOT):
     """Return only complete, source-bound matrices. There is no extrapolated row."""
-    require(arm in s.EXPECTED[key], 'Unknown cohort')
+    require(arm in s.allowed(key), 'Unknown cohort')
     tag,_ = l.GROUPS[key]
     base = root/key
     summary = dict(key=key,tag=tag,arm=arm,examples=256000)
@@ -121,7 +134,7 @@ def verify(key,arm,root=l.ROOT):
         path = base/f'{arm}-scores.json.gz'
         require(path.exists(), 'No complete evaluation')
         record = l.load(path)
-        count = s.verify(key,arm,record)
+        count = s.verify(key,arm,record,root=root)
         data = record['scores']
         cells = data['cells']
         binding = data['receipt']
@@ -141,7 +154,7 @@ def verify(key,arm,root=l.ROOT):
 
 def archive(key,arm,part):
     tag,packed = l.GROUPS[key]
-    require(arm in s.EXPECTED[key] and not (key=='crg' and arm in s.FROZEN), 'Wrong local run')
+    require(arm in s.allowed(key) and not (key=='crg' and arm in s.FROZEN), 'Wrong local run')
     root = Path(os.environ['DEPTH_REUSE_ROOT'])
     require(('packed' in root.resolve().name)==packed, 'Wrong experiment root')
     if part in ('train','all') and arm in l.ARMS:

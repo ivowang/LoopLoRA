@@ -33,3 +33,18 @@ def test_reject_incomplete_records_and_ambiguous_names():
         t.evaluation('ouro-crg','lora',scores.existing('lora')[:-1])
     with pytest.raises(ValueError):
         t.build('crg','../invalid')
+
+
+def test_latest_branch_off_is_a_paired_contrast_not_a_continual_trajectory():
+    from copy import deepcopy
+    base = scores.existing('inflora')
+    changed = deepcopy(base)
+    x = t.evaluation('ouro-crg','current-off',changed,base=base)
+    assert len(x)==10 and x['step-3200']['change/current']==0.
+    assert x['step-3200']['change/old']==0.
+    assert not any(k in x['step-3200'] for k in ('eval/A','eval/gap','eval/old_net_drop'))
+    with pytest.raises(ValueError):
+        t.evaluation('ouro-crg','current-off',changed)
+    assert not {'current-off','bounded','historical','penalty'}&set(scores.MAIN)
+    assert len(scores.MAIN)==8
+    assert set(scores.SUPPLEMENT)=={'historical','penalty'}

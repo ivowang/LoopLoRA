@@ -12,8 +12,14 @@ from . import forecast_report as fr, ledger as l, scores as sc
 from .tracking import write
 
 
-def evaluation(tag,arm,rows):
+def evaluation(tag,arm,rows,base=None):
     sc.validate(tag,arm,rows)
+    intervention = arm in sc.intervention.MODES
+    if intervention:
+        l.require(base is not None, 'Expected the unmodified parent for diagnostics')
+        sc.validate(tag,'ours',base)
+        sc.same_first(rows,base)
+        comparison = {(r['k'],r['position']):r for r in base}
     cells = {(c['k'],c['position']):c for c in rows}
     out = {}
     for k in sorted({r['k'] for r in rows}):
@@ -21,7 +27,14 @@ def evaluation(tag,arm,rows):
         fields = {'task/'+r['task']:100*r['score'] for r in row}
         p = fmean(r['score']*100 for r in row[:k])
         fields.update({'eval/P':p,'eval/cap_rate':100*fmean(fmean(r['length']) for r in row[:k])})
-        if arm!='mixed':
+        if intervention:
+            # Effect of enabling the branch, or of applying the post-hoc scaling.
+            sign = -1 if arm=='current-off' else 1
+            effect = [sign*100*(r['score']-comparison[k,r['position']]['score']) for r in row[:k]]
+            fields['change/current'] = effect[-1]
+            if k>1:
+                fields['change/old'] = fmean(effect[:-1])
+        elif arm!='mixed':
             a = fmean(cells[i,i]['score']*100 for i in range(1,k+1))
             fields.update({'eval/A':a, 'eval/current':100*row[k-1]['score']})
             if k>1:
@@ -47,7 +60,7 @@ def forecast(tag):
 
 def build(key,arm):
     tag,_ = l.GROUPS[key]
-    l.require(arm in sc.EXPECTED[key] or (arm=='forecast' and key!='trace-native'), 'Unknown group')
+    l.require(arm in sc.allowed(key) or (arm=='forecast' and key!='trace-native'), 'Unknown group')
     if arm=='forecast':
         data, binding = forecast(tag)
     elif key=='crg' and arm in sc.FROZEN:
@@ -56,11 +69,18 @@ def build(key,arm):
     else:
         record = l.load(l.ROOT/key/f'{arm}-scores.json.gz')
         sc.verify(key,arm,record)
-        data = evaluation(tag,arm,record['scores']['cells'])
+        parent = None
+        if arm in sc.intervention.MODES:
+            other = l.load(l.ROOT/key/'ours-scores.json.gz')
+            sc.verify(key,'ours',other)
+            parent = other['scores']['cells']
+        data = evaluation(tag,arm,record['scores']['cells'],base=parent)
         binding = record['scores']['receipt']
     name = f'depth-reuse-eval-{key}-{arm}-256k'
     cfg = dict(project='loora',cohort=key,tag=tag,arm=arm,budget=256000,seed=101,depth=4,
                series=l.digest(data),binding=binding)
+    if arm in sc.intervention.MODES:
+        cfg.update(role='decoder_intervention',parent=other['scores']['receipt'])
     l.require(data and all(math.isfinite(x) for row in data.values() for x in row.values()),
               'Invalid evaluation metric')
     return name,l.digest(cfg),cfg,data
@@ -94,7 +114,8 @@ def run(key,arm,verify=False):
                    probe={k:False for k in ('hardware','runtime','requirements','conda','git','swanlab','monitor')},
                    integration={'webhook':{'url':''}})
         rid = 'looplora_'+hashlib.sha256(sig.encode()).hexdigest()[:20]
-        exp = swanlab.init(project='loora',group='depth-reuse-eval-'+key,experiment_name=name,
+        group = 'depth-reuse-diagnostic-' if arm in sc.intervention.MODES else 'depth-reuse-eval-'
+        exp = swanlab.init(project='loora',group=group+key,experiment_name=name,
                mode='online',public=False,id=rid,settings=opts,logdir=str(base),config=cfg,
                on_online_error='raise',resume='allow')
         try:

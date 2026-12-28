@@ -1,0 +1,92 @@
+from copy import deepcopy
+
+import numpy as np
+import pytest
+
+from experiments.depth_reuse import analysis as a, scores
+
+
+def toy():
+    values = [[[100,0],[0,0],[0,50]], [[0,0],[50,100],[100,0]], [[0,100],[50,0],[100,100]]]
+    cells = []
+    for k, row in enumerate(values,1):
+        for j, y in enumerate(row,1):
+            cells.append(dict(k=k,position=j,task=f't{j}',values=y,trim=y,score=np.mean(y)/100.,
+                              length=[0,1],tokens=[1,3],valid=[-1,-1],ids=f'i{j}',prompts=f'p{j}',
+                              decoder='same',cluster=[0,1]))
+    return cells
+
+
+def test_nonbinary_equal_task_plasticity_retention_and_recovery():
+    x = a.analyze(toy())
+    assert x['A']==pytest.approx(75.)
+    assert x['P']==pytest.approx(175/3)
+    assert x['loss']==pytest.approx(100./3)
+    assert x['gain']==pytest.approx(50./3)
+    assert x['F']==pytest.approx(25.)
+    assert x['gap']==pytest.approx(50./3)
+    assert x['learn']==pytest.approx(62.5)
+    assert x['pre']==pytest.approx(25.)
+    t1,t2,t3 = x['tasks']
+    assert t1['before'] is None and t1['learn'] is None
+    assert t2['P']==25. and t2['A']==75. and t2['learn']==75.
+    assert t3['A']==t3['P']==100. and t3['gap']==0.
+    assert t1['loss']==t1['gain']==50.
+    assert x['paths'][1]['old_change']==-50.
+    assert x['paths'][2]['old_change']==0.
+    assert x['paths'][-1]['seen']==x['P']
+
+
+def test_mixed_is_only_an_endpoint_and_not_a_diagonal():
+    y = a.analyze(toy()[-3:])
+    assert y['P']==pytest.approx(175/3)
+    assert y['A'] is None and y['gap'] is None and y['F'] is None
+    assert all(task['P']>=0. and task['A'] is None for task in y['tasks'])
+    assert not y['paths']
+
+
+def test_crg_known_totals_and_unique_lost_gained():
+    x = a.analyze(scores.existing('inflora'))
+    assert x['P']==pytest.approx(50.9375) and x['A']==pytest.approx(51.015625)
+    assert x['loss']==pytest.approx(32/25.6)
+    assert x['gain']==pytest.approx(30/25.6)
+    assert x['F']==pytest.approx(2/23.04)
+    assert x['learn']+x['pre']==pytest.approx((x['A']*10-x['tasks'][0]['A'])/9)
+
+
+def test_cluster_resampling_keeps_prompt_repeats_and_row_count_weighting():
+    values = np.array([[0.],[100.],[0.]])
+    # Two prompt groups. Resample both groups, or either twice.
+    draws = a.cluster_means(values,[0,0,1],np.random.default_rng(1234),1000)
+    assert set(np.round(draws[:,0],6))=={0.,round(100/3,6),50.}
+    assert a.cluster_means(values,[0,0,0],np.random.default_rng(0),2)[:,0].tolist()==pytest.approx([100/3]*2)
+
+
+def test_paired_subject_match_sign_decomposition_and_leave_one_out():
+    ref = toy()
+    ours = deepcopy(ref)
+    ours[-3]['values']=[100,100]
+    ours[-3]['score']=1.
+    d = a.compare(ours,ref,draws=1500)
+    assert d['A']==0. and d['P']==pytest.approx(50./3)
+    assert d['retention']==pytest.approx(d['P'])
+    assert d['without_best']==0. and d['largest']=='t1' and d['wins']==1
+    assert d['ci']['retention']==d['ci']['P']
+    assert d['ci']['A']==(0.,0.)
+    assert d==a.compare(ours,ref,draws=1500)
+    diff = a.compare(ours,ref,draws=0)
+    assert not diff['ci'] and diff['P']==d['P']
+    for k in ['prompts','cluster','ids','decoder','task']:
+        bad=deepcopy(ours)
+        bad[-1][k]=None
+        with pytest.raises(ValueError):
+            a.compare(bad,ref,draws=10)
+
+
+def test_cannot_compare_partial_matrices_as_serial_runs():
+    with pytest.raises(ValueError):
+        a.analyze(toy()[1:])
+    with pytest.raises(ValueError):
+        a.compare(toy(),toy()[-3:],draws=10)
+    with pytest.raises(ValueError):
+        a.compare(toy(),toy()[3:],draws=0)
