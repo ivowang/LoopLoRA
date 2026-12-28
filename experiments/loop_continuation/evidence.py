@@ -27,6 +27,34 @@ def sha(path):
     return sha256(path.read_bytes()).hexdigest()
 
 
+def grade_sha(flags):
+    x = np.asarray(flags)
+    check(x.ndim == 1 and len(x)>0 and np.isin(x,(0,1)).all(),"Expected binary grades")
+    return sha256(x.astype(np.uint8).tobytes()).hexdigest()
+
+
+def checked_grades(cell,labels):
+    check(cell["n"]==len(labels) and cell["correct"]==int(np.sum(labels)) and
+          cell["pass_sha"]==grade_sha(labels), "Changed training-pool pass mask")
+
+
+def grade_receipts(arm,gen,inputs):
+    """Reopen the original generations independently of the intervention panels."""
+    from experiments.long_training_retention.measure import unpack, grade
+    for cell in gen["cells"]:
+        k,i,task=cell["k"],cell["i"],cell["task"]
+        folder=generate.generation_folder(arm,k,"train")
+        meta=read(folder/(task+".json"))
+        check(cell["output"]==meta["sha256"] and cell["driver"]==meta["driver"],
+              "Different source for ordered training grades")
+        outputs=unpack(meta,(folder/(task+".jsonl.gz")).read_bytes())
+        graded=grade(task,inputs[i-1],outputs,meta["score"])
+        check(all(row["value"] in (0,100) for row in graded),"Unexpected partial grade")
+        flags=[int(row["value"]==100) for row in graded]
+        cell["pass_sha"]=grade_sha(flags)
+        checked_grades(cell,flags)
+
+
 def read(path):
     return json.loads(path.read_bytes())
 
@@ -41,7 +69,8 @@ def write(path, body):
 
 def bundle(path, panels):
     check(set(panels) == set(range(1,10)), "Require all nine tasks")
-    forbidden = {"emitted","target","token_ids","prompt","prediction","third","fourth","c","y","rival"}
+    forbidden = {"emitted","target","token_ids","prompt","prediction","third","fourth","c","y","rival",
+                 "second3","second4","new_third","new_fourth","new_second3","new_second4"}
     check(not any(forbidden.intersection(d) for d in panels.values()), "Raw tokens in archive")
     data = {f"{i}_{key}":arr for i,d in panels.items() for key,arr in d.items()}
     check(not any(a.dtype.hasobject for a in data.values()),"Arrays must be pickle free")
@@ -60,6 +89,11 @@ def unpack(path, checksum):
             i,name = key.split("_",1)
             panels[int(i)][name] = value
     return panels
+
+
+def check_prompts(d,refs):
+    expected=np.array([positions.prompt_group(r["prompt"]).encode() for r in refs],dtype="S64")
+    check(np.array_equal(d["group"],expected),"Prompt order or group assignment changed")
 
 
 def validate_panel(i,d,reference):
@@ -93,6 +127,10 @@ def validate_calibration(d,cg,split,i,prior,total):
         if total:
             close(cg["merged_hashed"],prior)
         return prior
+    allowed={"q","pos","denom","raw","erosion","hashed","lowrank","merged_hashed","merged_lowrank"}
+    if split=="dev":
+        allowed.add("local")
+    check(set(cg)==allowed,"Unexpected calibration fields")
     check(np.array_equal(q,cg["q"]) and np.array_equal(pos,cg["pos"]) and
           np.array_equal(d["oo"],cg["denom"]) and cg["raw"].shape == (4,len(q),14) and
           (("local" in cg) == (split=="dev")),"Unaligned VJP")
@@ -126,7 +164,7 @@ def validate_observations(arm,split,panels,record):
             k = i+t
             check(len(labels)==SPLITS[split], "Different split")
             if split=="train":
-                check(int(labels.sum())==train[k,i]["correct"], "Train-pool generation mismatch")
+                checked_grades(train[k,i],labels)
             else:
                 check(np.array_equal(labels,cells[k,i]["pass"]), "Different original pass mask")
             bits[k,i] = labels
@@ -183,7 +221,9 @@ def pack_probe(arm,folder):
     record = read(stage/"complete.json")
     gen = read(root/"train"/arm/"complete.json")
     rec = generate.archive(arm)
-    dev = protocol.inputs(generate.TAG,"dev")
+    inputs={s:protocol.inputs(generate.TAG,s) for s in SPLITS}
+    grade_receipts(arm,gen,inputs["train"])
+    dev = inputs["dev"]
     check(len(dev)==10 and all(len(xs)==256 for xs in dev),"Incomplete prompt exclusion list")
     excluded = sorted({positions.prompt_group(r["prompt"]) for pool in dev for r in pool})
     write(folder/"dev-prompts.json",excluded)
@@ -210,6 +250,7 @@ def pack_probe(arm,folder):
                   item["calls_checked"]==2*(10-i),"Mismatched hybrid output")
             with np.load(path,allow_pickle=False) as raw:
                 panels[i] = analysis.compact(i,{k:raw[k] for k in raw.files})
+            check_prompts(panels[i],inputs[split][i-1])
         validate_observations(arm,split,panels,doc)
         doc["files"][split] = bundle(folder/filename(arm,split,"probe"),panels)
     write(folder/f"{arm}-probe.json",doc)
@@ -218,8 +259,17 @@ def pack_probe(arm,folder):
     print(arm,"verified factual and counterfactual measurements")
 
 
+def validate_audit(panels,results):
+    wanted={p["i"]:p["selected"] for p in panels if p["split"]=="dev" and p["selected"]}
+    check(sorted(p["i"] for p in results)==sorted(wanted),"Missing or duplicate VJP check")
+    for r in results:
+        check(0<r["questions"]<=min(r["rows"],wanted[r["i"]]) and
+              r["entries"]==12*r["questions"] and 0<=r["relative"]<5.e-5 and r["seconds"]>0,
+              "Wrong batch or coefficient gradient")
+
+
 def pack_calibration(arm,folder):
-    from . import local, calibrate
+    from . import local, calibrate, audit
     root = generate.root()
     stage = root/"calibration"/arm
     info = read(stage/"complete.json")
@@ -229,7 +279,11 @@ def pack_calibration(arm,folder):
           info["step"]==sha(step) and len(info["panels"])==18,"Calibration provenance mismatch")
     original = read(folder / f"{arm}-probe.json")
     lookup = {(r["identity"]["split"],r["identity"]["i"]): r for r in original["records"]}
-    doc = dict(info, files={}, probe=original["files"], replay=read(step))
+    control = read(root/"audit"/arm/"complete.json")
+    check(control["calibration"]==sha(stage/"complete.json") and control["check"]==sha(Path(audit.__file__))
+          and control["arm"]==arm,"Different direct gradient verification")
+    validate_audit(info["panels"],control["results"])
+    doc = dict(info, files={}, probe=original["files"], replay=read(step), audit=control)
     for split in SPLITS:
         panels,_ = load(arm,split,False,folder)
         values = {}
