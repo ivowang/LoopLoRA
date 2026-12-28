@@ -12,17 +12,18 @@ from .forecast_report import TASKS, REPO
 
 MAIN = ('lora','inflora','r10','tied','pooled','ours','fisher','mixed')
 SUPPLEMENT = ('historical','penalty')
+EXTRA = ('projected',)
 EXPECTED = {
     'crg':MAIN+SUPPLEMENT,
     'trace':MAIN,
     'trace-native':('ours','historical','fisher','mixed'),
 }
 def allowed(key):
-    return EXPECTED[key]+(intervention.MODES if key in ('crg','trace') else ())
+    return EXPECTED[key]+(EXTRA if key=='crg' else ())+(intervention.MODES if key in ('crg','trace') else ())
 
 
 NAMES = {'current-off':'关闭当期额外分支','bounded':'按响应上限缩放','lora':'LoRA', 'inflora':'InfLoRA 8','r10':'InfLoRA 10','tied':'共享方向',
-         'pooled':'合并二阶矩','ours':'逐轮复用','fisher':'Multi-depth Fisher 8',
+         'pooled':'合并二阶矩','ours':'逐轮复用','fisher':'Multi-depth Fisher 8','projected':'逐步约束复用',
          'mixed':'Mixed LoRA','historical':'历史 InfLoRA 8','penalty':'InfLoRA 8 + 历史响应正则'}
 FROZEN = {
     'penalty':('loop_adam/records/inflora-penalty','6604404004e9d0278bb4e1fdbda24294cc24856f5089ca5fb64b90faef60dbb1'),

@@ -60,6 +60,11 @@ def responses(tape,reports):
             require(gram['shared']==op['projections'][name]['rank']
                     and gram['extra']==op['branch'][name]['effective_rank'], 'Changed rank split')
             for d,energies in enumerate(decompose(gram),1):
+                if cfg['arm']=='projected':
+                    s0 = energies['shared']
+                    require((gram['shared'],gram['extra'])==(8,2)
+                            and max(energies['extra'], energies['joint']-s0)<=(.25+1.e-5)*s0+1.e-14,
+                            'Committed model violates its per-call response bound')
                 details.append(dict(stage=k,layer=name,d=d,**energies))
                 for key,value in energies.items():
                     totals[key] += value

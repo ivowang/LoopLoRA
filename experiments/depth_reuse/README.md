@@ -138,7 +138,7 @@ bash "$run" cpu audit crg ours
 - 报告组名分别为 `crg`、`trace`、`trace-native`，训练标签为 `ouro-crg` 和 `ouro-trace`。使用 `trace` 时导出 `DEPTH_REUSE_ROOT` 指向去补齐目录。两种 TRACE 设置对应不同计算路径和权重摘要。
 - 各方法生成记录保留原始题目 ID 或 ID 顺序摘要、逐题得分、终止条件、生成长度、提示簇和模型摘要。题目、答案、SwanLab 账户凭证和完整模型不纳入 Git。以前的 CRG 存档仅有二值逐题结果和 ID 摘要，题目均为独立提示簇。
 
-从仓库根目录可离线重算。采用 Python 3.11 与 NumPy。常规核验只包含已提交的完整组。`--complete` 额外要求全部主组、原生复核、补充参照、解码干预齐备，以及两个基准上原始与小步长 forecast 的四份 SwanLab 核验记录。
+从仓库根目录可离线重算。采用 Python 3.11 与 NumPy。常规核验只包含已提交的完整组。`--complete` 额外要求全部主组、原生复核、补充参照、解码干预齐备，以及两个基准上原始与小步长 forecast 的四份 SwanLab 核验记录。另增的 `projected` 独立使用 `python -m experiments.depth_reuse.audit crg projected` 核验，不改变首轮完整性要求。
 
 ```bash
 python -m experiments.depth_reuse.forecast_report --check
@@ -178,3 +178,22 @@ $$
 ### 限制各轮响应的补充训练
 
 原始 CRG 和 TRACE 开发分数已知后，增加 [逐步约束版 projected](../../docs/studies/depth-reuse/projected.md)。只运行一次 CRG 256k，单独作为补充表，原八项主比较和两项解码干预均保留。步骤和适用范围见链接。
+
+```bash
+unset DEPTH_REUSE_ROOT
+run=experiments/depth_reuse/run.sh
+bash "$run" cpu projected ouro-crg projected --inspect
+bash "$run" 0 projected ouro-crg projected
+# 在 manifest.json 生成后，从另外两个终端同步启动这两项只读进程
+bash "$run" cpu tracking ouro-crg projected
+bash "$run" cpu projected ouro-crg projected --observe
+# 全部完成后
+bash "$run" cpu tracking ouro-crg projected --verify
+bash "$run" cpu audit crg projected --archive train
+bash "$run" 0 evaluate ouro-crg projected
+bash "$run" cpu audit crg projected --archive eval
+bash "$run" cpu score_tracking crg projected
+bash "$run" cpu score_tracking crg projected --verify
+```
+
+训练摘要与推理评分记录在项目 `loora`。另将每步 48 个投影中实际缩放的个数、平均与最小缩放系数、约束最大相对超额写入训练事件。约束误差以共享能量为分母，允许 FP32 因子舍入带来至多 $10^{-5}$ 的误差。只读进程从已提交的模型和独立保存的输入矩重新估计全部 1,728 个逐轮响应，再次验证两个上限。

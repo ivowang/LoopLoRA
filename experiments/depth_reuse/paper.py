@@ -88,6 +88,12 @@ def scores(key,arms):
         body.append(error_counts(arms['ours']))
     if any(m in arms for m in r.l.BRANCH):
         body.append(f'[训练结束后的逐轮响应能量]({base}/response.md)')
+    if key=='crg' and 'projected' in arms:
+        body.extend(['**CRG 补充训练**　在获得逐轮复用的两个开发集结果后，额外做一次 256k 训练。'
+                     '从第二项开始，在每次 AdamW 更新后为每个 Q/V 投影确定一个缩放系数。'
+                     '保持共享输出不变，取满足四轮约束的最大系数。每轮新增分支自身的响应能量与'
+                     '联合响应相对共享响应增加的能量均不超过该轮共享能量的 1/4。'
+                     f'[逐步约束与对照数据]({base}/projected.md)', r.totals(arms,s.EXTRA)])
     return r.combine(*body).rstrip()
 
 

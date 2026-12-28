@@ -52,7 +52,7 @@ def collect(root=l.ROOT,strict=False):
         for arm in s.allowed(key):
             receipt = root/key/'tracking'/f'{arm}.json'
             if not receipt.exists():
-                require(not strict,f'Missing {key}/{arm}')
+                require(not strict or arm in s.EXTRA,f'Missing {key}/{arm}')
                 continue
             d = audit.verify(key,arm,root=root)
             if arm not in s.intervention.MODES:
@@ -110,6 +110,9 @@ def main_page(checked,out):
                 sections += ['[逐任务核对两条 InfLoRA 的终点差距](crg/reference.md)']
             if (out/key/'errors.md').exists():
                 sections += ['[两个二值输入任务的逐阶段错误类型](crg/errors.md)']
+        if 'projected' in arms:
+            sections += ['**CRG 补充训练**　[逐步约束各投影各轮的历史响应](crg/projected.md)。'
+                         '方案在看到两个基准的逐轮复用开发结果后制定。', totals(arms,s.EXTRA)]
         if set(arms)&set(s.intervention.MODES):
             sections += [f'[关闭当期额外分支与历史响应缩放]({key}/interventions.md)']
         if (out/key/'figures/README.md').exists():
@@ -159,6 +162,8 @@ def matrices(key,arms):
         extra = '（冻结检查点干预）' if arm in s.intervention.MODES else ''
         if arm in s.SUPPLEMENT and key=='crg':
             extra='（补充参照）'
+        if arm in s.EXTRA:
+            extra='（事后补充训练）'
         sections += [f'## {s.NAMES[arm]}{extra}',table(head,rows)]
     return combine(*sections)
 
@@ -217,7 +222,7 @@ def point(d,k):
 def without_binary(arms):
     """Remove the largest source of spread between the two static reference runs."""
     result = {}
-    for arm in s.EXPECTED['crg']:
+    for arm in s.EXPECTED['crg']+s.EXTRA:
         if arm not in arms:
             continue
         tasks = arms[arm]['metrics']['tasks']
@@ -545,6 +550,48 @@ def data_files(arms):
     return {key+'.csv':to_csv(rows) for key,rows in data.items() if rows}
 
 
+def constrained_rows(run):
+    events = run['tape']['events']
+    rows = []
+    for k in range(2,11):
+        batch = [x for x in events if x['stage']==k]
+        n = len(batch)*48
+        scaled = sum(x['scaled'] for x in batch)
+        rows.append(dict(stage=k,task=l.TASKS['ouro-crg'][k-1],calls=n,scaled=scaled,share=scaled/n,
+                         rho_mean=fmean(x['rho_mean'] for x in batch),
+                         rho_min=min(x['rho_min'] for x in batch),excess=max(x['excess'] for x in batch)))
+    return rows
+
+
+def constrained_page(arms,rows):
+    run = arms['projected']
+    points = []
+    for ref in ('ours','inflora','r10','tied','pooled','penalty','fisher','historical','lora'):
+        if ref in arms:
+            delta = a.compare(run['cells'],arms[ref]['cells'],a.DRAWS if ref in SAME_HOST else 0)
+            points.append([s.NAMES[ref],*[point(delta,k) for k in ('A','retention','P','learn')],
+                           delta['wins'],delta['losses']])
+    checked = len(run['response'])
+    require(checked==48*4*9,'Missing committed responses')
+    return combine('# CRG · 在每一步限制各轮的旧输入响应',
+        '[补测方案](../../../../docs/studies/depth-reuse/projected.md) · [阶段矩阵](matrices.md) · '
+        '[逐层逐轮响应](response-by-layer.csv) · [触发统计](projected.csv) · [训练成本](training.md)',
+        '本项在原模型两组开发成绩已知后增加。每一步更新后，按每个单独 Q/V 投影的四个上限中最小者缩放新增输出列。'
+        '首项不缩放。原主表不变。开发题既已用于提出补测，结果仅供探索。',
+        totals(arms,('projected','ours','inflora','r10','tied','pooled','penalty','fisher','historical','lora','mixed')),
+        '## 逐步约束复用减对照',
+        '终点差等于即时差加保留贡献。任务胜负按未舍入的终点分数计算。同机训练使用[按任务分层的配对区间](paired.md)，'
+        '不涵盖训练随机性、看过开发集后提出方案或多重比较的影响。',
+        table(['对照','即时差','保留贡献','终点差','学习增量差','胜','负'],points),
+        '## 缩放与核查',
+        '一次表示一个物理投影的一次优化器更新，四轮使用同一系数。均值包括未缩放的 1。'
+        '最大超额为保存 FP32 因子后两项能量中高于上限的部分除以共享能量，分母下限为 1e−30。'
+        f'对 {checked:,} 个已提交的投影与轮次组合另从 CPU 归档重新计算两项约束。',
+        table(['阶段','任务','累计次数','缩放次数','占比 %','平均系数','最低系数','最大超额'],
+              [[x['stage'],x['task'],x['calls'],x['scaled'],num(100*x['share']),
+                f"{x['rho_mean']:.6f}", f"{x['rho_min']:.5f}", f"{x['excess']:.2e}"] for x in rows]))
+
+
 def index(key,arms,out,files):
     links = [('matrices.md','阶段 × 任务矩阵'),('tasks.md','即时学习与旧题得失'),('path.md','逐阶段变化'),
              ('paired.md','分差与置信区间'),('reference.md','复跑差异'),('training.md','成本与校验'),('response.md','真实权重响应'),
@@ -557,6 +604,8 @@ def index(key,arms,out,files):
              totals(arms,order)]
     if key=='crg' and set(arms)&set(s.SUPPLEMENT):
         parts += ['## 补充参照',totals(arms,s.SUPPLEMENT)]
+    if 'projected' in arms:
+        parts += ['## [看到原结果后增加的逐步约束训练](projected.md)',totals(arms,s.EXTRA)]
     if key=='crg':
         parts += ['LoRA 与 InfLoRA 8 取此前同机 256k 重跑，训练和评测均在 A800 上。InfLoRA 8 + 历史响应正则'
                   '同样来自此前同机实验，另有 14,400 题次的前向标定。Fisher、Mixed LoRA 和历史 InfLoRA 8 '
@@ -586,6 +635,10 @@ def render(checked,out=OUT,check=False):
                       'paired.md':paired_page(key,arms),'training.md':training_page(key,arms)})
         if key=='crg' and context(arms):
             block['reference.md']=context(arms)
+        if 'projected' in arms:
+            rows = constrained_rows(arms['projected'])
+            block['projected.md'] = constrained_page(arms,rows)
+            block['projected.csv'] = to_csv(rows)
         if 'response.csv' in block:
             block['response.md']=response_page(key,arms)
         if set(arms)&set(s.intervention.MODES):

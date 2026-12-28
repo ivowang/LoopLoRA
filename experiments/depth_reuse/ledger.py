@@ -20,7 +20,7 @@ STEPS = {'ouro-crg':16000,'ouro-trace':16163}
 TARGETS = {'ouro-crg':4616784,'ouro-trace':15981753}
 END = {'ouro-crg':list(range(1600,16001,1600)), 'ouro-trace':[2291,4583,6875,9167,11460,11829,13870,16163]}
 GROUPS = {'crg':('ouro-crg',False), 'trace':('ouro-trace',True), 'trace-native':('ouro-trace',False)}
-BRANCH = {'ours','tied','pooled'}
+BRANCH = {'ours','tied','pooled','projected'}
 ARMS = BRANCH|{'lora','inflora','r10'}
 BASE_FILES = ('experiments/depth_reuse/train.py','experiments/loop_adam/train.py',
               'experiments/lgr/train.py','experiments/loop_correction/train.py',
@@ -61,6 +61,9 @@ def configuration(tag, packed, arm):
     files = list(BASE_FILES)
     if arm in BRANCH:
         files.extend(['experiments/depth_reuse/calibration.py','looplora/depth_reuse.py'])
+    if arm=='projected':
+        require(tag=='ouro-crg' and not packed,'Supplement limited to CRG')
+        files.append('experiments/depth_reuse/projected.py')
     if packed:
         files.append('experiments/depth_reuse/packed.py')
     cfg = dict(arm=arm, tag=tag, budget=256000, objective='CE4', clip=1., depth=4, seed=101,
@@ -70,6 +73,8 @@ def configuration(tag, packed, arm):
                sources={file:sha(REPO/file) for file in files})
     if packed:
         cfg.update(compute='packed',packed_source=PACKED)
+    if arm=='projected':
+        cfg.update(update='per_projection_per_depth')
     return cfg
 
 
@@ -135,7 +140,7 @@ def schedule(tag,packed):
     return rebuild(tag,packed,read(ROOT/'schedule.json')[tag])
 
 
-def event(row,ref,retention):
+def event(row,ref,retention,projected=False):
     require(all(row[key]==val for key,val in ref.items()), 'Changed order, split, stage or targets')
     allowed = {'ce','motion','norm'}
     require(all(isinstance(row[k],(float,int)) and math.isfinite(row[k]) and row[k]>=0.
@@ -144,6 +149,15 @@ def event(row,ref,retention):
         require(retention and row['retain_source']==retention and type(row['retain_check']) is bool
                 and (not row['retain_check'] or row['micro']>1), 'Changed checkpoint policy')
         allowed.update(['retain_source','retain_check'])
+    if projected and ref['stage']>1:
+        keys = {'scaled','rho_min','rho_mean','excess'}
+        require(keys<=row.keys(), 'Missing projection scalars')
+        n, lo, avg = row['scaled'], row['rho_min'], row['rho_mean']
+        require(type(n) is int and 0<=n<=48 and all(type(row[k]) is float for k in keys-{'scaled'})
+                and 0.<=lo<=avg<=1. and (n==0)==(lo==1.)
+                and 48-n+n*lo<=48*avg+1.e-10 and 48*avg<=47+lo-max(0,n-1)*2.**-24+1.e-10
+                and 0.<=row['excess']<=1.e-5, 'Invalid per-step response projection')
+        allowed.update(keys)
     require(set(row)==allowed|ref.keys(), 'Unexpected event field')
     return row.get('retain_check',False)
 
@@ -221,7 +235,7 @@ def verify(key,arm,tape):
     checks = 0
     for row,ref in zip(events,refs,strict=True):
         require(not marked or 'retain_source' in row, 'Missing activation policy')
-        checks += event(row,ref,native)
+        checks += event(row,ref,native,projected=arm=='projected')
         marked |= 'retain_source' in row
     if marked:
         require(checks>0, 'No replay checks on split updates')
