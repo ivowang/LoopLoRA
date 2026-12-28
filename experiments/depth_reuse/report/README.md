@@ -49,4 +49,6 @@ CRG 的 LoRA、InfLoRA 使用此前同机重跑的完整记录。CRG 的 Multi-d
 | InfLoRA 8 | 56.17 | 53.60 | 2.57 | 2.93 | 34.13 | 5.42 | 2.86 |
 | 逐轮复用 | 55.45 | 50.38 | 5.08 | 5.80 | 32.16 | 9.46 | 4.38 |
 
+[MeetingBank 逐阶段与八任务长度分组](trace/lengths.md)
+
 [论文图与原始数据](trace/figures/README.md)

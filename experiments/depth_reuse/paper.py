@@ -86,6 +86,16 @@ def scores(key,arms):
         body.append(f'[两条 InfLoRA 8 训练记录的逐任务差值]({base}/reference.md)')
     if key=='crg' and 'ours' in arms:
         body.append(error_counts(arms['ours']))
+    if key=='trace' and {'ours','inflora'}<=arms.keys():
+        rows = r.lengths.account(arms['ours']['cells'],arms['inflora']['cells'])
+        parts = {x['stage']:x for x in rows if x['task']=='MeetingBank'}
+        last = parts[8]
+        body.append('按去补齐组终点分差事后选取 MeetingBank。逐轮复用减同机 InfLoRA 8 的分差在'
+                    f"第 3 项结束时为 {r.num(parts[3]['gap'],True)}，第 4 项 Py150 结束时为 "
+                    f"{r.num(parts[4]['gap'],True)}，第 8 项结束时为 {r.num(last['gap'],True)}。"
+                    f"终点两边均未因长度上限停止的 {last['n00']} 题对总分差的贡献为 "
+                    f"{r.num(last['delta00'],True)}，分母为所有 {last['rows']} 题。"
+                    f"[各停止条件的贡献]({base}/lengths.md)")
     if any(m in arms for m in r.l.BRANCH):
         body.append(f'[训练结束后的逐轮响应能量]({base}/response.md)')
     if key=='crg' and 'projected' in arms:

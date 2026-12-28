@@ -5,7 +5,7 @@ from io import StringIO
 from math import fsum
 from statistics import fmean
 
-from . import analysis as a, audit, ledger as l, scores as s
+from . import analysis as a, audit, ledger as l, lengths, scores as s
 from .forecast_report import REPORT as FORECAST
 from experiments.long_training_retention.catalog import require
 
@@ -113,6 +113,8 @@ def main_page(checked,out):
         if 'projected' in arms:
             sections += ['**CRG 补充训练**　[逐步约束各投影各轮的历史响应](crg/projected.md)。'
                          '方案在看到两个基准的逐轮复用开发结果后制定。', totals(arms,s.EXTRA)]
+        if key=='trace' and {'ours','inflora'}<=arms.keys():
+            sections += ['[MeetingBank 逐阶段与八任务长度分组](trace/lengths.md)']
         if set(arms)&set(s.intervention.MODES):
             sections += [f'[关闭当期额外分支与历史响应缩放]({key}/interventions.md)']
         if (out/key/'figures/README.md').exists():
@@ -594,6 +596,7 @@ def constrained_page(arms,rows):
 
 def index(key,arms,out,files):
     links = [('matrices.md','阶段 × 任务矩阵'),('tasks.md','即时学习与旧题得失'),('path.md','逐阶段变化'),
+             ('lengths.md','长度分组'),
              ('paired.md','分差与置信区间'),('reference.md','复跑差异'),('training.md','成本与校验'),('response.md','真实权重响应'),
              ('interventions.md','冻结权重干预'),('errors.md','错误类型'),('figures/README.md','图表')]
     routes = ' · '.join(f'[{label}]({path})' for path,label in links if path in files or (out/key/path).is_file())
@@ -635,6 +638,10 @@ def render(checked,out=OUT,check=False):
                       'paired.md':paired_page(key,arms),'training.md':training_page(key,arms)})
         if key=='crg' and context(arms):
             block['reference.md']=context(arms)
+        if key=='trace' and {'ours','inflora'}<=arms.keys():
+            strata = lengths.account(arms['ours']['cells'],arms['inflora']['cells'])
+            block['lengths.csv'] = to_csv(strata)
+            block['lengths.md'] = lengths.page(strata)
         if 'projected' in arms:
             rows = constrained_rows(arms['projected'])
             block['projected.md'] = constrained_page(arms,rows)
