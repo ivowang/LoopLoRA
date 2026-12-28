@@ -4,7 +4,18 @@
 
 新的实验观察随复算脚本、数据和适用范围一起归档到远程 `main`，从本页链接到对应实验。论文中的结果和待验证的方案分开记录。
 
-**逐轮复用历史空间 · Ouro 256k**　[完整组成绩与阶段矩阵](../experiments/depth_reuse/report/README.md) · [方法与局部最优性](studies/depth-reuse/method.md) · [完整实验协议](../experiments/depth_reuse/README.md) · [Forecast 数值与分项](../experiments/depth_reuse/report/forecast/README.md) · [小步长、误差分解与配对比较](../experiments/depth_reuse/report/forecast/locality/README.md) · [CRG 图](../experiments/depth_reuse/report/crg/figures/README.md) · [TRACE 图](../experiments/depth_reuse/report/trace/figures/README.md) · [CRG 错误类型](../experiments/depth_reuse/report/crg/errors.md) · [论文 §4.21](../paper.md#421-逐轮复用历史子空间)
+## 逐轮复用历史子空间 · Ouro 256k
+
+[论文 §4.21](../paper.md#421-逐轮复用历史子空间) · [完整组成绩与阶段矩阵](../experiments/depth_reuse/report/README.md) · [方法与局部最优性](studies/depth-reuse/method.md) · [实验协议与复算](../experiments/depth_reuse/README.md)
+
+| 关注点 | 材料 |
+| --- | --- |
+| 进入下一任务时的预测和实测 | [原始 forecast](../experiments/depth_reuse/report/forecast/README.md) · [小步长、误差分解与配对比较](../experiments/depth_reuse/report/forecast/locality/README.md) |
+| CRG 十项训练 | [阶段矩阵](../experiments/depth_reuse/report/crg/matrices.md) · [开发目标差额](../experiments/depth_reuse/report/crg/README.md) · [错误类型](../experiments/depth_reuse/report/crg/errors.md) · [分支干预](../experiments/depth_reuse/report/crg/interventions.md) · [图](../experiments/depth_reuse/report/crg/figures/README.md) |
+| TRACE 八项训练 | [阶段矩阵](../experiments/depth_reuse/report/trace/matrices.md) · [开发目标差额](../experiments/depth_reuse/report/trace/README.md) · [生成长度与分差](../experiments/depth_reuse/report/trace/lengths.md) · [图](../experiments/depth_reuse/report/trace/figures/README.md) |
+| 开发集结果已知后增加的补测 | [逐步约束](studies/depth-reuse/projected.md) · [训练后的方向](studies/depth-reuse/alignment.md) · [四轮边际作用](studies/depth-reuse/depth-effects.md) |
+
+## 其他机制与既有实验
 
 **256k 下的即时学习与保留**　[四组基线、逐题得失与不同任务起点](studies/long-training-retention/headroom.md) · [Ouro CRG 八条轨迹的逐题对错](studies/long-training-retention/ouro-crg-answers.csv.gz) · [各预算的分项与区间](../experiments/long_training_retention/report/learning-gaps/README.md)
 

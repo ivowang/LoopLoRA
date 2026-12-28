@@ -2417,6 +2417,7 @@ CRG 使用原生补齐训练。TRACE 主表采用独立序列的变长注意力�
 | 基准 | 干预 | 新项差 | 旧项差 | 已见差 |
 | --- | ---: | ---: | ---: | ---: |
 | [CRG](experiments/depth_reuse/report/crg/interventions.md) | 开启当期分支 | +27.04 | -1.97 | +4.14 |
+| [CRG](experiments/depth_reuse/report/crg/interventions.md) | 按响应上限缩放 | -2.91 | -5.01 | -5.20 |
 
 ## 5. 实验范围与重复计量
 

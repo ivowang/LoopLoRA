@@ -45,3 +45,4 @@ LoRA 与 InfLoRA 8 取此前同机 256k 重跑，训练和评测均在 A800 上�
 | 历史 InfLoRA 8 | [逐题数值](../../../lgr/records/256000/inflora.json.gz) | [核验记录](../../records/crg/tracking/historical.json) |
 | InfLoRA 8 + 历史响应正则 | [逐题数值](../../../loop_adam/records/inflora-penalty.json.gz) | [核验记录](../../records/crg/tracking/penalty.json) |
 | 关闭当期额外分支 | [逐题数值](../../records/crg/current-off-scores.json.gz) | [核验记录](../../records/crg/tracking/current-off.json) |
+| 按响应上限缩放 | [逐题数值](../../records/crg/bounded-scores.json.gz) | [核验记录](../../records/crg/tracking/bounded.json) |

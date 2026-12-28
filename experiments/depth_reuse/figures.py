@@ -266,6 +266,7 @@ def task_differences(key,arms):
 def effects(key,arms):
     plt = setup()
     from matplotlib.lines import Line2D
+    from matplotlib.ticker import MaxNLocator
     trials = s.intervention.MODES
     fig,axes=plt.subplots(1,2,figsize=(10.8,5.9),sharey=True)
     fig.subplots_adjust(left=.2,right=.969,top=.72,bottom=.148,wspace=.17)
@@ -282,6 +283,7 @@ def effects(key,arms):
         for j,label,color,marker,off in [(0,'new',BLUE,'o',-.11),(1,'old',PURPLE,'s',.11)]:
             ax.scatter([q[label] for q in data],np.arange(n)+off,s=38,marker=marker,
                        linewidths=0,color=color,zorder=3)
+        ax.xaxis.set_major_locator(MaxNLocator(nbins=5))
         ax.set_xlabel('Score difference (pp)',labelpad=7)
     handles=[Line2D([0],[0],marker=shape,ls='',ms=6,color=c,label=label)
              for shape,c,label in [('o',BLUE,'Task just learned'),('s',PURPLE,'Mean over earlier tasks')]]
