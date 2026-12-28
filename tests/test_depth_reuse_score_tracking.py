@@ -48,3 +48,16 @@ def test_latest_branch_off_is_a_paired_contrast_not_a_continual_trajectory():
     assert not {'current-off','bounded','historical','penalty'}&set(scores.MAIN)
     assert len(scores.MAIN)==8
     assert set(scores.SUPPLEMENT)=={'historical','penalty'}
+
+
+def test_fixed_caps_are_not_combined_with_original_budgets(monkeypatch):
+    from experiments.depth_reuse import locality_report as loc
+    rows = [dict(stage=k,mode=m,cap=c,predicted=.1,held_prediction=.02,
+                 new_gain=.01,symmetric=.017,old_gain=-.002)
+            for k in range(2,11) for m in ('ours','pooled','tied') for c in (.1,.5,2.)]
+    monkeypatch.setattr(loc,'verify',lambda *_:rows)
+    monkeypatch.setattr(ledger,'load',lambda _:['fixed'])
+    name,_,_,series=t.build('crg','locality')
+    assert len(series['step-1600'])==45 and len(series)==9
+    assert name.endswith('locality-256k')
+    assert list(series.values())[-1]['ours_cap10/new_gain']==.01

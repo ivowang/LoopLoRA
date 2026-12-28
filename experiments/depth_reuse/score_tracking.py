@@ -60,9 +60,18 @@ def forecast(tag):
 
 def build(key,arm):
     tag,_ = l.GROUPS[key]
-    l.require(arm in sc.allowed(key) or (arm=='forecast' and key!='trace-native'), 'Unknown group')
+    l.require(arm in sc.allowed(key) or (arm in ('forecast','locality') and key!='trace-native'), 'Unknown group')
     if arm=='forecast':
         data, binding = forecast(tag)
+    elif arm=='locality':
+        from . import locality_report as loc
+        raw = l.load(loc.OUT/f'{tag}.json.gz')
+        binding,data = l.digest(raw),{}
+        for r in loc.verify(tag,raw):
+            step = data.setdefault(f"step-{l.END[tag][r['stage']-2]}",{})
+            label = f"{r['mode']}_cap{int(r['cap']*100)}/"
+            for metric in ('predicted','held_prediction','symmetric','old_gain','new_gain'):
+                step[label+metric] = r[metric]
     elif key=='crg' and arm in sc.FROZEN:
         data = evaluation(tag,arm,sc.existing(arm))
         binding = sc.FROZEN[arm][1]
