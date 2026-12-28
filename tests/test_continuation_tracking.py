@@ -95,3 +95,39 @@ def test_only_selected_new_aggregates_and_offline_costs_at_last_step():
     sources["summary/calls"].pop(0)
     with pytest.raises(ValueError):
         add_controls(get(),sources.__getitem__,dict(elapsed=3))
+
+def test_additive_receipt_only_uses_sealed_aggregate_data(tmp_path):
+    import csv
+    import hashlib
+    import json
+    from experiments.loop_continuation import tracking, generate
+    import pytest
+    out = tmp_path / "report"
+    (out / "summary").mkdir(parents=True)
+    hashes = {}
+    for table in ("addition", "addition-cost"):
+        path = out / "summary" / (table + ".csv")
+        rows = []
+        for arm in generate.ARMS:
+            if table == "addition":
+                for when in ("first", "final"):
+                    for subset in ("all", "both", "both_stable_wrong3"):
+                        for i in ("", "2"):
+                            rows.append(dict(arm=arm, i=i, when=when, subset=subset, n=5, correct=2,
+                                             same=1, other=1, tie=1, fixed_positive=3))
+            else:
+                rows.append(dict(arm=arm, elapsed=99.5, pairs=6, full=23, last=34))
+        with path.open("w") as fp:
+            w = csv.DictWriter(fp, rows[0])
+            w.writeheader()
+            w.writerows(rows)
+        hashes[str(path.relative_to(tmp_path))] = hashlib.sha256(path.read_bytes()).hexdigest()
+    (out / "verified.json").write_text(json.dumps(dict(sha256=hashes, arms=list(generate.ARMS))))
+    config, obs = tracking.additive_series(tmp_path)
+    assert config["series"] == tracking.digest(obs)
+    assert obs["step-16000"]["lora_adam/final_both_correct"] == 2
+    assert obs["step-16000"]["inflora_penalty/elapsed"] == 99.5
+    assert len(obs["step-16000"]) == 160
+    path.write_text("invalid")
+    with pytest.raises(ValueError):
+        tracking.additive_series(tmp_path)

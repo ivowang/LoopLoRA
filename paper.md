@@ -2098,7 +2098,7 @@ $$
 
 ### 4.19 旧状态续算与首次失答
 
-[完整结果](experiments/loop_continuation/report/README.md) · [测量方法](experiments/loop_continuation/README.md) · [固定的预警模型与留出规则](experiments/loop_continuation/forecast.md) · [七幅图](experiments/loop_continuation/report/figures/README.md) · [开发集](experiments/loop_continuation/report/tasks-dev.md) · [训练池](experiments/loop_continuation/report/tasks-train.md)
+[完整结果](experiments/loop_continuation/report/README.md) · [测量方法](experiments/loop_continuation/README.md) · [固定的预警模型与留出规则](experiments/loop_continuation/forecast.md) · [八幅图](experiments/loop_continuation/report/figures/README.md) · [开发集](experiments/loop_continuation/report/tasks-dev.md) · [训练池](experiments/loop_continuation/report/tasks-train.md)
 
 复用 §4.18 中两种宿主各自的原生 AdamW 和历史响应正则轨迹，种子 101。每条轨迹考察前九项各 256 道开发题。以旧任务 $i$ 刚学完时的模型为旧模型 $o$，学完第 $k$ 项后的模型为新模型 $n$。退出时整题答对，完成十项后答错，计为终点失答。首次失答按退出后第一次整题答错计数，之后恢复仍保留该事件。整题判分均用原 vLLM 贪心生成。
 
@@ -2146,6 +2146,8 @@ $$
 
 普通 LoRA 由单换 D4 恢复且原第三、四轮均对的 315 个位置中，失答时第三轮仍严格选对 26 个，首选并列 5 个，唯一首选错误 284 个。在这 284 个位置中，252 个第三轮错误词与第四轮相同，32 个不同。若保留失答时的第四轮、只换回旧前三轮，其中 242 个也可恢复参考词。[第三轮读出与两种替换](experiments/loop_continuation/report/summary/third.csv)
 
+再对实际偏离处的完整词表向量计算 $z_{\rm add}=z_{on}+z_{no}-z_{oo}$。对每个词分别相加再确定首选。两种单独替换均能恢复的可比终点失答数依表序为 286、143、3、1，$z_{\rm add}$ 仍将参考词列为唯一首选的分别为 79、54、1、0。普通 LoRA 上述 242 个位置中，参考词、实际错误词、其他词为唯一首选的分别为 59、133、46 个，另有 4 个首选并列。其中二进制矩阵 68 个位置均复现实际错误词，同构字符串 17 个中有 15 个仍将参考词列为唯一首选。LoRA 加历史响应相同筛选条件下有 66 个位置，四类计数依次为 33、31、2、0。[逐词相加对照](experiments/loop_continuation/addition.md) · [各任务结果](experiments/loop_continuation/report/summary/addition.csv)
+
 #### 各轮梯度、累计历史与精度
 
 对每个入选位置，用相同的有效 Q/V 增量位移 $\Delta M$ 和退出模型第 $d$ 次调用对末轮优势的梯度贡献 $G_d$，计算 $u_d=\langle G_d,\Delta M\rangle_F$。四轮都变用 $\sum_d u_d$ 预测优势变化，旧前三轮接新末轮用 $u_4$。相对 RMSE 为预测残差的二范数除以真实变化的二范数。下表的开发集位置包含局部条件成立但退出时整题未通过的题。「抵消」按退出至终点的 $2\sum_{a<b}u_a u_b<0$ 计数。
@@ -2168,7 +2170,7 @@ $$
 | InfLoRA | 1.0005 | 0.0079 | 0.0319 |
 | InfLoRA + 历史响应 | 1.0003 | 0.0090 | 0.0365 |
 
-额外标定使用前九项各 1,600 道当期训练题。每条轨迹前向 351 个微批，含入选位置的微批各反传一次，共 321、341、335、344 次，训练池标定分别用时 711、749、730、740 秒，含离线方向核验。全部四组标定与离线诊断进程合计 6.58 单卡小时。训练池题次未计入主监督量。本节未新增持续学习训练轨迹。[精度与重新分批](experiments/loop_continuation/report/approximation/precision.csv) · [开销与后端核验](experiments/loop_continuation/report/compute.md)
+额外标定使用前九项各 1,600 道当期训练题。每条轨迹前向 351 个微批，含入选位置的微批各反传一次，共 321、341、335、344 次，训练池标定分别用时 711、749、730、740 秒，含离线方向核验。全部四组标定与离线诊断进程合计 6.73 单卡小时，其中逐词相加对照占 543 秒。训练池题次未计入主监督量。本节未新增持续学习训练轨迹。[精度与重新分批](experiments/loop_continuation/report/approximation/precision.csv) · [开销与后端核验](experiments/loop_continuation/report/compute.md)
 
 ## 5. 实验范围与重复计量
 

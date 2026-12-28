@@ -45,3 +45,4 @@
 - 观察交叉前向后，加入[各轮等次数替换与同位置配对](../../../experiments/loop_continuation/factorial.md)。只在已经失答的开发题上定位。
 - 观察单步一阶误差后，补做[三种数值精度](../../../experiments/loop_continuation/precision.md)。只在相同的相邻一步和开发题上核对。
 - 观察历史触发后，补充分任务的尾部贡献、删去一个任务后的风险及[用摘要选择候选的核验](../../../experiments/loop_continuation/selection.md)。后者只用训练池的有限候选。未在所选方向上继续训练。
+- 观察末轮替换恢复的原位置分布后，在同批失答上读取第三轮首选，加入[逐词加法参照](../../../experiments/loop_continuation/addition.md)。原四个配置逐值核对，未改变首个失答的比较范围。

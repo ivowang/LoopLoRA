@@ -11,7 +11,7 @@ from tempfile import TemporaryDirectory
 import numpy as np
 from sklearn.metrics import average_precision_score, log_loss
 
-from . import estimate, evidence, factorial, generate, measure, numerics, selection, third, report as summary
+from . import additive_report, estimate, evidence, factorial, generate, measure, numerics, selection, third, report as summary
 from .evidence import check, sha, read
 
 HERE=generate.HERE
@@ -175,9 +175,9 @@ def run(seal=False):
     records=evidence.RECORDS
     hashes={}
     for path in [records/"dev-prompts.json",records/third.SOURCE,*[records/f"{a}-{s}.json" for a in generate.ARMS
-                     for s in ("probe","calibration","calls","precision")],*sorted(records.glob("*.npz"))]:
+                     for s in ("probe","calibration","calls","precision","addition")],*sorted(records.glob("*.npz"))]:
         hashes[str(path.relative_to(HERE))]=sha(path)
-    evidence_count=2+len(generate.ARMS)*10
+    evidence_count=2+len(generate.ARMS)*11
     check(len(hashes)==evidence_count,"Missing numeric evidence")
     stats=audit(report,records)
     with TemporaryDirectory() as tmp:
@@ -189,6 +189,7 @@ def run(seal=False):
         numerics.run(out=dst)
         selection.run(out=dst)
         third.run(out=dst)
+        additive_report.run(out=dst)
         for sub in CATEGORIES:
             for k,v in compare_tree(report/sub,dst/sub).items():
                 hashes[f"report/{sub}/{k}"]=v

@@ -4,7 +4,7 @@
 
 新的实验观察随复算脚本、数据和适用范围一起归档到远程 `main`，从本页链接到对应实验。论文中的结果和待验证的方案分开记录。
 
-**旧状态续算与失答 · Ouro × CRG 256k**　[论文 §4.19](../paper.md#419-旧状态续算与首次失答) · [主要发现](../experiments/loop_continuation/report/README.md) · [七张图](../experiments/loop_continuation/report/figures/README.md) · [开发集逐任务矩阵](../experiments/loop_continuation/report/tasks-dev.md) · [训练池逐任务矩阵](../experiments/loop_continuation/report/tasks-train.md) · [实验与复算](../experiments/loop_continuation/README.md)
+**旧状态续算与失答 · Ouro × CRG 256k**　[论文 §4.19](../paper.md#419-旧状态续算与首次失答) · [主要发现](../experiments/loop_continuation/report/README.md) · [八张图](../experiments/loop_continuation/report/figures/README.md) · [开发集逐任务矩阵](../experiments/loop_continuation/report/tasks-dev.md) · [训练池逐任务矩阵](../experiments/loop_continuation/report/tasks-train.md) · [实验与复算](../experiments/loop_continuation/README.md)
 
 [预警与匹配](../experiments/loop_continuation/report/prediction.md) · [逐轮换回旧权重](../experiments/loop_continuation/report/switches.md) · [梯度近似与精度](../experiments/loop_continuation/report/gradients.md) · [计算成本](../experiments/loop_continuation/report/compute.md) · [SwanLab](guides/swanlab.md#旧状态续算与失答) · [原假说与启动条件](superpowers/specs/2026-12-28-loop-continuation-design.md) · [执行记录](superpowers/plans/2026-12-28-loop-continuation.md)
 

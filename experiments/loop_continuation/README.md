@@ -1,6 +1,6 @@
 # 旧状态下的末轮纠错　Ouro × CRG
 
-[四条轨迹的测量结果](report/README.md) · [七张图](report/figures/README.md) · [等轮数替换结果](report/switches.md) · [成本](report/compute.md) · [候选选择](selection.md) · [归档字段](records/README.md)
+[四条轨迹的测量结果](report/README.md) · [八张图](report/figures/README.md) · [等轮数替换结果](report/switches.md) · [成本](report/compute.md) · [候选选择](selection.md) · [归档字段](records/README.md)
 
 [研究索引](../../docs/README.md) · [假说与数学推导](../../docs/superpowers/specs/2026-12-28-loop-continuation-design.md) · [执行方案](../../docs/superpowers/plans/2026-12-28-loop-continuation.md) · [预先固定的预测规则](forecast.md) · [原始十条训练曲线](../loop_adam/report/README.md)
 
@@ -17,6 +17,7 @@
 | 梯度复核 | 每个有纠错题的旧任务，首个包含此类位置的开发微批 | 向每次投影调用加系数为零的适配器，用框架直接对系数求导，逐题核验四轮、三个方向 |
 | 预警模型 | 每条轨迹 36 个候选转移组合 | 严格较早的转移拟合，按规范化提示隔离，开发集不参与选择 |
 | 等轮数替换 | 开发集可比首次和终点失答的并集 | 事后定位，真实切换 16 组 Q/V，核对 4 个原始组合 |
+| [逐词相加](addition.md) | 与逐轮替换相同的开发集偏离位置 | 重读四个配置的完整词表，比较独立变化之和与实际输出 |
 | [单步精度](precision.md) | 全部抽中开发题，各做三种精度的同一前后步 | 单独校验完整路径的方向导数和实际优势变化 |
 
 训练池各任务有重复训练暴露。按提示分组只是将预测器的拟合与评价分开，语言模型本身已见过训练池。这两套题的分数分列。所有开发题包括第十项的提示均从预测器拟合池排除。一个任务的退出时点叫 $i$，后续阶段叫 $k$，当前仍通过真实判分才有资格研究下一阶段首次失答。
@@ -61,16 +62,17 @@ bash experiments/loop_continuation/run.sh 0 exchange "$arm"
 bash experiments/loop_continuation/run.sh cpu exchange "$arm" --pack
 bash experiments/loop_continuation/run.sh 0 precision "$arm"
 bash experiments/loop_continuation/run.sh cpu numerics --pack "$arm"
+bash experiments/loop_continuation/run.sh 0 addition "$arm"
 ```
 
 `probe` 完成并打包后，`exchange` 可与同一轨迹的标定在不同卡并行。`precision` 要先核验并打包 `calibration`。其他三组使用 `lora-penalty`、`inflora-adam` 和 `inflora-penalty`。同一组也可按上述顺序串行复算。不同组可分配本机第 0 至 3 张卡，每组一张。`local` 的重启摘要对应本机已归档的训练状态。其他机器首次重新训练导致的数值差异需独立记录。不要用不同的重启文件冒充原始单步。
 
 
-四条原生前向记录全部存在时，用 `bash experiments/loop_continuation/run.sh cpu third --extract` 提取第三轮的后验读出。它只读取实际错误处的分差与并列信息，未更改预警用的退出选位。
+四条原生前向记录全部存在时，用 `bash experiments/loop_continuation/run.sh cpu third --extract` 提取第三轮的后验读出，未更改预警用的退出选位。然后为各组执行 `bash experiments/loop_continuation/run.sh cpu additive_report --pack "$arm"`。这一步依赖同组已打包的 `exchange` 和本机 `addition` 读数。
 
 ## 仅从 Git 复算
 
-数值包将退出位置、参考偏离和原始优势分列。打包时重新读取 vLLM 生成逐题判分，把训练池各格按题序的对错掩码做 SHA-256，开发集逐题比对原实验。各题组号也与原始输入逐一比对。归档省去提示文本、答案、词表编号和模型权重。四组数值包齐备后，以下命令在仓库根目录执行，使用 [预测规则](forecast.md) 列出的 Python 3.11 数值环境，不用 GPU。复算从已保存的分数和投影内积开始，不重新生成文本或反传。
+数值包将退出位置、参考偏离和原始优势分列。打包时重新读取 vLLM 生成逐题判分，把训练池各格按题序的对错掩码做 SHA-256，开发集逐题比对原实验。各题组号也与原始输入逐一比对。归档省去提示文本、答案、词表编号和模型权重。在仓库根目录，使用 Python 3.11.15 和[已核验的数值环境](requirements-report.txt)。只需核验时，直接运行 `python -m experiments.loop_continuation.verify`，会在临时目录从归档重建全部统计表并逐字节比对，无需 GPU、模型、原始文本、额外前反向或登录。希望逐项重建时执行下列命令。
 
 ```bash
 python -m experiments.loop_continuation.measure
@@ -80,12 +82,13 @@ python -m experiments.loop_continuation.factorial
 python -m experiments.loop_continuation.numerics
 python -m experiments.loop_continuation.selection
 python -m experiments.loop_continuation.third
+python -m experiments.loop_continuation.additive_report
 python -m experiments.loop_continuation.verify
 ```
 
-制图单独使用装有 Matplotlib 和中文字体的解释器。执行 `LOOPLORA_FIGURE_PY=/path/to/python bash experiments/loop_continuation/run.sh cpu figures` 即可重绘 [PNG 与 PDF](report/figures/README.md)。[核验清单](report/verified.json)覆盖数值包、可重建统计和逐任务表，不以静态图片文件的字节作为验收条件。
+制图单独使用装有 Matplotlib 3.10.8 和 Droid Sans Fallback 中文字体的解释器。执行 `LOOPLORA_FIGURE_PY=/path/to/python bash experiments/loop_continuation/run.sh cpu figures` 即可重绘 [PNG 与 PDF](report/figures/README.md)。[核验清单](report/verified.json)覆盖数值包、可重建统计和逐任务表，不以静态图片文件的字节作为验收条件。
 
-`verify` 直接逐题核算覆盖和预警标签，用 scikit-learn 核对平均精确率和对数损失，随后在临时目录重建各表，按字节比对。首次从四组原始结果发布时用 `verify --seal` 写入核验清单。SwanLab 只同步核验后的汇总量。第 $i$ 项的标定成本记在 $1600i$ 步，使用 $i+1$ 端点位移的历史风险记在 $1600(i+1)$ 步，终点失答与整组留出指标记在第 16,000 步。开发集预警始终按已知信息逐阶段预测。SwanLab 横坐标反映原训练阶段，全部为离线复算。
+`verify` 直接逐题核算覆盖和预警标签，用 scikit-learn 核对平均精确率和对数损失，随后在临时目录重建各表，按字节比对。首次从四组原始结果发布时用 `verify --seal` 写入核验清单。SwanLab 只同步核验后的汇总量。第 $i$ 项的标定成本记在 $1600i$ 步，使用 $i+1$ 端点位移的历史风险记在 $1600(i+1)$ 步，终点失答与整组留出指标记在第 16,000 步。开发集预警始终按已知信息逐阶段预测。SwanLab 横坐标反映原训练阶段，全部为离线复算。[五条回执](../../docs/guides/swanlab.md#旧状态续算与失答)覆盖四条轨迹及补充相加对照。
 
 | 代码 | 内容 |
 |---|---|
@@ -96,6 +99,7 @@ python -m experiments.loop_continuation.verify
 | [precision](precision.py) · [numerics](numerics.py) · [精度设置](precision.md) | 单步舍入及计算精度的开发集对照 |
 | [within](within.py) · [tail](tail.py) · [report](report.py) | 同一任务配对、尾部贡献、逐项表与耗时 |
 | [risk](risk.py) · [sketch](sketch.py) · [lowrank](lowrank.py) | 逐题风险、带截距的历史矩与低秩压缩 |
+| [addition](addition.py) · [additive_report](additive_report.py) | [逐词相加对照](addition.md)，全词表取首选，按固定实际错词另列胜负 |
 | [third](third.py) | 在失答时重新核对原始第三轮首选与当前第四轮错词，读取已封存的偏离处信息 |
 | [selection](selection.py) | 仅用训练池，比较选中的实际端点与完整候选集合，以及相邻一步的分数变化 |
 | [evidence](evidence.py) · [measure](measure.py) · [estimate](estimate.py) · [verify](verify.py) · [tracking](tracking.py) | 交叉核对、收集数值、复算全表与私有标量核验 |
@@ -122,7 +126,7 @@ python -m experiments.loop_continuation.verify
 
 ### 同一旧任务的配对排序
 
-发现四条开发轨迹的基础模型都比沿用历史失答比例的常数预测损失更高后，增加一项探索性检验。先固定本节，再计算排序结果。要区分两种可能。后一个训练任务可能使大批旧题同时失答，模型很难预测整体比例。也可能是新增特征无法区分同一任务中哪些题会先丢失。本检验保持原预测不变，单独测第二件事。
+发现四条开发轨迹的基础模型都比按阶段重新估计历史失答比例的预测损失更高后，增加一项探索性检验。先固定本节，再计算排序结果。要区分两种可能。后一个训练任务可能使大批旧题同时失答，模型很难预测整体比例。也可能是新增特征无法区分同一任务中哪些题会先丢失。本检验保持原预测不变，单独测第二件事。
 
 只用已留出的 `base` 和 `on` 概率。配对限于同一轨迹、划分、旧任务 $i$、转移起点 $k$ 和留出折。每条首次失答行与所有仍答对且提示不同的行分别配对。有可比对象的失答等权，同一失答的对照等权。另列无法配对的失答数和有对照的任务数。比较两项指标。
 

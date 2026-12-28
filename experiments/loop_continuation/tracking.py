@@ -128,9 +128,40 @@ def archived(arm,root=generate.HERE):
     return config,data
 
 
+def additive_series(root=generate.HERE):
+    """One separate terminal receipt across four frozen arms. Never amend the primary uploads."""
+    proof=read(root/"report"/"verified.json")
+    paths=["report/summary/addition.csv","report/summary/addition-cost.csv"]
+    if proof["arms"]!=list(generate.ARMS):
+        raise ValueError("Different study")
+    check_files(root,proof["sha256"],paths)
+    with (root/paths[0]).open() as fp:
+        counts=[r for r in csv.DictReader(fp) if not r["i"]]
+    with (root/paths[1]).open() as fp:
+        costs=list(csv.DictReader(fp))
+    values={}
+    for arm in generate.ARMS:
+        prefix=arm.replace("-","_")+"/"
+        timing,=[r for r in costs if r["arm"]==arm]
+        for key in ("elapsed","pairs","full","last"):
+            values[prefix+key]=float(timing[key])
+        for when in ("first","final"):
+            for subset in ("all","both","both_stable_wrong3"):
+                r,=[r for r in counts if r["arm"]==arm and r["when"]==when and r["subset"]==subset]
+                if sum(int(r[k]) for k in ("correct","same","other","tie"))!=int(r["n"]):
+                    raise ValueError("Inconsistent addition outcomes")
+                for k in ("n","correct","same","other","tie","fixed_positive"):
+                    values[prefix+f"{when}_{subset}_{k}"]=int(r[k])
+    if not all(math.isfinite(x) and x>=0 for x in values.values()):
+        raise ValueError("Invalid measured value")
+    data={"step-16000":values}
+    return dict(name="Ouro-CRG-additive",kind="offline-diagnostic",arms=list(generate.ARMS),
+                seed=101,budget=256000,depth=4,series=digest(data)),data
+
+
 def run(arm,verify=False):
     import swanlab
-    cfg,data=archived(arm)
+    cfg,data=additive_series() if arm=="addition" else archived(arm)
     sig=digest(cfg)
     name=f"continuation-{arm}-256k"
     folder=generate.root()/"swanlab"/name
@@ -171,6 +202,6 @@ def run(arm,verify=False):
 
 if __name__=="__main__":
     p=argparse.ArgumentParser(description=__doc__)
-    p.add_argument("arm",choices=generate.ARMS)
+    p.add_argument("arm",choices=(*generate.ARMS,"addition"))
     p.add_argument("--verify",action="store_true")
     run(**vars(p.parse_args()))

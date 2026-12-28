@@ -29,6 +29,8 @@
 
 横轴对应原训练的累计步数。退出标定在每项结束时记一次，下一项完成后的历史风险记在下一边界。第 16,000 步还含终点失答、跨阶段留出预警、逐轮恢复、数值精度和计时汇总。云端只同步汇总量。逐题数值和选择候选的补充计算见 [Git 数值包](../../experiments/loop_continuation/records/README.md)与[复算清单](../../experiments/loop_continuation/report/verified.json)。
 
+另有一条[全词表相加对照记录](../../experiments/loop_continuation/records/addition-swanlab.json)，名称为 `continuation-addition-256k`，状态 `FINISHED`。四条轨迹共用该条记录，按轨迹前缀区分。第 16,000 步共 160 个读回核验值，含首次与终点的三种位置分组、首选类型及额外前向时间。四条主记录的 `offline/all_seconds` 保持原值，新增时间只计入补充记录。五条共核验 1,112 个标量点。[分项计时](../../experiments/loop_continuation/report/compute.md)
+
 ## 跨轮优化器
 
 2026 年 12 月 28 日核对了私有项目 `loora` 的 `loop-adam-ouro-crg-101` 分组。10 条训练记录和 2 条评测记录的状态均为 `FINISHED`。记录对应 Ouro-1.4B、CRG 开发集、原生四轮、种子 101、每组 256k 训练题次。训练与生成独立记录，累计优化步数作为横轴。

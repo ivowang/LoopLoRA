@@ -333,6 +333,59 @@ def precision_plot(plt,table):
     return fig
 
 
+def add_partition(r):
+    parts = tuple(int(r[k]) for k in ("correct", "same", "other", "tie"))
+    if min(parts) < 0 or sum(parts) != int(r["n"]):
+        raise ValueError("Additive outcomes must partition the positions")
+    return parts
+
+
+def addition_plot(plt, data):
+    fig = plt.figure(figsize=(14, 8.7))
+    heading(fig, "08", "两处改动逐词相加后，参考词还能排第一吗？",
+            "开发集终点失答。以退出模型为起点，加上只改前三轮、只改末轮各自产生的分数变化，再从整个词表中选出第一名。")
+    ax = fig.add_axes([.04, .17, .92, .58])
+    ax.set_xlim(0, 1)
+    ax.set_ylim(-.65, 13.65)
+    ax.axis("off")
+    left, right = .255, .694
+    colors = (TEAL, BLUE, "#CE7E27", "#BBC7D3")
+    groups = (("all", "全部可比位置"), ("both", "两种单独替换都能恢复"),
+              ("both_stable_wrong3", "再限原两轮均对、现第三轮错"))
+    headers = ((.213, "位置数"), (.744, "参考词"), (.816, "实际错词"), (.894, "其他词"), (.972, "并列"))
+    for x, text in headers:
+        ax.text(x, 13.42, text, ha="center", va="center", color=INK, fontsize=11)
+    for j, color in enumerate(colors):
+        ax.plot([headers[j+1][0]-.021, headers[j+1][0]+.021], [13,13], color=color, lw=3.5)
+    for t in range(5):
+        ax.text(left + (right-left)*t/4, 13.42, f"{t*25}%", ha="center", va="center", color=GRAY)
+    for b, (key, label) in enumerate(groups):
+        y = 12.74 - 4.9*b
+        ax.text(0, y+.49, label, va="center", color=BLUE, fontsize=11.5, weight="bold")
+        if b:
+            ax.plot([left, 1], [y+.49]*2, color=GRID, lw=.8)
+        for j, arm in enumerate(ARMS):
+            h = y-j*.96-.30
+            row = one(data, arm=arm, when="final", i="", subset=key)
+            counts = add_partition(row)
+            n = sum(counts)
+            ax.text(.164, h, NAMES[j], ha="right", va="center", color=INK, fontsize=11)
+            ax.text(.213, h, str(n), ha="center", va="center", color=INK, fontsize=11)
+            start = left
+            for m, (v, color) in enumerate(zip(counts, colors, strict=True)):
+                if v:
+                    width = (right-left)*v/n
+                    ax.barh(h, width, height=.59, left=start, color=color, edgecolor="none")
+                    start += width
+                ax.text(headers[m+1][0], h, str(v) if n else "—", va="center",
+                        ha="center", fontsize=11, color=INK if v else GRAY)
+            if not n:
+                ax.text((right+left)*.5, h, "无符合条件的位置", ha="center", va="center", color=GRAY)
+    fig.text(.04, .102, "每组横条显示四种首选结果的比例，右侧为位置数。并列单独计数。样本很少时优先看计数。", color=GRAY, fontsize=11)
+    fig.text(.04, .055, "若参考词仍排第一，单靠两份分数变化相加不足以解释该处失答。只比较相同前缀上的读出，未用相加结果生成答案。", color=GRAY, fontsize=11)
+    return fig
+
+
 def run(out=REPORT):
     from experiments.long_training_retention.figures import setup,save
     plt=setup()
@@ -342,7 +395,8 @@ def run(out=REPORT):
                            ("risk",approximation,"approximation/risk.csv"),
                            ("restoration",restore,"summary/restorations.csv"),
                            ("equal-calls",switches,"summary/calls.csv"),
-                           ("precision",precision_plot,"approximation/precision.csv")):
+                           ("precision",precision_plot,"approximation/precision.csv"),
+                           ("additive",addition_plot,"summary/addition.csv")):
         save(plt,plot(plt,rows(out/path)),out/"figures",name)
         print(name)
 

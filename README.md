@@ -4,7 +4,7 @@
 
 本仓库研究循环语言模型的持续学习。写作以 main 分支为准。当前考察长程顺序训练中各任务的即时学习、旧题保留及跨轮梯度重组。历史方法、基线、容量和机制对照以及离线混合训练分别归档。[原始运行标识](docs/README.md#实验名称与归档标识)可用于查找检查点和日志。
 
-**旧状态续算与失答 · Ouro × CRG 256k**　[论文 §4.19](paper.md#419-旧状态续算与首次失答) · [主要发现](experiments/loop_continuation/report/README.md) · [七张图](experiments/loop_continuation/report/figures/README.md) · [开发集逐任务矩阵](experiments/loop_continuation/report/tasks-dev.md) · [训练池逐任务矩阵](experiments/loop_continuation/report/tasks-train.md) · [实验与复算](experiments/loop_continuation/README.md)
+**旧状态续算与失答 · Ouro × CRG 256k**　[论文 §4.19](paper.md#419-旧状态续算与首次失答) · [主要发现](experiments/loop_continuation/report/README.md) · [八张图](experiments/loop_continuation/report/figures/README.md) · [开发集逐任务矩阵](experiments/loop_continuation/report/tasks-dev.md) · [训练池逐任务矩阵](experiments/loop_continuation/report/tasks-train.md) · [实验与复算](experiments/loop_continuation/README.md)
 
 **Ouro × CRG 256k 优化器实验**　[论文 §2.5](paper.md#25-固定步长与一阶下降量的跨轮优化器) · [实验 §4.18](paper.md#418-ouro-在-crg-上的跨轮优化器) · [顺序 LoRA 与 InfLoRA 配对结果](experiments/loop_adam/report/README.md) · [各组相对 Adam](experiments/loop_adam/report/adam.md) · [阶段矩阵](experiments/loop_adam/report/matrices.md) · [阶段曲线](experiments/loop_adam/report/figures/stages.png) · [分差来源](experiments/loop_adam/report/path.md) · [实验图](experiments/loop_adam/report/figures/README.md) · [从 Git 复算](experiments/loop_adam/README.md#从-git-记录复算) · [推导](docs/superpowers/specs/2026-12-27-loop-optimizer-design.md)
 

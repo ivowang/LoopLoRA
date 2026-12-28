@@ -54,3 +54,13 @@ def test_precision_scatter_checks_the_plotted_magnitudes_and_draws_every_positio
     np.testing.assert_allclose(y,[0.,2.,-2.])
     with pytest.raises(ValueError):
         precision_values(panels,2,{"n":"3","rmse_ratio":.1})
+
+def test_full_vocabulary_panels_keep_ties_and_distinguish_empty_groups():
+    from experiments.loop_continuation.figures import add_partition
+    row = dict(n="10", correct="4", same="2", other="1", tie="3")
+    assert add_partition(row) == (4, 2, 1, 3)
+    assert add_partition({k:"0" for k in row}) == (0, 0, 0, 0)
+    with pytest.raises(ValueError):
+        add_partition(dict(row, same="5"))
+    with pytest.raises(ValueError):
+        add_partition(dict(row, other="-1", tie="5"))
