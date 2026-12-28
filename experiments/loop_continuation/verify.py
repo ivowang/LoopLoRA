@@ -11,7 +11,7 @@ from tempfile import TemporaryDirectory
 import numpy as np
 from sklearn.metrics import average_precision_score, log_loss
 
-from . import estimate, evidence, factorial, generate, measure, numerics, report as summary
+from . import estimate, evidence, factorial, generate, measure, numerics, selection, report as summary
 from .evidence import check, sha, read
 
 HERE=generate.HERE
@@ -187,6 +187,7 @@ def run(seal=False):
         summary.run(out=dst)
         factorial.run(out=dst)
         numerics.run(out=dst)
+        selection.run(out=dst)
         for sub in CATEGORIES:
             for k,v in compare_tree(report/sub,dst/sub).items():
                 hashes[f"report/{sub}/{k}"]=v

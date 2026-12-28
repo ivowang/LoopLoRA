@@ -1,6 +1,6 @@
 # 旧状态下的末轮纠错　Ouro × CRG
 
-[四条轨迹的测量结果](report/README.md) · [等轮数替换对照](factorial.md) · [归档字段](records/README.md)
+[四条轨迹的测量结果](report/README.md) · [七张图](report/figures/README.md) · [等轮数替换结果](report/switches.md) · [成本](report/compute.md) · [候选选择](selection.md) · [归档字段](records/README.md)
 
 [研究索引](../../docs/README.md) · [假说与数学推导](../../docs/superpowers/specs/2026-12-28-loop-continuation-design.md) · [执行方案](../../docs/superpowers/plans/2026-12-28-loop-continuation.md) · [预先固定的预测规则](forecast.md) · [原始十条训练曲线](../loop_adam/report/README.md)
 
@@ -76,8 +76,11 @@ python -m experiments.loop_continuation.estimate
 python -m experiments.loop_continuation.report
 python -m experiments.loop_continuation.factorial
 python -m experiments.loop_continuation.numerics
+python -m experiments.loop_continuation.selection
 python -m experiments.loop_continuation.verify
 ```
+
+制图单独使用装有 Matplotlib 和中文字体的解释器。执行 `LOOPLORA_FIGURE_PY=/path/to/python bash experiments/loop_continuation/run.sh cpu figures` 即可重绘 [PNG 与 PDF](report/figures/README.md)。[核验清单](report/verified.json)覆盖数值包、可重建统计和逐任务表，不以静态图片文件的字节作为验收条件。
 
 `verify` 直接逐题核算覆盖和预警标签，用 scikit-learn 核对平均精确率和对数损失，随后在临时目录重建各表，按字节比对。首次从四组原始结果发布时用 `verify --seal` 写入核验清单。SwanLab 只同步核验后的汇总量。第 $i$ 项的标定成本记在 $1600i$ 步，使用 $i+1$ 端点位移的历史风险记在 $1600(i+1)$ 步，终点失答与整组留出指标记在第 16,000 步。开发集预警始终按已知信息逐阶段预测。SwanLab 横坐标反映原训练阶段，全部为离线复算。
 
@@ -90,6 +93,7 @@ python -m experiments.loop_continuation.verify
 | [precision](precision.py) · [numerics](numerics.py) · [精度设置](precision.md) | 单步舍入及计算精度的开发集对照 |
 | [within](within.py) · [tail](tail.py) · [report](report.py) | 同一任务配对、尾部贡献、逐项表与耗时 |
 | [risk](risk.py) · [sketch](sketch.py) · [lowrank](lowrank.py) | 逐题风险、带截距的历史矩与低秩压缩 |
+| [selection](selection.py) | 仅用训练池，比较选中的实际端点与完整候选集合，以及相邻一步的分数变化 |
 | [evidence](evidence.py) · [measure](measure.py) · [estimate](estimate.py) · [verify](verify.py) · [tracking](tracking.py) | 交叉核对、收集数值、复算全表与私有标量核验 |
 
 

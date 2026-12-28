@@ -1,6 +1,6 @@
 # 用 SwanLab 查看 TRACE 与 CRG 实验日志
 
-项目 `loora` 中已归档的 72 条[种子 11 训练记录](../results.csv)均已结束。持续学习主表含 48 条记录，其中 12 条使用[跨轮工作记忆](#跨轮工作记忆)。另外还有 20 条额外对照和 [4 条普通 LoRA 离线混合训练](../../experiments/mixed-lora-seed11/README.md#swanlab)。另有[旧任务漂移测量记录](#预测与细化漂移)、[冻结检查点干预](#冻结检查点干预)和[长程训练的旧任务保留](#长程训练的旧任务保留)。下方链接按[顺序训练主表与消融](../README.md#主结果与阶段矩阵)的顺序排列。每格打开一条独立记录。可从[基线和容量对照汇总](../../experiments/trace-native-ce-seed11/report/comparison.md)查阅此前九种配置的五项指标和训练资源。
+项目 `loora` 中已归档的 72 条[种子 11 训练记录](../results.csv)均已结束。持续学习主表含 48 条记录，其中 12 条使用[跨轮工作记忆](#跨轮工作记忆)。另外还有 20 条额外对照和 [4 条普通 LoRA 离线混合训练](../../experiments/mixed-lora-seed11/README.md#swanlab)。另有[旧状态续算与失答](#旧状态续算与失答)、[旧任务漂移测量记录](#预测与细化漂移)、[冻结检查点干预](#冻结检查点干预)和[长程训练的旧任务保留](#长程训练的旧任务保留)。下方链接按[顺序训练主表与消融](../README.md#主结果与阶段矩阵)的顺序排列。每格打开一条独立记录。可从[基线和容量对照汇总](../../experiments/trace-native-ce-seed11/report/comparison.md)查阅此前九种配置的五项指标和训练资源。
 
 2026 年 12 月 16 日核对时，38 条在线运行的状态均为 `FINISHED`。本轮 27 条轨迹的 1,920 项指标最新值及步数与本地日志一致。另 11 条 Ouro CRG 记录的最终 pass@1 和 BWT 与归档矩阵一致。
 
@@ -15,6 +15,19 @@
 同日补充了[四条开发集分支回退记录](../../experiments/shared_loop/report/rollback-swanlab.csv)，状态均为 `FINISHED`。每个底座的 TRACE 记录含 570 个标量，CRG 含 710 个。2,560 个标量的步号和值经在线回读一致。逐题分数与按任务的分解见[本地报表](../../experiments/shared_loop/report/rollback.md)。
 
 [四条 vLLM 调度记录](../../experiments/shared_loop/report/throughput-swanlab.csv)均为 `FINISHED`。两个底座在 TRACE 和 CRG 各一条。Inkling 每条含 120 个标量，Ouro 每条含 80 个标量。合计 400 个汇总标量的步号与数值在线回读一致。[计时、批量和判分](../studies/cross-loop-operators/throughput.md#已完成的调度对照)另附本地逐任务表。在线记录不含逐题文本和 token。
+
+## 旧状态续算与失答
+
+2026 年 12 月 28 日，私有项目 `loora` 的 `continuation-ouro-crg-101` 分组归档了四条离线诊断。每条各 78 项指标、238 个数值。共 952 个数值的步号和记录值经 API 逐点读回核对，状态均为 `FINISHED`。[实验报告](../../experiments/loop_continuation/report/README.md) · [标定和诊断成本](../../experiments/loop_continuation/report/compute.md) · [记录程序](../../experiments/loop_continuation/tracking.py)
+
+| 已有训练轨迹 | 实验名与回执 |
+|---|---|
+| LoRA | [continuation-lora-adam-256k](../../experiments/loop_continuation/records/lora-adam-swanlab.json) |
+| LoRA + 历史响应 | [continuation-lora-penalty-256k](../../experiments/loop_continuation/records/lora-penalty-swanlab.json) |
+| InfLoRA | [continuation-inflora-adam-256k](../../experiments/loop_continuation/records/inflora-adam-swanlab.json) |
+| InfLoRA + 历史响应 | [continuation-inflora-penalty-256k](../../experiments/loop_continuation/records/inflora-penalty-swanlab.json) |
+
+横轴对应原训练的累计步数。退出标定在每项结束时记一次，下一项完成后的历史风险记在下一边界。第 16,000 步还含终点失答、跨阶段留出预警、逐轮恢复、数值精度和计时汇总。云端只同步汇总量。逐题数值和选择候选的补充计算见 [Git 数值包](../../experiments/loop_continuation/records/README.md)与[复算清单](../../experiments/loop_continuation/report/verified.json)。
 
 ## 跨轮优化器
 
