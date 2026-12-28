@@ -5,7 +5,7 @@ import math
 from pathlib import Path
 
 from experiments.long_training_retention.catalog import digest, require, sha
-from . import policy as p, independent
+from . import bridge, policy as p, independent
 
 FILE = p.HERE / "records" / "answers.json.gz"
 COUNTS = ("pass", "valid", "tokens", "length")
@@ -88,12 +88,13 @@ def validate(archive):
                 "Two placements have identical weights at a transition")
         for i in range(10):
             compare(lookup[k, p.OLD]["cells"][i], lookup[k-1, p.CURRENT]["cells"][i])
+    bridge.summarize(archive["prefixes"], lookup)
     return lookup
 
 
 def load(path=FILE):
     archive = json.loads(gzip.decompress(Path(path).read_bytes()))
-    return archive["tasks"], validate(archive)
+    return archive["tasks"], validate(archive), archive["prefixes"]
 
 
 def encode(archive):

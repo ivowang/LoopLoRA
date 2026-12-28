@@ -79,6 +79,8 @@ def test_eight_cells_and_history_are_not_interchangeable():
     assert a.divide(1, 4) == 25 and a.divide(0, 0) is None
     with pytest.raises(ValueError):
         a.events(old + 1, new, mix, exit_ok)
+    with pytest.raises(ValueError):
+        a.events(old / 2, new, mix, exit_ok)
 
 
 def test_macro_stages_and_no_future_cells_or_first_row():
@@ -200,3 +202,68 @@ def test_depth_effects_and_uniform_matching_have_correct_sign():
     h = next(r for r in data["paired"] if r["kind"] == "uniform" and r["label"] == "NOOO")
     assert h["against"] == "U25" and h["R"] == h["R_lo"] == h["R_hi"] == 0
     assert all(r["d_line"] == pytest.approx(0) for r in data["summary"])
+
+
+def test_adjacent_only_local_bridge_and_answer_prefix():
+    from experiments.depth_mix import bridge
+    rows = bridge.positions()
+    assert len(rows) == 465 and len({(i, q) for i, q, pos, z in rows}) == 465
+    assert sum(z[8] > 0 for i, q, pos, z in rows) == 299
+    assert sum(z[1] > 0 for i, q, pos, z in rows) == 138
+    assert bridge.status([1, 2, 3, 4], [1, 3, 3, 4], 2) == "earlier"
+    assert bridge.status([1, 2, 3, 4], [1, 2], 2) == "at"
+    assert bridge.status([1, 2, 3, 4], [1, 2, 3, 5], 2) == "through"
+    assert bridge.status([1, 2, 3, 4], [1, 2, 4], 2) == "at"
+    with pytest.raises(ValueError):
+        bridge.status([1], [1, 2], 1)
+
+
+def test_bridge_counts_cannot_conflate_native_score_and_accepted_answer():
+    from experiments.depth_mix import bridge
+    record = dict(through=100, earlier=145, at=220, correct=40, native=120, native_correct=33,
+                  through_correct=38, native_through=80, n=465)
+    bridge.check(record)
+    for key, bad in (("through_correct", 41), ("native", 481), ("at", 221), ("native_through", 110)):
+        with pytest.raises(ValueError):
+            bridge.check(dict(record, **{key: bad}))
+
+
+def test_published_tables_include_every_stage_and_paired_comparison(tmp_path):
+    from experiments.depth_mix import tables, report, bridge
+    names, lookup = toy_panel()
+    data = tables.compute(names, lookup, draws=32)
+    cases = bridge.positions()
+    status = {s: ["through" if s == p.OLD else "at"] * 465 for s in p.POLICIES}
+    data["prefixes"] = bridge.summarize(dict(panel=digest(cases), states=status), lookup)
+    report.publish(tmp_path, names, data)
+    assert len((tmp_path/"events.csv").read_text().splitlines()) == 1027
+    assert len((tmp_path/"prefixes.csv").read_text().splitlines()) == 20
+    for s in p.POLICIES:
+        path = tmp_path/"matrices"/f"{s}.md"
+        assert path.is_file() and path.read_text().count(" | 10 ") >= 1
+        assert f"matrices/{s}.md" in (tmp_path/"README.md").read_text()
+    assert "NNNO" in (tmp_path/"placement.md").read_text()
+    assert "OOON" in (tmp_path/"answers.md").read_text()
+    assert "0 / 0" not in (tmp_path/"answers.md").read_text()
+    assert "440,320" in (tmp_path/"audit.md").read_text()
+    original = {x.name: x.read_bytes() for x in tmp_path.iterdir() if x.is_file()}
+    report.publish(tmp_path, names, data)
+    assert original == {x.name: x.read_bytes() for x in tmp_path.iterdir() if x.is_file()}
+
+
+def test_figure_data_use_signed_effects_and_weighted_delta():
+    from experiments.depth_mix import tables, figures
+    names, lookup = toy_panel()
+    data = tables.compute(names, lookup, draws=32)
+    blocks = figures.transition_panels(data)
+    assert [x.shape for x in blocks] == [(9, 3), (9, 3), (10, 3)]
+    assert not any(x.any() for x in blocks)
+    for row in data["summary"]:
+        plus, minus = figures.contributions(row)
+        assert sum(plus) - sum(minus) == pytest.approx(row["dR"])
+    row = dict(data["summary"][0], dR=1)
+    with pytest.raises(ValueError):
+        figures.contributions(row)
+    assert len(figures.ordered_comparisons(data["paired"])) == 14
+    with pytest.raises(ValueError):
+        figures.ordered_comparisons(data["paired"] * 2)

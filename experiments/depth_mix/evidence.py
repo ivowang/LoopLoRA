@@ -4,7 +4,7 @@ import os
 from pathlib import Path
 
 from experiments.long_training_retention.catalog import digest, require, sha
-from . import generate as gen, policy as p, records as rec, independent
+from . import bridge, generate as gen, policy as p, records as rec, independent
 
 
 def check_receipt(out, spec, hashes):
@@ -59,6 +59,13 @@ def run(output=rec.FILE, ready=False):
     if ready:
         print("Partial audit only. No archive written.")
         return
+    from experiments.long_training_retention.measure import unpack
+    def loader(k, label, i):
+        cell = lookup[k, label]["cells"][i-1]
+        raw = (gen.folder(k, label) / (cell["task"] + ".jsonl.gz")).read_bytes()
+        return unpack(dict(cell, rows=256), raw)
+    lookup = {(r["spec"]["k"], r["spec"]["label"]): r for r in archive["rows"]}
+    archive["prefixes"] = bridge.trace(loader)
     rec.save(output, rec.encode(archive))
     print("Validated", len(archive["rows"])*2560, "answers", sha(output))
 

@@ -34,3 +34,14 @@ bash experiments/depth_mix/run.sh cpu evidence
 [核验程序](evidence.py)从磁盘重新读取每条生成和 1,720 份元数据，核对行顺序、题目、token、完整性及逐题分数，然后比对独立的投影哈希。完成前可加 `--ready` 查看已结束的整行，不会写出部分档案。复测计时和硬件标识可能变化，可用 `--output /path/to/new.json.gz` 指定新的数值档案并保留原件。
 
 [统计](analysis.py)将九次切换等权，每次切换的旧任务等权。对 2,560 道题按任务分层配对重采样，一道题在所有阶段的记录共享同一抽样次数。[分解](tables.py)另算按题汇总的原始事件数、按相同新权重占比的深度对照和逐阶段得分。
+
+## 从 Git 中的数值记录复算
+
+[相同错误位置的核对](bridge.py)使用 [loop_continuation](../loop_continuation/records/) 的历史数值记录。只保留 $k=i+1$ 而且上次满足严格可比条件的 465 道旧题。所选任务仅在事后分析用到。每题记录生成在原偏离位置以前分叉、在原位置分叉或通过原位置，不存提示、答案或 token。
+
+[报告脚本](report.py)用 CPython 3.11.15、NumPy 2.2.6 生成 19 张矩阵、配对估计及明细表。[作图脚本](figures.py)读取这些 CSV，作图环境为 Matplotlib 3.10.8、NumPy 2.4.3，使用 DejaVu Sans 和 Droid Sans Fallback。运行命令如下。
+
+```bash
+python -m experiments.depth_mix.report
+python -m experiments.depth_mix.figures
+```

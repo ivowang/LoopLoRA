@@ -13,8 +13,9 @@ def divide(numerator, denominator):
 
 def events(old, new, mix, exit_ok):
     """E refers to the original unmodified trajectory at the exit of the tested task."""
-    o, n, x, e = [np.asarray(v, dtype=np.int64) for v in (old, new, mix, exit_ok)]
-    require(all(v.shape == o.shape and np.isin(v, (0, 1)).all() for v in (o, n, x, e)), "Unpaired binary panel")
+    raw = [np.asarray(v) for v in (old, new, mix, exit_ok)]
+    require(all(v.shape == raw[0].shape and np.isin(v, (0, 1)).all() for v in raw), "Unpaired binary panel")
+    o, n, x, e = (v.astype(np.int64, copy=False) for v in raw)
     h = np.bincount((4*o + 2*n + x).ravel(), minlength=8).tolist()
     recent, past, intact = e*o*(1-n), e*(1-o)*(1-n), e*n
     result = dict(total=o.size, **{f"n{i:03b}": value for i, value in enumerate(h)},
