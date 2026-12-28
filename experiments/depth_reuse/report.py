@@ -5,7 +5,7 @@ from io import StringIO
 from math import fsum
 from statistics import fmean
 
-from . import analysis as a, audit, ledger as l, lengths, scores as s
+from . import alignment_report, analysis as a, audit, ledger as l, lengths, scores as s
 from .forecast_report import REPORT as FORECAST
 from experiments.long_training_retention.catalog import require
 
@@ -55,6 +55,8 @@ def collect(root=l.ROOT,strict=False):
                 require(not strict or arm in s.EXTRA,f'Missing {key}/{arm}')
                 continue
             d = audit.verify(key,arm,root=root)
+            if (root/key/'tracking'/f'alignment-{arm}.json').is_file():
+                d.update(alignment=alignment_report.tracked(key,arm,root=root))
             if arm not in s.intervention.MODES:
                 d.update(metrics=a.analyze(d['cells']))
             arms[arm] = d
@@ -62,6 +64,12 @@ def collect(root=l.ROOT,strict=False):
             audit.cohorts(key,arms)
             data[key]=arms
     return data
+
+
+def check_additions(checked):
+    """Check the extra trajectory and all angle measurements separately from the fixed panel."""
+    for key,m in (('crg','ours'),('trace','ours'),('crg','projected')):
+        require('alignment' in checked.get(key,{}).get(m,{}),f'Missing measurement {key}/{m}')
 
 
 def totals(arms,order):
@@ -115,6 +123,8 @@ def main_page(checked,out):
                          '方案在看到两个基准的逐轮复用开发结果后制定。', totals(arms,s.EXTRA)]
         if key=='trace' and {'ours','inflora'}<=arms.keys():
             sections += ['[MeetingBank 逐阶段与八任务长度分组](trace/lengths.md)']
+        if any('alignment' in d for d in arms.values()):
+            sections += [f'[对比任务入口方向和实际提交增量]({key}/alignment.md)']
         if set(arms)&set(s.intervention.MODES):
             sections += [f'[关闭当期额外分支与历史响应缩放]({key}/interventions.md)']
         if (out/key/'figures/README.md').exists():
@@ -594,9 +604,29 @@ def constrained_page(arms,rows):
                 f"{x['rho_mean']:.6f}", f"{x['rho_min']:.5f}", f"{x['excess']:.2e}"] for x in rows]))
 
 
+def targets(key,arms,method):
+    if key=='trace-native' or method not in arms:
+        return []
+    candidates = [m for m in s.EXPECTED[key] if m not in ('ours','mixed') and m in arms]
+    pools = [('同机训练',[m for m in candidates if m in SAME_HOST]),
+             ('主表',[m for m in candidates if m in s.MAIN])]
+    if key=='crg':
+        pools += [('含补充参照',candidates)]
+    d = arms[method]['metrics']
+    result = []
+    for label,methods in pools:
+        if not methods:
+            continue
+        best=max(arms[m]['metrics']['P'] for m in methods)
+        names=[m for m in methods if arms[m]['metrics']['P']==best]
+        result.append(dict(label=label,best=names,top=best,target=best+2.,needed=best+2.-d['P'],
+                           if_flat=best+2.-d['A'],oracle=d['P']+d['loss']))
+    return result
+
+
 def index(key,arms,out,files):
     links = [('matrices.md','阶段 × 任务矩阵'),('tasks.md','即时学习与旧题得失'),('path.md','逐阶段变化'),
-             ('lengths.md','长度分组'),
+             ('lengths.md','长度分组'),('alignment.md','初始方向与提交增量'),
              ('paired.md','分差与置信区间'),('reference.md','复跑差异'),('training.md','成本与校验'),('response.md','真实权重响应'),
              ('interventions.md','冻结权重干预'),('errors.md','错误类型'),('figures/README.md','图表')]
     routes = ' · '.join(f'[{label}]({path})' for path,label in links if path in files or (out/key/path).is_file())
@@ -618,6 +648,20 @@ def index(key,arms,out,files):
                   '存档。八项均使用本机原生 vLLM 评测。']
     else:
         parts += ['本表为补齐 SDPA 复核。三个对照均为另一台机器训练后在本机评测。与去补齐组分别列出。']
+    gap_rows = []
+    for method in ('ours',*s.EXTRA):
+        for row in targets(key,arms,method):
+            gap_rows.append([s.NAMES[method],row['label'],'、'.join(s.NAMES[m] for m in row['best']),
+                             num(row['top']),num(row['target']),num(row['needed'],True),
+                             num(row['if_flat'],True),num(row['oracle'])])
+    if gap_rows:
+        parts += ['## 距离预定提升幅度还有多少',
+                  '每行取该范围内已完成的顺序对照最高终点加 2 分。顺序对照包含共享方向和合并二阶矩，'
+                  '不含混合训练、解码干预或事后新增的逐步约束复用。同机训练限于同一台 A800 服务器。'
+                  '主表另纳入异机训练的 Fisher。实际差额为目标减终点，零净降差额为目标减即时 A。'
+                  '正值表示仍需的分数。末列依赖开发标签，对每道题取刚学完与终点两个分数中的较高值再按任务平均，'
+                  '等于 P 加逐题下降量。它只描述这两次已有输出的覆盖情况，不能用来排名或限定重新训练后的得分。',
+                  table(['候选','范围','对照','最高 P','目标','实际差额','零净降差额','逐题取高'],gap_rows)]
     items = []
     for arm in arms:
         if key=='crg' and arm in s.FROZEN:
@@ -646,6 +690,11 @@ def render(checked,out=OUT,check=False):
             rows = constrained_rows(arms['projected'])
             block['projected.md'] = constrained_page(arms,rows)
             block['projected.csv'] = to_csv(rows)
+        if any('alignment' in d for d in arms.values()):
+            block['alignment.md']=alignment_report.page(arms)
+            for i,t in enumerate(('alignment.csv','alignment-layers.csv')):
+                block[t]=to_csv([dict(arm=m,**row) for m,d in arms.items() if 'alignment' in d
+                                 for row in d['alignment'][i]])
         if 'response.csv' in block:
             block['response.md']=response_page(key,arms)
         if set(arms)&set(s.intervention.MODES):
@@ -677,7 +726,10 @@ def render(checked,out=OUT,check=False):
 if __name__=='__main__':
     p=argparse.ArgumentParser(description=__doc__)
     p.add_argument('--check',action='store_true')
-    p.add_argument('--complete',action='store_true',help='Reject missing groups, including diagnostics')
+    p.add_argument('--complete',action='store_true',help='Require the original comparisons and diagnostics')
+    p.add_argument('--supplements',action='store_true',help='Require projected and all three angle records')
     args=p.parse_args()
     verified=collect(strict=args.complete)
+    if args.supplements:
+        check_additions(verified)
     print('Report files',render(verified,check=args.check),{k:len(v) for k,v in verified.items()})

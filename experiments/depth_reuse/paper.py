@@ -104,6 +104,14 @@ def scores(key,arms):
                      '保持共享输出不变，取满足四轮约束的最大系数。每轮新增分支自身的响应能量与'
                      '联合响应相对共享响应增加的能量均不超过该轮共享能量的 1/4。'
                      f'[逐步约束与对照数据]({base}/projected.md)', r.totals(arms,s.EXTRA)])
+    for method,run in arms.items():
+        if 'alignment' in run:
+            groups=run['alignment'][0]
+            ratios=[fmean(v['ratio'] for v in groups if v['panel']==m) for m in ('cal','panel')]
+            body.append(f'{s.NAMES[method]}的事后测量固定实际输入方向和各投影提交时含岭项的四轮合计响应代价。'
+                        '计算新增输出的实际一阶量与同代价下最优一阶量之比，最优值不加各轮上限，各次切换等权。'
+                        f'标定组均值 {ratios[0]:+.4f}，标定外的当前任务训练题均值 {ratios[1]:+.4f}。'
+                        f'[各次切换的方向与数值]({base}/alignment.md)')
     return r.combine(*body).rstrip()
 
 

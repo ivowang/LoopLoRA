@@ -197,3 +197,16 @@ bash "$run" cpu score_tracking crg projected --verify
 ```
 
 训练摘要与推理评分记录在项目 `loora`。另将每步 48 个投影中实际缩放的个数、平均与最小缩放系数、约束最大相对超额写入训练事件。约束误差以共享能量为分母，允许 FP32 因子舍入带来至多 $10^{-5}$ 的误差。只读进程从已提交的模型和独立保存的输入矩重新估计全部 1,728 个逐轮响应，再次验证两个上限。
+
+### 从真实任务入口复核方向
+
+[事后方向测量](../../docs/studies/depth-reuse/alignment.md) 使用本组已经归档的实际轨迹。先核对训练、响应和生成，再对每个任务调用原标定梯度函数。只读，不开优化器。CRG 另对逐步约束版本运行同样的检验。按上面的路径为 TRACE 去补齐组设置 `DEPTH_REUSE_ROOT`，对 CRG 使用默认目录。示例为 CRG 主版本。
+
+```bash
+run=experiments/depth_reuse/run.sh
+bash "$run" 0 alignment crg ours
+bash "$run" cpu score_tracking crg alignment-ours
+bash "$run" cpu score_tracking crg alignment-ours --verify
+```
+
+测量在各个任务入口进行，SwanLab 步号采用被测增量实际提交的训练步。保留每个物理投影的 2×2 数值摘要和内积。`python -m experiments.depth_reuse.report --check --complete --supplements` 同时要求首轮完整结果、逐步约束补测和全部三份方向测量的独立核验记录。

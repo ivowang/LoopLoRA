@@ -60,8 +60,12 @@ def forecast(tag):
 
 def build(key,arm):
     tag,_ = l.GROUPS[key]
-    l.require(arm in sc.allowed(key) or (arm in ('forecast','locality') and key!='trace-native'), 'Unknown group')
-    if arm=='forecast':
+    align=arm in ('alignment-ours','alignment-projected')
+    l.require(align or arm in sc.allowed(key) or (arm in ('forecast','locality') and key!='trace-native'), 'Unknown group')
+    if align:
+        from . import alignment_report as ar
+        data,binding=ar.series(key,arm)
+    elif arm=='forecast':
         data, binding = forecast(tag)
     elif arm=='locality':
         from . import locality_report as loc
@@ -88,6 +92,8 @@ def build(key,arm):
     name = f'depth-reuse-eval-{key}-{arm}-256k'
     cfg = dict(project='loora',cohort=key,tag=tag,arm=arm,budget=256000,seed=101,depth=4,
                series=l.digest(data),binding=binding)
+    if align:
+        cfg['role']='entry_direction'
     if arm in sc.intervention.MODES:
         cfg.update(role='decoder_intervention',parent=other['scores']['receipt'])
     l.require(data and all(math.isfinite(x) for row in data.values() for x in row.values()),
@@ -123,7 +129,8 @@ def run(key,arm,verify=False):
                    probe={k:False for k in ('hardware','runtime','requirements','conda','git','swanlab','monitor')},
                    integration={'webhook':{'url':''}})
         rid = 'looplora_'+hashlib.sha256(sig.encode()).hexdigest()[:20]
-        group = 'depth-reuse-diagnostic-' if arm in sc.intervention.MODES else 'depth-reuse-eval-'
+        group = ('depth-reuse-diagnostic-' if arm in sc.intervention.MODES or arm.startswith('alignment-')
+                 else 'depth-reuse-eval-')
         exp = swanlab.init(project='loora',group=group+key,experiment_name=name,
                mode='online',public=False,id=rid,settings=opts,logdir=str(base),config=cfg,
                on_online_error='raise',resume='allow')
