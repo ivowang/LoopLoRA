@@ -45,3 +45,9 @@ bash experiments/depth_mix/run.sh cpu evidence
 python -m experiments.depth_mix.report
 python -m experiments.depth_mix.figures
 ```
+
+## 复核与记录
+
+- `python -m experiments.depth_mix.verify` 使用第二套逐题计数与均值计算交叉核对得分。它从匿名记录重建每张表并比对文件，校验论文图的哈希。
+- 首次完整生成所有图表后，用 `python -m experiments.depth_mix.verify --seal` 写入校验摘要。已归档结果的复核不需要重写摘要。
+- 私有 SwanLab 项目 `loora` 中的一条汇总记录对应全部 19 个安排。横轴是原始训练步数，第一点为阶段 2 的 3,200 步。不会把相邻快照混合伪装成新训练。归档用户可通过 `bash experiments/depth_mix/run.sh cpu tracking --verify` 核验云端。

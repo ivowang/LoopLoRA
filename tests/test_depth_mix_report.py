@@ -267,3 +267,33 @@ def test_figure_data_use_signed_effects_and_weighted_delta():
     assert len(figures.ordered_comparisons(data["paired"])) == 14
     with pytest.raises(ValueError):
         figures.ordered_comparisons(data["paired"] * 2)
+
+
+def test_independent_summary_checks_detect_wrong_denominators_and_flipped_answers():
+    from experiments.depth_mix import tables, verify
+    names, panel = toy_panel()
+    data = tables.compute(names, panel, draws=32)
+    verify.audit(data, panel)
+    for table, field in (("summary", "R"), ("stages", "A"), ("events", "n111"),
+                         ("strata", "exit_broken"), ("cells", "correct"), ("depths", "A"),
+                         ("paired", "R"), ("gaps", "delta")):
+        data[table][0][field] += 1
+        with pytest.raises(ValueError):
+            verify.audit(data, panel)
+        data[table][0][field] -= 1
+
+
+def test_private_logs_aggregate_and_reject_missing_switch():
+    from experiments.depth_mix import tables, tracking
+    names, lookup = toy_panel()
+    data = tables.compute(names, lookup, draws=32)
+    log = tracking.series(data["stages"], data["summary"], data["cells"])
+    assert set(log) == {f"step-{k*1600}" for k in range(2, 11)}
+    assert log["step-3200"]["new/NNNN"] == pytest.approx(79.6875)
+    assert log["step-16000"]["A/NNNN"] == pytest.approx(61.111111111)
+    assert log["step-16000"]["panel/answers"] == 440320
+    assert all("prompt" not in key and isinstance(value, (int, float))
+               for d in log.values() for key, value in d.items())
+    for bad in (data["stages"][1:], data["stages"] + data["stages"][:1]):
+        with pytest.raises(ValueError):
+            tracking.series(bad, data["summary"], data["cells"])
