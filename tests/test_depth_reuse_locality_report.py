@@ -48,3 +48,24 @@ def test_supplement_cannot_change_source_or_step_grid():
                 ('results',row['results'][:-1]),('held',dict(ours=0.,pooled=0.,tied=0.))]:
         with pytest.raises(ValueError):
             r.check_transition(dict(row,**{k:v}),ref)
+
+
+def test_finite_step_decomposition_distinguishes_sampling_and_signed_response():
+    ref,row = synthetic()
+    points = r.check_transition(row,ref)
+    for item in points:
+        item.update(predicted=.8*item['cap'], held_prediction=.6*item['cap'],
+                    symmetric=.4*item['cap'], new_gain=-.1*item['cap'], curvature=.5*item['cap'])
+    gap=r.decomposition(points)
+    assert len(gap)==9
+    for x in gap:
+        assert x['sample']/x['cap']==pytest.approx(.2)
+        assert x['odd']/x['cap']==pytest.approx(.2)
+        assert x['even']/x['cap']==pytest.approx(.5)
+        assert x['gap']/x['cap']==pytest.approx(.9)
+    with pytest.raises(ValueError):
+        r.decomposition(points[:-1])
+    with pytest.raises(ValueError):
+        r.decomposition(points+points)
+    with pytest.raises(ValueError):
+        r.decomposition([dict(p,curvature=.01) for p in points])

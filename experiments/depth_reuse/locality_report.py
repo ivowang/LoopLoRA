@@ -63,6 +63,27 @@ def aggregate(points):
     return rows
 
 
+def decomposition(points):
+    """Signed terms of predicted minus observed loss reduction at each step size."""
+    positions = {(p['stage'],p['mode'],p['cap']) for p in points}
+    stages = {p['stage'] for p in points}
+    require(stages and len(positions)==len(points) and
+            positions=={(k,m,c) for k in stages for m in f.MODES for c in CAPS},
+            'Incomplete or repeated transition grid')
+    for p in points:
+        f.close(p['curvature'],p['symmetric']-p['new_gain'],'even part')
+    records = []
+    for v in aggregate(points):
+        gap = v['predicted']-v['new_gain']
+        sample = v['predicted']-v['held_prediction']
+        odd = v['held_prediction']-v['symmetric']
+        even = v['curvature']
+        f.close(gap,sample+odd+even,'sum of signed terms')
+        records.append(dict(cap=v['cap'],mode=v['mode'],count=v['count'],
+                            sample=sample,odd=odd,even=even,gap=gap))
+    return records
+
+
 def verify(tag,rows):
     original = f.load(f.REPORT/f'{tag}.json.gz')
     f.audit(tag,original)
@@ -87,20 +108,29 @@ def render(check=False):
              '各值为 nat/监督 token，各次切换等权。标定和新题预测分别来自两个互斥样本集。'
              '对给定扰动 h，实测新为 L(0)−L(h)，中心为 [L(−h)−L(h)]/2，偶次项为中心减实测新。'
              '偶次项包含非线性和 BF16 舍入。新题梯度的微批上限 4 行、2,048 个补齐位置，'
-             'CE 测量为 16 或 17 行、8,192 个补齐位置。旧题以监督 token 加权，另列任务等权。']
+             'CE 测量为 16 或 17 行、8,192 个补齐位置。旧题以监督 token 加权，另列任务等权。',
+             '下表将标定预测减去实测新拆为三个有符号的差。样本差等于标定预测减新题预测。'
+             '奇次差等于新题预测减中心，包含高阶响应与数值差异。偶次项等于中心减实测新。'
+             '各项可以相互抵消。该等式不需要假设有限步长的损失可以用二阶泰勒式精确表示。']
     for tag in f.TASKS:
         path = OUT/f'{tag}.json.gz'
         if not path.is_file():
             continue
         rows = verify(tag,l.load(path))
         summaries = aggregate(rows)
+        terms = decomposition(rows)
         docs[f'{tag}.csv']=to_csv(rows)
+        docs[f'{tag}-gap.csv']=to_csv(terms)
         parts += [f"## {tag.split('-')[-1].upper()} · {len(f.TASKS[tag])-1} 次切换",
                   f'[逐项与实际预算比例]({tag}.csv) · [原始 CE 与对齐证据]({tag}.json.gz)',
                   table(['c','方案','标定预测','新题预测','中心','实测新','偶次项','旧题','旧题等权','新题下降','旧题下降'],
                         [[v['cap'],v['mode'],*[f"{v[k]:+.4f}" for k in ('predicted','held_prediction','symmetric',
                           'new_gain','curvature','old_gain','old_macro')],f"{v['positive']}/{v['count']}",
-                          f"{v['old_positive']}/{v['count']}"] for v in summaries])]
+                          f"{v['old_positive']}/{v['count']}"] for v in summaries]),
+                  f'### [预测与实测新题的差额分解]({tag}-gap.csv)',
+                  table(['c','方案','样本差','奇次差','偶次项','合计'],
+                        [[v['cap'],v['mode'],*[f"{v[k]:+.5f}" for k in ('sample','odd','even','gap')]]
+                         for v in terms])]
     require(docs,'No scale probes found')
     docs['README.md']=combine(*parts)
     for name,body in docs.items():

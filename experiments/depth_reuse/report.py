@@ -111,7 +111,10 @@ def main_page(checked,out):
     return combine('# 逐轮复用历史子空间 · Ouro 256k',
                    '[论文 §4.21](../../../paper.md#421-逐轮复用历史子空间) · '
                    '[方法](../../../docs/studies/depth-reuse/method.md) · [实验与复算](../README.md) · '
-                   '[一阶预测与实测 CE](forecast/README.md) · [脱敏记录](../records/)',
+                   '[一阶预测与实测 CE](forecast/README.md) · '+
+                   ('[小步长与预测误差分解](forecast/locality/README.md) · '
+                    if (out/'forecast/locality/README.md').is_file() else '')+
+                   '[脱敏记录](../records/)',
                    '每个方法只在全部阶段完成、逐题重算通过、远程指标核对后列入。分母为各组预先指定的配置数。'
                    '补充参照和解码干预另列。混合训练只计终点。每个配置均为 256,000 题次，种子 101，'
                    '四轮计算，末轮监督，同一原生 vLLM 贪心解码和开发集。',

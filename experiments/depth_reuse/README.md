@@ -80,6 +80,14 @@ CRG 第一档的线性预测平均达到 131.64 nat/监督 token。为检验步�
 
 分别记录标定题的线性预测、新题的线性预测、新旧题的实测 CE 变化，以及新题上同时施加正向和反向扰动得到的中心差分。实测新题与方向标定分离。新题梯度只做离线投影，方向固定后再计算。比较两个线性预测可以测量样本迁移，比较新题线性预测与实测值可以量化步长、非线性和数值精度合在一起的影响。新题反传标定的微批上限为 4 行和 2,048 个补齐位置，前向计分沿用基准设置的 17 或 16 行和 8,192 个位置，因此还包括 BF16 在不同批形状下的数值差异。结果只用于解释原方案。
 
+在同一切换和扰动下，记标定预测为 $p$，独立新题预测为 $q$，独立新题的实测下降为 $a=L(0)-L(h)$，中心差为 $b=[L(-h)-L(h)]/2$。逐项计算
+
+$$
+p-a=(p-q)+(q-b)+(b-a).
+$$
+
+第一项比较两个互斥题集上的一阶预测。第二项比较独立新题的线性项与正负扰动的奇次响应。第三项为 $[L(h)+L(-h)]/2-L(0)$，测量偶次响应。三项均可带符号，有限差分包含数值误差。比较不同幅度时，将每次切换的各项除以共同的标定上限 $c$，再跨切换等权平均。
+
 ### 实际训练后的旧输入响应
 
 每次切换保留上个任务结束时的历史二阶矩 $\bar C_d$，在当前任务提交后，用实际输入因子 $T_d=[A; R_dU^\top]$ 和输出因子 $S=[B,C]$ 计算
@@ -106,7 +114,7 @@ $$
 优先完成八方法主表，再在 CRG 和 TRACE 上做上述两项诊断。所有阶段和任务独立汇报，不从多个分数中按任务或阶段选择系数。
 
 
-两种诊断用独立目录 `current-off`、`bounded`，在完成训练和小矩阵归档后执行 `bash experiments/depth_reuse/run.sh cpu intervention crg current-off` 或 `bash experiments/depth_reuse/run.sh cpu intervention crg bounded`。在每个目录执行原来的 `evaluate`。TRACE 使用去补齐运行目录并替换 `crg` 为 `trace`。归档前从父权重和每阶段系数重新计算并逐一匹配因子摘要。解码器的 `kind=primary` 只标识原始计分通道，组别由独立清单区分。SwanLab 的诊断组使用 `depth-reuse-diagnostic-*`，按响应上限缩放的分差方向为校正后减原模型。
+两种诊断用独立目录 `current-off`、`bounded`，在完成训练和小矩阵归档后执行 `bash experiments/depth_reuse/run.sh cpu intervention crg current-off` 或 `bash experiments/depth_reuse/run.sh cpu intervention crg bounded`。在每个目录执行原来的 `evaluate`。TRACE 使用去补齐运行目录并替换 `crg` 为 `trace`。归档前从父权重和每阶段系数重新计算并逐一匹配因子摘要。解码器的 `kind=primary` 只标识原始计分通道，组别由独立清单区分。SwanLab 的诊断组沿用 `depth-reuse-eval-<组>-<干预名>-256k`，配置含 `role=decoder_intervention` 和父评分摘要，按响应上限缩放的分差方向为校正后减原模型。
 
 ## 从检查点到论文表格
 

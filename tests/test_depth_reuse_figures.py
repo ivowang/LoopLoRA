@@ -23,3 +23,17 @@ def test_retention_grid_masks_untrained_tasks():
     assert matrix[-1].mean()==pytest.approx(-.078125)
     with pytest.raises(ValueError):
         f.retention(s.existing('mixed'))
+
+
+def test_small_probes_use_the_common_cap_as_denominator():
+    points = [dict(stage=k,mode=m,cap=c,predicted=c*(j+1)/3,held_prediction=c*(j+1)/4,
+                   new_gain=c*(k-3),symmetric=c*.5,curvature=c*(3.5-k),old_gain=-c*k,
+                   old_macro=-c*.2) for k in (2,3) for c in (.1,.5,2.)
+              for j,m in enumerate(f.f.MODES)]
+    cube=f.fractions(points)
+    assert cube.shape==(3,3,5)
+    np.testing.assert_allclose(cube[1,0,:],[1/3,1/4,.5,-.5,-2.5])
+    np.testing.assert_allclose(cube[0,1,:],cube[2,1,:])
+    np.testing.assert_allclose(cube[0,2,:2],[1.,.75])
+    with pytest.raises(ValueError):
+        f.fractions(points[:-1])

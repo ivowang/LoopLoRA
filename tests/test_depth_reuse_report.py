@@ -66,3 +66,11 @@ def test_reference_dispersion_is_separate_from_the_estimated_method_effect():
     assert '102' in page and '74' in page and 'binary_alternation' in page
     assert '1.22' in page
     assert r.context({'inflora':baseline('inflora')})==''
+
+
+def test_small_scale_results_link_only_after_their_summary_exists(tmp_path):
+    path = tmp_path/'forecast/locality/README.md'
+    assert 'forecast/locality/README.md' not in r.main_page({},tmp_path)
+    path.parent.mkdir(parents=True)
+    path.write_text('results')
+    assert 'forecast/locality/README.md' in r.main_page({},tmp_path)

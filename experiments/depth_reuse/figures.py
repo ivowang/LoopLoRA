@@ -7,6 +7,7 @@ import numpy as np
 
 from experiments.long_training_retention.catalog import require
 from . import forecast_report as f, report as r, scores as s, analysis as a
+from . import locality_report as loc
 
 INK='#172f40'
 MUTED='#475e6d'
@@ -31,6 +32,13 @@ def predictions(tag,fraction):
     tasks = f.TASKS[tag][1:]
     return tasks,np.array([[[table[k,m][metric] for metric in ('predicted','new','old_token')]
                             for m in f.MODES] for k in range(2,len(tasks)+2)])
+
+
+def fractions(points):
+    loc.decomposition(points)
+    table = {(v['cap'],v['mode']):v for v in loc.aggregate(points)}
+    metrics = ('predicted','held_prediction','symmetric','new_gain','old_gain')
+    return np.array([[[table[c,m][k]/c for k in metrics] for m in f.MODES] for c in loc.CAPS])
 
 
 def retention(cells):
@@ -105,6 +113,46 @@ def forecast(tag,fraction):
             ax.scatter(data[:,j,i],np.arange(n)+.21*(j-1),s=25 if j==0 else 20,
                        marker=marker,linewidth=0,color=color,zorder=3)
         ax.set_xlabel('nats per target token',labelpad=8)
+    return fig
+
+
+def locality(tag):
+    from matplotlib.lines import Line2D
+    from matplotlib.ticker import MaxNLocator
+    plt=setup()
+    values=fractions(loc.verify(tag,r.l.load(loc.OUT/f'{tag}.json.gz')))
+    bench=tag.split('-')[-1].upper()
+    fig,axes=plt.subplots(1,4,figsize=(12.8,5.3),width_ratios=[1,1,1,.8])
+    fig.subplots_adjust(left=.065,right=.976,top=.706,bottom=.21,wspace=.30)
+    heading(fig,f'{bench}   /   Transfer from calibration to new and earlier tasks',
+            'Mean reduction in cross-entropy divided by the calibration cap c     |     Positive values mean lower loss')
+    styles=list(zip(f.MODES,['o','s','^'],[TEAL,PURPLE,BLUE],strict=True))
+    handles=[Line2D([0],[0],marker=shape,markersize=6,linewidth=1.4,color=color,label=LABELS[mode])
+             for mode,shape,color in styles]
+    fig.legend(handles=handles,loc='upper left',bbox_to_anchor=(.016,.844),ncol=3,frameon=False)
+    for i,ax in enumerate(axes):
+        old = i==3
+        ax.spines[:].set_visible(False)
+        ax.grid(axis='y',color=GRID,linewidth=.65)
+        ax.set_axisbelow(True)
+        ax.tick_params(axis='both',pad=6,labelsize=9.5)
+        ax.axhline(0,color=INK,linewidth=.8)
+        ax.set_title('Earlier tasks' if old else f'New task     c = {loc.CAPS[i]:g}',pad=11)
+        subset=values[:,:,-1] if old else values[:,:,:4]
+        lo,hi=min(subset.min(),0.),max(subset.max(),0.)
+        pad=max(hi-lo,1.e-6)*.085
+        ax.set_ylim(lo-pad,hi+pad)
+        ax.yaxis.set_major_locator(MaxNLocator(nbins=5))
+        labels=[str(v) for v in loc.CAPS] if old else ['Calib.','Held','Center','Actual']
+        ax.set_xticks(np.arange(len(labels)),labels)
+        ax.set_xlim(-.25,len(labels)-.75)
+        for j,(_,shape,color) in enumerate(styles):
+            series=values[:,j,-1] if old else values[i,j,:4]
+            ax.plot(np.arange(len(labels))+.045*(j-1),series,marker=shape,ms=5.2,color=color,lw=1.45)
+        if old:
+            ax.set_xlabel('Calibration cap c')
+    fig.text(.025,.045,'Calib. and Held use independent gradient estimates. Center uses both signs of the update. '
+             'Actual uses the forward step. Earlier tasks use a separate scale.',fontsize=9.4,color=MUTED)
     return fig
 
 
@@ -288,6 +336,12 @@ def generate(checked,out=r.OUT,check=False):
                     '同一行对应同一切换。三个横轴的单位均为 nat/监督 token，正数表示交叉熵下降。'
                     '预测来自当前标定，实测来自独立的固定训练题。不同列使用各自的刻度。'
                     f'[数值](../../forecast/{tag}.md)',forecast(tag,fraction))
+            if (loc.OUT/f'{tag}.json.gz').exists():
+                add('locality','缩小扰动后的预测与实测',
+                    '每次切换按三种方法中的最大预测降幅 c 归一化。前三幅依次连接标定预测、新题预测、'
+                    '正负扰动中心差分及新题实测。最后一幅按 c 列出旧题实测，纵轴单列。'
+                    '各次切换等权。正值表示交叉熵下降。'
+                    '[数值与误差分解](../../forecast/locality/README.md)',locality(tag))
         if len(parts)>2:
             write(folder/'README.md',r.combine(*parts).encode(),check)
             count += (len(parts)-2)//3
