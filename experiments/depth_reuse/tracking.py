@@ -61,7 +61,8 @@ def run(tag,arm,budget=256000,verify=False):
     if (cfg["tag"],cfg["arm"],cfg["seed"],cfg["budget"])!=(tag,arm,101,budget):
         raise ValueError("Manifest does not identify this experiment")
     sig = digest(cfg)
-    name = f"depth-reuse-{tag}-{arm}-{budget//1000}k"
+    prefix = "depth-reuse-packed" if cfg.get("compute") == "packed" else "depth-reuse"
+    name = f"{prefix}-{tag}-{arm}-{budget//1000}k"
     disk = base/"swanlab"/name
     disk.mkdir(parents=True, exist_ok=True)
     done = disk/"complete.json"

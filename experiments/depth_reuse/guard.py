@@ -24,10 +24,21 @@ def protect(folder):
         raise ValueError('Completed stream has a changed journal')
 
 
+def protocol_guard(root, module, tag, arm):
+    is_packed = 'packed' in root.resolve().name
+    packed = module == 'packed' or (module == 'reference' and arm.endswith('-packed'))
+    if is_packed != packed or (packed and tag != 'ouro-trace'):
+        raise ValueError('Native and packed protocols require different roots')
+
+
 if __name__=='__main__':
     p=argparse.ArgumentParser()
+    p.add_argument('module',choices=['train','packed','reference'])
     p.add_argument('tag')
     p.add_argument('arm')
     p.add_argument('--budget',type=int,default=256000)
     args,_=p.parse_known_args()
-    protect(Path(os.environ['DEPTH_REUSE_ROOT'])/args.tag/str(args.budget)/args.arm)
+    root=Path(os.environ['DEPTH_REUSE_ROOT'])
+    protocol_guard(root,args.module,args.tag,args.arm)
+    if args.module!='reference':
+        protect(root/args.tag/str(args.budget)/args.arm)

@@ -11,7 +11,7 @@ case "$gpu" in
   3) cpulist=31-36,107-112 ;;
   cpu)
     case "$module" in
-      tracking|score_tracking|report|audit|preflight|reference|train) ;;
+      tracking|score_tracking|report|audit|preflight|reference|train|forecast_report|packed) ;;
       *) exit 1 ;;
     esac
     ;;
@@ -41,8 +41,8 @@ else
   py=${LOOP_ADAM_TRAIN_PY:-$base/envs/inkling-mini-vllm035/bin/python}
   export PYTHONPATH="$base/lgr-ouro-crg-101/deps:$LOOP_CORRECTION_ROOT/ourodep:$prev/env:$PYTHONPATH"
 fi
-if [[ "$module" == train ]]; then
-  "$py" -m experiments.depth_reuse.guard "$@"
+if [[ "$module" == train || "$module" == packed || "$module" == reference ]]; then
+  "$py" -m experiments.depth_reuse.guard "$module" "$@"
 fi
 if [[ "$gpu" == cpu ]]; then
   export CUDA_VISIBLE_DEVICES=""

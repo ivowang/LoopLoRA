@@ -32,3 +32,14 @@ InfLoRA 各组沿用标定上限 128、DualGPM、任务边界重置 AdamW、总�
 ## 复现条件
 
 在主分支根目录运行。历史协议加载 [56da088](https://github.com/ivowang/LoopLoRA/tree/56da0881bb3b1119746452cff5ddea658d1acd22) 的冻结代码与数据日程，使用[同机训练环境](../loop_adam/run.sh)。默认大文件放数据盘 `depth-reuse-ouro-101/<tag>/<budget>/<arm>`。执行 `bash experiments/depth_reuse/run.sh 0 train ouro-trace ours`，训练结束后将 `train` 替换成 `evaluate`。已有完整 inflora 阶段后，执行 `bash experiments/depth_reuse/run.sh 0 forecast ouro-trace`。CRG 把标签替换成 `ouro-crg`。不同任务共享相同历史统计规则，不针对任务决定可用方向数、步长或推理路径。
+
+## TRACE 去补齐实验及原生计算复核
+
+2026-12-28，在 TRACE 的三个原生运行均处于首任务、尚无新分支或开发分数时，因计算资源调整执行方式。每条 TRACE 轨迹包含 213,745,230 个补齐位置，去补齐后原始 token 共 129,868,592 个，移除无后继标签的末位置后共 129,612,592 个前向位置，56,953 个微批，监督 token 始终为 15,981,753 个。先用 24 个真实批次做速度测量，这些更新不进入正式模型。以下两类记录分开报告。
+
+- **完整八方法比较** 使用[冻结的 PackedOuro 路径](https://github.com/ivowang/LoopLoRA/blob/56da0881bb3b1119746452cff5ddea658d1acd22/experiments/peft_replication/ouro.py)。LoRA、静态 InfLoRA、r10、tied、pooled、ours 均从同一底座重新执行全部训练步。Fisher 和 mixed 取此前在同一去补齐路径训练的[原始记录](https://github.com/ivowang/LoopLoRA/tree/56da0881bb3b1119746452cff5ddea658d1acd22/experiments/peft_replication/report/ouro-trace-packed)，验证权重哈希并统一做本机 vLLM 评测。两者训练机器不同，单列来源。分轮方法在每次调用时读取当前任务输出因子和该轮固定输入因子，已完成任务先合并。保留原始批次顺序与更新边界，微批先按 16 行、8,192 个补齐位置拆分，再按 3,840 个实际输入位置拆分。末端没有监督目标的位置不进入前向，保留 EOS 损失。各样本使用独立位置和因果掩码。每次 AdamW 更新只归一化、裁剪一次。新跑的 InfLoRA 系列方向标定和历史统计统一使用原生完整输入。历史 Fisher 标定使用其归档的去补齐实现。推理保留原生 vLLM 路径。
+- **原生复核** 另外保留 Ouro 原生补齐 SDPA 的 ours 与历史原生对照。原生与去补齐在注意力内核、浮点归约和累积微批上有区别。原生计算的部分训练记录不参与完成组排名。去补齐组的静态 InfLoRA 单独提供 TRACE forecast 的起点，禁止混用历史轨迹。
+
+采用不同的运行目录，去补齐入口为 `DEPTH_REUSE_ROOT=/data0/ziyi/looplora/depth-reuse-ouro-packed-101 bash experiments/depth_reuse/run.sh 0 packed ouro-trace inflora`。训练、评测、日志和 forecast 使用相同目录变量。两条轨迹即使分数更高也不跨协议替换。
+
+原生 TRACE 的 inflora 与 pooled 在第 400 步保存后暂停，r10 仅做四步冒烟检查。以上记录与去补齐重训目录分离。检查点恢复会验证模型、配置和已提交训练事件。
