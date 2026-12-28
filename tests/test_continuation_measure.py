@@ -80,3 +80,17 @@ def test_backend_ties_outside_the_common_prefix_do_not_hide_disagreement():
     assert d["strict_native"][1,2] and not d["same_native"][1,2]
     first = coverage(i,d,"first")
     assert first["at_old_emitted"]==1 and first["flip_to_c"]==1
+
+
+def test_greedy_retention_counts_gains_and_recovery_separately():
+    from experiments.loop_continuation.measure import retention
+    from test_continuation import mini_panel
+    _,_,i,d=mini_panel()
+    d["passed"][0,2]=0
+    rows=retention(d,i)
+    assert [r["k"] for r in rows]==[7,8,9,10]
+    assert [r["lost"] for r in rows]==[0,1,0,1]
+    assert [r["gained"] for r in rows]==[0,1,1,1]
+    assert [r["recovered"] for r in rows]==[0,0,1,1]
+    assert [r["first_loss"] for r in rows]==[0,1,0,1]
+    assert [r["correct"] for r in rows]==[2,2,3,2]

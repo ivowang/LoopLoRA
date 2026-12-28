@@ -11,11 +11,11 @@ from tempfile import TemporaryDirectory
 import numpy as np
 from sklearn.metrics import average_precision_score, log_loss
 
-from . import estimate, evidence, generate, measure
+from . import estimate, evidence, generate, measure, report as summary
 from .evidence import check, sha, read
 
 HERE=generate.HERE
-CATEGORIES=("observed","forecast","approximation")
+CATEGORIES=("observed","forecast","approximation","summary")
 
 
 def compare_tree(a,b):
@@ -160,9 +160,14 @@ def run(seal=False):
         dst=Path(tmp)
         measure.run(out=dst)
         estimate.run(out=dst)
+        summary.run(out=dst)
         for sub in CATEGORIES:
             for k,v in compare_tree(report/sub,dst/sub).items():
                 hashes[f"report/{sub}/{k}"]=v
+        for split in ("train","dev"):
+            f=f"tasks-{split}.md"
+            check(sha(report/f)==sha(dst/f),"Different task tables")
+            hashes["report/"+f]=sha(report/f)
     proof=dict(bootstrap_draws=2000,arms=list(generate.ARMS),sha256=hashes,**stats)
     record=report/"verified.json"
     if seal:

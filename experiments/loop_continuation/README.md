@@ -60,11 +60,12 @@ bash experiments/loop_continuation/run.sh cpu evidence calibration "$arm"
 
 ## 仅从 Git 复算
 
-数值包将退出位置、参考偏离和原始优势分列。打包时重新读取 vLLM 生成逐题判分，把训练池各格按题序的对错掩码做 SHA-256，开发集逐题比对原实验。各题组号也与原始输入逐一比对。归档省去提示文本、答案、词表编号和模型权重。以下命令在仓库根目录执行，使用 [预测规则](forecast.md) 列出的 Python 3.11 数值环境，不用 GPU。复算从已保存的分数和投影内积开始，不重新生成文本或反传。
+数值包将退出位置、参考偏离和原始优势分列。打包时重新读取 vLLM 生成逐题判分，把训练池各格按题序的对错掩码做 SHA-256，开发集逐题比对原实验。各题组号也与原始输入逐一比对。归档省去提示文本、答案、词表编号和模型权重。四组数值包齐备后，以下命令在仓库根目录执行，使用 [预测规则](forecast.md) 列出的 Python 3.11 数值环境，不用 GPU。复算从已保存的分数和投影内积开始，不重新生成文本或反传。
 
 ```bash
 python -m experiments.loop_continuation.measure
 python -m experiments.loop_continuation.estimate
+python -m experiments.loop_continuation.report
 python -m experiments.loop_continuation.verify
 ```
 
@@ -77,3 +78,11 @@ python -m experiments.loop_continuation.verify
 | [calibrate](calibrate.py) · [gradients](gradients.py) · [audit](audit.py) · [local](local.py) | 一次反向、真实投影伴随量、独立系数导数、相邻一步 |
 | [risk](risk.py) · [sketch](sketch.py) · [lowrank](lowrank.py) | 逐题风险、带截距的历史矩与低秩压缩 |
 | [evidence](evidence.py) · [measure](measure.py) · [estimate](estimate.py) · [verify](verify.py) · [tracking](tracking.py) | 交叉核对、收集数值、复算全表与私有标量核验 |
+
+
+### 探索性补充分析
+
+检查第一条完成的预警轨迹后，在 [report.py](report.py) 增加以下分解，四条轨迹使用同一规则。主分析仍用全部合格转移和原先固定的六套预测。补充统计不调整预测、样本选择或主比较。
+
+- 用同一折截至当时可见的全部训练行失答率作常数预测，列出其平均对数损失。分别把失答行和其余行的损失改善求和，除以所有留出行数。两者相加为原始改善。
+- 每次从评分时去掉一个转移起点 $k$，计算其余起点的平均改善。对每个有预测的 $k$ 都做一次，不重拟合，不删除它在后续阶段已成为历史的观测。按原来的稀疏规则屏蔽缺少正反例的数值。这个检验描述已观察阶段的贡献，不模拟删去一个训练任务后的结果。

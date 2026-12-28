@@ -7,7 +7,7 @@ from pathlib import Path
 
 import numpy as np
 
-from . import analysis, evidence, forecast, generate
+from . import analysis, evidence, generate
 
 REPORT = generate.HERE/"report"
 SUBSETS = ("selected","learned","surviving","reachable_surviving","first_loss","lost_at_pick")
@@ -96,12 +96,27 @@ def comparison_row(key,d,when):
     return dict(**key,when=when,**analysis.coverage(i,d,when))
 
 
+def retention(d,i):
+    """All graders including unselected, already-failed and later recovered questions."""
+    passed=d["passed"].astype(bool)
+    learned=passed[0]
+    alive=learned.copy()
+    out=[]
+    for k,now in enumerate(passed,i):
+        out.append(dict(k=k,questions=len(now),learned=int(learned.sum()),correct=int(now.sum()),
+                        lost=int((learned & ~now).sum()),gained=int((~learned & now).sum()),
+                        first_loss=int((alive & ~now).sum()),recovered=int((learned & ~alive & now).sum())))
+        alive &= now
+    return out
+
+
 def tables(doc,panels,arm,split,tasknames):
-    stats={k:[] for k in ("anchors","coverage","matched","opportunities","effects","backend","forecasts")}
+    stats={k:[] for k in ("anchors","coverage","matched","opportunities","effects","backend","forecasts","retention")}
     for i,d in panels.items():
         key = dict(arm=arm,split=split,i=i,task=tasknames[i-1])
         stats["anchors"].append(dict(**key,**anchors(d)))
         stats["opportunities"].append(dict(**key,**opportunities(i,d)))
+        stats["retention"].extend(dict(**key,**r) for r in retention(d,i))
         for when in ("first","final"):
             stats["coverage"].append(comparison_row(key,d,when))
             stats["matched"].append(dict(**key,when=when,**analysis.match(i,d,when)))
@@ -126,6 +141,7 @@ def tables(doc,panels,arm,split,tasknames):
 
 
 def run(out=REPORT, folder=evidence.RECORDS, arms=generate.ARMS, n_boot=2000):
+    from . import forecast
     target=out/"observed"
     all_rows={}
     groups = set(evidence.read(folder/"dev-prompts.json"))
