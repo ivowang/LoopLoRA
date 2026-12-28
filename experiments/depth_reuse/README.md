@@ -137,3 +137,14 @@ python -m experiments.depth_reuse.forecast_report --check
 python -m experiments.depth_reuse.report
 python -m experiments.depth_reuse.report --check
 ```
+
+
+图表使用同样的核验记录，输出 PNG 预览及矢量 PDF。固定绘图环境为 Python 3.11、NumPy 2.4.3、Matplotlib 3.10.8。先生成图再更新索引，原图可用 `--check` 比对。
+
+```bash
+python -m experiments.depth_reuse.figures
+python -m experiments.depth_reuse.report
+python -m experiments.depth_reuse.figures --check
+```
+
+小步长补测在原始 forecast 全部完成后执行。依次运行 `bash experiments/depth_reuse/run.sh 0 locality ouro-crg` 与 `bash experiments/depth_reuse/run.sh cpu locality_report --archive ouro-crg`。两档原始 forecast 与三档补测的 SwanLab 运行名分别以 `forecast`、`locality` 区分。日志中的 `eval/P` 在每次切换后取截至当前的已见任务均值，最后一次才是全任务终点。`eval/A` 同样只计已见任务的对角线。所有降幅均明确标出正负方向。

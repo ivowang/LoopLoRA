@@ -1,0 +1,301 @@
+"""Reproducible vector figures with PNG previews, using audited task and transition scores."""
+import argparse
+from io import BytesIO
+import math
+
+import numpy as np
+
+from experiments.long_training_retention.catalog import require
+from . import forecast_report as f, report as r, scores as s, analysis as a
+
+INK='#172f40'
+MUTED='#475e6d'
+GRID='#dce4e8'
+TEAL='#006d60'
+ORANGE='#ba4927'
+BLUE='#275caa'
+PURPLE='#7c5799'
+LABELS={'lora':'Sequential LoRA','inflora':'InfLoRA 8','r10':'InfLoRA 10','tied':'Shared directions',
+        'pooled':'Pooled moments','ours':'Depth-specific reuse','fisher':'Multi-depth Fisher 8',
+        'mixed':'Mixed LoRA','penalty':'InfLoRA + penalty','historical':'Archived InfLoRA'}
+SHORT={'binary_alternation':'Binary alternation','binary_matrix':'Binary matrix',
+       'caesar_cipher':'Caesar cipher','cryptarithm':'Cryptarithm','isomorphic_strings':'Isomorphism',
+       'jugs':'Jugs','rotate_matrix':'Rotate matrix','string_manipulation':'String edits',
+       'base_conversion':'Base conversion','ab':'AB'}
+
+
+def predictions(tag,fraction):
+    require(fraction in f.FRACTIONS,'Unknown budget')
+    rows = f.audit(tag,f.load(f.REPORT/f'{tag}.json.gz'))
+    table = {(q['stage'],q['mode']):q for q in rows if q['fraction']==fraction}
+    tasks = f.TASKS[tag][1:]
+    return tasks,np.array([[[table[k,m][metric] for metric in ('predicted','new','old_token')]
+                            for m in f.MODES] for k in range(2,len(tasks)+2)])
+
+
+def retention(cells):
+    grid,n,serial = a.indexed(cells)
+    require(serial,'Need matched immediate and later measurements')
+    out = np.full((n,n),np.nan)
+    for i in range(1,n+1):
+        for j in range(1,i+1):
+            out[i-1,j-1] = 100*(grid[i,j]['score']-grid[j,j]['score'])
+    return out
+
+
+def short(names):
+    return [SHORT.get(t,t) for t in names]
+
+
+def setup():
+    import matplotlib
+    matplotlib.use('Agg')
+    import matplotlib.pyplot as plt
+    plt.rcParams.update({'font.family':'DejaVu Sans','pdf.fonttype':42,'ps.fonttype':42,
+                         'font.size':10,'axes.titleweight':600,'axes.titlesize':11.5,'text.color':INK,
+                         'xtick.color':MUTED,'ytick.color':INK,'axes.labelcolor':MUTED,'axes.labelsize':10,
+                         'axes.linewidth':.7,'xtick.major.size':0,'ytick.major.size':0,
+                         'savefig.facecolor':'white','figure.facecolor':'white'})
+    return plt
+
+
+def base(ax):
+    ax.spines[:].set_visible(False)
+    ax.grid(axis='x',color=GRID,linewidth=.65)
+    ax.set_axisbelow(True)
+    ax.tick_params(axis='both',pad=6)
+
+
+def heading(fig,title,subtitle,left=.025,top=.966):
+    fig.text(left,top,title,va='top',weight=650,fontsize=16)
+    fig.text(left,top-.062,subtitle,va='top',color=MUTED,fontsize=10)
+
+
+def forecast(tag,fraction):
+    from matplotlib.lines import Line2D
+    from matplotlib.ticker import MaxNLocator
+    plt=setup()
+    tasks,data=predictions(tag,fraction)
+    n = len(tasks)
+    fig,axes=plt.subplots(1,3,figsize=(11.15,5.7),sharey=True)
+    fig.subplots_adjust(left=.186,right=.971,top=.735,bottom=.14,wspace=.19)
+    benchmark=tag.split('-')[-1].upper()
+    power=int(round(math.log10(fraction)))
+    heading(fig,f'{benchmark}   /   Forecast and measured change in cross-entropy',
+            f'Ouro · 256k     |     Response budget 10$^{{{power}}}$ of historical energy     |     Positive values mean lower loss')
+    colors=[TEAL,PURPLE,BLUE]
+    markers=['o','s','^']
+    handles=[Line2D([0],[0],marker=marker,markersize=6,linestyle='',color=color,
+                    label=LABELS[mode]) for mode,marker,color in zip(f.MODES,markers,colors,strict=True)]
+    fig.legend(handles=handles,loc='upper left',bbox_to_anchor=(.015,.855),ncol=3,frameon=False,handletextpad=.2)
+    for i,ax in enumerate(axes):
+        base(ax)
+        ax.set_title(('Calibration prediction','New-task measurement','Old-task measurement')[i],pad=11)
+        for k in range(0,n,2):
+            ax.axhspan(k-.5,k+.5,color='#f3f6f8',lw=0,zorder=-2)
+        if i:
+            ax.axvline(0,color=INK,linewidth=.8,zorder=1)
+        ax.set_ylim(n-.5,-.5)
+        ax.set_yticks(np.arange(n),[f'{j:02}  {v}' for j,v in enumerate(short(tasks),2)])
+        lo,hi=data[:,:,i].min(),data[:,:,i].max()
+        pad=(max(hi,0)-min(lo,0))*.07
+        ax.set_xlim(min(lo,0)-pad,max(hi,0)+pad)
+        ax.xaxis.set_major_locator(MaxNLocator(nbins=4))
+        for j,(marker,color) in enumerate(zip(markers,colors,strict=True)):
+            ax.scatter(data[:,j,i],np.arange(n)+.21*(j-1),s=25 if j==0 else 20,
+                       marker=marker,linewidth=0,color=color,zorder=3)
+        ax.set_xlabel('nats per target token',labelpad=8)
+    return fig
+
+
+def levels(key,arms):
+    plt=setup()
+    names=[m for m in (s.MAIN if key!='trace-native' else s.EXPECTED[key]) if m in arms]
+    n=len(names)
+    fig=plt.figure(figsize=(9.55,5.5))
+    heading(fig,f'{r.name(key)}   /   Immediate and final performance',
+            'Ouro · 256k     |     Task-weighted scores on the development split     |     Higher is better')
+    ax=fig.add_axes([.246,.15,.487,.59])
+    base(ax)
+    ax.set_ylim(n-.5,-.5)
+    ax.set_yticks(range(n),[LABELS[q] for q in names])
+    ax.set_xlabel('Macro score',labelpad=10)
+    points=[d for m in names for k in ('A','P') if (d:=arms[m]['metrics'][k]) is not None]
+    floor=max(0.,min(points)-max(1.,(max(points)-min(points))*.05))
+    high=max(points)+max(1.,(max(points)-min(points))*.06)
+    ax.set_xlim(floor,high)
+    widths=(1.085,1.26,1.46)
+    for x,label in zip(widths,['A','P','A − P'],strict=True):
+        ax.text(x,1.036,label,transform=ax.transAxes,ha='center',weight=650)
+    for y,arm in enumerate(names):
+        if y%2==0:
+            ax.axhspan(y-.5,y+.5,color='#f3f6f8',lw=0,zorder=-2)
+        m=arms[arm]['metrics']
+        col=TEAL if arm=='ours' else BLUE if arm not in ('mixed','fisher') else PURPLE
+        if m['A'] is not None:
+            ax.plot([m['A'],m['P']],[y,y],color=col,linewidth=2)
+            ax.scatter([m['A']],[y],s=56,facecolor='white',edgecolor=col,lw=1.4,zorder=4)
+        ax.scatter([m['P']],[y],s=28,marker='D',facecolor=col,edgecolor='none',zorder=5)
+        for x,metric in zip(widths,('A','P','gap'),strict=True):
+            value=m[metric]
+            ax.text(x,y,r.num(value),ha='center',va='center',transform=ax.get_yaxis_transform(),
+                    fontsize=10,color=col if arm=='ours' else INK,weight=650 if metric=='P' else 400)
+        if arm=='ours':
+            ax.get_yticklabels()[y].set_color(TEAL)
+            ax.get_yticklabels()[y].set_weight(650)
+    from matplotlib.lines import Line2D
+    handles=[Line2D([0],[0],marker=shape,ls='',ms=6.7,color=INK,markerfacecolor=fill,label=label)
+             for shape,fill,label in [('o','white','Immediately after learning (A)'),('D',INK,'Final (P)')]]
+    fig.legend(handles=handles,loc='upper left',bbox_to_anchor=(.014,.837),ncol=2,frameon=False,handletextpad=.2)
+    return fig
+
+
+def shifts(key,arms):
+    plt=setup()
+    from matplotlib.colors import LinearSegmentedColormap
+    names = f.TASKS[arms['ours']['tag']]
+    n=len(names)
+    pair=[retention(arms[arm]['cells']) for arm in ('inflora','ours')]
+    mx=max(1.,float(np.ceil(np.nanmax(np.abs(pair)))))
+    fig,axes=plt.subplots(1,2,figsize=(11.4,6.4),sharey=True)
+    fig.subplots_adjust(left=.18,right=.976,top=.774,bottom=.177,wspace=.115)
+    heading(fig,f'{r.name(key)}   /   Change since each task was learned',
+            'Rows are training stages. Columns are evaluation tasks. Each cell subtracts the diagonal score for its column.')
+    cmap=LinearSegmentedColormap.from_list('change',[ORANGE,'#f8fafa',TEAL])
+    for ix,ax in enumerate(axes):
+        mat=pair[ix]
+        im=ax.imshow(mat,interpolation='nearest',aspect='auto',cmap=cmap,vmin=-mx,vmax=mx)
+        ax.set_title(('InfLoRA 8','Depth-specific reuse')[ix],pad=13)
+        ax.set_xticks(range(n),[f'{k:02}' for k in range(1,n+1)])
+        ax.set_yticks(range(n),[f'{j:02}  {v}' for j,v in enumerate(short(names),1)])
+        ax.tick_params(axis='both',pad=6)
+        ax.spines[:].set_visible(False)
+        for i in range(n):
+            for j in range(i+1):
+                v=mat[i,j]
+                bg=im.cmap(im.norm(v))
+                color=INK if .2126*bg[0]+.7152*bg[1]+.0722*bg[2]>.55 else 'white'
+                ax.text(j,i,f'{v:+.1f}' if abs(v)>=.05 else '0',ha='center',va='center',
+                        color=color,fontsize=8.2 if n==10 else 9.)
+    ax=fig.add_axes([.365,.063,.428,.022])
+    cbar=fig.colorbar(im,cax=ax,orientation='horizontal')
+    cbar.outline.set_visible(False)
+    cbar.set_ticks([-mx,0,mx],['Loss   '+f'−{mx:g}','0 pp',f'+{mx:g}'+'   Gain'])
+    return fig
+
+
+def task_differences(key,arms):
+    plt = setup()
+    data = a.compare(arms['ours']['cells'],arms['inflora']['cells'],draws=0)
+    labels = short([d['task'] for d in data['tasks']]) + ['Mean']
+    n = len(labels)
+    fig,axes = plt.subplots(1,3,figsize=(11.25,6.15),sharey=True)
+    fig.subplots_adjust(left=.181,right=.976,bottom=.115,top=.76,wspace=.12)
+    heading(fig,f'{r.name(key)}   /   Why final scores differ from InfLoRA 8',
+            'Depth-specific reuse minus InfLoRA 8 · percentage points     |     Final = immediate + retention contribution')
+    for ax,k,name in zip(axes,('A','retention','P'),('Immediate','Retention contribution','Final'),strict=True):
+        base(ax)
+        values = np.array([d[k] for d in data['tasks']]+[data[k]])
+        low=min(0.,values.min())
+        high=max(0.,values.max())
+        pad=max(.3,(high-low)*.27)
+        ax.set_xlim(low-pad,high+pad)
+        ax.set_ylim(n-.5,-.5)
+        ax.set_yticks(range(n),labels)
+        ax.set_title(name,pad=11)
+        ax.axhspan(n-1.5,n-.5,color='#edf3f7',lw=0,zorder=-1)
+        ax.axvline(0,color=INK,linewidth=.75)
+        for j,v in enumerate(values):
+            color = TEAL if v>=0 else ORANGE
+            ax.barh(j,v,height=.49,color=color)
+            dx = .03*(max(.5,high-low))
+            ax.text(v+dx if v>=0 else v-dx,j,r.num(v,True),ha='left' if v>=0 else 'right',va='center',
+                    fontsize=8.4,weight=650 if j==n-1 else 400)
+        ax.set_xlabel('pp',labelpad=6)
+    return fig
+
+
+def effects(key,arms):
+    plt = setup()
+    from matplotlib.lines import Line2D
+    trials = s.intervention.MODES
+    fig,axes=plt.subplots(1,2,figsize=(10.8,5.9),sharey=True)
+    fig.subplots_adjust(left=.2,right=.969,top=.72,bottom=.148,wspace=.17)
+    heading(fig,f'{r.name(key)}   /   Effects of changing the extra branch at decoding',
+            'Same training checkpoints · paired changes in percentage points · positive values indicate higher scores')
+    for ax,mode,caption in zip(axes,trials,('Current branch on − off','Response scaling − original'),strict=True):
+        data=a.intervention(arms['ours']['cells'],arms[mode]['cells'],mode)
+        n=len(data)
+        base(ax)
+        ax.set_yticks(range(n),short([q['task'] for q in data]))
+        ax.set_ylim(n-.5,-.5)
+        ax.set_title(caption,pad=13)
+        ax.axvline(0,color=INK,lw=.9)
+        for j,label,color,marker,off in [(0,'new',BLUE,'o',-.11),(1,'old',PURPLE,'s',.11)]:
+            ax.scatter([q[label] for q in data],np.arange(n)+off,s=38,marker=marker,
+                       linewidths=0,color=color,zorder=3)
+        ax.set_xlabel('Score difference (pp)',labelpad=7)
+    handles=[Line2D([0],[0],marker=shape,ls='',ms=6,color=c,label=label)
+             for shape,c,label in [('o',BLUE,'Task just learned'),('s',PURPLE,'Mean over earlier tasks')]]
+    fig.legend(handles=handles,loc='upper left',bbox_to_anchor=(.01,.85),ncol=2,frameon=False)
+    return fig
+
+
+def write(path,body,check):
+    if check:
+        require(path.is_file() and path.read_bytes()==body,f'Different figure {path}')
+    else:
+        path.parent.mkdir(parents=True,exist_ok=True)
+        path.write_bytes(body)
+
+
+def export(fig,folder,slug,check):
+    import matplotlib.pyplot as plt
+    for ext in ('pdf','png'):
+        meta = {'Creator':'LoopLoRA','CreationDate':None,'ModDate':None} if ext=='pdf' else {'Software':'LoopLoRA'}
+        stream=BytesIO()
+        fig.savefig(stream,format=ext,metadata=meta,dpi=160)
+        write(folder/f'{slug}.{ext}',stream.getvalue(),check)
+    plt.close(fig)
+
+
+def generate(checked,out=r.OUT,check=False):
+    count = 0
+    for key,arms in checked.items():
+        tag,_=r.l.GROUPS[key]
+        folder=out/key/'figures'
+        parts=[f'# {r.TITLE[key]} · 论文图','[分数与明细](../README.md) · [完整阶段矩阵](../matrices.md)']
+        def add(slug,label,description,fig):
+            export(fig,folder,slug,check)
+            parts.extend([f'## {label}',description+f' [矢量 PDF]({slug}.pdf)',f'![{label}]({slug}.png)'])
+        if all(x in arms for x in s.EXPECTED[key] if x not in s.SUPPLEMENT or key=='trace-native'):
+            add('scores','即时与终点得分',
+                '圆圈为刚学完，实心菱形为终点。末列为即时减终点。混合训练只计终点。'
+                '横轴显示各方法所处的局部区间。[数值](../../summary.csv)',levels(key,arms))
+        if all(x in arms for x in ('inflora','ours')):
+            add('tasks','逐项分解','按任务列出相对同机 InfLoRA 8 的即时学习差、保留贡献和终点差。'
+                '保留贡献为两者从刚学完到终点的分数变化之差。[数值](../paired.md)',task_differences(key,arms))
+            add('retention','旧任务从哪一阶段开始失分','每列以该任务刚学完时的得分为零点。行表示已训练到的阶段，'
+                '列序号与行序号相同。右上角是尚未学习的任务。[数值](../matrices.md)',shifts(key,arms))
+        if all(m in arms for m in s.intervention.MODES):
+            add('diagnostic','在同一检查点改变额外分支的生成效果',
+                '左图为启用当期分支减关闭该分支，右图为按历史响应校正减原模型。每行比较刚学完的新项与所有旧项均值。'
+                '[数值](../interventions.md)',effects(key,arms))
+        if key!='trace-native' and (f.REPORT/f'{tag}.json.gz').exists():
+            for fraction in f.FRACTIONS:
+                exponent=round(-math.log10(fraction))
+                add(f'forecast-{exponent}',f'一阶预测与新旧题实测，预算 $10^{{-{exponent}}}$',
+                    '同一行对应同一切换。三个横轴的单位均为 nat/监督 token，正数表示交叉熵下降。'
+                    '预测来自当前标定，实测来自独立的固定训练题。不同列使用各自的刻度。'
+                    f'[数值](../../forecast/{tag}.md)',forecast(tag,fraction))
+        if len(parts)>2:
+            write(folder/'README.md',r.combine(*parts).encode(),check)
+            count += (len(parts)-2)//3
+    return count
+
+
+if __name__=='__main__':
+    p=argparse.ArgumentParser(description=__doc__)
+    p.add_argument('--check',action='store_true')
+    args=p.parse_args()
+    print('Figure pairs',generate(r.collect(),check=args.check))
