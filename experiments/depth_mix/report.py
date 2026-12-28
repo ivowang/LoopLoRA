@@ -148,6 +148,23 @@ def overview(out, names, data):
     ])
 
 
+def boundary_counts(stages):
+    """Count measured joint improvements at each boundary without selecting a policy."""
+    index = {(r["k"], r["label"]): r for r in stages}
+    require(len(index) == len(stages) and set(index) == set(p.jobs()) - {(1,p.CURRENT)},
+            "Need all 19 arms for every switch")
+    result = []
+    for k in range(2, 11):
+        current = index[k, p.CURRENT]
+        item = dict(k=k, task=current["task"], A=current["A"], R=current["R"])
+        for key, labels in (("hard", p.BINARY[1:-1]), ("uniform", p.CONTROLS)):
+            gains = [index[k,s]["dA"] for s in labels if index[k,s]["dR"] > 0]
+            item[key] = sum(v > 0 for v in gains)
+            item[key+"_tied"] = sum(v == 0 for v in gains)
+        result.append(item)
+    return result
+
+
 def comparisons(out, data):
     d = data["paired"]
     by = {s["label"]: s for s in data["summary"]}
@@ -172,6 +189,14 @@ def comparisons(out, data):
         "最后一列为各安排的旧任务均分减去全旧 OOOO 的对应值。",
         md(["安排", "两项都升", "新不降且旧升", "R 减 OOOO"], [
             [s, by[s]["wins"], by[s]["not_lower"], fmt(by[s]["dR_vs_previous_model"],True)] for s in ORDER]),
+        "## 哪些阶段出现了同时改善",
+        "对每个阶段分别统计 14 种硬切换和 3 种均匀插值。后四列只数旧任务均分严格上升的安排，"
+        "再区分新任务得分上升或持平。两类互斥，参照均为同阶段 NNNN。"
+        "这项事后统计不使用各阶段的最佳安排拼接轨迹。",
+        md(["学完的任务", "NNNN 新", "NNNN 旧", "硬切换双升", "硬切换新平旧升", "插值双升", "插值新平旧升"],
+           [[f'{r["k"]} {r["task"]}', fmt(r["A"]), fmt(r["R"]), r["hard"], r["hard_tied"],
+             r["uniform"], r["uniform_tied"]] for r in boundary_counts(data["stages"])]),
+        "[逐阶段全部得分](stages.csv)",
         "## 每轮由旧改新的平均作用",
         "固定另外三轮，枚举其余三轮的八种配置，分别测量把指定一轮从 O 换成 N 后的涨跌，再等权平均。"
         "每个配置都从头完整生成。正数表示采用 N 得分上升。",

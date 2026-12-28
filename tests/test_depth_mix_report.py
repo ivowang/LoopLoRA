@@ -544,3 +544,25 @@ def test_each_depth_figure_contains_eight_contexts_and_the_actual_single_switch(
     data["depths"][2]["A"] += 1
     with pytest.raises(ValueError):
         figures.depth_deltas(data, "A")
+
+
+def test_boundary_counts_distinguish_strict_and_tied_and_skip_endpoints():
+    from experiments.depth_mix import report, tables
+    names, panel = toy_panel()
+    stages = tables.compute(names, panel, draws=4)["stages"]
+    rows = report.boundary_counts(stages)
+    assert len(rows) == 9
+    assert [(r["hard"], r["hard_tied"], r["uniform"], r["uniform_tied"]) for r in rows] == [(0,0,0,0)] * 9
+    for r in stages:
+        if r["k"] == 6:
+            if r["label"] in {"NNNO", "U25"}:
+                r.update(dA=2, dR=3)
+            elif r["label"] in {"ONNN", "NONN", "U75"}:
+                r.update(dA=0, dR=1)
+            elif r["label"] in {"NNON", "U50"}:
+                r.update(dA=1, dR=0)
+    r = report.boundary_counts(stages)[4]
+    assert r["k"] == 6 and r["task"] == names[5]
+    assert (r["hard"], r["hard_tied"], r["uniform"], r["uniform_tied"]) == (1,2,1,1)
+    with pytest.raises(ValueError):
+        report.boundary_counts(stages[:-1]+stages[:1])
