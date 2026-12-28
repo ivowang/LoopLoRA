@@ -43,3 +43,19 @@
 [PDF](restoration.pdf) · [两种失答、四种位置分层](../summary/restorations.csv) · [逐任务](../observed/restorations.csv)
 
 每一处偏离只属于一种颜色。左边纳入所有可比位置，右边另外限制为退出时第三轮错、第四轮对的位置。前三轮与末轮的替换次数分别为三和一。
+
+## 6 固定一次替换，逐轮比较
+
+![每次单独换回一个调用的恢复率与最少替换轮数](equal-calls.png)
+
+[PDF](equal-calls.pdf) · [16 种组合及区间](../summary/calls.csv) · [相同位置的配对](../summary/same-error.csv) · [计数与解释](../switches.md)
+
+左图允许同一位置被不同的单轮替换分别恢复。右图穷举 16 种组合后，每个位置只计入最少需要的轮数。分母由原失答中的可比位置决定，InfLoRA 的分母较小。
+
+## 7 同一训练步在三种精度条件下的实测与预测
+
+![相同计算批次内的实际优势变化和步前方向导数](precision.png)
+
+[PDF](precision.pdf) · [各任务的数值](../approximation/precision.csv) · [精度控制](../gradients.md#保持权重相同改变单步计算精度)
+
+每列使用同一组开发题。第一、二行共用相同的两份已舍入权重。第三行还改变 Q/V 合并精度。各图内部横纵轴等比例，跨图量程不同。R 为相对 RMSE，预测优势不变时为 1。
