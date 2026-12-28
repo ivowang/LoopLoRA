@@ -8,6 +8,7 @@
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
 | LoRA | 55.55 | 28.32 | 27.23 | 30.25 | 52.91 | 28.98 | 1.76 |
 | InfLoRA 8 | 51.02 | 50.94 | 0.08 | 0.09 | 55.16 | 1.25 | 1.17 |
+| InfLoRA 10 | 53.95 | 53.59 | 0.35 | 0.39 | 52.95 | 1.25 | 0.90 |
 | 逐轮复用 | 55.23 | 46.45 | 8.79 | 9.77 | 60.07 | 10.39 | 1.60 |
 | Multi-depth Fisher 8 | 55.62 | 54.22 | 1.41 | 1.56 | 51.69 | 2.03 | 0.62 |
 | Mixed LoRA | — | 55.47 | — | — | — | — | — |
@@ -27,6 +28,7 @@ LoRA 与 InfLoRA 8 取此前同机 256k 重跑，训练和评测均在 A800 上�
 | --- | ---: | ---: |
 | LoRA | [逐题数值](../../../loop_adam/records/lora-adam.json.gz) | [核验记录](../../records/crg/tracking/lora.json) |
 | InfLoRA 8 | [逐题数值](../../../loop_adam/records/inflora-adam.json.gz) | [核验记录](../../records/crg/tracking/inflora.json) |
+| InfLoRA 10 | [逐题数值](../../records/crg/r10-scores.json.gz) | [核验记录](../../records/crg/tracking/r10.json) |
 | 逐轮复用 | [逐题数值](../../records/crg/ours-scores.json.gz) | [核验记录](../../records/crg/tracking/ours.json) |
 | Multi-depth Fisher 8 | [逐题数值](../../../lgr/records/256000/fisher.json.gz) | [核验记录](../../records/crg/tracking/fisher.json) |
 | Mixed LoRA | [逐题数值](../../../lgr/records/256000/mixed.json.gz) | [核验记录](../../records/crg/tracking/mixed.json) |

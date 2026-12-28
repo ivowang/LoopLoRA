@@ -34,6 +34,21 @@
 | 9 | string_manipulation | 46.88 | +45.31 | -0.20 | jugs | -1.56 | 45.83 |
 | 10 | ab | 94.92 | +94.92 | +0.22 | base_conversion | -0.39 | 50.94 |
 
+## InfLoRA 10
+
+| 阶段 | 训练项 | 刚学完 | 学习增量 | 旧项变化 | 变化最小的旧项 | 最小变化 | 已见均分 |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 1 | base_conversion | 5.08 | — | — | — | — | 5.08 |
+| 2 | binary_alternation | 72.66 | +72.66 | +0.39 | base_conversion | +0.39 | 39.06 |
+| 3 | binary_matrix | 99.22 | +99.22 | +1.95 | base_conversion | +0.39 | 60.42 |
+| 4 | caesar_cipher | 0.00 | +0.00 | +0.39 | base_conversion | -0.39 | 45.61 |
+| 5 | cryptarithm | 0.00 | +0.00 | -0.29 | base_conversion | -0.39 | 36.25 |
+| 6 | isomorphic_strings | 86.72 | +32.42 | -0.23 | binary_alternation | -1.56 | 44.47 |
+| 7 | jugs | 30.86 | +30.86 | -0.26 | binary_alternation | -1.17 | 42.30 |
+| 8 | rotate_matrix | 99.61 | +97.27 | -0.33 | jugs | -1.56 | 49.17 |
+| 9 | string_manipulation | 46.09 | +44.92 | -0.24 | binary_alternation | -1.56 | 48.61 |
+| 10 | ab | 99.22 | +99.22 | -0.09 | binary_alternation | -0.39 | 53.59 |
+
 ## 逐轮复用
 
 | 阶段 | 训练项 | 刚学完 | 学习增量 | 旧项变化 | 变化最小的旧项 | 最小变化 | 已见均分 |

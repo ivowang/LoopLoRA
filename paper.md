@@ -2348,6 +2348,7 @@ CRG 使用原生补齐训练。TRACE 主表采用独立序列的变长注意力�
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
 | LoRA | 55.55 | 28.32 | 27.23 | 30.25 | 52.91 | 28.98 | 1.76 |
 | InfLoRA 8 | 51.02 | 50.94 | 0.08 | 0.09 | 55.16 | 1.25 | 1.17 |
+| InfLoRA 10 | 53.95 | 53.59 | 0.35 | 0.39 | 52.95 | 1.25 | 0.90 |
 | 逐轮复用 | 55.23 | 46.45 | 8.79 | 9.77 | 60.07 | 10.39 | 1.60 |
 | Multi-depth Fisher 8 | 55.62 | 54.22 | 1.41 | 1.56 | 51.69 | 2.03 | 0.62 |
 | Mixed LoRA | — | 55.47 | — | — | — | — | — |
@@ -2359,6 +2360,17 @@ CRG 使用原生补齐训练。TRACE 主表采用独立序列的变长注意力�
 逐轮复用完成十项训练后，按各任务即时至终点的得分下降量选取两项作事后分析。学习第 8 项 rotate_matrix 前后，binary_matrix 的整题正确数从 248 题降至 121 题。两次的 256 份输出均格式合法，均未触及生成长度上限。在 5,906 个矩阵元素中，错误数从 12 格增至 266 格。后者有 154 格将至少为 2 的距离写成 1，有 69 题只错一格。binary_alternation 从第 2 项结束时的 204 题正确降至终点的 140 题，有解且非负计数相差 1 的题数从 13 增至 75。[逐组错误计数](experiments/depth_reuse/report/crg/errors.md)
 
 [训练结束后的逐轮响应能量](experiments/depth_reuse/report/crg/response.md)
+
+##### TRACE · 去补齐训练
+
+[阶段 × 任务矩阵](experiments/depth_reuse/report/trace/matrices.md) · [逐任务得失](experiments/depth_reuse/report/trace/tasks.md) · [配对差值](experiments/depth_reuse/report/trace/paired.md) · [训练与评测开销](experiments/depth_reuse/report/trace/training.md)
+
+| 方法 | 即时 A | 终点 P | 净降 A−P | 旧项净降 F | 学习增量 | 下降量 | 回升量 |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| InfLoRA 8 | 56.17 | 53.60 | 2.57 | 2.93 | 34.13 | 5.42 | 2.86 |
+| 逐轮复用 | 55.45 | 50.38 | 5.08 | 5.80 | 32.16 | 9.46 | 4.38 |
+
+[训练结束后的逐轮响应能量](experiments/depth_reuse/report/trace/response.md)
 
 ## 5. 实验范围与重复计量
 
