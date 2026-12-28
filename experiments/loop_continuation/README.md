@@ -66,6 +66,8 @@ bash experiments/loop_continuation/run.sh cpu numerics --pack "$arm"
 `probe` 完成并打包后，`exchange` 可与同一轨迹的标定在不同卡并行。`precision` 要先核验并打包 `calibration`。其他三组使用 `lora-penalty`、`inflora-adam` 和 `inflora-penalty`。同一组也可按上述顺序串行复算。不同组可分配本机第 0 至 3 张卡，每组一张。`local` 的重启摘要对应本机已归档的训练状态。其他机器首次重新训练导致的数值差异需独立记录。不要用不同的重启文件冒充原始单步。
 
 
+四条原生前向记录全部存在时，用 `bash experiments/loop_continuation/run.sh cpu third --extract` 提取第三轮的后验读出。它只读取实际错误处的分差与并列信息，未更改预警用的退出选位。
+
 ## 仅从 Git 复算
 
 数值包将退出位置、参考偏离和原始优势分列。打包时重新读取 vLLM 生成逐题判分，把训练池各格按题序的对错掩码做 SHA-256，开发集逐题比对原实验。各题组号也与原始输入逐一比对。归档省去提示文本、答案、词表编号和模型权重。四组数值包齐备后，以下命令在仓库根目录执行，使用 [预测规则](forecast.md) 列出的 Python 3.11 数值环境，不用 GPU。复算从已保存的分数和投影内积开始，不重新生成文本或反传。
@@ -77,6 +79,7 @@ python -m experiments.loop_continuation.report
 python -m experiments.loop_continuation.factorial
 python -m experiments.loop_continuation.numerics
 python -m experiments.loop_continuation.selection
+python -m experiments.loop_continuation.third
 python -m experiments.loop_continuation.verify
 ```
 
@@ -93,6 +96,7 @@ python -m experiments.loop_continuation.verify
 | [precision](precision.py) · [numerics](numerics.py) · [精度设置](precision.md) | 单步舍入及计算精度的开发集对照 |
 | [within](within.py) · [tail](tail.py) · [report](report.py) | 同一任务配对、尾部贡献、逐项表与耗时 |
 | [risk](risk.py) · [sketch](sketch.py) · [lowrank](lowrank.py) | 逐题风险、带截距的历史矩与低秩压缩 |
+| [third](third.py) | 在失答时重新核对原始第三轮首选与当前第四轮错词，读取已封存的偏离处信息 |
 | [selection](selection.py) | 仅用训练池，比较选中的实际端点与完整候选集合，以及相邻一步的分数变化 |
 | [evidence](evidence.py) · [measure](measure.py) · [estimate](estimate.py) · [verify](verify.py) · [tracking](tracking.py) | 交叉核对、收集数值、复算全表与私有标量核验 |
 
