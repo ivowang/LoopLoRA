@@ -16,6 +16,7 @@ def test_panel_keys_and_record_provenance():
     db = {(x["k"], x["position"]): x for x in archive["cells"]}
     c = db[9, 2]
     receipt = dict(c, calls=1, meta_sha256="e"*64)
+    receipt["grades"] = rec.grade_id(receipt)
     rec.validate_cell(receipt, c)
     for field, bad in (("pass", [1] * 256), ("valid", [2] * 256), ("length", [1] * 256),
                        ("prompts", "f"*64), ("tokens", [0]*256), ("calls", 0), ("texts", "unverified")):
@@ -348,3 +349,99 @@ def test_rank_energy_summary_must_weight_by_projection_energy():
     assert s["minimum_rank"] == s["maximum_rank"] == 16
     assert s["pooled_percent"] == pytest.approx(12.5)
     assert s["max_percent"] == pytest.approx(25)
+
+
+def test_reject_a_permutation_of_binary_answers_without_score_change():
+    c = p.reference()["cells"][0]
+    item = dict(c, calls=1, meta_sha256="e"*64)
+    item["grades"] = rec.grade_id(item)
+    rec.validate_cell(item, c)
+    left, right = item["pass"].index(0), item["pass"].index(1)
+    item["pass"][left], item["pass"][right] = 1, 0
+    with pytest.raises(ValueError, match="item alignment"):
+        rec.validate_cell(item, c)
+
+
+def test_previous_error_bridge_requires_same_endpoint_answers():
+    from experiments.depth_mix import bridge
+    points = bridge.positions()
+    _, lookup = toy_panel()
+    proof = dict(panel=digest(points), states={s: ["through" if s == p.OLD else "at"]*465 for s in p.POLICIES})
+    proof["states"]["NNNN"][4] = "through"
+    with pytest.raises(ValueError, match="endpoint"):
+        bridge.summarize(proof, lookup)
+    proof["states"]["NNNN"][4] = "at"
+    i, q, *_ = points[0]
+    lookup[i+1, p.OLD]["cells"][i-1]["pass"][q] = 0
+    with pytest.raises(ValueError, match="endpoint"):
+        bridge.summarize(proof, lookup)
+
+
+def test_exact_ties_and_strict_increase():
+    from experiments.depth_mix import frontier
+    assert frontier.match({"control": (0.1+0.2, 1)}, .3, 1)["dominated_by"] == ""
+    assert frontier.match({"control": (0.1+0.2, 1)}, .3, 1)["excess"] == 0
+    assert frontier.match({"control": (.3, 1)}, .3, 1-0.000017)["dominated_by"] == "control"
+
+
+def test_mixed_rank8_fold_and_control_provenance():
+    import torch
+    from experiments.depth_mix import rank_control as rc
+    from experiments.depth_mix import generate as gen
+    archive = p.reference()
+    db = {(c["k"], c["position"]): c for c in archive["cells"]}
+    spec = rc.bundle(db, 8, "e"*64)
+    assert spec["label"] == "U75-r8" and spec["alpha"] == [0.75]*4 and spec["anchors"] == [7, 8]
+    assert spec["driver"] != gen.driver()
+    with pytest.raises(ValueError):
+        rc.bundle(db, 1, "a"*64)
+    a = np.eye(16)
+    b = np.diag(np.arange(1, 17))
+    old, current = (a[:8], b[:, :8]), (a[8:], b[:, 8:])
+    state, _ = rc.fold_state({"q":old}, {"q":current})
+    (small, large), = state["q"]["updates"]
+    assert small.dtype == large.dtype == torch.float32
+    np.testing.assert_allclose((large @ small).numpy(), np.diag([0.]*8 + [v*.75 for v in range(9,17)]), rtol=2e-7)
+    assert rc.state_id(state) == rc.state_id(rc.fold_state({"q":old},{"q":current})[0])
+    with pytest.raises(ValueError):
+        rc.fold_state({"q":old}, {"v":current})
+
+
+def test_stage_sensitivity_uses_exact_tie_rules_and_all_nine():
+    from experiments.depth_mix import tables
+    names, panel = toy_panel()
+    results = tables.compute(names, panel, draws=8)
+    same, = (r for r in results["summary"] if r["label"] == "NNNO")
+    assert same["wins"] == same["not_lower"] == 0
+    assert same["dR_vs_previous_model"] == pytest.approx(-7.981788)
+    old, = (r for r in results["summary"] if r["label"] == "OOOO")
+    assert old["dR_vs_previous_model"] == 0
+    assert old["not_lower"] == 1 and old["wins"] == 0
+    assert 0 < old["inactive_dR"] < old["dR"]
+
+
+def test_rank_sensitivity_uses_shared_first_row_and_all_90_measured_cells(tmp_path):
+    from experiments.depth_mix import rank_report as r
+    names, panel = toy_panel()
+    secondary = {k: panel[k, "U75"] for k in range(2, 11)}
+    results = r.calculate(panel, secondary, draws=32)
+    assert len(results["cells"]) == 90 and len(results["paired"]) == 7
+    assert len(results["stages"]) == 9
+    paired = next(x for x in results["paired"] if x["against"] == "U75")
+    assert paired["A"] == paired["A_hi"] == 0
+    assert paired["R"] == paired["R_lo"] == 0
+    assert paired["seen_flips"] == paired["all_flips"] == 0
+    shared = next(x for x in results["summary"] if x["label"] == "U75-r8")
+    assert shared["immediate"] == pytest.approx(55.546875)
+    del secondary[4]
+    with pytest.raises(ValueError):
+        r.calculate(panel, secondary, draws=4)
+
+
+def test_singular_energies_and_unique_targets():
+    from experiments.depth_mix import spectrum
+    rows = spectrum.summaries()
+    assert len(rows) == 27 and all(r["minimum_rank"] == r["maximum_rank"] == 16 for r in rows)
+    assert len({(r["k"],r["label"]) for r in rows}) == 27
+    actual = [r["pooled_percent"] for r in rows if r["label"] == "U75"]
+    assert .004 < min(actual) < .006 and .137 < max(actual) < .139

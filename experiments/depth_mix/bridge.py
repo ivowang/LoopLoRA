@@ -83,6 +83,10 @@ def summarize(proof, lookup):
         require(state.shape == (465,) and np.isin(state, ["at", "earlier", "through"]).all(), "Bad statuses")
         through = state == "through"
         y = np.array([lookup[i+1, label]["cells"][i-1]["pass"][q] for i, q, _, _ in positions()], bool)
+        if label == p.CURRENT:
+            require(not y.any() and (state == "at").all(), "Current endpoint differs at selected failures")
+        if label == p.OLD:
+            require(y.all() and through.all(), "Previous endpoint differs at selected failures")
         row = dict(label=label, n=len(y), earlier=int((state == "earlier").sum()), at=int((state == "at").sum()),
                    through=int(through.sum()), correct=int(y.sum()), through_correct=int((through & y).sum()),
                    native=None, native_correct=None, native_through=None, native_tie=None)

@@ -30,7 +30,12 @@ def check_hash(x):
     return isinstance(x, str) and len(x) == 64 and set(x) <= set("0123456789abcdef")
 
 
+def grade_id(x):
+    return digest([x[key] for key in ("meta_sha256", "rows_sha256", "ids", *COUNTS)])
+
+
 def validate_cell(x, c):
+    require(x.get("grades") == grade_id(x), "Changed per-item alignment")
     for key in ("k", "position", "task", "cap", "ids", "prompts", "hardware"):
         require(x[key] == c[key], f"Wrong cell {key}")
     require(all(check_hash(x[key]) for key in HASHES), "Invalid generation receipt")
@@ -93,6 +98,10 @@ def validate(archive):
 
 
 def load(path=FILE):
+    seal = p.HERE / "report" / "verified.json"
+    if seal.exists() and Path(path).resolve() == FILE.resolve():
+        require(sha(path) == json.loads(seal.read_bytes())["sha256"]["records/answers.json.gz"],
+                "Sealed anonymous answer file changed")
     archive = json.loads(gzip.decompress(Path(path).read_bytes()))
     return archive["tasks"], validate(archive), archive["prefixes"]
 

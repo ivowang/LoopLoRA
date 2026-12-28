@@ -21,3 +21,18 @@ $$
 - 报告 10×10 矩阵、A、R、终点得分、与 U75 的逐题配对变化及区间。再列出与四种相同占比的硬切换、全新和全旧的差距。只用于描述 U75 对这个额外秩的敏感性。
 - 所报秩为加到底座和 BF16 舍入以前的适配器秩。末八项能量占比为 $\sum_{p,j>8}\sigma_{p,j}^2/\sum_{p,j}\sigma_{p,j}^2$，每阶段在全部投影上合并分子和分母。U75 的范围为 0.005%–0.138%。截断同时会影响方向和范数，不能单独识别秩的因果效应。
 - 复核员确认该分析只作为事后补充，原定三项插值保留。补充代码独立审查通过后才执行。
+
+## 复算步骤
+
+在主实验的 CPU 权重核验完成后，从仓库根目录执行。下方四个进程与主实验共用物理卡锁，需等对应的卡可用。单进程也能完成全部切换。
+
+```bash
+bash experiments/depth_mix/run_rank.sh cpu prepare
+for gpu in 0 1 2 3; do
+  bash experiments/depth_mix/run_rank.sh "$gpu" generate &
+done
+wait
+bash experiments/depth_mix/run_rank.sh cpu evidence
+```
+
+[准备和推理](rank_control.py)使用相同的解码器配置与 GPU 锁。准备阶段在 CPU 上检查每一组压缩误差、原始 U75 与秩 8 对照的融合矩阵。归档只含汇总、逐题数值和校验摘要。[配对重建](rank_report.py)独立复核九组快照、每项 256 道配对和频谱统计。逐投影奇异值可在原有环境用 `python -m experiments.depth_mix.spectrum` 重算，需设置 `LOOP_ADAM_ROOT` 指向原始实验。

@@ -5,7 +5,7 @@ from pathlib import Path
 
 import numpy as np
 
-from experiments.long_training_retention.catalog import require, sha
+from experiments.long_training_retention.catalog import require, sha, read_csv
 from . import policy as p
 
 
@@ -61,6 +61,27 @@ def compute():
                 yield dict(k=k, label=label, name=name, numerical_rank=int((s > s[0]*1e-6).sum()),
                            total=float(s@s), tail=float(s[8:]@s[8:]),
                            **{f"s{i}": float(v) for i, v in enumerate(s, 1)})
+
+
+def summaries():
+    panels = {}
+    for row in read_csv(p.HERE/"records"/"singular.csv"):
+        key = int(row["k"]), row["label"]
+        block = panels.setdefault(key, {})
+        values = np.array([float(row[f"s{i}"]) for i in range(1, 17)])
+        require(np.isfinite(values).all() and (np.diff(values)<=0).all() and values[7] > values[8] and
+                values[-1] > values[0]*1e-6 and int(row["numerical_rank"]) == 16,
+                "Different interpolation rank or ill-defined top eight")
+        require(row["name"] not in block and np.isclose(values@values, float(row["total"]), rtol=1e-7) and
+                np.isclose(values[8:]@values[8:], float(row["tail"]), rtol=1e-7), "Inconsistent spectrum")
+        block[row["name"]] = dict(total=float(row["total"]), tail=float(row["tail"]), numerical_rank=16,
+                                  gap=1-values[8]/values[7])
+    targets = {f"core.{j}.{q}_proj" for j in range(24) for q in ("q","v")}
+    require(set(panels) == {(k,s) for k in range(2,11) for s in p.CONTROLS}
+            and all(set(pairs) == targets for pairs in panels.values()), "Incomplete Q/V spectra")
+    return [dict(k=k, label=s, **summarize(block.values()),
+                 total=fsum(x["total"] for x in block.values()), tail=fsum(x["tail"] for x in block.values()),
+                 min_gap=min(x["gap"] for x in block.values())) for (k,s),block in panels.items()]
 
 
 def run():

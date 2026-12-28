@@ -7,6 +7,9 @@ from . import policy as p
 
 def match(control, a, r):
     """At fixed expected A, a linear objective needs at most two controls."""
+    # Score grid spacing is >= 100/(9*256*2520) pp. Remove only numerical roundoff.
+    control = {s: (round(x,10),round(y,10)) for s,(x,y) in control.items()}
+    a, r = round(a,10), round(r,10)
     candidates, dominant = [], []
     for label, (x, y) in control.items():
         if x >= a and y >= r and (x > a or y > r):

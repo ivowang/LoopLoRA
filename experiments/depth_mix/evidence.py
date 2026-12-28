@@ -13,9 +13,12 @@ def check_receipt(out, spec, hashes):
     return digest(record)
 
 
-def collect(k, label, dev, db, tokenizer):
-    spec = gen.bundle(db, k, label)
-    out = gen.folder(k, label)
+def collect(k, label, dev, db, tokenizer, *, spec=None, out=None):
+    if spec is None:
+        spec = gen.bundle(db, k, label)
+    if out is None:
+        out = gen.folder(k, label)
+    require(spec["k"] == k and spec["label"] == label, "Mismatched row")
     meta = gen.ref.read(out / (db[k, 1]["task"] + ".json"))
     folded = meta["projection_sha256"]
     cells = []
@@ -29,6 +32,7 @@ def collect(k, label, dev, db, tokenizer):
         cell["pass"] = [int(s["value"] == 100) for s in scores]
         for key in ("valid", "tokens", "length"):
             cell[key] = [s[key] for s in scores]
+        cell["grades"] = rec.grade_id(cell)
         rec.validate_cell(cell, original)
         cells.append(cell)
     code = check_receipt(out, spec, [x["meta_sha256"] for x in cells])

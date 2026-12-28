@@ -40,7 +40,7 @@ def weights(m):
 def means(percent):
     y = np.asarray(percent)
     require(y.ndim == 2 and y.shape[0] == y.shape[1], "Need a square score matrix")
-    return {k: float((w*y).sum()) for k, w in weights(len(y)).items()}
+    return {k: round(float((w*y).sum()), 10) for k, w in weights(len(y)).items()}
 
 
 def prompt_contributions(values):

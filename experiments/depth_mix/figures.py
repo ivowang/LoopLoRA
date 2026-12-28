@@ -140,7 +140,7 @@ def transitions(plt, out, data):
         for r, row in enumerate(values):
             for c, v in enumerate(row):
                 color = "white" if abs(v) > 9 else NAVY
-                ax.text(c, r, f"{v:+.1f}" if abs(v)>.05 else "0", color=color, va="center", ha="center", fontsize=10)
+                ax.text(c, r, f"{v:+.2f}" if abs(v)>.005 else "0", color=color, va="center", ha="center", fontsize=10)
         for r in range(n-1):
             ax.axhline(r+.5, color="white", lw=1.4)
         for c in (.5, 1.5):

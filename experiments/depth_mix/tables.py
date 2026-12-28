@@ -78,7 +78,13 @@ def total_scores(means, events, stages):
         if old["A"] <= mean["A"] <= current["A"] and current["A"] > old["A"]:
             ratio = (mean["A"] - old["A"]) / (current["A"] - old["A"])
             line = old["R"] + (current["R"] - old["R"]) * ratio
+        rows = active + inactive
+        wins = sum(r["dA"] > 0 and r["dR"] > 0 for r in rows)
+        nondecreasing = sum(r["dA"] >= 0 and r["dR"] > 0 for r in rows)
+        contribution = sum(r["dR"] for r in inactive)/9
         result.append(dict(label=s, fraction=sum(p.fractions(s))/4, **mean, **delta,
+                           dR_vs_previous_model=mean["R"]-old["R"], wins=wins, not_lower=nondecreasing,
+                           inactive_dR=contribution,
                            active_A=avg(active, "A"), active_R=avg(active, "R"),
                            inactive_A=avg(inactive, "A"), inactive_R=avg(inactive, "R"),
                            random_R=line, d_line=mean["R"]-line if line is not None else None,
