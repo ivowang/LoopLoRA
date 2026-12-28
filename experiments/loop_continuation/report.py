@@ -137,6 +137,27 @@ def omit_stage(predictions):
     return out
 
 
+def arrival(predictions):
+    """Keep the rolling predictions. Split on whether k is the first possible origin for i."""
+    by=defaultdict(list)
+    for r in predictions:
+        if r["status"]=="ok":
+            window="first" if int(r["k"])==int(r["i"])+1 else "later"
+            by[r["arm"],r["split"],window].append(r)
+    result=[]
+    methods=("base","on","no","both","flex","flex_on")
+    for (arm,split,window),group in sorted(by.items()):
+        a,b=[len({r["group"] for r in group if int(r["y"])==j}) for j in (1,0)]
+        ok=min(a,b)>=5
+        ll={m:statistics.fmean(float(r["ll_"+m]) for r in group) if ok else None for m in methods}
+        gains={"dll_"+m:ll["flex" if m=="flex_on" else "base"]-ll[m] if ok else None
+               for m in ("on","no","both","flex_on")}
+        result.append(dict(arm=arm,split=split,window=window,scored_n=len(group),
+                           scored_events=sum(int(r["y"]) for r in group),positive_groups=a,
+                           negative_groups=b,ll_base=ll["base"],ll_on=ll["on"],**gains))
+    return result
+
+
 def aggregate(t,arm,split,when):
     key=dict(arm=arm,split=split,when=when)
     part=dict(arm=arm,split=split)
@@ -157,6 +178,18 @@ def aggregate(t,arm,split,when):
     out.update({"risk_"+k:v for k,v in counts(op,"candidates events at_pick at_pick_events reached reached_events").items()})
     out.update({"backend_"+k:v for k,v in counts(b,"n unambiguous truncated disagree accepted_other rejected_exact").items()})
     return out
+
+
+def combined_restorations(group):
+    names="lost at natural observable unambiguous comparable"
+    s=counts(group,names+" prefix_only last_only each_alone neither tie_on tie_no prefix_restores last_restores")
+    funnel=[s[k] for k in names.split()]
+    evidence.check(len(group)==9 and funnel==sorted(funnel,reverse=True)
+                   and s["prefix_restores"]==s["prefix_only"]+s["each_alone"]
+                   and s["last_restores"]==s["last_only"]+s["each_alone"]
+                   and s["comparable"]==sum(s[k] for k in ("prefix_only","last_only","each_alone","neither")),
+                   "Restoration categories overlap or omit errors")
+    return s
 
 
 def task_page(t,arms,split):
@@ -213,14 +246,18 @@ def task_page(t,arms,split):
 
 def run(out=REPORT,folder=evidence.RECORDS,arms=generate.ARMS):
     t={name:rows(out/"observed"/(name+".csv")) for name in
-       ("coverage","anchors","matched","opportunities","backend","effects","retention")}
+       ("coverage","anchors","matched","opportunities","backend","effects","retention","restorations")}
     t.update(metrics=rows(out/"forecast"/"metrics.csv"),changes=rows(out/"approximation"/"changes.csv"))
-    summary,interventions,costs=[],[],[]
+    summary,interventions,costs,restored=[],[],[],[]
     for arm in arms:
         costs.append(cost(arm,evidence.read(folder/f"{arm}-probe.json"),evidence.read(folder/f"{arm}-calibration.json")))
         for split in SPLITS:
             for when in ("first","final"):
                 summary.append(aggregate(t,arm,split,when))
+                for subset in ("all","repair","pick","stable"):
+                    key=dict(arm=arm,split=split,when=when,subset=subset)
+                    combined=combined_restorations(select(t["restorations"],**key))
+                    restored.append(dict(**key,**combined))
             for subset in SUBSETS:
                 key=dict(arm=arm,split=split,subset=subset)
                 block=select(t["effects"],**key)
@@ -231,12 +268,15 @@ def run(out=REPORT,folder=evidence.RECORDS,arms=generate.ARMS):
     save(out/"summary"/"cost.csv",costs)
     save(out/"summary"/"coverage.csv",summary)
     save(out/"summary"/"interventions.csv",interventions)
+    save(out/"summary"/"restorations.csv",restored)
     with gzip.open(out/"forecast"/"predictions.csv.gz","rt",newline="") as fp:
         breakdown=decompose(csv.DictReader(fp),t["metrics"],rows(out/"forecast"/"fits.csv"))
     save(out/"summary"/"prediction-loss.csv",breakdown)
     with gzip.open(out/"forecast"/"predictions.csv.gz","rt",newline="") as fp:
         omission=omit_stage(csv.DictReader(fp))
     save(out/"summary"/"omit-stage.csv",omission)
+    with gzip.open(out/"forecast"/"predictions.csv.gz","rt",newline="") as fp:
+        save(out/"summary"/"arrival.csv",arrival(csv.DictReader(fp)))
     for split in SPLITS:
         (out/f"tasks-{split}.md").write_text(task_page(t,arms,split),encoding="utf-8")
 

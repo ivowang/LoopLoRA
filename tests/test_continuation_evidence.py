@@ -86,3 +86,15 @@ def test_bundle_refuses_indirect_ids_and_mixed_groups(tmp_path):
         panels={i:{key:np.array([13])} for i in range(1,10)}
         with pytest.raises(ValueError):
             bundle(tmp_path/"foo.npz",panels)
+
+
+def test_retrospective_margins_must_match_the_blind_draw_at_overlap():
+    from experiments.loop_continuation.evidence import validate_panel
+    from experiments.loop_continuation.analysis import compact
+    from test_continuation import mini_panel
+    _,_,i,raw=mini_panel()
+    d=compact(i,raw)
+    validate_panel(i,d,raw["passed"])
+    d["deviation_on_gap"][0,0]+=1
+    with pytest.raises(ValueError):
+        validate_panel(i,d,raw["passed"])

@@ -72,3 +72,27 @@ def test_omission_check_does_not_refit_or_change_the_original_predictions():
     assert rows[0]["omit_k"]==3 and rows[0]["scored_n"]==10 and rows[0]["dll_on"]==pytest.approx(.1)
     assert rows[1]["omit_k"]==4 and rows[1]["dll_on"]==pytest.approx(0)
     assert omit_stage(preds[1:])[1]["dll_on"] is None
+
+
+def test_first_opportunity_has_no_prior_transition_for_same_old_task():
+    from experiments.loop_continuation.report import arrival
+    data=[dict(arm="inflora-adam",split="train",i=2,k=k,status="ok",y=i%2,group=str(i),
+               ll_base=.4,ll_on=.45 if k==3 else .38,ll_no=.5,ll_both=.6,ll_flex=.55,ll_flex_on=.53)
+          for k in (3,4,5) for i in range(10)]
+    out=arrival(data)
+    assert len(out)==2
+    assert out[0]["window"]=="first" and out[0]["scored_n"]==10
+    assert out[0]["dll_on"]==pytest.approx(-.05)
+    assert out[1]["window"]=="later" and out[1]["dll_on"]==pytest.approx(.02)
+    assert arrival(data[1:])[0]["dll_on"] is None
+
+
+def test_replacement_directions_are_exclusive_and_do_not_add_twice():
+    from experiments.loop_continuation.report import combined_restorations
+    x=dict(lost="12",at="10",natural="9",observable="8",unambiguous="7",comparable="6",
+           prefix_only="2",last_only="1",each_alone="1",neither="2",tie_on="1",tie_no="0",
+           prefix_restores="3",last_restores="2")
+    r=combined_restorations([x]*9)
+    assert r["comparable"]==54 and r["each_alone"]==9 and r["prefix_restores"]==27
+    with pytest.raises(ValueError):
+        combined_restorations([x]*8+[dict(x,each_alone="2")])

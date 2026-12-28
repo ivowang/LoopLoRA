@@ -36,6 +36,10 @@ def compact(i, data):
     out["word"] = valid
     out["hit_c"] = valid & (data["emitted"] == data["c"][index])
     out["hit_rival"] = valid & (data["emitted"] == data["rival"][index])
+    # Post-outcome diagnostic only. Never feed the eventual error position into a forecast.
+    for key in ("now_gap","on_gap","no_gap"):
+        gap=np.take_along_axis(data[key],index[1:],axis=1)
+        out["deviation_"+key]=np.where(valid[1:],gap,0.)
     out["strict_native"] = np.empty_like(first, dtype=bool)
     out["same_native"] = np.empty_like(first, dtype=bool)
     # Compare the first token discrepancy including EOS. Draw no conclusion from native ties.
@@ -104,6 +108,35 @@ def losses(i, d, when):
     ok = pos < d["length"][q]
     index = (np.cumsum(d["length"])-d["length"])[q] + np.minimum(pos, d["length"][q]-1)
     return q, t, pos, ok, index
+
+
+def restorations(i,d,when,subset):
+    """At a confirmed new error, can one old component restore the reference as unique top?"""
+    q,t,pos,ok,index=losses(i,d,when)
+    # A positive old margin is needed at every position through this reference word.
+    offsets=np.cumsum(d["length"])-d["length"]
+    bad=np.r_[0,np.cumsum(d["gap"]<=0)]
+    native=(bad[index+1]==bad[offsets[q]])
+    at=ok.copy()
+    if subset!="all":
+        if subset not in ("repair","pick","stable"):
+            raise ValueError("Invalid intervention stratum")
+        at &= d[subset][index]
+    natural=at & (d["first"][0,q]>pos) & d["word"][t,q]
+    accepted=natural & native
+    unambiguous=accepted & d["strict_native"][t,q]
+    keep=unambiguous & d["same_native"][t,q]
+    nn,on,no=(d["deviation_"+key][t-1,q][keep] for key in ("now_gap","on_gap","no_gap"))
+    if not (nn<0).all():
+        raise ValueError("An agreed strict factual error must lose to another word")
+    prefix=on>0
+    last=no>0
+    return dict(subset=subset,lost=len(q),at=int(at.sum()),natural=int(natural.sum()),
+                observable=int(accepted.sum()),unambiguous=int(unambiguous.sum()),
+                comparable=len(nn),tie_on=int((on==0).sum()),tie_no=int((no==0).sum()),
+                prefix_only=int((prefix&~last).sum()),last_only=int((last&~prefix).sum()),
+                each_alone=int((prefix&last).sum()),neither=int((~prefix&~last).sum()),
+                prefix_restores=int(prefix.sum()),last_restores=int(last.sum()))
 
 
 def coverage(i, d, when):

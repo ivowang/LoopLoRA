@@ -10,13 +10,13 @@
 
 ## 1 生成与来源
 
-- [ ] `tests/test_continuation.py` 先核对 `len(pairs()) == 54`、阶段 10 只有前 9 项、首项重复时拒收。执行 `python -m pytest -q tests/test_continuation.py`，缺少接口时失败。
-- [ ] `run.sh` 与 `generate.py` 实现 `pairs() = [(k,i) for k in range(1,11) for i in range(1,min(k,9)+1)]`。核对旧模型 SHA、解码配置、已归档的 vLLM 权重投影哈希、答案和判分。每项一个 1,600 题的队列，保留原始顺序。每组 86,400 训练池诊断生成，加上开发集既有 13,824 生成。仅使用第 1–9 项作为旧项。
-- [ ] 审查后每卡一组，`bash experiments/loop_continuation/run.sh 0 generate lora-adam`，其余为 `lora-penalty`、`inflora-adam`、`inflora-penalty`。完成时验证四组各 54 格，四条开发轨迹的终点失答数必须分别为 742、501、32、30。记录生成开销，测试通过后提交。
+- [x] `tests/test_continuation.py` 先核对 `len(pairs()) == 54`、阶段 10 只有前 9 项、首项重复时拒收。执行 `python -m pytest -q tests/test_continuation.py`，缺少接口时失败。
+- [x] `run.sh` 与 `generate.py` 实现 `pairs() = [(k,i) for k in range(1,11) for i in range(1,min(k,9)+1)]`。核对旧模型 SHA、解码配置、已归档的 vLLM 权重投影哈希、答案和判分。每项一个 1,600 题的队列，保留原始顺序。每组 86,400 训练池诊断生成，加上开发集既有 13,824 生成。仅使用第 1–9 项作为旧项。
+- [x] 审查后每卡一组，`bash experiments/loop_continuation/run.sh 0 generate lora-adam`，其余为 `lora-penalty`、`inflora-adam`、`inflora-penalty`。完成时验证四组各 54 格，四条开发轨迹的终点失答数必须分别为 742、501、32、30。记录生成开销，测试通过后提交。
 
 ## 2 真实计算和失答
 
-- [ ] 先用四轮小型共享映射和独立答案序列检查 `m_nn - m_oo == (m_no - m_oo) + (m_on - m_oo) + I`。加入并列首选、首个偏离、EOS、已脱轨和无合格位置的例子。
+- [x] 先用四轮小型共享映射和独立答案序列检查 `m_nn - m_oo == (m_no - m_oo) + (m_on - m_oo) + I`。加入并列首选、首个偏离、EOS、已脱轨和无合格位置的例子。
 - [ ] `probe.py` 按真实 Q/V 调用切换，旧旧和新新分别与单模型对照核对，前三轮只由第一组权重决定。旧任务的标定用全部当期训练题，开发集做冻结对照。每题输出逐位置第三、四轮首选、次选、目标与固定竞争词间隔、随后的实际判分、首个错误。先计算第四轮正确的可达前缀，再按第三轮是否错分层。每题固定一种可复算的均匀抽样，所有合格位置与抽取一个位置同时报告。
 - [ ] `analysis.py` 从首个真实失答和终点失答两种口径核对分母。对相比第三、四轮均正确的普通位置，固定任务、位置、EOS、长度和原优势分层。报告首错回到第三轮对手、末轮次选和其他词，以及有效匹配数量。回归测试后锁定分析脚本。
 

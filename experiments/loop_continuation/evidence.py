@@ -115,6 +115,13 @@ def validate_panel(i,d,reference):
         check(x.shape == (10-i,draw.sum()) and np.isfinite(x).all() and np.all(x>=gap),
               "Wrong rival score or dimensions")
     check(np.array_equal(d["nn"]==d["now_gap"], d["current_c"].astype(bool)),"Wrong current rival")
+    _,which,pos=analysis.pick_index(d)
+    shared=d["word"][1:,which] & (d["first"][1:,which]==pos)
+    for key in ("now_gap","on_gap","no_gap"):
+        v=d["deviation_"+key]
+        check(v.shape==scores[1:].shape and np.isfinite(v).all() and
+              (v[~d["word"][1:]]==0).all() and np.array_equal(v[:,which][shared],d[key][shared]),
+              "Retrospective and preselected positions disagree")
 
 
 def validate_calibration(d,cg,split,i,prior,total):

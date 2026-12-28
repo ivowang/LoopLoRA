@@ -111,7 +111,8 @@ def retention(d,i):
 
 
 def tables(doc,panels,arm,split,tasknames):
-    stats={k:[] for k in ("anchors","coverage","matched","opportunities","effects","backend","forecasts","retention")}
+    stats={k:[] for k in ("anchors","coverage","matched","opportunities","effects","backend",
+                           "forecasts","retention","restorations")}
     for i,d in panels.items():
         key = dict(arm=arm,split=split,i=i,task=tasknames[i-1])
         stats["anchors"].append(dict(**key,**anchors(d)))
@@ -120,6 +121,8 @@ def tables(doc,panels,arm,split,tasknames):
         for when in ("first","final"):
             stats["coverage"].append(comparison_row(key,d,when))
             stats["matched"].append(dict(**key,when=when,**analysis.match(i,d,when)))
+            for subset in ("all","repair","pick","stable"):
+                stats["restorations"].append(dict(**key,when=when,**analysis.restorations(i,d,when,subset)))
         for j,fields in enumerate(effects(d,i),1):
             for subset in SUBSETS:
                 stats["effects"].append(dict(**key,k=i+j,**describe_effect(fields,subset)))

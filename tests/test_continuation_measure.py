@@ -94,3 +94,29 @@ def test_greedy_retention_counts_gains_and_recovery_separately():
     assert [r["recovered"] for r in rows]==[0,0,1,1]
     assert [r["first_loss"] for r in rows]==[0,1,0,1]
     assert [r["correct"] for r in rows]==[2,2,3,2]
+
+
+def test_restoration_uses_the_first_vllm_deviation_and_identical_reference_prefix():
+    from experiments.loop_continuation.analysis import compact,restorations
+    from test_continuation import mini_panel
+    _,_,i,raw=mini_panel()
+    raw["now_gap"][0,0]=-1.
+    raw["on_gap"][0,0]=.2
+    raw["no_gap"][0,0]=-.4
+    raw["now_gap"][-1,3]=-1.
+    raw["new_fourth"][-1,3]=5
+    d=compact(i,raw)
+    r=restorations(i,d,"first","repair")
+    # q0 lost at pos 0, apparently repaired only by restoring the old prefix.
+    # q1 initially passed with a non-reference string, so its later error is excluded.
+    assert r["lost"]==r["at"]==2 and r["comparable"]==1
+    assert (r["prefix_only"],r["last_only"],r["each_alone"],r["neither"])==(1,0,0,0)
+    assert r["prefix_restores"]==1 and not r["last_restores"]
+    assert restorations(i,d,"final","all")["comparable"]==0
+    assert restorations(i,d,"first","stable")["comparable"]==0
+    raw["on_gap"][0,0]=0
+    raw["no_gap"][0,0]=1
+    r=restorations(i,compact(i,raw),"first","pick")
+    assert r["last_only"]==r["tie_on"]==1
+    raw["emitted"][1,0]=3
+    assert restorations(i,compact(i,raw),"first","repair")["comparable"]==0
