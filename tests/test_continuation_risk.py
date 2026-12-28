@@ -194,3 +194,14 @@ def test_bf16_folded_sensitivity_keeps_physical_order():
     actual = folded_slope(x,dy,list(a),list(b))
     expected = torch.einsum("pnto,poi,pnti->n",dy.double(),b.double()-a.double(),x.double())
     torch.testing.assert_close(actual.double(),expected,rtol=3e-5,atol=3e-6)
+
+
+def test_weights_match_even_for_future_anchors():
+    from experiments.loop_continuation.calibrate import check_projections
+    import pytest
+    expected = {str(j):str(j*42) for j in range(1,11)}
+    current = {j:str(j*42) for j in range(1,13)}
+    check_projections(expected,current)
+    current[10] = "changed"
+    with pytest.raises(ValueError):
+        check_projections(expected,current)

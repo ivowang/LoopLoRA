@@ -164,6 +164,11 @@ def driver():
             for module in (gradients,lowrank,risk,sketch)} | {"calibrate.py":sha(__file__)} | probe.driver()
 
 
+def check_projections(expected, current):
+    require(expected == {str(j):current[j] for j in range(1,11)},
+            "Stage projections changed since the factual and hybrid measurements")
+
+
 def confirm_selection(data, metrics, i):
     mask = data["pick"]
     require(np.array_equal(data["q"][mask], metrics["q"]) and
@@ -228,6 +233,7 @@ def calibrate_pool(router, directions, arm, split, pool, folder, device):
     for i in range(1,10):
         link = generate.root() / "probe" / arm / f"{split}-{i}.npz"
         rec = json.loads(link.with_suffix(".json").read_bytes())
+        check_projections(rec["identity"]["weights"],router.hashes)
         require(rec["sha"] == sha(link) and rec["identity"]["driver"] == probe.driver()
                 and rec["identity"]["arm"] == arm and rec["identity"]["split"] == split
                 and rec["identity"]["i"] == i, "Wrong intervention source")
