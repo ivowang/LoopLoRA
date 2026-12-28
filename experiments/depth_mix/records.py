@@ -5,7 +5,7 @@ import math
 from pathlib import Path
 
 from experiments.long_training_retention.catalog import digest, require, sha
-from . import policy as p
+from . import policy as p, independent
 
 FILE = p.HERE / "records" / "answers.json.gz"
 COUNTS = ("pass", "valid", "tokens", "length")
@@ -61,12 +61,16 @@ def validate(archive):
             "Mismatched LoRA archive")
     keys = [(row["spec"]["k"], row["spec"]["label"]) for row in archive["rows"]]
     check_keys(keys)
+    proof = archive["independent"]
+    require(proof["source"] == independent.source() and len(proof["hashes"]) == 172,
+            "Independent check missing or stale")
     lookup = {}
     for (k, label), row in zip(keys, archive["rows"], strict=True):
         spec = row["spec"]
         validate_spec(spec, db)
         h = row["projection_sha256"]
         require(check_hash(h), "Missing Q/V hash")
+        independent.match(proof["hashes"], k, label, h)
         if label in (p.OLD, p.CURRENT):
             require(h == spec["endpoints"][int(label == p.CURRENT)], "Wrong endpoint weights")
         elif spec["endpoints"][0] != spec["endpoints"][1]:

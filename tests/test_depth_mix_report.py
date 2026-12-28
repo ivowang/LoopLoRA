@@ -122,3 +122,81 @@ def test_paired_resampling_is_shared_across_prompts_and_stages():
     np.testing.assert_allclose(draws["R"][:, 0], 2 * draws["R"][:, 1])
     np.testing.assert_array_equal(draws["R"], a.resample(unit, draws=256, seed=8)["R"])
     np.testing.assert_array_equal(draws["A"], 0)
+
+
+def test_independent_fold_hashes_every_call_including_fused_controls():
+    import hashlib
+    import torch
+    from experiments.depth_mix import independent as verify
+    base = torch.tensor([[0.25, -0.5]], dtype=torch.bfloat16)
+    old = (torch.tensor([[1., 4.]]), torch.tensor([[1.25]]))
+    new = (torch.tensor([[2., -3.]]), torch.tensor([[-1.25]]))
+    h = {name: hashlib.sha256() for name in p.POLICIES}
+    verify.extend(h, "example", base, old, new)
+    assert len({s.hexdigest() for s in h.values()}) == 19
+    for label, ratios in [("NNNO", [1, 1, 1, 0]), ("U25", [.25]*4), ("U75", [.75]*4)]:
+        v = hashlib.sha256(b"example")
+        for d, ratio in enumerate(ratios):
+            expected = torch.tensor([[.25+1.25*(1-ratio)-2.5*ratio, -.5+5*(1-ratio)+3.75*ratio]])
+            v.update(bytes([d])+expected.bfloat16().view(torch.uint8).numpy().tobytes())
+        assert v.hexdigest() == h[label].hexdigest()
+
+
+def test_independent_proof_rejects_relabelled_mask_even_if_endpoints_match():
+    from experiments.depth_mix import independent as verify
+    sample = {"10/NNNO": "e"*64, "10/ONNN": "a"*64}
+    verify.match(sample, 10, "ONNN", "a"*64)
+    with pytest.raises(ValueError):
+        verify.match(sample, 10, "NNNO", "a"*64)
+
+
+def toy_panel():
+    """Keep interventions equal to current so every non-endpoint difference is known."""
+    archive = p.reference()
+    db = {(c["k"], c["position"]): c for c in archive["cells"]}
+    panel = {}
+    for k, s in p.jobs():
+        j = k - int(s == p.OLD)
+        panel[k, s] = dict(projection_sha256=db[j, 1]["projection_sha256"],
+                           cells=[dict(db[j, i], k=k, calls=9) for i in range(1, 11)])
+    return archive["tasks"], panel
+
+
+def test_report_reconciles_unequal_subsets_and_all_cells():
+    from experiments.depth_mix import tables
+    names, panel = toy_panel()
+    data = tables.compute(names, panel, draws=64)
+    assert all(len(data[key]) == n for key, n in {
+        "cells": 1720, "summary": 19, "paired": 35, "depths": 4, "events": 1026,
+        "stages": 171, "endpoints": 280, "gaps": 171}.items())
+    rows = {r["label"]: r for r in data["summary"]}
+    assert rows["NNNO"]["dA"] == rows["NNNO"]["dR"] == 0
+    assert rows["NNNO"]["active_A"] == pytest.approx(61.1111111111 * 9 / 7)
+    assert rows["NNNO"]["immediate"] == pytest.approx(55.546875)
+    assert rows["OOOO"]["dR"] == pytest.approx(7.9817881)
+    assert all(r["same_rows"] and not r["flips"] for r in data["endpoints"])
+    strata = {(r["label"], r["scope"]): r for r in data["strata"]}
+    recent = strata["NNNO", "old"]
+    assert (recent["n100"], recent["n011"], recent["n111"], recent["n000"]) == (1151, 454, 1475, 8440)
+    assert recent["lost_recent"] == 1060 and recent["lost_past"] == 2560
+    assert recent["exit_broken"] == 0
+    assert strata["NNNO", "new"]["n011"] == 1237
+    assert strata["OOOO", "new"]["n010"] == 1237
+    assert strata["OOOO", "terminal"]["recovered_recent"] == 103
+    assert strata["OOOO", "terminal"]["recovered_past"] == 0
+    assert sum(r["active"] for r in data["stages"] if r["label"] == "NNNN") == 7
+    assert all(r["kept_pct"] is None for r in data["stages"] if r["k"] in (4, 5))
+    assert all(r["dR"] == pytest.approx(r["rescue"]+r["extra"]-r["displaced"]-r["damaged"])
+               for r in data["summary"])
+
+
+def test_depth_effects_and_uniform_matching_have_correct_sign():
+    from experiments.depth_mix import tables
+    names, panel = toy_panel()
+    data = tables.compute(names, panel, draws=32)
+    effects = data["depths"]
+    delta = a.means(100 * a.values(panel)[0].mean(-1))["A"] - 8.203125
+    assert all(r["A"] == pytest.approx(delta / 8) for r in effects)
+    h = next(r for r in data["paired"] if r["kind"] == "uniform" and r["label"] == "NOOO")
+    assert h["against"] == "U25" and h["R"] == h["R_lo"] == h["R_hi"] == 0
+    assert all(r["d_line"] == pytest.approx(0) for r in data["summary"])

@@ -4,7 +4,7 @@ import os
 from pathlib import Path
 
 from experiments.long_training_retention.catalog import digest, require, sha
-from . import generate as gen, policy as p, records as rec
+from . import generate as gen, policy as p, records as rec, independent
 
 
 def check_receipt(out, spec, hashes):
@@ -41,12 +41,15 @@ def run(output=rec.FILE, ready=False):
     tokenizer = AutoTokenizer.from_pretrained(os.environ["LOOPLORA_OURO_SNAPSHOT"], trust_remote_code=True,
                                               local_files_only=True)
     ref = p.reference()
-    archive = dict(tasks=ref["tasks"], source=p.ORIGINAL, schedule=ref["schedule"],
+    checks = None if ready and not independent.path().exists() else independent.load()
+    archive = dict(tasks=ref["tasks"], source=p.ORIGINAL, schedule=ref["schedule"], independent=checks,
                    decoder=digest(ref["decoder"]), rows=[])
     for k, label in sorted(p.jobs()):
         if ready and not (gen.folder(k, label) / "complete.json").exists():
             continue
         row = collect(k, label, dev, db, tokenizer)
+        if checks is not None:
+            independent.match(checks["hashes"], k, label, row["projection_sha256"])
         archive["rows"].append(row)
         if label in (p.CURRENT, p.OLD):
             diffs = [rec.compare(x, db[k-int(label == p.OLD), i]) for i, x in enumerate(row["cells"], 1)]
@@ -64,4 +67,9 @@ if __name__ == "__main__":
     cli = argparse.ArgumentParser(description=__doc__)
     cli.add_argument("--output", type=Path, default=rec.FILE)
     cli.add_argument("--ready", action="store_true")
-    run(**vars(cli.parse_args()))
+    cli.add_argument("--cpu-folds", action="store_true")
+    args = cli.parse_args()
+    if args.cpu_folds:
+        independent.run()
+    else:
+        run(args.output, args.ready)

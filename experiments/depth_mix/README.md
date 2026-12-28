@@ -21,3 +21,16 @@ wait
 ```
 
 [策略](policy.py)固定每轮来源。[生成](generate.py)以完整的一行作为排他调度单元，进程可以重启。每个单元均检查问题顺序、最大长度、真实 token、停止原因、逐题判分、模型快照、Q/V 哈希和四轮钩子。vLLM 0.18.0，TP1 eager，禁用前缀缓存。`deploy.fold` 中 `inflora` 是两种旧基线共用的 A/B 对列表读入格式。本实验的源文件固定为 `lora-adam`，每个投影恰有一对秩 8 因子。
+
+## 重新核验原始回答
+
+在运行时环境执行下列命令。[独立校验](independent.py)在 CPU 上从 Hugging Face 的单独投影与检查点因子重建四轮权重。使用独立枚举和合并逻辑。可以在生成期间执行第一条命令。
+
+```bash
+bash experiments/depth_mix/run.sh cpu evidence --cpu-folds
+bash experiments/depth_mix/run.sh cpu evidence
+```
+
+[核验程序](evidence.py)从磁盘重新读取每条生成和 1,720 份元数据，核对行顺序、题目、token、完整性及逐题分数，然后比对独立的投影哈希。完成前可加 `--ready` 查看已结束的整行，不会写出部分档案。复测计时和硬件标识可能变化，可用 `--output /path/to/new.json.gz` 指定新的数值档案并保留原件。
+
+[统计](analysis.py)将九次切换等权，每次切换的旧任务等权。对 2,560 道题按任务分层配对重采样，一道题在所有阶段的记录共享同一抽样次数。[分解](tables.py)另算按题汇总的原始事件数、按相同新权重占比的深度对照和逐阶段得分。
