@@ -1,6 +1,7 @@
 """Reconstruct from scratch and independently cross-check the stage and item arithmetic."""
 import argparse
 from collections import Counter
+from fractions import Fraction
 import json
 import math
 from pathlib import Path
@@ -17,6 +18,29 @@ def check(row, **expected):
     for key, value in expected.items():
         require(math.isclose(float(row[key]), value, abs_tol=1e-8, rel_tol=0),
                 f"Disagreement in {key} at {row.get('label', '')} {row.get('k', '')}")
+
+
+def check_boundary(row, base):
+    """Dual check: lowest supporting line of the five reference points at this A."""
+    def xy(s):
+        return tuple(Fraction(str(base[s][m])) for m in ("A", "R"))
+    points = {s: xy(s) for s in ("OOOO", "U25", "U50", "U75", "NNNN")}
+    a, r = xy(row["label"])
+    check(row, A=a, R=r)
+    dominant = {s for s,(x,y) in points.items() if x >= a and y >= r and (x,y) != (a,r)}
+    require(set(row["dominated_by"].split()) == dominant, "Wrong non-dominated set")
+    coords = list(points.values())
+    if not min(coords)[0] <= a <= max(coords)[0]:
+        require(all(row[k] in (None,"") for k in ("left","right","right_probability","height","excess")),
+                "Extrapolated static reference")
+        return
+    slopes = {(y-v)/(x-u) for x,y in coords for u,v in coords if x != u} | {Fraction(0)}
+    optimum = min(max(y + m*(a-x) for x,y in coords) for m in slopes)
+    check(row, height=optimum, excess=r-optimum)
+    x, y = points[row["left"]], points[row["right"]]
+    w = float(row["right_probability"])
+    require(0 <= w <= 1, "Extrapolated static weight")
+    check(row, A=(1-w)*x[0]+w*y[0], height=(1-w)*x[1]+w*y[1])
 
 
 def audit(data, lookup):
@@ -99,12 +123,7 @@ def audit(data, lookup):
                 row = bins[label,r["subset"]]
                 check(r, **{f"d{bit+1}":int(row["n010" if r["subset"] == "new" else "n101"])})
     for r in data["boundary"]:
-        if r["left"]:
-            x, y = base[r["left"]], base[r["right"]]
-            w = float(r["right_probability"])
-            require(0 <= w <= 1, "Extrapolated static weight")
-            old = (1-w)*float(x["R"]) + w*float(y["R"])
-            check(r, A=(1-w)*float(x["A"])+w*float(y["A"]), height=old, excess=float(r["R"])-old)
+        check_boundary(r, base)
     for r in data["gaps"]:
         lag = int(r["gap"])
         def gap(label):

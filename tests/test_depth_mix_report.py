@@ -589,3 +589,16 @@ def test_terminal_support_counts_union_not_sum_and_never_includes_anchors():
         assert (r["losses"],r["hard"],r["uniform"],r["either"],r["neither"]) == (3,1,2,2,1)
     with pytest.raises(ValueError):
         tables.terminal_support(p.reference()["tasks"], x[:-1], exits)
+
+
+def test_static_boundary_audit_rejects_a_feasible_but_inferior_chord():
+    from experiments.depth_mix import verify
+    xy = {"OOOO": (0,4), "U25": (1,5), "U50": (2,4), "U75": (3,2), "NNNN": (4,0), "ONNN":(1.5,4)}
+    base = {key:dict(A=x,R=y) for key,(x,y) in xy.items()}
+    row = dict(label="ONNN", A=1.5, R=4, left="U25", right="U50",
+               right_probability=.5, height=4.5, excess=-.5, dominated_by="U50")
+    verify.check_boundary(row, base)
+    with pytest.raises(ValueError):
+        verify.check_boundary(dict(row, left="OOOO",right="NNNN",right_probability=.375,height=2.5,excess=1.5), base)
+    with pytest.raises(ValueError):
+        verify.check_boundary(dict(row, dominated_by=""), base)
