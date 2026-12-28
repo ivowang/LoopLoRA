@@ -1433,6 +1433,12 @@ Ouro TRACE 的 $(M-A)-(A-P)$ 在静态 InfLoRA 和 Multi-depth Fisher 上分别�
 
 [五档十任务的对照](experiments/long_training_retention/report/learning-gaps/prefix.md) · [两种参照下的逐任务分差图](experiments/long_training_retention/report/learning-gaps/prefix.pdf) · [配对区间和逐项剔除](experiments/long_training_retention/report/learning-gaps/prefix-by-task.csv)
 
+#### 顺序 LoRA 与静态 InfLoRA 在同一批开发题上的得失
+
+Ouro × CRG 的 256k [历史训练](https://github.com/ivowang/LoopLoRA/tree/b861352f560c14cd3a9341646d3663e24578ef7e/experiments/inflora_scaling)中，顺序 LoRA 的即时与终点正确题数为 1,402 和 664，期间 770 题由对变错，32 题由错变对。静态 InfLoRA 对应 1,408 和 1,405 题，26 题由对变错，23 题由错变对。分母均为 2,560。
+
+另将两种方法的历史训练与[本机重训](experiments/loop_adam/report/README.md)按题目 ID 对齐。两次均使用种子 101。事后取既有上一阶段又有后续训练的第 2–9 项。四条轨迹在学习该任务前都答错、刚学完都答对的有 634 题。终点两次 InfLoRA 都答对且两次 LoRA 都答错的有 429 题，反向为 0 题。429 题中 binary_matrix 占 208 题，rotate_matrix 占 146 题。[各任务计数与筛选条件](docs/studies/long-training-retention/headroom.md) · [逐题对错](docs/studies/long-training-retention/ouro-crg-answers.csv.gz)
+
 #### 逐题选择已有回答的分数
 
 对任务 $i$ 的题目 $q$，令 $r_{k,i,q}$ 为顺序训练第 $k$ 项结束后的逐题分。分别在两次读出以及从该任务结束起的全部阶段中取逐题最高分。
