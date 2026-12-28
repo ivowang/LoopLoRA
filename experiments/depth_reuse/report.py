@@ -212,6 +212,24 @@ def point(d,k):
     return text
 
 
+def without_binary(arms):
+    """Remove the largest source of spread between the two static reference runs."""
+    result = {}
+    for arm in s.EXPECTED['crg']:
+        if arm not in arms:
+            continue
+        tasks = arms[arm]['metrics']['tasks']
+        target = [v for v in tasks if v['task']=='binary_alternation']
+        rest = [v for v in tasks if v['task']!='binary_alternation']
+        require(len(target)==1 and len(rest)==9 and all(v['rows']==256 for v in tasks),
+                'Unexpected CRG task set')
+        count = round(fsum(v['P']*2.56 for v in rest))
+        binary = round(target[0]['P']*2.56)
+        result[arm] = dict(all_correct=count+binary,binary=binary,remaining=count,
+                           A=None if arm=='mixed' else fmean(v['A'] for v in rest),P=fmean(v['P'] for v in rest))
+    return result
+
+
 def context(arms):
     if not {'historical','inflora'}<=arms.keys():
         return ''
@@ -229,6 +247,8 @@ def context(arms):
     reduced = (total[-1]-best[-1])*100/((len(vals)-1)*256)
     local = total[-3]
     required = max(total[-2],local)+52
+    reduced_scores = without_binary(arms)
+    require(best[0]=='binary_alternation', 'Unexpected static reference contrast')
     return combine('# CRG · 两条静态 InfLoRA 8 轨迹的差距',
                    '[本组汇总](README.md) · [分项得失](tasks.md) · [阶段矩阵](matrices.md)',
                    '两个版本均使用种子 101、相同的 256k 样本顺序、同一开发集和本机四轮贪心解码。'
@@ -240,7 +260,13 @@ def context(arms):
                    f"在不改变任何训练轨迹的条件下，从两份答卷中都去掉这一项，剩余九项等权的终点分差为 {reduced:.2f} 个百分点。",
                    f"按 2,560 题计，提高 2 个百分点至少需要净多答对 52 题。"
                    f"比这两条记录中较高的一条提高至少 2 个百分点需答对 {required} 题，"
-                   f"比本机静态 InfLoRA 的 {local} 题多 {required-local} 题。该换算只针对这里的两条参照。")
+                   f"比本机静态 InfLoRA 的 {local} 题多 {required-local} 题。该换算只针对这里的两条参照。",
+                   '## 对全部方法去掉相同的一项',
+                   '依据两条静态 InfLoRA 参照的差距，统一去掉 binary_alternation 的评测列。保留全部训练阶段。'
+                   '前三列为终点答对题数，后两列只对剩余九项计算百分数。该表为敏感性分析，主指标仍包含十项。',
+                   table(['方法','全部 / 2,560','单项 / 256','余下 / 2,304','九项即时 A','九项终点 P'],
+                         [[s.NAMES[m],x['all_correct'],x['binary'],x['remaining'],num(x['A']),num(x['P'])]
+                          for m,x in reduced_scores.items()]))
 
 
 def paired_page(key,arms):

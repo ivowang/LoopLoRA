@@ -74,3 +74,18 @@ def test_small_scale_results_link_only_after_their_summary_exists(tmp_path):
     path.parent.mkdir(parents=True)
     path.write_text('results')
     assert 'forecast/locality/README.md' in r.main_page({},tmp_path)
+
+
+def test_fixed_crg_task_removal_uses_the_same_task_across_arms():
+    arms={m:baseline(m) for m in ('mixed','inflora','historical')}
+    arms['bounded']={}
+    results=r.without_binary(arms)
+    assert set(results)=={'mixed','inflora','historical'}
+    assert results['inflora']['all_correct']==1304 and results['inflora']['remaining']==1181
+    assert results['historical']['all_correct']==1406 and results['historical']['remaining']==1209
+    assert results['historical']['P']==pytest.approx(1209/23.04)
+    assert results['inflora']['A']==pytest.approx(1183/23.04)
+    assert results['mixed']['A'] is None and results['mixed']['remaining']==1236
+    text=r.context(arms)
+    assert '52.47' in text and '51.26' in text
+    assert '按响应上限缩放' not in text
