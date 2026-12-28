@@ -1,5 +1,7 @@
 # 旧状态下的末轮纠错　Ouro × CRG
 
+[四条轨迹的测量结果](report/README.md) · [等轮数替换对照](factorial.md) · [归档字段](records/README.md)
+
 [研究索引](../../docs/README.md) · [假说与数学推导](../../docs/superpowers/specs/2026-12-28-loop-continuation-design.md) · [执行方案](../../docs/superpowers/plans/2026-12-28-loop-continuation.md) · [预先固定的预测规则](forecast.md) · [原始十条训练曲线](../loop_adam/report/README.md)
 
 这组实验复用种子 101、256k 监督题次的四条顺序训练轨迹。逐一检查末轮纠错覆盖了多少实际失答、固定旧状态能否预警下一次失答、一次反传的统计能否跟踪真实风险。本目录没有新优化器的训练分数。
@@ -53,6 +55,8 @@ bash experiments/loop_continuation/run.sh 0 calibrate "$arm"
 bash experiments/loop_continuation/run.sh 0 audit "$arm"
 bash experiments/loop_continuation/run.sh cpu evidence probe "$arm"
 bash experiments/loop_continuation/run.sh cpu evidence calibration "$arm"
+bash experiments/loop_continuation/run.sh 0 exchange "$arm"
+bash experiments/loop_continuation/run.sh cpu exchange "$arm" --pack
 ```
 
 其他三组使用 `lora-penalty`、`inflora-adam` 和 `inflora-penalty`。同一组按顺序运行。不同组可分配本机第 0 至 3 张卡，每组一张。`local` 的重启摘要对应本机已归档的训练状态。其他机器首次重新训练导致的数值差异需独立记录。不要用不同的重启文件冒充原始单步。
@@ -66,6 +70,7 @@ bash experiments/loop_continuation/run.sh cpu evidence calibration "$arm"
 python -m experiments.loop_continuation.measure
 python -m experiments.loop_continuation.estimate
 python -m experiments.loop_continuation.report
+python -m experiments.loop_continuation.factorial
 python -m experiments.loop_continuation.verify
 ```
 
@@ -76,6 +81,7 @@ python -m experiments.loop_continuation.verify
 | [generate](generate.py) · [probe](probe.py) · [routing](routing.py) | 逐题判分、事实复核和交叉续算 |
 | [positions](positions.py) · [analysis](analysis.py) · [forecast](forecast.py) | 选位、首个偏离、分层匹配和按题留出预警 |
 | [calibrate](calibrate.py) · [gradients](gradients.py) · [audit](audit.py) · [local](local.py) | 一次反向、真实投影伴随量、独立系数导数、相邻一步 |
+| [exchange](exchange.py) · [factorial](factorial.py) | 16 种新旧 Q/V 组合、单轮替换与最少替换轮数 |
 | [risk](risk.py) · [sketch](sketch.py) · [lowrank](lowrank.py) | 逐题风险、带截距的历史矩与低秩压缩 |
 | [evidence](evidence.py) · [measure](measure.py) · [estimate](estimate.py) · [verify](verify.py) · [tracking](tracking.py) | 交叉核对、收集数值、复算全表与私有标量核验 |
 
@@ -97,3 +103,15 @@ python -m experiments.loop_continuation.verify
 2. `natural` 要求退出时 vLLM 在该位置确实输出参考词，新模型在该处实际输出了另一词。`observable` 再要求原生退出模型直到该位置全部严格选对。`unambiguous` 排除新原生模型在共有前缀内并列。`comparable` 还要求新原生模型的首次偏离位置和词与 vLLM 一致。
 3. 对可比较的失答，保持输入的参考文本不变。将前三轮换回退出模型后，若 `deviation_on_gap > 0`，参考词重新排第一。将末轮换回退出模型后，对应 `deviation_no_gap > 0`。分别报告仅前者有效、仅后者有效、两种单独替换均有效（`each_alone`）和两种均无效。旧旧组合在该位置及以前均严格选中参考词。并列计为未严格恢复，另列并列数。
 4. 这里恢复的是同一参考前缀上的一个词。交叉模型从头生成可能走另一条路径，后面的答案也可能继续错。无法由这些数字换算整题正确率的变化。
+
+
+### 同一旧任务的配对排序
+
+发现四条开发轨迹的基础模型都比沿用历史失答比例的常数预测损失更高后，增加一项探索性检验。先固定本节，再计算排序结果。要区分两种可能。后一个训练任务可能使大批旧题同时失答，模型很难预测整体比例。也可能是新增特征无法区分同一任务中哪些题会先丢失。本检验保持原预测不变，单独测第二件事。
+
+只用已留出的 `base` 和 `on` 概率。配对限于同一轨迹、划分、旧任务 $i$、转移起点 $k$ 和留出折。每条首次失答行与所有仍答对且提示不同的行分别配对。有可比对象的失答等权，同一失答的对照等权。另列无法配对的失答数和有对照的任务数。比较两项指标。
+
+1. 失答题的概率高于对照记 1，相同记 0.5，报告平均值及加入续算后的增量。
+2. 令 $a,b$ 为两题的失答预测概率。已知恰有一道失答时，按独立伯努利模型给实际失答题的条件概率为 $a(1-b)/(a(1-b)+(1-a)b)$。用其负对数作配对损失，报告基础值减扩展值。对应的 logit 差消掉了组内相同的截距。相同分数时配对损失为 $\log 2$。
+
+指标只是计分规则，不假定题目实际独立。沿用 5 个正反例提示的最小计数和按提示整簇配对重抽样，种子 101、2,000 次。每次按抽取次数重新计算两侧权重，无对照的失答不参与该次计算。没有任何可比对的抽样跳过并报告有效次数。原先的前瞻判据保持不变，本检验不能补回尚无预警时点就已经失答的题。

@@ -45,3 +45,21 @@ def test_scored_rows_require_group_and_predictor_history_isolation():
     rows[0]["nn"]=200.
     with pytest.raises(ValueError):
         risk_audit(d,i,rows)
+
+
+def test_real_switch_audit_counts_each_error_and_each_batch_once():
+    import numpy as np
+    from experiments.loop_continuation.verify import switch_audit
+    d={1:{"k":np.array([2,4,4])},2:{"k":np.zeros(0,int)}}
+    starts=[dict(i=1,pairs=3,control_scores=12,batches=2,rows=109,
+                 full_forwards=32,examples=16*109,elapsed=13.),
+            dict(i=2,pairs=0,control_scores=0,batches=0,rows=0,
+                 full_forwards=0,examples=0,elapsed=.02)]
+    assert switch_audit(d,starts)==3
+    for key in ("control_scores","full_forwards","examples","i","pairs","rows","batches"):
+        with pytest.raises(ValueError):
+            switch_audit(d,[{**starts[0],key:starts[0][key]+1},starts[1]])
+    with pytest.raises(ValueError):
+        switch_audit(d,starts[:1])
+    with pytest.raises(ValueError):
+        switch_audit(d,[dict(starts[0],batches=1,full_forwards=16,rows=10,examples=160),starts[1]])
