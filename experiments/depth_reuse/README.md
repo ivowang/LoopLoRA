@@ -138,10 +138,11 @@ bash "$run" cpu audit crg ours
 - 报告组名分别为 `crg`、`trace`、`trace-native`，训练标签为 `ouro-crg` 和 `ouro-trace`。使用 `trace` 时导出 `DEPTH_REUSE_ROOT` 指向去补齐目录。两种 TRACE 设置对应不同计算路径和权重摘要。
 - 各方法生成记录保留原始题目 ID 或 ID 顺序摘要、逐题得分、终止条件、生成长度、提示簇和模型摘要。题目、答案、SwanLab 账户凭证和完整模型不纳入 Git。以前的 CRG 存档仅有二值逐题结果和 ID 摘要，题目均为独立提示簇。
 
-从仓库根目录可离线重算。采用 Python 3.11 与 NumPy。常规核验只包含已提交的完整组。`--complete` 额外要求全部主组、原生复核、补充参照与解码干预齐备。
+从仓库根目录可离线重算。采用 Python 3.11 与 NumPy。常规核验只包含已提交的完整组。`--complete` 额外要求全部主组、原生复核、补充参照、解码干预齐备，以及两个基准上原始与小步长 forecast 的四份 SwanLab 核验记录。
 
 ```bash
 python -m experiments.depth_reuse.forecast_report --check
+python -m experiments.depth_reuse.locality_report --check
 python -m experiments.depth_reuse.report
 python -m experiments.depth_reuse.report --check
 ```

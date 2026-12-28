@@ -120,6 +120,23 @@ def tracking(key,arm,tag,cells,binding,folder):
     return n
 
 
+def forecast_tracking(key,arm,root=l.ROOT):
+    """Bind the archived CE measurements to the separately uploaded forecast series."""
+    from .score_tracking import build
+    require(key in ('crg','trace') and arm in ('forecast','locality'),'Wrong probe protocol')
+    path = root/key/'tracking'/f'{arm}.json'
+    require(path.is_file(), 'Missing probe receipt')
+    name,sig,_,series = build(key,arm)
+    tag = l.GROUPS[key][0]
+    expected = 18 if arm=='forecast' else 45
+    require(set(series)=={f'step-{g}' for g in l.END[tag][:-1]} and
+            all(len(r)==expected for r in series.values()), 'Missing probe points')
+    scalars = len(series)*expected
+    require(l.read(path)==dict(name=name,project='loora',state='FINISHED',signature=sig,series=digest(series),
+                              metrics=expected,scalars=scalars), 'Forecast metric audit does not match CE')
+    return scalars
+
+
 def verify(key,arm,root=l.ROOT):
     """Return only complete, source-bound matrices. There is no extrapolated row."""
     require(arm in s.allowed(key), 'Unknown cohort')

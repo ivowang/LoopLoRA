@@ -39,3 +39,19 @@ def test_reference_source_and_private_scalar_receipts():
         assert summary['count']==(2560 if arm=='mixed' else 25600)
         assert summary['scores_synced']==(12 if arm=='mixed' else 158)
         assert 'events' not in summary
+
+
+def test_verify_forecast_series_and_separate_from_main_results(tmp_path):
+    import json
+    assert a.forecast_tracking('crg','forecast')==162
+    data=a.l.read(a.l.ROOT/'crg/tracking/forecast.json')
+    target = tmp_path/'crg/tracking'
+    target.mkdir(parents=True)
+    for change in [dict(scalars=161),dict(name='other'),dict(state='ABORTED'),dict(series='other')]:
+        (target/'forecast.json').write_text(json.dumps({**data,**change}))
+        with pytest.raises(ValueError):
+            a.forecast_tracking('crg','forecast',root=tmp_path)
+    with pytest.raises(ValueError):
+        a.forecast_tracking('trace-native','forecast',root=tmp_path)
+    with pytest.raises(ValueError):
+        a.forecast_tracking('crg','ours',root=tmp_path)

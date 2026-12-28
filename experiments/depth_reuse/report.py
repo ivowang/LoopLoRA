@@ -45,6 +45,10 @@ def collect(root=l.ROOT,strict=False):
     data = {}
     for key in l.GROUPS:
         arms = {}
+        if key!='trace-native':
+            for probe in ('forecast','locality'):
+                if strict or (root/key/'tracking'/f'{probe}.json').is_file():
+                    audit.forecast_tracking(key,probe,root=root)
         for arm in s.allowed(key):
             receipt = root/key/'tracking'/f'{arm}.json'
             if not receipt.exists():
