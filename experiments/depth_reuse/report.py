@@ -295,13 +295,56 @@ def paired_page(key,arms):
     return combine(*intro)
 
 
+def factor_mib(arm,stages):
+    """FP32 adapter payload only, prior tasks of plain LoRA are overwritten."""
+    if arm=='lora':
+        count = stages[-1]['opened']['parameters']
+    else:
+        count = sum(t['opened']['parameters']*(5 if 'branch' in t['opened'] else 2) for t in stages)
+    return count*4/2**20
+
+
+def native_cost(arm):
+    require(arm in ('lora','inflora','penalty'),'No matching native CRG training log')
+    name,signature = s.FROZEN[arm]
+    file = l.REPO/'experiments'/f'{name}.json.gz'
+    require(l.sha(file)==signature,'Changed native baseline')
+    tr = s.blob(file)['training']
+    c,stages,manifest = tr['complete'],tr['stages'],tr['manifest']
+    require(c['signature']==l.digest(manifest) and len(stages)==10 and c['tokens']==l.TARGETS['ouro-crg']
+            and c['examples']==256000 and c['g']==16000 and tr['swanlab']['state']=='FINISHED'
+            and tr['swanlab']['scalars']==tr['scalars'],'Invalid matching native log')
+    return dict(dt=c['elapsed'],peak=c['peak'],mib=factor_mib(arm,stages),steps=c['g'],
+                parameters=max(t['opened']['parameters'] for t in stages),logs=tr['scalars'],
+                extra=manifest['history_rows']*(len(stages)-1))
+
+
+def calibration_cost(key,tape):
+    tag=l.GROUPS[key][0]
+    lengths=l.read(l.REPO/'experiments/mixed-lora-seed11/logs/lengths'/f'{tag}.json')
+    tokens=0
+    for k,(pool,stage) in enumerate(zip(lengths,tape['stages'],strict=True),1):
+        if k==1:
+            continue
+        idx=list(range(len(pool)))
+        l.Random(101*1009+k).shuffle(idx)
+        idx=idx[:128]
+        require(l.digest(idx)==stage['calibration'] and stage['opened']['gradient_rows']==len(idx)==128,
+                'Changed extra calibration sample')
+        tokens += sum(pool[j][1] for j in idx)
+    return dict(history=fsum(t['history_seconds'] for t in tape['boundaries']),
+                gradient=fsum(t['opened']['gradient_seconds'] for t in tape['stages'][1:]),
+                rows=128*(len(lengths)-1),tokens=tokens)
+
+
 def training_page(key,arms):
     checked = audit.cohorts(key,arms)
     parts = [f'# {TITLE[key]} · 训练、生成与审计',
              '[本组汇总](README.md) · [记录目录](../../records/) · [训练分段](training.csv)',
              '训练时间取检查点记录的累计墙钟，含开启与提交阶段的标定、不含排队和独立的评测进程。'
              '峰值为 PyTorch 最大已分配显存。生成时间为逐单元格解码耗时之和。'
-             '日志列为核验过的 SwanLab 标量数。已有对照仅列本次核对的复评数据。']
+             '日志列为核验过的 SwanLab 标量数。同机旧记录取原训练归档中的计时，各次运行的调度与系统负载可能不同。'
+             '因子大小为末阶段实际保存的 FP32 适配器元素数乘以四字节，不含优化器、历史统计和基础模型。']
     cost = []
     for arm,d in arms.items():
         if 'tape' in d:
@@ -310,14 +353,25 @@ def training_page(key,arms):
             extra = 128*(len(stages)-1) if arm in l.BRANCH else 0
             dt = f"{d['elapsed']/3600:.3f}"
             mem = f"{d['peak']/2**30:.2f}"
-            fields = [f'{m:,}',d['steps'],d['micro'],extra,extra,dt,mem,d['synced']]
+            fields = [f'{m:,}',d['steps'],d['micro'],extra,extra,dt,mem,num(factor_mib(arm,stages)),d['synced']]
+        elif key=='crg' and arm in ('lora','inflora','penalty'):
+            x = native_cost(arm)
+            fields = [f"{x['parameters']:,}",x['steps'],'—',x['extra'],0,f"{x['dt']/3600:.3f}",
+                      num(x['peak']/2**30),num(x['mib']),x['logs']]
         else:
-            fields = ['—']*8
+            fields = ['—']*9
         cost.append([s.NAMES[arm],*fields,d['count'],num(sum(v['elapsed'] for v in d['cells'])/60),d['scores_synced']])
-    parts += [table(['方法','最多可训参数','步数','微批','额外前向题次','额外反传题次','训练 h','GiB','训练日志',
+    parts += [table(['方法','最多可训参数','步数','微批','额外前向题次','额外反传题次','训练 h','峰值 GiB','因子 MiB','训练日志',
                     '解码题次','生成 min','评测日志'],cost),
-              '额外前向指每一项结束后更新分轮二阶矩的样本数。额外反传包括当前项对末轮 CE 的前向和反向。'
+              '额外前向指离开各项时更新历史二阶矩的样本数，含历史响应正则的额外统计。额外反传包括当前项对末轮 CE 的前向和反向。'
               'InfLoRA 自身进入与离开每项各有 128 题的标定，另计。LoRA 连续使用同一优化器。']
+    extra_costs = [(m,calibration_cost(key,d['tape'])) for m,d in arms.items() if m in l.BRANCH]
+    if extra_costs:
+        parts += ['## 逐轮方向的标定开销',
+                  '两段标定的计时已包含在训练时间内。梯度标定不更新 AdamW，其监督 token 单列。'
+                  '额外因子的求解和归一化时间只计入训练总时长。',
+                  table(['方法','每种标定题次','更新二阶矩 s','估计梯度 s','额外监督 token'],
+                        [[s.NAMES[m],x['rows'],num(x['history']),num(x['gradient']),x['tokens']] for m,x in extra_costs])]
     if checked:
         parts += ['## 首任务核对',
                   '训练组与同机静态 InfLoRA 比较。冻结权重干预与父模型比较。统计训练事件和结束因子均匹配的步数，'

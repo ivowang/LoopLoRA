@@ -100,8 +100,9 @@ def decomposition(points):
         odd = v['held_prediction']-v['symmetric']
         even = v['curvature']
         f.close(gap,sample+odd+even,'sum of signed terms')
-        records.append(dict(cap=v['cap'],mode=v['mode'],count=v['count'],
-                            sample=sample,odd=odd,even=even,gap=gap))
+        terms = dict(sample=sample,odd=odd,even=even,gap=gap)
+        records.append(dict(cap=v['cap'],mode=v['mode'],count=v['count'],**terms,
+                            **{f'{k}_normalized':x/v['cap'] for k,x in terms.items()}))
     return records
 
 
@@ -158,8 +159,10 @@ def render(check=False):
                           *[f"{v[k]}/{v['count']}" for k in ('new_wins','old_wins','both')]]
                          for v in contrasts]),
                   f'### [预测与实测新题的差额分解]({tag}-gap.csv)',
-                  table(['c','方案','样本差','奇次差','偶次项','合计'],
-                        [[v['cap'],v['mode'],*[f"{v[k]:+.5f}" for k in ('sample','odd','even','gap')]]
+                  '前四个差值使用原 CE 单位，最后四列除以该次切换预设的上限 c。',
+                  table(['c','方案','样本差','奇次差','偶次项','合计','样本差/c','奇次差/c','偶次项/c','合计/c'],
+                        [[v['cap'],v['mode'],*[f"{v[k]:+.5f}" for k in ('sample','odd','even','gap',
+                            'sample_normalized','odd_normalized','even_normalized','gap_normalized')]]
                          for v in terms])]
     require(docs,'No scale probes found')
     docs['README.md']=combine(*parts)

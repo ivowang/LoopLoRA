@@ -89,3 +89,18 @@ def test_fixed_crg_task_removal_uses_the_same_task_across_arms():
     text=r.context(arms)
     assert '52.47' in text and '51.26' in text
     assert '按响应上限缩放' not in text
+
+
+def test_audited_native_costs_have_matching_training_clocks_and_factor_sizes():
+    for arm,size,seconds,rows in [('inflora',60.,12797.29,0),('lora',6.,12758.73,0),
+                                 ('penalty',60.,12839.17,14400)]:
+        x=r.native_cost(arm)
+        assert x['mib']==size and x['dt']==pytest.approx(seconds,abs=.01) and x['extra']==rows
+    with pytest.raises(ValueError):
+        r.native_cost('historical')
+    t=r.l.load(r.l.ROOT/'crg/ours-training.json.gz')
+    assert r.factor_mib('ours',t['stages'])==174.75
+    d=r.calibration_cost('crg',t)
+    assert d['rows']==1152 and d['tokens']==21694
+    assert d['history']==pytest.approx(118.67,abs=.01)
+    assert d['gradient']==pytest.approx(121.38,abs=.01)

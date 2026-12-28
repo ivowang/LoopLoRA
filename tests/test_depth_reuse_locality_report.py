@@ -87,3 +87,15 @@ def test_small_scale_comparisons_use_common_transition_and_preserve_ties():
         r.paired(rows[:-1])
     with pytest.raises(ValueError):
         r.paired(rows+rows)
+
+
+def test_normalized_terms_scale_by_the_precommitted_cap():
+    ref,row=synthetic()
+    v=r.check_transition(row,ref)
+    for item in v:
+        item.update(held_prediction=.25*item['cap'],symmetric=.20*item['cap'],
+                    new_gain=.18*item['cap'],curvature=.02*item['cap'])
+    gaps=r.decomposition(v)
+    for g in gaps:
+        assert g['odd_normalized']==pytest.approx(.05) and g['even_normalized']==pytest.approx(.02)
+        assert g['gap_normalized']==pytest.approx(g['gap']/g['cap'])
