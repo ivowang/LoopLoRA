@@ -177,7 +177,8 @@ def comparisons(out, data):
         "每个配置都从头完整生成。正数表示采用 N 得分上升。",
         md(["轮次", "Δ新任务", "Δ旧任务", "Δ上一项", "Δ更早项"],
            [[r["depth"], *[ci(r, m) for m in ("A", "R", "previous", "earlier")]] for r in data["depths"]]),
-        "![逐轮作用与同占比对照](figures/positions.png)",
+        "![单轮切换下的八种其余轮次安排与均值](figures/marginal.png)",
+        "![硬切换与同占比均匀插值对照](figures/positions.png)",
         "## 同一新任务均分下的整题随机选择",
         "假设对每道题以固定概率用 NNNN，剩下使用 OOOO。两端点的连线给出其期望，无需额外推理。"
         "在两端点覆盖的 A 区间内用直线插值求相同 A 下的 R。此处概率由汇总得分反推，作为事后比较。",

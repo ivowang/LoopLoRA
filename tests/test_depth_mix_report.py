@@ -528,3 +528,19 @@ def test_final_answers_close_by_task_and_question():
     assert rows[0]["total"] == 725
     with pytest.raises(ValueError):
         tables.final_answers(names[:-1], y[:,-1], y[0,range(9),range(9)])
+
+
+def test_each_depth_figure_contains_eight_contexts_and_the_actual_single_switch():
+    from experiments.depth_mix import figures, tables
+    names, panel = toy_panel()
+    data = tables.compute(names, panel, draws=32)
+    for metric in ("A","R"):
+        effects = figures.depth_deltas(data, metric)
+        assert effects.shape == (4, 8)
+        assert np.all(effects[:,0] == 0)
+        assert np.all(effects[:,7] != 0)
+        assert np.all(effects[:,1:7] == 0)
+        np.testing.assert_allclose(effects.mean(axis=1), [r[metric] for r in data["depths"]])
+    data["depths"][2]["A"] += 1
+    with pytest.raises(ValueError):
+        figures.depth_deltas(data, "A")

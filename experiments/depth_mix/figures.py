@@ -150,6 +150,48 @@ def transitions(plt, out, data):
     save(plt, fig, out, "transitions")
 
 
+def depth_deltas(data, metric):
+    from .analysis import factors
+    values = {r["label"]: float(r[metric]) for r in data["summary"]}
+    changes = np.array([[values[n]-values[o] for n,o in factors(d)] for d in range(1,5)])
+    require(np.allclose(changes.mean(1), [float(r[metric]) for r in data["depths"]], rtol=0, atol=1e-8),
+            "Mismatch with eight-context mean")
+    return changes
+
+
+def marginal(plt, out, data):
+    fig = canvas(plt, "每轮从旧权重切换到新权重的影响",
+                 "每个点只改一轮。固定另外三轮的权重，逐一比较全部 8 种安排。深色菱形和竖线给出均值及 95% 配对区间。",
+                 (12.7, 6.7))
+    for j, (key, title) in enumerate((("A","新任务 A"), ("R","旧任务 R"))):
+        ax = fig.add_axes([.10 + .474*j,.18,.376,.54])
+        values = depth_deltas(data, key)
+        ax.grid(axis="y", color=GRID, lw=.7)
+        ax.axhline(0, color=MUTED, lw=.9, ls="--")
+        span = max(float(np.ptp(values)),.2)
+        for i, v in enumerate(values):
+            r = data["depths"][i]
+            center, lo, hi = [float(r[key+t]) for t in ("","_lo","_hi")]
+            ax.scatter(i+np.linspace(-.19,.09,7), v[1:], marker="o", color="#7897AB", s=31,
+                       label="其余七种安排" if not i else None)
+            ax.scatter(i-.26,v[0], marker="^", color=GOLD, s=65, zorder=4,
+                       label="另外三轮全新" if not i else None)
+            x = i+.23
+            ax.plot([x,x], [lo,hi], color=NAVY, lw=2.2, zorder=4)
+            ax.scatter(x, center, marker="D", color=NAVY, s=48, zorder=5,
+                       label="八种安排的均值" if not i else None)
+            ax.text(x, hi+.045*span, f"{center:+.2f}", fontsize=10, ha="center", va="bottom")
+        ax.set(xlim=(-.5,3.61), xticks=range(4), xticklabels=["第 1 轮","第 2 轮","第 3 轮","第 4 轮"])
+        ax.set_title(title, pad=12, fontsize=13)
+        ax.set_ylabel("使用新权重后的分差（百分点）", labelpad=10)
+        ax.margins(y=.19)
+        ax.tick_params(length=0,pad=8)
+    handles, titles = ax.get_legend_handles_labels()
+    fig.legend(handles, titles, loc="center", bbox_to_anchor=(.5,.825), frameon=False, ncol=3, fontsize=10)
+    finish(fig, "每种安排均在同一条训练轨迹上评测九次切换，按任务分层重采样题目。两列使用不同刻度。")
+    save(plt, fig, out, "marginal")
+
+
 def positions(plt, out, data):
     fig = canvas(plt, "相同新权重占比下，硬切换与均匀插值的差距",
                  "每行用指定的四轮安排减去相同占比的均匀插值。横线给出 95% 配对重采样区间，正值表示硬切换得分更高。",
@@ -248,9 +290,9 @@ def prefix(plt, out, data):
 
 def run(report=OUT):
     plt = setup()
-    keys = ("summary", "stages", "cells", "paired", "strata", "prefixes")
+    keys = ("summary", "stages", "cells", "paired", "strata", "prefixes", "depths")
     data = {name: read_csv(report / (name+".csv")) for name in keys}
-    for plot in (tradeoff, transitions, positions, answers, prefix):
+    for plot in (tradeoff, transitions, marginal, positions, answers, prefix):
         plot(plt, report/"figures", data)
         print(plot.__name__)
 

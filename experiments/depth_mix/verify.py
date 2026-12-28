@@ -122,7 +122,7 @@ def proof(root=report.OUT):
     counts = {k: len(x) for k, x in data.items()}
     require(counts == dict(summary=19, paired=35, depths=4, stages=171, gaps=171, events=1026, strata=95,
                            cells=1720, endpoints=280, prefixes=19, boundary=14, switches=14, formats=38, terminal=19), "Wrong table lengths")
-    figures = ["tradeoff","transitions","positions","answers","prefix"]
+    figures = ["tradeoff","transitions","positions","answers","prefix","marginal"]
     assets = {f"figures/{k}.{ext}" for k in figures for ext in ("png","pdf")}
     require({str(x.relative_to(root)) for x in (root/"figures").iterdir() if x.is_file()} == assets,
             "Missing or additional figures")
