@@ -8,7 +8,7 @@ from experiments.depth_reuse import scores as s
 
 @pytest.mark.parametrize('arm,n,score', [
     ('lora',100,28.3203125),('inflora',100,50.9375),('fisher',100,54.21875),
-    ('mixed',10,55.46875),('historical',100,54.921875)])
+    ('mixed',10,55.46875),('penalty',100,52.2265625),('historical',100,54.921875)])
 def test_existing_crg_archives_are_separate_verified_panel_sources(arm,n,score):
     rows = s.existing(arm)
     assert len(rows)==n

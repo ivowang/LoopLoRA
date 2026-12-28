@@ -234,3 +234,14 @@ def test_distinguish_packed_training_from_ordinary_trace_and_check_frozen_source
                   dict(packed, sources=native["sources"]), dict(native, compute="packed")):
         with pytest.raises(ValueError, match="packed"):
             training_kind(stale)
+
+
+def test_cross_terms_detect_net_cancellation_only_below_a_quarter():
+    from experiments.depth_reuse import forecast_report as f
+    rows=f.load(f.REPORT/'ouro-crg.json.gz')['rows']
+    counts = f.destructive(rows)
+    assert sum(counts)==48 and counts[6]==32
+    q = {'blocked_fraction':1.,'coherence':.25}
+    x = dict(a=q,b=dict(q,coherence=.21),c=dict(q,coherence=.26),
+             d=dict(q,coherence=0.,blocked_fraction=0.))
+    assert f.destructive([dict(proposals=dict(ours=x))])==[1]

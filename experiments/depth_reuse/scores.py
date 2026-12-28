@@ -11,14 +11,15 @@ from . import ledger as l
 from .forecast_report import TASKS, REPO
 
 EXPECTED = {
-    'crg':('lora','inflora','r10','tied','pooled','ours','fisher','mixed','historical'),
+    'crg':('lora','inflora','r10','tied','pooled','ours','fisher','mixed','historical','penalty'),
     'trace':('lora','inflora','r10','tied','pooled','ours','fisher','mixed'),
     'trace-native':('ours','historical','fisher','mixed'),
 }
 NAMES = {'lora':'LoRA', 'inflora':'InfLoRA 8','r10':'InfLoRA 10','tied':'共享方向',
          'pooled':'合并二阶矩','ours':'逐轮复用','fisher':'Multi-depth Fisher 8',
-         'mixed':'Mixed LoRA','historical':'历史 InfLoRA 8'}
+         'mixed':'Mixed LoRA','historical':'历史 InfLoRA 8','penalty':'InfLoRA 8 + 历史响应正则'}
 FROZEN = {
+    'penalty':('loop_adam/records/inflora-penalty','6604404004e9d0278bb4e1fdbda24294cc24856f5089ca5fb64b90faef60dbb1'),
     'lora':('loop_adam/records/lora-adam','c08aa6bee7375c9ea8174ff88af840502d958ca3e77c1495fa19afa113d048d0'),
     'inflora':('loop_adam/records/inflora-adam','991d6e4c4ddc7d8ba519a12357344b65d9d2c0c691edb6e3f91568013ec9c038'),
     'fisher':('lgr/records/256000/fisher','0974f3863c264cf5b1eae72a8b878ba5bef783fb55179cf50f9d175bfca3bd2c'),

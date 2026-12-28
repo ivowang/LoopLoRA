@@ -363,7 +363,13 @@ def geometry_table(groups):
     return table("范围 保护维数 梯度占比 离散度 相干度 秩 ours tied pooled", rows)
 
 
+def destructive(records):
+    return [sum(p["blocked_fraction"]>0. and p["coherence"]<.25
+                for p in r["proposals"]["ours"].values()) for r in records]
+
+
 def details(tag, records, rows):
+    counts = destructive(records)
     title = tag.split("-")[-1].upper()
     panels = []
     for record in records:
@@ -397,7 +403,13 @@ def details(tag, records, rows):
         "梯度占比是四轮投影到保护空间后的梯度平方和除以原梯度平方和。"
         "离散度是各轮保护空间内输入二阶矩偏离轮均值的平方和除以原二阶矩的平方和。"
         "相干度是各轮投影梯度之和的平方范数除以四倍的各轮平方范数之和。"
-        "相干度越小，求和时抵消越强。",
+        "相干度同时受轮间范数差异和方向夹角影响。归档字段 `cancellation` 在梯度非零时等于 1 减相干度，"
+        "即相对于各轮总能量的轮间离差。当保护空间内的梯度非零时，只有相干度小于 1/4 才表示"
+        "各轮梯度之间的两两内积之和为负。",
+        f"全部 {48*len(records)} 个投影与切换组合中，有 {sum(counts)} 个的两两内积之和为负。"
+        "下表以每次切换的 48 个投影为分母。",
+        table("k 当前任务 内积和为负的投影数", [[r["stage"],r["task"],n]
+                                   for r,n in zip(records,counts,strict=True)]),
         "秩依次给出 ours、tied、pooled 的平均有效秩。末三列为 10⁻⁵ 档的单投影平均预测下降量，"
         "10⁻⁴ 档乘以 √10。每个切换和投影只计一次。各层独立的实测下降量无法由整模型前向分解。",
         "### 各次切换，48 个投影等权",
