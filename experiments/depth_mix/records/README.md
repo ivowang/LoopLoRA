@@ -36,3 +36,28 @@ for label in ("NNNN", "NNNO", "ONNN", "U75"):
 `singular.csv` 逐投影记录加到底座前的插值矩阵频谱。`rank8.json.gz` 只含补测的九行 `U75-r8` 和独立重建记录，第一行和主实验共用。该对照的生成没有进入主实验的 19 项比较。见[截断定义](../rank-control.md)。
 
 [核验脚本](../verify.py)在 CPU 上检查原始轨迹、逐题数组、轮次分组、计分和所有生成的报告文件。`swanlab.json` 仅记录私有项目的汇总指标核对结果。
+
+用相同档案可复算论文 §4.20 末尾两组失答在追加 U75-r8 前后的并集。下面的打印顺序是第 9 阶段是否仍答对、失答题数、原 17 种混合中至少一种能答对的题数、U75-r8 单独答对数、并入补测后至少一种能答对的题数。
+
+```python
+import gzip
+import json
+from experiments.depth_mix import policy, rank_report, records
+
+_, lookup, _ = records.load()
+archive = json.loads(gzip.decompress(rank_report.FILE.read_bytes()))
+ranked, _ = rank_report.validate(archive, lookup)
+def passes(label, k, i, j):
+    return lookup[k, label]["cells"][i-1]["pass"][j]
+
+mixes = [s for s in policy.POLICIES if s not in (policy.CURRENT, policy.OLD)]
+for previous in (1, 0):
+    losses = {(i, j) for i in range(1, 10) for j in range(256)
+              if passes("NNNN", i, i, j) and not passes("NNNN", 10, i, j)
+              and passes("NNNN", 9, i, j) == previous}
+    covered = {(i, j) for i, j in losses if any(passes(s, 10, i, j) for s in mixes)}
+    extra = {(i, j) for i, j in losses if ranked[10]["cells"][i-1]["pass"][j]}
+    print(previous, len(losses), len(covered), len(extra), len(covered | extra))
+```
+
+两行分别为 `1 103 97 25 97` 和 `0 639 74 27 75`。并集使用了后验判分，只统计覆盖范围。

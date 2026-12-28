@@ -1,10 +1,18 @@
 # 用 SwanLab 查看 TRACE 与 CRG 实验日志
 
-项目 `loora` 中已归档的 72 条[种子 11 训练记录](../results.csv)均已结束。持续学习主表含 48 条记录，其中 12 条使用[跨轮工作记忆](#跨轮工作记忆)。另外还有 20 条额外对照和 [4 条普通 LoRA 离线混合训练](../../experiments/mixed-lora-seed11/README.md#swanlab)。另有[旧状态续算与失答](#旧状态续算与失答)、[旧任务漂移测量记录](#预测与细化漂移)、[冻结检查点干预](#冻结检查点干预)和[长程训练的旧任务保留](#长程训练的旧任务保留)。下方链接按[顺序训练主表与消融](../README.md#主结果与阶段矩阵)的顺序排列。每格打开一条独立记录。可从[基线和容量对照汇总](../../experiments/trace-native-ce-seed11/report/comparison.md)查阅此前九种配置的五项指标和训练资源。
+项目 `loora` 中已归档的 72 条[种子 11 训练记录](../results.csv)均已结束。持续学习主表含 48 条记录，其中 12 条使用[跨轮工作记忆](#跨轮工作记忆)。另外还有 20 条额外对照和 [4 条普通 LoRA 离线混合训练](../../experiments/mixed-lora-seed11/README.md#swanlab)。另有[逐轮混合的离线评测](#相邻阶段的逐轮混合)、[旧状态续算与失答](#旧状态续算与失答)、[旧任务漂移测量记录](#预测与细化漂移)、[冻结检查点干预](#冻结检查点干预)和[长程训练的旧任务保留](#长程训练的旧任务保留)。下方链接按[顺序训练主表与消融](../README.md#主结果与阶段矩阵)的顺序排列。每格打开一条独立记录。可从[基线和容量对照汇总](../../experiments/trace-native-ce-seed11/report/comparison.md)查阅此前九种配置的五项指标和训练资源。
 
 2026 年 12 月 16 日核对时，38 条在线运行的状态均为 `FINISHED`。本轮 27 条轨迹的 1,920 项指标最新值及步数与本地日志一致。另 11 条 Ouro CRG 记录的最终 pass@1 和 BWT 与归档矩阵一致。
 
 2026 年 12 月 17 日核对时，四条混合训练记录的状态均为 `FINISHED`。每条 TRACE 记录包含 39 个指标、3,094 个标量点，每条 CRG 记录包含 67 个指标、4,237 个标量点。合计 14,662 个标量点的步数和值通过[逐点核验](../../experiments/mixed-lora-seed11/README.md#swanlab)。训练和评测曲线使用累计优化步数，`final/*` 的横坐标是原生推理深度。
+
+## 相邻阶段的逐轮混合
+
+2026 年 12 月 28 日，私有项目 `loora` 的分组 `adjacent-ouro-crg-101` 归档了一条 [depth-mix-lora-adam-256k](../../experiments/depth_mix/records/swanlab.json) 离线评测记录。状态为 `FINISHED`，API 逐点核对 204 项指标、1,148 个标量的值与步数。
+
+沿用 [Ouro × CRG 顺序 LoRA](../../experiments/loop_adam/README.md) 的累计训练步数。第 2 阶段对应 3,200 步，此后每 1,600 步一条记录，至第 10 阶段 16,000 步。`new/`、`old/`、`previous/` 对应当前、此前和紧邻上一项的得分。`kept/`、`rescued/`、`broken/` 分别是保留的新题新增正确数、救回的旧题数、改错的旧题数。19 种安排按名称区分，`rank8/` 单列 U75-r8。云端只上传汇总量，主评测和补测分别计时。
+
+[19 种安排的完整结果](../../experiments/depth_mix/report/README.md) · [补充对照](../../experiments/depth_mix/report/rank/README.md) · [匿名逐题档案](../../experiments/depth_mix/records/README.md) · [核对程序](../../experiments/depth_mix/tracking.py)
 
 ## 共享跨轮 Q/V 适配
 

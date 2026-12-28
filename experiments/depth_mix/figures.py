@@ -172,15 +172,17 @@ def marginal(plt, out, data):
         for i, v in enumerate(values):
             r = data["depths"][i]
             center, lo, hi = [float(r[key+t]) for t in ("","_lo","_hi")]
-            ax.scatter(i+np.linspace(-.19,.09,7), v[1:], marker="o", color="#7897AB", s=31,
+            ax.scatter(i+np.linspace(-.19,.045,7), v[1:], marker="o", color="#7897AB", s=31,
                        label="其余七种安排" if not i else None)
             ax.scatter(i-.26,v[0], marker="^", color=GOLD, s=65, zorder=4,
                        label="另外三轮全新" if not i else None)
-            x = i+.23
+            x = i+.29
             ax.plot([x,x], [lo,hi], color=NAVY, lw=2.2, zorder=4)
             ax.scatter(x, center, marker="D", color=NAVY, s=48, zorder=5,
                        label="八种安排的均值" if not i else None)
-            ax.text(x, hi+.045*span, f"{center:+.2f}", fontsize=10, ha="center", va="bottom")
+            offset = hi+.035*span if center > 0 else lo-.035*span
+            ax.text(x, offset, f"{center:+.2f}", fontsize=10, ha="center",
+                    va="bottom" if center > 0 else "top")
         ax.set(xlim=(-.5,3.61), xticks=range(4), xticklabels=["第 1 轮","第 2 轮","第 3 轮","第 4 轮"])
         ax.set_title(title, pad=12, fontsize=13)
         ax.set_ylabel("使用新权重后的分差（百分点）", labelpad=10)
@@ -274,7 +276,7 @@ def prefix(plt, out, data):
         for j, (key, c, title, symbol) in enumerate((("native", PURPLE, "固定前缀下参考词排第一", "^"),
               ("through", GOLD, "实际生成通过该位置", "s"), ("correct", GREEN, "整题答对", "o"))):
             v = int(item[key])
-            ax.scatter(v, i+.20*(j-1), s=36, color=c, marker=symbol, label=title if i==0 else None)
+            ax.scatter(v, i+.29*(j-1), s=29, color=c, marker=symbol, label=title if i==0 else None)
         lost = int(item["through"]) - int(item["through_correct"])
         right.barh(i, lost, height=.55, color=RED)
         right.text(1.04, i, str(lost), va="center", transform=right.get_yaxis_transform(), fontsize=10)
@@ -288,11 +290,48 @@ def prefix(plt, out, data):
     save(plt, fig, out, "prefix")
 
 
+def coverage_arrays(rows):
+    lookup = {(int(r["previous"]), int(r["i"])):r for r in rows}
+    require(len(lookup) == len(rows) == 20 and set(lookup) == {(p,i) for p in (1,0) for i in range(10)},
+            "Incomplete set of historical losses")
+    data = np.array([[[int(lookup[prev,i][k]) for k in ("losses","either","neither")]
+                      for i in range(10)] for prev in (1,0)])
+    require((data >= 0).all() and np.array_equal(data[:,:,0], data[:,:,1:].sum(2)) and
+            np.array_equal(data[:,0], data[:,1:].sum(1)), "Inconsistent historical losses")
+    return data
+
+
+def coverage(plt, out, data):
+    groups = coverage_arrays(data["support"])
+    fig = canvas(plt, "终点失答的旧题中，哪些仍能由相邻权重混合答对",
+        "只看各任务刚学完时答对、第 10 阶段全新模型答错的题。按第 9 阶段是否仍答对分组，计数对题目去重。",
+        (13.4, 7.3))
+    for j, heading in enumerate(("第 9 阶段仍答对", "第 9 阶段已答错")):
+        ax = fig.add_axes([.133+.445*j,.167,.304,.525])
+        total, covered, missing = groups[j,0]
+        title = f"{heading}      {covered} / {total}  ({covered/total:.1%})"
+        ax.set_title(title, fontsize=13, pad=18)
+        ax.set_yticks(range(9), [f"{i+1}   {name}" for i,name in enumerate(NAMES[:9])] if j==0 else [""]*9)
+        ax.set(xlim=(0,255), xticks=[0,50,100,150,200,250], ylim=(8.6,-.6))
+        ax.grid(axis="x", color=GRID, lw=.75)
+        ax.tick_params(length=0, pad=7, labelsize=10.5)
+        for i, (count, hit, miss) in enumerate(groups[j,1:]):
+            ax.barh(i, hit, color=GREEN, height=.55, label="至少一种混合能答对" if not i else None)
+            ax.barh(i, miss, left=hit, color="#B6C6D4", height=.55, label="17 种混合都答错" if not i else None)
+            ax.text(1.04, i, f"{hit} / {count}" if count else "—",
+                    transform=ax.get_yaxis_transform(), fontsize=10.5, va="center")
+        ax.set_xlabel("题数", labelpad=8)
+    fig.legend(*ax.get_legend_handles_labels(), loc="center", bbox_to_anchor=(.5,.813), ncol=2,
+               frameon=False, fontsize=11)
+    finish(fig, "数字为至少一种混合能答对的题数 / 该组失答数。仅统计 14 种硬切换与 3 种均匀插值的并集。")
+    save(plt, fig, out, "coverage")
+
+
 def run(report=OUT):
     plt = setup()
-    keys = ("summary", "stages", "cells", "paired", "strata", "prefixes", "depths")
+    keys = ("summary", "stages", "cells", "paired", "strata", "prefixes", "depths", "support")
     data = {name: read_csv(report / (name+".csv")) for name in keys}
-    for plot in (tradeoff, transitions, marginal, positions, answers, prefix):
+    for plot in (tradeoff, transitions, marginal, positions, answers, prefix, coverage):
         plot(plt, report/"figures", data)
         print(plot.__name__)
 

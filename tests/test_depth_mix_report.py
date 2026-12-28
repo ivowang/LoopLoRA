@@ -602,3 +602,17 @@ def test_static_boundary_audit_rejects_a_feasible_but_inferior_chord():
         verify.check_boundary(dict(row, left="OOOO",right="NNNN",right_probability=.375,height=2.5,excess=1.5), base)
     with pytest.raises(ValueError):
         verify.check_boundary(dict(row, dominated_by=""), base)
+
+
+def test_terminal_figure_checks_nonexclusive_support_and_task_totals():
+    from experiments.depth_mix import figures,tables
+    names,table = toy_panel()
+    y = a.values(table)
+    rows = tables.terminal_support(names, y[:, -1], y[0,range(9),range(9)])
+    pairs = figures.coverage_arrays(rows)
+    assert pairs.shape == (2,10,3)
+    np.testing.assert_array_equal(pairs[:,0,:], [[103,0,103],[639,0,639]])
+    # Keep each row arithmetically consistent but make one row disagree with its aggregate.
+    rows[1].update(losses=rows[1]["losses"]+1, neither=rows[1]["neither"]+1)
+    with pytest.raises(ValueError):
+        figures.coverage_arrays(rows)
