@@ -42,7 +42,9 @@ def compact(i, data):
     for t in range(11-i):
         top = data["new_fourth"][t-1] if t else data["fourth"]
         tied = data["now_tie4"][t-1] if t else data["tie4"]
-        before = data["pos"] <= first[t, q]
+        native_stop = np.minimum.reduceat(
+            np.where(tied | (top != data["target"]), data["pos"], length[q]), offsets)
+        before = data["pos"] <= np.minimum(first[t], native_stop)[q]
         out["strict_native"][t] = ~np.logical_or.reduceat(before & tied, offsets)
         prior = data["pos"] < first[t,q]
         equal = ~np.logical_or.reduceat(prior & (top != data["target"]), offsets)
@@ -107,29 +109,44 @@ def losses(i, d, when):
 def coverage(i, d, when):
     q, t, pos, ok, index = losses(i, d, when)
     at = ok & d["repair"][index]
+    picked = ok & d["pick"][index]
     old_ok = d["first"][0,q] >= pos
-    unique = at & ~d["tie_rival"][index] & d["word"][t,q]
-    diff = unique & d["distinct"][index]
+    old_emitted = d["first"][0,q] > pos
+    word = d["word"][t,q]
+    truncated = ok & ~word
+    strict = d["strict_native"][t,q] & ~truncated
     hc = d["hit_c"][t,q]
     hr = d["hit_rival"][t,q]
+    def outcomes(mask):
+        unique = mask & ~d["tie_rival"][index] & word
+        diff = unique & d["distinct"][index]
+        return dict(return_c=int((mask & hc).sum()), rival_unique_n=int(unique.sum()),
+                    return_rival=int((unique & hr).sum()), rivals_differ=int(diff.sum()),
+                    distinct_c=int((diff & hc).sum()), distinct_rival=int((diff & hr).sum()),
+                    other=int((diff & ~hc & ~hr).sum()))
     any_repair = np.logical_or.reduceat(d["repair"], np.cumsum(d["length"])-d["length"])
     return dict(learned=int(d["passed"][0].sum()), lost=len(q), covered=int(any_repair[q].sum()),
                 old_differs=int((d["first"][0,q] < d["length"][q]).sum()),
-                observed_error=int(d["word"][t,q].sum()), at_repair=int(at.sum()),
-                at_pick=int((ok & d["pick"][index]).sum()), before_eos=int((at & (pos+1<d["length"][q])).sum()),
+                observed_error=int(word.sum()), truncated=int(truncated.sum()),
+                at_repair=int(at.sum()), word_at_repair=int((at & word).sum()),
+                at_pick=int(picked.sum()), word_at_pick=int((picked & word).sum()),
+                before_eos=int((at & (pos+1<d["length"][q])).sum()),
                 at_stable=int((ok & d["stable"][index]).sum()), at_old_reachable=int((at & old_ok).sum()),
-                return_c=int((at & hc).sum()), rival_unique_n=int(unique.sum()),
-                return_rival=int((unique & hr).sum()), rivals_differ=int(diff.sum()),
-                distinct_c=int((diff & hc).sum()), distinct_rival=int((diff & hr).sum()),
-                other=int((diff & ~hc & ~hr).sum()), native_unambiguous=int(d["strict_native"][t,q].sum()),
-                native_disagrees=int((d["strict_native"][t,q] & ~d["same_native"][t,q]).sum()))
+                at_old_emitted=int((at & old_emitted).sum()), flip_to_c=int((at & old_emitted & hc).sum()),
+                pick_old_emitted=int((picked & old_emitted).sum()),
+                pick_flip_to_c=int((picked & old_emitted & hc).sum()),
+                **outcomes(at), **{"pick_"+k:v for k,v in outcomes(picked).items()},
+                native_unambiguous=int(strict.sum()),
+                native_disagrees=int((strict & ~d["same_native"][t,q]).sum()))
 
 
 def match(i, d, when):
     """Exact task, output length, EOS, position and binned old advantage. No new data in matching."""
-    who, _, _, ok, index = losses(i, d, when)
+    who, t, _, ok, index = losses(i, d, when)
     hit = np.zeros(len(d["gap"]), bool)
     hit[index[ok]] = True
+    word_hit = np.zeros_like(hit)
+    word_hit[index[ok & d["word"][t,who]]] = True
     q = ids(d)
     length = d["length"]
     pos = np.arange(len(q)) - (np.cumsum(length)-length)[q]
@@ -141,13 +158,16 @@ def match(i, d, when):
     label = label.ravel()
     n = []
     rate = []
+    word_rate = []
     for key in ("repair","stable"):
         group = d[key][pool]
         count = np.bincount(label, weights=group)
         events = np.bincount(label, weights=group & hit[pool])
         n.append(count)
         rate.append(events / np.maximum(count, 1))
+        word_rate.append(np.bincount(label, weights=group & word_hit[pool]) / np.maximum(count, 1))
     mass = np.minimum(*n)
     return dict(questions=len(length), lost=len(who), repair_opportunities=int(n[0].sum()),
                 stable_opportunities=int(n[1].sum()), strata=int((mass>0).sum()), mass=int(mass.sum()),
-                repair_hits=float(rate[0]@mass), stable_hits=float(rate[1]@mass))
+                repair_hits=float(rate[0]@mass), stable_hits=float(rate[1]@mass),
+                repair_word_hits=float(word_rate[0]@mass), stable_word_hits=float(word_rate[1]@mass))
