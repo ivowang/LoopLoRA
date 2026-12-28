@@ -49,3 +49,14 @@ def test_conditional_score_invariant_to_common_logit_shifts_and_group_draws():
     assert abs(x["dll_hi"])<1e-12 and abs(x["dll_lo"])<1e-12
     with pytest.raises(ValueError):
         pairs([row("a",1,0.,.2),row("b",0,.5,.6)])
+
+
+def test_reverse_intervention_retains_pairs_and_has_distinct_outputs():
+    from experiments.loop_continuation.within import compare
+    pairs=[dict(row(str(i),i%2,.5,.1 if i%2 else .9),p_no=.9 if i%2 else .1)
+           for i in range(12)]
+    a=compare(pairs)[0]
+    b=compare(pairs,"no")[0]
+    assert a["pairs"]==b["pairs"]==36 and a["matched"]==b["matched"]==6
+    assert a["rank_on"]==0 and b["rank_no"]==1 and b["drank"]==.5
+    assert "rank_on" not in b and b["dll"]>0 and a["dll"]<0

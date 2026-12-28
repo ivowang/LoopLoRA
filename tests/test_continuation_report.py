@@ -126,3 +126,18 @@ def test_offline_switch_cost_is_separate_and_counts_full_microbatches():
     assert result["switch_full_forwards"]==144 and result["switch_control_scores"]==36
     with pytest.raises(ValueError):
         switch_cost(dict(arm="lora-adam",total_seconds=20.),dict(data,arm="lora-penalty"))
+
+
+def test_prefix_only_results_use_reverse_intervention_for_both_breakdowns():
+    from experiments.loop_continuation.report import decompose,omit_stage
+    key=dict(arm="inflora-adam",split="dev")
+    fit=[dict(**key,k=k,fold="-1",status="ok",train_events="6",train_n="30",train_max_k="2")
+         for k in (4,5)]
+    data=[dict(**key,fold="-1",k=k,i=1,status="ok",group=str(i),y=i%2,
+               ll_base=3.,ll_no=2.-i%2,ll_on=4.) for k in (4,5) for i in range(10)]
+    metrics=[dict(**key,level="overall",subset="all",i="",k="",status="ok",
+                  scored_n="20",scored_events="10",dll_on="-1",dll_no="1.5")]
+    out=decompose(data,metrics,fit,"no")[0]
+    assert out["dll_event"]==1. and out["dll_survivor"]==.5
+    drop=omit_stage(data,"no")
+    assert len(drop)==2 and all(d["dll_no"]==1.5 and "dll_on" not in d for d in drop)

@@ -1,6 +1,6 @@
 # Ouro × CRG　旧状态续算与失答
 
-[实验协议](../README.md) · [预先固定的预测规则](../forecast.md) · [逐任务计数](observed/coverage.csv) · [逐次留出预测](forecast/predictions.csv.gz) · [数值记录](../records/README.md)
+[图集](figures/README.md) · [开发集逐任务表](tasks-dev.md) · [训练池逐任务表](tasks-train.md) · [实验协议](../README.md) · [预先固定的预测规则](../forecast.md) · [逐任务计数](observed/coverage.csv) · [逐次留出预测](forecast/predictions.csv.gz) · [数值记录](../records/README.md)
 
 四组均复用种子 101、完整流 256k 监督题次、末轮监督的已有检查点。本页的原始判分来自 vLLM，换回部分调用使用原生 Ouro 教师强制。原生更新均为 AdamW。“历史响应”指在原训练目标中加入历史 Q/V 输入二阶矩构成的响应正则。
 

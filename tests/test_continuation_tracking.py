@@ -71,3 +71,27 @@ def test_swanlab_requires_forecast_denominators_and_source_hashes(tmp_path):
     path.write_bytes(b"altered")
     with pytest.raises(ValueError):
         check_files(tmp_path,hashes,["risk.csv"])
+
+
+def test_only_selected_new_aggregates_and_offline_costs_at_last_step():
+    from experiments.loop_continuation.tracking import add_controls
+    def get():
+        return {"step-16000":{},"step-14400":{}}
+    t=get()
+    sources={"summary/calls":[dict(i=i,when="final",subset="all",n="8",restored_1="3",restored_2="2",
+                   restored_4="4",restored_8="3",min1="6",min2="2",min3=0,min4=0,nonmonotone="2",
+                   single_delta=".05",phi_delta=".034") for i in ("","1")],
+             "summary/within":[dict(split="dev",matched="7",unmatched="2",drank=".01",dll=".05",status="ok")],
+             "approximation/precision":[dict(i="",mode=m,n="8",rmse_ratio=".4",true_zero="2",extra="not recorded")
+                                        for m in ("bf16","fp32_rounded","fp32")],
+             "summary/cost":[dict(train_elapsed="182",train_backward="170",switch_seconds="32",
+                     gradient_check_seconds="25",with_switches_seconds="2010",step_seconds="2")]}
+    add_controls(t,sources.__getitem__,dict(elapsed=3))
+    s=t["step-16000"]
+    assert s["dev_switch/restored_1"]==3 and s["dev_within/drank"]==.01
+    assert s["step_fp32/true_zero"]==2 and s["offline/precision_seconds"]==3
+    assert s["offline/all_seconds"]==2013 and "step_fp32/extra" not in s
+    assert not t["step-14400"]
+    sources["summary/calls"].pop(0)
+    with pytest.raises(ValueError):
+        add_controls(get(),sources.__getitem__,dict(elapsed=3))

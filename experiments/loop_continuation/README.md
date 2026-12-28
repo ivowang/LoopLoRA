@@ -16,6 +16,8 @@
 | 开发题与单步重建 | 单列的离线对照 | 开发题独立计算同一方法的近似误差。独立副本复算第 15,600 至 15,601 步，核对原日志 |
 | 梯度复核 | 每个有纠错题的旧任务，首个包含此类位置的开发微批 | 向每次投影调用加系数为零的适配器，用框架直接对系数求导，逐题核验四轮、三个方向 |
 | 预警模型 | 每条轨迹 36 个候选转移组合 | 严格较早的转移拟合，按规范化提示隔离，开发集不参与选择 |
+| 等轮数替换 | 开发集可比首次和终点失答的并集 | 事后定位，真实切换 16 组 Q/V，核对 4 个原始组合 |
+| [单步精度](precision.md) | 全部抽中开发题，各做三种精度的同一前后步 | 单独校验完整路径的方向导数和实际优势变化 |
 
 训练池各任务有重复训练暴露。按提示分组只是将预测器的拟合与评价分开，语言模型本身已见过训练池。这两套题的分数分列。所有开发题包括第十项的提示均从预测器拟合池排除。一个任务的退出时点叫 $i$，后续阶段叫 $k$，当前仍通过真实判分才有资格研究下一阶段首次失答。
 
@@ -57,9 +59,11 @@ bash experiments/loop_continuation/run.sh cpu evidence probe "$arm"
 bash experiments/loop_continuation/run.sh cpu evidence calibration "$arm"
 bash experiments/loop_continuation/run.sh 0 exchange "$arm"
 bash experiments/loop_continuation/run.sh cpu exchange "$arm" --pack
+bash experiments/loop_continuation/run.sh 0 precision "$arm"
+bash experiments/loop_continuation/run.sh cpu numerics --pack "$arm"
 ```
 
-其他三组使用 `lora-penalty`、`inflora-adam` 和 `inflora-penalty`。同一组按顺序运行。不同组可分配本机第 0 至 3 张卡，每组一张。`local` 的重启摘要对应本机已归档的训练状态。其他机器首次重新训练导致的数值差异需独立记录。不要用不同的重启文件冒充原始单步。
+`probe` 完成并打包后，`exchange` 可与同一轨迹的标定在不同卡并行。`precision` 要先核验并打包 `calibration`。其他三组使用 `lora-penalty`、`inflora-adam` 和 `inflora-penalty`。同一组也可按上述顺序串行复算。不同组可分配本机第 0 至 3 张卡，每组一张。`local` 的重启摘要对应本机已归档的训练状态。其他机器首次重新训练导致的数值差异需独立记录。不要用不同的重启文件冒充原始单步。
 
 
 ## 仅从 Git 复算
@@ -71,6 +75,7 @@ python -m experiments.loop_continuation.measure
 python -m experiments.loop_continuation.estimate
 python -m experiments.loop_continuation.report
 python -m experiments.loop_continuation.factorial
+python -m experiments.loop_continuation.numerics
 python -m experiments.loop_continuation.verify
 ```
 
@@ -82,6 +87,8 @@ python -m experiments.loop_continuation.verify
 | [positions](positions.py) · [analysis](analysis.py) · [forecast](forecast.py) | 选位、首个偏离、分层匹配和按题留出预警 |
 | [calibrate](calibrate.py) · [gradients](gradients.py) · [audit](audit.py) · [local](local.py) | 一次反向、真实投影伴随量、独立系数导数、相邻一步 |
 | [exchange](exchange.py) · [factorial](factorial.py) | 16 种新旧 Q/V 组合、单轮替换与最少替换轮数 |
+| [precision](precision.py) · [numerics](numerics.py) · [精度设置](precision.md) | 单步舍入及计算精度的开发集对照 |
+| [within](within.py) · [tail](tail.py) · [report](report.py) | 同一任务配对、尾部贡献、逐项表与耗时 |
 | [risk](risk.py) · [sketch](sketch.py) · [lowrank](lowrank.py) | 逐题风险、带截距的历史矩与低秩压缩 |
 | [evidence](evidence.py) · [measure](measure.py) · [estimate](estimate.py) · [verify](verify.py) · [tracking](tracking.py) | 交叉核对、收集数值、复算全表与私有标量核验 |
 
@@ -115,6 +122,8 @@ python -m experiments.loop_continuation.verify
 2. 令 $a,b$ 为两题的失答预测概率。已知恰有一道失答时，按独立伯努利模型给实际失答题的条件概率为 $a(1-b)/(a(1-b)+(1-a)b)$。用其负对数作配对损失，报告基础值减扩展值。对应的 logit 差消掉了组内相同的截距。相同分数时配对损失为 $\log 2$。
 
 指标只是计分规则，不假定题目实际独立。沿用 5 个正反例提示的最小计数和按提示整簇配对重抽样，种子 101、2,000 次。每次按抽取次数重新计算两侧权重，无对照的失答不参与该次计算。没有任何可比对的抽样跳过并报告有效次数。原先的前瞻判据保持不变，本检验不能补回尚无预警时点就已经失答的题。
+
+看到反向干预 `no` 在两条 InfLoRA 轨迹的汇总对数损失有改善后，对四条轨迹的 `no` 概率重复同一套配对、逐阶段省略与分项计分。结果单独以 `prefix-` 为文件名前缀。所有候选转移、拟合和主比较保持不变。
 
 
 ### 累计历史何时触发保护

@@ -11,7 +11,7 @@ from tempfile import TemporaryDirectory
 import numpy as np
 from sklearn.metrics import average_precision_score, log_loss
 
-from . import estimate, evidence, factorial, generate, measure, report as summary
+from . import estimate, evidence, factorial, generate, measure, numerics, report as summary
 from .evidence import check, sha, read
 
 HERE=generate.HERE
@@ -144,7 +144,7 @@ def audit(report,records):
     check(len(obs)==144,"Incomplete coverage")
     coverage={(r["arm"],r["split"],int(r["i"]),r["when"]):r for r in obs}
     signatures={}
-    calls=0
+    calls=local_rows=0
     for arm in generate.ARMS:
         switches=read(records/f"{arm}-calls.json")
         scores=evidence.unpack(records/f"{arm}-calls.npz",switches["file"])
@@ -152,6 +152,7 @@ def audit(report,records):
         check(switches["program"]=={k:sha(HERE/(k+".py")) for k in ("factorial","exchange")},
               "Changed switch program")
         calls+=switch_audit(scores,switches["steps"])
+        local_rows+=read(records/f"{arm}-precision.json")["stats"][0]["rows"]
         meta=read(records/f"{arm}-calibration.json")
         evidence.validate_audit(meta["panels"],meta["audit"]["results"])
         check(meta["replay"]["start"]==15600 and meta["replay"]["end"]==15601,"Wrong local step")
@@ -166,7 +167,7 @@ def audit(report,records):
                 check(signatures.setdefault((split,i),sig)==sig,"Question identities differ between arms")
     check(not by_task,"Unexpected forecast groups")
     return dict(label_panels=len(coverage),forecast_rows=len(pred),switch_cases=calls,control_scores=4*calls,
-                scored_rows=sum(r["status"]=="ok" for r in pred))
+                precision_positions=local_rows,scored_rows=sum(r["status"]=="ok" for r in pred))
 
 
 def run(seal=False):
@@ -174,9 +175,9 @@ def run(seal=False):
     records=evidence.RECORDS
     hashes={}
     for path in [records/"dev-prompts.json",*[records/f"{a}-{s}.json" for a in generate.ARMS
-                     for s in ("probe","calibration","calls")],*sorted(records.glob("*.npz"))]:
+                     for s in ("probe","calibration","calls","precision")],*sorted(records.glob("*.npz"))]:
         hashes[str(path.relative_to(HERE))]=sha(path)
-    evidence_count=1+len(generate.ARMS)*8
+    evidence_count=1+len(generate.ARMS)*10
     check(len(hashes)==evidence_count,"Missing numeric evidence")
     stats=audit(report,records)
     with TemporaryDirectory() as tmp:
@@ -185,6 +186,7 @@ def run(seal=False):
         estimate.run(out=dst)
         summary.run(out=dst)
         factorial.run(out=dst)
+        numerics.run(out=dst)
         for sub in CATEGORIES:
             for k,v in compare_tree(report/sub,dst/sub).items():
                 hashes[f"report/{sub}/{k}"]=v

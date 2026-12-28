@@ -65,6 +65,33 @@ def check_files(root,hashes,names):
             raise ValueError("Recompute and verify report before logging")
 
 
+def add_controls(data,fetch,precision):
+    """Supplementary estimates and elapsed times are offline summaries of this trajectory."""
+    final=data["step-16000"]
+    def one(name,**keys):
+        matching=[r for r in fetch(name) if all(r[k]==v for k,v in keys.items())]
+        if len(matching)!=1:
+            raise ValueError("Missing or duplicate offline control")
+        return matching[0]
+    def add(prefix,row,names):
+        for k in names.split():
+            v=float(row[k])
+            if not math.isfinite(v):
+                raise ValueError("Invalid control")
+            final[prefix+"/"+k]=v
+    add("dev_switch",one("summary/calls",i="",when="final",subset="all"),
+        "n restored_1 restored_2 restored_4 restored_8 min1 min2 min3 min4 nonmonotone single_delta phi_delta")
+    w=one("summary/within",split="dev")
+    add("dev_within",w,"matched unmatched"+(" drank dll" if w["status"]=="ok" else ""))
+    for mode in ("bf16","fp32_rounded","fp32"):
+        add("step_"+mode,one("approximation/precision",i="",mode=mode),"n rmse_ratio true_zero")
+    cost=one("summary/cost")
+    add("offline",cost,"train_elapsed train_backward switch_seconds gradient_check_seconds step_seconds")
+    add("offline",dict(precision_seconds=precision["elapsed"],
+                       all_seconds=float(cost["with_switches_seconds"])+float(precision["elapsed"])),
+        "precision_seconds all_seconds")
+
+
 def archived(arm,root=generate.HERE):
     proof=read(root/"report"/"verified.json")
     if proof["bootstrap_draws"]!=2000 or proof["arms"]!=list(generate.ARMS):
@@ -72,7 +99,9 @@ def archived(arm,root=generate.HERE):
     check_files(root,proof["sha256"],[
         f"records/{arm}-probe.json",f"records/{arm}-calibration.json","records/dev-prompts.json",
         "report/observed/coverage.csv","report/observed/anchors.csv","report/approximation/risk.csv",
-        "report/forecast/metrics.csv"])
+        "report/forecast/metrics.csv","report/summary/cost.csv","report/summary/calls.csv",
+        "report/summary/within.csv","report/approximation/precision.csv",
+        *[f"records/{arm}-{kind}.{suffix}" for kind in ("precision","calls") for suffix in ("json","npz")]])
     rec=root/"records"
     obs=read(rec/f"{arm}-probe.json")
     cal=read(rec/f"{arm}-calibration.json")
@@ -88,6 +117,7 @@ def archived(arm,root=generate.HERE):
             return [r for r in csv.DictReader(fp) if r["arm"]==arm]
     data=series(arm,csv_rows("observed/coverage"),csv_rows("observed/anchors"),
                 csv_rows("approximation/risk"),csv_rows("forecast/metrics"),cal["panels"])
+    add_controls(data,csv_rows,read(rec/f"{arm}-precision.json"))
     for split in ("train","dev"):
         lost=sum(fields.get(split+"_final/lost",0) for fields in data.values())
         if int(lost)!=obs["train"][split][0]:

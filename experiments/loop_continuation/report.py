@@ -130,7 +130,7 @@ def activation_groups(risks):
     return [dict(arm=a,split=s,scope=k,level=l,**benefit(g)) for (a,s,k,l),g in groups.items()]
 
 
-def decompose(predictions,metrics,fits):
+def decompose(predictions,metrics,fits,model="on"):
     """Secondary breakdown. Freeze all forecasts, no new parameters or exclusions."""
     table={(r["arm"],r["split"],r["k"],r["fold"]):r for r in fits}
     values=defaultdict(list)
@@ -142,7 +142,7 @@ def decompose(predictions,metrics,fits):
                        "Bad prediction history")
         p=float(fit["train_events"])/int(fit["train_n"])
         y=int(r["y"])
-        s=(y,-math.log(p if y else 1-p),float(r["ll_base"])-float(r["ll_on"]))
+        s=(y,-math.log(p if y else 1-p),float(r["ll_base"])-float(r["ll_"+model]))
         for i,k in (("",""),(r["i"],""),("",r["k"])):
             values[r["arm"],r["split"],i,k].append(s)
     out=[]
@@ -159,19 +159,19 @@ def decompose(predictions,metrics,fits):
             row.update(ll_prior=statistics.fmean(s for _,s,_ in points),
                        dll_event=math.fsum(d for y,_,d in points if y)/n,
                        dll_survivor=math.fsum(d for y,_,d in points if not y)/n)
-            evidence.check(abs(row["dll_event"]+row["dll_survivor"]-float(m["dll_on"]))<1.e-10,
+            evidence.check(abs(row["dll_event"]+row["dll_survivor"]-float(m["dll_"+model]))<1.e-10,
                            "Prediction gain decomposition did not close")
         out.append(row)
     return out
 
 
-def omit_stage(predictions):
+def omit_stage(predictions,model="on"):
     """Exploratory influence analysis. Omit each scored transition from evaluation only."""
     by=defaultdict(list)
     for r in predictions:
         if r["status"]=="ok":
             by[r["arm"],r["split"]].append((r["group"],int(r["k"]),int(r["y"]),
-                                             float(r["ll_base"])-float(r["ll_on"])))
+                                             float(r["ll_base"])-float(r["ll_"+model])))
     out=[]
     for (arm,split),data in by.items():
         for k in sorted({t for _,t,_,_ in data}):
@@ -179,7 +179,7 @@ def omit_stage(predictions):
             a,b=[len({g for g,_,y,_ in keep if y==j}) for j in (1,0)]
             out.append(dict(arm=arm,split=split,omit_k=k,scored_n=len(keep),
                        scored_events=sum(y for _,_,y,_ in keep),positive_groups=a,negative_groups=b,
-                       dll_on=statistics.fmean(d for _,_,_,d in keep) if min(a,b)>=5 else None))
+                       **{"dll_"+model:statistics.fmean(d for _,_,_,d in keep) if min(a,b)>=5 else None}))
     return out
 
 
@@ -325,15 +325,14 @@ def run(out=REPORT,folder=evidence.RECORDS,arms=generate.ARMS):
     save(out/"summary"/"interventions.csv",interventions)
     save(out/"summary"/"restorations.csv",restored)
     with gzip.open(out/"forecast"/"predictions.csv.gz","rt",newline="") as fp:
-        breakdown=decompose(csv.DictReader(fp),t["metrics"],rows(out/"forecast"/"fits.csv"))
-    save(out/"summary"/"prediction-loss.csv",breakdown)
-    with gzip.open(out/"forecast"/"predictions.csv.gz","rt",newline="") as fp:
-        omission=omit_stage(csv.DictReader(fp))
-    save(out/"summary"/"omit-stage.csv",omission)
-    with gzip.open(out/"forecast"/"predictions.csv.gz","rt",newline="") as fp:
-        save(out/"summary"/"arrival.csv",arrival(csv.DictReader(fp)))
-    with gzip.open(out/"forecast"/"predictions.csv.gz","rt",newline="") as fp:
-        save(out/"summary"/"within.csv",within.compare(csv.DictReader(fp)))
+        predictions=list(csv.DictReader(fp))
+    fits=rows(out/"forecast"/"fits.csv")
+    save(out/"summary"/"arrival.csv",arrival(predictions))
+    for name,model in (("","on"),("prefix-","no")):
+        breakdown=decompose(predictions,t["metrics"],fits,model)
+        save(out/"summary"/(name+"prediction-loss.csv"),breakdown)
+        save(out/"summary"/(name+"omit-stage.csv"),omit_stage(predictions,model))
+        save(out/"summary"/(name+"within.csv"),within.compare(predictions,model))
     for split in SPLITS:
         (out/f"tasks-{split}.md").write_text(task_page(t,arms,split),encoding="utf-8")
 

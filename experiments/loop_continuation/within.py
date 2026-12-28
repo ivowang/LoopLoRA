@@ -52,14 +52,14 @@ class Pairs:
         return result
 
 
-def pairs(data):
+def pairs(data,model="on"):
     table=[r for r in data if r["status"]=="ok"]
     if len({(r["arm"],r["split"]) for r in table})>1:
         raise ValueError("Forecast trajectories must be separate")
     groups={v:k for k,v in enumerate(sorted({r["group"] for r in table}))}
     cells=defaultdict(lambda:([],[]))
     for r in table:
-        p=np.asarray([r["p_base"],r["p_on"]],float)
+        p=np.asarray([r["p_base"],r["p_"+model]],float)
         if not ((0<p)&(p<1)).all() or int(r["y"]) not in (0,1):
             raise ValueError("Expected strictly interior predictions and binary outcomes")
         cells[r["i"],r["k"],r["fold"]][int(r["y"])].append((groups[r["group"]],p))
@@ -87,8 +87,15 @@ def pairs(data):
                  np.vstack(m).T.copy() if m else np.empty((4,0)))
 
 
-def compare(data):
+def compare(data,model="on"):
     parts=defaultdict(list)
     for r in data:
         parts[r["arm"],r["split"]].append(r)
-    return [dict(arm=a,split=s,**pairs(rows).summary()) for (a,s),rows in sorted(parts.items())]
+    out=[]
+    for (arm,split),rows in sorted(parts.items()):
+        result=pairs(rows,model).summary()
+        if model!="on":
+            for k in ("rank","loss"):
+                result[k+"_"+model]=result.pop(k+"_on")
+        out.append(dict(arm=arm,split=split,**result))
+    return out
