@@ -16,6 +16,19 @@
 
 [四条 vLLM 调度记录](../../experiments/shared_loop/report/throughput-swanlab.csv)均为 `FINISHED`。两个底座在 TRACE 和 CRG 各一条。Inkling 每条含 120 个标量，Ouro 每条含 80 个标量。合计 400 个汇总标量的步号与数值在线回读一致。[计时、批量和判分](../studies/cross-loop-operators/throughput.md#已完成的调度对照)另附本地逐任务表。在线记录不含逐题文本和 token。
 
+## 跨轮优化器
+
+2026 年 12 月 28 日核对了私有项目 `loora` 的 `loop-adam-ouro-crg-101` 分组。10 条训练记录和 2 条评测记录的状态均为 `FINISHED`。记录对应 Ouro-1.4B、CRG 开发集、原生四轮、种子 101、每组 256k 训练题次。训练与生成独立记录，累计优化步数作为横轴。
+
+| 宿主 | 训练记录数 | 训练标量数 | 评测记录 | 评测标量数 |
+|---|---:|---:|---|---:|
+| 顺序 LoRA | 5 | 138,060 | [loop-adam-lora-scores-256k](../../experiments/loop_adam/records/scores-lora.json) | 645 |
+| InfLoRA | 5 | 138,372 | [loop-adam-inflora-scores-256k](../../experiments/loop_adam/records/scores-inflora.json) | 645 |
+
+训练记录名为 `loop-adam-<宿主>-<方式>-256k`。方式为 `adam`、`loop`、`penalty`、`global` 和 `sample`，分别对应原生 Adam、跨轮重组、历史正则、全空间转向和按样本分组。每项首步及每十步上传训练标量。每条训练记录的全部 16,000 步另存于 [Git 日志](../../experiments/loop_adam/records/logs/)。[各组标量数与成本](../../experiments/loop_adam/report/costs.csv)
+
+每条评测记录含 65 个指标。每种更新有十项任务的开发分数和三条汇总曲线。`immediate` 是截至当前阶段各任务刚学完时的平均分，`seen` 是当前模型对这些任务的平均分，`forgetting` 是此前各项相对刚学完时的平均净下降，从第二阶段开始计算。第一阶段只有前两条曲线。所有分数均以百分制计。十组训练与两条评测记录共 277,722 个标量，已逐点从云端读回核对。[逐阶段数值](../../experiments/loop_adam/report/stage-scores.csv) · [完整矩阵](../../experiments/loop_adam/report/matrices.md) · [核验命令](../../experiments/loop_adam/README.md#swanlab)
+
 ## 跨轮梯度重组
 
 在私有项目 `loora` 中选择 `lgr-ouro-crg-101` 分组。训练名称为 `lgr-fork-方法-256k` 或 `lgr-stream-方法-256k`。前者只训练第九项，后者复用本机第一项的普通 LoRA 模型，并完成后续任务。全局步号从 12,801 或 1,601 开始。每个断点提交后记录首步、每十步和末步的标量。没有历史约束的对照组不产生求解器指标。

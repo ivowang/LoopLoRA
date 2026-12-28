@@ -4,7 +4,7 @@
 
 新的实验观察随复算脚本、数据和适用范围一起归档到远程 `main`，从本页链接到对应实验。论文中的结果和待验证的方案分开记录。
 
-**跨轮优化器实验 · Ouro × CRG 256k**　[论文 §4.18](../paper.md#418-ouro-在-crg-上的跨轮优化器) · [配对总表](../experiments/loop_adam/report/README.md) · [阶段矩阵](../experiments/loop_adam/report/matrices.md) · [实验图](../experiments/loop_adam/report/figures/README.md)
+**跨轮优化器实验 · Ouro × CRG 256k**　[论文 §4.18](../paper.md#418-ouro-在-crg-上的跨轮优化器) · [配对总表](../experiments/loop_adam/report/README.md) · [十张阶段矩阵](../experiments/loop_adam/report/matrices.md) · [实验图](../experiments/loop_adam/report/figures/README.md) · [SwanLab](guides/swanlab.md#跨轮优化器) · [从 Git 复算](../experiments/loop_adam/README.md#从-git-记录复算)
 
 | 主题 | 文档与数据 |
 |---|---|
