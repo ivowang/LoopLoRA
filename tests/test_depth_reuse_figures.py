@@ -37,3 +37,14 @@ def test_small_probes_use_the_common_cap_as_denominator():
     np.testing.assert_allclose(cube[0,2,:2],[1.,.75])
     with pytest.raises(ValueError):
         f.fractions(points[:-1])
+
+
+def test_draw_all_full_comparison_panels(tmp_path):
+    pytest.importorskip('matplotlib')
+    cells=s.existing('inflora')
+    result={'tag':'ouro-crg','cells':cells,'metrics':f.a.analyze(cells)}
+    arms={m:result for m in ('ours','inflora','tied','pooled','lora','r10','fisher','historical','penalty')}
+    arms.update(mixed={'cells':s.existing('mixed'),'metrics':f.a.analyze(s.existing('mixed'))})
+    for name,draw in [('shifts',f.shifts),('differences',f.task_differences),('scores',f.levels)]:
+        f.export(draw('crg',arms),tmp_path,name,False)
+        assert (tmp_path/(name+'.pdf')).read_bytes()[:4]==b'%PDF'

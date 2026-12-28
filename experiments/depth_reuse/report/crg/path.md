@@ -34,6 +34,21 @@
 | 9 | string_manipulation | 46.88 | +45.31 | -0.20 | jugs | -1.56 | 45.83 |
 | 10 | ab | 94.92 | +94.92 | +0.22 | base_conversion | -0.39 | 50.94 |
 
+## 逐轮复用
+
+| 阶段 | 训练项 | 刚学完 | 学习增量 | 旧项变化 | 变化最小的旧项 | 最小变化 | 已见均分 |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 1 | base_conversion | 3.91 | — | — | — | — | 3.91 |
+| 2 | binary_alternation | 79.69 | +79.69 | -2.73 | base_conversion | -2.73 | 40.43 |
+| 3 | binary_matrix | 98.83 | +98.83 | -2.54 | binary_alternation | -4.69 | 58.20 |
+| 4 | caesar_cipher | 0.00 | +0.00 | -3.52 | binary_alternation | -10.16 | 41.02 |
+| 5 | cryptarithm | 0.39 | +0.39 | +1.56 | binary_matrix | +0.00 | 34.14 |
+| 6 | isomorphic_strings | 84.77 | +84.77 | -2.73 | binary_alternation | -12.11 | 40.30 |
+| 7 | jugs | 36.33 | +36.33 | -1.04 | binary_alternation | -5.08 | 38.84 |
+| 8 | rotate_matrix | 99.22 | +91.41 | -8.26 | binary_matrix | -49.61 | 39.16 |
+| 9 | string_manipulation | 51.56 | +51.56 | +0.73 | jugs | -1.95 | 41.19 |
+| 10 | ab | 97.66 | +97.66 | -0.43 | binary_matrix | -3.12 | 46.45 |
+
 ## Multi-depth Fisher 8
 
 | 阶段 | 训练项 | 刚学完 | 学习增量 | 旧项变化 | 变化最小的旧项 | 最小变化 | 已见均分 |

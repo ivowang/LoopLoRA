@@ -228,7 +228,7 @@ def shifts(key,arms):
     ax=fig.add_axes([.365,.063,.428,.022])
     cbar=fig.colorbar(im,cax=ax,orientation='horizontal')
     cbar.outline.set_visible(False)
-    cbar.set_ticks([-mx,0,mx],['Loss   '+f'−{mx:g}','0 pp',f'+{mx:g}'+'   Gain'])
+    cbar.set_ticks([-mx,0,mx],labels=['Loss   '+f'−{mx:g}','0 pp',f'+{mx:g}'+'   Gain'])
     return fig
 
 
