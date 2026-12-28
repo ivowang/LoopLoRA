@@ -1,6 +1,6 @@
 # Ouro 的逐轮历史子空间复用实验
 
-[方法与局部最优性](../../docs/studies/depth-reuse/method.md) · [逐题动机](../../docs/studies/long-training-retention/headroom.md) · [实现计划](../../docs/superpowers/plans/2026-12-28-depth-reuse.md)
+[结果、阶段矩阵与成本](report/README.md) · [方法与局部最优性](../../docs/studies/depth-reuse/method.md) · [逐题动机](../../docs/studies/long-training-retention/headroom.md) · [实现计划](../../docs/superpowers/plans/2026-12-28-depth-reuse.md)
 
 ## 预先固定的比较
 
@@ -107,3 +107,33 @@ $$
 
 
 两种诊断用独立目录 `current-off`、`bounded`，在完成训练和小矩阵归档后执行 `bash experiments/depth_reuse/run.sh cpu intervention crg current-off` 或 `bash experiments/depth_reuse/run.sh cpu intervention crg bounded`。在每个目录执行原来的 `evaluate`。TRACE 使用去补齐运行目录并替换 `crg` 为 `trace`。归档前从父权重和每阶段系数重新计算并逐一匹配因子摘要。解码器的 `kind=primary` 只标识原始计分通道，组别由独立清单区分。SwanLab 的诊断组使用 `depth-reuse-diagnostic-*`，按响应上限缩放的分差方向为校正后减原模型。
+
+## 从检查点到论文表格
+
+CPU 归档使用训练时的冻结源码，核验过程对照 `records/schedule.json` 中的批宽，以种子 101 从每个任务的原始池重建所有索引。重建出的 256k 序列必须与冻结协议的完整摘要相同。每步还核对任务、训练题数、监督 token 数、微批数和索引摘要，检查所有已提交分支保持原样。两组顺序训练中使用额外分支的方法与本组 InfLoRA 分别比对首任务的全部更新与权重。已有的 CRG 基线按内容摘要读取原始归档。
+
+以下以原生 CRG 为例。`tracking` 与训练并行，在写出训练清单后启动。`response` 仅用于 `ours`、`tied` 和 `pooled`。权重转换、解码、归档和 SwanLab 验证均须使用对应实验的根目录。
+
+```bash
+run=experiments/depth_reuse/run.sh
+bash "$run" cpu tracking ouro-crg ours
+bash "$run" cpu tracking ouro-crg ours --verify
+bash "$run" cpu audit crg ours --archive train
+bash "$run" 0 evaluate ouro-crg ours
+bash "$run" cpu audit crg ours --archive eval
+bash "$run" cpu score_tracking crg ours
+bash "$run" cpu score_tracking crg ours --verify
+bash "$run" cpu audit crg ours
+```
+
+- 逐步训练指标在阶段首步、每 10 步和末步镜像到私有项目 `loora`，完整日志保存在 `records/<组>/<方法>-training.json.gz`。生成分数按任务和训练阶段镜像。归档前从远程逐一核对上传值。外部控制权重与冻结干预从 `evaluate` 开始，不产生训练日志。
+- 报告组名分别为 `crg`、`trace`、`trace-native`，训练标签为 `ouro-crg` 和 `ouro-trace`。使用 `trace` 时导出 `DEPTH_REUSE_ROOT` 指向去补齐目录。两种 TRACE 设置对应不同计算路径和权重摘要。
+- 各方法生成记录保留原始题目 ID 或 ID 顺序摘要、逐题得分、终止条件、生成长度、提示簇和模型摘要。题目、答案、SwanLab 账户凭证和完整模型不纳入 Git。以前的 CRG 存档仅有二值逐题结果和 ID 摘要，题目均为独立提示簇。
+
+从仓库根目录可离线重算。采用 Python 3.11 与 NumPy。常规核验只包含已提交的完整组。`--complete` 额外要求全部主组、原生复核、补充参照与解码干预齐备。
+
+```bash
+python -m experiments.depth_reuse.forecast_report --check
+python -m experiments.depth_reuse.report
+python -m experiments.depth_reuse.report --check
+```

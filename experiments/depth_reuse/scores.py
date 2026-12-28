@@ -131,6 +131,25 @@ def same_first(a,b):
     return sum(len(r['values']) for r in first[0])
 
 
+def check_reference(cfg,rows):
+    proof = cfg['archive']
+    serial = cfg['arm']!='mixed'
+    refs = l.schedule(cfg['tag'],cfg['compute']=='packed')[1]
+    if not serial:
+        refs = refs[-1:]
+    require(len(rows)==len(refs)==len(proof['hashes']) and cfg['clock']==('stage' if serial else 'continuous'),
+            'Unmatched archive cutoffs')
+    prior = 0
+    for info,ref,key in zip(rows,refs,proof['hashes'],strict=True):
+        expected = dict(method=proof['method'],path=proof['path'],model=proof['model'],fingerprint=key)
+        require(info['source']==cfg['compute'] and info['archive']==expected
+                and info['signature']==digest(cfg) and info['training']=='external_archive'
+                and info['optimizer_step_source']=='archive_schedule' and info['optimizer_step']==ref['g']-prior
+                and all(info[k]==ref[k] for k in ('g','stage','tokens','examples')),
+                'Changed reference provenance or optimizer step')
+        prior = ref['g']
+
+
 def verify(key,arm,record,root=l.ROOT):
     tag,packed = l.GROUPS[key]
     require(arm in allowed(key) and not (key=='crg' and arm in FROZEN), 'Wrong evaluation group')
@@ -158,6 +177,8 @@ def verify(key,arm,record,root=l.ROOT):
         require(manifest['training']=='external_archive' and manifest['protocol']==l.SOURCE
                 and digest(manifest)==REFERENCE_MANIFEST[(key,arm)]
                 and manifest['compute']==('packed' if packed else 'native'), 'Unmatched archived model')
+    if arm in ('fisher','mixed','historical'):
+        check_reference(manifest,data['stages'])
     count = validate(tag,arm,data['cells'])
     stages = {s['stage']:s for s in data['stages']}
     require(list(stages)==sorted({r['k'] for r in data['cells']}) and len(stages)==len(data['stages']),

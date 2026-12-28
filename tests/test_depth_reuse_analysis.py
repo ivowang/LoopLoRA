@@ -90,3 +90,17 @@ def test_cannot_compare_partial_matrices_as_serial_runs():
         a.compare(toy(),toy()[-3:],draws=10)
     with pytest.raises(ValueError):
         a.compare(toy(),toy()[3:],draws=0)
+
+
+def test_rolling_intervention_does_not_form_a_retention_curve():
+    disabled = [dict(row,method='current-off') for row in toy()]
+    with pytest.raises(ValueError):
+        a.analyze(disabled)
+    with pytest.raises(ValueError):
+        a.compare(disabled,toy(),draws=2)
+    disabled[4].update(values=[0.,0.],score=0.)
+    affected = a.intervention(toy(),disabled,'current-off')
+    assert len(affected)==2 and affected[0]['new']==75. and affected[0]['old']==0.
+    assert affected[0]['stage']==2 and affected[1]['stage']==3
+    bounded=[dict(row,method='bounded') for row in disabled]
+    assert a.intervention(toy(),bounded,'bounded')[0]['new']==-75.

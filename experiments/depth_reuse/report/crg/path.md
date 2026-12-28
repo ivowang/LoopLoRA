@@ -1,0 +1,80 @@
+# CRG · 原生训练 · 学习每个新任务后发生的变化
+
+[本组汇总](README.md) · [每次切换对旧任务的变化](transitions.csv)
+
+旧项变化为本阶段减上阶段，只计此前已学任务，正值为净提升。最小变化列保留符号。该阶段的新任务学习增量和旧项变化分别描述不同的任务集合。
+
+## LoRA
+
+| 阶段 | 训练项 | 刚学完 | 学习增量 | 旧项变化 | 变化最小的旧项 | 最小变化 | 已见均分 |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 1 | base_conversion | 5.47 | — | — | — | — | 5.47 |
+| 2 | binary_alternation | 79.69 | +79.69 | -3.52 | base_conversion | -3.52 | 40.82 |
+| 3 | binary_matrix | 99.61 | +99.61 | -20.90 | binary_alternation | -41.80 | 46.48 |
+| 4 | caesar_cipher | 0.00 | +0.00 | -24.87 | binary_matrix | -66.80 | 16.21 |
+| 5 | cryptarithm | 0.00 | +0.00 | +0.98 | binary_matrix | -9.38 | 13.75 |
+| 6 | isomorphic_strings | 91.41 | +35.94 | -8.67 | binary_alternation | -23.05 | 19.47 |
+| 7 | jugs | 31.25 | +31.25 | -2.28 | binary_alternation | -16.41 | 19.20 |
+| 8 | rotate_matrix | 99.61 | +87.50 | -1.84 | jugs | -12.11 | 27.64 |
+| 9 | string_manipulation | 54.69 | +48.44 | -10.30 | rotate_matrix | -56.64 | 21.48 |
+| 10 | ab | 93.75 | +93.75 | -0.43 | rotate_matrix | -16.02 | 28.32 |
+
+## InfLoRA 8
+
+| 阶段 | 训练项 | 刚学完 | 学习增量 | 旧项变化 | 变化最小的旧项 | 最小变化 | 已见均分 |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 1 | base_conversion | 3.91 | — | — | — | — | 3.91 |
+| 2 | binary_alternation | 48.05 | +48.05 | +0.00 | base_conversion | +0.00 | 25.98 |
+| 3 | binary_matrix | 99.61 | +99.61 | -0.20 | binary_alternation | -0.39 | 50.39 |
+| 4 | caesar_cipher | 0.00 | +0.00 | -0.39 | base_conversion | -1.17 | 37.50 |
+| 5 | cryptarithm | 0.39 | +0.39 | -0.20 | binary_alternation | -0.78 | 29.92 |
+| 6 | isomorphic_strings | 85.55 | +80.47 | +0.08 | base_conversion | -0.39 | 39.26 |
+| 7 | jugs | 31.64 | +31.64 | +0.07 | binary_alternation | -1.17 | 38.23 |
+| 8 | rotate_matrix | 99.22 | +96.09 | +0.06 | base_conversion | -0.39 | 45.90 |
+| 9 | string_manipulation | 46.88 | +45.31 | -0.20 | jugs | -1.56 | 45.83 |
+| 10 | ab | 94.92 | +94.92 | +0.22 | base_conversion | -0.39 | 50.94 |
+
+## Multi-depth Fisher 8
+
+| 阶段 | 训练项 | 刚学完 | 学习增量 | 旧项变化 | 变化最小的旧项 | 最小变化 | 已见均分 |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 1 | base_conversion | 8.59 | — | — | — | — | 8.59 |
+| 2 | binary_alternation | 80.86 | +73.44 | +0.00 | base_conversion | +0.00 | 44.73 |
+| 3 | binary_matrix | 99.61 | +99.61 | -1.17 | binary_alternation | -1.56 | 62.24 |
+| 4 | caesar_cipher | 0.00 | +0.00 | -0.39 | binary_alternation | -1.56 | 46.39 |
+| 5 | cryptarithm | 0.00 | +0.00 | -0.78 | base_conversion | -1.95 | 36.48 |
+| 6 | isomorphic_strings | 90.62 | +40.23 | +0.08 | binary_alternation | -0.39 | 45.57 |
+| 7 | jugs | 29.30 | +28.12 | +0.13 | isomorphic_strings | -0.78 | 43.36 |
+| 8 | rotate_matrix | 100.00 | +78.91 | +0.06 | binary_alternation | -0.78 | 50.49 |
+| 9 | string_manipulation | 49.61 | +47.27 | -0.73 | isomorphic_strings | -2.73 | 49.74 |
+| 10 | ab | 97.66 | +97.66 | -0.35 | binary_alternation | -1.95 | 54.22 |
+
+## 历史 InfLoRA 8
+
+| 阶段 | 训练项 | 刚学完 | 学习增量 | 旧项变化 | 变化最小的旧项 | 最小变化 | 已见均分 |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 1 | base_conversion | 3.91 | — | — | — | — | 3.91 |
+| 2 | binary_alternation | 75.78 | +62.89 | +0.39 | base_conversion | +0.39 | 40.04 |
+| 3 | binary_matrix | 100.00 | +100.00 | +0.39 | base_conversion | -0.39 | 60.29 |
+| 4 | caesar_cipher | 0.00 | +0.00 | -0.26 | binary_alternation | -1.56 | 45.02 |
+| 5 | cryptarithm | 0.39 | +0.39 | -0.20 | base_conversion | -0.78 | 35.94 |
+| 6 | isomorphic_strings | 90.62 | +72.66 | +0.00 | base_conversion | -0.39 | 45.05 |
+| 7 | jugs | 37.89 | +37.11 | +0.20 | isomorphic_strings | -0.39 | 44.20 |
+| 8 | rotate_matrix | 99.22 | +95.70 | +0.22 | binary_matrix | -0.39 | 51.27 |
+| 9 | string_manipulation | 48.44 | +48.44 | -0.05 | base_conversion | -0.39 | 50.91 |
+| 10 | ab | 95.70 | +95.70 | -0.52 | string_manipulation | -1.56 | 54.92 |
+
+## InfLoRA 8 + 历史响应正则
+
+| 阶段 | 训练项 | 刚学完 | 学习增量 | 旧项变化 | 变化最小的旧项 | 最小变化 | 已见均分 |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 1 | base_conversion | 3.91 | — | — | — | — | 3.91 |
+| 2 | binary_alternation | 56.25 | +56.25 | +0.00 | base_conversion | +0.00 | 30.08 |
+| 3 | binary_matrix | 99.61 | +99.61 | +1.17 | base_conversion | +1.17 | 54.04 |
+| 4 | caesar_cipher | 0.00 | +0.00 | -0.26 | base_conversion | -0.78 | 40.33 |
+| 5 | cryptarithm | 0.00 | +0.00 | +0.10 | base_conversion | -0.39 | 32.34 |
+| 6 | isomorphic_strings | 85.55 | +85.55 | -0.62 | binary_alternation | -2.73 | 40.69 |
+| 7 | jugs | 33.98 | +33.98 | +0.20 | binary_matrix | +0.00 | 39.90 |
+| 8 | rotate_matrix | 98.83 | +93.75 | +0.28 | binary_matrix | +0.00 | 47.51 |
+| 9 | string_manipulation | 46.48 | +44.92 | +0.05 | isomorphic_strings | -1.17 | 47.44 |
+| 10 | ab | 97.27 | +97.27 | -0.22 | base_conversion | -0.39 | 52.23 |

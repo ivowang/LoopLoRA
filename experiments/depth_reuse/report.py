@@ -1,0 +1,450 @@
+"""Build the paper-facing score tables exclusively from verified, complete records."""
+import argparse
+import csv
+from io import StringIO
+from math import fsum
+from statistics import fmean
+
+from . import analysis as a, audit, ledger as l, scores as s
+from .forecast_report import REPORT as FORECAST
+from experiments.long_training_retention.catalog import require
+
+OUT = FORECAST.parent
+TITLE = {'crg':'CRG · 原生训练','trace':'TRACE · 去补齐训练','trace-native':'TRACE · 原生补齐复核'}
+METRIC = dict(A='即时 A',P='终点 P',gap='净降 A−P',F='旧项净降 F',learn='学习增量',loss='下降量',gain='回升量')
+SAME_HOST = l.ARMS|{'penalty'}
+
+
+def num(v,sign=False):
+    if v is None:
+        return '—'
+    v = 0. if abs(v)<.005 else v
+    return f'{v:+.2f}' if sign else f'{v:.2f}'
+
+
+def table(head,rows):
+    def render(row):
+        require(len(row)==len(head),'Wrong table width')
+        return '| '+' | '.join(str(h) for h in row)+' |'
+    return '\n'.join([render(head),render(['---']+['---:']*(len(head)-1)),*[render(r) for r in rows]])
+
+
+def to_csv(rows):
+    buf = StringIO()
+    writer = csv.DictWriter(buf,fieldnames=list(rows[0]),lineterminator='\n')
+    writer.writeheader()
+    writer.writerows(rows)
+    return buf.getvalue()
+
+
+def combine(*sections):
+    return '\n\n'.join(v for v in sections if v)+'\n'
+
+
+def collect(root=l.ROOT,strict=False):
+    data = {}
+    for key in l.GROUPS:
+        arms = {}
+        for arm in s.allowed(key):
+            receipt = root/key/'tracking'/f'{arm}.json'
+            if not receipt.exists():
+                require(not strict,f'Missing {key}/{arm}')
+                continue
+            d = audit.verify(key,arm,root=root)
+            if arm not in s.intervention.MODES:
+                d.update(metrics=a.analyze(d['cells']))
+            arms[arm] = d
+        if arms:
+            audit.cohorts(key,arms)
+            data[key]=arms
+    return data
+
+
+def totals(arms,order):
+    rows = []
+    for arm in order:
+        if arm in arms and arm not in s.intervention.MODES:
+            x = arms[arm]['metrics']
+            rows.append([s.NAMES[arm],*[num(x[k]) for k in METRIC]])
+    return table(['方法',*METRIC.values()],rows) if rows else ''
+
+
+def contrasts(key,arms,draws=a.DRAWS):
+    if 'ours' not in arms:
+        return {}
+    return {ref:a.compare(arms['ours']['cells'],item['cells'],
+                          draws if ref in SAME_HOST and key!='trace-native' else 0)
+            for ref,item in arms.items() if ref not in ('ours','mixed',*s.intervention.MODES)}
+
+
+def name(key):
+    return TITLE[key].split(' · ')[0]
+
+
+def main_page(checked,out):
+    rows = []
+    sections = []
+    for key,(tag,_) in l.GROUPS.items():
+        arms = checked.get(key,{})
+        expected = s.MAIN if key!='trace-native' else s.EXPECTED[key]
+        count = sum(arm in arms for arm in expected)
+        route = f'[{TITLE[key]}]({key}/README.md)' if arms else TITLE[key]
+        n = sum(arms[x]['count'] for x in expected if x in arms)
+        rows.append([route,f'{count}/{len(expected)}',f'{n:,}',len(l.TASKS[tag]),f'{l.STEPS[tag]:,}',
+                     f'{l.TARGETS[tag]:,}'])
+        if not arms:
+            continue
+        sections += [f'## {TITLE[key]}',
+                     f'[全部阶段矩阵]({key}/matrices.md) · [各任务分数与得失]({key}/tasks.md) · '
+                     f'[逐项变化]({key}/path.md) · [比较与区间]({key}/paired.md) · [成本与校验]({key}/training.md)',
+                     totals(arms,expected)]
+        if key=='crg' and set(arms)&set(s.SUPPLEMENT):
+            sections += ['**CRG 补充参照**　历史 InfLoRA 来自另一台训练机器。历史响应正则为既有同机实验，'
+                         '在每次任务切换时额外读取当期 1,600 条训练记录。二者在同一台机器上复评。',
+                         totals(arms,s.SUPPLEMENT)]
+        if set(arms)&set(s.intervention.MODES):
+            sections += [f'[关闭当期额外分支与历史响应缩放]({key}/interventions.md)']
+        if (out/key/'figures/README.md').exists():
+            sections += [f'[论文图与原始数据]({key}/figures/README.md)']
+    return combine('# 逐轮复用历史子空间 · Ouro 256k',
+                   '[论文 §4.21](../../../paper.md#421-逐轮复用历史子空间) · '
+                   '[方法](../../../docs/studies/depth-reuse/method.md) · [实验与复算](../README.md) · '
+                   '[一阶预测与实测 CE](forecast/README.md) · [脱敏记录](../records/)',
+                   '每个方法只在全部阶段完成、逐题重算通过、远程指标核对后列入。分母为各组预先指定的配置数。'
+                   '补充参照和解码干预另列。混合训练只计终点。每个配置均为 256,000 题次，种子 101，'
+                   '四轮计算，末轮监督，同一原生 vLLM 贪心解码和开发集。',
+                   table(['基准及训练方式','完整配置','已核对题次','任务','每条轨迹更新数','每条轨迹监督 token'],rows),
+                   '分数均为百分制，各任务等权。A 为对角线均值，P 为末行均值。净降 A−P 包含最后一项的零变化，'
+                   '旧项净降 F 仅取前 T−1 项。学习增量取第 2 到第 T 项刚学完减去学习前的均值。'
+                   '下降量和回升量分别对逐题下降和增加取正部，再按任务等权平均，两者之差等于 A−P。',
+                   'CRG 的 LoRA、InfLoRA 使用此前同机重跑的完整记录。CRG 的 Multi-depth Fisher 与 mixed '
+                   '使用异机训练、本机同协议解码的既有记录。TRACE 的这两项从对应计算路径的历史权重在本机重评。'
+                   '各表注明来源，训练计算路径之间没有替换分数。',*sections)
+
+
+def matrices(key,arms):
+    tag,_ = l.GROUPS[key]
+    names = l.TASKS[tag]
+    head = ['阶段与训练项',*[f'{j:02}' for j in range(1,len(names)+1)],'已见均分']
+    captions = [' · '.join(f'{i:02} {task}' for i,task in enumerate(names,1))]
+    notes = ('每项 256 道开发题。得分为严格 pass@1 乘 100。' if key=='crg' else
+             'C-STANCE、FOMC、NumGLUE 按精确匹配，ScienceQA 按准确率，MeetingBank 按 ROUGE-L，'
+             'Py150 按编辑相似度，20Minuten 按 SARI。原始评分不额外去首尾空白。')
+    sections = [f'# {TITLE[key]} · 阶段 × 评测任务','[本组汇总](README.md) · [逐单元格 CSV](cells.csv)',
+                '列按任务顺序编号。粗体为刚学完该项。右上三角记录尚未训练的任务，已见均分只计当前和过去任务。'
+                '同一行的各任务使用同一份权重。'+notes,*captions]
+    n = len(names)
+    for arm,row in arms.items():
+        cells = row['cells']
+        rows = []
+        for i in range(0,len(cells),n):
+            group = cells[i:i+n]
+            k = group[0]['k']
+            label = '混合终点' if arm=='mixed' else f'{k:02} · {names[k-1]}'
+            values = [num(r['score']*100) for r in group]
+            if arm not in ('mixed','current-off'):
+                values[k-1]='**'+values[k-1]+'**'
+            rows.append([label,*values,num(fmean(r['score']*100 for r in group[:k]))])
+        extra = '（冻结检查点干预）' if arm in s.intervention.MODES else ''
+        if arm in s.SUPPLEMENT and key=='crg':
+            extra='（补充参照）'
+        sections += [f'## {s.NAMES[arm]}{extra}',table(head,rows)]
+    return combine(*sections)
+
+
+def task_page(key,arms):
+    parts = [f'# {TITLE[key]} · 每项任务的即时学习与保留',
+             '[本组汇总](README.md) · [分项 CSV](tasks.csv) · [完整矩阵](matrices.md)',
+             '进入前为前一阶段在该任务上的分数。学习增量为 A 减进入前。下降与回升按题计算正部，'
+             '取该任务全体题目的均值。分数相同的题贡献零。首任务没有进入前观测。']
+    cols = ['任务','题数','进入前','学习增量','即时 A','终点 P','A−P','下降','回升','终点截断率']
+    keys = ('before','learn','A','P','gap','loss','gain','cap')
+    for arm,item in arms.items():
+        if arm in s.intervention.MODES:
+            continue
+        t = item['metrics']['tasks']
+        rows = [[r['task'],r['rows'],*[num(r[k]) for k in keys]] for r in t]
+        parts += [f'## {s.NAMES[arm]}',table(cols,rows)]
+        if key=='crg' and arm!='mixed':
+            parts += [table(['任务','对变错','错变对','不变','终点格式有效率'],
+                            [[v['task'],v['down'],v['up'],v['same'],num(v['valid'])] for v in t])]
+        if key!='crg':
+            parts += [table(['任务','终点原始','去空白诊断','分数下降题','分数上升题','不变题'],
+                            [[v['task'],num(v['P']),num(v['trimmed']),v.get('down','—'),
+                              v.get('up','—'),v.get('same','—')] for v in t])]
+    return combine(*parts)
+
+
+def path_page(key,arms):
+    parts = [f'# {TITLE[key]} · 学习每个新任务后发生的变化',
+             '[本组汇总](README.md) · [每次切换对旧任务的变化](transitions.csv)',
+             '旧项变化为本阶段减上阶段，只计此前已学任务，正值为净提升。最小变化列保留符号。'
+             '该阶段的新任务学习增量和旧项变化分别描述不同的任务集合。']
+    for arm,item in arms.items():
+        if arm in ('mixed',*s.intervention.MODES):
+            continue
+        rows = []
+        for x in item['metrics']['paths']:
+            losses = x['old_shifts']
+            low = min(losses) if losses else None
+            worst = item['metrics']['tasks'][losses.index(low)]['task'] if losses else '—'
+            rows.append([x['stage'],x['task'],num(x['new']),num(x['learn'],True),num(x['old_change'],True),
+                         worst,num(low,True),num(x['seen'])])
+        parts += [f'## {s.NAMES[arm]}',table(['阶段','训练项','刚学完','学习增量','旧项变化','变化最小的旧项',
+                                            '最小变化','已见均分'],rows)]
+    return combine(*parts)
+
+
+def point(d,k):
+    text = num(d[k],True)
+    if k in d['ci']:
+        lo,hi = d['ci'][k]
+        text += f' [{num(lo,True)}, {num(hi,True)}]'
+    return text
+
+
+def paired_page(key,arms):
+    pairs = contrasts(key,arms)
+    intro = [f'# {TITLE[key]} · 逐轮复用减对照方法',
+             '[本组汇总](README.md) · [各任务数值](tasks.md)',
+             '保留贡献等于对照的 A−P 减逐轮复用的 A−P。终点差 = 即时差 + 保留贡献。'
+             '区间按任务分层，在任务内重抽同一组提示簇，簇中题目一起抽取，以重抽后的题数加权。'
+             '任务等权，重复 10,000 次，列 2.5% 和 97.5% 分位点。同机训练的配对区间只反映开发题抽样，'
+             '未纳入训练种子、顺序和多重比较修正。不同训练机器仅列观测差值。']
+    if not pairs:
+        return combine(*intro,'两条完整的同题轨迹通过核验后再计算差值。')
+    cols = ('A','retention','P','learn')
+    intro += [table(['对照','即时差','保留贡献','终点差','学习增量差'],
+                   [[s.NAMES[arm],*[point(v,k) for k in cols]] for arm,v in pairs.items()]),
+              '下表每次从已训练好的评测结果中删除一项，按剩余任务等权重新计算终点差。所有训练过程固定。'
+              '胜、平、负按单项终点分差计数。',
+              table(['对照','胜 / 平 / 负','最大分差任务','去掉该项后','最大留一差值'],
+                    [[s.NAMES[arm],f"{v['wins']} / {len(v['tasks'])-v['wins']-v['losses']} / {v['losses']}",
+                      v['largest'],num(v['without_best'],True),num(v['without_worst'],True)]
+                     for arm,v in pairs.items()])]
+    for arm,v in pairs.items():
+        intro += [f'## 相对 {s.NAMES[arm]}',
+                  table(['评测任务','即时差','保留贡献','终点差','学习增量差'],
+                        [[d['task'],*[num(d[k],True) for k in cols]] for d in v['tasks']])]
+    return combine(*intro)
+
+
+def training_page(key,arms):
+    checked = audit.cohorts(key,arms)
+    parts = [f'# {TITLE[key]} · 训练、生成与审计',
+             '[本组汇总](README.md) · [记录目录](../../records/) · [训练分段](training.csv)',
+             '训练时间取检查点记录的累计墙钟，含开启与提交阶段的标定、不含排队和独立的评测进程。'
+             '峰值为 PyTorch 最大已分配显存。生成时间为逐单元格解码耗时之和。'
+             '日志列为核验过的 SwanLab 标量数。已有对照仅列本次核对的复评数据。']
+    cost = []
+    for arm,d in arms.items():
+        if 'tape' in d:
+            stages = d['tape']['stages']
+            m = max(t['opened']['parameters'] for t in stages)
+            extra = 128*(len(stages)-1) if arm in l.BRANCH else 0
+            dt = f"{d['elapsed']/3600:.3f}"
+            mem = f"{d['peak']/2**30:.2f}"
+            fields = [f'{m:,}',d['steps'],d['micro'],extra,extra,dt,mem,d['synced']]
+        else:
+            fields = ['—']*8
+        cost.append([s.NAMES[arm],*fields,d['count'],num(sum(v['elapsed'] for v in d['cells'])/60),d['scores_synced']])
+    parts += [table(['方法','最多可训参数','步数','微批','额外前向题次','额外反传题次','训练 h','GiB','训练日志',
+                    '解码题次','生成 min','评测日志'],cost),
+              '额外前向指每一项结束后更新分轮二阶矩的样本数。额外反传包括当前项对末轮 CE 的前向和反向。'
+              'InfLoRA 自身进入与离开每项各有 128 题的标定，另计。LoRA 连续使用同一优化器。']
+    if checked:
+        parts += ['## 首任务核对',
+                  '训练组与同机静态 InfLoRA 比较。冻结权重干预与父模型比较。统计训练事件和结束因子均匹配的步数，'
+                  '以及生成文本、长度、截断、格式和分数一致的题数。',
+                  table(['方法','训练步','逐题生成'],[[s.NAMES[arm],v.get('steps','—'),v['answers']]
+                                                   for arm,v in checked.items()])]
+    for arm,d in arms.items():
+        if 'tape' not in d:
+            continue
+        tape = d['tape']
+        sig = tape['complete']['signature']
+        parts += [f'## {s.NAMES[arm]}',
+                  f'[完整训练事件、模型因子摘要与远端校验](../../records/{key}/{arm}-training.json.gz) · '
+                  f'[逐题数值与生成摘要](../../records/{key}/{arm}-scores.json.gz)',
+                  f'协议摘要 `{sig}`。激活保留调度与原生梯度完全相同的抽查次数为 {d["checks"]}。']
+        rows = []
+        for x in training_rows(d):
+            rows.append([x['stage'],x['task'],x['end'],x['tokens'],x['parameters'],num(x['shared_rank']),
+                         num(x['extra_rank']),num(x['ce']),num(x['last_ce']),num(x['seconds'])])
+        parts += [table(['阶段','任务','累计步','本项目标数','可训参数','平均共享秩','平均额外秩','训练 CE',
+                         '末 100 步 CE','秒'],rows)]
+    return combine(*parts)
+
+
+def training_rows(d):
+    tape = d['tape']
+    prev = elapsed = 0
+    for row,bound in zip(tape['stages'],tape['boundaries'],strict=True):
+        k = row['stage']
+        section = tape['events'][prev:row['g']]
+        def ce(events):
+            return sum(x['ce']*x['tokens'] for x in events)/sum(x['tokens'] for x in events)
+        opened = row['opened']
+        r = fmean(x['rank'] for x in opened['projections'].values()) if 'projections' in opened else 8.
+        q = fmean(x['effective_rank'] for x in opened['branch'].values()) if 'branch' in opened else 0.
+        yield dict(arm=d['arm'],stage=k,task=l.TASKS[d['tag']][k-1],start=prev+1,end=row['g'],
+                   tokens=sum(x['tokens'] for x in section),rows=sum(x['rows'] for x in section),
+                   parameters=opened['parameters'],shared_rank=r,extra_rank=q,ce=ce(section),
+                   last_ce=ce(section[-100:]),seconds=bound['elapsed']-elapsed,history_seconds=bound['history_seconds'],
+                   gradient_seconds=opened.get('gradient_seconds',0.),optimizer_step=row['optimizer_step'],
+                   factors=row['factors'])
+        prev,elapsed = row['g'],bound['elapsed']
+
+
+def energies(d):
+    out = []
+    for k in range(2,len(l.TASKS[d['tag']])+1):
+        group = [r for r in d['response'] if r['stage']==k]
+        item = {q:fsum(x[q] for x in group) for q in ('shared','extra','cross','joint')}
+        out.append(dict(arm=d['arm'],stage=k,task=l.TASKS[d['tag']][k-1],rho=s.intervention.limit(item),**item))
+    return out
+
+
+def response_page(key,arms):
+    parts = [f'# {TITLE[key]} · 实际提交的权重在历史输入上的响应能量',
+             '[本组汇总](README.md) · [各阶段合计](response.csv) · [逐层、逐轮能量](response-by-layer.csv)',
+             '每行将本项真实 FP32 增量作用于进入任务时保存的旧输入二阶矩。按 48 个 Q/V 投影、四轮加总。'
+             '联合能量等于共享、额外和交叉三项之和。这里没有岭项、BF16 合并舍入、后续隐状态传播或旧题重放。'
+             '各方法从第二次切换开始进入的模型和历史统计可能不同。']
+    for arm,d in arms.items():
+        if 'response' not in d:
+            continue
+        values = energies(d)
+        parts += [f'## {s.NAMES[arm]}',
+                  table(['阶段','任务','共享','额外','交叉','联合','额外 / 共享'],
+                        [[r['stage'],r['task'],num(r['shared']),num(r['extra']),num(r['cross'],True),num(r['joint']),
+                          f"{r['extra']/r['shared']:.1%}" if r['shared'] else '—'] for r in values])]
+    return combine(*parts)
+
+
+def intervention_page(key,arms):
+    parts = [f'# {TITLE[key]} · 同一检查点的生成干预',
+             '[预先指定的干预方法](../../README.md#补充的生成干预) · [完整矩阵](matrices.md)',
+             '所有分差按同一阶段的同一批题计算，单位为百分点。旧项为前面各个任务等权，新项为当前任务。'
+             '首项不存在额外分支，逐条核对该项检查点上的全部答案。两种干预均不更新训练状态或重新训练。']
+    for mode in s.intervention.MODES:
+        if mode not in arms:
+            continue
+        rows = a.intervention(arms['ours']['cells'],arms[mode]['cells'],mode)
+        names = ['学习阶段','当前任务','新项差','旧项差','已见差']
+        result = [[x['stage'],x['task'],num(x['new'],True),num(x['old'],True),num(x['seen'],True)] for x in rows]
+        if mode=='current-off':
+            parts += ['## 打开当期额外分支的边际作用',
+                      '原模型减关闭当期分支。旧分支始终保留。被关闭的分支会在下一阶段恢复，不对该矩阵计算跨阶段遗忘。']
+        else:
+            parts += ['## 按历史响应缩放',
+                      '解码前缩放各次提交的额外输出。分差为缩放后减原模型。ρ 只对应当期提交，之前提交保留各自的系数。']
+            names.append('当期 ρ')
+            for row,energy in zip(result,energies(arms['ours']),strict=True):
+                row.append(f"{energy['rho']:.5f}")
+        parts += [table(names,result),
+                  f"切换等权均值为新项 {num(fmean(x['new'] for x in rows),True)}，"
+                  f"旧项 {num(fmean(x['old'] for x in rows),True)}。"]
+    return combine(*parts)
+
+
+def data_files(arms):
+    cells,tasks,changes,training,totals_by_layer,by_depth = [],[],[],[],[],[]
+    for arm,d in arms.items():
+        for c in d['cells']:
+            cells.append(dict(arm=arm,k=c['k'],j=c['position'],task=c['task'],n=len(c['values']),score=c['score']*100,
+                              trimmed=fmean(c['trim']),valid=sum(c['valid']) if c['valid'][0]!=-1 else None,
+                              capped=sum(c['length']),generated=sum(c['tokens']),model=c['model'],prompts=c['prompts'],
+                              decoder=c['decoder'],answers=c['texts'],response=c['sha256']))
+        if 'metrics' in d:
+            for x in d['metrics']['tasks']:
+                tasks.append(dict(arm=arm,**{k:x.get(k) for k in ('position','task','rows','before','learn','A','P',
+                    'gap','loss','gain','down','up','same','valid','cap','avg_tokens','trimmed')}))
+            for item in d['metrics']['paths']:
+                for j,v in enumerate(item['old_shifts'],1):
+                    changes.append(dict(arm=arm,k=item['stage'],current=item['task'],j=j,
+                                        old=d['metrics']['tasks'][j-1]['task'],change=v))
+        if 'tape' in d:
+            training.extend(training_rows(d))
+        if 'response' in d:
+            totals_by_layer.extend(energies(d))
+            by_depth.extend(dict(arm=arm,**x) for x in d['response'])
+    data = dict(cells=cells,tasks=tasks,transitions=changes,training=training,response=totals_by_layer,
+                **{'response-by-layer':by_depth})
+    return {key+'.csv':to_csv(rows) for key,rows in data.items() if rows}
+
+
+def index(key,arms,out,files):
+    links = [('matrices.md','阶段 × 任务矩阵'),('tasks.md','即时学习与旧题得失'),('path.md','逐阶段变化'),
+             ('paired.md','分差与置信区间'),('training.md','成本与校验'),('response.md','真实权重响应'),
+             ('interventions.md','冻结权重干预'),('figures/README.md','图表')]
+    routes = ' · '.join(f'[{label}]({path})' for path,label in links if path in files or (out/key/path).is_file())
+    order = s.MAIN if key!='trace-native' else s.EXPECTED[key]
+    parts = [f'# {TITLE[key]} · 256k 开发集','[全部实验](../README.md) · '+routes,
+             '表中只含通过完整性校验的配置。未完成的配置不填零。分数为任务等权的百分制均值。'
+             '原始分数用于全部比较，方向干预、去空白重算和未学习任务分数单列。',
+             totals(arms,order)]
+    if key=='crg' and set(arms)&set(s.SUPPLEMENT):
+        parts += ['## 补充参照',totals(arms,s.SUPPLEMENT)]
+    if key=='crg':
+        parts += ['LoRA 与 InfLoRA 8 取此前同机 256k 重跑，训练和评测均在 A800 上。InfLoRA 8 + 历史响应正则'
+                  '同样来自此前同机实验，另有 14,400 题次的前向标定。Fisher、Mixed LoRA 和历史 InfLoRA 8 '
+                  '为另一台机器训练、在本机 A800 上复评。']
+    elif key=='trace':
+        parts += ['六个本地训练方法使用同一套去补齐计算和 A800。Fisher 与 mixed 取另一台机器上同一计算路径的'
+                  '存档。八项均使用本机原生 vLLM 评测。']
+    else:
+        parts += ['本表为补齐 SDPA 复核。三个对照均为另一台机器训练后在本机评测。与去补齐组分别列出。']
+    items = []
+    for arm in arms:
+        if key=='crg' and arm in s.FROZEN:
+            path = '../../../'+s.FROZEN[arm][0]+'.json.gz'
+        else:
+            path = f'../../records/{key}/{arm}-scores.json.gz'
+        items.append([s.NAMES[arm],f'[逐题数值]({path})',f'[核验记录](../../records/{key}/tracking/{arm}.json)'])
+    parts += ['## 文件', table(['配置','数值与来源','SwanLab'],items)]
+    return combine(*parts)
+
+
+def render(checked,out=OUT,check=False):
+    files = {'README.md':main_page(checked,out)}
+    summary = []
+    for key,arms in checked.items():
+        block = data_files(arms)
+        block.update({'matrices.md':matrices(key,arms),'tasks.md':task_page(key,arms),'path.md':path_page(key,arms),
+                      'paired.md':paired_page(key,arms),'training.md':training_page(key,arms)})
+        if 'response.csv' in block:
+            block['response.md']=response_page(key,arms)
+        if set(arms)&set(s.intervention.MODES):
+            block['interventions.md']=intervention_page(key,arms)
+        if 'training.csv' not in block:
+            block['training.md']=block['training.md'].replace(' · [训练分段](training.csv)','')
+        if 'transitions.csv' not in block:
+            block['path.md']=block['path.md'].replace(' · [每次切换对旧任务的变化](transitions.csv)','')
+        block['README.md']=index(key,arms,out,block)
+        for filename,body in block.items():
+            files[key+'/'+filename]=body
+        for arm,row in arms.items():
+            if 'metrics' in row:
+                role = 'replication' if key=='trace-native' else ('primary' if arm in s.MAIN else 'supplement')
+                summary.append(dict(cohort=key,role=role,method=arm,answers=row['count'],
+                                    **{field:row['metrics'][field] for field in METRIC}))
+    if summary:
+        files['summary.csv'] = to_csv(summary)
+    for name_path,body in files.items():
+        path = out/name_path
+        if check:
+            require(path.exists() and path.read_bytes()==body.encode(),f'Stale report {path}')
+        else:
+            path.parent.mkdir(parents=True,exist_ok=True)
+            path.write_text(body)
+    return len(files)
+
+
+if __name__=='__main__':
+    p=argparse.ArgumentParser(description=__doc__)
+    p.add_argument('--check',action='store_true')
+    p.add_argument('--complete',action='store_true',help='Reject missing groups, including diagnostics')
+    args=p.parse_args()
+    verified=collect(strict=args.complete)
+    print('Report files',render(verified,check=args.check),{k:len(v) for k,v in verified.items()})

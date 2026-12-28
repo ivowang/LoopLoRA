@@ -11,7 +11,9 @@ DRAWS = 10000
 PAIRED = {'task','ids','cluster','prompts','decoder','k','position'}
 
 
-def indexed(cells):
+def indexed(cells, *, diagnostic=False):
+    require(diagnostic or all(r.get('method')!='current-off' for r in cells),
+            'The rolling intervention never defines a retention trajectory')
     n = max(r['position'] for r in cells)
     stages = [n] if len(cells)==n else list(range(1,n+1))
     require(n>1 and [(r['k'],r['position']) for r in cells]==[(k,j) for k in stages for j in range(1,n+1)],
@@ -116,3 +118,19 @@ def compare(left,right,draws=DRAWS):
                 retention=fmean(d['retention'] for d in ds),learn=fmean(d['learn'] for d in ds[1:]),
                 ci=ci,tasks=ds,largest=ds[largest]['task'],without_best=loo[largest],without_worst=max(loo),
                 wins=sum(r['P']>1.e-12 for r in ds),losses=sum(r['P']< -1.e-12 for r in ds))
+
+
+def intervention(parent,trial,mode):
+    base,n,serial = indexed(parent)
+    variant,m,full = indexed(trial,diagnostic=True)
+    require(mode in ('current-off','bounded') and n==m and serial and full
+            and all(variant[key].get('method')==mode for key in variant)
+            and all(base[key][v]==variant[key][v] for v in PAIRED for key in variant),
+            'Invalid diagnostic comparison')
+    effect = 1. if mode=='bounded' else -1.
+    out = []
+    for k in range(2,n+1):
+        vals = [effect*100*(variant[k,j]['score']-base[k,j]['score']) for j in range(1,k+1)]
+        out.append(dict(stage=k,task=base[k,k]['task'],new=vals[-1],old=fmean(vals[:-1]),
+                        seen=fmean(vals),by_position=vals))
+    return out

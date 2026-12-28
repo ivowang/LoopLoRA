@@ -1,0 +1,60 @@
+from pathlib import Path
+
+import pytest
+
+from experiments.depth_reuse import report as r, audit, analysis as a, scores
+
+
+def baseline(arm):
+    d = audit.verify('crg',arm)
+    d.update(metrics=a.analyze(d['cells']))
+    return d
+
+
+def test_table_keeps_mixed_as_endpoint_and_omits_diagnostic_and_secondary():
+    arms = {name:baseline(name) for name in ('mixed','inflora','penalty','historical')}
+    arms['current-off']={}
+    table = r.totals(arms,scores.MAIN)
+    assert '50.94' in table and '55.47' in table and '51.02' in table
+    assert '54.92' not in table and '52.23' not in table and '关闭' not in table
+    assert len([x for x in table.splitlines() if 'Mixed' in x and '—' in x])==1
+
+
+def test_matrices_keep_all_task_columns_and_names():
+    text = r.matrices('crg',{'mixed':baseline('mixed'),'inflora':baseline('inflora')})
+    assert 'base_conversion' in text and 'jugs' in text
+    assert '01 · base_conversion' in text and '10 · ab' in text
+    assert '3.91' in text
+    assert sum(1 for line in text.splitlines() if line.startswith('| ') and ' · ' in line)==10
+    assert text.count('混合终点')==1
+
+
+def test_generate_and_verify_archived_subset_without_torch_or_live_data(tmp_path):
+    checked = {'crg':{name:baseline(name) for name in ('lora','inflora','fisher','mixed')}}
+    r.render(checked,tmp_path,False)
+    paths = list(tmp_path.rglob('*.md'))
+    assert len(paths)>=5
+    for path in paths:
+        text=path.read_text()
+        assert '/data0' not in text and '/root' not in text and 'nan' not in text
+    assert '4/8' in (tmp_path/'README.md').read_text()
+    r.render(checked,tmp_path,True)
+    with (tmp_path/'crg'/'matrices.md').open('a') as f:
+        f.write('x')
+    with pytest.raises(ValueError):
+        r.render(checked,tmp_path,True)
+
+
+def test_reject_missing_arms_before_final_publication(tmp_path):
+    with pytest.raises(ValueError):
+        r.collect(tmp_path,strict=True)
+    assert not list(tmp_path.iterdir())
+
+
+def test_shifts_distinguish_same_host_and_other_training_machines():
+    base=baseline('inflora')
+    arms={'ours':dict(base,arm='ours'),'inflora':base,'fisher':baseline('fisher')}
+    d=r.contrasts('crg',arms,draws=100)
+    assert d['inflora']['P']==0. and d['inflora']['ci']['P']==(0.,0.)
+    assert d['fisher']['P']==pytest.approx(-3.28125)
+    assert not d['fisher']['ci']

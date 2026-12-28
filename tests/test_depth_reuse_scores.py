@@ -55,3 +55,27 @@ def test_first_generation_pair_requires_matching_text():
     changed[4]['texts']='a'*64
     with pytest.raises(ValueError):
         s.same_first(rows,changed)
+
+
+@pytest.mark.parametrize("arm,protocol", [('mixed','native'),('fisher','packed'),('historical','native')])
+def test_reference_receipt_anchors_cutoffs_and_parents(arm,protocol):
+    serial = arm!='mixed'
+    data = dict(path='path.pt',method=arm,model='base')
+    cfg = dict(arm=arm,tag='ouro-trace',compute=protocol,clock='stage' if serial else 'continuous',
+               archive=dict(data,hashes=[str(k) for k in (range(1,9) if serial else [8])]))
+    rows = []
+    prior = 0
+    for v in s.l.schedule('ouro-trace',protocol=='packed')[1]:
+        if not serial and v['stage']!=8:
+            continue
+        rows.append(dict(v,source=protocol,training='external_archive',signature=s.digest(cfg),
+                         optimizer_step=v['g']-prior,optimizer_step_source='archive_schedule',
+                         archive=dict(data,fingerprint=str(v['stage']))))
+        prior=v['g']
+    s.check_reference(cfg,rows)
+    for key,value in [('training','local'),('source','other'),('tokens',-5),('optimizer_step',-1),
+                      ('archive',dict(data,fingerprint='untracked'))]:
+        changed = deepcopy(rows)
+        changed[-1][key]=value
+        with pytest.raises(ValueError):
+            s.check_reference(cfg,changed)
