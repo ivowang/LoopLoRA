@@ -7,7 +7,7 @@ import math
 from pathlib import Path
 import statistics
 
-from . import evidence,generate,tail,within
+from . import evidence,generate,tail,transitions,within
 from .estimate import divide
 from .measure import REPORT,save,SUBSETS
 
@@ -313,6 +313,7 @@ def run(out=REPORT,folder=evidence.RECORDS,arms=generate.ARMS):
                     evidence.check(len(sub)==9,"Incomplete endpoints")
                     interventions.append(dict(**key,level=level,**contrast(sub)))
     save(out/"summary"/"cost.csv",costs)
+    save(out/"summary"/"same-error.csv",[x for arm in arms for x in transitions.analyze(arm,folder)])
     risks=rows(out/"approximation"/"risk.csv")
     save(out/"summary"/"activation.csv",activation_groups(risks))
     parts=[]

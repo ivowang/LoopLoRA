@@ -282,6 +282,57 @@ def switches(plt,data):
     return fig
 
 
+def precision_values(panels,index,row):
+    x,y=[np.concatenate([d[k][index] for d in panels.values()]).astype(float)
+         for k in ("delta","slope")]
+    if (len(x)!=int(row["n"]) or x.shape!=y.shape or not np.isfinite([x,y]).all() or
+        not np.isclose(np.linalg.norm(x-y)/np.linalg.norm(x),float(row["rmse_ratio"]))):
+        raise ValueError("Scatter and reported RMSE do not agree")
+    return x,y
+
+
+def precision_plot(plt,table):
+    from . import evidence
+    fig,axes=plt.subplots(3,4,figsize=(15,12.6))
+    heading(fig,"07","相同训练步在三种数值设置下的优势变化",
+            "每个点为一个开发集抽中位置。横轴为实际变化，纵轴为步前方向导数。小图内两轴同尺度，斜线表示预测等于实测。")
+    fig.subplots_adjust(left=.139,right=.969,bottom=.118,top=.716,hspace=.26,wspace=.26)
+    modes=("bf16","fp32_rounded","fp32")
+    names=("BF16 计算\n已舍入权重","FP32 计算\n已舍入权重","FP32 计算\nFP32 合并")
+    for j,arm in enumerate(ARMS):
+        folder=evidence.RECORDS
+        meta=evidence.read(folder/f"{arm}-precision.json")
+        panels=evidence.unpack(folder/f"{arm}-precision.npz",meta["file"])
+        for i,mode in enumerate(modes):
+            row=one(table,arm=arm,i="",mode=mode)
+            x,y=precision_values(panels,i,row)
+            top=float(np.max(np.abs([x,y])))
+            scale=10**np.floor(np.log10(top))
+            bound=np.ceil(top*1.03/scale*2)*scale/2
+            ax=axes[i,j]
+            ax.set(xlim=(-bound,bound),ylim=(-bound,bound),aspect="equal")
+            ax.axvline(0,lw=.7,color=GRID)
+            ax.axhline(0,lw=.7,color=GRID)
+            ax.plot([-bound,bound],[-bound,bound],color=GRAY,lw=1.,ls="--")
+            ax.scatter(x,y,color=COLORS[j],alpha=.48,s=11,linewidths=0)
+            ax.text(.03,.93,'R = %.3f'%float(row["rmse_ratio"]),transform=ax.transAxes,color=INK,
+                    va="center",fontsize=10)
+            ticks=[-bound,0,bound]
+            ax.set_xticks(ticks,[f"{t:g}" for t in ticks])
+            ax.set_yticks(ticks,[f"{t:g}" for t in ticks])
+            ax.tick_params(length=0,pad=4,labelsize=9)
+            if i==0:
+                ax.set_title(NAMES[j]+f'\n{len(x)} 题',pad=21,color=INK,fontsize=12.5)
+            if j==0:
+                ax.text(-.36,.5,names[i],transform=ax.transAxes,va="center",ha="right",
+                        color=BLUE,fontsize=11.5,linespacing=1.5)
+    fig.text(.04,.059,"R 为相对预测零变化的均方根误差。各小图保留全部点，范围依数据调整。前两行使用完全相同的合并矩阵。",
+             color=GRAY,fontsize=11)
+    fig.text(.04,.029,"仅复核第 15,600 至 15,601 步，投影覆盖四轮。三行均保留同一个冻结底座，FP32 运算可能使用不同计算内核。",
+             color=GRAY,fontsize=11)
+    return fig
+
+
 def run(out=REPORT):
     from experiments.long_training_retention.figures import setup,save
     plt=setup()
@@ -290,7 +341,8 @@ def run(out=REPORT):
                            ("margin-error",slopes,"approximation/changes.csv"),
                            ("risk",approximation,"approximation/risk.csv"),
                            ("restoration",restore,"summary/restorations.csv"),
-                           ("equal-calls",switches,"summary/calls.csv")):
+                           ("equal-calls",switches,"summary/calls.csv"),
+                           ("precision",precision_plot,"approximation/precision.csv")):
         save(plt,plot(plt,rows(out/path)),out/"figures",name)
         print(name)
 

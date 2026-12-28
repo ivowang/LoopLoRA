@@ -43,3 +43,14 @@ def test_single_switch_rates_overlap_but_minimum_sizes_partition():
     for bad in (dict(x,restored_8=8),dict(x,min3=1),dict(x,n=0)):
         with pytest.raises(ValueError):
             switch_rates(bad)
+
+
+def test_precision_scatter_checks_the_plotted_magnitudes_and_draws_every_position():
+    from experiments.loop_continuation.figures import precision_values
+    panels={1:{"delta":np.array([[1.,2.]]*3),"slope":np.array([[0.,2.]]*3)},
+            2:{"delta":np.array([[-2.]]*3),"slope":np.array([[-2.]]*3)}}
+    x,y=precision_values(panels,1,{"n":"3","rmse_ratio":1./3.})
+    np.testing.assert_allclose(x,[1.,2.,-2.])
+    np.testing.assert_allclose(y,[0.,2.,-2.])
+    with pytest.raises(ValueError):
+        precision_values(panels,2,{"n":"3","rmse_ratio":.1})
