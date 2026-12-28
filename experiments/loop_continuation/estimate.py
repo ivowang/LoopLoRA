@@ -21,6 +21,8 @@ def arrays(actual, pred):
 
 
 def corr(a,b):
+    if not np.ptp(a) or not np.ptp(b):
+        return None
     a,b=a-a.mean(),b-b.mean()
     return divide(a@b, np.sqrt((a@a)*(b@b)))
 

@@ -138,3 +138,8 @@ def test_the_tail_of_a_constant_at_one_never_triggers_a_penalty():
         assert out["false_among_fired"] is None
     out=trigger([1.1,1.2],[1.01,0.9])
     assert out["false_positive_rate"] is None and out["false_negative_rate"]==.5
+
+
+def test_constant_estimate_has_no_correlation_even_after_roundoff():
+    from experiments.loop_continuation.estimate import trigger
+    assert trigger([.1]*3,[.2]*3)["pearson"] is None

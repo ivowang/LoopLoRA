@@ -56,3 +56,24 @@ bash experiments/loop_continuation/run.sh cpu evidence calibration "$arm"
 ```
 
 其他三组使用 `lora-penalty`、`inflora-adam` 和 `inflora-penalty`。同一组按顺序运行。不同组可分配本机第 0 至 3 张卡，每组一张。`local` 的重启摘要对应本机已归档的训练状态。其他机器首次重新训练导致的数值差异需独立记录。不要用不同的重启文件冒充原始单步。
+
+
+## 仅从 Git 复算
+
+数值包将退出位置、参考偏离和原始优势分列。打包时重新读取 vLLM 生成逐题判分，把训练池各格按题序的对错掩码做 SHA-256，开发集逐题比对原实验。各题组号也与原始输入逐一比对。归档省去提示文本、答案、词表编号和模型权重。以下命令在仓库根目录执行，使用 [预测规则](forecast.md) 列出的 Python 3.11 数值环境，不用 GPU。复算从已保存的分数和投影内积开始，不重新生成文本或反传。
+
+```bash
+python -m experiments.loop_continuation.measure
+python -m experiments.loop_continuation.estimate
+python -m experiments.loop_continuation.verify
+```
+
+`verify` 直接逐题核算覆盖和预警标签，用 scikit-learn 核对平均精确率和对数损失，随后在临时目录重建各表，按字节比对。首次从四组原始结果发布时用 `verify --seal` 写入核验清单。SwanLab 只同步核验后的汇总量。第 $i$ 项的标定成本记在 $1600i$ 步，使用 $i+1$ 端点位移的历史风险记在 $1600(i+1)$ 步，终点失答与整组留出指标记在第 16,000 步。开发集预警始终按已知信息逐阶段预测。SwanLab 横坐标反映原训练阶段，全部为离线复算。
+
+| 代码 | 内容 |
+|---|---|
+| [generate](generate.py) · [probe](probe.py) · [routing](routing.py) | 逐题判分、事实复核和交叉续算 |
+| [positions](positions.py) · [analysis](analysis.py) · [forecast](forecast.py) | 选位、首个偏离、分层匹配和按题留出预警 |
+| [calibrate](calibrate.py) · [gradients](gradients.py) · [audit](audit.py) · [local](local.py) | 一次反向、真实投影伴随量、独立系数导数、相邻一步 |
+| [risk](risk.py) · [sketch](sketch.py) · [lowrank](lowrank.py) | 逐题风险、带截距的历史矩与低秩压缩 |
+| [evidence](evidence.py) · [measure](measure.py) · [estimate](estimate.py) · [verify](verify.py) · [tracking](tracking.py) | 交叉核对、收集数值、复算全表与私有标量核验 |

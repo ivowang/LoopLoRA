@@ -27,6 +27,10 @@ case "$module" in
     py=${LOOP_ADAM_TRAIN_PY:-$base/envs/inkling-mini-vllm035/bin/python}
     export PYTHONPATH="$base/lgr-ouro-crg-101/deps:$LOOP_CORRECTION_ROOT/ourodep:$prev/env:$PYTHONPATH" ;;
   tracking) py=${LOOP_ADAM_SWAN_PY:-$HOME/.cache/looplora/swanlab-venv/bin/python} ;;
+  measure|estimate|report|verify) export PYTHONPATH="$PWD" ;;
+  figures)
+    export PYTHONPATH="$PWD"
+    py=${LOOPLORA_FIGURE_PY:-$py} ;;
   *) ;;
 esac
 case "$gpu" in
