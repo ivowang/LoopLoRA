@@ -96,12 +96,27 @@ def check_prompts(d,refs):
     check(np.array_equal(d["group"],expected),"Prompt order or group assignment changed")
 
 
+def check_deviations(d,raw):
+    """Look up the original (q,pos) pairs independently of compact's offset/gather."""
+    check(np.array_equal(d["word"],(raw["first"]<raw["length"]) & (raw["emitted"]>=0)),
+          "Mismatched emitted error mask")
+    rows={(int(q),int(p)):j for j,(q,p) in enumerate(zip(raw["q"],raw["pos"],strict=True))}
+    check(len(rows)==len(raw["q"]),"Repeated answer position")
+    for t,q in zip(*np.where(d["word"][1:]),strict=True):
+        j=rows[q,d["first"][t+1,q]]
+        for name in ("now_gap","on_gap","no_gap"):
+            check(d["deviation_"+name][t,q]==raw[name][t,j],"Different error-position advantage")
+    valid=d["word"][1:] & d["strict_native"][1:] & d["same_native"][1:]
+    check((d["deviation_now_gap"][valid]<0).all(),"Strictly aligned deviations must be native errors")
+
+
 def validate_panel(i,d,reference):
     scores = d["passed"]
     analysis.risk_set(scores,i)
     check(np.array_equal(scores,reference) and d["first"].shape == scores.shape and
           scores.shape[1] == len(d["length"]) == len(d["group"]), "Unmatched scores or rows")
     check(((d["first"] >= 0) & (d["first"] <= d["length"])).all(),"Invalid divergence")
+    check((~d["word"] | (d["first"]<d["length"])).all(),"Error word outside reference")
     q = analysis.ids(d)
     repair,stable = positions.eligible(q,d)
     draw = positions.sample_positions(q,repair,[s.decode() for s in d["group"]])
@@ -256,7 +271,10 @@ def pack_probe(arm,folder):
                   info["driver"]==record["driver"] and info["arm"]==arm and sha(path)==item["sha"] and
                   item["calls_checked"]==2*(10-i),"Mismatched hybrid output")
             with np.load(path,allow_pickle=False) as raw:
-                panels[i] = analysis.compact(i,{k:raw[k] for k in raw.files})
+                source={k:raw[k] for k in raw.files}
+                panels[i] = analysis.compact(i,source)
+                check_deviations(panels[i],source)
+                del source
             check_prompts(panels[i],inputs[split][i-1])
         validate_observations(arm,split,panels,doc)
         doc["files"][split] = bundle(folder/filename(arm,split,"probe"),panels)

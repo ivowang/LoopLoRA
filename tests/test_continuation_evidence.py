@@ -98,3 +98,16 @@ def test_retrospective_margins_must_match_the_blind_draw_at_overlap():
     d["deviation_on_gap"][0,0]+=1
     with pytest.raises(ValueError):
         validate_panel(i,d,raw["passed"])
+
+
+def test_raw_gaps_are_checked_for_every_deviation_even_without_selection():
+    from experiments.loop_continuation.evidence import check_deviations
+    from experiments.loop_continuation.analysis import compact
+    from test_continuation import mini_panel
+    _,_,i,raw=mini_panel()
+    raw["now_gap"][0,0]=-1.
+    d=compact(i,raw)
+    check_deviations(d,raw)
+    d["deviation_on_gap"][0,1]+=1.
+    with pytest.raises(ValueError):
+        check_deviations(d,raw)
