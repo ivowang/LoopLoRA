@@ -58,3 +58,11 @@ def test_shifts_distinguish_same_host_and_other_training_machines():
     assert d['inflora']['P']==0. and d['inflora']['ci']['P']==(0.,0.)
     assert d['fisher']['P']==pytest.approx(-3.28125)
     assert not d['fisher']['ci']
+
+
+def test_reference_dispersion_is_separate_from_the_estimated_method_effect():
+    page = r.context({'inflora':baseline('inflora'),'historical':baseline('historical'),
+                      'penalty':baseline('penalty')})
+    assert '102' in page and '74' in page and 'binary_alternation' in page
+    assert '1.22' in page
+    assert r.context({'inflora':baseline('inflora')})==''

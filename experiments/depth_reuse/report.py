@@ -102,6 +102,8 @@ def main_page(checked,out):
             sections += ['**CRG 补充参照**　历史 InfLoRA 来自另一台训练机器。历史响应正则为既有同机实验，'
                          '在每次任务切换时额外读取当期 1,600 条训练记录。二者在同一台机器上复评。',
                          totals(arms,s.SUPPLEMENT)]
+            if context(arms):
+                sections += ['[逐任务核对两条 InfLoRA 的终点差距](crg/reference.md)']
         if set(arms)&set(s.intervention.MODES):
             sections += [f'[关闭当期额外分支与历史响应缩放]({key}/interventions.md)']
         if (out/key/'figures/README.md').exists():
@@ -201,6 +203,37 @@ def point(d,k):
         lo,hi = d['ci'][k]
         text += f' [{num(lo,True)}, {num(hi,True)}]'
     return text
+
+
+def context(arms):
+    if not {'historical','inflora'}<=arms.keys():
+        return ''
+    methods = ('inflora','historical')
+    results = {k:arms[k]['metrics']['tasks'] for k in methods}
+    vals = []
+    total = [0]*6
+    for local,remote in zip(results['inflora'],results['historical'],strict=True):
+        require(local['rows']==remote['rows']==256 and local['task']==remote['task'], 'Wrong CRG panel')
+        v = [round(t[m]*2.56) for m in ('A','P') for t in (local,remote)]
+        delta = [v[0],v[1],v[1]-v[0],v[2],v[3],v[3]-v[2]]
+        total = [x+y for x,y in zip(total,delta,strict=True)]
+        vals.append([local['task'],*delta])
+    best = max(vals,key=lambda x:x[-1])
+    reduced = (total[-1]-best[-1])*100/((len(vals)-1)*256)
+    local = total[-3]
+    required = max(total[-2],local)+52
+    return combine('# CRG · 两条静态 InfLoRA 8 轨迹的差距',
+                   '[本组汇总](README.md) · [分项得失](tasks.md) · [阶段矩阵](matrices.md)',
+                   '两个版本均使用种子 101、相同的 256k 样本顺序、同一开发集和本机四轮贪心解码。'
+                   '本机重跑与历史权重的训练环境不同。这里计算两份既有答卷的描述性差值，不归因给某一种硬件或方法。',
+                   '每项 256 题。下表单位为严格答对题数，差值均为历史轨迹减本机重跑。',
+                   table(['任务','本机即时','历史即时','即时差','本机终点','历史终点','终点差'],
+                         [*vals,['合计',*total]]),
+                   f"终点相差 {total[-1]} 题，最大单项为 `{best[0]}` 的 {best[-1]} 题。"
+                   f"在不改变任何训练轨迹的条件下，从两份答卷中都去掉这一项，剩余九项等权的终点分差为 {reduced:.2f} 个百分点。",
+                   f"按 2,560 题计，提高 2 个百分点至少需要净多答对 52 题。"
+                   f"比这两条记录中较高的一条提高至少 2 个百分点需答对 {required} 题，"
+                   f"比本机静态 InfLoRA 的 {local} 题多 {required-local} 题。该换算只针对这里的两条参照。")
 
 
 def paired_page(key,arms):
@@ -376,7 +409,7 @@ def data_files(arms):
 
 def index(key,arms,out,files):
     links = [('matrices.md','阶段 × 任务矩阵'),('tasks.md','即时学习与旧题得失'),('path.md','逐阶段变化'),
-             ('paired.md','分差与置信区间'),('training.md','成本与校验'),('response.md','真实权重响应'),
+             ('paired.md','分差与置信区间'),('reference.md','复跑差异'),('training.md','成本与校验'),('response.md','真实权重响应'),
              ('interventions.md','冻结权重干预'),('figures/README.md','图表')]
     routes = ' · '.join(f'[{label}]({path})' for path,label in links if path in files or (out/key/path).is_file())
     order = s.MAIN if key!='trace-native' else s.EXPECTED[key]
@@ -413,6 +446,8 @@ def render(checked,out=OUT,check=False):
         block = data_files(arms)
         block.update({'matrices.md':matrices(key,arms),'tasks.md':task_page(key,arms),'path.md':path_page(key,arms),
                       'paired.md':paired_page(key,arms),'training.md':training_page(key,arms)})
+        if key=='crg' and context(arms):
+            block['reference.md']=context(arms)
         if 'response.csv' in block:
             block['response.md']=response_page(key,arms)
         if set(arms)&set(s.intervention.MODES):

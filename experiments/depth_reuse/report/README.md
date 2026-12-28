@@ -32,4 +32,6 @@ CRG 的 LoRA、InfLoRA 使用此前同机重跑的完整记录。CRG 的 Multi-d
 | 历史 InfLoRA 8 | 55.20 | 54.92 | 0.27 | 0.30 | 56.99 | 1.09 | 0.82 |
 | InfLoRA 8 + 历史响应正则 | 52.19 | 52.23 | -0.04 | -0.04 | 56.81 | 1.17 | 1.21 |
 
+[逐任务核对两条 InfLoRA 的终点差距](crg/reference.md)
+
 [论文图与原始数据](crg/figures/README.md)
