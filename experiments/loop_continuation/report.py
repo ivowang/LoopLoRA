@@ -7,7 +7,7 @@ import math
 from pathlib import Path
 import statistics
 
-from . import evidence,generate
+from . import evidence,generate,within
 from .estimate import divide
 from .measure import REPORT,save,SUBSETS
 
@@ -82,6 +82,52 @@ def cost(arm,probe,cal):
         out[split+"_probe_storage_bytes"]=max(p["with_probes"]-p["baseline"] for p in panels)
         out[split+"_peak_over_probes_bytes"]=max(p["extraction_peak"]-p["with_probes"] for p in panels)
     return out
+
+
+def switch_cost(record,switches):
+    """Add the separate, retrospective 16-configuration measurement."""
+    steps=switches["steps"]
+    evidence.check(record["arm"]==switches["arm"] and [s["i"] for s in steps]==list(range(1,10))
+                   and all(16*s["rows"]==s["examples"] and 16*s["batches"]==s["full_forwards"]
+                           and 4*s["pairs"]==s["control_scores"] for s in steps),
+                   "Wrong source or count for the equal-call experiment")
+    totals=counts(steps,"pairs control_scores batches rows full_forwards examples")
+    return dict(record,**{"switch_"+k:v for k,v in totals.items()},
+                switch_seconds=switches["elapsed"],switch_peak_bytes=switches["peak"],
+                with_switches_seconds=record["total_seconds"]+switches["elapsed"])
+
+
+def benefit(group):
+    """Count extra threshold events when using the paired maximum instead of full only."""
+    sizes=dict(both=0,full_only=0,last_only=0,joint_only=0,neither=0)
+    deltas=[]
+    for r in group:
+        a,b,c,pa,pc=[float(r["actual_"+s]) for s in
+                     ("full_tail","last_tail","tail","full_unsafe","unsafe")]
+        evidence.check(c+1.e-10>=max(a,b) and 0<=pa<=pc+1.e-12 and pc<=1+1.e-12,
+                       "Joint risk below its full or last-call component")
+        f,l,j=[v-1>1.e-12 for v in (a,b,c)]
+        evidence.check(j or not (f or l),"Tail threshold inconsistent")
+        key=("both" if f and l else "full_only" if f else "last_only" if l else
+             "joint_only" if j else "neither")
+        sizes[key]+=1
+        deltas.append(pc-pa)
+    return dict(n=len(group),**sizes,additional=sizes["joint_only"]+sizes["last_only"],
+                delta_unsafe=statistics.fmean(deltas))
+
+
+def activation_groups(risks):
+    groups=defaultdict(list)
+    for r in risks:
+        if r["scope"] not in ("task","history"):
+            continue
+        key=(r["arm"],r["split"],r["scope"])
+        groups[(*key,"all")].append(r)
+        if int(r["k"])==int(r["i"])+1:
+            groups[(*key,"next")].append(r)
+        if int(r["k"])==10:
+            groups[(*key,"final")].append(r)
+    return [dict(arm=a,split=s,scope=k,level=l,**benefit(g)) for (a,s,k,l),g in groups.items()]
 
 
 def decompose(predictions,metrics,fits):
@@ -250,7 +296,8 @@ def run(out=REPORT,folder=evidence.RECORDS,arms=generate.ARMS):
     t.update(metrics=rows(out/"forecast"/"metrics.csv"),changes=rows(out/"approximation"/"changes.csv"))
     summary,interventions,costs,restored=[],[],[],[]
     for arm in arms:
-        costs.append(cost(arm,evidence.read(folder/f"{arm}-probe.json"),evidence.read(folder/f"{arm}-calibration.json")))
+        main=cost(arm,evidence.read(folder/f"{arm}-probe.json"),evidence.read(folder/f"{arm}-calibration.json"))
+        costs.append(switch_cost(main,evidence.read(folder/f"{arm}-calls.json")))
         for split in SPLITS:
             for when in ("first","final"):
                 summary.append(aggregate(t,arm,split,when))
@@ -266,6 +313,7 @@ def run(out=REPORT,folder=evidence.RECORDS,arms=generate.ARMS):
                     evidence.check(len(sub)==9,"Incomplete endpoints")
                     interventions.append(dict(**key,level=level,**contrast(sub)))
     save(out/"summary"/"cost.csv",costs)
+    save(out/"summary"/"activation.csv",activation_groups(rows(out/"approximation"/"risk.csv")))
     save(out/"summary"/"coverage.csv",summary)
     save(out/"summary"/"interventions.csv",interventions)
     save(out/"summary"/"restorations.csv",restored)
@@ -277,6 +325,8 @@ def run(out=REPORT,folder=evidence.RECORDS,arms=generate.ARMS):
     save(out/"summary"/"omit-stage.csv",omission)
     with gzip.open(out/"forecast"/"predictions.csv.gz","rt",newline="") as fp:
         save(out/"summary"/"arrival.csv",arrival(csv.DictReader(fp)))
+    with gzip.open(out/"forecast"/"predictions.csv.gz","rt",newline="") as fp:
+        save(out/"summary"/"within.csv",within.compare(csv.DictReader(fp)))
     for split in SPLITS:
         (out/f"tasks-{split}.md").write_text(task_page(t,arms,split),encoding="utf-8")
 

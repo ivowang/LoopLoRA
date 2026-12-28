@@ -96,3 +96,33 @@ def test_replacement_directions_are_exclusive_and_do_not_add_twice():
     assert r["comparable"]==54 and r["each_alone"]==9 and r["prefix_restores"]==27
     with pytest.raises(ValueError):
         combined_restorations([x]*8+[dict(x,each_alone="2")])
+
+
+def test_tail_of_joint_max_can_trigger_when_neither_path_exceeds_one():
+    from experiments.loop_continuation.report import benefit
+    def make(x,y,joint,full=.2,any=.3):
+        return dict(actual_full_tail=x,actual_last_tail=y,actual_tail=joint,
+                    actual_full_unsafe=full,actual_unsafe=any)
+    rows=[make(1.,.8,1.25),make(1.4,.9,1.5),make(.4,1.1,1.2),
+          make(.6,.6,1.+2.e-13),make(1.2,1.5,1.7)]
+    out=benefit(rows)
+    assert out["n"]==5 and out["both"]==1 and out["joint_only"]==1
+    assert out["full_only"]==out["last_only"]==out["neither"]==1
+    assert out["additional"]==2 and out["delta_unsafe"]==pytest.approx(.1)
+    with pytest.raises(ValueError):
+        benefit([make(1,2,1.25)])
+    with pytest.raises(ValueError):
+        benefit([make(.1,.2,.2,.2,.1)])
+
+
+def test_offline_switch_cost_is_separate_and_counts_full_microbatches():
+    from experiments.loop_continuation.report import switch_cost
+    data=dict(arm="lora-adam",elapsed=60.,peak=42,steps=[
+         dict(i=i,pairs=1,control_scores=4,batches=1,rows=50,full_forwards=16,
+              examples=800,elapsed=3.) for i in range(1,10)])
+    result=switch_cost(dict(arm="lora-adam",total_seconds=20.),data)
+    assert result["total_seconds"]==20. and result["with_switches_seconds"]==80.
+    assert result["switch_pairs"]==9 and result["switch_examples"]==7200
+    assert result["switch_full_forwards"]==144 and result["switch_control_scores"]==36
+    with pytest.raises(ValueError):
+        switch_cost(dict(arm="lora-adam",total_seconds=20.),dict(data,arm="lora-penalty"))
