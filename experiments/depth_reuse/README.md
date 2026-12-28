@@ -21,6 +21,8 @@ InfLoRA 各组沿用标定上限 128、DualGPM、任务边界重置 AdamW、总�
 
 ## Forecast
 
+[实测报告、逐次切换与离线复算](report/forecast/README.md)
+
 以静态 InfLoRA 学完第 $k-1$ 项时的真实模型为起点，覆盖每次切换。128 条当前训练记录用于计算方向。另取不在该项标定集中的固定训练题，当前最多 64，历史每项最多 16。历史题曾参与原轨迹训练，和本次方向标定题分离。旧任务 CE 在全部旧题的监督 token 上加权，另列每项 CE。旧题只做离线打分，不参与方向构造、训练或选模。各候选共用相同输入。先测量预测收益、受保护梯度能量、跨轮相干程度、历史分轮差异，再临时施加实际更新，测量新旧末轮 CE 的变化并还原。单位响应预算按相应投影历史输出能量的 $10^{-5}$ 和 $10^{-4}$ 两档缩放，额外记录不含岭项的响应代价。这里的预算按因子转换为 BF16 前的数值计算，实测 CE 使用 BF16 前向。对每个状态核对共享与逐轮最优值的不等式。预测与实测不一致时同时列出，完整训练仍按既定方法执行。
 
 ## 评价与判断
@@ -43,3 +45,23 @@ InfLoRA 各组沿用标定上限 128、DualGPM、任务边界重置 AdamW、总�
 采用不同的运行目录，去补齐入口为 `DEPTH_REUSE_ROOT=/data0/ziyi/looplora/depth-reuse-ouro-packed-101 bash experiments/depth_reuse/run.sh 0 packed ouro-trace inflora`。训练、评测、日志和 forecast 使用相同目录变量。两条轨迹即使分数更高也不跨协议替换。
 
 原生 TRACE 的 inflora 与 pooled 在第 400 步保存后暂停，r10 仅做四步冒烟检查。以上记录与去补齐重训目录分离。检查点恢复会验证模型、配置和已提交训练事件。
+
+### 对照权重与环境
+
+离线审计使用 Python 3.11 或更高版本。在同一冻结代码、原始权重和目录下执行以下命令。`reference` 只校验并转换分支，标签沿用该方法的实际训练来源。对于 Fisher，逐阶段截取已提交的分支，逐一比对摘要。对于 mixed，仅保留终点。新转换权重需再执行 `evaluate`。
+
+```bash
+run=experiments/depth_reuse/run.sh
+export DEPTH_REUSE_ROOT="${LOOPLORA_DATA:-/data0/ziyi/looplora}/depth-reuse-ouro-packed-101"
+for arm in fisher mixed
+do
+  bash "$run" cpu reference ouro-trace "$arm-packed"
+  bash "$run" 0 evaluate ouro-trace "$arm"
+done
+unset DEPTH_REUSE_ROOT
+for arm in historical fisher mixed
+do
+  bash "$run" cpu reference ouro-trace "$arm"
+  bash "$run" 0 evaluate ouro-trace "$arm"
+done
+```
