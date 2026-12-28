@@ -2394,6 +2394,8 @@ CRG 使用原生补齐训练。TRACE 主表采用独立序列的变长注意力�
 
 [训练结束后的逐轮响应能量](experiments/depth_reuse/report/crg/response.md)
 
+逐轮复用的事后测量固定实际输入方向和各投影提交时含岭项的四轮合计响应代价。计算新增输出的实际一阶量与同代价下最优一阶量之比，最优值不加各轮上限，各次切换等权。标定组均值 +0.0948，标定外的当前任务训练题均值 +0.0936。[各次切换的方向与数值](experiments/depth_reuse/report/crg/alignment.md)
+
 ##### TRACE · 去补齐训练
 
 [阶段 × 任务矩阵](experiments/depth_reuse/report/trace/matrices.md) · [逐任务得失](experiments/depth_reuse/report/trace/tasks.md) · [配对差值](experiments/depth_reuse/report/trace/paired.md) · [训练与评测开销](experiments/depth_reuse/report/trace/training.md)

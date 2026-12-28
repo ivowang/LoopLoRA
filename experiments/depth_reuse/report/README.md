@@ -38,6 +38,8 @@ CRG 的 LoRA、InfLoRA 使用此前同机重跑的完整记录。CRG 的 Multi-d
 
 [两个二值输入任务的逐阶段错误类型](crg/errors.md)
 
+[对比任务入口方向和实际提交增量](crg/alignment.md)
+
 [关闭当期额外分支与历史响应缩放](crg/interventions.md)
 
 [论文图与原始数据](crg/figures/README.md)
