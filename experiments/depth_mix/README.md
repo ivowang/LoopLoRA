@@ -1,6 +1,6 @@
 # 在四轮里混合上一阶段与当前阶段的 LoRA
 
-[实验设计与冻结比较](../../docs/superpowers/specs/2026-12-28-depth-mix-design.md) · [执行清单](../../docs/superpowers/plans/2026-12-28-depth-mix.md) · [原始训练轨迹](../loop_adam/)
+[实验设计与冻结比较](../../docs/superpowers/specs/2026-12-28-depth-mix-design.md) · [执行清单](../../docs/superpowers/plans/2026-12-28-depth-mix.md) · [原始训练轨迹](../loop_adam/) · [均匀插值的秩 8 补充对照](rank-control.md)
 
 本实验只有推理。Ouro-1.4B × CRG、种子 101、顺序 LoRA + Adam、总训练呈现量 256k。在学完任务 $k$ 后，所有题共用第 $k-1$ 阶段的 O 和第 $k$ 阶段的 N。`NNNO` 表示前三轮使用 N 的 Q/V，第四轮使用 O 的 Q/V。`U75` 每轮均在有效增量矩阵上取 75% N 和 25% O。每次生成从头计算，隐状态在轮间连续传递。
 
@@ -50,4 +50,4 @@ python -m experiments.depth_mix.figures
 
 - `python -m experiments.depth_mix.verify` 使用第二套逐题计数与均值计算交叉核对得分。它从匿名记录重建每张表并比对文件，校验论文图的哈希。
 - 首次完整生成所有图表后，用 `python -m experiments.depth_mix.verify --seal` 写入校验摘要。已归档结果的复核不需要重写摘要。
-- 私有 SwanLab 项目 `loora` 中的一条汇总记录对应全部 19 个安排。横轴是原始训练步数，第一点为阶段 2 的 3,200 步。不会把相邻快照混合伪装成新训练。归档用户可通过 `bash experiments/depth_mix/run.sh cpu tracking --verify` 核验云端。
+- 私有 SwanLab 项目 `loora` 中的一条汇总记录对应全部 19 个安排。横轴是原始训练步数，第一点为阶段 2 的 3,200 步。所有点均归为离线推理评测。归档用户可通过 `bash experiments/depth_mix/run.sh cpu tracking --verify` 核验云端。

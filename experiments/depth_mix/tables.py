@@ -2,7 +2,7 @@
 import numpy as np
 
 from experiments.long_training_retention.catalog import require
-from . import analysis as a, policy as p, records as rec
+from . import analysis as a, policy as p, records as rec, frontier
 
 
 def aggregate(rows, scope):
@@ -115,4 +115,4 @@ def compute(names, lookup, draws=10000):
     summary = total_scores(means, event_rows, stages)
     cells, endpoints = receipts(lookup)
     return dict(summary=summary, paired=paired, depths=depths, stages=stages, gaps=gaps, events=event_rows,
-                strata=strata, cells=cells, endpoints=endpoints)
+                strata=strata, cells=cells, endpoints=endpoints, boundary=frontier.analyze(summary))

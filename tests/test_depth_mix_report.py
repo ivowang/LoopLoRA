@@ -297,3 +297,54 @@ def test_private_logs_aggregate_and_reject_missing_switch():
     for bad in (data["stages"][1:], data["stages"] + data["stages"][:1]):
         with pytest.raises(ValueError):
             tracking.series(bad, data["summary"], data["cells"])
+
+
+def test_uniform_upper_envelope_skips_interior_points_and_marks_out_of_support():
+    from experiments.depth_mix import frontier
+    panel = {"OOOO": (0, 40), "U25": (2, 35), "U50": (3, 20), "U75": (8, 16), "NNNN": (10, 0)}
+    m = frontier.match(panel, 5., 25.)
+    assert m["left"] == "U25" and m["right"] == "U75"
+    assert m["right_probability"] == pytest.approx(.5)
+    assert m["height"] == pytest.approx(25.5)
+    assert m["excess"] == pytest.approx(-.5)
+    assert m["dominated_by"] == ""
+    assert "U75" in frontier.match(panel, 8, 15)["dominated_by"]
+    assert frontier.match(panel, 2, 35)["excess"] == 0
+    assert frontier.match(panel, 11, -5)["excess"] is None
+    assert frontier.match({"A": (0., 5.), "B": (0., 7.)}, 0., 3.)["height"] == 7.
+
+
+def test_an_unconstrained_frontier_does_not_relabel_the_observation():
+    from experiments.depth_mix import frontier, tables
+    names, panel = toy_panel()
+    data = tables.compute(names, panel, draws=32)
+    rows = frontier.analyze(data["summary"])
+    assert len(rows) == 14
+    assert all(r["excess"] == pytest.approx(0) for r in rows)
+    assert {r["label"] for r in rows} == set(p.BINARY[1:-1])
+
+
+def test_low_rank_spectrum_matches_dense_reference_and_projection_error():
+    from experiments.depth_mix import spectrum
+    rng = np.random.default_rng(22)
+    previous, current = [(rng.normal(size=(4,29)), rng.normal(size=(31,4))) for _ in range(2)]
+    for fraction in (.25, .5, .75):
+        a, b, values = spectrum.project(previous, current, fraction, 4)
+        expected = (1-fraction)*(previous[1]@previous[0])+fraction*(current[1]@current[0])
+        u, singular, v = np.linalg.svd(expected, full_matrices=False)
+        np.testing.assert_allclose(values, singular[:8], atol=1e-10)
+        np.testing.assert_allclose(b@a, (u[:,:4]*singular[:4])@v[:4], atol=1e-10)
+        assert ((b@a-expected)**2).sum() == pytest.approx((singular[4:]**2).sum())
+    with pytest.raises(ValueError):
+        spectrum.project(previous, current, 0.33, 4)
+    with pytest.raises(ValueError):
+        spectrum.project(previous, current[::-1], .75, 4)
+
+
+def test_rank_energy_summary_must_weight_by_projection_energy():
+    from experiments.depth_mix import spectrum
+    both = [dict(total=9, tail=1, numerical_rank=16), dict(total=1, tail=0.25, numerical_rank=16)]
+    s = spectrum.summarize(both)
+    assert s["minimum_rank"] == s["maximum_rank"] == 16
+    assert s["pooled_percent"] == pytest.approx(12.5)
+    assert s["max_percent"] == pytest.approx(25)

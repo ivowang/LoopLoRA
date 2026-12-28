@@ -163,6 +163,17 @@ def comparisons(out, data):
         md(["安排", "新任务 A", "旧任务 R", "直线 R", "超出直线"], [
             [s, fmt(by[s]["A"]), fmt(by[s]["R"]), fmt(by[s]["random_R"]), fmt(by[s]["d_line"], True)]
             for s in ORDER]),
+        "## 与五种深度不变的对照比较",
+        "这是见到第一组结果后增加的描述性分析。把 OOOO、U25、U50、U75、NNNN 画在 A 与 R 平面，"
+        "比较相同 A 下硬切换的 R 与五个点的凸包上边界。"
+        "表中两项及第二项的概率给出开始整次实验前选一次方案的期望。这里只按已测得分插入参考线，"
+        "没有运行额外模型，也没有给题目选择不同的权重。区间外不外推。"
+        "末列是同时满足两项不低且至少一项严格更高的单个实测对照。",
+        md(["安排", "新 A", "旧 R", "两项对照", "右项概率", "参考 R", "超出参考", "实测占优对照"],
+           [[r["label"], fmt(r["A"]), fmt(r["R"]), (r["left"] + " / " + r["right"]) if r["left"] else "—",
+             f'{r["right_probability"]:.1%}' if r["right_probability"] is not None else "—", fmt(r["height"]),
+             fmt(r["excess"], True), r["dominated_by"] or "—"] for r in data["boundary"]]),
+        "[同分参考的明细](boundary.csv)",
         "## 按当前模型是否多答对过新题分组",
         "探索性分层。原始两端点在第 4、5 阶段对新任务均为 0/256。在其余七次切换中，"
         "每一次都至少有一道新任务题目从错变对。两组分别等权平均，全程统计仍保留所有九次。",

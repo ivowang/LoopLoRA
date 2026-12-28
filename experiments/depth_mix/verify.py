@@ -10,7 +10,7 @@ from tempfile import TemporaryDirectory
 from experiments.long_training_retention.catalog import read_csv, require, sha
 from . import bridge, policy as p, records as rec, report
 
-KEYS = ("summary", "paired", "depths", "stages", "gaps", "events", "strata", "cells", "endpoints", "prefixes")
+KEYS = ("summary", "paired", "depths", "stages", "gaps", "events", "strata", "cells", "endpoints", "prefixes", "boundary")
 
 
 def check(row, **expected):
@@ -80,6 +80,13 @@ def audit(data, lookup):
             def average(char):
                 return fmean(float(base[s][key]) for s in p.BINARY if s[int(row["depth"])-1] == char)
             check(row, **{key: average("N") - average("O")})
+    for r in data["boundary"]:
+        if r["left"]:
+            x, y = base[r["left"]], base[r["right"]]
+            w = float(r["right_probability"])
+            require(0 <= w <= 1, "Extrapolated static weight")
+            old = (1-w)*float(x["R"]) + w*float(y["R"])
+            check(r, A=(1-w)*float(x["A"])+w*float(y["A"]), height=old, excess=float(r["R"])-old)
     for r in data["gaps"]:
         lag = int(r["gap"])
         def gap(label):
@@ -96,7 +103,7 @@ def proof(root=report.OUT):
             == data["prefixes"], "Wrong first-deviation comparison")
     counts = {k: len(x) for k, x in data.items()}
     require(counts == dict(summary=19, paired=35, depths=4, stages=171, gaps=171, events=1026, strata=95,
-                           cells=1720, endpoints=280, prefixes=19), "Wrong table lengths")
+                           cells=1720, endpoints=280, prefixes=19, boundary=14), "Wrong table lengths")
     figures = ["tradeoff","transitions","positions","answers","prefix"]
     assets = {f"figures/{k}.{ext}" for k in figures for ext in ("png","pdf")}
     require({str(x.relative_to(root)) for x in (root/"figures").iterdir() if x.is_file()} == assets,
