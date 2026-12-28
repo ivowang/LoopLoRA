@@ -23,11 +23,11 @@ case "$module" in
     export VLLM_ENABLE_V1_MULTIPROCESSING=0 VLLM_FLOAT32_MATMUL_PRECISION=highest VLLM_BATCH_INVARIANT=0
     export TRITON_CACHE_DIR=$base/envs/inkling-triton-cache VLLM_CACHE_ROOT=$base/envs/inkling-vllm-cache
     export FLASHINFER_WORKSPACE_BASE=$base/envs/inkling-flashinfer-cache HUMMING_CACHE_DIR=$base/envs/inkling-humming-cache ;;
-  probe|calibrate|local|audit)
+  probe|calibrate|local|audit|exchange)
     py=${LOOP_ADAM_TRAIN_PY:-$base/envs/inkling-mini-vllm035/bin/python}
     export PYTHONPATH="$base/lgr-ouro-crg-101/deps:$LOOP_CORRECTION_ROOT/ourodep:$prev/env:$PYTHONPATH" ;;
   tracking) py=${LOOP_ADAM_SWAN_PY:-$HOME/.cache/looplora/swanlab-venv/bin/python} ;;
-  measure|estimate|report|verify) export PYTHONPATH="$PWD" ;;
+  measure|estimate|report|verify|factorial) export PYTHONPATH="$PWD" ;;
   figures)
     export PYTHONPATH="$PWD"
     py=${LOOPLORA_FIGURE_PY:-$py} ;;
