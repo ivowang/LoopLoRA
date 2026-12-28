@@ -86,6 +86,15 @@ def scores(key,arms):
         body.append(f'[两条 InfLoRA 8 训练记录的逐任务差值]({base}/reference.md)')
     if key=='crg' and 'ours' in arms:
         body.append(error_counts(arms['ours']))
+        if 'current-off' in arms:
+            moves,_ = r.a.partition(arms['ours']['cells'],arms['current-off']['cells'])
+            x = r.a.binary_counts(moves)[6]
+            body.append('在第 8 项训练后的同一检查点上，仅切换该任务新增的秩 2 分支。'
+                        f"从关闭到开启，rotate_matrix 的正确数从 {x['new_off']} 增至 {x['new_on']}。"
+                        f"{x['largest']} 从 {x['old_off']} 降至 {x['old_on']}。"
+                        f"前七项一共 {x['lost']} 题由对变错，{x['recovered']} 题由错变对，"
+                        f"八项总正确数变化为 {x['net']} 题。"
+                        f'[全部九次切换]({base}/interventions.md)')
     if key=='trace' and {'ours','inflora'}<=arms.keys():
         rows = r.lengths.account(arms['ours']['cells'],arms['inflora']['cells'])
         parts = {x['stage']:x for x in rows if x['task']=='MeetingBank'}

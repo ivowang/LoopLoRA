@@ -163,3 +163,28 @@ def partition(parent,off):
                 'Intervention sum does not recover P minus A')
         totals.append(dict(position=j,task=base[j,j]['task'],on_delta=delta,remaining=remain,change=change))
     return moves,totals
+
+
+def binary_counts(moves):
+    """Recover CRG counts and require the paired wins and losses to explain every change."""
+    require([(x['stage'],x['position']) for x in moves]==[(i,j) for i in range(2,11) for j in range(1,i+1)],
+            'Missing CRG switch or task')
+    rows=[]
+    for k in range(2,11):
+        group=[x for x in moves if x['stage']==k]
+        old,new=group[:-1],group[-1]
+        def count(item,which):
+            n=item[which]*item['rows']/100.
+            require(item['rows']==256 and 0<=n<=256 and math.isclose(round(n),n,abs_tol=1.e-8),
+                    'Requires binary pass rates on the fixed CRG panel')
+            return round(n)
+        for x in group:
+            require(count(x,'after')-count(x,'disabled')==x['higher']-x['lower'],'Unmatched CRG counts')
+        chosen=min(old,key=lambda x:x['on_delta'])
+        lost=sum(x['lower'] for x in old)
+        recovered=sum(x['higher'] for x in old)
+        delta=new['higher']-new['lower']
+        rows.append(dict(stage=k,task=new['task'],new_off=count(new,'disabled'),new_on=count(new,'after'),
+                         new=delta,lost=lost,recovered=recovered,old=recovered-lost,net=recovered-lost+delta,
+                         largest=chosen['task'],old_off=count(chosen,'disabled'),old_on=count(chosen,'after')))
+    return rows

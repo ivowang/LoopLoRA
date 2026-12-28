@@ -515,6 +515,16 @@ def intervention_page(key,arms):
                   f"旧项 {num(fmean(x['old'] for x in rows),True)}。"]
         if mode=='current-off':
             moves,totals=a.partition(arms['ours']['cells'],arms[mode]['cells'])
+            if key=='crg':
+                parts += ['### 同一批题的正确数',
+                          '从关闭当期额外分支到开启，逐题对比严格 pass@1。新项、旧项与已见净增以题为单位。'
+                          '旧项对变错、错变对取所有已学旧项总和。末两列取本次开启贡献最小的旧任务。'
+                          '[明细](opening-counts.csv)',
+                          table(['阶段','当前任务','新项关→开','新项净增','旧项对变错','旧项错变对','旧项净增',
+                                 '已见净增','开启贡献最小旧项','该项关→开'],
+                                [[x['stage'],x['task'],f"{x['new_off']}→{x['new_on']}",f"{x['new']:+d}",
+                                  x['lost'],x['recovered'],f"{x['old']:+d}",f"{x['net']:+d}",
+                                  x['largest'],f"{x['old_off']}→{x['old_on']}"] for x in a.binary_counts(moves)])]
             cols=('on_delta','remaining','change')
             table_rows=[[x['task'],*[num(x[z],True) for z in cols]] for x in totals]
             table_rows.append(['均值',*[num(fmean(x[z] for x in totals),True) for z in cols]])
@@ -559,6 +569,8 @@ def data_files(arms):
                 **{'response-by-layer':detailed,'response-by-depth':depths})
     if 'current-off' in arms:
         data['transition-parts'],data['retention-parts']=a.partition(arms['ours']['cells'],arms['current-off']['cells'])
+        if arms['ours']['tag']=='ouro-crg':
+            data['opening-counts']=a.binary_counts(data['transition-parts'])
     return {key+'.csv':to_csv(rows) for key,rows in data.items() if rows}
 
 

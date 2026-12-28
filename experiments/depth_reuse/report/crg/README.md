@@ -1,6 +1,6 @@
 # CRG · 原生训练 · 256k 开发集
 
-[全部实验](../README.md) · [阶段 × 任务矩阵](matrices.md) · [即时学习与旧题得失](tasks.md) · [逐阶段变化](path.md) · [分差与置信区间](paired.md) · [复跑差异](reference.md) · [成本与校验](training.md) · [真实权重响应](response.md) · [错误类型](errors.md) · [图表](figures/README.md)
+[全部实验](../README.md) · [阶段 × 任务矩阵](matrices.md) · [即时学习与旧题得失](tasks.md) · [逐阶段变化](path.md) · [分差与置信区间](paired.md) · [复跑差异](reference.md) · [成本与校验](training.md) · [真实权重响应](response.md) · [冻结权重干预](interventions.md) · [错误类型](errors.md) · [图表](figures/README.md)
 
 表中只含通过完整性校验的配置。未完成的配置不填零。分数为任务等权的百分制均值。原始分数用于全部比较，方向干预、去空白重算和未学习任务分数单列。
 
@@ -44,3 +44,4 @@ LoRA 与 InfLoRA 8 取此前同机 256k 重跑，训练和评测均在 A800 上�
 | Mixed LoRA | [逐题数值](../../../lgr/records/256000/mixed.json.gz) | [核验记录](../../records/crg/tracking/mixed.json) |
 | 历史 InfLoRA 8 | [逐题数值](../../../lgr/records/256000/inflora.json.gz) | [核验记录](../../records/crg/tracking/historical.json) |
 | InfLoRA 8 + 历史响应正则 | [逐题数值](../../../loop_adam/records/inflora-penalty.json.gz) | [核验记录](../../records/crg/tracking/penalty.json) |
+| 关闭当期额外分支 | [逐题数值](../../records/crg/current-off-scores.json.gz) | [核验记录](../../records/crg/tracking/current-off.json) |

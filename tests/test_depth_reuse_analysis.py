@@ -124,3 +124,19 @@ def test_signed_updates_partition_actual_changes_by_item_and_prior_task():
     assert totals[-1]['change']==totals[-1]['on_delta']==totals[-1]['remaining']==0
     with pytest.raises(ValueError):
         a.partition(full,[dict(v,method='bounded') for v in off])
+
+
+def test_opening_counts_do_not_hide_offsetting_changes():
+    from experiments.depth_reuse import ledger
+    cells,disabled=[ledger.load(ledger.ROOT/f'crg/{arm}-scores.json.gz')['scores']['cells']
+                    for arm in ['ours','current-off']]
+    from experiments.depth_reuse.analysis import partition, binary_counts
+    moves,_=partition(cells,disabled)
+    rows=binary_counts(moves)
+    assert len(rows)==9
+    eighth=rows[6]
+    assert [eighth[k] for k in ('new_off','new_on','new','old','net')]==[117,254,137,-137,0]
+    assert eighth['lost']-eighth['recovered']==137
+    assert eighth['largest']=='binary_matrix' and eighth['old_off']==246 and eighth['old_on']==121
+    with pytest.raises(ValueError):
+        binary_counts(moves[:-1])
