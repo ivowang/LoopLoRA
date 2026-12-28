@@ -40,6 +40,23 @@ def series(stages, scores, cells):
     return points
 
 
+def add_rank(points, stages, summary, cells):
+    require(len(stages) == 9 and {int(x["k"]) for x in stages} == set(range(2,11)) and len(cells) == 90 and
+            {(int(r["k"]), int(r["i"])) for r in cells} == {(k,i) for k in range(2,11) for i in range(1,11)},
+            "Incomplete separate rank sensitivity study")
+    focus, = [r for r in summary if r["label"] == "U75-r8"]
+    for row in stages:
+        fields = points[f'step-{1600*int(row["k"])}']
+        for name, key in (("new","A"), ("old","R"), ("gained","seen_gained"), ("lost","seen_lost")):
+            fields["rank8/"+name] = float(row[key])
+    last = points["step-16000"]
+    for key in ("A","R","final","final_old"):
+        last["rank8/"+key] = float(focus[key])
+    last["rank8/answers"] = 256*len(cells)
+    last["rank8/seconds"] = sum(float(r["seconds"]) for r in cells)
+    require(all(math.isfinite(v) for row in points.values() for v in row.values()), "Nonfinite rank sensitivity")
+
+
 def archived():
     report = p.HERE / "report"
     manifest = read(report / "verified.json")
@@ -47,7 +64,9 @@ def archived():
     for key, expected in manifest["sha256"].items():
         require(sha(p.HERE / key) == expected, "Sealed files changed")
     points = series(*(read_csv(report/(key+".csv")) for key in ("stages","summary","cells")))
+    add_rank(points, *(read_csv(report/"rank"/(key+".csv")) for key in ("stages","summary","cells")))
     config = dict(arm=p.ARM, budget=256000, depth=4, seed=101, rank=8, kind="offline-evaluation",
+                  separate_sensitivity="U75-r8", rank_evidence=manifest["sha256"]["records/rank8.json.gz"],
                   model="Ouro-1.4B", bench="CRG", placements=list(p.POLICIES), reference=p.ORIGINAL,
                   evidence=manifest["sha256"]["records/answers.json.gz"], series=digest(points))
     return config, points

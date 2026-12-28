@@ -4,7 +4,7 @@ import csv
 from pathlib import Path
 
 from experiments.long_training_retention.catalog import require
-from . import bridge, policy as p, records, tables
+from . import bridge, policy as p, records, tables, rank_report
 
 OUT = p.HERE / "report"
 FOCUS = ("NNNN", "NNNO", "ONNN", "U75", "NNOO", "OONN", "U50", "NOOO", "OOON", "U25", "OOOO")
@@ -83,6 +83,10 @@ def overview(out, names, data):
     strata = {(r["label"], r["scope"]): r for r in data["strata"]}
     winning = [s for s in p.BINARY[1:-1] if summary[s]["dA"] > 0 and summary[s]["dR"] > 0]
     current = summary[p.CURRENT]
+    inactive = [r["k"] for r in data["stages"] if r["label"] == p.CURRENT and not r["active"]]
+    require(inactive == [4, 5] and all(r["A"] == 0 for r in data["stages"]
+            if r["label"] in (p.OLD,p.CURRENT) and r["k"] in inactive), "Unexpected new-task strata")
+    require(strata[p.CURRENT,"previous"]["n100"] == 509, "Different recent loss count")
     lead = []
     for s in FOCUS[:4]:
         r = summary[s]
@@ -115,6 +119,13 @@ def overview(out, names, data):
         + ("符合的安排有 " + "、".join(winning) + "。" if winning else "") +
         "后三列按题次直接计数，分别统计上一阶段错而当前对的新题仍答对、上一阶段对而当前错的旧题获救，以及当前答对的旧题被改错。"
         "同一旧题可能在多次切换出现，题次计数的权重与 R 不同。",
+        "## 去除两端点新题均为零的切换后",
+        "这是事后分层。第 4、5 项在两个端点都答对 0 题。七次列只计其余切换，"
+        "第 4、5 项的贡献是两次旧项分差的和除以 9，可直接与全程 ΔR 比较。"
+        "下表的双升次数要求该阶段新旧得分都严格高于 NNNN。",
+        md(["安排", "七次 A", "七次 R", "第 4、5 项对 ΔR 的贡献", "全程 ΔR", "双升次数"],
+           [[s, fmt(summary[s]["active_A"]), fmt(summary[s]["active_R"]), fmt(summary[s]["inactive_dR"], True),
+             fmt(summary[s]["dR"], True), f'{summary[s]["wins"]}/9'] for s in FOCUS[:4]]),
         "![四轮安排对新旧题的影响](figures/tradeoff.png)",
         "## 19 种安排和 19 张完整矩阵",
         "每个策略名链接到其 10×10 矩阵和逐格分差。上一项仅取任务 $k-1$，更早项取 $i<k-1$ 并从第 3 阶段平均。"
@@ -127,6 +138,9 @@ def overview(out, names, data):
         md(["刚学完的任务", *FOCUS[:4]], [[f"{k} {names[k-1]}"] +
            [f'{task[s, k]["A"]:.2f} / {task[s, k]["R"]:.2f}' for s in FOCUS[:4]] for k in range(2, 11)]),
         "![逐次切换与终点任务](figures/transitions.png)",
+        "## 均匀插值的秩",
+        "逐轮切换的每轮增量秩为 8，U75 的预融合增量数值秩为 16。"
+        "另增测[截断至秩 8 的 U75](rank/README.md)，23,040 次完整生成，未并入上述 19 个策略。",
         "## 适用范围",
         "单条训练轨迹，开发题也用于更早的机制观察。不同快照是同一条轨迹的不同时间点。"
         "第 10 阶段的 O 只能取第 9 阶段。按轮干预不携带到下一次训练。未来任务只在完整矩阵中呈现。"
@@ -149,8 +163,15 @@ def comparisons(out, data):
         "同一题号跨阶段、跨策略使用相同抽样次数。固定种子 101，10,000 次。"
         "区间只描述固定课程和训练轨迹下的题目差异，未做多重比较校正。",
         *rows,
-        "硬切换与均匀插值匹配当前增量的平均系数。按轮次替换时系数为 0 或 1，"
-        "在相同占比下它们与均匀插值的逐轮位移平方和通常不同。同占比硬切换之间只改变放置的位置。",
+        "硬切换和均匀插值匹配当前增量的平均系数 $\\lambda$。以全新模型为锚，"
+        "令 $D=M_k-M_{k-1}$。在 BF16 舍入前，硬切换的四轮位移平方和为 "
+        "$4(1-\\lambda)\\Vert D\\Vert_F^2$，均匀插值为 $4(1-\\lambda)^2\\Vert D\\Vert_F^2$。"
+        "当前占比 75% 时，前者是后者的四倍。硬切换之间同占比对照才只改变放置的位置。",
+        "## 九次切换中有几次同时改善",
+        "以 NNNN 为基准，第一列次数要求两项严格提升，第二列允许新任务持平。"
+        "最后一列为各安排的旧任务均分减去全旧 OOOO 的对应值。",
+        md(["安排", "两项都升", "新不降且旧升", "R 减 OOOO"], [
+            [s, by[s]["wins"], by[s]["not_lower"], fmt(by[s]["dR_vs_previous_model"],True)] for s in ORDER]),
         "## 每轮由旧改新的平均作用",
         "固定另外三轮，枚举其余三轮的八种配置，分别测量把指定一轮从 O 换成 N 后的涨跌，再等权平均。"
         "每个配置都从头完整生成。正数表示采用 N 得分上升。",
@@ -187,6 +208,9 @@ def outcomes(out, names, data):
     groups = {(r["label"], r["scope"]): r for r in data["strata"]}
     summary = {r["label"]: r for r in data["summary"]}
     steps = {(r["label"], r["k"]): r for r in data["stages"]}
+    choices = [r for r in data["switches"] if r["i"] == 0]
+    titles = {"new": "新题新增正确", "old": "旧题失答", "previous": "仅上一任务", "earlier": "仅更早任务",
+              "terminal": "仅终点旧九项"}
     total = []
     for label in ORDER:
         v, r = groups[label, "new"], groups[label, "old"]
@@ -230,6 +254,15 @@ def outcomes(out, names, data):
         md(["当前任务", *FOCUS[:4]], [[f"{k} {names[k-1]}"]+
            [frac(steps[s, k]["kept"], steps[s, k]["acquired"]) for s in FOCUS[:4]] for k in range(2,11)]),
         "![保留与破坏的题次](figures/answers.png)",
+        "## 多换一轮旧权重的结果是否总朝同一方向变化",
+        "这项事后分析只看两端点得分不同的题。对新题，统计固定其余三轮为 N 时，哪一轮单独换旧会丢掉新学会的题。"
+        "对旧题，统计同样条件下能挽回的题。四列可能重叠。另对每道题检查 32 种相邻切换。"
+        "若有一次从 N 换成 O 让旧题由对变错，或让新题由错变对，计为存在反向变化。"
+        "最后一列按题次去重。这个诊断不为每道题选择不同策略。",
+        md(["子集", "题次", "只换 D1", "只换 D2", "只换 D3", "只换 D4", "存在反向变化"],
+           [[titles[q["subset"]], q["n"], *[q[f"d{j}"] for j in range(1,5)], frac(q["nonmonotone"], q["n"])]
+            for q in choices]),
+        "[逐任务变化及首次达到旧端点判分所需的最少旧轮数](switches.csv)",
         "[各任务三元组](events.csv) · [全部分组](strata.csv) · [逐次切换](stages.csv) · [旧题的加权分解](summary.csv)"
     ])
 
@@ -308,6 +341,7 @@ def run(output=OUT, source=records.FILE):
     data = tables.compute(names, lookup)
     data["prefixes"] = bridge.summarize(prefixes, lookup)
     publish(output, names, data)
+    rank_report.run(output, names, lookup)
     print(f"Reconstructed {len(data['cells'])} cells, {len(data['summary'])} policies")
 
 

@@ -8,9 +8,9 @@ from statistics import fmean
 from tempfile import TemporaryDirectory
 
 from experiments.long_training_retention.catalog import read_csv, require, sha
-from . import bridge, policy as p, records as rec, report
+from . import bridge, policy as p, records as rec, report, rank_report
 
-KEYS = ("summary", "paired", "depths", "stages", "gaps", "events", "strata", "cells", "endpoints", "prefixes", "boundary")
+KEYS = ("summary", "paired", "depths", "stages", "gaps", "events", "strata", "cells", "endpoints", "prefixes", "boundary", "switches")
 
 
 def check(row, **expected):
@@ -80,6 +80,14 @@ def audit(data, lookup):
             def average(char):
                 return fmean(float(base[s][key]) for s in p.BINARY if s[int(row["depth"])-1] == char)
             check(row, **{key: average("N") - average("O")})
+    for r in data["switches"]:
+        require(sum(int(r[v]) for v in ("one","two","three","four")) == int(r["n"]),
+                "Switch counts do not close")
+        if not int(r["i"]):
+            for bit in range(4):
+                label = "N"*bit+"O"+"N"*(3-bit)
+                row = bins[label,r["subset"]]
+                check(r, **{f"d{bit+1}":int(row["n010" if r["subset"] == "new" else "n101"])})
     for r in data["boundary"]:
         if r["left"]:
             x, y = base[r["left"]], base[r["right"]]
@@ -103,7 +111,7 @@ def proof(root=report.OUT):
             == data["prefixes"], "Wrong first-deviation comparison")
     counts = {k: len(x) for k, x in data.items()}
     require(counts == dict(summary=19, paired=35, depths=4, stages=171, gaps=171, events=1026, strata=95,
-                           cells=1720, endpoints=280, prefixes=19, boundary=14), "Wrong table lengths")
+                           cells=1720, endpoints=280, prefixes=19, boundary=14, switches=14), "Wrong table lengths")
     figures = ["tradeoff","transitions","positions","answers","prefix"]
     assets = {f"figures/{k}.{ext}" for k in figures for ext in ("png","pdf")}
     require({str(x.relative_to(root)) for x in (root/"figures").iterdir() if x.is_file()} == assets,
@@ -118,9 +126,17 @@ def proof(root=report.OUT):
                     and f.suffix in (".md",".csv")}
         require(files_at(fresh) == files_at(root), "Rebuilt report differs")
     paths = [str(x.relative_to(p.HERE)) for x in root.rglob("*") if x.is_file() and x.name != "verified.json"]
-    paths.append(str(rec.FILE.relative_to(p.HERE)))
+    for path in (rec.FILE, rank_report.FILE, p.HERE/"records"/"singular.csv"):
+        paths.append(str(path.relative_to(p.HERE)))
+    supplementary = read_csv(root/"rank"/"cells.csv")
+    require(len(supplementary) == 90 and sum(int(r["changes"]) for r in supplementary) ==
+            int(read_csv(root/"rank"/"paired.csv")[0]["all_flips"]), "Inconsistent rank sensitivity")
+    earlier = p.HERE.parent/"loop_continuation"/"records"
+    original_anchors = {name: sha(earlier/(p.ARM+"-"+name)) for name in
+                        ("probe.json","dev-probe.npz","calls.json","calls.npz")}
     return dict(algorithm=p.ARM, reference=p.ORIGINAL, seed=101, n_answers=440320, n_bootstrap=10000,
-                qv_matched=len(table), tables=counts, endpoint_cells=len(lookup),
+                qv_matched=len(table), tables=counts, endpoint_cells=len(lookup), earlier=original_anchors,
+                rank8_cells=len(supplementary), rank8_answers=256*len(supplementary),
                 same_rows=sum(int(x["same_rows"]) for x in lookup),
                 changed_answers=sum(int(x["flips"]) for x in lookup),
                 sha256={name: sha(p.HERE / name) for name in sorted(paths)})

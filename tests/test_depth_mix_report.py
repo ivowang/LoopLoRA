@@ -445,3 +445,56 @@ def test_singular_energies_and_unique_targets():
     assert len({(r["k"],r["label"]) for r in rows}) == 27
     actual = [r["pooled_percent"] for r in rows if r["label"] == "U75"]
     assert .004 < min(actual) < .006 and .137 < max(actual) < .139
+
+
+def test_supplement_logging_keeps_label_set_separate():
+    from experiments.depth_mix import tables, tracking, rank_report
+    names, panel = toy_panel()
+    aux = {k: panel[k,"U75"] for k in range(2,11)}
+    s = rank_report.calculate(panel, aux, draws=16)
+    data = tables.compute(names, panel, draws=16)
+    records = tracking.series(data["stages"], data["summary"], data["cells"])
+    tracking.add_rank(records, s["stages"], s["summary"], s["cells"])
+    assert all("rank8/new" in values and "A/U75-r8" not in values for values in records.values())
+    assert records["step-16000"]["rank8/answers"] == 23040
+    assert records["step-16000"]["panel/answers"] == 440320
+    with pytest.raises(ValueError):
+        tracking.add_rank(records, s["stages"][:-1], s["summary"], s["cells"])
+
+
+def test_spectrum_report_reconstructs_all_the_energy_fractions():
+    from experiments.depth_mix import spectrum
+    xs = spectrum.summaries()
+    for q in xs:
+        assert q["pooled_percent"] == pytest.approx(q["tail"]/q["total"]*100)
+        assert q["min_gap"] > 0
+    assert min(q["min_gap"] for q in xs if q["label"] == "U75") == pytest.approx(.0247, abs=.001)
+
+
+def test_adding_more_old_calls_can_reverse_progress():
+    from experiments.depth_mix import switches
+    # First old failure and first newly learned item have one reversal each.
+    old = np.zeros((16, 2), dtype=np.int8)
+    old[15] = 1
+    old[1,0] = 1
+    new = 1 - old
+    lhs = switches.diagnose(old, "old")
+    rhs = switches.diagnose(new, "new")
+    for v in (lhs, rhs):
+        assert v["n"] == 2 and v["nonmonotone"] == 1 and v["reversals"] == 3
+        assert v["one"] == 1 and v["four"] == 1
+        assert v["d1"] == 1 and v["d4"] == 0
+    with pytest.raises(ValueError):
+        switches.diagnose(new, "old")
+
+
+def test_all_binary_switches_use_real_outputs_and_anchored_subset():
+    from experiments.depth_mix import switches
+    _, table = toy_panel()
+    result = switches.metrics(a.values(table))
+    assert len(result) == 14
+    pooled = {(r["subset"], r["i"]): r for r in result}
+    assert pooled["old",0]["n"] == pooled["old",0]["four"] == 1151
+    assert pooled["new",0]["n"] == pooled["new",0]["four"] == 1237
+    assert pooled["previous",0]["n"] == 509 and pooled["earlier",0]["n"] == 642
+    assert all(r["nonmonotone"] == 0 for r in result)
