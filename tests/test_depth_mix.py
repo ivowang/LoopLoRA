@@ -17,6 +17,8 @@ def test_fixed_panel():
     assert len(p.POLICIES) == 19 and set(p.POLICIES) == policies
     assert set(p.jobs()) == {(1, "NNNN")} | set(product(range(2, 11), policies))
     assert len(p.jobs()) == 172
+    assert p.fractions("NNNO") == (1, 1, 1, 0)
+    assert p.fractions("ONNN") == (0, 1, 1, 1)
     assert p.fractions("NOON") == (1, 0, 0, 1)
     assert p.fractions("U25") == (0.25,) * 4
     for label in policies - {"OOOO", "NNNN"}:
@@ -78,13 +80,19 @@ def test_reject_swapped_sources_misordered_loops_and_mutated_matrices():
     lay, = worker.layouts
     with pytest.raises(ValueError):
         lay.enter(None, (), {"current_ut": 1})
+    for d in range(4):
+        lay.enter(None, (), {"current_ut": d})
+    assert worker.check() == 1
+    assert pair.verify("NNNO", folded) is None
     lay.layers.reverse()
-    with pytest.raises(ValueError):
+    lay.module.weight = lay.layers[3]
+    with pytest.raises(ValueError, match="prescribed call order"):
         pair.verify("NNNO", folded)
     lay.layers.reverse()
+    lay.module.weight = lay.layers[3]
     with torch.inference_mode():
         lay.layers[0][4, :].zero_()
-    with pytest.raises(ValueError):
+    with pytest.raises(ValueError, match="K changed"):
         pair.verify("NNNO", folded)
 
 
