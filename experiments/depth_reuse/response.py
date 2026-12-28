@@ -4,6 +4,7 @@ This is a read-only consumer of sealed stage / restart artifacts. It runs
 beside training because full per-layer moments rotate after two boundaries.
 """
 import argparse
+import hashlib
 import json
 from pathlib import Path
 import os
@@ -70,8 +71,23 @@ def receipt(folder, sig, k, boundary):
     return dict(entry, tip=tip, signature=sig)
 
 
+def factor_hashes(state):
+    """Hash inference factor pairs in chronological order, including the depth axis."""
+    out = {}
+    for name, layer in state.items():
+        require(layer['subspace'] is None and layer['updates'], 'Expected pure inference factors')
+        out[name] = []
+        for a,b in layer['updates']:
+            require(a.ndim in (2,3) and (a.ndim==2 or a.shape[0]==4)
+                    and b.shape==(a.shape[-1],a.shape[-2]) and 0<a.shape[-2]<=10
+                    and a.dtype==b.dtype==torch.float32 and torch.isfinite(a).all()
+                    and torch.isfinite(b).all(), 'Invalid Q/V factors')
+            out[name].append([hashlib.sha256(t.detach().cpu().contiguous().numpy().tobytes()).hexdigest()
+                              for t in (a,b)])
+    return out
+
+
 def compress(folder, cfg, k, rec, stage):
-    from experiments.inflora_scaling import engine
 
     sig = digest(cfg)
     require(rec['stage'] == k-1 and rec['signature'] == sig and stage['stage']==k
@@ -82,7 +98,7 @@ def compress(folder, cfg, k, rec, stage):
     state = load(folder/f'stage-{k}.pt')
     require(history['stage']==k-1 and history['signature']==sig and len(state)==48
             and history['layers'].keys()==state.keys()
-            and digest(engine.fingerprints(state,False))==stage['factors'], 'Mismatched state')
+            and digest(factor_hashes(state))==stage['factors'], 'Mismatched state')
     active = stage['opened']
     stats = {}
     totals = dict(shared=0.,extra=0.,joint=0.,cross=0.)

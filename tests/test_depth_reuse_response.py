@@ -59,3 +59,19 @@ def test_seal_moment_reference_rejects_stale_tip(tmp_path):
     torch.save({'bad':1},f)
     with pytest.raises(ValueError):
         r.receipt(tmp_path,sig,2,200)
+
+
+def test_fingerprints_include_full_per_occurrence_coefficients_and_rank_ten():
+    import hashlib
+    a = torch.randn(4, 10, 16)
+    b = torch.randn(16, 10)
+    shared = (a[0,:8],b[:,:8])
+    state = dict(q=dict(subspace=None,updates=[shared,(a,b)]))
+    got = r.factor_hashes(state)
+    assert got['q']==[[hashlib.sha256(v.contiguous().numpy().tobytes()).hexdigest()
+                       for v in pair] for pair in state['q']['updates']]
+    a[-1].mul_(2.)
+    assert got['q'][1][0]!=r.factor_hashes(state)['q'][1][0]
+    state['q']['subspace'] = 'forbidden'
+    with pytest.raises(ValueError):
+        r.factor_hashes(state)
