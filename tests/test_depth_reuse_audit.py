@@ -55,3 +55,9 @@ def test_verify_forecast_series_and_separate_from_main_results(tmp_path):
         a.forecast_tracking('trace-native','forecast',root=tmp_path)
     with pytest.raises(ValueError):
         a.forecast_tracking('crg','ours',root=tmp_path)
+
+
+def test_interventions_follow_declared_order_across_python_hash_seeds(monkeypatch):
+    monkeypatch.setattr(a.s,'same_first',lambda first,second: 1)
+    methods={name:dict(cells=[dict(projection_sha256='a')]) for name in ('bounded','current-off','ours')}
+    assert tuple(a.cohorts('trace',methods))==a.s.intervention.MODES

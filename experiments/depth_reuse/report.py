@@ -80,6 +80,11 @@ def check_masks(checked):
                 f'Missing depth effects on {key}')
 
 
+def check_orthogonal(checked):
+    for key in ('crg','trace'):
+        require('orthogonal' in checked.get(key,{}),f'Missing unused-complement experiment on {key}')
+
+
 def totals(arms,order):
     rows = []
     for arm in order:
@@ -128,7 +133,10 @@ def main_page(checked,out):
                 sections += ['[两个二值输入任务的逐阶段错误类型](crg/errors.md)']
         if 'projected' in arms:
             sections += ['**CRG 补充训练**　[逐步约束各投影各轮的历史响应](crg/projected.md)。'
-                         '方案在看到两个基准的逐轮复用开发结果后制定。', totals(arms,s.EXTRA)]
+                         '方案在看到两个基准的逐轮复用开发结果后制定。', totals(arms,('projected',))]
+        if 'orthogonal' in arms:
+            sections += [f'**{name(key)} 补充训练**　[额外方向只使用未占用的补空间]({key}/orthogonal.md)。'
+                         '方案在看到原方法开发结果后制定。', totals(arms,('orthogonal',))]
         if key=='trace' and {'ours','inflora'}<=arms.keys():
             sections += ['[MeetingBank 逐阶段与八任务长度分组](trace/lengths.md)']
         if any('alignment' in d for d in arms.values()):
@@ -597,14 +605,19 @@ def constrained_rows(run):
     return rows
 
 
+def supplement_contrasts(pairs):
+    rows = [[s.NAMES[ref],*[point(d,k) for k in ('A','retention','P','learn')],d['wins'],d['losses'],
+             d['largest'],num(d['without_best'],True)] for ref,d in pairs]
+    return table(['对照','即时差','保留贡献','终点差','学习增量差','胜','负','最大分差任务','去掉该项后'],rows)
+
+
 def constrained_page(arms,rows):
     run = arms['projected']
     points = []
     for ref in ('ours','inflora','r10','tied','pooled','penalty','fisher','historical','lora'):
         if ref in arms:
             delta = a.compare(run['cells'],arms[ref]['cells'],a.DRAWS if ref in SAME_HOST else 0)
-            points.append([s.NAMES[ref],*[point(delta,k) for k in ('A','retention','P','learn')],
-                           delta['wins'],delta['losses']])
+            points.append((ref,delta))
     checked = len(run['response'])
     require(checked==48*4*9,'Missing committed responses')
     return combine('# CRG · 在每一步限制各轮的旧输入响应',
@@ -616,7 +629,7 @@ def constrained_page(arms,rows):
         '## 逐步约束复用减对照',
         '终点差等于即时差加保留贡献。任务胜负按未舍入的终点分数计算。同机训练使用[按任务分层的配对区间](paired.md)，'
         '不涵盖训练随机性、看过开发集后提出方案或多重比较的影响。',
-        table(['对照','即时差','保留贡献','终点差','学习增量差','胜','负'],points),
+        supplement_contrasts(points),
         '## 缩放与核查',
         '一次表示一个物理投影的一次优化器更新，四轮使用同一系数。均值包括未缩放的 1。'
         '最大超额为保存 FP32 因子后两项能量中高于上限的部分除以共享能量，分母下限为 1e−30。'
@@ -624,6 +637,60 @@ def constrained_page(arms,rows):
         table(['阶段','任务','累计次数','缩放次数','占比 %','平均系数','最低系数','最大超额'],
               [[x['stage'],x['task'],x['calls'],x['scaled'],num(100*x['share']),
                 f"{x['rho_mean']:.6f}", f"{x['rho_min']:.5f}", f"{x['excess']:.2e}"] for x in rows]))
+
+
+def orthogonal_rows(run):
+    tasks=l.TASKS[run['tag']]
+    rows=[]
+    for stage in run['tape']['stages'][1:]:
+        k=stage['stage']
+        data=stage['opened']['branch']
+        require(data.keys()==l.PROJECTIONS,'Missing complement directions')
+        stats=list(data.values())
+        row=dict(stage=k,task=tasks[k-1],projections=len(stats))
+        for field in ('protected_dim','residual_dim','blocked_fraction','residual_fraction','effective_rank'):
+            row[field]=fmean(v[field] for v in stats)
+        for field in ('history_error','shared_error'):
+            row[field]=max(v[field] for v in stats)
+        rows.append(row)
+    return rows
+
+
+def orthogonal_page(key,arms,rows):
+    run=arms['orthogonal']
+    points=[]
+    detail=[]
+    order=('ours','inflora','r10','tied','pooled','projected','penalty','fisher','historical','lora')
+    for ref in order:
+        if ref not in arms:
+            continue
+        delta=a.compare(run['cells'],arms[ref]['cells'],a.DRAWS if ref in SAME_HOST else 0)
+        points.append((ref,delta))
+        if ref in ('ours','inflora','r10'):
+            detail.extend([f"### 相对 {s.NAMES[ref]}",
+                table(['任务','即时差','保留贡献','终点差','学习增量差'],
+                      [[x['task'],*[num(x[field],True) for field in ('A','retention','P','learn')]]
+                       for x in delta['tasks']])])
+    return combine(f'# {TITLE[key]} · 额外方向只使用未占用的补空间',
+        '[补测方案](../../../../docs/studies/depth-reuse/orthogonal.md) · [完整矩阵](matrices.md) · '
+        '[逐轮响应](response.md) · [几何统计](orthogonal.csv) · [成本](training.md)',
+        '看到原开发集结果后增加一次 256k 训练。首项与同机静态 InfLoRA 8 逐批核对。'
+        '之后沿用原逐轮复用的标定、联合秩 2 求解和训练方式。搜索空间取历史保护方向与共享输入行的共同正交补。',
+        totals(arms,('orthogonal',*order,'mixed')),
+        '## 补空间逐轮增量减对照',
+        '终点差等于即时差加保留贡献。同机训练按任务分层计算配对区间，具体口径见[统计说明](paired.md)。'
+        '静态 10 的首任务也是十维，额外方向按输入方差选择，和本补测有多处差异。',
+        supplement_contrasts(points),
+        '## 逐项进入时的几何统计',
+        '保护、剩余两列分别给出历史保护空间和排除共享方向后的剩余空间维数。两列梯度占比以入口梯度的平方范数为分母，'
+        '先合计四轮再对 48 个投影等权平均。二者未涵盖的部分为共享方向的占比。'
+        '最后两列取当项所有投影、调用和新增输入行上最大的投影范数。'
+        '训练时核对历史基和实际输入行，归档时复核前一项历史摘要、保存的输入行哈希及与共享方向的重合量。',
+        table(['阶段','任务','保护','剩余','保护梯度 %','剩余梯度 %','新增秩','历史重合','共享重合'],
+              [[x['stage'],x['task'],num(x['protected_dim']),num(x['residual_dim']),
+                num(100*x['blocked_fraction']),num(100*x['residual_fraction']),num(x['effective_rank']),
+                f"{x['history_error']:.2e}",f"{x['shared_error']:.2e}"] for x in rows]),
+        '## 逐任务分差',*detail)
 
 
 def targets(key,arms,method):
@@ -660,13 +727,15 @@ def index(key,arms,out,files):
     if key=='crg' and set(arms)&set(s.SUPPLEMENT):
         parts += ['## 补充参照',totals(arms,s.SUPPLEMENT)]
     if 'projected' in arms:
-        parts += ['## [看到原结果后增加的逐步约束训练](projected.md)',totals(arms,s.EXTRA)]
+        parts += ['## [看到原结果后增加的逐步约束训练](projected.md)',totals(arms,('projected',))]
+    if 'orthogonal' in arms:
+        parts += ['## [看到原结果后增加的补空间训练](orthogonal.md)',totals(arms,('orthogonal',))]
     if key=='crg':
         parts += ['LoRA 与 InfLoRA 8 取此前同机 256k 重跑，训练和评测均在 A800 上。InfLoRA 8 + 历史响应正则'
                   '同样来自此前同机实验，另有 14,400 题次的前向标定。Fisher、Mixed LoRA 和历史 InfLoRA 8 '
                   '为另一台机器训练、在本机 A800 上复评。']
     elif key=='trace':
-        parts += ['六个本地训练方法使用同一套去补齐计算和 A800。Fisher 与 mixed 取另一台机器上同一计算路径的'
+        parts += ['主表六个本地训练方法使用同一套去补齐计算和 A800。Fisher 与 mixed 取另一台机器上同一计算路径的'
                   '存档。八项均使用本机原生 vLLM 评测。']
     else:
         parts += ['本表为补齐 SDPA 复核。三个对照均为另一台机器训练后在本机评测。与去补齐组分别列出。']
@@ -679,7 +748,7 @@ def index(key,arms,out,files):
     if gap_rows:
         parts += ['## 距离预定提升幅度还有多少',
                   '每行取该范围内已完成的顺序对照最高终点加 2 分。顺序对照包含共享方向和合并二阶矩，'
-                  '不含混合训练、解码干预或事后新增的逐步约束复用。同机训练限于同一台 A800 服务器。'
+                  '不含混合训练、解码干预及事后新增的逐步约束复用和补空间逐轮增量。同机训练限于同一台 A800 服务器。'
                   '主表另纳入异机训练的 Fisher。实际差额为目标减终点，零净降差额为目标减即时 A。'
                   '正值表示仍需的分数。末列依赖开发标签，对每道题取刚学完与终点两个分数中的较高值再按任务平均，'
                   '等于 P 加逐题下降量。它只描述这两次已有输出的覆盖情况，不能用来排名或限定重新训练后的得分。',
@@ -712,6 +781,10 @@ def render(checked,out=OUT,check=False):
             rows = constrained_rows(arms['projected'])
             block['projected.md'] = constrained_page(arms,rows)
             block['projected.csv'] = to_csv(rows)
+        if 'orthogonal' in arms:
+            rows=orthogonal_rows(arms['orthogonal'])
+            block['orthogonal.md']=orthogonal_page(key,arms,rows)
+            block['orthogonal.csv']=to_csv(rows)
         if any('alignment' in d for d in arms.values()):
             block['alignment.md']=alignment_report.page(arms)
             for i,t in enumerate(('alignment.csv','alignment-layers.csv')):
@@ -754,10 +827,11 @@ if __name__=='__main__':
     p=argparse.ArgumentParser(description=__doc__)
     p.add_argument('--check',action='store_true')
     p.add_argument('--complete',action='store_true',help='Require the original comparisons and diagnostics')
-    p.add_argument('--supplements',action='store_true',help='Require projected, alignment and all depth subsets')
+    p.add_argument('--supplements',action='store_true',help='Require all supplementary training, alignment and depth subsets')
     args=p.parse_args()
     verified=collect(strict=args.complete)
     if args.supplements:
         check_additions(verified)
         check_masks(verified)
+        check_orthogonal(verified)
     print('Report files',render(verified,check=args.check),{k:len(v) for k,v in verified.items()})

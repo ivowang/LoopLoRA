@@ -215,7 +215,7 @@ bash "$run" cpu score_tracking crg alignment-ours
 bash "$run" cpu score_tracking crg alignment-ours --verify
 ```
 
-测量在各个任务入口进行，SwanLab 步号采用被测增量实际提交的训练步。保留每个物理投影的 2×2 数值摘要和内积。`python -m experiments.depth_reuse.report --check --complete --supplements` 同时要求首轮完整结果、逐步约束补测、全部三份方向测量和两组逐轮开关的独立核验记录。
+测量在各个任务入口进行，SwanLab 步号采用被测增量实际提交的训练步。保留每个物理投影的 2×2 数值摘要和内积。`python -m experiments.depth_reuse.report --check --complete --supplements` 同时要求首轮完整结果、逐步约束补测、两条补空间训练、全部三份方向测量和两组逐轮开关的独立核验记录。
 
 ### 同一次任务切换中四轮各自的影响
 

@@ -20,7 +20,7 @@ STEPS = {'ouro-crg':16000,'ouro-trace':16163}
 TARGETS = {'ouro-crg':4616784,'ouro-trace':15981753}
 END = {'ouro-crg':list(range(1600,16001,1600)), 'ouro-trace':[2291,4583,6875,9167,11460,11829,13870,16163]}
 GROUPS = {'crg':('ouro-crg',False), 'trace':('ouro-trace',True), 'trace-native':('ouro-trace',False)}
-BRANCH = {'ours','tied','pooled','projected'}
+BRANCH = {'ours','tied','pooled','projected','orthogonal'}
 ARMS = BRANCH|{'lora','inflora','r10'}
 BASE_FILES = ('experiments/depth_reuse/train.py','experiments/loop_adam/train.py',
               'experiments/lgr/train.py','experiments/loop_correction/train.py',
@@ -64,6 +64,9 @@ def configuration(tag, packed, arm):
     if arm=='projected':
         require(tag=='ouro-crg' and not packed,'Supplement limited to CRG')
         files.append('experiments/depth_reuse/projected.py')
+    if arm=='orthogonal':
+        require((tag,packed) in (GROUPS['crg'],GROUPS['trace']),'Wrong orthogonal training path')
+        files.append('experiments/depth_reuse/orthogonal.py')
     if packed:
         files.append('experiments/depth_reuse/packed.py')
     cfg = dict(arm=arm, tag=tag, budget=256000, objective='CE4', clip=1., depth=4, seed=101,
@@ -75,6 +78,8 @@ def configuration(tag, packed, arm):
         cfg.update(compute='packed',packed_source=PACKED)
     if arm=='projected':
         cfg.update(update='per_projection_per_depth')
+    if arm=='orthogonal':
+        cfg.update(direction_space='orthogonal')
     return cfg
 
 
@@ -169,6 +174,25 @@ def same_first(a,b):
     return len(first[0])
 
 
+def check_orthogonal(geom, rank, factors, memory):
+    """Check dimensions, the two disjoint fractions, and the actual DualGPM source."""
+    require(geom['residual_dim']==2048-geom['protected_dim']-rank>=0
+            and 0<=geom['residual_fraction']<=1.00001-geom['blocked_fraction']
+            and 0<=geom['history_error']<2.e-6 and 0<=geom['shared_error']<2.e-6
+            and factors['memory']==memory and all(len(factors[k])==64 and
+                set(factors[k])<=set('0123456789abcdef') for k in ('memory','input')),
+            'Incorrect protected or unused subspace')
+
+
+def check_directions(a, rank, opened, key, tensor_hash):
+    """Recompute overlap with the shared rows from committed FP32 inference weights."""
+    t=a[:,rank:]
+    require(tensor_hash(t)==opened['orthogonal_factors'][key]['input'],'Changed residual factor')
+    if rank and t.size(1):
+        err=(t.double() @ a[0,:rank].double().T).norm(dim=-1).amax().item()
+        require(err<2.e-6,'Shared and extra rows overlap')
+
+
 def verify_stage(cfg, row, expected, previous):
     arm, k = cfg['arm'], row['stage']
     serial = arm!='lora'
@@ -186,6 +210,10 @@ def verify_stage(cfg, row, expected, previous):
             and math.isclose(cl['threshold'],.95+.05*(k-1)/len(TASKS[cfg['tag']])), 'Changed DualGPM')
     extra = arm in BRANCH and k>1
     require(extra==('branch' in op), 'Missing or premature branch')
+    residual = arm=='orthogonal' and extra
+    require(('orthogonal_factors' in op)==residual and
+            (not residual or op['orthogonal_factors'].keys()==PROJECTIONS),
+            'Incorrect complement factor record')
     if extra:
         require(op['gradient_rows']==128 and op['gradient_seconds']>0 and op['branch'].keys()==PROJECTIONS,
                 'Incomplete calibration')
@@ -199,6 +227,8 @@ def verify_stage(cfg, row, expected, previous):
                 'Invalid subspace')
         if extra:
             b = op['branch'][name]
+            if residual:
+                check_orthogonal(b,r,op['orthogonal_factors'][name],previous['closed']['projections'][name]['memory'])
             require(b['protected_dim']==2048-previous['closed']['projections'][name]['available']
                     and 0<=b['effective_rank']<=2 and 0<=b['response']<=1.00001
                     and 0<=b['blocked_fraction']<=1.00001 and 0<=b['coherence']<=1.00001
@@ -293,6 +323,8 @@ def crosscheck(folder,cfg,stages):
                 if q:
                     norms = a[:,r:].double().square().sum(-1).mean(0)
                     require(torch.allclose(norms,torch.ones_like(norms),rtol=1.e-5),'Invalid direction scale')
+                if cfg['arm']=='orthogonal':
+                    check_directions(a,r,row['opened'],key,engine.tensor_hash)
                 a = a[0,:r]
             require(a.shape==(r,2048) and engine.tensor_hash(a)==item['input'],
                     'Fixed shared factor changed')

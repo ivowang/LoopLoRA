@@ -84,7 +84,9 @@ def first_task(key,arm,tape):
 def cohorts(key,arms):
     """Check the shared entry across separately trained methods and their greedy answers."""
     checked = {}
-    for mode in set(arms)&set(s.intervention.MODES):
+    for mode in s.intervention.MODES:
+        if mode not in arms:
+            continue
         require('ours' in arms,'Missing parent arm')
         a,b = arms[mode]['cells'],arms['ours']['cells']
         n = s.same_first(a,b)

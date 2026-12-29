@@ -112,7 +112,13 @@ def scores(key,arms):
                      '从第二项开始，在每次 AdamW 更新后为每个 Q/V 投影确定一个缩放系数。'
                      '保持共享输出不变，取满足四轮约束的最大系数。每轮新增分支自身的响应能量与'
                      '联合响应相对共享响应增加的能量均不超过该轮共享能量的 1/4。'
-                     f'[逐步约束与对照数据]({base}/projected.md)', r.totals(arms,s.EXTRA)])
+                     f'[逐步约束与对照数据]({base}/projected.md)', r.totals(arms,('projected',))])
+    if 'orthogonal' in arms:
+        body.extend(['**补空间对照**　获得原逐轮复用的开发结果后，固定共享八维与额外两维的结构，'
+                     '将两维的逐轮搜索范围改为历史保护方向和当前共享输入行的共同正交补。'
+                     '沿用原始优化器和末轮监督。'
+                     f'[补空间维数、入口梯度占比与逐项得失]({base}/orthogonal.md)',
+                     r.totals(arms,('orthogonal',))])
     for method,run in arms.items():
         if 'alignment' in run:
             groups=run['alignment'][0]
