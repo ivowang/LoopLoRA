@@ -119,3 +119,13 @@ def test_mixed_plot_keeps_task_signs_and_mixed_endpoint(tmp_path):
     assert right[0,2]==pytest.approx(94.140625) and right[0,-1]==0
     f.export(fig,tmp_path,'gap',False)
     assert (tmp_path/'gap.png').is_file()
+
+
+def test_trace_score_figures_label_the_training_path():
+    pytest.importorskip('matplotlib')
+    cells = s.existing('inflora')
+    arms = {'ours':{'metrics':f.a.analyze(cells)}}
+    for key,label in [('trace','packed'),('trace-native','padded')]:
+        fig = f.levels(key,arms)
+        assert label in fig.texts[0].get_text().lower()
+        f.setup().close(fig)

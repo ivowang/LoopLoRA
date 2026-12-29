@@ -2451,8 +2451,12 @@ CRG 使用原生补齐训练。TRACE 主表采用独立序列的变长注意力�
 
 | 方法 | 即时 A | 终点 P | 净降 A−P | 旧项净降 F | 学习增量 | 下降量 | 回升量 |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 逐轮复用 | 55.05 | 49.93 | 5.12 | 5.85 | 40.63 | 9.07 | 3.95 |
 | 历史 InfLoRA 8 | 53.03 | 51.36 | 1.66 | 1.90 | 38.32 | 4.71 | 3.04 |
+| Multi-depth Fisher 8 | 53.88 | 53.57 | 0.31 | 0.35 | 30.07 | 4.88 | 4.58 |
 | Mixed LoRA | — | 57.25 | — | — | — | — | — |
+
+[训练结束后的逐轮响应能量](experiments/depth_reuse/report/trace-native/response.md)
 
 #### 解码时改变已学分支
 
@@ -2463,6 +2467,7 @@ CRG 使用原生补齐训练。TRACE 主表采用独立序列的变长注意力�
 | [CRG](experiments/depth_reuse/report/crg/interventions.md) | 开启当期分支 | +27.04 | -1.97 | +4.14 |
 | [CRG](experiments/depth_reuse/report/crg/interventions.md) | 按响应上限缩放 | -2.91 | -5.01 | -5.20 |
 | [TRACE](experiments/depth_reuse/report/trace/interventions.md) | 开启当期分支 | +13.15 | -1.36 | +2.49 |
+| [TRACE](experiments/depth_reuse/report/trace/interventions.md) | 按响应上限缩放 | +0.38 | +0.26 | +0.38 |
 
 ## 5. 实验范围与重复计量
 

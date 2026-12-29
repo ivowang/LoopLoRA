@@ -20,6 +20,7 @@ LABELS={'lora':'Sequential LoRA','inflora':'InfLoRA 8','r10':'InfLoRA 10','tied'
         'pooled':'Pooled moments','ours':'Depth-specific reuse','fisher':'Multi-depth Fisher 8',
         'mixed':'Mixed LoRA','penalty':'InfLoRA + penalty','historical':'Archived InfLoRA',
         'projected':'Stepwise cap','orthogonal':'Unused complement','last-call':'Last call only'}
+COHORT={'crg':'CRG','trace':'TRACE, packed','trace-native':'TRACE, padded'}
 SHORT={'binary_alternation':'Binary alternation','binary_matrix':'Binary matrix',
        'caesar_cipher':'Caesar cipher','cryptarithm':'Cryptarithm','isomorphic_strings':'Isomorphism',
        'jugs':'Jugs','rotate_matrix':'Rotate matrix','string_manipulation':'String edits',
@@ -162,7 +163,7 @@ def levels(key,arms):
     names=[m for m in (s.MAIN if key!='trace-native' else s.EXPECTED[key]) if m in arms]
     n=len(names)
     fig=plt.figure(figsize=(9.55,5.5))
-    heading(fig,f'{r.name(key)}   /   Immediate and final performance',
+    heading(fig,f'{COHORT[key]}   /   Immediate and final performance',
             'Ouro · 256k     |     Task-weighted scores on the development split     |     Higher is better')
     ax=fig.add_axes([.246,.15,.487,.59])
     base(ax)
@@ -405,8 +406,7 @@ def mixed_panel(key,gaps):
     h=3.68+.37*len(names)
     fig,axes=plt.subplots(1,2,figsize=(14.6,h),width_ratios=(3.4,len(tasks)))
     fig.subplots_adjust(left=.167,right=.982,top=1-1.57/h,bottom=1.84/h,wspace=.048)
-    title='TRACE, padded' if key=='trace-native' else key.upper()
-    heading(fig,f'{title}    /    The gap to mixed training and where scores fall',
+    heading(fig,f'{COHORT[key]}    /    The gap to mixed training and where scores fall',
             'M = mixed endpoint      A = immediately after learning      P = sequential endpoint      |      Task means, percentage points')
     cmap=LinearSegmentedColormap.from_list('gap',['#175a90','#f7f9fa','#a53315'],257)
     for i,(ax,mat) in enumerate(zip(axes,(summary,by_task))):

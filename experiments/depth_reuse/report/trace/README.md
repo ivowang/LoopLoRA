@@ -39,3 +39,4 @@
 | Multi-depth Fisher 8 | [逐题数值](../../records/trace/fisher-scores.json.gz) | [核验记录](../../records/trace/tracking/fisher.json) |
 | Mixed LoRA | [逐题数值](../../records/trace/mixed-scores.json.gz) | [核验记录](../../records/trace/tracking/mixed.json) |
 | 关闭当期额外分支 | [逐题数值](../../records/trace/current-off-scores.json.gz) | [核验记录](../../records/trace/tracking/current-off.json) |
+| 按响应上限缩放 | [逐题数值](../../records/trace/bounded-scores.json.gz) | [核验记录](../../records/trace/tracking/bounded.json) |

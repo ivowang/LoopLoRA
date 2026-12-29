@@ -8,6 +8,8 @@
 
 | 方法 | M−A | A−P | M−P | 净下降最多的任务 | 占比 |
 | --- | ---: | ---: | ---: | ---: | ---: |
+| 逐轮复用 | +2.20 | +5.12 | +7.32 | MeetingBank、NumGLUE-cm | 72.4% |
 | 历史 InfLoRA 8 | +4.22 | +1.66 | +5.89 | MeetingBank、ScienceQA | 80.6% |
+| Multi-depth Fisher 8 | +3.37 | +0.31 | +3.68 | MeetingBank、NumGLUE-ds | 85.3% |
 
 [主比较与追加训练的来源](README.md)

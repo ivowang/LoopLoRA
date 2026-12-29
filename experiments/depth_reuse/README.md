@@ -43,13 +43,23 @@ InfLoRA 各组沿用标定上限 128、DualGPM、任务边界重置 AdamW、总�
 
 ## 复现条件
 
-在主分支根目录运行。历史协议加载 [56da088](https://github.com/ivowang/LoopLoRA/tree/56da0881bb3b1119746452cff5ddea658d1acd22) 的冻结代码与数据日程，使用[同机训练环境](../loop_adam/run.sh)。默认大文件放数据盘 `depth-reuse-ouro-101/<tag>/<budget>/<arm>`。执行 `bash experiments/depth_reuse/run.sh 0 train ouro-trace ours`，训练结束后将 `train` 替换成 `evaluate`。已有完整 inflora 阶段后，执行 `bash experiments/depth_reuse/run.sh 0 forecast ouro-trace`。CRG 把标签替换成 `ouro-crg`。不同任务共享相同历史统计规则，不针对任务决定可用方向数、步长或推理路径。
+在主分支根目录运行。训练和生成需要[底座与数据](../long_training_retention/README.md#准备原版依赖)及[独立导出的冻结代码](../loop_correction/README.md#复现)。使用 [56da088](https://github.com/ivowang/LoopLoRA/tree/56da0881bb3b1119746452cff5ddea658d1acd22) 中的日程和对应后端。脚本 [run.sh](run.sh) 从 `LOOP_ADAM_SOURCE` 或 `$LOOP_CORRECTION_ROOT/source` 加载，原始模型、数据、权重与认证信息均不在 Git 中。[离线复算](#从检查点到论文表格)仅需仓库和 CPU 环境。
+
+**三组实验的入口**　下表给出主版本。每行在仓库根目录用新的终端，先定义 `run=experiments/depth_reuse/run.sh`。所有目录变量同步用于该组的训练、观察、日志、归档和解码。训练开始并生成 `manifest.json` 后，按[历史响应](#实际训练后的旧输入响应)与[日志](#从检查点到论文表格)两节在独立终端启动两个只读进程。训练结束后再执行解码。其他常规训练对照可把 `ours` 替换成表首的运行名，参考模型转换与补充训练另有命令。
+
+| 组别 | 训练前设置 | 逐轮复用训练 | 完整生成 |
+| --- | --- | --- | --- |
+| CRG 主表 | `unset DEPTH_REUSE_ROOT` | `bash "$run" 0 train ouro-crg ours` | `bash "$run" 0 evaluate ouro-crg ours` |
+| TRACE 主表 | `export DEPTH_REUSE_ROOT="${LOOPLORA_DATA:-/data0/ziyi/looplora}/depth-reuse-ouro-packed-101"` | `bash "$run" 0 packed ouro-trace ours` | `bash "$run" 0 evaluate ouro-trace ours` |
+| TRACE 原生复核 | `unset DEPTH_REUSE_ROOT` | `bash "$run" 0 train ouro-trace ours --pause 2291`，继而 `bash "$run" 0 retention ouro-trace ours` | `bash "$run" 0 evaluate ouro-trace ours` |
+
+默认根目录位于 `$LOOPLORA_DATA/depth-reuse-ouro-101`，本机 `LOOPLORA_DATA` 默认为 `/data0/ziyi/looplora`。原生复核实际从第一项的提交点恢复。表中的 `--pause` 使这一切换可重复，无须中断进程。原生前七阶段在 GPU 3 解码，末阶段在 GPU 1 解码，评分时按阶段顺序合并。上表给出单卡串行解码方式。CRG 的 forecast 固定读取 `$LOOP_ADAM_ROOT/inflora-adam`。TRACE 的 forecast 必须使用去补齐目录的 `inflora`，两个基准均按[原始 forecast 归档说明](report/forecast/README.md)操作。
 
 ### CPU 绑定与计时
 
 [同一批次流的训练吞吐、完整解码计时及分卡采样](report/throughput.md)随各组归档更新。GPU 数值来自本机 0–3 号卡，按主机时间每秒执行一次设备监测，保留显存、功率和核心时钟。评测前后不变更 vLLM 的评分题、解码上限、批次安排或数值精度。
 
-TRACE 两条逐轮复用轨迹的前 3 项均到第 6,875 步结束。核对每步的样本编号摘要、阶段、步号、记录数与监督 token 数，均为 108,984 题次、3,770,924 个监督 token。到第 3 项提交的累计运行时间，原生为 34,420 秒，去补齐约 11,175 秒，相同题次下吞吐比为 3.08。两条路径的注意力内核、微批与激活保留策略不同。该数值只描述前 3 项，完整八项按阶段另列。
+TRACE 两条逐轮复用轨迹完整匹配 16,163 次更新的样本编号摘要、阶段、步号、题次和监督 token 数。按末阶段提交时间计，原生 80,764.76 秒，去补齐 24,787.38 秒，吞吐由每秒 3.17 题次增至 10.33 题次，约为原来的 3.26 倍。两个独立训练的注意力内核、浮点归约、微批和激活保留策略有差别。原生调度在 36 个拆批步骤额外核对了梯度。两条路径统一使用原生 vLLM 的四轮生成。
 
 本机 GPU 0–3 各自运行一个进程。`run.sh` 的 CPU 编号为这台双路主机选择，异机可用 `DEPTH_REUSE_CPUS=0-5` 等本地可用编号覆盖。每个进程的 GPU 编号和锁保持独立。四项在跑的训练于 2026-12-29 00:03 UTC 调整 CPU 绑定，避开该时段其他作业占满的物理核心。调整时处于 CRG 的 `tied` 和 `projected`、TRACE 去补齐的 `tied`、原生复核的 `ours`。调整没有重启训练或更改微批划分、优化器和计算内核。
 

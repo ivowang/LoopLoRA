@@ -11,10 +11,12 @@
 | 关注点 | 材料 |
 | --- | --- |
 | 进入下一任务时的预测和实测 | [原始 forecast](../experiments/depth_reuse/report/forecast/README.md) · [小步长、误差分解与配对比较](../experiments/depth_reuse/report/forecast/locality/README.md) |
+| 从同一起点跟踪训练过程 | [CRG 第一次切换](../experiments/depth_reuse/report/crg/first-switch.md) · [TRACE 第一次切换](../experiments/depth_reuse/report/trace/first-switch.md) |
 | 混合终点与顺序终点的差距 | [CRG 分解](../experiments/depth_reuse/report/crg/mixed-gaps.md) · [CRG 逐项图](../experiments/depth_reuse/report/crg/figures/mixed-gaps.pdf) · [TRACE 分解](../experiments/depth_reuse/report/trace/mixed-gaps.md) · [TRACE 逐项图](../experiments/depth_reuse/report/trace/figures/mixed-gaps.pdf) |
 | 计算路径与工程开销 | [训练与评测吞吐、GPU 采样](../experiments/depth_reuse/report/throughput.md) · [去补齐协议](../experiments/depth_reuse/README.md#trace-去补齐实验及原生计算复核) |
 | CRG 十项训练 | [阶段矩阵](../experiments/depth_reuse/report/crg/matrices.md) · [开发目标差额](../experiments/depth_reuse/report/crg/README.md) · [错误类型](../experiments/depth_reuse/report/crg/errors.md) · [分支干预](../experiments/depth_reuse/report/crg/interventions.md) · [图](../experiments/depth_reuse/report/crg/figures/README.md) |
-| TRACE 八项训练 | [阶段矩阵](../experiments/depth_reuse/report/trace/matrices.md) · [开发目标差额](../experiments/depth_reuse/report/trace/README.md) · [生成长度与分差](../experiments/depth_reuse/report/trace/lengths.md) · [图](../experiments/depth_reuse/report/trace/figures/README.md) |
+| TRACE 八项训练，去补齐 | [阶段矩阵](../experiments/depth_reuse/report/trace/matrices.md) · [开发目标差额](../experiments/depth_reuse/report/trace/README.md) · [生成长度与分差](../experiments/depth_reuse/report/trace/lengths.md) · [分支干预](../experiments/depth_reuse/report/trace/interventions.md) · [图](../experiments/depth_reuse/report/trace/figures/README.md) |
+| TRACE 原生补齐复核 | [四组成绩](../experiments/depth_reuse/report/trace-native/README.md) · [阶段矩阵](../experiments/depth_reuse/report/trace-native/matrices.md) · [逐任务得失](../experiments/depth_reuse/report/trace-native/tasks.md) · [图](../experiments/depth_reuse/report/trace-native/figures/README.md) |
 | 开发集结果已知后增加的补测 | [逐步约束](studies/depth-reuse/projected.md) · [补空间逐轮增量](studies/depth-reuse/orthogonal.md) · [仅末轮额外分支](studies/depth-reuse/last-call.md) · [训练后的方向](studies/depth-reuse/alignment.md) · [四轮边际作用](studies/depth-reuse/depth-effects.md) |
 
 ## 其他机制与既有实验
