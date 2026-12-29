@@ -5,10 +5,10 @@ gpu="${1:?select cpu or physical card 0 to 3}"
 module="${2:?specify a depth reuse module}"
 shift 2
 case "$gpu" in
-  0) cpulist=7-11,83-87 ;;
-  1) cpulist=42-46,118-122 ;;
-  2) cpulist=26-30,102-106 ;;
-  3) cpulist=31-36,107-112 ;;
+  0) cpulist=35-37,111-113 ;;
+  1) cpulist=72-75,148-151 ;;
+  2) cpulist=29-31,105-107 ;;
+  3) cpulist=32-34,108-110 ;;
   cpu)
     case "$module" in
       tracking|score_tracking|report|response|intervention|audit|preflight|reference|train|forecast_report|locality_report|packed|projected) ;;
@@ -51,4 +51,4 @@ fi
 mkdir -p "$HOME/.cache/looplora/gpu-leases"
 exec 9>"$HOME/.cache/looplora/gpu-leases/$gpu.lock"
 flock -n 9 || { echo "GPU $gpu leased" >&2; exit 1; }
-exec taskset -c "$cpulist" "$py" -u -m "experiments.depth_reuse.$module" "$@"
+exec taskset -c "${DEPTH_REUSE_CPUS:-$cpulist}" "$py" -u -m "experiments.depth_reuse.$module" "$@"

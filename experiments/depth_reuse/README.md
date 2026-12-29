@@ -39,6 +39,12 @@ InfLoRA 各组沿用标定上限 128、DualGPM、任务边界重置 AdamW、总�
 
 在主分支根目录运行。历史协议加载 [56da088](https://github.com/ivowang/LoopLoRA/tree/56da0881bb3b1119746452cff5ddea658d1acd22) 的冻结代码与数据日程，使用[同机训练环境](../loop_adam/run.sh)。默认大文件放数据盘 `depth-reuse-ouro-101/<tag>/<budget>/<arm>`。执行 `bash experiments/depth_reuse/run.sh 0 train ouro-trace ours`，训练结束后将 `train` 替换成 `evaluate`。已有完整 inflora 阶段后，执行 `bash experiments/depth_reuse/run.sh 0 forecast ouro-trace`。CRG 把标签替换成 `ouro-crg`。不同任务共享相同历史统计规则，不针对任务决定可用方向数、步长或推理路径。
 
+### CPU 绑定与计时
+
+本机 GPU 0–3 各自运行一个进程。`run.sh` 的 CPU 编号为这台双路主机选择，异机可用 `DEPTH_REUSE_CPUS=0-5` 等本地可用编号覆盖。每个进程的 GPU 编号和锁保持独立。四项在跑的训练于 2026-12-29 00:03 UTC 调整 CPU 绑定，避开该时段其他作业占满的物理核心。调整时处于 CRG 的 `tied` 和 `projected`、TRACE 去补齐的 `tied`、原生复核的 `ours`。调整没有重启训练或更改微批划分、优化器和计算内核。
+
+[GPU 0 同一训练阶段的计时](records/cpu-affinity.csv)取 `projected` 首任务两个 150 步窗口。步骤 25 至 175 的经过时间差为 73.13 秒，步骤 225 至 375 为 54.34 秒，每步从 0.488 秒变为 0.362 秒。前 400 步的非计时训练事件均与原逐轮复用匹配。两个窗口的训练题不同，运行时也与其他作业共享主机，不能据此推断其他任务的加速比。
+
 ## TRACE 去补齐实验及原生计算复核
 
 2026-12-28，在 TRACE 的三个原生运行均处于首任务、尚无新分支或开发分数时，因计算资源调整执行方式。每条 TRACE 轨迹包含 213,745,230 个补齐位置，去补齐后原始 token 共 129,868,592 个，移除无后继标签的末位置后共 129,612,592 个前向位置，56,953 个微批，监督 token 始终为 15,981,753 个。先用 24 个真实批次做速度测量，这些更新不进入正式模型。以下两类记录分开报告。
