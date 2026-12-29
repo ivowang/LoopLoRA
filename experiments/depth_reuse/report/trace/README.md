@@ -8,6 +8,7 @@
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
 | LoRA | 57.28 | 45.91 | 11.37 | 13.00 | 34.31 | 16.71 | 5.34 |
 | InfLoRA 8 | 56.17 | 53.60 | 2.57 | 2.93 | 34.13 | 5.42 | 2.86 |
+| InfLoRA 10 | 54.94 | 50.26 | 4.68 | 5.35 | 41.07 | 7.27 | 2.59 |
 | 共享方向 | 56.87 | 46.89 | 9.98 | 11.40 | 32.67 | 14.81 | 4.84 |
 | 合并二阶矩 | 55.40 | 51.16 | 4.24 | 4.84 | 32.68 | 9.28 | 5.04 |
 | 逐轮复用 | 55.45 | 50.38 | 5.08 | 5.80 | 32.16 | 9.46 | 4.38 |
@@ -31,6 +32,7 @@
 | --- | ---: | ---: |
 | LoRA | [逐题数值](../../records/trace/lora-scores.json.gz) | [核验记录](../../records/trace/tracking/lora.json) |
 | InfLoRA 8 | [逐题数值](../../records/trace/inflora-scores.json.gz) | [核验记录](../../records/trace/tracking/inflora.json) |
+| InfLoRA 10 | [逐题数值](../../records/trace/r10-scores.json.gz) | [核验记录](../../records/trace/tracking/r10.json) |
 | 共享方向 | [逐题数值](../../records/trace/tied-scores.json.gz) | [核验记录](../../records/trace/tracking/tied.json) |
 | 合并二阶矩 | [逐题数值](../../records/trace/pooled-scores.json.gz) | [核验记录](../../records/trace/tracking/pooled.json) |
 | 逐轮复用 | [逐题数值](../../records/trace/ours-scores.json.gz) | [核验记录](../../records/trace/tracking/ours.json) |
