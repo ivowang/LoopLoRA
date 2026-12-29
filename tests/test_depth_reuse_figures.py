@@ -93,3 +93,15 @@ def test_equal_rank_panel_contains_three_paired_contrasts(tmp_path):
     assert len(fig.axes[0].get_yticklabels())==5
     f.export(fig,tmp_path,'rank',False)
     assert (tmp_path/'rank.pdf').read_bytes()[:4]==b'%PDF'
+
+
+def test_first_switch_plot_uses_token_weighted_windows_and_evaluates_only_the_new_task(tmp_path):
+    pytest.importorskip('matplotlib')
+    points = [dict(arm=m,task='binary_alternation',A=65+i,P=50+i) for i,m in enumerate(f.f.MODES)]
+    curve = [dict(arm=m,decile=j,ce=(1+i)/(j+1)) for i,m in enumerate(f.f.MODES) for j in range(1,11)]
+    fig = f.first_switch('crg',points,curve)
+    assert len(fig.axes) == 2
+    assert [len(line.get_xdata()) for line in fig.axes[0].lines] == [10]*3
+    assert list(fig.axes[1].lines[1].get_ydata()) == [66,51]
+    f.export(fig,tmp_path,'switch',False)
+    assert (tmp_path/'switch.pdf').read_bytes()[:4]==b'%PDF'

@@ -11,6 +11,21 @@ DRAWS = 10000
 PAIRED = {'task','ids','cluster','prompts','decoder','k','position'}
 
 
+def loss_curve(events):
+    """Token-weighted pre-update CE in ten disjoint windows of the local optimizer clock."""
+    n = len(events)
+    require(n>=10 and all(r['tokens']>0 and math.isfinite(r['ce']) and r['ce']>=0 for r in events),
+            'Missing or invalid training losses')
+    bins = []
+    for i in range(10):
+        lo,hi = n*i//10,n*(i+1)//10
+        block = events[lo:hi]
+        tokens = sum(r['tokens'] for r in block)
+        bins.append(dict(decile=i+1,start=lo+1,end=hi,tokens=tokens,
+                         ce=math.fsum(r['ce']*r['tokens'] for r in block)/tokens))
+    return bins
+
+
 def indexed(cells, *, diagnostic=False):
     require(diagnostic or all(r.get('method')!='current-off' for r in cells),
             'The rolling intervention never defines a retention trajectory')

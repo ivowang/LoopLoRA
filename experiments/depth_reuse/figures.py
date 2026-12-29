@@ -394,6 +394,46 @@ def depth_switches(key,values):
     return fig
 
 
+def first_switch(key,points,curve):
+    plt = setup()
+    fig,(loss,score) = plt.subplots(1,2,figsize=(11.15,5.3),width_ratios=(1.2,1))
+    fig.subplots_adjust(left=.094,right=.965,top=.698,bottom=.163,wspace=.24)
+    heading(fig,f'{key.upper()}    /    First task switch    /    {short([points[0]["task"]])[0]}',
+            'Identical checkpoint and batches    |    Training windows cover all updates on task 2    |    Development scores use only task 2')
+    for ax in (loss,score):
+        ax.spines[:].set_visible(False)
+        ax.grid(axis='y',color=GRID,linewidth=.65)
+        ax.set_axisbelow(True)
+        ax.tick_params(axis='both',pad=6)
+    loss.set_title('Training CE per target token',pad=10)
+    score.set_title('Task 2 score  (%)',pad=10)
+    if key=='trace' and all(b['ce']>0 for b in curve):
+        loss.set_yscale('log')
+        loss.minorticks_off()
+        loss.set_title('Training CE per target token  (log scale)',pad=10)
+    for i,(p,color,marker) in enumerate(zip(points,(TEAL,ORANGE,BLUE),('o','s','^'),strict=True)):
+        m = p['arm']
+        piece = [b for b in curve if b['arm']==m]
+        require([b['decile'] for b in piece]==list(range(1,11)),'Missing CE window')
+        loss.plot(range(1,11),[b['ce'] for b in piece],color=color,label=LABELS[m],
+                  marker=marker,lw=1.75,ms=5.2,markeredgecolor='white',markeredgewidth=.45)
+        x = [3*i,3*i+1]
+        score.plot(x,[p['A'],p['P']],color=color,lw=1.7,marker=marker,ms=6)
+        for j,(pos,y) in enumerate(zip(x,(p['A'],p['P']))):
+            above = (p['A']>=p['P'])==(j==0)
+            score.annotate(f'{y:.2f}',(pos,y),xytext=(0,8 if above else -8),ha='center',
+                           va='bottom' if above else 'top',textcoords='offset points',
+                           weight=600,fontsize=9,color=color)
+    loss.set_xticks(range(1,11))
+    loss.set_xlabel('Training window',labelpad=7)
+    score.set_xticks([0,1,3,4,6,7],['A','P']*3)
+    score.set_xlabel('A = just learned      P = final',labelpad=7)
+    score.margins(x=.10,y=.17)
+    fig.legend(handles=loss.lines,loc='upper left',bbox_to_anchor=(.016,.845),
+               ncol=3,frameon=False,handletextpad=.55)
+    return fig
+
+
 def write(path,body,check):
     if check:
         require(path.is_file() and path.read_bytes()==body,f'Different figure {path}')
@@ -454,6 +494,11 @@ def generate(checked,out=r.OUT,check=False):
                     '正负扰动中心差分及新题实测。最后一幅按 c 列出旧题实测，纵轴单列。'
                     '各次切换等权。正值表示交叉熵下降。'
                     '[数值与误差分解](../../forecast/locality/README.md)',locality(tag))
+        if key!='trace-native' and set(f.MODES)<=arms.keys():
+            add('first-switch','相同起点的训练与生成',
+                '左图为第 2 项的十段训练 CE，段内按监督 token 加权。右图为第 2 项刚学完和整条任务流结束时的分数。'
+                '[同一入口的五档 forecast 与原始数值](../first-switch.md)',
+                first_switch(key,*r.first_switch(key,arms)))
         if 'depth_effects' in arms.get('current-off',{}):
             add('depth-effects','同一检查点上逐轮开关的作用',
                 '左图是固定共享分支后当前任务和降幅最大旧任务的得分，标记按启用额外分支的轮数区分。'

@@ -105,6 +105,9 @@ def scores(key,arms):
                     f"终点两边均未因长度上限停止的 {last['n00']} 题对总分差的贡献为 "
                     f"{r.num(last['delta00'],True)}，分母为所有 {last['rows']} 题。"
                     f"[各停止条件的贡献]({base}/lengths.md)")
+    if key!='trace-native' and set(f.MODES)<=arms.keys():
+        body.append('三种方向的训练和静态 InfLoRA 的 forecast 在第 2 项具有相同的起点权重和方向标定样本。'
+                    f'[五档临时扰动、十段训练 CE 与第 2 项生成成绩]({base}/first-switch.md)')
     if any(m in arms for m in r.l.BRANCH):
         body.append(f'[训练结束后的逐轮响应能量]({base}/response.md)')
     if key=='crg' and 'projected' in arms:

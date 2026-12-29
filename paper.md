@@ -2394,6 +2394,8 @@ CRG 使用原生补齐训练。TRACE 主表采用独立序列的变长注意力�
 
 在第 8 项训练后的同一检查点上，仅切换该任务新增的秩 2 分支。从关闭到开启，rotate_matrix 的正确数从 117 增至 254。binary_matrix 从 246 降至 121。前七项一共 171 题由对变错，34 题由错变对，八项总正确数变化为 0 题。[全部九次切换](experiments/depth_reuse/report/crg/interventions.md)
 
+三种方向的训练和静态 InfLoRA 的 forecast 在第 2 项具有相同的起点权重和方向标定样本。[五档临时扰动、十段训练 CE 与第 2 项生成成绩](experiments/depth_reuse/report/crg/first-switch.md)
+
 [训练结束后的逐轮响应能量](experiments/depth_reuse/report/crg/response.md)
 
 **CRG 补充训练**　在获得逐轮复用的两个开发集结果后，额外做一次 256k 训练。从第二项开始，在每次 AdamW 更新后为每个 Q/V 投影确定一个缩放系数。保持共享输出不变，取满足四轮约束的最大系数。每轮新增分支自身的响应能量与联合响应相对共享响应增加的能量均不超过该轮共享能量的 1/4。[逐步约束与对照数据](experiments/depth_reuse/report/crg/projected.md)

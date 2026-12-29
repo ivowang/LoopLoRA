@@ -50,6 +50,12 @@
 
 ![缩小扰动后的预测与实测](locality.png)
 
+## 相同起点的训练与生成
+
+左图为第 2 项的十段训练 CE，段内按监督 token 加权。右图为第 2 项刚学完和整条任务流结束时的分数。[同一入口的五档 forecast 与原始数值](../first-switch.md) [矢量 PDF](first-switch.pdf)
+
+![相同起点的训练与生成](first-switch.png)
+
 ## 同一检查点上逐轮开关的作用
 
 左图是固定共享分支后当前任务和降幅最大旧任务的得分，标记按启用额外分支的轮数区分。右图是各轮的顺序平均边际贡献。[全部 16 组合和效应](../depth-effects.md) [矢量 PDF](depth-effects.pdf)

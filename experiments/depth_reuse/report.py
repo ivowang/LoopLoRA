@@ -149,6 +149,8 @@ def main_page(checked,out):
                          '方案在看到 CRG 逐轮开关结果后制定。', totals(arms,('last-call',))]
         if key=='trace' and {'ours','inflora'}<=arms.keys():
             sections += ['[MeetingBank 逐阶段与八任务长度分组](trace/lengths.md)']
+        if key!='trace-native' and {'ours','pooled','tied'}<=arms.keys():
+            sections += [f'[从同一初始模型跟踪 forecast、训练 CE 和后续生成]({key}/first-switch.md)']
         if any('alignment' in d for d in arms.values()):
             sections += [f'[对比任务入口方向和实际提交增量]({key}/alignment.md)']
         if 'depth_effects' in arms.get('current-off',{}):
@@ -756,6 +758,80 @@ def last_call_page(key,arms,rows):
                for x in rows]), '## 逐任务分差',*detail)
 
 
+def first_switch(key,arms):
+    """Join actual training to the one forecast whose starting model is common to all arms."""
+    from . import forecast_report as f, locality_report as loc
+    require(key in ('crg','trace') and set(f.MODES)<=arms.keys(),'Missing matched forecast runs')
+    tag = l.GROUPS[key][0]
+    original = f.load(FORECAST/f'{tag}.json.gz')
+    raw = f.audit(tag,original)
+    ref = original['rows'][0]
+    small = loc.check_transition(l.load(loc.OUT/f'{tag}.json.gz')[0],ref)
+    rows,curves = [],[]
+    identity = None
+    for m in f.MODES:
+        tape = arms[m]['tape']
+        first,second = tape['stages'][:2]
+        require(first['weights']==ref['weights'] and second['calibration']==ref['calibration'] and
+                second['stage']==ref['stage']==2 and tape['manifest']['schedule']==ref['schedule'],
+                'Forecast and training do not start the second task at the same checkpoint')
+        branch = second['opened']['branch']
+        require(set(branch)==f.PROJECTIONS and all(
+            value==ref['proposals'][m][name]['gain' if field=='predicted_gain' else field]
+            for name,item in branch.items() for field,value in item.items()),
+            'Forecast and training direction summaries differ')
+        events = tape['events'][first['g']:second['g']]
+        stream = [(e['g'],e['batch'],e['rows'],e['tokens'],e['micro']) for e in events]
+        if identity is None:
+            identity = (stream,events[0]['ce'])
+        require(identity==(stream,events[0]['ce']) and len(events)==second['g']-first['g']
+                and all(e['stage']==2 for e in events),'Different training batches or initial CE')
+        bins = a.loss_curve(events)
+        curves.extend(dict(arm=m,**b) for b in bins)
+        tasks = arms[m]['metrics']
+        task = tasks['tasks'][1]
+        require(task['task']==ref['task'] and task['position']==2,'Wrong evaluation task')
+        values = {p['fraction']:p['new'] for p in raw if p['stage']==2 and p['mode']==m}
+        capped = {p['cap']:p['new_gain'] for p in small if p['mode']==m}
+        total = sum(b['tokens'] for b in bins)
+        rows.append(dict(arm=m,task=task['task'],weights=first['weights'],updates=len(events),tokens=total,
+                         new_1e_minus5=values[1e-5],new_1e_minus4=values[1e-4],new_c01=capped[.1],
+                         new_c05=capped[.5],new_c2=capped[2.],initial=events[0]['ce'],
+                         first=bins[0]['ce'],last=bins[-1]['ce'],
+                         full=fsum(b['ce']*b['tokens'] for b in bins)/total,
+                         old=tasks['paths'][1]['old_change'],A=task['A'],P=task['P']))
+    return rows,curves
+
+
+def first_switch_page(key,rows):
+    x = rows[0]
+    return combine(f"# {TITLE[key]} · 第一次切换到 {x['task']}",
+        '[训练和评测](README.md) · [原始扰动](../forecast/README.md) · '
+        '[小步长扰动](../forecast/locality/README.md) · [数据](first-switch.csv) · '
+        '[训练分段](first-switch-curve.csv) · [图](figures/first-switch.pdf)',
+        '事后核对。三组在第 1 项使用相同的静态 InfLoRA 8。从第 2 项开始，各组训练会改变下一次切换时的模型。'
+        '这里仅对比第 2 项，核对起点权重、方向标定题、48 个 Q/V 投影的方向统计、训练批次、微批数、'
+        '监督 token 数与首次更新前的 CE。第一项检查点的 SHA-256 为 '
+        f"`{x['weights']}`。",
+        '## 临时扰动后新题 CE 的下降量',
+        '单位为 nat/监督 token。前两列为原始响应预算比例，后三列为标定预测上限。'
+        '固定新题与标定题分离。正值表示扰动后 CE 降低。测量后移除扰动。',
+        table(['方案','10⁻⁵','10⁻⁴','c = 0.1','c = 0.5','c = 2'],
+              [[s.NAMES[p['arm']],*[f'{p[k]:+.5f}' for k in ('new_1e_minus5','new_1e_minus4','new_c01','new_c05','new_c2')]]
+               for p in rows]),
+        '## 真实训练与开发集生成',
+        f"从输出因子为零开始，按原学习率共同训练共享与额外两部分。共 {x['updates']:,} 次更新，"
+        f"{x['tokens']:,} 个监督 token。第一次更新前训练 CE 为 {x['initial']:.6f}。"
+        '每一步记录更新前当前批次的 CE，窗口内按监督 token 加权。'
+        '第 i 段终点是总步数乘 i/10 后向下取整，所有步骤恰好使用一次。'
+        '这些批次来自训练流，和固定题复测的含义不同。',
+        '生成均为百分制。旧项变化取第 1 项在本次训练前后的分差。新项两列依次为第 2 项刚学完时和整条轨迹结束时的成绩。'
+        '后一个分数还包含后续任务的作用。单次切换仅用于跟踪同一起点的演化。',
+        table(['方案','首段 CE','全程 CE','末段 CE','旧项变化','新项即时','新项终点'],
+              [[s.NAMES[p['arm']],*[f'{p[k]:.6f}' for k in ('first','full','last')],
+                num(p['old'],True),num(p['A']),num(p['P'])] for p in rows]))
+
+
 def targets(key,arms,method):
     if key=='trace-native' or method not in arms:
         return []
@@ -778,7 +854,7 @@ def targets(key,arms,method):
 
 def index(key,arms,out,files):
     links = [('matrices.md','阶段 × 任务矩阵'),('tasks.md','即时学习与旧题得失'),('path.md','逐阶段变化'),
-             ('lengths.md','长度分组'),('alignment.md','初始方向与提交增量'),('depth-effects.md','四轮开关'),
+             ('first-switch.md','相同起点的训练曲线'),('lengths.md','长度分组'),('alignment.md','初始方向与提交增量'),('depth-effects.md','四轮开关'),
              ('paired.md','分差与置信区间'),('reference.md','复跑差异'),('training.md','成本与校验'),('response.md','真实权重响应'),
              ('interventions.md','冻结权重干预'),('errors.md','错误类型'),('figures/README.md','图表')]
     routes = ' · '.join(f'[{label}]({path})' for path,label in links if path in files or (out/key/path).is_file())
@@ -843,6 +919,11 @@ def render(checked,out=OUT,check=False):
             strata = lengths.account(arms['ours']['cells'],arms['inflora']['cells'])
             block['lengths.csv'] = to_csv(strata)
             block['lengths.md'] = lengths.page(strata)
+        if key!='trace-native' and {'ours','pooled','tied'}<=arms.keys():
+            rows,curve = first_switch(key,arms)
+            block['first-switch.csv'] = to_csv(rows)
+            block['first-switch-curve.csv'] = to_csv(curve)
+            block['first-switch.md'] = first_switch_page(key,rows)
         if 'projected' in arms:
             rows = constrained_rows(arms['projected'])
             block['projected.md'] = constrained_page(arms,rows)
