@@ -229,3 +229,26 @@ bash "$run" cpu score_tracking crg depth-effects --verify
 ```
 
 SwanLab 的 1 至 16 步依次是开关集合编号加 1，第 1 轮对应最低位。字符串从左到右按调用次序书写。每个集合都按原评分器重算，关闭和开启两端要求逐题生成与原记录一致。本节只使用已经完成的主模型检查点，没有额外训练。
+
+## 补空间逐轮增量
+
+看到原逐轮复用两条开发轨迹后增加的[补充对照](../../docs/studies/depth-reuse/orthogonal.md)。限定新增两维也避开 DualGPM 保护空间，另排除本阶段的共享方向。两种训练计算路径分别沿用对应主比较的固定日程。开发成绩不影响运行时的空间选择。
+
+在原生 CRG 目录直接执行下面的命令。换到 TRACE 时，先设置本页上文的去补齐 `DEPTH_REUSE_ROOT`，将 `tag` 改为 `ouro-trace`、`key` 改为 `trace`。观察进程需在训练创建 `manifest.json` 后用独立终端启动，在对应训练期间运行，以便在轮换二阶矩文件前保存逐层响应。
+
+```bash
+run=experiments/depth_reuse/run.sh
+tag=ouro-crg
+key=crg
+bash "$run" 0 orthogonal "$tag" orthogonal
+# 并行的两个只读进程
+bash "$run" cpu orthogonal "$tag" orthogonal --observe
+bash "$run" cpu tracking "$tag" orthogonal
+# 等训练、观察、上传都完成
+bash "$run" cpu tracking "$tag" orthogonal --verify
+bash "$run" cpu audit "$key" orthogonal --archive train
+bash "$run" 0 evaluate "$tag" orthogonal
+bash "$run" cpu audit "$key" orthogonal --archive eval
+bash "$run" cpu score_tracking "$key" orthogonal
+bash "$run" cpu score_tracking "$key" orthogonal --verify
+```
