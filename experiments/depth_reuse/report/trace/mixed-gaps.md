@@ -15,5 +15,6 @@
 | 合并二阶矩 | +0.24 | +4.24 | +4.48 | MeetingBank、C-STANCE | 71.8% |
 | 逐轮复用 | +0.19 | +5.08 | +5.26 | MeetingBank、NumGLUE-cm | 74.6% |
 | Multi-depth Fisher 8 | -0.39 | +2.90 | +2.51 | NumGLUE-cm、MeetingBank | 59.8% |
+| 补空间逐轮增量 | -0.80 | +4.13 | +3.33 | MeetingBank、NumGLUE-cm | 85.6% |
 
 [主比较与追加训练的来源](README.md)
