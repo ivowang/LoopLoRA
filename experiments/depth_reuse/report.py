@@ -87,6 +87,11 @@ def check_orthogonal(checked):
         require('orthogonal' in checked.get(key,{}),f'Missing unused-complement experiment on {key}')
 
 
+def check_last_call(checked):
+    for key in ('crg','trace'):
+        require('last-call' in checked.get(key,{}),f'Missing last call experiment on {key}')
+
+
 def totals(arms,order):
     rows = []
     for arm in order:
@@ -139,6 +144,9 @@ def main_page(checked,out):
         if 'orthogonal' in arms:
             sections += [f'**{name(key)} 补充训练**　[额外方向只使用未占用的补空间]({key}/orthogonal.md)。'
                          '方案在看到原方法开发结果后制定。', totals(arms,('orthogonal',))]
+        if 'last-call' in arms:
+            sections += [f'**{name(key)} 补充训练**　[只在最后一轮加入新增两维]({key}/last-call.md)。'
+                         '方案在看到 CRG 逐轮开关结果后制定。', totals(arms,('last-call',))]
         if key=='trace' and {'ours','inflora'}<=arms.keys():
             sections += ['[MeetingBank 逐阶段与八任务长度分组](trace/lengths.md)']
         if any('alignment' in d for d in arms.values()):
@@ -658,14 +666,13 @@ def orthogonal_rows(run):
     return rows
 
 
-def orthogonal_page(key,arms,rows):
-    run=arms['orthogonal']
+def extra_comparisons(arm,arms):
+    run=arms[arm]
     points=[]
     detail=[]
-    order=('ours','inflora','r10','tied','pooled','projected','penalty','fisher','historical','lora')
+    order=[m for m in ('ours','inflora','r10','tied','pooled',*s.EXTRA,'penalty','fisher','historical','lora')
+           if m!=arm and m in arms]
     for ref in order:
-        if ref not in arms:
-            continue
         delta=a.compare(run['cells'],arms[ref]['cells'],a.DRAWS if ref in SAME_HOST else 0)
         points.append((ref,delta))
         if ref in ('ours','inflora','r10'):
@@ -673,6 +680,11 @@ def orthogonal_page(key,arms,rows):
                 table(['任务','即时差','保留贡献','终点差','学习增量差'],
                       [[x['task'],*[num(x[field],True) for field in ('A','retention','P','learn')]]
                        for x in delta['tasks']])])
+    return order,points,detail
+
+
+def orthogonal_page(key,arms,rows):
+    order,points,detail=extra_comparisons('orthogonal',arms)
     return combine(f'# {TITLE[key]} · 额外方向只使用未占用的补空间',
         '[补测方案](../../../../docs/studies/depth-reuse/orthogonal.md) · [完整矩阵](matrices.md) · '
         '[逐轮响应](response.md) · [几何统计](orthogonal.csv) · [成本](training.md)',
@@ -693,6 +705,55 @@ def orthogonal_page(key,arms,rows):
                 num(100*x['blocked_fraction']),num(100*x['residual_fraction']),num(x['effective_rank']),
                 f"{x['history_error']:.2e}",f"{x['shared_error']:.2e}"] for x in rows]),
         '## 逐任务分差',*detail)
+
+
+def last_call_rows(run):
+    tasks=l.TASKS[run['tag']]
+    rows=[]
+    for stage in run['tape']['stages'][1:]:
+        k=stage['stage']
+        stats=stage['opened']['branch']
+        require(stats.keys()==l.PROJECTIONS,'Missing last call directions')
+        fractions=[v['final_gradient_fraction'] for v in stats.values()]
+        require(all(0<=x<=1.00001 for x in fractions),'Invalid last call squared gradient share')
+        rows.append(dict(stage=k,task=tasks[k-1],fraction=fmean(fractions),lo=min(fractions),hi=max(fractions),
+                         rank=fmean(v['effective_rank'] for v in stats.values())))
+    return rows
+
+
+def paired_matrix_case(cells):
+    grid,n,serial=a.indexed(cells)
+    require(n==10 and serial and grid[7,3]['task']=='binary_matrix' and grid[8,8]['task']=='rotate_matrix',
+            'Expected a complete sequential CRG model')
+    return {name:sum(grid[pos]['pass']) for name,pos in
+            [('binary_pre',(7,3)),('binary_post',(8,3)),('binary_end',(10,3)),
+             ('rotate_post',(8,8)),('rotate_end',(10,8))]}
+
+
+def last_call_page(key,arms,rows):
+    order,points,detail=extra_comparisons('last-call',arms)
+    case=[]
+    if key=='crg':
+        case=['## 第 8 项前后的严格正确题数','各任务分母为 256。选择此阶段时已知逐轮复用的成绩。'
+              '每行独立训练至终点，跨行比较不能固定进入任务前的状态。',
+              table(['方法','旧项阶段 7','旧项阶段 8','旧项终点','新项阶段 8','新项终点'],
+                    [[s.NAMES[m],*paired_matrix_case(arms[m]['cells']).values()] for m in ('last-call',*order)]),
+              '旧项是 binary_matrix，新项是 rotate_matrix。']
+    return combine(f'# {TITLE[key]} · 只在最后一次调用增加额外两维',
+        '[补测方案](../../../../docs/studies/depth-reuse/last-call.md) · [完整矩阵](matrices.md) · '
+        '[逐轮响应](response.md) · [入口梯度占比](last-call.csv) · [成本](training.md)',
+        '看到 CRG 第 8 项的开关结果后提出此补测。首项使用静态 InfLoRA 8，之后每项在四轮中都训练共享八维。'
+        '仅在第 4 轮允许额外分支生效。其非零输入行范数为 2。全部模型在四轮上训练和解码。',
+        totals(arms,('last-call',*order,'mixed')),
+        '## 仅末轮额外分支减对照',
+        '同机配对区间只涵盖开发题的抽样波动。[统计说明](paired.md)',
+        supplement_contrasts(points),*case,
+        '## 进入当前任务时的末轮梯度占比',
+        '每个 Q/V 投影的末轮权重梯度平方范数除以四轮平方范数之和。在限制新增方向前计算。'
+        '各投影等权。归档另逐层检查前 3 轮额外输入行为零，且对应的额外响应能量及交叉项均为零。',
+        table(['阶段','任务','均值 %','最小 %','最大 %','平均额外秩'],
+              [[x['stage'],x['task'],*[num(100*x[h]) for h in ('fraction','lo','hi')],num(x['rank'])]
+               for x in rows]), '## 逐任务分差',*detail)
 
 
 def targets(key,arms,method):
@@ -732,6 +793,8 @@ def index(key,arms,out,files):
         parts += ['## [看到原结果后增加的逐步约束训练](projected.md)',totals(arms,('projected',))]
     if 'orthogonal' in arms:
         parts += ['## [看到原结果后增加的补空间训练](orthogonal.md)',totals(arms,('orthogonal',))]
+    if 'last-call' in arms:
+        parts += ['## [看到开关结果后增加的仅末轮训练](last-call.md)',totals(arms,('last-call',))]
     if key=='crg':
         parts += ['LoRA 与 InfLoRA 8 取此前同机 256k 重跑，训练和评测均在 A800 上。InfLoRA 8 + 历史响应正则'
                   '同样来自此前同机实验，另有 14,400 题次的前向标定。Fisher、Mixed LoRA 和历史 InfLoRA 8 '
@@ -750,7 +813,7 @@ def index(key,arms,out,files):
     if gap_rows:
         parts += ['## 距离预定提升幅度还有多少',
                   '每行取该范围内已完成的顺序对照最高终点加 2 分。顺序对照包含共享方向和合并二阶矩，'
-                  '不含混合训练、解码干预及事后新增的逐步约束复用和补空间逐轮增量。同机训练限于同一台 A800 服务器。'
+                  '不含混合训练、解码干预及事后新增的逐步约束复用、补空间逐轮增量和仅末轮额外分支。同机训练限于同一台 A800 服务器。'
                   '主表另纳入异机训练的 Fisher。实际差额为目标减终点，零净降差额为目标减即时 A。'
                   '正值表示仍需的分数。末列依赖开发标签，对每道题取刚学完与终点两个分数中的较高值再按任务平均，'
                   '等于 P 加逐题下降量。它只描述这两次已有输出的覆盖情况，不能用来排名或限定重新训练后的得分。',
@@ -787,6 +850,10 @@ def render(checked,out=OUT,check=False):
             rows=orthogonal_rows(arms['orthogonal'])
             block['orthogonal.md']=orthogonal_page(key,arms,rows)
             block['orthogonal.csv']=to_csv(rows)
+        if 'last-call' in arms:
+            rows=last_call_rows(arms['last-call'])
+            block['last-call.md']=last_call_page(key,arms,rows)
+            block['last-call.csv']=to_csv(rows)
         if any('alignment' in d for d in arms.values()):
             block['alignment.md']=alignment_report.page(arms)
             for i,t in enumerate(('alignment.csv','alignment-layers.csv')):
@@ -840,4 +907,5 @@ if __name__=='__main__':
         check_additions(verified)
         check_masks(verified)
         check_orthogonal(verified)
+        check_last_call(verified)
     print('Report files',render(verified,check=args.check),{k:len(v) for k,v in verified.items()})

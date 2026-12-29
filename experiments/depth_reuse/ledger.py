@@ -20,7 +20,7 @@ STEPS = {'ouro-crg':16000,'ouro-trace':16163}
 TARGETS = {'ouro-crg':4616784,'ouro-trace':15981753}
 END = {'ouro-crg':list(range(1600,16001,1600)), 'ouro-trace':[2291,4583,6875,9167,11460,11829,13870,16163]}
 GROUPS = {'crg':('ouro-crg',False), 'trace':('ouro-trace',True), 'trace-native':('ouro-trace',False)}
-BRANCH = {'ours','tied','pooled','projected','orthogonal'}
+BRANCH = {'ours','tied','pooled','projected','orthogonal','last-call'}
 ARMS = BRANCH|{'lora','inflora','r10'}
 BASE_FILES = ('experiments/depth_reuse/train.py','experiments/loop_adam/train.py',
               'experiments/lgr/train.py','experiments/loop_correction/train.py',
@@ -67,6 +67,9 @@ def configuration(tag, packed, arm):
     if arm=='orthogonal':
         require((tag,packed) in (GROUPS['crg'],GROUPS['trace']),'Wrong orthogonal training path')
         files.append('experiments/depth_reuse/orthogonal.py')
+    if arm=='last-call':
+        require((tag,packed) in (GROUPS['crg'],GROUPS['trace']),'Wrong last call training path')
+        files.append('experiments/depth_reuse/last_call.py')
     if packed:
         files.append('experiments/depth_reuse/packed.py')
     cfg = dict(arm=arm, tag=tag, budget=256000, objective='CE4', clip=1., depth=4, seed=101,
@@ -80,6 +83,8 @@ def configuration(tag, packed, arm):
         cfg.update(update='per_projection_per_depth')
     if arm=='orthogonal':
         cfg.update(direction_space='orthogonal')
+    if arm=='last-call':
+        cfg.update(extra_calls=[4])
     return cfg
 
 
@@ -193,6 +198,14 @@ def check_directions(a, rank, opened, key, tensor_hash):
         require(err<2.e-6,'Shared and extra rows overlap')
 
 
+def check_last_call(a, rank):
+    import torch
+    extra=a[:,rank:]
+    require(extra.shape[0]==4 and not extra[:3].count_nonzero().item() and
+            torch.all((extra[3].double().norm(dim=-1)-2.).abs()<1.e-5).item(),
+            'Last call factor changed support or norm')
+
+
 def verify_stage(cfg, row, expected, previous):
     arm, k = cfg['arm'], row['stage']
     serial = arm!='lora'
@@ -229,6 +242,8 @@ def verify_stage(cfg, row, expected, previous):
             b = op['branch'][name]
             if residual:
                 check_orthogonal(b,r,op['orthogonal_factors'][name],previous['closed']['projections'][name]['memory'])
+            if arm=='last-call':
+                require(0<=b['final_gradient_fraction']<=1.00001,'Invalid final call data')
             require(b['protected_dim']==2048-previous['closed']['projections'][name]['available']
                     and 0<=b['effective_rank']<=2 and 0<=b['response']<=1.00001
                     and 0<=b['blocked_fraction']<=1.00001 and 0<=b['coherence']<=1.00001
@@ -325,6 +340,8 @@ def crosscheck(folder,cfg,stages):
                     require(torch.allclose(norms,torch.ones_like(norms),rtol=1.e-5),'Invalid direction scale')
                 if cfg['arm']=='orthogonal':
                     check_directions(a,r,row['opened'],key,engine.tensor_hash)
+                if cfg['arm']=='last-call':
+                    check_last_call(a,r)
                 a = a[0,:r]
             require(a.shape==(r,2048) and engine.tensor_hash(a)==item['input'],
                     'Fixed shared factor changed')

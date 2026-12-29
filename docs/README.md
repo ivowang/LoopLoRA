@@ -13,7 +13,7 @@
 | 进入下一任务时的预测和实测 | [原始 forecast](../experiments/depth_reuse/report/forecast/README.md) · [小步长、误差分解与配对比较](../experiments/depth_reuse/report/forecast/locality/README.md) |
 | CRG 十项训练 | [阶段矩阵](../experiments/depth_reuse/report/crg/matrices.md) · [开发目标差额](../experiments/depth_reuse/report/crg/README.md) · [错误类型](../experiments/depth_reuse/report/crg/errors.md) · [分支干预](../experiments/depth_reuse/report/crg/interventions.md) · [图](../experiments/depth_reuse/report/crg/figures/README.md) |
 | TRACE 八项训练 | [阶段矩阵](../experiments/depth_reuse/report/trace/matrices.md) · [开发目标差额](../experiments/depth_reuse/report/trace/README.md) · [生成长度与分差](../experiments/depth_reuse/report/trace/lengths.md) · [图](../experiments/depth_reuse/report/trace/figures/README.md) |
-| 开发集结果已知后增加的补测 | [逐步约束](studies/depth-reuse/projected.md) · [补空间逐轮增量](studies/depth-reuse/orthogonal.md) · [训练后的方向](studies/depth-reuse/alignment.md) · [四轮边际作用](studies/depth-reuse/depth-effects.md) |
+| 开发集结果已知后增加的补测 | [逐步约束](studies/depth-reuse/projected.md) · [补空间逐轮增量](studies/depth-reuse/orthogonal.md) · [仅末轮额外分支](studies/depth-reuse/last-call.md) · [训练后的方向](studies/depth-reuse/alignment.md) · [四轮边际作用](studies/depth-reuse/depth-effects.md) |
 
 ## 其他机制与既有实验
 

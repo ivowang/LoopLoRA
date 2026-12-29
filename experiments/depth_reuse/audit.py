@@ -60,6 +60,8 @@ def responses(tape,reports):
             require(gram['shared']==op['projections'][name]['rank']
                     and gram['extra']==op['branch'][name]['effective_rank'], 'Changed rank split')
             for d,energies in enumerate(decompose(gram),1):
+                if cfg['arm']=='last-call' and d<4:
+                    require(energies['extra']==energies['cross']==0.,'Nonzero response at an earlier loop')
                 if cfg['arm']=='projected':
                     s0 = energies['shared']
                     require((gram['shared'],gram['extra'])==(8,2)

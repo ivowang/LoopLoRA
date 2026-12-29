@@ -19,7 +19,7 @@ PURPLE='#7c5799'
 LABELS={'lora':'Sequential LoRA','inflora':'InfLoRA 8','r10':'InfLoRA 10','tied':'Shared directions',
         'pooled':'Pooled moments','ours':'Depth-specific reuse','fisher':'Multi-depth Fisher 8',
         'mixed':'Mixed LoRA','penalty':'InfLoRA + penalty','historical':'Archived InfLoRA',
-        'projected':'Stepwise cap','orthogonal':'Unused complement'}
+        'projected':'Stepwise cap','orthogonal':'Unused complement','last-call':'Last call only'}
 SHORT={'binary_alternation':'Binary alternation','binary_matrix':'Binary matrix',
        'caesar_cipher':'Caesar cipher','cryptarithm':'Cryptarithm','isomorphic_strings':'Isomorphism',
        'jugs':'Jugs','rotate_matrix':'Rotate matrix','string_manipulation':'String edits',
