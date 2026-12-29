@@ -19,7 +19,8 @@
 | TRACE 八项训练，去补齐 | [阶段矩阵](../experiments/depth_reuse/report/trace/matrices.md) · [开发目标差额](../experiments/depth_reuse/report/trace/README.md) · [生成长度与分差](../experiments/depth_reuse/report/trace/lengths.md) · [分支干预](../experiments/depth_reuse/report/trace/interventions.md) · [图](../experiments/depth_reuse/report/trace/figures/README.md) |
 | TRACE 原生补齐复核 | [四组成绩](../experiments/depth_reuse/report/trace-native/README.md) · [阶段矩阵](../experiments/depth_reuse/report/trace-native/matrices.md) · [逐任务得失](../experiments/depth_reuse/report/trace-native/tasks.md) · [图](../experiments/depth_reuse/report/trace-native/figures/README.md) |
 | 逐轮开关与训练后方向 | [CRG 16 种开关](../experiments/depth_reuse/report/crg/depth-effects.md) · [TRACE 16 种开关](../experiments/depth_reuse/report/trace/depth-effects.md) · [CRG 提交方向](../experiments/depth_reuse/report/crg/alignment.md) · [TRACE 提交方向](../experiments/depth_reuse/report/trace/alignment.md) |
-| 仅末轮补充实验 | [CRG 逐项比较与区间](../experiments/depth_reuse/report/crg/last-call.md) |
+| 额外两维只在末轮生效 | [CRG 逐项比较与区间](../experiments/depth_reuse/report/crg/last-call.md) |
+| 额外两维移到补空间 | [CRG 逐项比较与区间](../experiments/depth_reuse/report/crg/orthogonal.md) |
 | 开发集结果已知后增加的补测 | [逐步约束](studies/depth-reuse/projected.md) · [补空间逐轮增量](studies/depth-reuse/orthogonal.md) · [仅末轮额外分支](studies/depth-reuse/last-call.md) · [训练后的方向](studies/depth-reuse/alignment.md) · [四轮边际作用](studies/depth-reuse/depth-effects.md) |
 
 ## 其他机制与既有实验

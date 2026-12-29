@@ -28,6 +28,12 @@
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
 | 逐步约束复用 | 51.41 | 49.45 | 1.95 | 2.17 | 55.47 | 3.48 | 1.52 |
 
+## [看到原结果后增加的补空间训练](orthogonal.md)
+
+| 方法 | 即时 A | 终点 P | 净降 A−P | 旧项净降 F | 学习增量 | 下降量 | 回升量 |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 补空间逐轮增量 | 52.93 | 50.16 | 2.77 | 3.08 | 57.07 | 4.77 | 1.99 |
+
 ## [看到开关结果后增加的仅末轮训练](last-call.md)
 
 | 方法 | 即时 A | 终点 P | 净降 A−P | 旧项净降 F | 学习增量 | 下降量 | 回升量 |
@@ -48,6 +54,9 @@ LoRA 与 InfLoRA 8 取此前同机 256k 重跑，训练和评测均在 A800 上�
 | 逐步约束复用 | 同机训练 | InfLoRA 10 | 53.59 | 55.59 | +6.14 | +4.19 | 52.93 |
 | 逐步约束复用 | 主表 | Multi-depth Fisher 8 | 54.22 | 56.22 | +6.77 | +4.81 | 52.93 |
 | 逐步约束复用 | 含补充参照 | 历史 InfLoRA 8 | 54.92 | 56.92 | +7.47 | +5.52 | 52.93 |
+| 补空间逐轮增量 | 同机训练 | InfLoRA 10 | 53.59 | 55.59 | +5.44 | +2.66 | 54.92 |
+| 补空间逐轮增量 | 主表 | Multi-depth Fisher 8 | 54.22 | 56.22 | +6.06 | +3.29 | 54.92 |
+| 补空间逐轮增量 | 含补充参照 | 历史 InfLoRA 8 | 54.92 | 56.92 | +6.77 | +3.99 | 54.92 |
 | 仅末轮额外分支 | 同机训练 | InfLoRA 10 | 53.59 | 55.59 | +5.67 | +3.95 | 53.36 |
 | 仅末轮额外分支 | 主表 | Multi-depth Fisher 8 | 54.22 | 56.22 | +6.30 | +4.58 | 53.36 |
 | 仅末轮额外分支 | 含补充参照 | 历史 InfLoRA 8 | 54.92 | 56.92 | +7.00 | +5.28 | 53.36 |
@@ -67,6 +76,7 @@ LoRA 与 InfLoRA 8 取此前同机 256k 重跑，训练和评测均在 A800 上�
 | 历史 InfLoRA 8 | [逐题数值](../../../lgr/records/256000/inflora.json.gz) | [核验记录](../../records/crg/tracking/historical.json) |
 | InfLoRA 8 + 历史响应正则 | [逐题数值](../../../loop_adam/records/inflora-penalty.json.gz) | [核验记录](../../records/crg/tracking/penalty.json) |
 | 逐步约束复用 | [逐题数值](../../records/crg/projected-scores.json.gz) | [核验记录](../../records/crg/tracking/projected.json) |
+| 补空间逐轮增量 | [逐题数值](../../records/crg/orthogonal-scores.json.gz) | [核验记录](../../records/crg/tracking/orthogonal.json) |
 | 仅末轮额外分支 | [逐题数值](../../records/crg/last-call-scores.json.gz) | [核验记录](../../records/crg/tracking/last-call.json) |
 | 关闭当期额外分支 | [逐题数值](../../records/crg/current-off-scores.json.gz) | [核验记录](../../records/crg/tracking/current-off.json) |
 | 按响应上限缩放 | [逐题数值](../../records/crg/bounded-scores.json.gz) | [核验记录](../../records/crg/tracking/bounded.json) |

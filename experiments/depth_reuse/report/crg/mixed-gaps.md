@@ -18,6 +18,7 @@
 | 历史 InfLoRA 8 | +0.27 | +0.27 | +0.55 | string_manipulation、base_conversion | 60.0% |
 | InfLoRA 8 + 历史响应正则 | +3.28 | -0.04 | +3.24 | isomorphic_strings、binary_matrix | 66.7% |
 | 逐步约束复用 | +4.06 | +1.95 | +6.02 | binary_alternation、binary_matrix | 64.7% |
+| 补空间逐轮增量 | +2.54 | +2.77 | +5.31 | binary_alternation、binary_matrix | 68.0% |
 | 仅末轮额外分支 | +3.83 | +1.72 | +5.55 | binary_alternation、isomorphic_strings | 61.4% |
 
 [主比较与追加训练的来源](README.md)

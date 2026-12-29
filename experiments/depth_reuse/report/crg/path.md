@@ -154,6 +154,21 @@
 | 9 | string_manipulation | 50.39 | +41.41 | -0.29 | jugs | -3.52 | 44.40 |
 | 10 | ab | 96.09 | +96.09 | -0.13 | binary_matrix | -1.95 | 49.45 |
 
+## 补空间逐轮增量
+
+| 阶段 | 训练项 | 刚学完 | 学习增量 | 旧项变化 | 变化最小的旧项 | 最小变化 | 已见均分 |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 1 | base_conversion | 3.91 | — | — | — | — | 3.91 |
+| 2 | binary_alternation | 63.28 | +63.28 | -0.39 | base_conversion | -0.39 | 33.40 |
+| 3 | binary_matrix | 98.05 | +98.05 | -1.56 | binary_alternation | -3.91 | 53.91 |
+| 4 | caesar_cipher | 0.00 | +0.00 | +0.78 | binary_matrix | +0.39 | 41.02 |
+| 5 | cryptarithm | 0.00 | +0.00 | +0.68 | base_conversion | -0.78 | 33.36 |
+| 6 | isomorphic_strings | 87.11 | +87.11 | +0.16 | binary_alternation | +0.00 | 42.45 |
+| 7 | jugs | 32.81 | +32.81 | -0.91 | binary_alternation | -2.73 | 40.29 |
+| 8 | rotate_matrix | 100.00 | +90.23 | -2.73 | binary_alternation | -8.98 | 45.36 |
+| 9 | string_manipulation | 44.53 | +42.58 | -0.88 | binary_alternation | -6.25 | 44.49 |
+| 10 | ab | 99.61 | +99.61 | +0.17 | isomorphic_strings | -1.95 | 50.16 |
+
 ## 仅末轮额外分支
 
 | 阶段 | 训练项 | 刚学完 | 学习增量 | 旧项变化 | 变化最小的旧项 | 最小变化 | 已见均分 |
