@@ -56,3 +56,13 @@ def test_reject_same_panel_if_weights_calibration_direction_or_batch_changed(sha
                 r.first_switch('crg',shared)
         finally:
             obj[field] = original
+
+
+def test_incomplete_projection_summaries_are_not_matching_evidence(shared):
+    projection = shared['tied']['tape']['stages'][1]['opened']['branch']['core.2.q_proj']
+    gain = projection.pop('predicted_gain')
+    try:
+        with pytest.raises(ValueError, match='direction summaries'):
+            r.first_switch('crg', shared)
+    finally:
+        projection['predicted_gain'] = gain

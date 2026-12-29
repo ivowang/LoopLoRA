@@ -802,11 +802,12 @@ def first_switch(key,arms):
         require(first['weights']==ref['weights'] and second['calibration']==ref['calibration'] and
                 second['stage']==ref['stage']==2 and tape['manifest']['schedule']==ref['schedule'],
                 'Forecast and training do not start the second task at the same checkpoint')
-        branch = second['opened']['branch']
-        require(set(branch)==f.PROJECTIONS and all(
-            value==ref['proposals'][m][name]['gain' if field=='predicted_gain' else field]
-            for name,item in branch.items() for field,value in item.items()),
-            'Forecast and training direction summaries differ')
+        fields = ('blocked_fraction','coherence','depth_dispersion','effective_rank',
+                  'protected_dim','response','ridge')
+        expected = {name:dict({k:obj[k] for k in fields},predicted_gain=obj['gain'])
+                    for name,obj in ref['proposals'][m].items()}
+        require(second['opened']['branch']==expected and set(expected)==f.PROJECTIONS,
+                'Forecast and training direction summaries differ')
         events = tape['events'][first['g']:second['g']]
         stream = [(e['g'],e['batch'],e['rows'],e['tokens'],e['micro']) for e in events]
         if identity is None:
@@ -851,7 +852,8 @@ def first_switch_page(key,rows):
         f"{x['tokens']:,} 个监督 token。第一次更新前训练 CE 为 {x['initial']:.6f}。"
         '每一步记录更新前当前批次的 CE，窗口内按监督 token 加权。'
         '第 i 段终点是总步数乘 i/10 后向下取整，所有步骤恰好使用一次。'
-        '这些批次来自训练流，和固定题复测的含义不同。',
+        '这些批次来自训练流，和固定题复测的含义不同。'+
+        ('TRACE 的临时扰动复测采用原生补齐前向，训练日志记录去补齐路径的损失。' if key=='trace' else ''),
         '生成均为百分制。旧项变化取第 1 项在本次训练前后的分差。新项两列依次为第 2 项刚学完时和整条轨迹结束时的成绩。'
         '后一个分数还包含后续任务的作用。单次切换仅用于跟踪同一起点的演化。',
         table(['方案','首段 CE','全程 CE','末段 CE','旧项变化','新项即时','新项终点'],

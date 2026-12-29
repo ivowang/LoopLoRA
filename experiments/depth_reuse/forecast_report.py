@@ -199,9 +199,12 @@ def audit(tag, data):
     if tag == "ouro-crg":
         ref = REPO / "experiments/loop_adam/records/inflora-adam.json.gz"
         training = json.loads(gzip.decompress(ref.read_bytes()))["training"]
-        require(cfg == training["manifest"] and all(checkpoint == {k: original[k] for k in checkpoint}
-                for checkpoint, original in zip(checkpoints, training["stages"][:-1], strict=True)),
-                "Changed archived CRG checkpoint")
+    else:
+        from . import ledger
+        training = ledger.load(ledger.ROOT / "trace/inflora-training.json.gz")
+    require(cfg == training["manifest"] and all(checkpoint == {k: original[k] for k in checkpoint}
+            for checkpoint, original in zip(checkpoints, training["stages"][:-1], strict=True)),
+            f"Changed archived {tag.split('-')[-1].upper()} checkpoint")
     sources = {path: sha(REPO / path) for path in SOURCES}
     prefix, measurements = [], []
     for k, (row, exit_info) in enumerate(zip(rows, checkpoints, strict=True), 2):

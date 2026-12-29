@@ -245,3 +245,15 @@ def test_cross_terms_detect_net_cancellation_only_below_a_quarter():
     x = dict(a=q,b=dict(q,coherence=.21),c=dict(q,coherence=.26),
              d=dict(q,coherence=0.,blocked_fraction=0.))
     assert f.destructive([dict(proposals=dict(ours=x))])==[1]
+
+
+def test_trace_requires_an_independent_snapshot_even_if_probe_and_own_receipt_agree():
+    from experiments.depth_reuse.forecast_report import REPORT, load, audit
+
+    evidence = load(REPORT / "ouro-trace.json.gz")
+    assert len(audit("ouro-trace", evidence)) == 7*3*2
+    evidence["checkpoints"][4]["weights"] = evidence["rows"][4]["weights"] = "a"*64
+    for row in evidence["rows"][4:]:
+        row["replay"][4]["weights"] = "a"*64
+    with pytest.raises(ValueError, match="Changed archived TRACE checkpoint"):
+        audit("ouro-trace", evidence)
