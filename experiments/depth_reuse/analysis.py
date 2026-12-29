@@ -27,7 +27,7 @@ def loss_curve(events):
 
 
 def indexed(cells, *, diagnostic=False):
-    require(diagnostic or all(r.get('method')!='current-off' for r in cells),
+    require(diagnostic or all(r.get('method') not in ('current-off','orthogonal-off','last-call-off') for r in cells),
             'The rolling intervention never defines a retention trajectory')
     n = max(r['position'] for r in cells)
     stages = [n] if len(cells)==n else list(range(1,n+1))

@@ -191,6 +191,20 @@ def scores(key,arms):
                         f"该方案在阶段 3、7、8 的得分依次为 {'、'.join(r.num(seq[i]['score']) for i in (0,4,5))}，"
                         f"首个生成 token 即 EOS 的题数依次为 {'、'.join(str(seq[i]['immediate']) for i in (0,4,5))}，"
                         f"各阶段均为 256 题。[各方法的停止情况和分差]({base}/lengths.md)")
+            if 'switches' in arms.get('current-off',{}):
+                measured=arms['current-off']['switches']
+                body.append('在获得全部开发结果后，按原逐轮复用的同阶段开关方案，对补空间和仅末轮两个检查点序列各增加 '
+                            '13,464 题次的生成。只关闭当期新增的两维，保留共享列与所有先前提交。'
+                            '下表取第 8 项 20Minuten 学完时的检查点。列中的差为开启减关闭，旧项差对前七项取等权均值。'
+                            f'[全部开关及逐阶段分解]({base}/switches.md)')
+                body.append(r.table(['方案','MeetingBank 开启','关闭','开启首步 EOS','关闭首步 EOS','20Minuten 差','旧项差'],
+                             [[s.NAMES[arm],r.num(z['full']),r.num(z['disabled']),z['on'],z['off'],
+                               r.num(z['current'],True),r.num(z['old'],True)]
+                              for arm,x in measured.items() for z in [x['meeting'][-1]]]))
+                stage4=[obs['meeting'][1] for obs in measured.values()]
+                body.append('在第 4 项 Py150 结束的检查点上，按表中方案顺序，开启当期两维对 Py150 的分差依次为 '
+                            f"{'、'.join(r.num(z['current'],True) for z in stage4)}，对 MeetingBank 的分差依次为 "
+                            f"{'、'.join(r.num(z['effect'],True) for z in stage4)}。分差只对应同一检查点的生成。")
             if all('repeat' in arms[m] for m in ('orthogonal','last-call')):
                 n = sum(t['rows'] for m in ('orthogonal','last-call') for t in arms[m]['repeat'])
                 body.append('补空间和仅末轮两项训练均在最后一项训练期间并行评测前七项。'

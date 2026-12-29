@@ -5,7 +5,7 @@ from io import StringIO
 from math import fsum
 from statistics import fmean
 
-from . import alignment_report, analysis as a, audit, depth_report, ledger as l, lengths, overlap, scores as s, throughput
+from . import alignment_report, analysis as a, audit, depth_report, ledger as l, lengths, overlap, scores as s, stop_report, throughput
 from .forecast_report import REPORT as FORECAST
 from experiments.long_training_retention.catalog import require
 
@@ -64,6 +64,13 @@ def collect(root=l.ROOT,strict=False):
             if arm not in s.intervention.MODES:
                 d.update(metrics=a.analyze(d['cells']))
             arms[arm] = d
+        if key=='trace':
+            for method,probe in stop_report.PAIRS.items():
+                if method!='ours' and (root/key/'tracking'/f'{probe}.json').exists():
+                    require(method in arms,'Missing unswitched parent')
+                    arms[method]['current_off'] = stop_report.tracked(probe,root)
+            if 'current-off' in arms and all('current_off' in arms.get(m,{}) for m in ('last-call','orthogonal')):
+                arms['current-off']['switches'] = stop_report.combine(arms)
         if arms:
             audit.cohorts(key,arms)
             data[key]=arms
@@ -97,6 +104,12 @@ def check_restarts(checked):
         rows = checked.get('trace',{}).get(arm,{}).get('repeat',[])
         require([(r['arm'],r['stage'],r['cells']) for r in rows]==[(arm,k,8) for k in (7,8)],
                 f'Missing TRACE split verification for {arm}')
+
+
+def check_switches(checked):
+    data = checked.get('trace',{}).get('current-off',{}).get('switches',{})
+    require(set(data)==set(stop_report.PAIRS) and all(len(x['cells'])==64 for x in data.values()),
+            'Incomplete TRACE switch panels')
 
 
 def totals(arms,order):
@@ -158,6 +171,8 @@ def main_page(checked,out):
             sections += [f'[共同得分、各自领先部分与后续新增得分]({key}/overlap.md)']
         if key=='trace' and {'ours','inflora'}<=arms.keys():
             sections += ['[MeetingBank 逐阶段与八任务长度分组](trace/lengths.md)']
+            if 'switches' in arms.get('current-off',{}):
+                sections += ['[同一检查点上关闭当期新增两维的影响](trace/switches.md)']
         if 'mixed' in arms and any(m in arms for m in s.EXPECTED[key] if m!='mixed'):
             sections += [f'[相对混合训练的分差及各任务净下降占比]({key}/mixed-gaps.md)']
         if key!='trace-native' and {'ours','pooled','tied'}<=arms.keys():
@@ -906,7 +921,7 @@ def index(key,arms,out,files):
              ('mixed-gaps.md','与混合训练的差距'),('overlap.md','共同得分与各自领先部分'),('first-switch.md','相同起点的训练曲线'),
              ('lengths.md','长度分组'),('alignment.md','初始方向与提交增量'),('depth-effects.md','四轮开关'),
              ('paired.md','分差与置信区间'),('reference.md','复跑差异'),('training.md','成本与校验'),('response.md','真实权重响应'),
-             ('interventions.md','冻结权重干预'),('errors.md','错误类型'),('figures/README.md','图表')]
+             ('interventions.md','冻结权重干预'),('switches.md','当期开关'),('errors.md','错误类型'),('figures/README.md','图表')]
     routes = ' · '.join(f'[{label}]({path})' for path,label in links if path in files or (out/key/path).is_file())
     order = s.MAIN if key!='trace-native' else s.EXPECTED[key]
     parts = [f'# {TITLE[key]} · 256k 开发集','[全部实验](../README.md) · '+routes,
@@ -978,6 +993,8 @@ def render(checked,out=OUT,check=False):
             if {'orthogonal','last-call'}<=arms.keys():
                 block['meetingbank.csv'], extra = lengths.meeting_table(arms)
                 block['lengths.md'] += '\n'+extra
+            if 'switches' in arms.get('current-off',{}):
+                block.update(stop_report.files(arms['current-off']['switches']))
         if key!='trace-native' and {'ours','pooled','tied'}<=arms.keys():
             rows,curve = first_switch(key,arms)
             block['first-switch.csv'] = to_csv(rows)
@@ -1050,4 +1067,5 @@ if __name__=='__main__':
         check_orthogonal(verified)
         check_last_call(verified)
         check_restarts(verified)
+        check_switches(verified)
     print('Report files',render(verified,check=args.check),{k:len(v) for k,v in verified.items()})

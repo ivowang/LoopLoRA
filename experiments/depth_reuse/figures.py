@@ -690,6 +690,11 @@ def generate(checked,out=r.OUT,check=False):
                 '左图是固定共享分支后当前任务和降幅最大旧任务的得分，标记按启用额外分支的轮数区分。'
                 '右图是各轮的顺序平均边际贡献。[全部 16 组合和效应](../depth-effects.md)',
                 depth_switches(key,arms['current-off']['depth_effects']))
+        if 'switches' in arms.get('current-off',{}):
+            add('switches','MeetingBank 关闭当期两维前后的得分和首步停止数',
+                '上方实心圆是原模型，空心菱形为当期关掉新增两维的同一检查点，虚线为静态 InfLoRA 8。'
+                '下方绿色和橙色分别为原模型和关闭版本的首步停止题数。[分差与开关矩阵](../switches.md)',
+                r.stop_report.figure(arms['current-off']['switches'],arms['inflora']['cells']))
         if len(parts)>2:
             write(folder/'README.md',r.combine(*parts).encode(),check)
             count += (len(parts)-2)//3

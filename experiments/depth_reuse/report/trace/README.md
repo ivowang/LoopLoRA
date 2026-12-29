@@ -1,6 +1,6 @@
 # TRACE · 去补齐训练 · 256k 开发集
 
-[全部实验](../README.md) · [阶段 × 任务矩阵](matrices.md) · [即时学习与旧题得失](tasks.md) · [逐阶段变化](path.md) · [与混合训练的差距](mixed-gaps.md) · [共同得分与各自领先部分](overlap.md) · [相同起点的训练曲线](first-switch.md) · [长度分组](lengths.md) · [初始方向与提交增量](alignment.md) · [四轮开关](depth-effects.md) · [分差与置信区间](paired.md) · [成本与校验](training.md) · [真实权重响应](response.md) · [冻结权重干预](interventions.md) · [图表](figures/README.md)
+[全部实验](../README.md) · [阶段 × 任务矩阵](matrices.md) · [即时学习与旧题得失](tasks.md) · [逐阶段变化](path.md) · [与混合训练的差距](mixed-gaps.md) · [共同得分与各自领先部分](overlap.md) · [相同起点的训练曲线](first-switch.md) · [长度分组](lengths.md) · [初始方向与提交增量](alignment.md) · [四轮开关](depth-effects.md) · [分差与置信区间](paired.md) · [成本与校验](training.md) · [真实权重响应](response.md) · [冻结权重干预](interventions.md) · [当期开关](switches.md) · [图表](figures/README.md)
 
 表中只含通过完整性校验的配置。未完成的配置不填零。分数为任务等权的百分制均值。原始分数用于全部比较，方向干预、去空白重算和未学习任务分数单列。
 

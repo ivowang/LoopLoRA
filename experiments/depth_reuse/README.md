@@ -2,6 +2,16 @@
 
 [结果、阶段矩阵与成本](report/README.md) · [方法与局部最优性](../../docs/studies/depth-reuse/method.md) · [逐题动机](../../docs/studies/long-training-retention/headroom.md) · [实现计划](../../docs/superpowers/plans/2026-12-28-depth-reuse.md)
 
+## 从远程 main 复核全部结果表
+
+在仓库根目录使用 Python 3.11.15、NumPy 2.4.3 和 Matplotlib 3.10.8 执行以下命令。图文件按字节比对，字体、绘图环境及压缩库版本会影响输出。
+
+```bash
+OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 python -m experiments.depth_reuse.verify
+```
+
+[核验程序](verify.py)只读取仓库内的归档。它会检查两套主表、原生复核、补充训练、分阶段开关、forecast、误差分解、SwanLab 回执、图表和 `paper.md` §4.21 的自动生成部分。无需 GPU、模型权重、开发题原文或远程凭证。该命令复算统计结果，训练及生成复现需使用后文列出的数据和模型。两项主实验共 277,691 题次，复评和干预另计。
+
 ## 预先固定的比较
 
 Ouro-1.4B Base，Q/V，原生四轮，训练与推理相同，唯一监督为末轮交叉熵。主分析使用种子 101、原训练顺序、完整 256k 样本暴露和开发集，结果不与种子 11 的测试集拼表。高预算指重复的样本暴露量。CRG 包含 10 项，每项 1,600 条训练样本重复 16 次，共 16,000 步、4,616,784 个监督 token。TRACE 使用 Order 1 全 8 项、16,163 步、15,981,753 个监督 token。两组都保留既有的逐批次编号和学习率设置。
@@ -364,3 +374,30 @@ bash "$run" cpu stop_probe "$probe" archive
 bash "$run" cpu score_tracking trace "$probe"
 bash "$run" cpu score_tracking trace "$probe" --verify
 ```
+
+主评和三条开关的[同阶段配对报告](report/trace/switches.md)单独列出，两项新评测也分别核验 SwanLab 的 8 个阶段、19 个指标和 133 个标量。执行 `python -m experiments.depth_reuse.report --complete --supplements --check` 可以检查两套主结果和补充诊断是否齐全。该命令只使用仓库内的脱敏归档。图的复算命令沿用上文。
+
+## 本机训练存档
+
+所有用于评测的阶段权重仍在对应的 `DEPTH_REUSE_ROOT` 下。为了腾出数据盘空间，七条完成训练的轨迹把各自的上一份历史统计和倒数第二份优化器恢复文件转存至 `$HOME/.cache/looplora/depth-reuse-rollovers`。目录按训练根目录名、模型与基准、预算、方法分层，保留 `checksum.sha256`。共 14 个张量文件，14,067,217,078 字节，转存后再次逐文件核对 SHA-256。各组的最后恢复点与阶段权重均留在原处。
+
+| 训练 | 组别 | 转存的文件 |
+| --- | --- | --- |
+| CRG 原生 | ours、pooled、tied、projected | `moments-8.pt` 和 `restart-015600.pt` |
+| TRACE 去补齐 | ours、pooled、tied | `moments-6.pt` 和 `restart-016000.pt` |
+
+重算论文表格和检查评测用的阶段权重不依赖这批恢复文件。
+
+本机另执行以下命令，对比各组 256k 阶段权重、逐格元数据和原始生成文件的 SHA-256，并重算每条生成的 ID 对齐、token 数和长度停止标记。
+
+```bash
+python -m experiments.depth_reuse.verify --local-files "${LOOPLORA_DATA:-/data0/ziyi/looplora}"
+```
+
+| 本机 256k 目录 | 权重文件 | 评分格 | 生成题次 |
+| --- | ---: | ---: | ---: |
+| CRG 原生 | 90 | 900 | 230,400 |
+| TRACE 去补齐 | 105 | 840 | 176,715 |
+| TRACE 原生 | 25 | 200 | 42,075 |
+
+共核对 220 个阶段文件、1,940 格、449,190 题次。该口径包含本地归档的关闭版本和响应上限缩放，不含使用其他目录归档的 CRG 历史参照、16 种轮次开关及独立跨卡复评。与两套主比较的 277,691 题次存在重叠。

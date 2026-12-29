@@ -109,6 +109,8 @@ CRG 的 LoRA、InfLoRA 使用此前同机重跑的完整记录。CRG 的 Multi-d
 
 [MeetingBank 逐阶段与八任务长度分组](trace/lengths.md)
 
+[同一检查点上关闭当期新增两维的影响](trace/switches.md)
+
 [相对混合训练的分差及各任务净下降占比](trace/mixed-gaps.md)
 
 [从同一初始模型跟踪 forecast、训练 CE 和后续生成](trace/first-switch.md)
