@@ -21,6 +21,12 @@
 | 历史 InfLoRA 8 | 55.20 | 54.92 | 0.27 | 0.30 | 56.99 | 1.09 | 0.82 |
 | InfLoRA 8 + 历史响应正则 | 52.19 | 52.23 | -0.04 | -0.04 | 56.81 | 1.17 | 1.21 |
 
+## [看到原结果后增加的逐步约束训练](projected.md)
+
+| 方法 | 即时 A | 终点 P | 净降 A−P | 旧项净降 F | 学习增量 | 下降量 | 回升量 |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 逐步约束复用 | 51.41 | 49.45 | 1.95 | 2.17 | 55.47 | 3.48 | 1.52 |
+
 LoRA 与 InfLoRA 8 取此前同机 256k 重跑，训练和评测均在 A800 上。InfLoRA 8 + 历史响应正则同样来自此前同机实验，另有 14,400 题次的前向标定。Fisher、Mixed LoRA 和历史 InfLoRA 8 为另一台机器训练、在本机 A800 上复评。
 
 ## 距离预定提升幅度还有多少
@@ -32,6 +38,9 @@ LoRA 与 InfLoRA 8 取此前同机 256k 重跑，训练和评测均在 A800 上�
 | 逐轮复用 | 同机训练 | InfLoRA 10 | 53.59 | 55.59 | +9.15 | +0.36 | 56.84 |
 | 逐轮复用 | 主表 | Multi-depth Fisher 8 | 54.22 | 56.22 | +9.77 | +0.98 | 56.84 |
 | 逐轮复用 | 含补充参照 | 历史 InfLoRA 8 | 54.92 | 56.92 | +10.48 | +1.69 | 56.84 |
+| 逐步约束复用 | 同机训练 | InfLoRA 10 | 53.59 | 55.59 | +6.14 | +4.19 | 52.93 |
+| 逐步约束复用 | 主表 | Multi-depth Fisher 8 | 54.22 | 56.22 | +6.77 | +4.81 | 52.93 |
+| 逐步约束复用 | 含补充参照 | 历史 InfLoRA 8 | 54.92 | 56.92 | +7.47 | +5.52 | 52.93 |
 
 ## 文件
 
@@ -46,5 +55,6 @@ LoRA 与 InfLoRA 8 取此前同机 256k 重跑，训练和评测均在 A800 上�
 | Mixed LoRA | [逐题数值](../../../lgr/records/256000/mixed.json.gz) | [核验记录](../../records/crg/tracking/mixed.json) |
 | 历史 InfLoRA 8 | [逐题数值](../../../lgr/records/256000/inflora.json.gz) | [核验记录](../../records/crg/tracking/historical.json) |
 | InfLoRA 8 + 历史响应正则 | [逐题数值](../../../loop_adam/records/inflora-penalty.json.gz) | [核验记录](../../records/crg/tracking/penalty.json) |
+| 逐步约束复用 | [逐题数值](../../records/crg/projected-scores.json.gz) | [核验记录](../../records/crg/tracking/projected.json) |
 | 关闭当期额外分支 | [逐题数值](../../records/crg/current-off-scores.json.gz) | [核验记录](../../records/crg/tracking/current-off.json) |
 | 按响应上限缩放 | [逐题数值](../../records/crg/bounded-scores.json.gz) | [核验记录](../../records/crg/tracking/bounded.json) |

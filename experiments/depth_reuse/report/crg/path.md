@@ -123,3 +123,18 @@
 | 8 | rotate_matrix | 98.83 | +93.75 | +0.28 | binary_matrix | +0.00 | 47.51 |
 | 9 | string_manipulation | 46.48 | +44.92 | +0.05 | isomorphic_strings | -1.17 | 47.44 |
 | 10 | ab | 97.27 | +97.27 | -0.22 | base_conversion | -0.39 | 52.23 |
+
+## 逐步约束复用
+
+| 阶段 | 训练项 | 刚学完 | 学习增量 | 旧项变化 | 变化最小的旧项 | 最小变化 | 已见均分 |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 1 | base_conversion | 3.91 | — | — | — | — | 3.91 |
+| 2 | binary_alternation | 46.48 | +46.48 | -0.78 | base_conversion | -0.78 | 24.80 |
+| 3 | binary_matrix | 98.05 | +98.05 | +0.59 | base_conversion | +0.39 | 49.61 |
+| 4 | caesar_cipher | 0.00 | +0.00 | -1.69 | binary_alternation | -3.91 | 35.94 |
+| 5 | cryptarithm | 0.00 | +0.00 | -0.29 | binary_alternation | -1.17 | 28.52 |
+| 6 | isomorphic_strings | 89.06 | +89.06 | -0.55 | binary_alternation | -2.73 | 38.15 |
+| 7 | jugs | 30.47 | +30.47 | -0.72 | binary_alternation | -3.12 | 36.44 |
+| 8 | rotate_matrix | 99.61 | +97.66 | -0.45 | base_conversion | -1.17 | 43.95 |
+| 9 | string_manipulation | 50.39 | +41.41 | -0.29 | jugs | -3.52 | 44.40 |
+| 10 | ab | 96.09 | +96.09 | -0.13 | binary_matrix | -1.95 | 49.45 |
