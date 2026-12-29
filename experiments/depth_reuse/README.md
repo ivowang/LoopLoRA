@@ -342,3 +342,25 @@ bash "$run" cpu restart_check "$arm" archive
 ```
 
 复核只对这两个阶段的八项任务比较。单元格内比较有序题目、提示、模型、投影、解码协议、文本摘要、逐题 token ID、长度、停止情况和得分向量。公开记录保存文件哈希、设备标识摘要、各单元格的观测值摘要和用时。复评入口拒绝已有目录，只在独立引擎连续完成两个阶段后写出摘要。离线检查用主记录的逐题数组和复评特有的元数据重建这份摘要。[复核代码](restart_check.py)在本机读取两份原始文件，在离线报告中用主评分记录逐格核对复评摘要。完整复算命令为 `python -m experiments.depth_reuse.report --complete --supplements --check`。
+
+## TRACE 补充训练的当期分支开关
+
+在[开发集长度统计](report/trace/lengths.md)中，仅末轮方案第 8 项结束时有 160/256 道 MeetingBank 题首步生成 EOS。以下开关在看到完整分数后设计。目标是检验同一检查点上首步停止和当期新增两维的关系，同时测量新任务表现。固定原评测全部设置，不重训、不禁止 EOS、不调整最大长度，也不依题选用权重。
+
+- 补空间和仅末轮各用 8 个已提交检查点。第 1 项原样重评。第 2 到第 8 项只关闭该次提交在 48 个 Q/V 投影中的额外输出列。核对所有输入行、较早提交的所有输出列和当期共享输出列的逐元素一致性。原逐轮复用使用已有的同定义开关。三个方案都在每阶段测全部 8 个任务。
+- 同一组同一阶段使用开启分减关闭分。并列当前任务、旧项等权均值、MeetingBank 的逐阶段得分与首步 EOS 题数。逐题统计两侧都首步停止、只在开启侧首步停止、只在关闭侧首步停止和都未首步停止。得分贡献的分母固定为 256。逐阶段的合计只分解原轨迹真实发生的变化，不把逐次恢复的关闭版本视作另一条训练轨迹。
+- 每个补充方案单独评 13,464 个题次。使用原生 vLLM 驱动，第一阶段要求与原始输出逐题一致。在第 2 到第 8 阶段需要逐项核对同一阶段的原始权重、关闭后权重、有效 Q/V、开发题、打分与停止原因。关闭系数只由提交次序决定。解码结果和 SwanLab 指标单独保存，不进入主结果表或模型选择。
+
+按上述去补齐根目录执行。下面的两条 GPU 命令可以并行，两个方案也可在不同的空卡上并行。所有分段评测完成后再归档。
+
+```bash
+run=experiments/depth_reuse/run.sh
+export DEPTH_REUSE_ROOT="${LOOPLORA_DATA:-/data0/ziyi/looplora}/depth-reuse-ouro-packed-101"
+probe=last-call-off   # 另一组使用 orthogonal-off
+bash "$run" cpu stop_probe "$probe" prepare
+bash "$run" 0 evaluate ouro-trace "$probe" --stages 1 2 3 4
+bash "$run" 1 evaluate ouro-trace "$probe" --stages 5 6 7 8
+bash "$run" cpu stop_probe "$probe" archive
+bash "$run" cpu score_tracking trace "$probe"
+bash "$run" cpu score_tracking trace "$probe" --verify
+```

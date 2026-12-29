@@ -60,10 +60,14 @@ def forecast(tag):
 
 def build(key,arm):
     tag,_ = l.GROUPS[key]
+    from . import stop_probe
+    stop = key=='trace' and arm in stop_probe.PROBES
     align=arm in ('alignment-ours','alignment-projected')
     extra=arm in ('forecast','locality','depth-effects') and key!='trace-native'
-    l.require(align or arm in sc.allowed(key) or extra,'Unknown group')
-    if arm=='depth-effects':
+    l.require(stop or align or arm in sc.allowed(key) or extra,'Unknown group')
+    if stop:
+        data,binding=stop_probe.series(arm)
+    elif arm=='depth-effects':
         from . import depth_report
         data,binding=depth_report.series(key)
     elif align:
@@ -96,6 +100,8 @@ def build(key,arm):
     name = f'depth-reuse-eval-{key}-{arm}-256k'
     cfg = dict(project='loora',cohort=key,tag=tag,arm=arm,budget=256000,seed=101,depth=4,
                series=l.digest(data),binding=binding)
+    if stop:
+        cfg['role']='posthoc_current_off'
     if align:
         cfg['role']='entry_direction'
     if arm=='depth-effects':
@@ -135,7 +141,7 @@ def run(key,arm,verify=False):
                    probe={k:False for k in ('hardware','runtime','requirements','conda','git','swanlab','monitor')},
                    integration={'webhook':{'url':''}})
         rid = 'looplora_'+hashlib.sha256(sig.encode()).hexdigest()[:20]
-        group = ('depth-reuse-diagnostic-' if arm in (*sc.intervention.MODES,'depth-effects') or arm.startswith('alignment-')
+        group = ('depth-reuse-diagnostic-' if cfg.get('role')=='posthoc_current_off' or arm in (*sc.intervention.MODES,'depth-effects') or arm.startswith('alignment-')
                  else 'depth-reuse-eval-')
         exp = swanlab.init(project='loora',group=group+key,experiment_name=name,
                mode='online',public=False,id=rid,settings=opts,logdir=str(base),config=cfg,

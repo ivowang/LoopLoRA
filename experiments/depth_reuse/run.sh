@@ -11,7 +11,7 @@ case "$gpu" in
   3) cpulist=32-34,108-110 ;;
   cpu)
     case "$module" in
-      tracking|score_tracking|report|response|intervention|audit|preflight|reference|train|forecast_report|locality_report|packed|projected|orthogonal|last_call|roundoff|restart_check) ;;
+      tracking|score_tracking|report|response|intervention|audit|preflight|reference|train|forecast_report|locality_report|packed|projected|orthogonal|last_call|roundoff|restart_check|stop_probe) ;;
       *) exit 1 ;;
     esac
     ;;
