@@ -317,3 +317,26 @@ bash "$run" cpu score_tracking "$key" last-call --verify
 ```
 
 原先的三方向 forecast 均保留。补充训练根据已知开发结果提出。在本次实验中不再增加其他训练候选。
+
+## TRACE 分卡解码复核
+
+上述两个补充实验在 TRACE 使用相同的四轮 vLLM 设置。为使第 8 项训练与前七项推理并行，把各自的一条全程解码命令拆成两个互不相交的阶段集合。同一阶段的八项任务仍由同一张卡上的同一进程按原顺序解码。引擎、题目、最大输出长度、批次及评分器保持一致。主记录通过文件锁和阶段权重哈希合并。另在一张独立的卡上启动全新引擎，连续解码第 7、8 阶段，检验跨进程边界上的生成是否相符。复评结果仅用于核对，保持主矩阵和 SwanLab 正式评分不变。
+
+对 `orthogonal` 使用 GPU 0 训练并评最后一项，对 `last-call` 使用 GPU 2。下面以第一组为例。两个目录都位于数据盘。主生成需要在所有任务评测完毕后依照上节进行归档和日志核验。
+
+```bash
+run=experiments/depth_reuse/run.sh
+export DEPTH_REUSE_ROOT="${LOOPLORA_DATA:-/data0/ziyi/looplora}/depth-reuse-ouro-packed-101"
+arm=orthogonal
+train_gpu=0
+# 第 7 项提交后
+bash "$run" 1 evaluate ouro-trace "$arm" --stages 1 2 3 4 5 6 7
+# 第 8 项和训练日志提交后
+bash "$run" "$train_gpu" evaluate ouro-trace "$arm" --stages 8
+# 复评使用空的独立输出目录，仅链接已提交的输入文件。可以和最后阶段主评测并行。
+bash "$run" 3 restart_check "$arm" repeat
+# 两份生成都完成后
+bash "$run" cpu restart_check "$arm" archive
+```
+
+复核只对这两个阶段的八项任务比较。单元格内比较有序题目、提示、模型、投影、解码协议、文本摘要、逐题 token ID、长度、停止情况和得分向量。公开记录保存文件哈希、设备标识摘要、各单元格的观测值摘要和用时。复评入口拒绝已有目录，只在独立引擎连续完成两个阶段后写出摘要。离线检查用主记录的逐题数组和复评特有的元数据重建这份摘要。[复核代码](restart_check.py)在本机读取两份原始文件，在离线报告中用主评分记录逐格核对复评摘要。完整复算命令为 `python -m experiments.depth_reuse.report --complete --supplements --check`。

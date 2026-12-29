@@ -179,6 +179,9 @@ def verify(key,arm,root=l.ROOT):
             if arm in l.BRANCH:
                 rec = l.load(base/f'{arm}-response.json.gz')
                 summary.update(response=responses(tape,rec))
+    if key=='trace' and arm in ('orthogonal','last-call') and (base/f'{arm}-restart.json.gz').exists():
+        from . import restart_check
+        summary['repeat'] = restart_check.bound(arm,data,l.load(base/f'{arm}-restart.json.gz'))
     synced = tracking(key,arm,tag,cells,binding,base)
     return dict(summary,count=count,cells=cells,scores_synced=synced)
 

@@ -115,6 +115,17 @@ def generate(checked):
             table(['路径','任务','生成秒','组内用时 %','模型调用','输出 token / 调用','输出 token / 秒'],
               [[TITLE[x['cohort']],x['task'],num(x['seconds']),num(100*x['decode_share']),x['calls'],
                 num(x['per_call']),num(x['tokens_s'])] for x in per_task if x['arm']=='ours'])]
+    repeats = [row for d in checked.get('trace',{}).values() for row in d.get('repeat',[])]
+    if repeats:
+        content+=['## TRACE 分卡解码复核',
+                  '在补充实验中，GPU 1 在末项训练期间完成阶段 1–7，原训练卡在最后一项训练完成后单独完成阶段 8。'
+                  '另在第三张卡上用全新 vLLM 进程连续解码阶段 7 和 8。每行覆盖该阶段八个任务。'
+                  '核验输入和权重摘要、生成文本摘要、逐题长度和逐题得分。原评分只计一次。'
+                  '复评计时单列，计时范围与上表的生成用时相同。'
+                  '[复评步骤](../README.md#trace-分卡解码复核) · [验证代码](../restart_check.py)',
+                  table(['方法','阶段','任务','复评题次','核验相符题次','复评生成秒'],
+                        [[s.NAMES[r['arm']],r['stage'],r['cells'],r['rows'],r['rows'],num(r['repeat_seconds'])]
+                         for r in repeats])]
     content+=['## GPU 0–3 的同步采样',
               '按主机时钟每秒一次，时间戳转为 UTC。各列为该 GPU 在采样期间的平均利用率、低于 50% 的样本数及平均功率。'
               '评测窗口可能包括模型间切换、CPU 评分和 I/O。没有用这些计时调整批次或选择训练权重。']

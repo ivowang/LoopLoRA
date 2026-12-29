@@ -92,6 +92,13 @@ def check_last_call(checked):
         require('last-call' in checked.get(key,{}),f'Missing last call experiment on {key}')
 
 
+def check_restarts(checked):
+    for arm in ('orthogonal','last-call'):
+        rows = checked.get('trace',{}).get(arm,{}).get('repeat',[])
+        require([(r['arm'],r['stage'],r['cells']) for r in rows]==[(arm,k,8) for k in (7,8)],
+                f'Missing TRACE split verification for {arm}')
+
+
 def totals(arms,order):
     rows = []
     for arm in order:
@@ -1029,4 +1036,5 @@ if __name__=='__main__':
         check_masks(verified)
         check_orthogonal(verified)
         check_last_call(verified)
+        check_restarts(verified)
     print('Report files',render(verified,check=args.check),{k:len(v) for k,v in verified.items()})
