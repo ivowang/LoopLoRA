@@ -8,7 +8,7 @@
 | --- | ---: | ---: | ---: | ---: | ---: |
 | [CRG · 原生训练](crg/README.md) | 8/8 | 181,760 | 10 | 16,000 | 4,616,784 |
 | [TRACE · 去补齐训练](trace/README.md) | 6/8 | 69,003 | 8 | 16,163 | 15,981,753 |
-| TRACE · 原生补齐复核 | 0/4 | 0 | 8 | 16,163 | 15,981,753 |
+| [TRACE · 原生补齐复核](trace-native/README.md) | 2/4 | 15,147 | 8 | 16,163 | 15,981,753 |
 
 分数均为百分制，各任务等权。A 为对角线均值，P 为末行均值。净降 A−P 包含最后一项的零变化，旧项净降 F 仅取前 T−1 项。学习增量取第 2 到第 T 项刚学完减去学习前的均值。下降量和回升量分别对逐题下降和增加取正部，再按任务等权平均，两者之差等于 A−P。
 
@@ -75,4 +75,19 @@ CRG 的 LoRA、InfLoRA 使用此前同机重跑的完整记录。CRG 的 Multi-d
 
 [相对混合训练的分差及各任务净下降占比](trace/mixed-gaps.md)
 
+[关闭当期额外分支与历史响应缩放](trace/interventions.md)
+
 [论文图与原始数据](trace/figures/README.md)
+
+## TRACE · 原生补齐复核
+
+[全部阶段矩阵](trace-native/matrices.md) · [各任务分数与得失](trace-native/tasks.md) · [逐项变化](trace-native/path.md) · [比较与区间](trace-native/paired.md) · [成本与校验](trace-native/training.md)
+
+| 方法 | 即时 A | 终点 P | 净降 A−P | 旧项净降 F | 学习增量 | 下降量 | 回升量 |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 历史 InfLoRA 8 | 53.03 | 51.36 | 1.66 | 1.90 | 38.32 | 4.71 | 3.04 |
+| Mixed LoRA | — | 57.25 | — | — | — | — | — |
+
+[相对混合训练的分差及各任务净下降占比](trace-native/mixed-gaps.md)
+
+[论文图与原始数据](trace-native/figures/README.md)

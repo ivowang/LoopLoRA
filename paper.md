@@ -2441,6 +2441,15 @@ CRG 使用原生补齐训练。TRACE 主表采用独立序列的变长注意力�
 
 [训练结束后的逐轮响应能量](experiments/depth_reuse/report/trace/response.md)
 
+##### TRACE · 原生补齐复核
+
+[阶段 × 任务矩阵](experiments/depth_reuse/report/trace-native/matrices.md) · [逐任务得失](experiments/depth_reuse/report/trace-native/tasks.md) · [配对差值](experiments/depth_reuse/report/trace-native/paired.md) · [训练与评测开销](experiments/depth_reuse/report/trace-native/training.md)
+
+| 方法 | 即时 A | 终点 P | 净降 A−P | 旧项净降 F | 学习增量 | 下降量 | 回升量 |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 历史 InfLoRA 8 | 53.03 | 51.36 | 1.66 | 1.90 | 38.32 | 4.71 | 3.04 |
+| Mixed LoRA | — | 57.25 | — | — | — | — | — |
+
 #### 解码时改变已学分支
 
 各次任务切换等权，单位为百分点。开启当期分支取原模型减去仅关掉当期额外分支的模型。按响应上限缩放取校正后减去原模型。新项为刚学完的任务，旧项对更早的任务等权，已见对当期及所有更早的任务等权。同一阶段的两次解码共用训练检查点。两项干预均不参与后续训练。
@@ -2449,6 +2458,7 @@ CRG 使用原生补齐训练。TRACE 主表采用独立序列的变长注意力�
 | --- | ---: | ---: | ---: | ---: |
 | [CRG](experiments/depth_reuse/report/crg/interventions.md) | 开启当期分支 | +27.04 | -1.97 | +4.14 |
 | [CRG](experiments/depth_reuse/report/crg/interventions.md) | 按响应上限缩放 | -2.91 | -5.01 | -5.20 |
+| [TRACE](experiments/depth_reuse/report/trace/interventions.md) | 开启当期分支 | +13.15 | -1.36 | +2.49 |
 
 ## 5. 实验范围与重复计量
 
