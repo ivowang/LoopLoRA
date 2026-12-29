@@ -5,7 +5,7 @@ from io import StringIO
 from math import fsum
 from statistics import fmean
 
-from . import alignment_report, analysis as a, audit, depth_report, ledger as l, lengths, scores as s, throughput
+from . import alignment_report, analysis as a, audit, depth_report, ledger as l, lengths, overlap, scores as s, throughput
 from .forecast_report import REPORT as FORECAST
 from experiments.long_training_retention.catalog import require
 
@@ -147,6 +147,8 @@ def main_page(checked,out):
         if 'last-call' in arms:
             sections += [f'**{name(key)} 补充训练**　[只在最后一轮加入新增两维]({key}/last-call.md)。'
                          '方案在看到 CRG 逐轮开关结果后制定。', totals(arms,('last-call',))]
+        if key!='trace-native' and {'ours','inflora'}<=arms.keys():
+            sections += [f'[共同得分、各自领先部分与后续新增得分]({key}/overlap.md)']
         if key=='trace' and {'ours','inflora'}<=arms.keys():
             sections += ['[MeetingBank 逐阶段与八任务长度分组](trace/lengths.md)']
         if 'mixed' in arms and any(m in arms for m in s.EXPECTED[key] if m!='mixed'):
@@ -694,6 +696,7 @@ def orthogonal_page(key,arms,rows):
         '[逐轮响应](response.md) · [几何统计](orthogonal.csv) · [成本](training.md)',
         '看到原开发集结果后增加一次 256k 训练。首项与同机静态 InfLoRA 8 逐批核对。'
         '之后沿用原逐轮复用的标定、联合秩 2 求解和训练方式。搜索空间取历史保护方向与共享输入行的共同正交补。',
+        '[第 2 阶段的响应精度核验](../../README.md#补空间对照的响应精度)' if key=='crg' else '',
         totals(arms,('orthogonal',*order,'mixed')),
         '## 补空间逐轮增量减对照',
         '终点差等于即时差加保留贡献。同机训练按任务分层计算配对区间，具体口径见[统计说明](paired.md)。'
@@ -883,7 +886,7 @@ def targets(key,arms,method):
 
 def index(key,arms,out,files):
     links = [('matrices.md','阶段 × 任务矩阵'),('tasks.md','即时学习与旧题得失'),('path.md','逐阶段变化'),
-             ('mixed-gaps.md','与混合训练的差距'),('first-switch.md','相同起点的训练曲线'),
+             ('mixed-gaps.md','与混合训练的差距'),('overlap.md','共同得分与各自领先部分'),('first-switch.md','相同起点的训练曲线'),
              ('lengths.md','长度分组'),('alignment.md','初始方向与提交增量'),('depth-effects.md','四轮开关'),
              ('paired.md','分差与置信区间'),('reference.md','复跑差异'),('training.md','成本与校验'),('response.md','真实权重响应'),
              ('interventions.md','冻结权重干预'),('errors.md','错误类型'),('figures/README.md','图表')]
@@ -949,6 +952,8 @@ def render(checked,out=OUT,check=False):
         if gaps:
             block['mixed-gaps.md'] = mixed_page(key,gaps)
             block['mixed-gaps.csv'] = to_csv([dict(arm=m,**x) for m,z in gaps.items() for x in z['tasks']])
+        if key!='trace-native' and {'ours','inflora'}<=arms.keys():
+            block.update(overlap.files(arms))
         if key=='trace' and {'ours','inflora'}<=arms.keys():
             strata = lengths.account(arms['ours']['cells'],arms['inflora']['cells'])
             block['lengths.csv'] = to_csv(strata)

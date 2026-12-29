@@ -196,6 +196,8 @@ python -m experiments.depth_reuse.paper --check
 
 ## 事后分析与复核
 
+**双方即时都达到的分数在终点还剩多少**　[CRG 逐题交集](report/crg/overlap.md)和 [TRACE 分数区间](report/trace/overlap.md)在两条主轨迹、逐轮开关结果已知后提出。先固定每道题在两个方法刚学完时共同达到的分数阈值，再将终点差分解成三项。第一项来自这些共同阈值，第二项来自原本只有一方达到的阈值，第三项来自各自超过自身即时分的部分。对主方法与同机 InfLoRA 8 的共同部分还计算每个阶段只切换本期额外分支的贡献。分组由观测得分决定。没有新增训练或使用开发题选择权重。[脚本](overlap.py)从同一逐题归档生成全体和排除最后一项的均值，并复核每一条轨迹的终点分解。
+
 逐轮复用的 CRG 开发集全部解码后，按刚学完到终点的损失选取最高的两项，复算 [binary_matrix、binary_alternation 的错误类型](report/crg/errors.md)。所有完成的对照均使用相同两项。原始评分保持不变，单格错误、相差 1 和少数类答对数只用于定位变化。执行 `python -m experiments.depth_reuse.errors --archive` 可以从数据盘的原始答卷重算，执行 `python -m experiments.depth_reuse.errors --check` 可以只用仓库核对汇总表。公开归档包含各类计数和题序摘要，不包含单题文本。运行前对训练目录和评测目录使用默认的 CRG 路径，或设置 `LOOPLORA_DATA`、`REP_DATA` 和 `DEPTH_REUSE_ROOT`。
 
 [响应能量表](report/crg/response.md)按轮加总 48 个 Q/V 投影，再用后两轮的额外能量除以四轮的额外能量。同步列出同次切换前后的旧项平均变化与最低单项变化。各轮同时作用于模型，能量占比不能解释为损失归因比例。

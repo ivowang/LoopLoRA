@@ -129,3 +129,17 @@ def test_trace_score_figures_label_the_training_path():
         fig = f.levels(key,arms)
         assert label in fig.texts[0].get_text().lower()
         f.setup().close(fig)
+
+
+def test_overlap_figure_exports_with_exactly_one_row_per_task(tmp_path):
+    pytest.importorskip('matplotlib')
+    from experiments.depth_reuse import overlap
+    result = overlap.split(s.existing('inflora'), s.existing('lora'), draws=64)
+    fig = f.overlap_panel('crg', result)
+    heatmap = [ax for ax in fig.axes if ax.images]
+    assert len(heatmap) == 1
+    matrix = heatmap[0].images[0].get_array()
+    assert matrix.shape == (10, 4)
+    np.testing.assert_allclose(matrix[:, :3].sum(1),matrix[:, 3],atol=1.e-9)
+    f.export(fig,tmp_path,'overlap',False)
+    assert (tmp_path/'overlap.pdf').is_file()

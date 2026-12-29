@@ -88,6 +88,15 @@ def scores(key,arms):
                     f"其中 M−A 为 {r.num(g['initial'],True)}，A−P 为 {r.num(g['net'],True)}。"
                     f"按任务分数的净降事后排序，{' 和 '.join(g['down'])} 占各任务正净降之和的 {g['fraction']:.1%}。"
                     f"[各方法分解]({base}/mixed-gaps.md) · [分项图]({base}/figures/mixed-gaps.pdf)")
+    if key!='trace-native' and {'ours','inflora'}<=arms.keys():
+        split=r.overlap.split(arms['ours']['cells'],arms['inflora']['cells'])['avg']
+        body.append('逐题比较逐轮复用和同机 InfLoRA 8。以双方刚学完时得分的较小值为共同部分，'
+                    '将终点得分依次分为共同部分中仍达到的分数、各自即时领先部分中仍达到的分数、'
+                    '超过自身即时成绩的新增分数。连续评分取对应分数区间的长度。'
+                    f"三项按任务等权的分差分别为 {r.num(split['common_gap'],True)}、"
+                    f"{r.num(split['survived_gap'],True)}、{r.num(split['later_gap'],True)}，"
+                    f"用未舍入值合计为 {r.num(split['P'],True)}。"
+                    f'[逐题分解与区间]({base}/overlap.md) · [分项图]({base}/figures/overlap.pdf)')
     if key=='crg' and {'inflora','historical'}<=arms.keys():
         body.append(f'[两条 InfLoRA 8 训练记录的逐任务差值]({base}/reference.md)')
     if key=='crg' and 'ours' in arms:

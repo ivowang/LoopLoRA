@@ -2390,6 +2390,8 @@ CRG 使用原生补齐训练。TRACE 主表采用独立序列的变长注意力�
 
 以混合训练终点 M 为参照，顺序 LoRA 的终点差 M−P 为 +27.15，其中 M−A 为 -0.08，A−P 为 +27.23。按任务分数的净降事后排序，binary_matrix 和 rotate_matrix 占各任务正净降之和的 61.3%。[各方法分解](experiments/depth_reuse/report/crg/mixed-gaps.md) · [分项图](experiments/depth_reuse/report/crg/figures/mixed-gaps.pdf)
 
+逐题比较逐轮复用和同机 InfLoRA 8。以双方刚学完时得分的较小值为共同部分，将终点得分依次分为共同部分中仍达到的分数、各自即时领先部分中仍达到的分数、超过自身即时成绩的新增分数。连续评分取对应分数区间的长度。三项按任务等权的分差分别为 -6.88、+1.95、+0.43，用未舍入值合计为 -4.49。[逐题分解与区间](experiments/depth_reuse/report/crg/overlap.md) · [分项图](experiments/depth_reuse/report/crg/figures/overlap.pdf)
+
 [两条 InfLoRA 8 训练记录的逐任务差值](experiments/depth_reuse/report/crg/reference.md)
 
 逐轮复用完成十项训练后，按各任务即时至终点的得分下降量选取两项作事后分析。学习第 8 项 rotate_matrix 前后，binary_matrix 的整题正确数从 248 题降至 121 题。两次的 256 份输出均格式合法，均未触及生成长度上限。在 5,906 个矩阵元素中，错误数从 12 格增至 266 格。后者有 154 格将至少为 2 的距离写成 1，有 69 题只错一格。binary_alternation 从第 2 项结束时的 204 题正确降至终点的 140 题，有解且非负计数相差 1 的题数从 13 增至 75。[逐组错误计数](experiments/depth_reuse/report/crg/errors.md)
@@ -2438,6 +2440,8 @@ CRG 使用原生补齐训练。TRACE 主表采用独立序列的变长注意力�
 | Mixed LoRA | — | 55.64 | — | — | — | — | — |
 
 以混合训练终点 M 为参照，顺序 LoRA 的终点差 M−P 为 +9.73，其中 M−A 为 -1.64，A−P 为 +11.37。按任务分数的净降事后排序，MeetingBank 和 FOMC 占各任务正净降之和的 69.9%。[各方法分解](experiments/depth_reuse/report/trace/mixed-gaps.md) · [分项图](experiments/depth_reuse/report/trace/figures/mixed-gaps.pdf)
+
+逐题比较逐轮复用和同机 InfLoRA 8。以双方刚学完时得分的较小值为共同部分，将终点得分依次分为共同部分中仍达到的分数、各自即时领先部分中仍达到的分数、超过自身即时成绩的新增分数。连续评分取对应分数区间的长度。三项按任务等权的分差分别为 -2.66、-2.08、+1.53，用未舍入值合计为 -3.22。[逐题分解与区间](experiments/depth_reuse/report/trace/overlap.md) · [分项图](experiments/depth_reuse/report/trace/figures/overlap.pdf)
 
 按去补齐组终点分差事后选取 MeetingBank。逐轮复用减同机 InfLoRA 8 的分差在第 3 项结束时为 -0.18，第 4 项 Py150 结束时为 -12.94，第 8 项结束时为 -11.36。终点两边均未因长度上限停止的 194 题对总分差的贡献为 -7.84，分母为所有 256 题。[各停止条件的贡献](experiments/depth_reuse/report/trace/lengths.md)
 

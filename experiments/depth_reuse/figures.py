@@ -395,6 +395,60 @@ def depth_switches(key,values):
     return fig
 
 
+def overlap_panel(key, result):
+    from matplotlib.colors import LinearSegmentedColormap
+    from matplotlib.ticker import MaxNLocator
+    plt = setup()
+    fields = (*r.overlap.PARTS, 'P')
+    labels = ['Common', 'Exclusive', 'Later', 'Total']
+    macro = np.array([result['avg'][k] for k in fields])
+    lo, hi = np.array([result['ci'][k] for k in fields]).T
+    tasks = result['tasks']
+    matrix = np.array([[row[k] for k in fields] for row in tasks])
+    fig = plt.figure(figsize=(12.1, 6.45))
+    heading(fig, f'{COHORT[key]}    /    What accounts for the final score gap?',
+            'Depth-specific reuse minus InfLoRA 8    ·    256k exposures    ·    percentage points    ·    positive favors reuse')
+    ax = fig.add_axes([.116,.235,.285,.49])
+    base(ax)
+    ax.set_axisbelow(True)
+    ax.axvline(0, lw=1.2, color=MUTED)
+    ax.set_yticks(range(4), labels)
+    ax.set_ylim(3.55,-.70)
+    lower = min(min(lo), min(macro), 0.)
+    upper = max(max(hi), max(macro), 0.)
+    pad = .12 * max(1., upper-lower)
+    ax.set_xlim(lower-pad, upper+pad)
+    ax.xaxis.set_major_locator(MaxNLocator(6))
+    ax.tick_params(axis='y', labelsize=10.5)
+    ax.axhline(2.5, lw=.8, color=GRID)
+    for j, x in enumerate(macro):
+        color = INK if j==3 else TEAL if x>=0 else ORANGE
+        ax.plot([lo[j],hi[j]],[j,j],'-|',ms=7,color=color,lw=1.8)
+        ax.scatter([x],[j],c=color,marker='D' if j==3 else 'o',s=53,zorder=3)
+        ax.text(x,j-.19,r.num(x,True),color=color,weight=650,va='bottom',ha='center',fontsize=10,
+                bbox=dict(facecolor='white',edgecolor='none',pad=.55))
+    ax.set_title('Task mean and 95% paired interval',pad=17)
+    grid = fig.add_axes([.563,.21,.415,.545])
+    limit = 15
+    cmap=LinearSegmentedColormap.from_list('overlap',[ORANGE,'#f6f9fa',TEAL],257)
+    grid.imshow(matrix,aspect='auto',interpolation='nearest',cmap=cmap,vmin=-limit,vmax=limit)
+    grid.spines[:].set_visible(False)
+    grid.set_xticks(range(4),labels)
+    grid.xaxis.tick_top()
+    grid.set_yticks(range(len(tasks)),short([t['task'] for t in tasks]))
+    grid.tick_params(pad=7)
+    grid.axvline(2.5,color='white',lw=3.1)
+    for j,row in enumerate(matrix):
+        for i,x in enumerate(row):
+            grid.text(i,j,r.num(x,True) if abs(x)>=.005 else '0',ha='center',va='center',
+                      fontsize=9.7,weight=650 if i==3 else 400,color='white' if abs(x)>=9. else INK)
+    fig.text(.025,.108,'Common and exclusive track how much of the shared score and the initial lead remain at the end. Later = points above each method’s initial score.',
+             color=MUTED,fontsize=9.7)
+    fig.text(.025,.057,'Initial scores are measured just after each task. Intervals resample prompt clusters within tasks. Shading saturates at ±15 points.',
+             color=MUTED,fontsize=9.7)
+    return fig
+
+
 def mixed_panel(key,gaps):
     """A common colour scale across data sets. Exact signed changes are in the CSV."""
     from matplotlib.colors import LinearSegmentedColormap
@@ -513,6 +567,11 @@ def generate(checked,out=r.OUT,check=False):
                 '橙色表示正差，蓝色表示负差。超过 ±30 的单元格使用色带端点，数值照常显示。'
                 '[逐任务数值和降幅分布](../mixed-gaps.md)',mixed_panel(key,gaps))
         if all(x in arms for x in ('inflora','ours')):
+            result = r.overlap.split(arms['ours']['cells'],arms['inflora']['cells'],draws=a.DRAWS)
+            add('overlap','共同部分、独有部分与后增部分的终点分差',
+                '逐轮复用减同机 InfLoRA 8。左侧是任务等权均值和提示簇配对区间，右侧为各项分差。'
+                '三项相加等于终点差，色带在 ±15 分处饱和。[定义与其他对照](../overlap.md)',
+                overlap_panel(key,result))
             add('tasks','逐项分解','按任务列出相对同机 InfLoRA 8 的即时学习差、保留贡献和终点差。'
                 '保留贡献为两者从刚学完到终点的分数变化之差。[数值](../paired.md)',task_differences(key,arms))
             add('retention','旧任务从哪一阶段开始失分','每列以该任务刚学完时的得分为零点。行表示已训练到的阶段，'
