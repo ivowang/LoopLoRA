@@ -64,6 +64,21 @@
 | 9 | string_manipulation | 44.92 | +40.62 | +0.59 | jugs | -1.56 | 33.59 |
 | 10 | ab | 96.09 | +96.09 | +0.91 | rotate_matrix | -2.34 | 40.66 |
 
+## 合并二阶矩
+
+| 阶段 | 训练项 | 刚学完 | 学习增量 | 旧项变化 | 变化最小的旧项 | 最小变化 | 已见均分 |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 1 | base_conversion | 3.91 | — | — | — | — | 3.91 |
+| 2 | binary_alternation | 63.67 | +63.67 | -3.12 | base_conversion | -3.12 | 32.23 |
+| 3 | binary_matrix | 99.61 | +99.61 | +1.37 | base_conversion | +0.78 | 55.60 |
+| 4 | caesar_cipher | 0.00 | +0.00 | -6.38 | binary_alternation | -16.80 | 36.91 |
+| 5 | cryptarithm | 0.00 | +0.00 | +1.17 | base_conversion | +0.00 | 30.47 |
+| 6 | isomorphic_strings | 88.28 | +88.28 | -1.41 | binary_matrix | -5.08 | 38.93 |
+| 7 | jugs | 35.16 | +35.16 | +0.00 | binary_alternation | -2.73 | 38.39 |
+| 8 | rotate_matrix | 98.83 | +93.75 | -8.04 | binary_matrix | -58.20 | 38.92 |
+| 9 | string_manipulation | 48.83 | +46.09 | -1.27 | binary_matrix | -5.86 | 38.89 |
+| 10 | ab | 92.97 | +92.97 | -0.74 | binary_matrix | -3.52 | 43.63 |
+
 ## 逐轮复用
 
 | 阶段 | 训练项 | 刚学完 | 学习增量 | 旧项变化 | 变化最小的旧项 | 最小变化 | 已见均分 |
