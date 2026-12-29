@@ -252,3 +252,23 @@ bash "$run" cpu audit "$key" orthogonal --archive eval
 bash "$run" cpu score_tracking "$key" orthogonal
 bash "$run" cpu score_tracking "$key" orthogonal --verify
 ```
+
+## 仅末轮额外分支的完整训练
+
+[候选选择时间、结构与计分](../../docs/studies/depth-reuse/last-call.md) 与前述补空间方案分组保存。两条训练都从初始模型开始。采用上文的 CRG 原生和 TRACE 去补齐根目录、`tag` 和 `key`，分别运行下面的命令。训练、观察与日志进程并行，观察和日志都在训练生成各自 `manifest.json` 后启动。
+
+```bash
+bash "$run" 0 last_call "$tag" last-call
+# 两个只读进程与训练并行
+bash "$run" cpu last_call "$tag" last-call --observe
+bash "$run" cpu tracking "$tag" last-call
+# 训练和两个只读进程均结束后
+bash "$run" cpu tracking "$tag" last-call --verify
+bash "$run" cpu audit "$key" last-call --archive train
+bash "$run" 0 evaluate "$tag" last-call
+bash "$run" cpu audit "$key" last-call --archive eval
+bash "$run" cpu score_tracking "$key" last-call
+bash "$run" cpu score_tracking "$key" last-call --verify
+```
+
+原先的三方向 forecast 均保留。补充训练根据已知开发结果提出。在本次实验中不再增加其他训练候选。
