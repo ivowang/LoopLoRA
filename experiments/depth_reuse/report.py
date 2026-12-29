@@ -170,6 +170,15 @@ def main_page(checked,out):
             sections += [f'[关闭当期额外分支与历史响应缩放]({key}/interventions.md)']
         if (out/key/'figures/README.md').exists():
             sections += [f'[论文图与原始数据]({key}/figures/README.md)']
+    comparison = ''
+    if all((out/f'comparison.{ext}').is_file() for ext in ('png','pdf','csv')):
+        comparison = combine(
+            '## 两个基准的终点差来自哪一项',
+            '每行给出即时 A 和终点 P。颜色标出与本组同机 InfLoRA 8 的分差。'
+            '保留贡献取 InfLoRA 8 的净降减当前方法的净降，两项相加为终点差。'
+            '混合训练仅比较终点。星号为事后补充训练，† 为异机训练。'
+            '[矢量图](comparison.pdf) · [未舍入数值](comparison.csv) · [各组指标](summary.csv)',
+            '![CRG 和 TRACE 的即时学习、保留贡献与终点分差](comparison.png)').rstrip()
     return combine('# 逐轮复用历史子空间 · Ouro 256k',
                    '[论文 §4.21](../../../paper.md#421-逐轮复用历史子空间) · '
                    '[方法](../../../docs/studies/depth-reuse/method.md) · [实验与复算](../README.md) · '
@@ -180,6 +189,7 @@ def main_page(checked,out):
                    '每个方法只在全部阶段完成、逐题重算通过、远程指标核对后列入。分母为各组预先指定的配置数。'
                    '补充参照和解码干预另列。混合训练只计终点。每个配置均为 256,000 题次，种子 101，'
                    '四轮计算，末轮监督，同一原生 vLLM 贪心解码和开发集。',
+                   comparison,
                    table(['基准及训练方式','完整配置','已核对题次','任务','每条轨迹更新数','每条轨迹监督 token'],rows),
                    '分数均为百分制，各任务等权。A 为对角线均值，P 为末行均值。净降 A−P 包含最后一项的零变化，'
                    '旧项净降 F 仅取前 T−1 项。学习增量取第 2 到第 T 项刚学完减去学习前的均值。'

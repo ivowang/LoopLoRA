@@ -143,3 +143,32 @@ def test_overlap_figure_exports_with_exactly_one_row_per_task(tmp_path):
     np.testing.assert_allclose(matrix[:, :3].sum(1),matrix[:, 3],atol=1.e-9)
     f.export(fig,tmp_path,'overlap',False)
     assert (tmp_path/'overlap.pdf').is_file()
+
+
+def test_two_benchmark_summary_has_a_single_static_anchor_and_no_mixed_diagonal(tmp_path):
+    checked = {}
+    for key in ('crg', 'trace'):
+        checked[key] = {}
+        for m in s.allowed(key):
+            if m in s.intervention.MODES:
+                continue
+            p, gain = (51, 2) if m=='inflora' else (50, 7)
+            if m=='mixed':
+                score = dict(A=None, P=56., gap=None)
+            else:
+                score = dict(A=p+gain, P=p, gap=gain)
+            checked[key][m] = dict(metrics=score)
+    assert not f.overview_rows({'crg':checked['crg']})
+    rows = f.overview_rows(checked)
+    assert len(rows) == 23
+    for row in rows:
+        if row['arm']=='inflora':
+            assert row['delta_A']==row['retention']==row['delta_P']==0
+        elif row['arm']=='mixed':
+            assert row['delta_A'] is row['retention'] is None and row['delta_P']==5
+        else:
+            assert row['delta_A']==4 and row['retention']==-5 and row['delta_P']==-1
+    assert all(x['arm'] not in s.intervention.MODES for x in rows)
+    pytest.importorskip('matplotlib')
+    f.export(f.overview(rows),tmp_path,'summary',False)
+    assert (tmp_path/'summary.png').is_file()

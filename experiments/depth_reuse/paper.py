@@ -234,6 +234,9 @@ def body(checked):
                   'Multi-depth Fisher、混合训练与历史 InfLoRA 的训练机器和本次实验不同，均在本机按相同推理协议计分。'
                   'CRG 的历史 InfLoRA 8 与 InfLoRA 8 加历史响应正则为补充参照。'
                   f'[全部结果和来源]({LINK}/README.md)']
+        if (r.OUT/'comparison.pdf').is_file():
+            parts.append(f'[两个基准的即时得分、保留贡献与终点得分对照图]({LINK}/comparison.pdf) · '
+                         f'[相对同机 InfLoRA 8 的分差]({LINK}/comparison.csv)')
         parts.extend(scores(k,arms) for k,arms in checked.items())
         parts.append(effects(checked).rstrip())
     return r.combine(*parts)

@@ -395,6 +395,81 @@ def depth_switches(key,values):
     return fig
 
 
+OVERVIEW = ('lora','inflora','r10','fisher','tied','pooled','ours',
+            'projected','orthogonal','last-call','historical','penalty','mixed')
+
+
+def overview_rows(checked):
+    """Require both full groups. Anchor each benchmark to its own same-host InfLoRA 8."""
+    pairs = [(k,m) for k in ('crg','trace') for m in OVERVIEW if m in s.allowed(k)]
+    if any(m not in checked.get(k,{}) for k,m in pairs):
+        return []
+    rows = []
+    for key, arm in pairs:
+        ref = checked[key]['inflora']['metrics']
+        cur = checked[key][arm]['metrics']
+        diff = cur['P']-ref['P']
+        if arm=='mixed':
+            require(cur['A'] is None and cur['gap'] is None,'Mixed training has no diagonal')
+            dx = dy = None
+        else:
+            dx,dy = cur['A']-ref['A'],ref['gap']-cur['gap']
+            require(abs(dx+dy-diff)<1.e-8,'Inconsistent paired summary')
+        rows.append(dict(cohort=key,arm=arm,A=cur['A'],P=cur['P'],delta_A=dx,retention=dy,delta_P=diff))
+    return rows
+
+
+def overview(rows):
+    """One page with raw scores and the three terms of the paired difference."""
+    from matplotlib.colors import LinearSegmentedColormap
+    from matplotlib.patches import Rectangle
+    plt=setup()
+    fig=plt.figure(figsize=(13,7.7))
+    heading(fig,'Ouro    /    Learning new tasks and keeping earlier scores',
+            '256k exposures    ·    seed 101    ·    final-depth supervision    ·    greedy development scores    ·    equal task weights')
+    colors=LinearSegmentedColormap.from_list('score_change',[ORANGE,'#f5f8f9',TEAL],257)
+    values={(z['cohort'],z['arm']):z for z in rows}
+    axes=fig.subplots(1,2)
+    fig.subplots_adjust(left=.206,right=.982,bottom=.186,top=.750,wspace=.082)
+    for i,(key,ax) in enumerate(zip(('crg','trace'),axes,strict=True)):
+        ax.set_xlim(0,5)
+        ax.set_ylim(13,0)
+        ax.set_title(('CRG    /    10 tasks','TRACE    /    8 tasks, packed')[i],loc='left',pad=37)
+        ax.set_xticks(np.arange(.5,5.),['A','P','ΔA','Retention','ΔP'])
+        ax.xaxis.tick_top()
+        ax.tick_params(axis='both',pad=8)
+        ax.set_yticks([])
+        ax.spines[:].set_visible(False)
+        for j,arm in enumerate(OVERVIEW):
+            item = values.get((key,arm))
+            bold = arm in ('inflora','ours')
+            if not i:
+                note=' *' if arm in s.EXTRA else ' †' if arm in ('historical','fisher','mixed') else ''
+                ax.text(-.11,j+.5,LABELS[arm]+note,ha='right',va='center',
+                        weight=650 if bold else 400,color=INK,fontsize=10.4)
+            for t,field in enumerate(('A','P','delta_A','retention','delta_P')):
+                x=item[field] if item else None
+                delta=t>=2
+                shade = '#eef3f5' if bold else ('#f7f9fa' if j%2==0 else '#ffffff')
+                if delta and x is not None:
+                    shade=colors(float(np.clip(.5+x/16.,0.,1.)))
+                ax.add_patch(Rectangle((t,j),1,1,fc=shade,ec='white',lw=.9))
+                fg=MUTED if x is None else ('white' if delta and abs(x)>=5.1 else INK)
+                label = '0.00' if delta and x==0 else r.num(x,delta)
+                ax.text(t+.5,j+.5,label,ha='center',va='center',color=fg,
+                        weight=650 if bold or t==4 else 400,fontsize=10.2)
+        for edge in (4,7,10,12):
+            ax.axhline(edge,color='#acc0c8',lw=.85)
+        ax.axvline(2,color='white',lw=3)
+    fig.text(.024,.128,'A = immediately after each task.    P = after the last task.    ΔP = ΔA + retention contribution, relative to same-host InfLoRA 8.',
+             fontsize=10,color=INK,weight=600)
+    fig.text(.024,.084,'A positive retention term means less net score loss. Teal = higher, orange = lower. Color saturates at ±8 points. Dashes mark unavailable values.',
+             fontsize=9.6,color=MUTED)
+    fig.text(.024,.045,'* Additional runs designed after inspecting development results.    † Trained on another host.    Mixed LoRA has an endpoint only.',
+             fontsize=9.6,color=MUTED)
+    return fig
+
+
 def overlap_panel(key, result):
     from matplotlib.colors import LinearSegmentedColormap
     from matplotlib.ticker import MaxNLocator
@@ -549,6 +624,11 @@ def export(fig,folder,slug,check):
 
 def generate(checked,out=r.OUT,check=False):
     count = 0
+    comparison=overview_rows(checked)
+    if comparison:
+        write(out/'comparison.csv',r.to_csv(comparison).encode(),check)
+        export(overview(comparison),out,'comparison',check)
+        count += 1
     for key,arms in checked.items():
         tag,_=r.l.GROUPS[key]
         folder=out/key/'figures'
