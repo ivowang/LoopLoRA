@@ -21,6 +21,12 @@
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
 | 补空间逐轮增量 | 56.44 | 52.32 | 4.13 | 4.72 | 33.42 | 8.28 | 4.16 |
 
+## [看到开关结果后增加的仅末轮训练](last-call.md)
+
+| 方法 | 即时 A | 终点 P | 净降 A−P | 旧项净降 F | 学习增量 | 下降量 | 回升量 |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 仅末轮额外分支 | 55.67 | 47.14 | 8.53 | 9.75 | 31.70 | 11.14 | 2.61 |
+
 主表六个本地训练方法使用同一套去补齐计算和 A800。Fisher 与 mixed 取另一台机器上同一计算路径的存档。八项均使用本机原生 vLLM 评测。
 
 ## 距离预定提升幅度还有多少
@@ -33,6 +39,8 @@
 | 逐轮复用 | 主表 | InfLoRA 8 | 53.60 | 55.60 | +5.22 | +0.15 | 59.83 |
 | 补空间逐轮增量 | 同机训练 | InfLoRA 8 | 53.60 | 55.60 | +3.28 | -0.84 | 60.60 |
 | 补空间逐轮增量 | 主表 | InfLoRA 8 | 53.60 | 55.60 | +3.28 | -0.84 | 60.60 |
+| 仅末轮额外分支 | 同机训练 | InfLoRA 8 | 53.60 | 55.60 | +8.46 | -0.07 | 58.28 |
+| 仅末轮额外分支 | 主表 | InfLoRA 8 | 53.60 | 55.60 | +8.46 | -0.07 | 58.28 |
 
 ## 文件
 
@@ -47,5 +55,6 @@
 | Multi-depth Fisher 8 | [逐题数值](../../records/trace/fisher-scores.json.gz) | [核验记录](../../records/trace/tracking/fisher.json) |
 | Mixed LoRA | [逐题数值](../../records/trace/mixed-scores.json.gz) | [核验记录](../../records/trace/tracking/mixed.json) |
 | 补空间逐轮增量 | [逐题数值](../../records/trace/orthogonal-scores.json.gz) | [核验记录](../../records/trace/tracking/orthogonal.json) |
+| 仅末轮额外分支 | [逐题数值](../../records/trace/last-call-scores.json.gz) | [核验记录](../../records/trace/tracking/last-call.json) |
 | 关闭当期额外分支 | [逐题数值](../../records/trace/current-off-scores.json.gz) | [核验记录](../../records/trace/tracking/current-off.json) |
 | 按响应上限缩放 | [逐题数值](../../records/trace/bounded-scores.json.gz) | [核验记录](../../records/trace/tracking/bounded.json) |

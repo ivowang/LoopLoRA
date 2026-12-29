@@ -16,5 +16,6 @@
 | 逐轮复用 | +0.19 | +5.08 | +5.26 | MeetingBank、NumGLUE-cm | 74.6% |
 | Multi-depth Fisher 8 | -0.39 | +2.90 | +2.51 | NumGLUE-cm、MeetingBank | 59.8% |
 | 补空间逐轮增量 | -0.80 | +4.13 | +3.33 | MeetingBank、NumGLUE-cm | 85.6% |
+| 仅末轮额外分支 | -0.03 | +8.53 | +8.50 | MeetingBank、NumGLUE-ds | 74.4% |
 
 [主比较与追加训练的来源](README.md)

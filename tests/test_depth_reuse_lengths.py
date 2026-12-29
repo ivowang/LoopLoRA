@@ -33,3 +33,22 @@ def test_mismatch_in_decode_or_prompt_order_is_rejected():
         changed[-1][key]=None
         with pytest.raises(ValueError):
             m.account(left,changed)
+
+
+def test_first_token_stop_is_distinct_from_reaching_the_cap():
+    tied, base = actual('tied'), actual('inflora')
+    rows = m.meeting('tied', tied, base)
+    assert len(rows)==6
+    assert [r['immediate'] for r in rows]==[0,0,14,49,77,118]
+    assert rows[-1]['median']==17
+    for r in rows:
+        assert sum(r['n_'+key] for key in m.TYPES)==256
+        assert sum(r['delta_'+key] for key in m.TYPES)==pytest.approx(r['score']-r['static'])
+    assert rows[-1]['delta_eos']<0 and rows[-1]['delta_regular']<0
+    # For a row stopped at step 1, the only generated token is EOS.
+    meeting = next(x for x in tied if x['k']==8 and x['task']=='MeetingBank')
+    idx = meeting['tokens'].index(1)
+    meeting['values'][idx] = 12.
+    meeting['score'] = sum(meeting['values']) / (100*len(meeting['values']))
+    with pytest.raises(ValueError):
+        m.meeting('tied',tied,base)

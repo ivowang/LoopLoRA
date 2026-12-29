@@ -6,7 +6,7 @@
 
 ## 逐轮复用历史子空间 · Ouro 256k
 
-[论文 §4.21](../paper.md#421-逐轮复用历史子空间) · [完整组成绩与阶段矩阵](../experiments/depth_reuse/report/README.md) · [方法与局部最优性](studies/depth-reuse/method.md) · [实验协议与复算](../experiments/depth_reuse/README.md)
+[论文 §4.21](../paper.md#421-逐轮复用历史子空间) · [两基准对比图](../experiments/depth_reuse/report/comparison.png) · [分差 CSV](../experiments/depth_reuse/report/comparison.csv) · [完整组成绩与阶段矩阵](../experiments/depth_reuse/report/README.md) · [方法与局部最优性](studies/depth-reuse/method.md) · [实验协议与复算](../experiments/depth_reuse/README.md)
 
 | 关注点 | 材料 |
 | --- | --- |
@@ -19,7 +19,7 @@
 | TRACE 八项训练，去补齐 | [阶段矩阵](../experiments/depth_reuse/report/trace/matrices.md) · [开发目标差额](../experiments/depth_reuse/report/trace/README.md) · [生成长度与分差](../experiments/depth_reuse/report/trace/lengths.md) · [分支干预](../experiments/depth_reuse/report/trace/interventions.md) · [图](../experiments/depth_reuse/report/trace/figures/README.md) |
 | TRACE 原生补齐复核 | [四组成绩](../experiments/depth_reuse/report/trace-native/README.md) · [阶段矩阵](../experiments/depth_reuse/report/trace-native/matrices.md) · [逐任务得失](../experiments/depth_reuse/report/trace-native/tasks.md) · [图](../experiments/depth_reuse/report/trace-native/figures/README.md) |
 | 逐轮开关与训练后方向 | [CRG 16 种开关](../experiments/depth_reuse/report/crg/depth-effects.md) · [TRACE 16 种开关](../experiments/depth_reuse/report/trace/depth-effects.md) · [CRG 提交方向](../experiments/depth_reuse/report/crg/alignment.md) · [TRACE 提交方向](../experiments/depth_reuse/report/trace/alignment.md) |
-| 额外两维只在末轮生效 | [CRG 逐项比较与区间](../experiments/depth_reuse/report/crg/last-call.md) |
+| 额外两维只在末轮生效 | [CRG 逐项比较与区间](../experiments/depth_reuse/report/crg/last-call.md) · [TRACE 逐项比较与区间](../experiments/depth_reuse/report/trace/last-call.md) |
 | 额外两维移到补空间 | [CRG 逐项比较与区间](../experiments/depth_reuse/report/crg/orthogonal.md) · [TRACE 逐项比较与区间](../experiments/depth_reuse/report/trace/orthogonal.md) |
 | 开发集结果已知后增加的补测 | [逐步约束](studies/depth-reuse/projected.md) · [补空间逐轮增量](studies/depth-reuse/orthogonal.md) · [仅末轮额外分支](studies/depth-reuse/last-call.md) · [训练后的方向](studies/depth-reuse/alignment.md) · [四轮边际作用](studies/depth-reuse/depth-effects.md) |
 

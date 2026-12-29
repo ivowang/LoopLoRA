@@ -185,6 +185,17 @@ def scores(key,arms):
                         f"{case['binary_pre']}、{case['binary_post']} 和 {case['binary_end']} 题。"
                         f"rotate_matrix 在第 8 和第 10 项结束时分别答对 {case['rotate_post']} 和 "
                         f"{case['rotate_end']} 题。每项共 256 题。")
+        if key=='trace' and {'inflora','orthogonal'}<=arms.keys():
+            seq = r.lengths.meeting('last-call',arms['last-call']['cells'],arms['inflora']['cells'])
+            body.append('仅末轮补测第 7 阶段的开发结果可见后，对 MeetingBank 的生成长度作追加统计。'
+                        f"该方案在阶段 3、7、8 的得分依次为 {'、'.join(r.num(seq[i]['score']) for i in (0,4,5))}，"
+                        f"首个生成 token 即 EOS 的题数依次为 {'、'.join(str(seq[i]['immediate']) for i in (0,4,5))}，"
+                        f"各阶段均为 256 题。[各方法的停止情况和分差]({base}/lengths.md)")
+            if all('repeat' in arms[m] for m in ('orthogonal','last-call')):
+                n = sum(t['rows'] for m in ('orthogonal','last-call') for t in arms[m]['repeat'])
+                body.append('补空间和仅末轮两项训练均在最后一项训练期间并行评测前七项。'
+                            f'两个方案另在新 vLLM 进程中连续复评阶段 7、8。共 {n:,} 题次，'
+                            f'逐题 token 序列、停止原因和分数均与分卡结果一致。[核验记录]({LINK}/throughput.md#trace-分卡解码复核)')
     return r.combine(*body).rstrip()
 
 

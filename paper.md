@@ -2371,6 +2371,8 @@ TRACE 的 7 次切换共核对 336 个 Q/V 投影的 DualGPM 子空间摘要，�
 
 CRG 使用原生补齐训练。TRACE 主表采用独立序列的变长注意力，保留训练顺序、监督 token 和优化器更新边界。TRACE 原生补齐复核单列。两种 TRACE 路径的微批、注意力内核及浮点归约有差异。Multi-depth Fisher、混合训练与历史 InfLoRA 的训练机器和本次实验不同，均在本机按相同推理协议计分。CRG 的历史 InfLoRA 8 与 InfLoRA 8 加历史响应正则为补充参照。[全部结果和来源](experiments/depth_reuse/report/README.md)
 
+[两个基准的即时得分、保留贡献与终点得分对照图](experiments/depth_reuse/report/comparison.pdf) · [相对同机 InfLoRA 8 的分差](experiments/depth_reuse/report/comparison.csv)
+
 ##### CRG · 原生训练
 
 [阶段 × 任务矩阵](experiments/depth_reuse/report/crg/matrices.md) · [逐任务得失](experiments/depth_reuse/report/crg/tasks.md) · [配对差值](experiments/depth_reuse/report/crg/paired.md) · [训练与评测开销](experiments/depth_reuse/report/crg/training.md)
@@ -2480,6 +2482,16 @@ CRG 使用原生补齐训练。TRACE 主表采用独立序列的变长注意力�
 | 旧项均值 | -5.09 | -0.11 | +0.20 | -1.02 | -4.15 |
 
 在 MeetingBank 上将前两轮的当期额外分支关闭，后两轮全关、只开第 3 轮、只开第 4 轮和两轮同开的分数依次为 49.80、45.36、34.73、34.68。两轮同开分数减去按单轮分差相加得到的分数为 +4.39 个百分点。对前两轮四种状态等权平均，该二阶差分为 +4.15 个百分点。该组合在看到 CRG 开关结果后选取。[全部六对轮次](experiments/depth_reuse/report/trace/depth-pairs.csv)
+
+**仅末轮额外分支**　看到 CRG 的 16 组开关结果后增加一条训练轨迹，固定只有第 4 轮允许使用当前及以往任务的额外两维。共享八维的四轮前向和反向保持不变。额外输入行按四轮均方归一，末轮非零行的范数为 2。[入口梯度、对照与阶段分数](experiments/depth_reuse/report/trace/last-call.md)
+
+| 方法 | 即时 A | 终点 P | 净降 A−P | 旧项净降 F | 学习增量 | 下降量 | 回升量 |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 仅末轮额外分支 | 55.67 | 47.14 | 8.53 | 9.75 | 31.70 | 11.14 | 2.61 |
+
+仅末轮补测第 7 阶段的开发结果可见后，对 MeetingBank 的生成长度作追加统计。该方案在阶段 3、7、8 的得分依次为 50.51、10.03、4.74，首个生成 token 即 EOS 的题数依次为 0、32、160，各阶段均为 256 题。[各方法的停止情况和分差](experiments/depth_reuse/report/trace/lengths.md)
+
+补空间和仅末轮两项训练均在最后一项训练期间并行评测前七项。两个方案另在新 vLLM 进程中连续复评阶段 7、8。共 6,732 题次，逐题 token 序列、停止原因和分数均与分卡结果一致。[核验记录](experiments/depth_reuse/report/throughput.md#trace-分卡解码复核)
 
 ##### TRACE · 原生补齐复核
 

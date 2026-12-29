@@ -975,6 +975,9 @@ def render(checked,out=OUT,check=False):
             strata = lengths.account(arms['ours']['cells'],arms['inflora']['cells'])
             block['lengths.csv'] = to_csv(strata)
             block['lengths.md'] = lengths.page(strata)
+            if {'orthogonal','last-call'}<=arms.keys():
+                block['meetingbank.csv'], extra = lengths.meeting_table(arms)
+                block['lengths.md'] += '\n'+extra
         if key!='trace-native' and {'ours','pooled','tied'}<=arms.keys():
             rows,curve = first_switch(key,arms)
             block['first-switch.csv'] = to_csv(rows)
