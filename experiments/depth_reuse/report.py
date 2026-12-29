@@ -59,6 +59,8 @@ def collect(root=l.ROOT,strict=False):
                 d.update(alignment=alignment_report.tracked(key,arm,root=root))
             if arm=='current-off' and (root/key/'tracking/depth-effects.json').is_file():
                 d.update(depth_effects=depth_report.tracked(key,root))
+                if key=='crg':
+                    d.update(patterns=depth_report.crg_patterns(l.load(root/key/'depth-effects.json.gz')['subsets']))
             if arm not in s.intervention.MODES:
                 d.update(metrics=a.analyze(d['cells']))
             arms[arm] = d
@@ -796,9 +798,13 @@ def render(checked,out=OUT,check=False):
             block['interventions.md']=intervention_page(key,arms)
         if 'depth_effects' in arms.get('current-off',{}):
             effects=arms['current-off']['depth_effects']
-            block['depth-effects.md']=depth_report.page(key,effects)
+            patterns=arms['current-off'].get('patterns')
+            if patterns is not None:
+                block['depth-patterns.csv']=to_csv(patterns)
+            block['depth-effects.md']=depth_report.page(key,effects,patterns)
             block['depth-subsets.csv']=to_csv(effects[0])
             block['depth-effects.csv']=to_csv(effects[1])
+            block['depth-pairs.csv']=to_csv(depth_report.pairs(key,effects[0]))
         if 'training.csv' not in block:
             block['training.md']=block['training.md'].replace(' · [训练分段](training.csv)','')
         if 'transitions.csv' not in block:

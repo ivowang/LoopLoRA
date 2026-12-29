@@ -2403,6 +2403,20 @@ CRG 使用原生补齐训练。TRACE 主表采用独立序列的变长注意力�
 
 逐轮复用的事后测量固定实际输入方向和各投影提交时含岭项的四轮合计响应代价。计算新增输出的实际一阶量与同代价下最优一阶量之比，最优值不加各轮上限，各次切换等权。标定组均值 +0.0948，标定外的当前任务训练题均值 +0.0936。[各次切换的方向与数值](experiments/depth_reuse/report/crg/alignment.md)
 
+逐步约束复用的事后测量固定实际输入方向和各投影提交时含岭项的四轮合计响应代价。计算新增输出的实际一阶量与同代价下最优一阶量之比，最优值不加各轮上限，各次切换等权。标定组均值 +0.0337，标定外的当前任务训练题均值 +0.0322。[各次切换的方向与数值](experiments/depth_reuse/report/crg/alignment.md)
+
+在原逐轮复用轨迹上，事后选取旧任务单次降幅最大的第 8 阶段。固定共享更新与往期增量，在相同已见任务上评测本期额外分支的 16 种轮次开关组合。下表按全部 24 种加入顺序平均各轮的边际分差，单位为百分点。[逐轮开关与分摊方法](experiments/depth_reuse/report/crg/depth-effects.md)
+
+| 任务 | 全开减全关 | 第 1 轮 | 第 2 轮 | 第 3 轮 | 第 4 轮 |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| rotate_matrix | +53.52 | -0.23 | +1.92 | +16.11 | +35.71 |
+| binary_matrix | -48.83 | +0.13 | -2.15 | -23.50 | -23.31 |
+| 旧项均值 | -7.65 | +0.15 | -0.38 | -3.78 | -3.64 |
+
+在 binary_matrix 上将前两轮的当期额外分支关闭，后两轮全关、只开第 3 轮、只开第 4 轮和两轮同开的分数依次为 96.09、89.84、90.62、50.78。两轮同开分数减去按单轮分差相加得到的分数为 -33.59 个百分点。对前两轮四种状态等权平均，该二阶差分为 -33.98 个百分点。该组合在看到 CRG 开关结果后选取。[全部六对轮次](experiments/depth_reuse/report/crg/depth-pairs.csv)
+
+固定前两轮关闭，binary_matrix 中有 92/256 题在后两轮全关或仅开一轮时均正确，两轮同开时错误。rotate_matrix 中有 29/256 题仅在两轮同开时正确。[四种作答的配对计数](experiments/depth_reuse/report/crg/depth-patterns.csv)
+
 ##### TRACE · 去补齐训练
 
 [阶段 × 任务矩阵](experiments/depth_reuse/report/trace/matrices.md) · [逐任务得失](experiments/depth_reuse/report/trace/tasks.md) · [配对差值](experiments/depth_reuse/report/trace/paired.md) · [训练与评测开销](experiments/depth_reuse/report/trace/training.md)

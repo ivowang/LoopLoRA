@@ -128,3 +128,39 @@ def test_duplicates_cannot_be_relabelled_as_distinct_mask_results(monkeypatch):
                          factors=l.digest(['test',i])) for i in range(16)}
     with pytest.raises(ValueError,match='duplicate models'):
         r.verify('crg',dict(header=head,subsets=fake))
+
+
+def test_depth_pair_second_differences_cover_all_contexts():
+    # Pure additive terms vanish. The second-order interaction of 3 and 4 is
+    # negative in every context, attenuated when 1 is enabled.
+    grid=[dict(mask=r.bits(i),value=5+i-6*((i&12)==12)+4*((i&13)==13)) for i in reversed(range(16))]
+    values=r.interactions(grid,['value'])
+    assert [(x['i'],x['j']) for x in values]==list(itertools.combinations(range(1,5),2))
+    assert [x['mean'] for x in values]==[0.,2.,2.,0.,0.,-4.]
+    row=values[-1]
+    assert [row['other_'+k] for k in ('00','10','01','11')]==[-6.,-2.,-6.,-2.]
+    assert row['remaining']=='1,2'
+    assert row['both']-row['additive']==row['other_00']
+    for bad in (grid[:-1],grid+[grid[0]],grid[:-1]+[dict(grid[-1],value=float('nan'))]):
+        with pytest.raises(ValueError):
+            r.interactions(bad,['value'])
+
+
+def test_joint_patterns_preserve_crg_items_and_signed_score_difference():
+    states=[[100,100,0,100],[100,0,0,100],[100,0,0,100],[0,0,100,100]]
+    rows=r.patterns(states)
+    assert rows['p1110']==rows['p1000']==rows['p0001']==rows['p1111']==1
+    assert sum(rows.values())==4 and len(rows)==16
+    with pytest.raises(ValueError):
+        r.patterns(states[:-1]+[[50,0,100,100]])
+    with pytest.raises(ValueError):
+        r.patterns(states[:-1]+[[100]])
+    archive=l.ROOT/'crg/depth-effects.json.gz'
+    if not archive.is_file():
+        return
+    all_rows=r.crg_patterns(l.load(archive)['subsets'])
+    assert len(all_rows)==8*6*4
+    old=next(x for x in all_rows if x['task']=='binary_matrix'
+             and x['i']==3 and x['j']==4 and x['base']=='0000')
+    assert old['p1110']==92 and old['p1000']==6
+    assert old['interaction']==pytest.approx(-86/256*100)

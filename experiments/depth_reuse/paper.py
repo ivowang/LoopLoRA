@@ -128,7 +128,7 @@ def scores(key,arms):
                         f'标定组均值 {ratios[0]:+.4f}，标定外的当前任务训练题均值 {ratios[1]:+.4f}。'
                         f'[各次切换的方向与数值]({base}/alignment.md)')
     if 'depth_effects' in arms.get('current-off',{}):
-        _,entries=arms['current-off']['depth_effects']
+        grid,entries=arms['current-off']['depth_effects']
         k,j=r.depth_report.CASES[key]
         tasks=r.l.TASKS[r.l.GROUPS[key][0]]
         rows=[]
@@ -141,6 +141,21 @@ def scores(key,arms):
                  '下表按全部 24 种加入顺序平均各轮的边际分差，单位为百分点。'
                  f'[逐轮开关与分摊方法]({base}/depth-effects.md)',
                  r.table(['任务','全开减全关','第 1 轮','第 2 轮','第 3 轮','第 4 轮'],rows)]
+        pair=next(x for x in r.depth_report.pairs(key,grid)
+                  if x['task']==tasks[j-1] and (x['i'],x['j'])==(3,4))
+        body.append(f"在 {tasks[j-1]} 上将前两轮的当期额外分支关闭，后两轮全关、只开第 3 轮、"
+                    f"只开第 4 轮和两轮同开的分数依次为 "
+                    + '、'.join(r.num(pair[t]) for t in ('off','only_i','only_j','both'))
+                    + f"。两轮同开分数减去按单轮分差相加得到的分数为 {r.num(pair['other_00'],True)} 个百分点。"
+                    f"对前两轮四种状态等权平均，该二阶差分为 {r.num(pair['mean'],True)} 个百分点。"
+                    f"该组合在看到 CRG 开关结果后选取。[全部六对轮次]({base}/depth-pairs.csv)")
+        if 'patterns' in arms['current-off']:
+            patterns={x['task']:x for x in arms['current-off']['patterns'] if
+                      (x['i'],x['j'],x['base'])==(3,4,'0000')}
+            body.append(f"固定前两轮关闭，{tasks[j-1]} 中有 {patterns[tasks[j-1]]['p1110']}/256 题在后两轮"
+                        f"全关或仅开一轮时均正确，两轮同开时错误。{tasks[k-1]} 中有 "
+                        f"{patterns[tasks[k-1]]['p0001']}/256 题仅在两轮同开时正确。"
+                        f"[四种作答的配对计数]({base}/depth-patterns.csv)")
     return r.combine(*body).rstrip()
 
 

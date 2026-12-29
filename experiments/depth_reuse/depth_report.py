@@ -1,4 +1,5 @@
 """Recover all loop marginal effects at two post-hoc checkpoints from paired scores."""
+from itertools import combinations
 from math import factorial, fsum, isclose, isfinite
 from statistics import fmean
 
@@ -30,6 +31,64 @@ def effects(scores):
     l.require(isclose(fsum(x['share'] for x in rows),scores[15]-scores[0],abs_tol=1.e-10),
               'Marginals do not recover the endpoint difference')
     return rows
+
+
+def interactions(grid,names):
+    """Mixed finite differences conditional on all four states of the other calls."""
+    by_mask={x['mask']:x for x in grid}
+    l.require(len(grid)==16 and set(by_mask)=={bits(i) for i in range(16)},
+              'Expected 16 distinct subsets')
+    out=[]
+    for name in names:
+        x=[by_mask[bits(i)][name] for i in range(16)]
+        l.require(all(isfinite(t) for t in x),'Invalid subset score')
+        for i,j in combinations(range(4),2):
+            a,b=1<<i,1<<j
+            c,d=[k for k in range(4) if k not in (i,j)]
+            terms={}
+            for m in (0,1<<c,1<<d,(1<<c)|(1<<d)):
+                terms['other_'+bits(m)[c]+bits(m)[d]]=fsum([x[m|a|b],-x[m|a],-x[m|b],x[m]])
+            out.append(dict(task=name,i=i+1,j=j+1,remaining=f'{c+1},{d+1}',
+                            off=x[0],only_i=x[a],only_j=x[b],both=x[a|b],additive=x[a]+x[b]-x[0],
+                            **terms,mean=fmean(terms.values())))
+    return out
+
+
+def pairs(key,grid):
+    k,_=CASES[key]
+    names=l.TASKS[l.GROUPS[key][0]][:k]
+    return interactions(grid,[*names,'old','seen'])
+
+
+def patterns(states):
+    """Counts of paired strict pass patterns in order off, first, second, both."""
+    l.require(len(states)==4 and len(states[0])>0 and all(
+              len(s)==len(states[0]) and set(s)<={0,100} for s in states),'Expected four strict score vectors')
+    out={f'p{i:04b}':0 for i in range(16)}
+    for row in zip(*states,strict=True):
+        out['p'+''.join(str(int(v==100)) for v in row)]+=1
+    return out
+
+
+def crg_patterns(subsets):
+    output=[]
+    for i,j in combinations(range(4),2):
+        a,b=1<<i,1<<j
+        for m in range(16):
+            if m & (a|b):
+                continue
+            groups=[subsets[bits(k)]['cells'] for k in (m,m|a,m|b,m|a|b)]
+            for group in zip(*groups,strict=True):
+                l.require(all(x['tag']=='ouro-crg' and x['rows']==256 and
+                              all(x[h]==group[0][h] for h in PAIRING) for x in group),'Unpaired CRG vectors')
+                counts=patterns([x['values'] for x in group])
+                observed=fsum((group[3]['score'],-group[2]['score'],-group[1]['score'],group[0]['score']))*100
+                total=sum(n*(int(k[1])-int(k[2])-int(k[3])+int(k[4])) for k,n in counts.items())
+                l.require(isclose(total*100/256,observed,abs_tol=1.e-9),'Incorrect paired decomposition')
+                output.append(dict(task=group[0]['task'],i=i+1,j=j+1,base=bits(m),
+                                   interaction=observed,**counts))
+    l.require(len(output)==6*4*CASES['crg'][0],'Missing CRG tasks')
+    return output
 
 
 def case(key,cells):
@@ -161,13 +220,14 @@ def tracked(key,root=l.ROOT):
     return scored
 
 
-def page(key,result):
+def page(key,result,patterns=None):
     from .report import combine,table,num
     grid, attribution=result
     k,j=CASES[key]
     tag=l.GROUPS[key][0]
     names=list(l.TASKS[tag][:k])
     labels={'seen':'已见项均分','old':'旧项均分'}
+    combinations_all=pairs(key,grid)
     def get(name):
         return [x for x in attribution if x['task']==name]
     score_table=[]
@@ -181,6 +241,31 @@ def page(key,result):
         desc += [f'### {labels.get(name,name)}',
                  table(['轮次','只开','最后开','顺序平均'],
                        [[x['depth'],*[num(x[h],True) for h in ('only','last','share')]] for x in get(name)])]
+    desc += ['## 两轮同时启用时的交互',
+             '在每种其余两轮的固定状态下，计算两轮同开减分别单开、再加两轮同关的分数。'
+             '下表将其余两轮的四种状态等权平均。负值表示两轮同开时的分数低于把两项单开分差相加得到的值。'
+             '按原百分制评分计算，单位为百分点。[全部条件分差](depth-pairs.csv)',
+             table(['轮次',names[k-1],names[j-1],'旧项均分','已见项均分'],
+                   [[f'{x}、{y}',*[num(next(t['mean'] for t in combinations_all
+                         if t['i']==x and t['j']==y and t['task']==z),True)
+                         for z in (names[k-1],names[j-1],'old','seen')]]
+                    for x,y in combinations(range(1,5),2)]),
+             '### 受影响旧任务按其余两轮的状态展开',
+             '开关位按“其余轮次”列的顺序读取。后两轮的组合在看到 CRG 的开关结果后受到关注。'
+             '这些分差反映固定贪心解码和评分规则下的交互，不能分离隐藏状态传播和整题计分的作用。',
+             table(['轮次','其余轮次','00','10','01','11','均值'],
+                   [[f"{x['i']}、{x['j']}",x['remaining'],*[num(x[h],True) for h in
+                     ('other_00','other_10','other_01','other_11','mean')]]
+                     for x in combinations_all if x['task']==names[j-1]])]
+    if patterns is not None:
+        desc+=['### 同一道题四种开关下的作答变化',
+               '固定前两轮状态，依次读取后两轮全关、只开第三轮、只开第四轮、两轮同开时的整题正误。'
+               '1110 代表前三种情况都答对，只在两轮同开时答错。0001 代表只在两轮同开时答对。'
+               '每行 256 题。[六对轮次、全部已见任务与 16 种正误模式](depth-patterns.csv)',
+               table(['任务','前两轮','1110','0001','1111','0000','其余'],
+                   [[x['task'],x['base'][:2],x['p1110'],x['p0001'],x['p1111'],x['p0000'],
+                     256-x['p1110']-x['p0001']-x['p1111']-x['p0000']] for x in patterns
+                    if (x['i'],x['j'])==(3,4) and x['task'] in (names[k-1],names[j-1])])]
     return combine('# 四轮分别开关本阶段的新增分支',
         '[测量定义](../../../../docs/studies/depth-reuse/depth-effects.md) · [同一检查点的整支开关](interventions.md) · '
         '[开关组合 CSV](depth-subsets.csv) · [全部效应 CSV](depth-effects.csv) · '
