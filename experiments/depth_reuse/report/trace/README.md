@@ -6,6 +6,7 @@
 
 | 方法 | 即时 A | 终点 P | 净降 A−P | 旧项净降 F | 学习增量 | 下降量 | 回升量 |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| LoRA | 57.28 | 45.91 | 11.37 | 13.00 | 34.31 | 16.71 | 5.34 |
 | InfLoRA 8 | 56.17 | 53.60 | 2.57 | 2.93 | 34.13 | 5.42 | 2.86 |
 | 共享方向 | 56.87 | 46.89 | 9.98 | 11.40 | 32.67 | 14.81 | 4.84 |
 | 逐轮复用 | 55.45 | 50.38 | 5.08 | 5.80 | 32.16 | 9.46 | 4.38 |
@@ -27,6 +28,7 @@
 
 | 配置 | 数值与来源 | SwanLab |
 | --- | ---: | ---: |
+| LoRA | [逐题数值](../../records/trace/lora-scores.json.gz) | [核验记录](../../records/trace/tracking/lora.json) |
 | InfLoRA 8 | [逐题数值](../../records/trace/inflora-scores.json.gz) | [核验记录](../../records/trace/tracking/inflora.json) |
 | 共享方向 | [逐题数值](../../records/trace/tied-scores.json.gz) | [核验记录](../../records/trace/tracking/tied.json) |
 | 逐轮复用 | [逐题数值](../../records/trace/ours-scores.json.gz) | [核验记录](../../records/trace/tracking/ours.json) |
