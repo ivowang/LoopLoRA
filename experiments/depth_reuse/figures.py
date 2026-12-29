@@ -18,7 +18,8 @@ BLUE='#275caa'
 PURPLE='#7c5799'
 LABELS={'lora':'Sequential LoRA','inflora':'InfLoRA 8','r10':'InfLoRA 10','tied':'Shared directions',
         'pooled':'Pooled moments','ours':'Depth-specific reuse','fisher':'Multi-depth Fisher 8',
-        'mixed':'Mixed LoRA','penalty':'InfLoRA + penalty','historical':'Archived InfLoRA'}
+        'mixed':'Mixed LoRA','penalty':'InfLoRA + penalty','historical':'Archived InfLoRA',
+        'projected':'Stepwise cap','orthogonal':'Unused complement'}
 SHORT={'binary_alternation':'Binary alternation','binary_matrix':'Binary matrix',
        'caesar_cipher':'Caesar cipher','cryptarithm':'Cryptarithm','isomorphic_strings':'Isomorphism',
        'jugs':'Jugs','rotate_matrix':'Rotate matrix','string_manipulation':'String edits',
@@ -263,6 +264,57 @@ def task_differences(key,arms):
     return fig
 
 
+def rank_contrasts(arms,draws=a.DRAWS):
+    require('r10' in arms and draws>0,'Need the static rank-10 panel and paired intervals')
+    values=[]
+    for arm in ('tied','pooled','ours',*s.EXTRA):
+        if arm not in arms:
+            continue
+        pair=a.compare(arms[arm]['cells'],arms['r10']['cells'],draws=draws)
+        for metric in ('A','retention','P'):
+            lo,hi=pair['ci'][metric]
+            values.append(dict(arm=arm,reference='r10',metric=metric,posthoc=arm in s.EXTRA,
+                               value=pair[metric],low=lo,high=hi,draws=draws))
+    return values
+
+
+def rank_panel(key,values):
+    """Compare matched nominal ranks after the common eight-dimensional first task."""
+    from matplotlib.ticker import MaxNLocator
+    plt=setup()
+    fig,axes=plt.subplots(1,3,figsize=(12.2,5.3),sharey=True)
+    fig.subplots_adjust(left=.187,right=.982,bottom=.223,top=.727,wspace=.15)
+    heading(fig,f'{r.name(key)}   /   What changes at the same rank after task one?',
+            '8 shared + 2 extra minus static InfLoRA 10     |     Final difference = immediate difference + retention contribution')
+    for ax,field,title in zip(axes,('A','retention','P'),
+            ('Immediate difference','Retention contribution','Final difference'),strict=True):
+        base(ax)
+        rows=[x for x in values if x['metric']==field]
+        lo=min(0.,min(x['low'] for x in rows))
+        hi=max(0.,max(x['high'] for x in rows))
+        pad=max(.2,(hi-lo)*.12)
+        ax.set_xlim(lo-pad,hi+pad)
+        ax.set_ylim(len(rows)-.43,-.57)
+        ax.xaxis.set_major_locator(MaxNLocator(nbins=5))
+        ax.set_yticks(range(len(rows)),[LABELS[x['arm']]+(' *' if x['posthoc'] else '') for x in rows])
+        ax.set_title(title,pad=13)
+        ax.set_xlabel('Percentage points',labelpad=5)
+        ax.axvline(0,color=INK,lw=.85,zorder=1)
+        for i,x in enumerate(rows):
+            if x['posthoc']:
+                ax.axhspan(i-.5,i+.5,color='#f1f5f8',lw=0,zorder=-2)
+            color=TEAL if x['value']>=0 else ORANGE
+            ax.plot([x['low'],x['high']],[i+.12]*2,lw=1.6,color=color,solid_capstyle='round')
+            ax.scatter([x['value']],[i+.12],marker='o',s=49,color=color,zorder=3,ec='white',lw=.9)
+            ax.text(x['value'],i-.205,r.num(x['value'],True),ha='center',va='center',
+                    fontsize=9.3,color=INK,weight=600)
+    fig.text(.025,.061,'Intervals resample prompt clusters within tasks (95%). Task one uses rank 8 for the variants and rank 10 for the reference.',
+             fontsize=9.5,color=MUTED)
+    note='* Additional runs designed after observing development results. ' if any(x['posthoc'] for x in values) else ''
+    fig.text(.025,.021,note+'Each panel has its own scale.',fontsize=9.5,color=MUTED)
+    return fig
+
+
 def effects(key,arms):
     plt = setup()
     from matplotlib.lines import Line2D
@@ -378,6 +430,13 @@ def generate(checked,out=r.OUT,check=False):
                 '保留贡献为两者从刚学完到终点的分数变化之差。[数值](../paired.md)',task_differences(key,arms))
             add('retention','旧任务从哪一阶段开始失分','每列以该任务刚学完时的得分为零点。行表示已训练到的阶段，'
                 '列序号与行序号相同。右上角是尚未学习的任务。[数值](../matrices.md)',shifts(key,arms))
+        if {'r10','tied','pooled','ours'}<=arms.keys():
+            values=rank_contrasts(arms)
+            write(folder/'rank.csv',r.to_csv(values).encode(),check)
+            add('rank','从第二项起对齐名义秩的比较',
+                '分数为各配置减同机静态 InfLoRA 10。第一个任务中对照为十维，其余为八维。'
+                '保留贡献为对照净降减该配置净降。横线表示按任务分层重抽提示簇的 95% 配对区间。'
+                '灰底星号为追加训练。三个面板量程独立。[数值与区间](rank.csv)',rank_panel(key,values))
         if all(m in arms for m in s.intervention.MODES):
             add('diagnostic','在同一检查点改变额外分支的生成效果',
                 '左图为启用当期分支减关闭该分支，右图为按历史响应校正减原模型。每行比较刚学完的新项与所有旧项均值。'

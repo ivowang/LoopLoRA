@@ -66,3 +66,30 @@ def test_depth_plot_pairs_the_old_and_new_tasks_without_selecting_a_mask(tmp_pat
     assert len(fig.axes[1].patches)==8
     f.export(fig,tmp_path,'masks',False)
     assert (tmp_path/'masks.pdf').is_file()
+
+
+def test_same_as_reference_is_zero_and_posthoc_marked():
+    right = dict(cells=s.existing('inflora'))
+    arms={'r10':right,'ours':right,'tied':dict(cells=s.existing('lora')),
+          'orthogonal':right,'mixed':dict(cells=s.existing('mixed'))}
+    values=f.rank_contrasts(arms,draws=64)
+    assert [(x['arm'],x['metric']) for x in values]==[
+        (m,k) for m in ('tied','ours','orthogonal') for k in ('A','retention','P')]
+    assert all(x['low']==x['high']==x['value']==0 for x in values[3:])
+    assert [x['posthoc'] for x in values]==[False]*6+[True]*3
+    assert values[0]['value']+values[1]['value']==pytest.approx(values[2]['value'])
+    assert values[2]['value']<0 and values[0]['value']>0
+    with pytest.raises(ValueError):
+        f.rank_contrasts({'ours':right},draws=32)
+
+
+def test_equal_rank_panel_contains_three_paired_contrasts(tmp_path):
+    pytest.importorskip('matplotlib')
+    arms={name:dict(cells=s.existing('inflora')) for name in
+          ('tied','pooled','ours','projected','orthogonal','r10')}
+    values=f.rank_contrasts(arms,draws=32)
+    fig=f.rank_panel('crg',values)
+    assert len(fig.axes)==3
+    assert len(fig.axes[0].get_yticklabels())==5
+    f.export(fig,tmp_path,'rank',False)
+    assert (tmp_path/'rank.pdf').read_bytes()[:4]==b'%PDF'
