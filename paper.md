@@ -2424,6 +2424,14 @@ CRG 使用原生补齐训练。TRACE 主表采用独立序列的变长注意力�
 
 固定前两轮关闭，binary_matrix 中有 92/256 题在后两轮全关或仅开一轮时均正确，两轮同开时错误。rotate_matrix 中有 29/256 题仅在两轮同开时正确。[四种作答的配对计数](experiments/depth_reuse/report/crg/depth-patterns.csv)
 
+**仅末轮额外分支**　看到 CRG 的 16 组开关结果后增加一条训练轨迹，固定只有第 4 轮允许使用当前及以往任务的额外两维。共享八维的四轮前向和反向保持不变。额外输入行按四轮均方归一，末轮非零行的范数为 2。[入口梯度、对照与阶段分数](experiments/depth_reuse/report/crg/last-call.md)
+
+| 方法 | 即时 A | 终点 P | 净降 A−P | 旧项净降 F | 学习增量 | 下降量 | 回升量 |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 仅末轮额外分支 | 51.64 | 49.92 | 1.72 | 1.91 | 56.42 | 3.44 | 1.72 |
+
+该轨迹第 7、第 8 和第 10 项结束时，binary_matrix 分别答对 252、251 和 249 题。rotate_matrix 在第 8 和第 10 项结束时分别答对 255 和 253 题。每项共 256 题。
+
 ##### TRACE · 去补齐训练
 
 [阶段 × 任务矩阵](experiments/depth_reuse/report/trace/matrices.md) · [逐任务得失](experiments/depth_reuse/report/trace/tasks.md) · [配对差值](experiments/depth_reuse/report/trace/paired.md) · [训练与评测开销](experiments/depth_reuse/report/trace/training.md)
