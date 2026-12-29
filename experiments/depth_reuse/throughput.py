@@ -51,6 +51,26 @@ def sample(label):
     return rows
 
 
+def decode_summary(key,arm,run):
+    cells=run['cells']
+    train=run['tape']['complete']['elapsed']
+    total=fsum(x['elapsed'] for x in cells)
+    l.require(train>0 and total>0 and all(x['elapsed']>0 and x['calls']>0 for x in cells),
+              'Incomplete generation or training time')
+    rows=[]
+    for task in ('all',*dict.fromkeys(x['task'] for x in cells)):
+        group=cells if task=='all' else [x for x in cells if x['task']==task]
+        n=sum(len(x['tokens']) for x in group)
+        tokens=sum(sum(x['tokens']) for x in group)
+        calls=sum(x['calls'] for x in group)
+        sec=fsum(x['elapsed'] for x in group)
+        rows.append(dict(cohort=key,arm=arm,task=task,rows=n,tokens=tokens,seconds=sec,
+                         rows_s=n/sec,tokens_s=tokens/sec,calls=calls,per_call=tokens/calls,decode_share=sec/total,
+                         train_s=train if task=='all' else None,
+                         train_share=train/(total+train) if task=='all' else None))
+    return rows
+
+
 def generate(checked):
     from .report import TITLE, num, table, combine, to_csv
     files={}
@@ -69,32 +89,41 @@ def generate(checked):
            table(['任务','步数','题次','监督 token','原生秒','去补齐秒','吞吐比'],
              [[x['task'],x['steps'],f"{x['examples']:,}",f"{x['tokens']:,}",num(x['native_s']),
                num(x['packed_s']),num(x['ratio'])] for x in matched])]
-    entries=[]
+    entries,per_task=[],[]
     for key,arms in checked.items():
         for arm,run in arms.items():
             if 'tape' not in run:
                 continue
-            cells=run['cells']
-            n=sum(len(x['tokens']) for x in cells)
-            tokens=sum(sum(x['tokens']) for x in cells)
-            sec=fsum(x['elapsed'] for x in cells)
-            entries.append(dict(cohort=key,arm=arm,rows=n,tokens=tokens,seconds=sec,
-                                rows_s=n/sec,tokens_s=tokens/sec))
+            all_tasks,*tasks=decode_summary(key,arm,run)
+            entries.append(all_tasks)
+            per_task.extend(tasks)
     if entries:
         files['decoding-speed.csv']=to_csv(entries)
+        files['decoding-tasks.csv']=to_csv(per_task)
         content+=['## 本次训练并评测的完整轨迹',
             '每个单元格的计时从调用 vLLM 批量生成开始，在返回时结束，包含预填充。以下为各单元格之和，'
             '不含引擎加载、阶段切换、评分、写盘或归档。token 数是原始输出长度。'
             '不同方法的输出长度与终止条件分布可能不同。[数值](decoding-speed.csv)',
-            table(['路径','方法','题次','输出 token','秒','题次 / 秒','输出 token / 秒'],
+            '训练占比的分母为训练记录用时与完整矩阵的上述生成用时之和，不计离线诊断及排队。',
+            table(['路径','方法','题次','输出 token','生成秒','题次 / 秒','输出 token / 秒','训练秒','训练占比 %'],
               [[TITLE[x['cohort']],s.NAMES[x['arm']],f"{x['rows']:,}",f"{x['tokens']:,}",num(x['seconds']),
-                num(x['rows_s']),num(x['tokens_s'])] for x in entries])]
+                num(x['rows_s']),num(x['tokens_s']),num(x['train_s']),num(100*x['train_share'])] for x in entries]),
+            '## 逐轮复用的分项生成量',
+            '整次调用数来自 24 个物理层的 Q/V 调用计数，四轮合为一次模型调用。分母包含预填充。'
+            '每次调用的平均输出 token 不等于排队请求数。各行合计所有训练阶段在该项上的评测。'
+            '[所有本机训练方法的分项计时](decoding-tasks.csv)',
+            table(['路径','任务','生成秒','组内用时 %','模型调用','输出 token / 调用','输出 token / 秒'],
+              [[TITLE[x['cohort']],x['task'],num(x['seconds']),num(100*x['decode_share']),x['calls'],
+                num(x['per_call']),num(x['tokens_s'])] for x in per_task if x['arm']=='ours'])]
     content+=['## GPU 0–3 的同步采样',
               '按主机时钟每秒一次，时间戳转为 UTC。各列为该 GPU 在采样期间的平均利用率、低于 50% 的样本数及平均功率。'
               '评测窗口可能包括模型间切换、CPU 评分和 I/O。没有用这些计时调整批次或选择训练权重。']
-    for label in ('training','trace-eval','crg-eval'):
+    for label in ('training','trace-eval','trace-isolated','crg-eval'):
         if (l.ROOT/f'utilization-{label}.csv').exists():
             rows=sample(label)
+            if label=='trace-isolated':
+                content+=['TRACE 同一份共享方向模型的两段评测窗口各 180 秒。第二段让 GPU 2 的主线程单独使用核心 29，'
+                          '其余现存线程绑定核心 30–31，之后恢复原绑定。两段覆盖不同阶段和任务，未作等价加速测量。']
             content+=[f'[原始采样 · {label}](../records/utilization-{label}.csv)',
                       table(['卡','进程','样本数','利用率 %','低于 50%','功率 W'],
                         [[x['gpu'],x['phase'],x['samples'],num(x['mean']),x['below_50'],num(x['power'])] for x in rows])]
