@@ -2431,6 +2431,7 @@ CRG 使用原生补齐训练。TRACE 主表采用独立序列的变长注意力�
 | LoRA | 57.28 | 45.91 | 11.37 | 13.00 | 34.31 | 16.71 | 5.34 |
 | InfLoRA 8 | 56.17 | 53.60 | 2.57 | 2.93 | 34.13 | 5.42 | 2.86 |
 | 共享方向 | 56.87 | 46.89 | 9.98 | 11.40 | 32.67 | 14.81 | 4.84 |
+| 合并二阶矩 | 55.40 | 51.16 | 4.24 | 4.84 | 32.68 | 9.28 | 5.04 |
 | 逐轮复用 | 55.45 | 50.38 | 5.08 | 5.80 | 32.16 | 9.46 | 4.38 |
 | Multi-depth Fisher 8 | 56.03 | 53.13 | 2.90 | 3.32 | 32.37 | 5.96 | 3.05 |
 | Mixed LoRA | — | 55.64 | — | — | — | — | — |
@@ -2438,6 +2439,8 @@ CRG 使用原生补齐训练。TRACE 主表采用独立序列的变长注意力�
 以混合训练终点 M 为参照，顺序 LoRA 的终点差 M−P 为 +9.73，其中 M−A 为 -1.64，A−P 为 +11.37。按任务分数的净降事后排序，MeetingBank 和 FOMC 占各任务正净降之和的 69.9%。[各方法分解](experiments/depth_reuse/report/trace/mixed-gaps.md) · [分项图](experiments/depth_reuse/report/trace/figures/mixed-gaps.pdf)
 
 按去补齐组终点分差事后选取 MeetingBank。逐轮复用减同机 InfLoRA 8 的分差在第 3 项结束时为 -0.18，第 4 项 Py150 结束时为 -12.94，第 8 项结束时为 -11.36。终点两边均未因长度上限停止的 194 题对总分差的贡献为 -7.84，分母为所有 256 题。[各停止条件的贡献](experiments/depth_reuse/report/trace/lengths.md)
+
+三种方向的训练和静态 InfLoRA 的 forecast 在第 2 项具有相同的起点权重和方向标定样本。[五档临时扰动、十段训练 CE 与第 2 项生成成绩](experiments/depth_reuse/report/trace/first-switch.md)
 
 [训练结束后的逐轮响应能量](experiments/depth_reuse/report/trace/response.md)
 

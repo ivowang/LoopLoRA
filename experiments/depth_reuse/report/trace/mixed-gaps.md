@@ -11,6 +11,7 @@
 | LoRA | -1.64 | +11.37 | +9.73 | MeetingBank、FOMC | 69.9% |
 | InfLoRA 8 | -0.53 | +2.57 | +2.04 | NumGLUE-cm、MeetingBank | 84.9% |
 | 共享方向 | -1.22 | +9.98 | +8.75 | MeetingBank、NumGLUE-cm | 72.5% |
+| 合并二阶矩 | +0.24 | +4.24 | +4.48 | MeetingBank、C-STANCE | 71.8% |
 | 逐轮复用 | +0.19 | +5.08 | +5.26 | MeetingBank、NumGLUE-cm | 74.6% |
 | Multi-depth Fisher 8 | -0.39 | +2.90 | +2.51 | NumGLUE-cm、MeetingBank | 59.8% |
 

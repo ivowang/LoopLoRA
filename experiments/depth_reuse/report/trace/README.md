@@ -1,6 +1,6 @@
 # TRACE · 去补齐训练 · 256k 开发集
 
-[全部实验](../README.md) · [阶段 × 任务矩阵](matrices.md) · [即时学习与旧题得失](tasks.md) · [逐阶段变化](path.md) · [与混合训练的差距](mixed-gaps.md) · [长度分组](lengths.md) · [分差与置信区间](paired.md) · [成本与校验](training.md) · [真实权重响应](response.md) · [冻结权重干预](interventions.md) · [图表](figures/README.md)
+[全部实验](../README.md) · [阶段 × 任务矩阵](matrices.md) · [即时学习与旧题得失](tasks.md) · [逐阶段变化](path.md) · [与混合训练的差距](mixed-gaps.md) · [相同起点的训练曲线](first-switch.md) · [长度分组](lengths.md) · [分差与置信区间](paired.md) · [成本与校验](training.md) · [真实权重响应](response.md) · [冻结权重干预](interventions.md) · [图表](figures/README.md)
 
 表中只含通过完整性校验的配置。未完成的配置不填零。分数为任务等权的百分制均值。原始分数用于全部比较，方向干预、去空白重算和未学习任务分数单列。
 
@@ -9,6 +9,7 @@
 | LoRA | 57.28 | 45.91 | 11.37 | 13.00 | 34.31 | 16.71 | 5.34 |
 | InfLoRA 8 | 56.17 | 53.60 | 2.57 | 2.93 | 34.13 | 5.42 | 2.86 |
 | 共享方向 | 56.87 | 46.89 | 9.98 | 11.40 | 32.67 | 14.81 | 4.84 |
+| 合并二阶矩 | 55.40 | 51.16 | 4.24 | 4.84 | 32.68 | 9.28 | 5.04 |
 | 逐轮复用 | 55.45 | 50.38 | 5.08 | 5.80 | 32.16 | 9.46 | 4.38 |
 | Multi-depth Fisher 8 | 56.03 | 53.13 | 2.90 | 3.32 | 32.37 | 5.96 | 3.05 |
 | Mixed LoRA | — | 55.64 | — | — | — | — | — |
@@ -31,6 +32,7 @@
 | LoRA | [逐题数值](../../records/trace/lora-scores.json.gz) | [核验记录](../../records/trace/tracking/lora.json) |
 | InfLoRA 8 | [逐题数值](../../records/trace/inflora-scores.json.gz) | [核验记录](../../records/trace/tracking/inflora.json) |
 | 共享方向 | [逐题数值](../../records/trace/tied-scores.json.gz) | [核验记录](../../records/trace/tracking/tied.json) |
+| 合并二阶矩 | [逐题数值](../../records/trace/pooled-scores.json.gz) | [核验记录](../../records/trace/tracking/pooled.json) |
 | 逐轮复用 | [逐题数值](../../records/trace/ours-scores.json.gz) | [核验记录](../../records/trace/tracking/ours.json) |
 | Multi-depth Fisher 8 | [逐题数值](../../records/trace/fisher-scores.json.gz) | [核验记录](../../records/trace/tracking/fisher.json) |
 | Mixed LoRA | [逐题数值](../../records/trace/mixed-scores.json.gz) | [核验记录](../../records/trace/tracking/mixed.json) |

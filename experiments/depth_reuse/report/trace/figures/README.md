@@ -37,3 +37,9 @@
 每次切换按三种方法中的最大预测降幅 c 归一化。前三幅依次连接标定预测、新题预测、正负扰动中心差分及新题实测。最后一幅按 c 列出旧题实测，纵轴单列。各次切换等权。正值表示交叉熵下降。[数值与误差分解](../../forecast/locality/README.md) [矢量 PDF](locality.pdf)
 
 ![缩小扰动后的预测与实测](locality.png)
+
+## 相同起点的训练与生成
+
+左图为第 2 项的十段训练 CE，段内按监督 token 加权。右图为第 2 项刚学完和整条任务流结束时的分数。[同一入口的五档 forecast 与原始数值](../first-switch.md) [矢量 PDF](first-switch.pdf)
+
+![相同起点的训练与生成](first-switch.png)
