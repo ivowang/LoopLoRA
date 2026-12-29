@@ -8,6 +8,7 @@
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
 | InfLoRA 8 | 56.17 | 53.60 | 2.57 | 2.93 | 34.13 | 5.42 | 2.86 |
 | 逐轮复用 | 55.45 | 50.38 | 5.08 | 5.80 | 32.16 | 9.46 | 4.38 |
+| Multi-depth Fisher 8 | 56.03 | 53.13 | 2.90 | 3.32 | 32.37 | 5.96 | 3.05 |
 | Mixed LoRA | — | 55.64 | — | — | — | — | — |
 
 六个本地训练方法使用同一套去补齐计算和 A800。Fisher 与 mixed 取另一台机器上同一计算路径的存档。八项均使用本机原生 vLLM 评测。
@@ -27,4 +28,5 @@
 | --- | ---: | ---: |
 | InfLoRA 8 | [逐题数值](../../records/trace/inflora-scores.json.gz) | [核验记录](../../records/trace/tracking/inflora.json) |
 | 逐轮复用 | [逐题数值](../../records/trace/ours-scores.json.gz) | [核验记录](../../records/trace/tracking/ours.json) |
+| Multi-depth Fisher 8 | [逐题数值](../../records/trace/fisher-scores.json.gz) | [核验记录](../../records/trace/tracking/fisher.json) |
 | Mixed LoRA | [逐题数值](../../records/trace/mixed-scores.json.gz) | [核验记录](../../records/trace/tracking/mixed.json) |
