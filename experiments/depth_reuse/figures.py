@@ -394,6 +394,47 @@ def depth_switches(key,values):
     return fig
 
 
+def mixed_panel(key,gaps):
+    """A common colour scale across data sets. Exact signed changes are in the CSV."""
+    from matplotlib.colors import LinearSegmentedColormap
+    plt=setup()
+    tasks=[p['task'] for p in next(iter(gaps.values()))['tasks']]
+    names=[LABELS[m]+(' *' if m in s.EXTRA else ' †' if m in s.SUPPLEMENT else '') for m in gaps]
+    summary=[[p[k] for k in ('initial','net','total')] for p in gaps.values()]
+    by_task=[[x['net'] for x in p['tasks']] for p in gaps.values()]
+    h=3.68+.37*len(names)
+    fig,axes=plt.subplots(1,2,figsize=(14.6,h),width_ratios=(3.4,len(tasks)))
+    fig.subplots_adjust(left=.167,right=.982,top=1-1.57/h,bottom=1.84/h,wspace=.048)
+    title='TRACE, padded' if key=='trace-native' else key.upper()
+    heading(fig,f'{title}    /    The gap to mixed training and where scores fall',
+            'M = mixed endpoint      A = immediately after learning      P = sequential endpoint      |      Task means, percentage points')
+    cmap=LinearSegmentedColormap.from_list('gap',['#175a90','#f7f9fa','#a53315'],257)
+    for i,(ax,mat) in enumerate(zip(axes,(summary,by_task))):
+        im=ax.imshow(mat,cmap=cmap,vmin=-30,vmax=30,aspect='auto',interpolation='nearest')
+        ax.set_title(('M − P = (M − A) + (A − P)','Score drop on each task  (A − P)')[i],pad=12)
+        ax.spines[:].set_visible(False)
+        ax.set_yticks([] if i else range(len(names)),[] if i else names)
+        ax.tick_params(pad=8)
+        labels=short(tasks) if i else ['M − A','A − P','M − P']
+        ax.set_xticks(range(len(labels)),labels,rotation=32 if i else 0,ha='right' if i else 'center')
+        for y,row in enumerate(mat):
+            for x,value in enumerate(row):
+                color='white' if abs(value)>17 else INK
+                ax.text(x,y,f'{value:+.1f}' if abs(value)>=.05 else '0',va='center',ha='center',
+                        fontsize=9.3,weight=600 if not i and x==2 else 400,color=color)
+    cax=fig.add_axes([.166,.58/h,.18,.123/h])
+    bar=fig.colorbar(im,cax=cax,orientation='horizontal',extend='both')
+    bar.outline.set_visible(False)
+    bar.set_ticks([-30,0,30],labels=['−30','0','+30'])
+    note='Orange = higher mixed score or net loss. Blue = the reverse.'
+    if any(m in gaps for m in s.SUPPLEMENT):
+        note+='      † Other reference'
+    if any(m in gaps for m in s.EXTRA):
+        note+='      * Post hoc run'
+    fig.text(.38,.58/h,note,fontsize=9.5,color=MUTED)
+    return fig
+
+
 def first_switch(key,points,curve):
     plt = setup()
     fig,(loss,score) = plt.subplots(1,2,figsize=(11.15,5.3),width_ratios=(1.2,1))
@@ -465,6 +506,12 @@ def generate(checked,out=r.OUT,check=False):
             add('scores','即时与终点得分',
                 '圆圈为刚学完，实心菱形为终点。末列为即时减终点。混合训练只计终点。'
                 '横轴显示各方法所处的局部区间。[数值](../../summary.csv)',levels(key,arms))
+        gaps = r.mixed_comparisons(key,arms)
+        if gaps:
+            add('mixed-gaps','混合训练分差与各任务净降',
+                '左侧按任务等权分解混合终点与顺序终点的差距。右侧按顺序列出每项从刚学完至终点的净降。'
+                '橙色表示正差，蓝色表示负差。超过 ±30 的单元格使用色带端点，数值照常显示。'
+                '[逐任务数值和降幅分布](../mixed-gaps.md)',mixed_panel(key,gaps))
         if all(x in arms for x in ('inflora','ours')):
             add('tasks','逐项分解','按任务列出相对同机 InfLoRA 8 的即时学习差、保留贡献和终点差。'
                 '保留贡献为两者从刚学完到终点的分数变化之差。[数值](../paired.md)',task_differences(key,arms))

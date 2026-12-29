@@ -105,3 +105,17 @@ def test_first_switch_plot_uses_token_weighted_windows_and_evaluates_only_the_ne
     assert list(fig.axes[1].lines[1].get_ydata()) == [66,51]
     f.export(fig,tmp_path,'switch',False)
     assert (tmp_path/'switch.pdf').read_bytes()[:4]==b'%PDF'
+
+
+def test_mixed_plot_keeps_task_signs_and_mixed_endpoint(tmp_path):
+    pytest.importorskip('matplotlib')
+    arms={name:dict(cells=s.existing(name)) for name in ('lora','inflora','mixed')}
+    gaps=f.r.mixed_comparisons('crg',arms)
+    fig=f.mixed_panel('crg',gaps)
+    left,right = [ax.images[0].get_array() for ax in fig.axes if ax.images]
+    assert left.shape==(2,3) and right.shape==(2,10)
+    np.testing.assert_allclose(left[:,0]+left[:,1],left[:,2])
+    np.testing.assert_allclose(left[:,1],right.mean(axis=1))
+    assert right[0,2]==pytest.approx(94.140625) and right[0,-1]==0
+    f.export(fig,tmp_path,'gap',False)
+    assert (tmp_path/'gap.png').is_file()

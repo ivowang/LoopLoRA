@@ -140,3 +140,22 @@ def test_opening_counts_do_not_hide_offsetting_changes():
     assert eighth['largest']=='binary_matrix' and eighth['old_off']==246 and eighth['old_on']==121
     with pytest.raises(ValueError):
         binary_counts(moves[:-1])
+
+
+def test_gap_to_mixed_measures_equal_task_contributions_and_positive_net_drops():
+    stream, mixed = toy(), toy()[-3:]
+    stream[-3].update(values=[100,100],score=1.)
+    gap = a.mixed_gap(stream,mixed)
+    assert gap['net'] == pytest.approx(0.)
+    assert gap['initial'] == pytest.approx(-50/3)
+    assert gap['total'] == pytest.approx(-50/3)
+    assert [r['net'] for r in gap['tasks']] == [-50.,50.,0.]
+    assert gap['down'] == ['t2'] and gap['fraction'] == 1.
+    assert a.mixed_gap(stream,stream[-3:])['total']==0.
+    stream[-2].update(values=[100,50],score=.75)
+    assert a.mixed_gap(stream,mixed)['fraction'] is None
+    mixed[0]['ids'] = 'not-aligned'
+    with pytest.raises(ValueError):
+        a.mixed_gap(stream,mixed)
+    with pytest.raises(ValueError):
+        a.mixed_gap(stream[-3:],stream)

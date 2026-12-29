@@ -43,6 +43,25 @@ def indexed(cells, *, diagnostic=False):
     return records,n,len(stages)==n
 
 
+def mixed_gap(cells,mixed):
+    """Attribute the gap to mixed training without treating its endpoint as a diagonal."""
+    grid,n,serial = indexed(cells)
+    ref,t,full = indexed(mixed)
+    require(n==t and serial and not full,'Need a full stream and the matching mixed endpoint')
+    rows = []
+    for j in range(1,n+1):
+        end = grid[n,j]
+        require(all(ref[n,j][k]==end[k] for k in PAIRED) and len(ref[n,j]['values'])==len(end['values']),
+                'Mixed endpoint and stream use different panels')
+        m,a,p = (fmean(item['values']) for item in (ref[n,j],grid[j,j],end))
+        rows.append(dict(position=j,task=end['task'],M=m,A=a,P=p,initial=m-a,net=a-p,total=m-p))
+    avg = {k:fmean(r[k] for r in rows) for k in ('M','A','P','initial','net','total')}
+    require(abs(avg['initial']+avg['net']-avg['total'])<1.e-9,'Mixed gap does not add up')
+    lower = sorted((r for r in rows if r['net']>0.),key=lambda r:-r['net'])
+    fraction = sum(r['net'] for r in lower[:2])/sum(r['net'] for r in lower) if lower else None
+    return dict(avg,tasks=rows,down=[r['task'] for r in lower[:2]],fraction=fraction)
+
+
 def analyze(cells):
     grid,n,serial = indexed(cells)
     scores = {key:fmean(row['values']) for key,row in grid.items()}

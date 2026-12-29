@@ -46,6 +46,8 @@ CRG 的 LoRA、InfLoRA 使用此前同机重跑的完整记录。CRG 的 Multi-d
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
 | 逐步约束复用 | 51.41 | 49.45 | 1.95 | 2.17 | 55.47 | 3.48 | 1.52 |
 
+[相对混合训练的分差及各任务净下降占比](crg/mixed-gaps.md)
+
 [从同一初始模型跟踪 forecast、训练 CE 和后续生成](crg/first-switch.md)
 
 [对比任务入口方向和实际提交增量](crg/alignment.md)
@@ -70,5 +72,7 @@ CRG 的 LoRA、InfLoRA 使用此前同机重跑的完整记录。CRG 的 Multi-d
 | Mixed LoRA | — | 55.64 | — | — | — | — | — |
 
 [MeetingBank 逐阶段与八任务长度分组](trace/lengths.md)
+
+[相对混合训练的分差及各任务净下降占比](trace/mixed-gaps.md)
 
 [论文图与原始数据](trace/figures/README.md)

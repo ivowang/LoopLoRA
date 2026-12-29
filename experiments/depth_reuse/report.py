@@ -149,6 +149,8 @@ def main_page(checked,out):
                          '方案在看到 CRG 逐轮开关结果后制定。', totals(arms,('last-call',))]
         if key=='trace' and {'ours','inflora'}<=arms.keys():
             sections += ['[MeetingBank 逐阶段与八任务长度分组](trace/lengths.md)']
+        if 'mixed' in arms and any(m in arms for m in s.EXPECTED[key] if m!='mixed'):
+            sections += [f'[相对混合训练的分差及各任务净下降占比]({key}/mixed-gaps.md)']
         if key!='trace-native' and {'ours','pooled','tied'}<=arms.keys():
             sections += [f'[从同一初始模型跟踪 forecast、训练 CE 和后续生成]({key}/first-switch.md)']
         if any('alignment' in d for d in arms.values()):
@@ -758,6 +760,31 @@ def last_call_page(key,arms,rows):
                for x in rows]), '## 逐任务分差',*detail)
 
 
+def mixed_comparisons(key,arms):
+    if 'mixed' not in arms:
+        return {}
+    return {m:a.mixed_gap(arms[m]['cells'],arms['mixed']['cells'])
+            for m in (*s.EXPECTED[key],*s.EXTRA) if m!='mixed' and m in arms}
+
+
+def mixed_page(key,gaps):
+    m = next(iter(gaps.values()))['M']
+    rows = [[s.NAMES[arm],*[num(z[k],True) for k in ('initial','net','total')],
+             '、'.join(z['down']) or '—','—' if z['fraction'] is None else f"{z['fraction']:.1%}"]
+            for arm,z in gaps.items()]
+    return combine(f'# {TITLE[key]} · 与混合训练的差距',
+        '[任务原始分数](tasks.md) · [阶段矩阵](matrices.md) · [逐任务分差](mixed-gaps.csv)',
+        f'本组 Mixed LoRA 终点 M 为 {m:.2f}。按任务等权计算 M−P = (M−A) + (A−P)。'
+        'M−A 为混合终点减刚学完，A−P 为刚学完减顺序训练终点。'
+        'M−A 同时受训练顺序、进入任务时的状态和适配方法影响。混合训练在另一台机器完成，本机统一解码。'
+        '表中差值为描述统计，单位为百分点。',
+        '按每种方法各任务的净下降量事后取前两项。占比的分母是各任务正净降之和，'
+        '先在任务内平均再取正部。其他任务若有回升，其幅度会减少全表净降，但不进入这个分母。'
+        '下降任务不足两项时只列实际下降的任务。',
+        table(['方法','M−A','A−P','M−P','净下降最多的任务','占比'],rows),
+        '[主比较与追加训练的来源](README.md)')
+
+
 def first_switch(key,arms):
     """Join actual training to the one forecast whose starting model is common to all arms."""
     from . import forecast_report as f, locality_report as loc
@@ -854,7 +881,8 @@ def targets(key,arms,method):
 
 def index(key,arms,out,files):
     links = [('matrices.md','阶段 × 任务矩阵'),('tasks.md','即时学习与旧题得失'),('path.md','逐阶段变化'),
-             ('first-switch.md','相同起点的训练曲线'),('lengths.md','长度分组'),('alignment.md','初始方向与提交增量'),('depth-effects.md','四轮开关'),
+             ('mixed-gaps.md','与混合训练的差距'),('first-switch.md','相同起点的训练曲线'),
+             ('lengths.md','长度分组'),('alignment.md','初始方向与提交增量'),('depth-effects.md','四轮开关'),
              ('paired.md','分差与置信区间'),('reference.md','复跑差异'),('training.md','成本与校验'),('response.md','真实权重响应'),
              ('interventions.md','冻结权重干预'),('errors.md','错误类型'),('figures/README.md','图表')]
     routes = ' · '.join(f'[{label}]({path})' for path,label in links if path in files or (out/key/path).is_file())
@@ -915,6 +943,10 @@ def render(checked,out=OUT,check=False):
                       'paired.md':paired_page(key,arms),'training.md':training_page(key,arms)})
         if key=='crg' and context(arms):
             block['reference.md']=context(arms)
+        gaps = mixed_comparisons(key,arms)
+        if gaps:
+            block['mixed-gaps.md'] = mixed_page(key,gaps)
+            block['mixed-gaps.csv'] = to_csv([dict(arm=m,**x) for m,z in gaps.items() for x in z['tasks']])
         if key=='trace' and {'ours','inflora'}<=arms.keys():
             strata = lengths.account(arms['ours']['cells'],arms['inflora']['cells'])
             block['lengths.csv'] = to_csv(strata)

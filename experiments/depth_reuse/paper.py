@@ -82,6 +82,12 @@ def scores(key,arms):
     selected = [m for m in s.EXPECTED[key] if m in arms]
     body.append(r.table(['方法','即时 A','终点 P','净降 A−P','旧项净降 F','学习增量','下降量','回升量'],
                       [[s.NAMES[m],*[r.num(arms[m]['metrics'][k]) for k in r.METRIC]] for m in selected]))
+    if 'mixed' in arms and 'lora' in arms:
+        g = r.a.mixed_gap(arms['lora']['cells'],arms['mixed']['cells'])
+        body.append(f"以混合训练终点 M 为参照，顺序 LoRA 的终点差 M−P 为 {r.num(g['total'],True)}，"
+                    f"其中 M−A 为 {r.num(g['initial'],True)}，A−P 为 {r.num(g['net'],True)}。"
+                    f"按任务分数的净降事后排序，{' 和 '.join(g['down'])} 占各任务正净降之和的 {g['fraction']:.1%}。"
+                    f"[各方法分解]({base}/mixed-gaps.md) · [分项图]({base}/figures/mixed-gaps.pdf)")
     if key=='crg' and {'inflora','historical'}<=arms.keys():
         body.append(f'[两条 InfLoRA 8 训练记录的逐任务差值]({base}/reference.md)')
     if key=='crg' and 'ours' in arms:

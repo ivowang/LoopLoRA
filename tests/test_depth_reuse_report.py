@@ -129,3 +129,15 @@ def test_first_real_branch_response_uses_its_own_transition_and_omits_untrained_
     csv=r.data_files(arms)
     assert len(csv['transition-parts.csv'].splitlines())==55
     assert len(csv['response-by-depth.csv'].splitlines())==10
+
+
+def test_mixed_decomposition_uses_completed_trajectories_excluding_inference_probes():
+    arms = {name:baseline(name) for name in ('lora','inflora','fisher','mixed')}
+    arms['bounded'] = arms['current-off'] = {}
+    gaps = r.mixed_comparisons('crg',arms)
+    assert list(gaps)==['lora','inflora','fisher']
+    assert gaps['lora']['total']==pytest.approx(55.46875 - 28.3203125)
+    assert gaps['lora']['down']==['binary_matrix','rotate_matrix']
+    assert gaps['lora']['fraction']==pytest.approx(166.796875/272.265625)
+    assert '61.3%' in r.mixed_page('crg',gaps)
+    assert not r.mixed_comparisons('crg',{'lora':arms['lora']})
