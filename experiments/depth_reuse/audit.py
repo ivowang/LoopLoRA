@@ -59,6 +59,11 @@ def responses(tape,reports):
             op = row['opened']
             require(gram['shared']==op['projections'][name]['rank']
                     and gram['extra']==op['branch'][name]['effective_rank'], 'Changed rank split')
+            if cfg['arm']=='orthogonal':
+                from .roundoff import check
+                check(gram)
+            else:
+                require('roundoff' not in gram, 'Unexpected precision record')
             for d,energies in enumerate(decompose(gram),1):
                 if cfg['arm']=='last-call' and d<4:
                     require(energies['extra']==energies['cross']==0.,'Nonzero response at an earlier loop')

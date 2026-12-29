@@ -269,7 +269,11 @@ tag=ouro-crg
 key=crg
 bash "$run" 0 orthogonal "$tag" orthogonal
 # 并行的两个只读进程
-bash "$run" cpu orthogonal "$tag" orthogonal --observe
+if [ "$tag" = ouro-crg ]; then
+  bash "$run" cpu roundoff "$tag"
+else
+  bash "$run" cpu orthogonal "$tag" orthogonal --observe
+fi
 bash "$run" cpu tracking "$tag" orthogonal
 # 等训练、观察、上传都完成
 bash "$run" cpu tracking "$tag" orthogonal --verify
@@ -279,6 +283,18 @@ bash "$run" cpu audit "$key" orthogonal --archive eval
 bash "$run" cpu score_tracking "$key" orthogonal
 bash "$run" cpu score_tracking "$key" orthogonal --verify
 ```
+
+### 补空间对照的响应精度
+
+CRG 补空间对照的只读进程在第 2 项结束时停止过一次。48 个 Q/V 投影中，`core.0.q_proj` 的第 1 轮输入小矩阵最小特征值为 $-8.3150\times10^{-9}$，四轮最大绝对元素为 $0.006072$，超出原检查的相对阈值 $10^{-6}$。训练在此期间照常进行。使用原记录的第 1 项 FP32 二阶矩、已提交的第 2 项权重及相同哈希恢复观察。没有修改训练、解码、原始矩阵或能量。
+
+[只读精度复核](roundoff.py)仅用于补空间对照。对于 $G=T H T^\top$，$H$ 为历史输入矩阵，$T$ 为该轮满行秩的输入因子，取 $E=(-G)_+$ 为负谱的绝对值部分。若给 $H$ 加上 $T^+ E(T^+)^\top$，投影就会变为 $G+E$。这个假设修正的相对 Frobenius 范数至多为
+
+$$
+\frac{\lVert E\rVert_F}{\sigma_{\min}(T)^2\lVert H\rVert_F}.
+$$
+
+FP64 乘法引入极小的非对称项时，计算对称部分的负谱，并把反对称部分的 Frobenius 范数按平方相加后开方计入分子。原输入半正定检查失败时，只有该上界不超过 FP32 单位舍入误差 $2^{-24}$ 才能保留记录。仍然检查输出 Gram、能量和交叉项。归档保存原值、统计量尺度、因子最小奇异值、上界和复核代码哈希。在上述投影上，上界为 $1.013\times10^{-9}$。若做该假设修正，阶段联合能量将增加 $9.755\times10^{-9}$，未修正的阶段合计为 28.50554。该层当轮额外能量仅为 $1.587\times10^{-8}$，假设修正会改变约 61%，占本阶段额外能量合计 0.07524 的比例约为 $1.29\times10^{-7}$。近零的单层额外能量不宜作相对大小比较。这个上界只针对投影，无法单独定位误差来源或证明整个历史矩阵半正定。离线验证使用归档的两个尺度复算上界，原始矩阵随训练滚动。
 
 ## 仅末轮额外分支的完整训练
 
