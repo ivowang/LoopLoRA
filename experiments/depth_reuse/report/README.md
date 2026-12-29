@@ -79,6 +79,10 @@ CRG 的 LoRA、InfLoRA 使用此前同机重跑的完整记录。CRG 的 Multi-d
 
 [从同一初始模型跟踪 forecast、训练 CE 和后续生成](trace/first-switch.md)
 
+[对比任务入口方向和实际提交增量](trace/alignment.md)
+
+[旧项最大单次降幅发生时的 16 种轮次开关](trace/depth-effects.md)
+
 [关闭当期额外分支与历史响应缩放](trace/interventions.md)
 
 [论文图与原始数据](trace/figures/README.md)

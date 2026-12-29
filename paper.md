@@ -2445,6 +2445,18 @@ CRG 使用原生补齐训练。TRACE 主表采用独立序列的变长注意力�
 
 [训练结束后的逐轮响应能量](experiments/depth_reuse/report/trace/response.md)
 
+逐轮复用的事后测量固定实际输入方向和各投影提交时含岭项的四轮合计响应代价。计算新增输出的实际一阶量与同代价下最优一阶量之比，最优值不加各轮上限，各次切换等权。标定组均值 +0.0410，标定外的当前任务训练题均值 +0.0390。[各次切换的方向与数值](experiments/depth_reuse/report/trace/alignment.md)
+
+在原逐轮复用轨迹上，事后选取旧任务单次降幅最大的第 4 阶段。固定共享更新与往期增量，在相同已见任务上评测本期额外分支的 16 种轮次开关组合。下表按全部 24 种加入顺序平均各轮的边际分差，单位为百分点。[逐轮开关与分摊方法](experiments/depth_reuse/report/trace/depth-effects.md)
+
+| 任务 | 全开减全关 | 第 1 轮 | 第 2 轮 | 第 3 轮 | 第 4 轮 |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Py150 | +5.54 | -0.89 | -0.16 | -0.52 | +7.10 |
+| MeetingBank | -14.49 | -0.01 | -0.19 | -2.16 | -12.13 |
+| 旧项均值 | -5.09 | -0.11 | +0.20 | -1.02 | -4.15 |
+
+在 MeetingBank 上将前两轮的当期额外分支关闭，后两轮全关、只开第 3 轮、只开第 4 轮和两轮同开的分数依次为 49.80、45.36、34.73、34.68。两轮同开分数减去按单轮分差相加得到的分数为 +4.39 个百分点。对前两轮四种状态等权平均，该二阶差分为 +4.15 个百分点。该组合在看到 CRG 开关结果后选取。[全部六对轮次](experiments/depth_reuse/report/trace/depth-pairs.csv)
+
 ##### TRACE · 原生补齐复核
 
 [阶段 × 任务矩阵](experiments/depth_reuse/report/trace-native/matrices.md) · [逐任务得失](experiments/depth_reuse/report/trace-native/tasks.md) · [配对差值](experiments/depth_reuse/report/trace-native/paired.md) · [训练与评测开销](experiments/depth_reuse/report/trace-native/training.md)
