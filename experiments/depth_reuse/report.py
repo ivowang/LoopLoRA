@@ -5,7 +5,7 @@ from io import StringIO
 from math import fsum
 from statistics import fmean
 
-from . import alignment_report, analysis as a, audit, depth_report, ledger as l, lengths, scores as s
+from . import alignment_report, analysis as a, audit, depth_report, ledger as l, lengths, scores as s, throughput
 from .forecast_report import REPORT as FORECAST
 from experiments.long_training_retention.catalog import require
 
@@ -163,7 +163,7 @@ def main_page(checked,out):
                    '[一阶预测与实测 CE](forecast/README.md) · '+
                    ('[小步长与预测误差分解](forecast/locality/README.md) · '
                     if (out/'forecast/locality/README.md').is_file() else '')+
-                   '[脱敏记录](../records/)',
+                   '[训练与评测吞吐](throughput.md) · [脱敏记录](../records/)',
                    '每个方法只在全部阶段完成、逐题重算通过、远程指标核对后列入。分母为各组预先指定的配置数。'
                    '补充参照和解码干预另列。混合训练只计终点。每个配置均为 256,000 题次，种子 101，'
                    '四轮计算，末轮监督，同一原生 vLLM 贪心解码和开发集。',
@@ -831,6 +831,7 @@ def index(key,arms,out,files):
 
 def render(checked,out=OUT,check=False):
     files = {'README.md':main_page(checked,out)}
+    files.update(throughput.generate(checked))
     summary = []
     for key,arms in checked.items():
         block = data_files(arms)
