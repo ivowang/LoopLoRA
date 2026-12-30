@@ -1,6 +1,6 @@
 # LoopLoRA 文档
 
-本分支的[动机实验报告总入口](motivation/README.md)按研究问题、模型与基准、训练量和串行方法组织。
+本分支的[动机实验报告总入口](motivation/README.md)按研究问题、模型与基准、训练量和串行方法组织。继续独立的 Scaling Continual Learning on LoopLMs 实证研究，请从[换机接手指南](motivation/handoff/README.md)开始。
 
 以 main 分支上的论文草稿为写作入口。本页索引完整分数、方法定义、复现实验和运行日志。 [paper.md](../paper.md) · [共享 LoRA 与多深度 Fisher](studies/shared-fisher-lora/method.md) · [指标定义](../paper.md#43-指标与矩阵)
 

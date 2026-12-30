@@ -2,11 +2,13 @@
 
 [动机实验](README.md) · [分数表](tables/README.md) · [代码](../../experiments/inflora_scaling/) · [实验方案、两条横轴与配对清单](protocol.md) · [旧曲线归档](archive/looplora/README.md)
 
+**换机先看[接手指南](handoff/README.md)。** 只查已有分数及离线重判可直接使用固定版本副本。要独立重训，先按[独立复跑原实验](handoff/runs.md#独立复跑原实验)隔离旧证据，并将新预检回执登记到新副本。下文的 `pack`、`audit` 和报告命令会在当前代码目录生成文件。
+
 **当前范围见[逐阶段清单](../studies/inflora-scaling/active-stages.csv)。** 四组都做固定任务数的九档对比，并记录串行组的每项即时分。只有 Ouro × CRG 做增加任务数的五条曲线和串行原始 LoRA。早期训练清单、校验摘要和已完成的回答只作溯源，不据此恢复另外三组的前缀训练及跨任务评测。
 
 下列命令从仓库根目录运行。运行目录由 INF_ROOT 指定，按方法、底座、基准、完整暴露量或任务前缀分开。模型和数据沿用[已核验的原生环境](archive/looplora/replication/README.md#输入与环境)。设置 REP_DATA、LOOPLORA_OURO_SNAPSHOT、INKLING_SNAPSHOT 与 REP_CACHE。复核原始 Ouro CRG 开发题时同时设置 E1_INPUT_ROOT。每个训练或生成进程只使用指定的一张卡。
 
-在仓库根目录先做 CPU 核对。protocol 读取主实验正式配置，锁定静态方法与数据预算。prefix 检查 128k、256k 的样本顺序、批宽直方图和训练量。extra.schedule 对补充的 4k、16k、64k 做同样核对，另检查逐任务的 ID 摘要。
+在仓库根目录先做 CPU 核对。先将 `INF_ROOT` 指向本次运行目录，`workload` 在构建任务时会读取该变量。protocol 读取主实验正式配置，锁定静态方法与数据预算。prefix 检查 128k、256k 的样本顺序、批宽直方图和训练量。extra.schedule 对补充的 4k、16k、64k 做同样核对，另检查逐任务的 ID 摘要。
 
 ```bash
 python -m experiments.inflora_scaling.protocol

@@ -1,5 +1,7 @@
 # LoopLM 动机实验
 
+**[换机接手指南](handoff/README.md)** · [内网拉取与两套环境](handoff/environment.md) · [恢复件、复跑和归档](handoff/runs.md)
+
 给定相同的训练数据，批内混合 LoRA 和串行训练的表现如何随训练量、任务数变化？
 
 | 想比较什么 | 怎么读横轴 | 看哪些实验 |

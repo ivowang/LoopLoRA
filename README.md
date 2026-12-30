@@ -1,5 +1,7 @@
 # LoopLoRA · motivation
 
+**[换机接手 Scaling Continual Learning on LoopLMs](docs/motivation/handoff/README.md)** · [内网迁移与环境](docs/motivation/handoff/environment.md) · [检查点与续接](docs/motivation/handoff/runs.md)
+
 ## [动机实验报告总入口](docs/motivation/README.md)
 
 本分支比较批内混合 LoRA、串行原始 LoRA 和串行 InfLoRA。按[增加每项数据量](docs/motivation/exposure/README.md)或[增加已训练任务数](docs/motivation/task-count/README.md)查看曲线、即时成绩和最终成绩。[旧版实验](docs/motivation/archive/README.md)单独归档。
