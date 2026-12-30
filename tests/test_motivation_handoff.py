@@ -382,3 +382,27 @@ def test_first_calibration_overlap_ignores_basis_sign_and_rotation():
         overlap(x, torch.zeros_like(x))
     with pytest.raises(ValueError):
         overlap(x, x[:1])
+
+
+def test_choice_diagnostic_does_not_trim_or_expose_other_text():
+    from experiments.motivation_handoff.report import choice_counts
+    rows = [{"prediction": t} for t in ("A", "B", "B", "B ", "C", "sensitive text")]
+    assert choice_counts(rows) == {"A": 1, "B": 2, "C": 1, "D": 0, "other": 2}
+
+
+def test_schedule_comparison_checks_all_updates_and_cuts(tmp_path):
+    from experiments.motivation_handoff.compare import digest
+    from experiments.motivation_handoff.plans import plan_receipt
+    batches = [[[0, 1]], [[1,1],[0,2]]]
+    f = tmp_path / "000002.json"
+    row = dict(step=2,examples=3,updates=[dict(g=i,batch=digest(x),tokens=i*10)
+                                         for i,x in enumerate(batches,1)])
+    f.write_text(json.dumps(row))
+    proof = plan_receipt("ouro-crg","mixed",2,3,batches,[f])
+    assert (proof["steps"],proof["examples"],proof["tokens"]) == (2,3,30)
+    with pytest.raises(ValueError):
+        plan_receipt("ouro-crg","mixed",2,3,batches[::-1],[f])
+    with pytest.raises(ValueError):
+        plan_receipt("ouro-crg","mixed",2,3,batches,[])
+    with pytest.raises(ValueError):
+        plan_receipt("ouro-crg","mixed",2,4,batches,[f])

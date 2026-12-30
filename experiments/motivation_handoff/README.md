@@ -68,6 +68,8 @@ bash "$job" audit-mixed ouro-crg
 bash "$job" repeat ouro-crg 0
 ```
 
+四组预检齐备后，可用 `"$py" -B -m experiments.motivation_handoff.plans --check` 在接收端新副本重建训练批次。它依次启动对应模型的环境，逐个核对新排程与迁入日志的样本批次摘要、累计步数和实际暴露量。全任务混合比到 256k，前缀混合按两套连续轨迹分别核对。该命令隐藏所有 GPU。
+
 `inflora` 在 1k 独立训练，生成全任务主评和独立重放，恢复中间权重并逐任务核对即时分。`plain` 在历史覆盖的 Ouro × CRG 上做同预算串行原始 LoRA。训练输出和双遍归档保存在新副本及 `reproduction-runs`，从头复跑须启用新的空目录。
 
 `mixed` 从连续训练的起点运行到第一档。Ouro × CRG 使用原 `ouro_peft_scaling` 训练入口，完整计划由初始 128k 延长为 512k，保留当前完整排程，完成第 60 步的首次持久化后退出。逐批与原机的 1k 前缀核对。Ouro × TRACE 调用 `ouro_native` 与 `native_decode`，Inkling 调用 `inkling` 和原生串行评测入口的 `--evaluate mixed` 模式。三组均分别重做该入口要求的 mixed 和 cl 预检，预检参数不进入主训练。Inkling 的 prefill 和 softcap 诊断沿用原件，TRACE 的词表暂存通过本次生成日志重新核对。CRG 的第一档是 60 步，TRACE 是 64 步。`audit-mixed` 只读核验本机训练链、优化器、因子及主评与重放回答。

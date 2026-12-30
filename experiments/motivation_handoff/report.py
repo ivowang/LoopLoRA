@@ -25,6 +25,31 @@ def raw(folder, task):
     return meta, rows
 
 
+def choice_counts(rows):
+    counts = {x: sum(item["prediction"] == x for item in rows) for x in "ABCD"}
+    return dict(**counts, other=len(rows)-sum(counts.values()))
+
+
+def choice_diagnostic(work):
+    """Post hoc check of the largest 1k Ouro TRACE InfLoRA task gap. No score replacement."""
+    tag = "ouro-trace"
+    fixed_dir = work / f"recheck/{tag}/inflora/1000"
+    samples = []
+    for name, new in (("historical", False), ("trained", True)):
+        home = base(work, tag, "inflora", new)
+        earliest = home.parents[2] / "diagonal" / tag / "1000/eval/000009/replay"
+        samples.extend([(name, "immediate", earliest), (name, "final", home / "eval/000064/replay")])
+    samples.insert(2, ("fixed", "final", fixed_dir))
+    ids = None
+    for name, phase, folder in samples:
+        meta, rows = raw(folder, "C-STANCE")
+        key = digest([r["id"] for r in rows])
+        require(len(rows) == 256 and (ids is None or ids == key), "Different diagnostic set")
+        ids = key
+        yield dict(tag=tag, arm="inflora", budget=1000, task="C-STANCE", run=name, phase=phase,
+                   rows=len(rows), **choice_counts(rows), score=100*meta["score"], responses=digest(rows))
+
+
 def answers(folder, item):
     pair = []
     for kind in ("primary", "replay"):
@@ -191,7 +216,8 @@ def report(work, check):
     require(len(tasks) == 164 and sum(x["rows"] for x in tasks) == 39064 and
             sum(x["trained"] is not None for x in tasks) == 82 and
             sum(x["trained_i"] is not None for x in tasks) == 46, "Missing measurements")
-    for name, rows in (("endpoints", results), ("tasks", tasks), ("training", logs), ("repeat", repeats)):
+    for name, rows in (("endpoints", results), ("tasks", tasks), ("training", logs), ("repeat", repeats),
+                       ("choices", list(choice_diagnostic(work)))):
         emit_csv(DOCS / "replication" / f"{name}.csv", rows, check)
 
 
