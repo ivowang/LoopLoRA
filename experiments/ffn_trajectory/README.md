@@ -79,3 +79,26 @@ bash experiments/ffn_trajectory/run.sh cpu tracking ouro-crg eval --verify
 ```bash
 python -m experiments.ffn_trajectory.journal ouro-crg 2
 ```
+
+## 归档和独立复算
+
+每个阶段训练密封、远端指标核验通过后，可将去除题目文本的逐步记录导出。开发集评测会把原始生成保存在数据盘。导出时先查验所有答卷摘要、题序和生成 token 数，再发布逐题分数、终止方式、格式判定与不可逆摘要。
+
+```bash
+# 以下命令从数据盘导出，不触发训练或推理。省略阶段号表示一整个基准。
+export TRAJECTORY_ROOT=/data0/ziyi/looplora/ffn-trajectory-ouro-101
+bash experiments/ffn_trajectory/run.sh cpu records probe --export
+bash experiments/ffn_trajectory/run.sh cpu records local --export
+for tag in ouro-crg ouro-trace; do
+  python -m experiments.ffn_trajectory.journal "$tag" --export
+  python -m experiments.ffn_trajectory.cells "$tag" --export
+done
+python -m experiments.ffn_trajectory.diagnosis --export
+```
+
+数据齐全后，整套复算只依赖 Git 内的压缩记录。使用 Python 3.11 或更高版本、NumPy 和 matplotlib。固定原评测题目与顺序，在每项任务内对归一化提示簇抽样 10,000 次，同一任务跨切换沿用相同重采样权重。图形渲染可能随字体和库版本变化，校验器对 Markdown 及 CSV 逐字节比较，对图重新生成并检查存在性。
+
+```bash
+python -m experiments.ffn_trajectory.release          # 生成所有表和图
+python -m experiments.ffn_trajectory.release --check  # 在临时目录复算并与仓库对照
+```
