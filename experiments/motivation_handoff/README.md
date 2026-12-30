@@ -32,7 +32,8 @@ py="$WORK/venv-ouro/bin/python"
 | `source/{audit,series,mixed,cache}` | 原始切分、训练状态、推理因子、逐题结果、混合对照、Inkling 无损缓存，按交接清单核对 SHA-256 |
 | `source/{ouro,inkling}` | 完整底座，非权重文件来自 audit。权重复用本机同 SHA-256 的文件 |
 | `venv-ouro`、`venv-inkling` | PyTorch 2.14.0+cu130、Triton 3.8.0，Transformers 分别为 4.57.6、5.25.1 |
-| `reproduction`、`reproduction-runs` | 串行重训用的新副本和训练、评测状态 |
+| `reproduction`、`reproduction-runs` | 独立重训用的新副本和训练、评测状态 |
+| `repeat-runs` | 本机重复一次 1k InfLoRA 训练，单列权重和逐步数值的一致性 |
 | `recheck`、`logs` | 原权重重新生成的输出、各项接收端日志 |
 
 新机器按交接清单建立 `WORK`、`reference`、两套环境并拉取原件。全量下载约 51 GiB，另需运行与依赖空间。复用本机底座时，Ouro 的 `model.safetensors` 应为 `58872a72616c736595b8b7662079c5b12c5a162ec16eae94f21c348dfa9885af`，Inkling 的 `model-00001-of-00001.safetensors` 应为 `7a728d33fe4b5f3a385ba147330cbbf57590419eb2c11eab6af85d04656480b0`。本机采用交接的 Inkling 缓存。绘图可单独安装至 `$WORK/plot311`，使用 Matplotlib 3.11.2、NumPy 2.3.5、fontTools 4.63.0。脚本也支持在 `$WORK/plot-fonts` 优先加载该版 fontTools。其他版本生成的 PDF 字体子集可能不同。
@@ -62,9 +63,16 @@ bash experiments/motivation_handoff/rebuild.sh
 bash "$job" preflight ouro-crg 0
 bash "$job" inflora ouro-crg 0
 bash "$job" plain ouro-crg 0
+bash "$job" mixed ouro-crg 0
+bash "$job" audit-mixed ouro-crg
+bash "$job" repeat ouro-crg 0
 ```
 
 `inflora` 在 1k 独立训练，生成全任务主评和独立重放，恢复中间权重并逐任务核对即时分。`plain` 在历史覆盖的 Ouro × CRG 上做同预算串行原始 LoRA。训练输出和双遍归档保存在新副本及 `reproduction-runs`，从头复跑须启用新的空目录。
+
+`mixed` 从连续训练的起点运行到第一档。Ouro × CRG 使用原 `ouro_peft_scaling` 训练入口，完整计划由初始 128k 延长为 512k，保留当前完整排程，完成第 60 步的首次持久化后退出。逐批与原机的 1k 前缀核对。Ouro × TRACE 调用 `ouro_native` 与 `native_decode`，Inkling 调用 `inkling` 和原生串行评测入口的 `--evaluate mixed` 模式。三组均分别重做该入口要求的 mixed 和 cl 预检，预检参数不进入主训练。Inkling 的 prefill 和 softcap 诊断沿用原件，TRACE 的词表暂存通过本次生成日志重新核对。CRG 的第一档是 60 步，TRACE 是 64 步。`audit-mixed` 只读核验本机训练链、优化器、因子及主评与重放回答。
+
+`repeat` 使用已通过的本机预检，从底座重新训练 InfLoRA 到 1k，仅进行训练与状态核验。核对每次更新的数据摘要、监督 token 数、微批数、任务切换、标定量、损失、梯度范数和最终推理因子的张量摘要。设备、耗时及恢复件封装分别记录。模型文件摘要与因子张量摘要分别比较。
 
 ```bash
 bash "$job" inputs ouro-crg cpu mixed 256000
@@ -72,8 +80,14 @@ bash "$job" checkpoint ouro-crg 0 mixed 256000
 bash "$job" audit ouro-crg cpu mixed 256000
 ```
 
-后面三条命令依次核对原权重和原逐题回答、从该权重在本机原生生成一遍、离线重算本地结果。方法可选 `mixed`、`inflora`、`plain`，预算可选 `1000` 或 `256000`。检查按原题序进行，分别记录生成 token 序列、文本、停止原因发生改变的**题数**。断点续接需沿用同一设备和来源。串行组另比对历史与当前合并后的 Q/V 摘要。混合组只记录实际可核的因子及本机投影，不把历史缺项当作一致。
+后面三条命令依次核对原权重和原逐题回答、从该权重在本机原生生成一遍、离线重算本地结果。方法可选 `mixed`、`inflora`、`plain`，预算可选 `1000` 或 `256000`。检查按原题序进行，分别记录生成 token 序列、文本、停止原因发生改变的**题数**。断点续接需沿用同一设备和来源。串行组另比对历史与当前合并后的 Q/V 摘要。混合组只记录实际可核的因子及本机投影。Inkling × TRACE 将本机设备和投影绑定到分块，沿用原日志读法核验每遍 41 个分块。
+
+完整复核 18 个原权重终点、9 条 1k 重训和 4 条训练复跑后，在主分支运行以下命令。`report` 读取私有材料，去掉 `--check` 可导出可公开核对的分数和摘要。训练日志在独立的 SwanLab 环境中镜像至私有项目 `loora`，不向云端上传题目、生成文本、模型或私有路径。
 
 ```bash
 python3 -m pytest -q tests/test_motivation_handoff.py
+"$py" -B -m experiments.motivation_handoff.report --check
+sw="$HOME/.cache/looplora/swanlab-venv/bin/python"
+"$sw" -B -m experiments.motivation_handoff.tracking ouro-crg inflora
+"$sw" -B -m experiments.motivation_handoff.tracking ouro-crg inflora --verify
 ```

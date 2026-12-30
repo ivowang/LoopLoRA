@@ -1,6 +1,6 @@
 """Generate again from a transferred endpoint. Run with the frozen tree on PYTHONPATH."""
 import argparse
-from contextlib import ExitStack
+from contextlib import ExitStack, redirect_stdout
 import gzip
 import json
 import math
@@ -18,7 +18,7 @@ from experiments.inflora_scaling.engine import identity
 from experiments.inflora_scaling.report import decoder
 from experiments.ouro_crg_full_sft.common import lock, log, read, sha, write
 from experiments.peft_replication.crg_native_replay import reconstruct
-from compare import changes, digest, replay_binding
+from compare import changes, digest, replay_binding, reply_dir
 from prepare import REF
 
 
@@ -113,19 +113,42 @@ def run(tag, arm, n, operation):
     if operation == "inputs":
         print(tag, arm, n, len(archive), sum(x[0]["rows"] for x in archive), "inputs verified", flush=True)
         return
-    folder = Path(os.environ["WORK"]) / f"recheck/{tag}/{arm}/{n}"
+    root = Path(os.environ["WORK"]) / f"recheck/{tag}/{arm}/{n}"
+    folder = reply_dir(root, tag, arm, n)
     results = []
+    staged = tag == "inkling-trace"
+    placement = None
+    if staged:
+        from experiments.peft_replication import trace_decode, trace_provenance
+        # Use the pinned placement auditor on the local run. The source answers
+        # have already been read and authenticated by anchor().
+        os.environ["REP_ROOT"] = str(root / "native")
     with ExitStack() as stack:
         if operation == "decode":
             p.check(os.environ.get("CUDA_VISIBLE_DEVICES") in tuple("0123"), "Unexpected accelerator")
-            stack.enter_context(lock(folder / "generate.lock"))
+            stack.enter_context(lock(root / "generate.lock"))
+            if staged:
+                ledger = root / "native/logs" / f"ink-decode-{tag}-cl{n//1000:03d}.log"
+                ledger.parent.mkdir(parents=True, exist_ok=True)
+                print("Logging native TRACE batches to the local placement ledger", flush=True)
+                stack.enter_context(redirect_stdout(stack.enter_context(ledger.open("a", buffering=1))))
+                log("load_evaluation", tag=tag, arm=arm, n=n, kind="replay")
             backend, key = load(stack, tag, weights, arm)
+            if staged:
+                where = folder / "evidence/placement.json"
+                item = trace_decode.placement(arm, n, spec["model"], "replay")
+                if not where.exists():
+                    p.check(not any(folder.glob("*.json")) and not any(folder.glob("blocks/*/*.json.gz")),
+                            "Partial TRACE outputs have no placement proof")
+                    write(where, item)
+                p.check(read(where) == item, "Different placement configuration")
+                log("staged_vocabulary", arm=arm, n=n, kind="replay", identity=sha(where))
             device = torch.cuda.get_device_properties(0)
             runtime = dict(gpu=os.environ["CUDA_VISIBLE_DEVICES"], uuid=str(device.uuid),
                            name=device.name, capability=[device.major, device.minor],
                            torch=str(torch.__version__), cuda=torch.version.cuda)
         else:
-            receipt = read(folder / "summary.json")
+            receipt = read(root / "summary.json")
             key, runtime = receipt["merged"], receipt["runtime"]
         signature, same_projection = replay_binding(spec, key, runtime)
         for item, rows, original in archive:
@@ -133,6 +156,8 @@ def run(tag, arm, n, operation):
             src = dict(tag=tag, budget=n, task=task, kind="replay", method=arm,
                        step=spec["step"], model=spec["model"], ids=item["ids"],
                        cap=ev.EVAL_TOKENS[task], decoder=spec["decoder"], binding=signature)
+            if staged:
+                src["arm"] = arm
             if operation == "decode" and not (folder / f"{task}.json").exists():
                 log("checkpoint", tag=tag, arm=arm, budget=n, task=task)
                 decode(backend, key, src, rows, folder, signature)
@@ -147,10 +172,13 @@ def run(tag, arm, n, operation):
             results.append(dict(task=task, source=item["score"], local=pct, metric=item["metric"],
                                 reference_rows=item["responses"], local_rows=meta["rows_sha256"],
                                 **changes(original, local)))
-    result = dict(spec=spec, merged=key, runtime=runtime, same_projection=same_projection,
+        if staged:
+            placement = trace_provenance.receipt(arm, n, "replay")
+            p.check(placement["model_sha256"] == spec["model"], "Unmatched TRACE factors")
+    result = dict(spec=spec, merged=key, runtime=runtime, same_projection=same_projection, placement=placement,
                   tasks=results, source=fmean(r["source"] for r in results),
                   local=fmean(r["local"] for r in results))
-    path = folder / "summary.json"
+    path = root / "summary.json"
     if operation == "decode" and not path.exists():
         write(path, result)
     p.check(read(path) == result and sha(weights) == spec["model"], "Receipt or model changed")

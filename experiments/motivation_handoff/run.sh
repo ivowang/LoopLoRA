@@ -3,7 +3,7 @@
 set -euo pipefail
 umask 077
 usage() {
-    echo "Usage: $0 verify TAG | {preflight|inflora|plain} TAG GPU_0_TO_3" >&2
+    echo "Usage: $0 {verify|audit-mixed} TAG | {preflight|inflora|plain|mixed|repeat} TAG GPU_0_TO_3" >&2
     echo "       $0 checkpoint TAG GPU_0_TO_3 {inflora|mixed|plain} {1000|256000}" >&2
     echo "       $0 {inputs|audit} TAG cpu {inflora|mixed|plain} {1000|256000}" >&2
     exit 64
@@ -16,7 +16,7 @@ case "$tag" in
     *) usage ;;
 esac
 case "$op" in
-    verify) [[ $# == 2 ]] || usage ;;
+    verify|audit-mixed) [[ $# == 2 ]] || usage ;;
     inputs|audit|checkpoint)
         [[ $# == 5 && "$4" =~ ^(inflora|plain|mixed)$ && "$5" =~ ^(1000|256000)$ ]] || usage
         [[ "$4" != plain || "$tag" == ouro-crg ]] || usage
@@ -26,7 +26,7 @@ case "$op" in
             [[ "$gpu" == cpu ]] || usage
             gpu=""
         fi ;;
-    preflight|inflora|plain)
+    preflight|inflora|plain|mixed|repeat)
         [[ $# == 3 && "$gpu" =~ ^[0-3]$ ]] || usage
         [[ "$op" != plain || "$tag" == ouro-crg ]] || usage ;;
     *) usage ;;
@@ -80,6 +80,14 @@ fi
 
 cd "$WORK/reproduction"
 export INF_ROOT="$WORK/reproduction-runs"
+if [[ "$op" == mixed || "$op" == audit-mixed ]]; then
+    export REP_ROOT="$INF_ROOT/mixed/$tag/1000/original"
+    export SCALE_RUN="$REP_ROOT/run" SCALE_STORE="$REP_ROOT/store"
+    if [[ "$op" == audit-mixed ]]; then
+        PYTHONPATH="$PWD" "$py" -Bu "$here/mixed.py" "$tag" check
+        exit 0
+    fi
+fi
 mkdir -p "$HOME/.cache/looplora/gpu-leases"
 exec 9>>"$HOME/.cache/looplora/gpu-leases/$gpu.lock"
 flock -n 9 || { echo "GPU $gpu is leased" >&2; exit 1; }
@@ -118,6 +126,67 @@ done
 if [[ "$op" == checkpoint ]]; then
     historical
     PYTHONPATH="$PWD" "$py" -Bu "$here/checkpoint.py" "$tag" "$4" "$5" decode
+    exit 0
+fi
+if [[ "$op" == repeat ]]; then
+    src="$INF_ROOT/preflight/$tag/inflora.json"
+    export INF_ROOT="$WORK/repeat-runs"
+    mkdir -p "$INF_ROOT/preflight/$tag"
+    cp -n "$src" "$INF_ROOT/preflight/$tag/"
+    cmp "$src" "$INF_ROOT/preflight/$tag/inflora.json"
+    "$py" -Bu -m "$study.series" "$tag" --budget 1000 --mode train
+    exit 0
+fi
+if [[ "$op" == mixed ]]; then
+    rep=experiments.peft_replication
+    pilots="$REP_ROOT/preflight/$tag"
+    case "$tag" in
+        ouro-crg)
+            PYTHONPATH="$PWD" "$py" -Bu "$here/mixed.py" "$tag" train-scale ;;
+        ouro-trace)
+            "$py" -Bu -m "$rep.ouro_native" prepare
+            for method in mixed cl; do
+                if [[ ! -f "$pilots/$method.json" ]]; then
+                    "$py" -Bu -m "$rep.ouro_native" "pilot-$method"
+                fi
+            done
+            "$py" -Bu -m "$rep.ouro_native" freeze
+            "$py" -Bu -m "$rep.ouro_native" mixed --stop 64 ;;
+        inkling-*)
+            # Reuse only the audited shape and softcap checks from the original release.
+            # Both optimizer pilots and all actual training below run on the receiving host.
+            for name in "$tag/prefill.json" inkling/softcap.json; do
+                src="$DATA/mixed/replication-20261217/diagnostics/$name"
+                dst="$REP_ROOT/diagnostics/$name"
+                mkdir -p "$(dirname "$dst")"
+                cp -n "$src" "$dst"
+                cmp "$src" "$dst"
+            done
+            if [[ ! -f "$pilots/mixed.json" ]]; then
+                "$py" -Bu -m "$rep.inkling" "$tag" mixed --pilot
+            fi
+            if [[ ! -f "$pilots/cl.json" ]]; then
+                "$py" -Bu -m "$rep.inkling" "$tag" cl512 --pilot
+            fi
+            "$py" -Bu -m "$rep.dependencies" "$tag"
+            stop=60
+            if [[ "$tag" == inkling-trace ]]; then stop=64; fi
+            "$py" -Bu -m "$rep.inkling" "$tag" mixed --stop "$stop" ;;
+    esac
+    if [[ "$tag" == ouro-crg ]]; then
+        for pass in primary replay; do
+            PYTHONPATH="$PWD" "$py" -Bu "$here/mixed.py" "$tag" "$pass"
+        done
+    else
+        if [[ "$tag" == ouro-trace ]]; then
+            for pass in primary replay; do
+                "$py" -Bu -m "$rep.native_decode" --budget 1000 --arm mixed --mode "$pass"
+            done
+        else
+            "$py" -Bu -m "$rep.serial" "$tag" --budget 1000 --evaluate mixed
+        fi
+        PYTHONPATH="$PWD" "$py" -Bu "$here/mixed.py" "$tag" seal
+    fi
     exit 0
 fi
 if [[ "$op" == inflora ]]; then

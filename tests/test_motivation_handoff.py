@@ -223,3 +223,125 @@ def test_history_summary_requires_correct_budget_and_means(fresh):
         return raw
     with pytest.raises(ValueError, match="Macro"):
         history(wrong)
+
+
+def test_paired_updates_compare_all_training_inputs():
+    from experiments.motivation_handoff.training import compare_updates, normalize
+    a = dict(step=1, examples=17, grad_norm=0.2, tokens=53, batch='b'*64, ce=2., penalty=0.)
+    b = dict(g=1, rows=17, norm=0.2, tokens=53, batch='b'*64, ce=2., micro=1)
+    assert normalize(a, 1) == normalize(b, 1)
+    left = [normalize(a, 1)]
+    right = [normalize(dict(b, ce=2.5), 1)]
+    result = compare_updates(left, right)
+    assert result['max_step_ce_gap'] == 0.5 and result['tokens'] == 53
+    for alter in (dict(tokens=52), dict(rows=16), dict(batch='a'*64), dict(micro=2)):
+        with pytest.raises(ValueError, match='data or optimizer schedule'):
+            compare_updates(left, [normalize(dict(b, **alter), 1)])
+    with pytest.raises(ValueError):
+        compare_updates(left, [])
+    with pytest.raises(ValueError):
+        normalize(dict(a, penalty=0.01), 1)
+    with pytest.raises(ValueError):
+        normalize(dict(a, ce=float("nan")), 1)
+    with pytest.raises(ValueError):
+        compare_updates(left, [normalize(a, 2)])
+
+
+def test_committed_record_rejects_partial_or_stale_update(tmp_path):
+    from experiments.motivation_handoff.training import committed
+    f = tmp_path / "000001.json"
+    row = dict(signature="one", parent="two", step=1, updates=[dict(g=1)])
+    f.write_text(json.dumps(row))
+    assert committed(f, "one", "two")[0] == row
+    for key, value in (("signature","stale"),("parent","stale"),("step",0),("updates",[])):
+        f.write_text(json.dumps(dict(row, **{key:value})))
+        with pytest.raises(ValueError):
+            committed(f, "one", "two")
+
+
+def test_mixed_training_uses_only_valid_tags_and_devices(tmp_path):
+    for args in (["mixed", "unknown", "3"], ["mixed", "ouro-crg", "4"],
+                 ["mixed", "ouro-crg", "3", "256000"]):
+        job = subprocess.run(["bash", ROOT / "experiments/motivation_handoff/run.sh", *args],
+                             env={**os.environ, "WORK": str(tmp_path)})
+        assert job.returncode == 64
+    assert not list(tmp_path.iterdir())
+
+
+def test_private_tracking_omits_examples_and_uses_stable_steps():
+    from experiments.motivation_handoff.tracking import loss_series
+    row = dict(g=1, tokens=18, rows=2, stage=1, norm=0.2, ce=2.1, micro=1, batch="a"*64,
+               prompt="never share", prediction="output")
+    stream = loss_series([dict(row, ce=2.)], [row])
+    assert list(stream) == ['step-1']
+    point = stream['step-1']
+    assert point['train/ce'] == 2.1 and point['source/ce'] == 2.
+    assert all(type(v) in (int,float) for v in point.values())
+    assert 'prompt' not in str(stream) and 'output' not in str(stream)
+    with pytest.raises(ValueError):
+        loss_series([row], [dict(row, tokens=19)])
+
+
+def test_native_placement_has_separate_root(tmp_path):
+    from experiments.motivation_handoff.compare import reply_dir
+    assert reply_dir(tmp_path, "ouro-trace", "mixed", 1000) == tmp_path
+    assert reply_dir(tmp_path, "inkling-crg", "inflora", 256000) == tmp_path
+    assert reply_dir(tmp_path, "inkling-trace", "inflora", 1000) == (
+        tmp_path / 'native/eval/inkling-trace/inflora/1000/replay')
+
+
+def test_repeat_compares_tensors_and_each_optimizer_step():
+    from experiments.motivation_handoff.training import compare_repeat
+    u = dict(g=1, stage=1, batch="e"*64, rows=16, tokens=18, micro=1, norm=0.2, ce=0.5)
+    x = dict(schedule="a", units=[[1, 1]], model="a"*64, factors="f"*64, updates=[u], links=["e"])
+    p = compare_repeat(x, dict(x, links=["f"], model="b"*64))
+    assert p["same_tensors"] and not p["same_file"] and p["same_optimizer_updates"]
+    changed = compare_repeat(x, dict(x, factors="d"*64, model="c"*64, updates=[dict(u, norm=0.25)]))
+    assert not changed["same_tensors"] and not changed["same_optimizer_updates"]
+    with pytest.raises(ValueError):
+        compare_repeat(x, dict(x, units=[[1, 2]]))
+
+
+def test_raw_score_requires_ids_answers_and_replay(tmp_path):
+    import gzip
+    from experiments.motivation_handoff.compare import digest
+    from experiments.motivation_handoff.report import answers
+    rows = [dict(id="a", prediction=" yes", token_ids=[1], generated_tokens=1, finish_reason="stop")]
+    score = dict(task="task", model="m", ids=digest(["a"]), responses=digest(rows), rows=1,
+                 texts=digest([" yes"]), score=50)
+    for name in ("primary", "replay"):
+        path = tmp_path / name
+        path.mkdir()
+        f = path / "task.jsonl.gz"
+        f.write_bytes(gzip.compress((json.dumps(rows[0])+"\n").encode()))
+        meta = dict(sha256=hashlib.sha256(f.read_bytes()).hexdigest(), rows_sha256=score["responses"],
+                    source=dict(model="m", task="task", kind=name), score=0.5, rows=1, texts=score["texts"])
+        (path / "task.json").write_text(json.dumps(meta))
+        score[name] = digest(meta)
+    assert answers(tmp_path, score) == rows
+    for key in ("ids", "model", "primary", "texts", "responses", "replay"):
+        with pytest.raises(ValueError):
+            answers(tmp_path, dict(score, **{key:"wrong"}))
+    with pytest.raises(ValueError):
+        answers(tmp_path, dict(score, score=100))
+    (tmp_path / "replay/task.jsonl.gz").write_bytes(b"not the same")
+    with pytest.raises(ValueError):
+        answers(tmp_path, score)
+
+
+def test_panel_uses_task_weights_and_skips_unmeasured_cells():
+    from experiments.motivation_handoff.report import aggregate
+    def item(task, n, score):
+        return dict(tag="ouro-trace", arm="mixed", budget=256000, task=task,
+                    rows=n, historical=score, fixed=score+3, trained=None, historical_i=None, trained_i=None,
+                    fixed_token_rows=3, fixed_text_rows=1, fixed_stop_rows=0, trained_token_rows=None,
+                    trained_text_rows=None, trained_stop_rows=None)
+    rows = [item("large", 256, 40.), item("small", 41, 60.)]
+    result = aggregate(rows)
+    assert result["historical"] == 50 and result["fixed_gap"] == 3
+    assert result["trained"] is None and result["trained_gap"] is None
+    assert result["rows"] == 297 and result["fixed_token_rows"] == 6
+    with pytest.raises(ValueError):
+        aggregate([rows[0], dict(rows[1], trained=9)])
+    with pytest.raises(ValueError):
+        aggregate(rows + rows)
