@@ -10,6 +10,7 @@
 
 | 关注点 | 材料 |
 | --- | --- |
+| 超过普通 Mixed 两分需要哪些变化 | [即时成绩、可找回的题、密文任务与批次损失权重](studies/depth-reuse/beyond-mixed.md) |
 | 进入下一任务时的预测和实测 | [原始 forecast](../experiments/depth_reuse/report/forecast/README.md) · [小步长、误差分解与配对比较](../experiments/depth_reuse/report/forecast/locality/README.md) |
 | 从同一起点跟踪训练过程 | [CRG 第一次切换](../experiments/depth_reuse/report/crg/first-switch.md) · [TRACE 第一次切换](../experiments/depth_reuse/report/trace/first-switch.md) |
 | 混合终点与顺序终点的差距 | [CRG 分解](../experiments/depth_reuse/report/crg/mixed-gaps.md) · [CRG 逐项图](../experiments/depth_reuse/report/crg/figures/mixed-gaps.pdf) · [TRACE 分解](../experiments/depth_reuse/report/trace/mixed-gaps.md) · [TRACE 逐项图](../experiments/depth_reuse/report/trace/figures/mixed-gaps.pdf) |
