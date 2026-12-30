@@ -1,6 +1,6 @@
 # Scaling Continual Learning on LoopLMs · 实验接手
 
-[固定报告](https://github.com/ivowang/LoopLoRA/tree/b861352f560c14cd3a9341646d3663e24578ef7e/docs/motivation) · [源机交接](https://github.com/ivowang/LoopLoRA/blob/ff1e1cb73392d37a64e77f4d457a8f3601417de7/docs/motivation/handoff/README.md) · [本机复现命令](../../../experiments/motivation_handoff/README.md) · [资料索引](../../README.md)
+[原实验曲线](archive/README.md) · [接收端复跑记录](#接收端复跑记录) · [本机复现命令](../../../experiments/motivation_handoff/README.md) · [固定报告](https://github.com/ivowang/LoopLoRA/tree/b861352f560c14cd3a9341646d3663e24578ef7e/docs/motivation) · [源机交接](https://github.com/ivowang/LoopLoRA/blob/ff1e1cb73392d37a64e77f4d457a8f3601417de7/docs/motivation/handoff/README.md) · [资料索引](../../README.md)
 
 研究分两条线。第一条固定任务集合，比较相同监督样本暴露量下的批内混合与串行训练。第二条逐项增加已学习的任务，用相同任务前缀和相同累计暴露量的混合训练作对照。以下数据源自 `motivation` 的 `b861352`，训练种子 101，使用开发集、每个基准一种顺序。主分支此前的种子 11 测试集及其他 256k 研究另存。
 
@@ -10,7 +10,7 @@
 | --- | --- | --- |
 | 固定完整任务集合，预算从 1k 到 256k 逐档翻倍 | [四组 × 九档均分](archive/exposure.csv) | [原始曲线与分数](https://github.com/ivowang/LoopLoRA/tree/b861352f560c14cd3a9341646d3663e24578ef7e/docs/motivation/exposure) |
 | 同一任务刚学完与最后相比发生了什么 | [324 行逐任务数据](archive/tasks.csv)，其中 90 行另含串行原始 LoRA | [Ouro × CRG 逐题得失](https://github.com/ivowang/LoopLoRA/blob/b861352f560c14cd3a9341646d3663e24578ef7e/docs/motivation/tables/ouro-crg/changes.csv) |
-| 已见任务数从 1 增至 10 | [Ouro × CRG 五档 × 十阶段](archive/task-count.csv) | [阶段矩阵与逐项对照](https://github.com/ivowang/LoopLoRA/tree/b861352f560c14cd3a9341646d3663e24578ef7e/docs/motivation/task-count) |
+| 已见任务数从 1 增至 10 | [Ouro × CRG 五档 × 十阶段](archive/task-count.csv) · [275 项已见任务成绩](archive/prefix-tasks.csv) | [阶段矩阵与逐项对照](https://github.com/ivowang/LoopLoRA/tree/b861352f560c14cd3a9341646d3663e24578ef7e/docs/motivation/task-count) |
 | 数据顺序、方法、训练与计分 | [复现命令](../../../experiments/motivation_handoff/README.md) | [原实验方案](https://github.com/ivowang/LoopLoRA/blob/b861352f560c14cd3a9341646d3663e24578ef7e/docs/motivation/protocol.md) · [有效阶段](https://github.com/ivowang/LoopLoRA/blob/b861352f560c14cd3a9341646d3663e24578ef7e/docs/studies/inflora-scaling/active-stages.csv) |
 
 `budget` 是完整序列的监督样本暴露量，重复计数。`examples` 是到当前阶段为止的实际累计量。CRG 十项各 1,600 条训练题，共 16,000 条，开发集 2,560 题。TRACE 使用 Order 1，八项按训练池大小分配，共 7,047 条训练题，开发集 1,683 题。各项用完一遍再洗牌。1k 代表所有任务合计 1,000 次监督暴露，标定另计。
@@ -53,7 +53,9 @@ Ouro × TRACE 的 InfLoRA 最终分由 64k 的 57.60 降到 256k 的 51.05，256
 
 ## 接收端复跑记录
 
-[八份预检摘要](replication/preflight.csv) · [核验命令](../../../experiments/motivation_handoff/README.md)
+[八份预检摘要](replication/preflight.csv) · [InfLoRA 首次标定](replication/first-calibration.csv) · [核验命令](../../../experiments/motivation_handoff/README.md)
+
+在四组 1k InfLoRA 中，首任务第一次优化前的 144 个 Q/V 输入因子均与源机的对应张量有数值差异。用两组基的主夹角余弦平方的均值衡量子空间重叠，每组再对各投影等权平均，四组落在 0.99932–0.99998。该值对基向量换符号或在同一子空间内旋转不变。首批损失也有差异。这一检查定位了出现差异的时间，无法单独断定具体算子或各环节对终点的贡献。
 
 接收端使用 A800 40 GB。Ouro 的两条 1k InfLoRA 已通过终点主评与独立重放。CRG 的原机终点为 15.27，本机独立重训为 15.74。TRACE 的对应值为 36.99 与 42.39。本机和原机训练使用相同批次、监督 token 数和优化步数，数值没有逐位重合。
 
@@ -61,4 +63,4 @@ Ouro × TRACE 1k InfLoRA 的原权重在本机重新生成得到 36.83。两次�
 
 [C-STANCE 分布复核](replication/choices.csv)是在检查分差时选取的个例。原机训练刚学完和最终均有 256 题答 B，原权重本机复评也有 256 题答 B，均为 23.83 分。本机独立重训在刚学完时有 131 题答 B、125 题答 C，得 31.64 分。最终 27 题答 B、229 题答 C，得 39.45 分。原始计分保持不变。
 
-首批串行复跑期间更新了外围 Bash 启动文件，导致已启动的进程在原打包命令结束后可能额外读取文件尾部。首个 Ouro × CRG 任务在输出两份压缩包后因此返回非零状态。以独立进程的训练记录、权重、双遍逐题核算和压缩包回读为验收依据。后续启动使用独立导出的固定版本，保留原始进程日志。
+首批串行复跑期间更新了外围 Bash 启动文件，导致已启动的进程在原打包命令结束后可能额外读取文件尾部。两条 Ouro 训练在输出两份压缩包后因此返回非零状态。两条均已用独立进程重新核验训练记录、权重、双遍逐题核算和压缩包。后续启动使用独立导出的固定版本，保留原始进程日志。

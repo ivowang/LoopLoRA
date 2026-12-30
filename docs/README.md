@@ -6,7 +6,7 @@
 
 ## Scaling Continual Learning on LoopLMs · 实证研究
 
-[原始协议与接手进展](studies/motivation-handoff/README.md) · [本机复现手册](../experiments/motivation_handoff/README.md) · [九档预算](studies/motivation-handoff/archive/exposure.csv) · [即时与最终逐项分数](studies/motivation-handoff/archive/tasks.csv) · [增加任务数](studies/motivation-handoff/archive/task-count.csv)
+[原始协议与接手进展](studies/motivation-handoff/README.md) · [原实验曲线](studies/motivation-handoff/archive/README.md) · [本机复现手册](../experiments/motivation_handoff/README.md) · [九档预算](studies/motivation-handoff/archive/exposure.csv) · [即时与最终逐项分数](studies/motivation-handoff/archive/tasks.csv) · [增加任务数](studies/motivation-handoff/archive/task-count.csv) · [逐阶段已见任务](studies/motivation-handoff/archive/prefix-tasks.csv)
 
 沿用 motivation 分支的种子 101 和开发集。训练预算按所有任务合计的监督样本暴露量计。以下此前的研究各自保留原协议。
 

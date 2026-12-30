@@ -64,7 +64,7 @@ def history(read=pinned):
     prefix = {("ouro-crg", b, k) for b in PREFIX for k in range(1, 11)}
     if len(means) != len(full | prefix) or set(map(key, means)) != full | prefix:
         raise ValueError("Incomplete or duplicate historical pairs")
-    out = {"exposure": [], "task-count": [], "tasks": []}
+    out = {"exposure": [], "task-count": [], "tasks": [], "prefix-tasks": []}
     scores = {}
     for tag, total in TAGS.items():
         for item in load(f"{tag}/tasks.csv"):
@@ -108,7 +108,38 @@ def history(read=pinned):
             out["tasks"].extend({x: r[x] for x in cols} for r in rows)
         if anchor in prefix:
             out["task-count"].append(outrow)
+            for row in seen:
+                i = int(row["position"])
+                detail = {x: row[x] for x in ("tag", "budget", "k", "examples", "position", "task",
+                                                "metric", "rows", "mixed")}
+                for arm in ("inflora", "plain"):
+                    detail[f"{arm}_current"] = row[arm]
+                    for field, stage in (("immediate", i), ("final", TAGS[tag])):
+                        # Each cell must refer back to the same task and exact stage checkpoint.
+                        ref = next(r for r in scores[tag, budget, stage] if int(r["position"]) == i)
+                        col = f"{arm}_{field}"
+                        if (row["task"] != ref["task"] or row[col] != ref[arm] or
+                                row[col + "_model"] != ref[arm + "_model"]):
+                            raise ValueError(f"Stage link: {anchor}, {i}, {col}")
+                        detail[col] = row[col]
+                out["prefix-tasks"].append(detail)
     return out
+
+
+def gallery(folder, check):
+    """Keep a small overview on main using exactly the original, regenerated PNGs."""
+    paths = ["ouro-crg/means.png", "ouro-crg/prefix-extra.png", "ouro-crg/prefix.png"]
+    paths += [f"{tag}/mean-inflora.png" for tag in TAGS if tag != "ouro-crg"]
+    for name in paths:
+        content = git("show", f"{REF}:docs/motivation/figures/{name}")
+        path = folder / name
+        if check:
+            if not path.is_file() or path.read_bytes() != content:
+                raise ValueError(f"Figure differs: {name}")
+        else:
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_bytes(content)
+    print("Original figures", len(paths))
 
 
 def emit_csv(path, rows, check):
@@ -135,3 +166,4 @@ if __name__ == "__main__":
         print("Matching Git entries", compare_export(args.reference, tree()))
     for item, records in history().items():
         emit_csv(DOCS / "archive" / f"{item}.csv", records, args.check)
+    gallery(DOCS / "archive/figures", args.check)

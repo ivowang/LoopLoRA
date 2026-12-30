@@ -1,5 +1,9 @@
 # 循环语言模型持续学习中的跨轮适配
 
+> **当前实证研究**　[训练量与任务数对照](docs/studies/motivation-handoff/archive/README.md) · [逐任务分数](docs/studies/motivation-handoff/archive/tasks.csv) · [逐阶段分数](docs/studies/motivation-handoff/archive/prefix-tasks.csv) · [协议与复现记录](docs/studies/motivation-handoff/README.md)
+>
+> 实证研究采用种子 101、原生深度和开发集。下文为此前的方法稿，含种子 11 的测试集实验及单独的长程训练实验。各组数据分别报告。
+
 ## 摘要
 
 本文研究循环语言模型中同一 token 在多轮计算之间的状态传递。跨轮 Q/V 适配（Lag）在循环核的每个 Q、V 投影上各学习一套跨轮、跨任务共享的低秩因子，当前轮读入同一位置、同一物理投影的上一轮压缩表示。任务之间累计两轮输入的二阶统计，在后续训练中约束两路总映射相对阶段入口的变化。独立版与联合版均不向前向过程提供任务编号。

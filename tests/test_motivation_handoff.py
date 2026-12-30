@@ -225,6 +225,39 @@ def test_history_summary_requires_correct_budget_and_means(fresh):
         history(wrong)
 
 
+def test_task_count_view_covers_only_matched_seen_tasks(fresh):
+    from experiments.motivation_handoff.archive import history, pinned
+    rows = history()["prefix-tasks"]
+    assert len(rows) == 275 and all(int(x["position"]) <= int(x["k"]) for x in rows)
+    assert len({(x["budget"], x["k"], x["position"]) for x in rows}) == 275
+    assert all(x["inflora_current"] == x["inflora_immediate"]
+               for x in rows if x["position"] == x["k"])
+    assert all(x["plain_current"] == x["plain_final"] for x in rows if x["k"] == "10")
+    def mispair(path):
+        raw = pinned(path)
+        if str(path).endswith("ouro-crg/tasks.csv"):
+            # Alter just one link, leaving the score and all averages intact.
+            lines = raw.splitlines()
+            i = next(i for i, r in enumerate(lines) if r.startswith("ouro-crg,4000,2,"))
+            row = lines[i].split(",")
+            row[lines[0].split(",").index("plain_immediate_model")] = "0" * 64
+            lines[i] = ",".join(row)
+            return "\n".join(lines)
+        return raw
+    with pytest.raises(ValueError, match="Stage link"):
+        history(mispair)
+
+
+def test_gallery_is_unmodified_original_material(fresh, tmp_path):
+    from experiments.motivation_handoff.archive import gallery
+    gallery(tmp_path, check=False)
+    assert len(list(tmp_path.rglob("*.png"))) == 6
+    gallery(tmp_path, check=True)
+    next(tmp_path.rglob("*.png")).write_bytes(b"")
+    with pytest.raises(ValueError, match="Figure"):
+        gallery(tmp_path, check=True)
+
+
 def test_paired_updates_compare_all_training_inputs():
     from experiments.motivation_handoff.training import compare_updates, normalize
     a = dict(step=1, examples=17, grad_norm=0.2, tokens=53, batch='b'*64, ce=2., penalty=0.)
