@@ -345,3 +345,40 @@ def test_panel_uses_task_weights_and_skips_unmeasured_cells():
         aggregate([rows[0], dict(rows[1], trained=9)])
     with pytest.raises(ValueError):
         aggregate(rows + rows)
+
+
+def test_tracking_keeps_score_groups_and_missing_values_separate():
+    from experiments.motivation_handoff.tracking import score_series
+    x = dict(tag="inkling-crg", arm="mixed", task="one", budget=1000, historical_i=None,
+             trained_i=None, historical=32, fixed=33, trained=35)
+    y = dict(x, budget=256000, historical=46, fixed=45, trained=None)
+    curve = score_series([x, y])
+    assert set(curve) == {"step-1"}
+    assert curve["step-1"]["mixed_1k/trained"] == 35
+    assert curve["step-1"]["mixed_256k/fixed"] == 45
+    assert "mixed_256k/trained" not in curve["step-1"]
+    assert not any(k.endswith("_i") for k in curve["step-1"])
+    with pytest.raises(ValueError):
+        score_series([x, x])
+    with pytest.raises(ValueError):
+        score_series([x, dict(y, task="wrong")])
+
+
+def test_training_audit_does_not_accept_unknown_runs(tmp_path):
+    path = ROOT / "experiments/motivation_handoff/verify-training.sh"
+    for args in (["ouro-trace","plain"], ["other","mixed"], ["ouro-crg","bogus"]):
+        r = subprocess.run(["bash", path, *args], env={**os.environ, "WORK": str(tmp_path)})
+        assert r.returncode == 64
+    assert not list(tmp_path.iterdir())
+
+
+def test_first_calibration_overlap_ignores_basis_sign_and_rotation():
+    torch = pytest.importorskip("torch")
+    from experiments.motivation_handoff.numerics import overlap
+    x = torch.eye(3)[:2]
+    assert overlap(x, -x.flip(0)) == pytest.approx(1.)
+    assert overlap(x, torch.eye(3)[1:]) == pytest.approx(.5)
+    with pytest.raises(ValueError):
+        overlap(x, torch.zeros_like(x))
+    with pytest.raises(ValueError):
+        overlap(x, x[:1])

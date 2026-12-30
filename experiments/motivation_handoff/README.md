@@ -82,12 +82,30 @@ bash "$job" audit ouro-crg cpu mixed 256000
 
 后面三条命令依次核对原权重和原逐题回答、从该权重在本机原生生成一遍、离线重算本地结果。方法可选 `mixed`、`inflora`、`plain`，预算可选 `1000` 或 `256000`。检查按原题序进行，分别记录生成 token 序列、文本、停止原因发生改变的**题数**。断点续接需沿用同一设备和来源。串行组另比对历史与当前合并后的 Q/V 摘要。混合组只记录实际可核的因子及本机投影。Inkling × TRACE 将本机设备和投影绑定到分块，沿用原日志读法核验每遍 41 个分块。
 
-完整复核 18 个原权重终点、9 条 1k 重训和 4 条训练复跑后，在主分支运行以下命令。`report` 读取私有材料，去掉 `--check` 可导出可公开核对的分数和摘要。训练日志在独立的 SwanLab 环境中镜像至私有项目 `loora`，不向云端上传题目、生成文本、模型或私有路径。
+### 固定启动代码与离线回读
+
+长任务启动后修改在读脚本可能导致 Shell 读到新版本的尾部。执行前可将启动文件和运行时依赖导出至单独目录。下面固定了接收端首批重训之后使用的版本。
+
+```bash
+runner=be5e189a45aadec01a939797e6708637e2c23f4b
+dir="$WORK/launch/$runner"
+mkdir -p "$dir"
+git archive "$runner" experiments/motivation_handoff | tar -xf - -C "$dir"
+job="$dir/experiments/motivation_handoff/run.sh"
+```
+
+在主分支用独立进程从磁盘验证每条训练。将 `inflora` 替换为 `plain`、`mixed`、`repeat` 分别回读对应记录。`numerics` 用 CPU 检查首任务 Q/V 输入因子和最初标定的摘要，先做 QR，再对两组基的主夹角余弦平方取均值。该值对基向量换符号或在同一子空间内旋转不变。预检单独复算可加 `--pilots-only`。
+
+完整复核 18 个原权重终点、9 条 1k 重训和 4 条训练复跑后，在主分支运行以下命令。`report` 读取私有材料，去掉 `--check` 可导出分数和摘要。训练日志在独立的 SwanLab 环境中镜像至私有项目 `loora`，不向云端上传题目、生成文本、模型或私有路径。
 
 ```bash
 python3 -m pytest -q tests/test_motivation_handoff.py
+bash experiments/motivation_handoff/verify-training.sh ouro-crg inflora
+CUDA_VISIBLE_DEVICES='' "$py" -B -m experiments.motivation_handoff.numerics --check
 "$py" -B -m experiments.motivation_handoff.report --check
 sw="$HOME/.cache/looplora/swanlab-venv/bin/python"
 "$sw" -B -m experiments.motivation_handoff.tracking ouro-crg inflora
 "$sw" -B -m experiments.motivation_handoff.tracking ouro-crg inflora --verify
 ```
+
+其他训练日志用对应的 tag 和方法名。将方法名换为 `scores` 可按任务序号同步该组合所有终点与即时分。最后执行 `"$sw" -B -m experiments.motivation_handoff.tracking --receipts` 只导出通过服务端完整读回的记录摘要。
