@@ -154,7 +154,7 @@ def run(tag,mode,stage,verify):
 if __name__=='__main__':
     p=argparse.ArgumentParser()
     p.add_argument('tag',choices=('ouro-crg','ouro-trace'))
-    p.add_argument('mode',choices=('train','eval','probe','local'))
+    p.add_argument('mode',choices=('train','eval','probe','local','decompose'))
     p.add_argument('stage',nargs='?',type=int)
     p.add_argument('--verify',action='store_true')
     run(**vars(p.parse_args()))

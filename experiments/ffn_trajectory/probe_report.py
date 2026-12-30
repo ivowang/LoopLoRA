@@ -48,7 +48,7 @@ def overview(tag,raw,ratios):
             row=[LABELS[mode]]+[f'{avg(points,x):.5f}' for x in ('new','old','kl','new_rms','old_rms')]
             rows.append(row+[sum(r['new']>0 for r in points)])
         out+=table(['读法','新 CE 降','旧 CE 升','旧 KL','新 RMS','旧 RMS','新 CE 降次数'],rows)
-    out+=['### 按相同实测变化配对','',
+    out+=['### 通过线性插值配对相同 KL 或 CE 变化','',
           '每个对照与 Trajectory 独立求共同覆盖。左右两部分可能来自不同的切换集合。'
           '在 KL 固定时比较新 CE 降幅，越高越好。在新 CE 降幅固定时比较旧 KL，越低越好。','']
     matched=[]
@@ -149,7 +149,7 @@ def report(extra=False):
            '三者单位为 nat/监督 token。每项任务按监督 token 加权，再按旧任务、切换等权。'
            'RMS 是实际写入与历史层尺度之比，先跨全部有效输入位置及层取均方，再对旧任务均方等权后开根，最后跨切换平均。','',
            'F 为按第四轮选通道和读出，T 为按四轮轨迹选通道和读出。M 固定 T 的通道，改用第四轮重新计算读出、方向和代价。'
-           '重合率为每个物理层 F 与 T 的交集占四个通道的比例，再跨层平均。Mean 使用等权读出。Shuffled 只在前三轮重排同一序列中的历史位置，首位不动。','',
+           '重合率为每个物理层 F 与 T 的交集占四个通道的比例，再跨层平均。Mean 使用等权读出。Shuffled 在前三轮从同一序列更早的位置有放回地抽样，首位不动。','',
            f'![固定预算对比和逐次切换的 KL、RMS 比值]({name}.png)','']
     data=[]
     series={}
