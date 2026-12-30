@@ -8,7 +8,11 @@
 
 [论文 §4.22](../paper.md#422-同一-ffn-通道的跨轮读出) · [方法与推导](studies/ffn-trajectory/method.md) · [实验协议](../experiments/ffn_trajectory/README.md) · [为什么要同时测试习得和保留](studies/depth-reuse/beyond-mixed.md)
 
-[16 次切换的局部试步与图表](../experiments/ffn_trajectory/report/probe.md) · [逐旧任务的写入与漂移](../experiments/ffn_trajectory/report/old-cells.md) · [原 Fisher 切换表](../experiments/ffn_trajectory/report/reference.md)　每次从上一阶段 Multi-depth Fisher 出口出发。预算 0.001 时，Trajectory 与 Final 在旧题的写入 RMS 均约 0.001，Trajectory 相对 Final 的旧题平均 KL 比值为 CRG 10.4 倍、TRACE 20.5 倍。下方的逐轮复用记录保留原方法名和原始分数。
+[生成结果与配对区间](../experiments/ffn_trajectory/report/README.md) · [CRG 任务矩阵](../experiments/ffn_trajectory/report/crg.md) · [TRACE 任务矩阵](../experiments/ffn_trajectory/report/trace.md) · [旧任务热图与逐题得失](../experiments/ffn_trajectory/report/old-answers.md) · [训练曲线](../experiments/ffn_trajectory/report/training.md)
+
+每次从上一阶段 Multi-depth Fisher 出口独立训练。四轮读出减末轮读出的平均新任务增益差、旧任务变化差在 CRG 为 −2.778、−1.848 分，在 TRACE 为 +1.466、−0.336 分。移除 NumGLUE-cm 对应的行和列后，TRACE 两项差值为 −0.322、+0.715。各切换的 FFN 分支不串接。
+
+[局部试步与图表](../experiments/ffn_trajectory/report/probe.md) · [逐旧任务的写入与漂移](../experiments/ffn_trajectory/report/old-cells.md) · [更小步长](../experiments/ffn_trajectory/report/local.md) · [读写交换与写入位置](../experiments/ffn_trajectory/report/diagnosis.md) · [原 Fisher 切换表](../experiments/ffn_trajectory/report/reference.md)
 
 ## 逐轮复用历史子空间 · Ouro 256k
 

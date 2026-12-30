@@ -1,6 +1,6 @@
 # FFN 跨轮轨迹的两步验证
 
-[方法与公式](../../docs/studies/ffn-trajectory/method.md) · [出发点](../../docs/studies/depth-reuse/beyond-mixed.md) · [原 256k 参考实验](../depth_reuse/README.md)
+[完整结果和配对区间](report/README.md) · [CRG 逐任务](report/crg.md) · [TRACE 逐任务](report/trace.md) · [旧题变化热图](report/old-answers.md) · [方法与公式](../../docs/studies/ffn-trajectory/method.md) · [出发点](../../docs/studies/depth-reuse/beyond-mixed.md) · [原 256k 参考实验](../depth_reuse/README.md)
 
 2026-12-30 固定。只做机制验证与独立分支训练。首任务没有历史，CRG 取 2–10，TRACE 取 2–8。每次从 Fisher 的上一阶段退出点重新开始，冻结包括 Q/V 在内的所有参数。后一次切换不读取前一次的新分支。不能把这 16 次切换拼成持续学习终点。
 
@@ -11,6 +11,17 @@
 | 每条分支累计训练题次 | 230,400 | 219,672 |
 | 每条分支监督 token | 4,494,080 | 15,909,097 |
 | 每条分支已见开发集题次 | 13,824 | 8,071 |
+
+两种 FFN 读出分别完成 16 个分支。下表为四轮读出 Trajectory 减仅用末轮的 Final，单位为分。各次切换使用相同的入口，先在同一切换内平均旧任务，再平均各次切换。最后一列记录相对 Final 新任务提高、旧任务均分不下降同时成立的次数。
+
+| 基准 | 新任务增益差 | 旧任务变化差 | 已见任务变化差 | 同时满足 |
+| --- | ---: | ---: | ---: | ---: |
+| CRG | −2.778 | −1.848 | −2.036 | 0/9 |
+| TRACE | +1.466 | −0.336 | −0.515 | 1/7 |
+
+TRACE 的 NumGLUE-cm 共 41 题。Final、Trajectory、原 Fisher 分别答对 13、18、20 题。去掉这次切换与后续评测中的这一列，三个差值为 −0.322、+0.715、+0.005 分。保留原始训练权重。[去掉该项的完整对照](report/trace.md#去掉-numglue-cm)
+
+相对原 Multi-depth Fisher 的同阶段出口，Trajectory 在 16 次切换中的旧任务平均变化均更低。新任务成绩在 14 次更低，2 次持平。该参照继续训练 Q/V，而这两条 FFN 分支冻结 Q/V，训练参数量也不同。
 
 ## 1　局部可塑性与稳定性
 
@@ -62,7 +73,7 @@ CRG 的第 2 项 `binary_alternation` 有 256 题。下表只取这一列，列�
 
 原始网格计算后发现，若干扰动在最小正步（0.001）已经越过辅助对照的阈值。为检查从原点到首个点的插值误差，追加 0.00003、0.0001、0.0003、0.0006 和 −0.0003 五个预算。沿用原题、通道、方向和代价，并核对同一未扰动 CE。在结果中分开报告原始网格与加入补点后的网格。这是看到首轮结果后决定的诊断，两个训练分支保持原方案。
 
-追加的[配对通道读写交换和位置诊断](../../docs/studies/ffn-trajectory/diagnostics.md)使用两个网格中的 0.001 与 0.0003。可在同一切换的补点完成后执行 `bash experiments/ffn_trajectory/run.sh 0 decompose ouro-crg 2`。切换齐全后使用 `tracking ouro-crg decompose` 上传并核验。
+[追加步长与插值结果](report/local.md) · [读写交换和位置诊断](report/diagnosis.md) · [干预设计](../../docs/studies/ffn-trajectory/diagnostics.md)　读写交换使用两个网格中的 0.001 与 0.0003。可在同一切换的补点完成后执行 `bash experiments/ffn_trajectory/run.sh 0 decompose ouro-crg 2`。切换齐全后使用 `tracking ouro-crg decompose` 上传并核验。
 
 每个基准有一条原网格、一条补点、一条读写与位置诊断、一条生成汇总和每次切换一条成对训练记录。SwanLab 使用私有项目 `loora`，分组 `ffn-trajectory-ouro-101`。训练记录包括第 1 步、每 10 步和末步，本地密封日志保留逐步值。上传完成后通过 API 逐系列核对远端与本地记录。同步进程中断时继续用原命令和原运行 ID，先逐点核对服务端已接收的值，只补发剩余指标。
 

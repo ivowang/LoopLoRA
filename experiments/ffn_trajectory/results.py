@@ -172,6 +172,7 @@ def run():
            '[CRG 逐任务及矩阵](crg.md) · [TRACE 逐任务及矩阵](trace.md) · [训练曲线](training.md) · [逐旧项的变化](old-answers.md) · [原 Fisher 重算](reference.md)','',
            'Ouro-1.4B、四轮、种子 101、原 256k 数据顺序。每次切换重新载入原 Multi-depth Fisher 的上一项出口，'
            '只训练本次 FFN 分支。两条分支均运行到本任务最后一个更新。Final 只读第四轮，Trajectory 读同一通道的四轮。'
+           '两个分支分别选通道并确定代价，分差包含通道选择和读法等因素。固定通道的 Matched 只用于局部试步。'
            '这里的 Final 是 FFN 读出对照，与单深度 Fisher 是两个方法。原多深度 Fisher 训练秩 8 的 Q/V 分支，'
            '与两个 FFN 分支的可训练参数量和更新位置不同。','',
            '每次切换先在当前任务及所有旧任务上独立生成零输出分支的答案。共 89 个任务单元、21,895 题次，'
@@ -196,7 +197,12 @@ def run():
             everything[key]+=data
         (a.REPORT/f'{label}.md').write_text(paired_view(groups,tag,details,changes))
         display.switches(tag,details)
-        lines+=[f'## [{label.upper()}]({label}.md)','']
+        choices=a.check(tag,'probe')['choices']
+        shared=sum(len(set(u)&set(v)) for s in choices
+                   for u,v in zip(s['final']['idx'],s['trajectory']['idx'],strict=True))
+        total=24*4*len(groups)
+        lines+=[f'## [{label.upper()}]({label}.md)','',
+                f'按切换和物理层逐一配对，两个分支选中的通道重合 {shared}/{total}（{shared/total:.1%}）。','']
         lines+=macro(overall)
         subset=[r for r in changes if r['sample']=='full' and r['left']=='trajectory' and r['right']=='final']
         diff={r['metric']:r['mean'] for r in subset}
