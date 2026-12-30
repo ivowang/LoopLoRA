@@ -417,6 +417,25 @@ def test_first_calibration_overlap_ignores_basis_sign_and_rotation():
         overlap(x, x[:1])
 
 
+def test_direct_qv_loading_uses_native_tensor_names_and_order():
+    torch = pytest.importorskip("torch")
+    from experiments.motivation_handoff.projections import merged, targets
+    assert list(targets("ouro"))[:2] == [
+        ("core.0.q_proj", "model.layers.0.self_attn.q_proj.weight"),
+        ("core.0.v_proj", "model.layers.0.self_attn.v_proj.weight")]
+    assert list(targets("inkling"))[-2:] == [
+        ("core.17.q_proj", "model.llm.layers.17.attn.wq_du.weight"),
+        ("core.17.v_proj", "model.llm.layers.17.attn.wv_dv.weight")]
+    base = torch.eye(2, dtype=torch.bfloat16)
+    a, b = torch.tensor([[1., 0.]]), torch.tensor([[0.], [3.]])
+    x = merged(base, {"updates": [(a, b), (a, b)]}, "inflora", 2)
+    y = merged(base, {"all": {"branches": [{"a": a, "b": b}]}}, "plain", 2)
+    assert x.tolist() == [[1., 0.], [6., 1.]] and x.dtype == base.dtype
+    assert y.tolist() == [[1., 0.], [3., 1.]] and torch.equal(base, torch.eye(2))
+    with pytest.raises(ValueError, match="branch count"):
+        merged(base, {"updates": [(a, b)]}, "inflora", 2)
+
+
 def test_choice_diagnostic_does_not_trim_or_expose_other_text():
     from experiments.motivation_handoff.report import choice_counts
     rows = [{"prediction": t} for t in ("A", "B", "B", "B ", "C", "sensitive text")]

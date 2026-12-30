@@ -86,6 +86,8 @@ bash "$job" checkpoint ouro-crg 0 mixed 256000
 
 `verified` 启动独立的 `run.sh audit` 进程从原机及本机逐题文件重算分数和差异计数。只有输入与输出摘要通过核对才生成 `readback.json`。汇总时校验该回执及评分代码版本，末任务的即时记录与终点记录须在所有终点字段上完全相同。
 
+原始因子文件的哈希与合并后投影的哈希分别记录。`projections` 在 CPU 上从两个底座的 safetensors 直接读取 Q/V，逐个核验原因子文件，再以 FP32 按原顺序累加、加回底座、转换到底座精度，按物理层和 Q、V 顺序计算摘要。它不加载 GPU 推理代码。结果只用于复核原因子在接收端合并的过程，不改变主评的权重。CPU 结果也可能因计算库或硬件而改变。
+
 ### 固定启动代码与离线回读
 
 长任务启动后修改在读脚本可能导致 Shell 读到新版本的尾部。执行前可将启动文件和运行时依赖导出至单独目录。下面固定了接收端首批重训之后使用的版本。
@@ -106,6 +108,7 @@ job="$dir/experiments/motivation_handoff/run.sh"
 python3 -m pytest -q tests/test_motivation_handoff.py
 bash experiments/motivation_handoff/verify-training.sh ouro-crg inflora
 CUDA_VISIBLE_DEVICES='' "$py" -B -m experiments.motivation_handoff.numerics --check
+CUDA_VISIBLE_DEVICES='' OMP_NUM_THREADS=3 MKL_NUM_THREADS=3 "$py" -B -m experiments.motivation_handoff.projections --check
 "$py" -B -m experiments.motivation_handoff.report --check
 sw="$HOME/.cache/looplora/swanlab-venv/bin/python"
 "$sw" -B -m experiments.motivation_handoff.tracking ouro-crg inflora
