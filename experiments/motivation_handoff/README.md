@@ -79,10 +79,12 @@ bash "$job" repeat ouro-crg 0
 ```bash
 bash "$job" inputs ouro-crg cpu mixed 256000
 bash "$job" checkpoint ouro-crg 0 mixed 256000
-bash "$job" audit ouro-crg cpu mixed 256000
+"$py" -B -m experiments.motivation_handoff.verified ouro-crg mixed 256000
 ```
 
 后面三条命令依次核对原权重和原逐题回答、从该权重在本机原生生成一遍、离线重算本地结果。方法可选 `mixed`、`inflora`、`plain`，预算可选 `1000` 或 `256000`。检查按原题序进行，分别记录生成 token 序列、文本、停止原因发生改变的**题数**。断点续接需沿用同一设备和来源。串行组另比对历史与当前合并后的 Q/V 摘要。混合组只记录实际可核的因子及本机投影。Inkling × TRACE 将本机设备和投影绑定到分块，沿用原日志读法核验每遍 41 个分块。
+
+`verified` 启动独立的 `run.sh audit` 进程从原机及本机逐题文件重算分数和差异计数。只有输入与输出摘要通过核对才生成 `readback.json`。汇总时校验该回执及评分代码版本，末任务的即时记录与终点记录须在所有终点字段上完全相同。
 
 ### 固定启动代码与离线回读
 

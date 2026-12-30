@@ -406,3 +406,39 @@ def test_schedule_comparison_checks_all_updates_and_cuts(tmp_path):
         plan_receipt("ouro-crg","mixed",2,3,batches,[])
     with pytest.raises(ValueError):
         plan_receipt("ouro-crg","mixed",2,4,batches,[f])
+
+
+def test_final_task_requires_all_shared_fields():
+    from experiments.motivation_handoff.report import check_last
+    final = dict(model="xyz", responses="ids", score=23.4, rows=256, metric="accuracy")
+    immediate = dict(final, k=8, step=64)
+    check_last(immediate, final)
+    for broken in (dict(immediate, score=999), dict(immediate, rows=42), dict(immediate, model="other"),
+                   {k:v for k,v in immediate.items() if k != "score"}):
+        with pytest.raises(ValueError):
+            check_last(broken, final)
+
+
+def test_frozen_recheck_binds_native_answer_counts_and_rejects_failed_audit(tmp_path, monkeypatch):
+    from experiments.motivation_handoff import verified
+    path = tmp_path / "recheck/ouro-crg/inflora/1000"
+    path.mkdir(parents=True)
+    result = dict(spec=dict(tag="ouro-crg", arm="inflora", budget=1000),
+                  tasks=[dict(task="caesar_cipher",changed_tokens=42)])
+    (path / "summary.json").write_text(json.dumps(result))
+    def unsuccessful(*args, **kwargs):
+        raise subprocess.CalledProcessError(1, "audit")
+    monkeypatch.setattr(verified, "native_check", unsuccessful)
+    with pytest.raises(subprocess.CalledProcessError):
+        verified.verify(tmp_path, "ouro-crg", "inflora", 1000)
+    with pytest.raises((FileNotFoundError,ValueError)):
+        verified.assert_checked(path, result)
+    monkeypatch.setattr(verified, "native_check", lambda *x: None)
+    verified.verify(tmp_path, "ouro-crg", "inflora", 1000)
+    verified.assert_checked(path, result)
+    result["tasks"][0]["changed_tokens"] = 999
+    with pytest.raises(ValueError):
+        verified.assert_checked(path, result)
+    (path / "summary.json").write_text(json.dumps(result))
+    with pytest.raises(ValueError):
+        verified.assert_checked(path, result)

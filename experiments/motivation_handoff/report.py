@@ -11,6 +11,7 @@ from .archive import DOCS, TAGS, emit_csv, history
 from .compare import changes, digest, replay_binding, reply_dir
 from .prepare import STUDY
 from .training import RUNS, base, compare_repeat, paired, read, require, sha, trajectory
+from .verified import assert_checked
 
 
 def raw(folder, task):
@@ -88,6 +89,11 @@ def aggregate(tasks):
     return out
 
 
+def check_last(immediate, final):
+    require(final.keys() <= immediate.keys() and all(immediate[k] == v for k, v in final.items()),
+            "Last immediate task must be the identical terminal observation")
+
+
 def serial(work, tag, arm, new):
     source = work / ("reproduction" if new else "reference") / STUDY
     if arm == "inflora":
@@ -103,8 +109,8 @@ def serial(work, tag, arm, new):
     home = base(work, tag, arm, new)
     run = trajectory(work, tag, arm, new)
     require(record["model"] == run["model"] and record["record"] == run["links"][-1] and
-            [x["task"] for x in immediate] == [x["task"] for x in record["scores"]]
-            and immediate[-1]["responses"] == record["scores"][-1]["responses"], "Wrong terminal cut")
+            [x["task"] for x in immediate] == [x["task"] for x in record["scores"]], "Wrong terminal cut")
+    check_last(immediate[-1], record["scores"][-1])
     for i, (item, unit) in enumerate(zip(immediate, run["units"], strict=True), 1):
         require(item["step"] == unit[1] and item.get("k", i) == i and
                 item.get("record", run["links"][i-1]) == run["links"][i-1], "Wrong immediate cut")
@@ -139,6 +145,7 @@ def trained(work, tag, arm):
 def fixed(work, tag, arm, n):
     folder = work / "recheck" / tag / arm / str(n)
     rec = read(folder / "summary.json")
+    assert_checked(folder, rec)
     spec = rec["spec"]
     require((spec["tag"], spec["arm"], spec["budget"]) == (tag, arm, n), "Wrong static checkpoint")
     sig, same = replay_binding(spec, rec["merged"], rec["runtime"])
