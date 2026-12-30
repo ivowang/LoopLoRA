@@ -52,11 +52,11 @@ def verify_log(p,signature,stream):
             and p['data']==digest(stream),'SwanLab series do not match the records')
 
 
-def grid(row,rates=RATES):
+def grid(row,rates=RATES,arms=ARMS):
     got = row['trials']
     require(0<row['rows']<=row['tokens']<=row['input'] and math.isfinite(row['base']) and row['base']>=0
-            and len(got)==len(ARMS)*len(rates)
-            and {(t['arm'],t['rho']) for t in got}=={(a,x) for a in ARMS for x in rates}
+            and len(got)==len(arms)*len(rates)
+            and {(t['arm'],t['rho']) for t in got}=={(a,x) for a in arms for x in rates}
             and all(math.isfinite(t[l]) and t[l]>=(-1e-5 if l=='kl' else 0.)
                     for t in got for l in ('kl','ce','response')), 'Incomplete probe grid')
 

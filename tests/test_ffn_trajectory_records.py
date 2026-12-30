@@ -55,3 +55,30 @@ class Archive(unittest.TestCase):
         self.assertAlmostEqual(pairs[0][0],.025)
         self.assertAlmostEqual(pairs[0][1],.075)
         self.assertEqual(compare([rows,bad],'final','new',.16,'kl'),[])
+
+    def test_factorial_adds_to_trajectory_minus_matched(self):
+        from experiments.ffn_trajectory import diagnosis as dx
+        vals={mode:dict(kl=i) for mode,i in zip(['MM','TM','MT','TT'],[4,6,9,13])}
+        ab=dx.changes(vals,'kl')
+        self.assertEqual(ab['read'],3)
+        self.assertEqual(ab['write'],6)
+        self.assertEqual(ab['interaction'],2)
+        self.assertEqual(ab['total'],9)
+        self.assertEqual(ab['read_M'],2)
+        self.assertEqual(ab['read_T'],4)
+
+    def test_anchor_is_not_just_the_aggregate_and_no_leak_of_abs_sign(self):
+        from experiments.ffn_trajectory import diagnosis as dx
+        cos=[[-1.,.4,-.2,0.]]*24
+        w=[[.25]*4]*24
+        r=dx.geometry(dict(cosines=cos,weights={'T':w,'M':w}))
+        self.assertAlmostEqual(r['cosine'],.4)
+        self.assertAlmostEqual(r['shift'],0.)
+        self.assertAlmostEqual(r['weighted_M'],.4)
+        ref=dict(position=1,tokens=2,trials=[dict(arm='matched',rho=.001,ce=1.,response=2.,kl=.3),
+                                            dict(arm='trajectory',rho=.001,ce=1.1,response=2.,kl=.3)])
+        trial=dict(ref,trials=[dict(t,arm=m) for t,m in zip(ref['trials'],['MM','TT'])])
+        dx.anchor(trial,ref,.001)
+        trial['trials'][1]['kl']=.301
+        with self.assertRaises(ValueError):
+            dx.anchor(trial,ref,.001)

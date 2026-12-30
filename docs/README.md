@@ -6,7 +6,7 @@
 
 ## FFN 跨轮轨迹验证 · Ouro 256k
 
-[方法与推导](studies/ffn-trajectory/method.md) · [实验协议](../experiments/ffn_trajectory/README.md) · [为什么要同时测试习得和保留](studies/depth-reuse/beyond-mixed.md)
+[论文 §4.22](../paper.md#422-同一-ffn-通道的跨轮读出) · [方法与推导](studies/ffn-trajectory/method.md) · [实验协议](../experiments/ffn_trajectory/README.md) · [为什么要同时测试习得和保留](studies/depth-reuse/beyond-mixed.md)
 
 [16 次切换的局部试步与图表](../experiments/ffn_trajectory/report/probe.md)　每次从上一阶段 Multi-depth Fisher 出口出发。预算 0.001 时，Trajectory 与 Final 在旧题的写入 RMS 均约 0.001，Trajectory 相对 Final 的旧题平均 KL 比值为 CRG 10.4 倍、TRACE 20.5 倍。下方的逐轮复用记录保留原方法名和原始分数。
 
