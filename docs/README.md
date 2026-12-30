@@ -4,6 +4,12 @@
 
 新的实验观察随复算脚本、数据和适用范围一起归档到远程 `main`，从本页链接到对应实验。论文中的结果和待验证的方案分开记录。
 
+## FFN 跨轮轨迹验证 · Ouro 256k
+
+[方法与推导](studies/ffn-trajectory/method.md) · [实验协议](../experiments/ffn_trajectory/README.md) · [为什么要同时测试习得和保留](studies/depth-reuse/beyond-mixed.md)
+
+本轮固定 Multi-depth Fisher 的 16 个任务入口，分别检验局部扰动和完整独立分支。下方的逐轮复用记录保留原方法名和原始分数。
+
 ## 逐轮复用历史子空间 · Ouro 256k
 
 [论文 §4.21](../paper.md#421-逐轮复用历史子空间) · [两基准对比图](../experiments/depth_reuse/report/comparison.png) · [分差 CSV](../experiments/depth_reuse/report/comparison.csv) · [完整组成绩与阶段矩阵](../experiments/depth_reuse/report/README.md) · [方法与局部最优性](studies/depth-reuse/method.md) · [实验协议与复算](../experiments/depth_reuse/README.md)
