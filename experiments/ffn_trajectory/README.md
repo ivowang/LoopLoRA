@@ -56,3 +56,20 @@ bash "$r" cpu tracking ouro-crg train 2 --verify
 python -m experiments.ffn_trajectory.records probe
 python -m experiments.ffn_trajectory.probe_report
 ```
+
+### vLLM 复核
+
+```bash
+bash experiments/ffn_trajectory/run.sh 0 evaluate ouro-crg 2
+# 可在同一条命令中指定多个已完成切换。每个基准全部完成后同步
+bash experiments/ffn_trajectory/run.sh cpu tracking ouro-crg eval
+bash experiments/ffn_trajectory/run.sh cpu tracking ouro-crg eval --verify
+```
+
+[evaluate.py](evaluate.py) 沿用 [旧面板与逐条判分](../depth_reuse/evaluate.py)，加载当前切换的上一个 Q/V 出口，核对投影权重摘要。下投影钩子对齐注意力的 `current_ut`，同一次前向内按 token 行保存每层前三次各 4 个激活，第四次调用与训练共享 FP32 计算及 BF16 加法。每次前向清空缓存，核对四轮调用和首次前向的增量样本。所有任务使用同一套分支参数。每个任务单独一批请求，包含给定开发集的全部样本。先把 Trajectory 的输出向量清零，逐题生成并核对原 Fisher 入口的 token、文本和停止原因摘要。再使用 Final 和 Trajectory，逐题重算官方指标。Fisher 当期分数直接取自对应的原 256k 记录。任何一项入口校验未通过都会阻止写入阶段汇总。
+
+训练审计入口为 [journal.py](journal.py)。按原始题长表、逐步批宽、任务顺序和种子重建每一步训练 ID，并核验原实验完整摘要、每次切换的 ID 顺序、每步监督量与微批次数、两套统计量、零输出起点和 SwanLab 记录。示例如下。
+
+```bash
+python -m experiments.ffn_trajectory.journal ouro-crg 2
+```
