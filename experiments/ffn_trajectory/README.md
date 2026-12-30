@@ -14,7 +14,7 @@
 
 ## 1　局部可塑性与稳定性
 
-[逐次切换结果和可视化](report/probe.md) · [完整网格](report/probe.csv)
+[逐次切换结果和可视化](report/probe.md) · [完整网格](report/probe.csv) · [按旧任务拆分的 73 格对照](report/old-cells.md)
 
 预算 0.001 时，Trajectory 与 Final 的旧题 RMS 之比分别为 CRG 1.02 和 TRACE 1.08，旧 KL 均值之比分别为 10.4 和 20.5。固定 Trajectory 选出的通道、以末轮重算方向和代价后，旧 KL 分别为 0.00642 和 0.00833，Final 为 0.00644 和 0.00789。这组对照同时改变了读取系数、临时更新方向和归一化代价。
 
@@ -59,6 +59,8 @@ bash "$r" cpu tracking ouro-crg train 2 --verify
 ```bash
 python -m experiments.ffn_trajectory.records probe
 python -m experiments.ffn_trajectory.probe_report
+python -m experiments.ffn_trajectory.old_cells
+python -m experiments.ffn_trajectory.results --reference
 ```
 
 ### vLLM 复核

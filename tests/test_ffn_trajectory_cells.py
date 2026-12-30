@@ -35,3 +35,9 @@ class Archive(unittest.TestCase):
         group['cells']['entry'].reverse()
         with self.assertRaises(ValueError):
             c.shape(group,2)
+
+    def test_reference_alignment_and_fisher_switches(self):
+        from experiments.ffn_trajectory.results import reference
+        report=reference()
+        self.assertIn('| 切换平均 | 9.158 | 60.851 | +51.693 | -0.351 |',report)
+        self.assertIn('| 切换平均 | 24.746 | 57.119 | +32.373 | -0.571 |',report)

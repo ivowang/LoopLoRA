@@ -2566,7 +2566,7 @@ $b$ 为历史末轮 down 输出的均方根。通道选择使用每项旧任务�
 | TRACE | 0.001 | Matched | 1.04946 | 0.00833 | 0.00096 |
 | TRACE | 0.001 | Shuffled | 1.19419 | 0.06782 | 0.00104 |
 
-在预算 0.001 上，Trajectory 的旧 KL 在 16 次切换中均高于 Final 和 Matched。Trajectory 的新 CE 降幅大于 Final 的次数分别是 CRG 3/9、TRACE 6/7。
+在预算 0.001 上，Trajectory 的旧 KL 在 16 次切换中均高于 Final 和 Matched。按[切换与旧任务的组合](experiments/ffn_trajectory/report/old-cells.md)拆开后，这一关系在 CRG 的 45 格和 TRACE 的 28 格均成立。同一旧任务的 16 条探针在后续切换中重复使用。Trajectory 的新 CE 降幅大于 Final 的次数分别是 CRG 3/9、TRACE 6/7。
 
 ## 5. 实验范围与重复计量
 

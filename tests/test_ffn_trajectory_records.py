@@ -82,3 +82,13 @@ class Archive(unittest.TestCase):
         trial['trials'][1]['kl']=.301
         with self.assertRaises(ValueError):
             dx.anchor(trial,ref,.001)
+
+    def test_old_cells_retain_their_denominators(self):
+        from experiments.ffn_trajectory import old_cells
+        for tag,n in [('ouro-crg',45),('ouro-trace',28)]:
+            rows=old_cells.entries(tag,.001)
+            self.assertEqual(len(rows),n)
+            self.assertEqual(len({(r['stage'],r['position']) for r in rows}),n)
+            self.assertTrue(all(r['position']<r['stage'] and r['tokens']>0 for r in rows))
+            self.assertTrue(all(r['trajectory_kl']>max(r['final_kl'],r['matched_kl']) for r in rows))
+            self.assertAlmostEqual(rows[0]['kl_ratio'],rows[0]['trajectory_kl']/rows[0]['final_kl'])
