@@ -56,3 +56,22 @@ class Contrasts(unittest.TestCase):
         self.assertEqual(detail[1]['regained'],4.5)
         self.assertEqual(detail[0]['old'],-3)
         self.assertEqual(detail[0]['first_old'],0.)
+
+    def test_triangles_only_include_observed_values_and_stage_ids(self):
+        from experiments.ffn_trajectory import results as r
+        out='\n'.join(r.matrix([toy(2),toy(3)],'trajectory',['x','y','z']))
+        self.assertIn('| 2 y | 12.00 | 25.00 | — |',out)
+        self.assertIn('| 3 z | 21.00 | 15.00 | 25.00 |',out)
+
+    def test_row_turnover_signed_and_gross(self):
+        from experiments.ffn_trajectory import results as r
+        def cell(vals):
+            return dict(values=vals,valid=[1]*4,length=[0]*4,tokens=[4]*4,position=1,task='a')
+        g=dict(stage=2,cells={'entry':[cell([0,100,0,100])],'final':[cell([100,0,100,100])]})
+        record=r.turnover('t',g,'final',1)
+        self.assertEqual(record['gain'],50.)
+        self.assertEqual(record['loss'],25.)
+        self.assertEqual(record['improved'],2)
+        self.assertEqual(record['deteriorated'],1)
+        self.assertEqual(record['score'],75.)
+        self.assertEqual(record['delta'],25.)
