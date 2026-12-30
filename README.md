@@ -4,6 +4,8 @@
 
 本仓库研究循环语言模型的持续学习。写作以 main 分支为准。当前考察长程顺序训练中各任务的即时学习、旧题保留及跨轮梯度重组。历史方法、基线、容量和机制对照以及离线混合训练分别归档。[原始运行标识](docs/README.md#实验名称与归档标识)可用于查找检查点和日志。
 
+**FFN 跨轮轨迹 · Ouro 256k 的 16 次独立切换**　[实验与复算](experiments/ffn_trajectory/README.md) · [试步结果与图表](experiments/ffn_trajectory/report/probe.md) · [方法](docs/studies/ffn-trajectory/method.md)
+
 **逐轮复用历史子空间 · Ouro × CRG 和 TRACE 各 256k**　[论文 §4.21](paper.md#421-逐轮复用历史子空间) · [方法](docs/studies/depth-reuse/method.md) · [完整实验协议](experiments/depth_reuse/README.md) · [已核验成绩与完整矩阵](experiments/depth_reuse/report/README.md) · [两基准分差图](experiments/depth_reuse/report/comparison.png) · [Forecast](experiments/depth_reuse/report/forecast/README.md) · [小步长复核](experiments/depth_reuse/report/forecast/locality/README.md)
 
 **相邻阶段的逐轮 Q/V 混合 · Ouro × CRG 256k**　[论文 §4.20](paper.md#420-相邻阶段的逐轮-qv-混合) · [19 组总表与完整阶段矩阵](experiments/depth_mix/report/README.md) · [终点逐任务与历史失答](experiments/depth_mix/report/terminal.md) · [七张图和复现入口](experiments/depth_mix/README.md)

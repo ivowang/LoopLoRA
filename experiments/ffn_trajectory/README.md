@@ -14,6 +14,10 @@
 
 ## 1　局部可塑性与稳定性
 
+[逐次切换结果和可视化](report/probe.md) · [完整网格](report/probe.csv)
+
+预算 0.001 时，Trajectory 与 Final 的旧题 RMS 之比分别为 CRG 1.02 和 TRACE 1.08，旧 KL 均值之比分别为 10.4 和 20.5。固定 Trajectory 选出的通道、以末轮重算方向和代价后，旧 KL 分别为 0.00642 和 0.00833，Final 为 0.00644 和 0.00789。这组对照同时改变了读取系数、临时更新方向和归一化代价。
+
 - 冻结日程及原始数据来源同 [depth_reuse](../depth_reuse/README.md)。按原任务的 128 条训练标定 ID 划成两半各 64 条，检查提示重合。额外前向、反传只进行标定。历史矩在各自出口估计，后续只用摘要。每次独立探针按训练池抽样，排除标定题及相同提示，当前最多 64 条，每项旧任务最多 16 条。小任务实际题数单列。旧题是原 Fisher 训练过的题，只与标定样本隔离。探针不参与方向选择和训练超参选择。第二步仍使用原训练全集。
 - Final、Mean、Trajectory、Shuffled 各选 4 通道。主预算 0.01，另报 0.001、0.003、0.03、0.10 和反向 −0.01。每种方案独立重算代价。再以 Trajectory 通道和末轮读出核对选择作用。通过实际网络重新测量新任务 CE 降幅、旧任务平均 CE 增幅、旧任务输出分布前向 KL（入口分布到扰动分布） 及真实第四轮写入能量。主表不按实测结果挑步长。
 - 相同旧 KL 0.01、相同新 CE 降幅 0.05 为辅助对照，以零点起第一段达到目标的相邻正步线性插值，逐对只比较共同达到目标的切换，报告覆盖数，不外推。量纲均为 nat/监督 token。按旧任务等权，再按切换等权，分开报告两基准。
@@ -45,3 +49,10 @@ bash "$r" cpu tracking ouro-crg train 2 --verify
 ```
 
 环境与输入沿用 [depth_reuse 的 256k 训练与评测](../depth_reuse/README.md)，需要原 Multi-depth Fisher 出口和锁定的标定 ID。可通过 `LOOPLORA_DATA` 指定数据根目录、`TRAJECTORY_ROOT` 指定输出目录，路径与环境入口见 [run.sh](run.sh)。每个历史出口仅需收集一次。复现多个切换时请先生成所有更早的历史统计。
+
+仅用仓库中的记录复算原网格，每个文件都校验内部摘要、切换顺序和 SwanLab 指标。使用 Python 3.11 及以上版本，制图另需 matplotlib。包含历史与通道选择摘要、逐任务未舍入数值和去标识的回执。用于训练的二阶矩和权重保留在数据盘。
+
+```bash
+python -m experiments.ffn_trajectory.records probe
+python -m experiments.ffn_trajectory.probe_report
+```
