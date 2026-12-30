@@ -75,3 +75,12 @@ class Contrasts(unittest.TestCase):
         self.assertEqual(record['deteriorated'],1)
         self.assertEqual(record['score'],75.)
         self.assertEqual(record['delta'],25.)
+
+    def test_old_conditioning_counts_cells_and_keeps_old_macro_denominator(self):
+        from experiments.ffn_trajectory import retention
+        rows=retention.old_panel([toy(2),toy(3)])
+        self.assertEqual([(r['stage'],r['position']) for r in rows],[(2,1),(3,1),(3,2)])
+        self.assertEqual([r['trajectory'] for r in rows],[-3.,6.,0.])
+        self.assertEqual([r['diff'] for r in rows],[-3.,6.,0.])
+        self.assertEqual([r['trajectory_loss'] for r in rows],[4.5,3.,0.])
+        self.assertEqual(retention.counts(rows,'diff'),(1,1,1))

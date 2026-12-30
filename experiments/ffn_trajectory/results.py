@@ -164,11 +164,12 @@ def reference():
 
 
 def run():
-    from . import display
+    from . import display,retention
+    panels={}
     a.REPORT.mkdir(parents=True,exist_ok=True)
     lines=['# FFN 读出 · 独立切换的生成结果','',
            '[方法](../../../docs/studies/ffn-trajectory/method.md) · [实验设置与复算](../README.md) · '
-           '[CRG 逐任务及矩阵](crg.md) · [TRACE 逐任务及矩阵](trace.md) · [训练曲线](training.md) · [原 Fisher 重算](reference.md)','',
+           '[CRG 逐任务及矩阵](crg.md) · [TRACE 逐任务及矩阵](trace.md) · [训练曲线](training.md) · [逐旧项的变化](old-answers.md) · [原 Fisher 重算](reference.md)','',
            'Ouro-1.4B、四轮、种子 101、原 256k 数据顺序。每次切换重新载入原 Multi-depth Fisher 的上一项出口，'
            '只训练本次 FFN 分支。两条分支均运行到本任务最后一个更新。Final 只读第四轮，Trajectory 读同一通道的四轮。'
            '这里的 Final 是 FFN 读出对照，与单深度 Fisher 是两个方法。原多深度 Fisher 训练秩 8 的 Q/V 分支，'
@@ -177,7 +178,7 @@ def run():
            '逐题生成的 token、文本与结束原因的摘要全部与原入口一致。两个训练分支各生成同一组 21,895 题次。'
            'Fisher 参照取原有 256k 同阶段答卷。所有数字使用同一套开发集。','',
            '新题得分为任务刚学完时的成绩，其他列以入口为基准。旧题变化按旧任务等权。已见变化把新旧任务一起等权平均。'
-           '旧题失分和回升分别为逐题分数变化的负部绝对值、正部，二者相减得到对应的净变化。最差旧项先在各切换取最小值。'
+           '旧题失分和回升分别为逐题分数变化的负部绝对值、正部，回升减失分为对应的净变化。最差旧项先在各切换取最小值。'
            '表内再按切换等权。分数为百分制，变化量为百分点。第一项没有历史，未计入。','',
            '主比较要求 Trajectory 的平均新题增益超过 Final，同时平均旧题变化不低于 Final。按两个基准分别核对。'
            '每个新分支仅存在于单次切换中，未将新分支传给下一任务，不能据此报告连续训练终点或相对 Mixed 的终点增益。','']
@@ -185,6 +186,7 @@ def run():
     training=[]
     for tag in a.TAGS:
         groups=cells.panel(tag)
+        panels[tag]=groups
         label=tag.removeprefix('ouro-')
         train_rows=journal.all_runs(tag)
         training.extend(train_rows)
@@ -215,7 +217,7 @@ def run():
             '留一范围为每次去掉一个切换所得的最小和最大均值。正/平/负按切换计数。'
             '另见 [TRACE 去掉 NumGLUE-cm 的复核](trace.md#去掉-numglue-cm)。','',
             '[完整精度均值](summary.csv) · [每次切换](switches.csv) · [全部对比区间](contrasts.csv) · '
-            '[逐格题目得失与停止行为](cells.csv) · [训练统计](training.csv) · [评分与日志记录](../records)','',
+            '[逐格题目得失与停止行为](cells.csv) · [训练统计](training.csv) · [评分与日志记录](../records) · [SwanLab 核验](swanlab.csv) · [分项耗时](time.csv)','',
             '## 固定真值前缀的测量','',
             '[预先指定的局部试步](probe.md) · [逐旧任务的写入与漂移](old-cells.md) · [追加小步与插值](local.md) · [固定通道后交换读写、限制写入位置](diagnosis.md)','',
             '局部测量使用训练池中的独立标定外样本，CE 和 KL 以 nat/监督 token 计，'
@@ -223,6 +225,7 @@ def run():
     for key,data in everything.items():
         write_csv(a.REPORT/f'{key}.csv',data)
     display.training(training)
+    retention.report(panels)
     (a.REPORT/'README.md').write_text('\n'.join(lines)+'\n')
     (a.REPORT/'reference.md').write_text(reference())
 
