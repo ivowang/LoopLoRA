@@ -86,7 +86,7 @@ bash "$job" checkpoint ouro-crg 0 mixed 256000
 
 `verified` 启动独立的 `run.sh audit` 进程从原机及本机逐题文件重算分数和差异计数。只有输入与输出摘要通过核对才生成 `readback.json`。汇总时校验该回执及评分代码版本，末任务的即时记录与终点记录须在所有终点字段上完全相同。
 
-原始因子文件的哈希与合并后投影的哈希分别记录。`projections` 在 CPU 上从两个底座的 safetensors 直接读取 Q/V，逐个核验原因子文件，再以 FP32 按原顺序累加、加回底座、转换到底座精度，按物理层和 Q、V 顺序计算摘要。它不加载 GPU 推理代码。结果只用于复核原因子在接收端合并的过程，不改变主评的权重。CPU 结果也可能因计算库或硬件而改变。
+原始因子文件的哈希与合并后投影的哈希分别记录。`projections` 在 CPU 上从两个底座的 safetensors 直接读取 Q/V，逐个核验原机保存的因子文件，再以 FP32 按原顺序累加、加回底座、转换到底座精度，按物理层和 Q、V 顺序计算摘要。它不加载 GPU 推理代码。结果只用于复核接收端的合并过程，不改变主评的权重。CPU 结果也可能因计算库或硬件而改变。
 
 ### 固定启动代码与离线回读
 
@@ -116,3 +116,50 @@ sw="$HOME/.cache/looplora/swanlab-venv/bin/python"
 ```
 
 其他训练日志用对应的 tag 和方法名。将方法名换为 `scores` 可按任务序号同步该组合所有终点与即时分。最后执行 `"$sw" -B -m experiments.motivation_handoff.tracking --receipts` 只导出通过服务端完整读回的记录摘要。
+
+<details>
+<summary>复核 Inkling × TRACE 1k 的 ScienceQA 首字符计分</summary>
+
+完成该组合的原权重重评和从头训练后，在 CPU 上按原实验的 `trace_formats.inspect` 对同一批回答重算。原始指标保留空白。另算的去开头空白命中数只用于核对源实验已报告的格式现象。
+
+```bash
+set -euo pipefail
+export WORK="${WORK:-$HOME/looplm-scaling}"
+cd "$WORK/reference"
+unset PYTHONPATH
+export REP_DATA="$WORK/source/audit/inputs" CUDA_VISIBLE_DEVICES=''
+"$WORK/venv-inkling/bin/python" -B - <<'PY'
+from experiments.inflora_scaling.trace_formats import inspect
+from experiments.inflora_scaling.protocol import inputs, settings
+from experiments.ouro_crg_full_sft.common import digest, sha
+from pathlib import Path
+import os, gzip, json
+tag, task = 'inkling-trace', 'ScienceQA'
+i = settings(tag)[2].index(task)
+dev = inputs(tag, 'dev')[i]
+work = Path(os.environ['WORK'])
+for arm in ('inflora','mixed'):
+    for key, folder in (
+        ('original',work/'source/series/inflora-20261222' if arm=='inflora' else work/'source/mixed/replication-20261217'),
+        ('fixed',work/f'recheck/{tag}/{arm}/1000/native'),
+        ('trained',work/'reproduction-runs' if arm=='inflora' else work/f'reproduction-runs/mixed/{tag}/1000/original')):
+        base = folder / (f'inflora/{tag}/1000/eval/000064' if arm=='inflora' and key!='fixed' else f'eval/{tag}/{arm}/1000')
+        assert len(dev)==256 and (base/'replay'/f'{task}.json').is_file()
+        for kind in (('replay',) if key=='fixed' else ('primary','replay')):
+            f = base/kind
+            meta = json.loads((f/f'{task}.json').read_text())
+            assert sha(f/f'{task}.jsonl.gz')==meta['sha256']
+            with gzip.open(f/f'{task}.jsonl.gz','rt') as g:
+                rows = [json.loads(line) for line in g]
+            assert [r['id'] for r in rows]==[r['id'] for r in dev] and digest(rows)==meta['rows_sha256']
+            if kind=='primary':
+                first=rows
+            elif key!='fixed':
+                assert rows==first
+        result=inspect(task, [r['prediction'] for r in rows],dev)
+        assert result['raw_correct']==len(rows)*meta['score']
+        print(arm,key,result)
+PY
+```
+
+</details>

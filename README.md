@@ -4,7 +4,7 @@
 
 本仓库研究循环语言模型的持续学习。写作以 main 分支为准。当前考察监督暴露量和任务数变化时，批内混合与串行训练的即时学习和旧任务保留。历史方法、基线、容量和机制对照以及离线混合训练分别归档。[原始运行标识](docs/README.md#实验名称与归档标识)可用于查找检查点和日志。
 
-**Scaling Continual Learning on LoopLMs · 实证研究**　[接手与历史结果](docs/studies/motivation-handoff/README.md) · [九档训练量](docs/studies/motivation-handoff/archive/exposure.csv) · [逐任务](docs/studies/motivation-handoff/archive/tasks.csv) · [五档任务数对照](docs/studies/motivation-handoff/archive/task-count.csv) · [本机复现](experiments/motivation_handoff/README.md)
+**Scaling Continual Learning on LoopLMs · 实证研究**　[研究范围与数据入口](docs/studies/motivation-handoff/README.md) · [原实验曲线](docs/studies/motivation-handoff/archive/README.md) · [九档训练量](docs/studies/motivation-handoff/archive/exposure.csv) · [逐任务](docs/studies/motivation-handoff/archive/tasks.csv) · [五档任务数对照](docs/studies/motivation-handoff/archive/task-count.csv) · [换机复现结果](docs/studies/motivation-handoff/replication/README.md) · [复现命令](experiments/motivation_handoff/README.md)
 
 **FFN 跨轮轨迹 · Ouro 256k 的 16 次独立切换**　[两基准结果](experiments/ffn_trajectory/report/README.md) · [CRG 逐任务](experiments/ffn_trajectory/report/crg.md) · [TRACE 逐任务](experiments/ffn_trajectory/report/trace.md) · [旧任务热图](experiments/ffn_trajectory/report/old-answers.png) · [实验与复算](experiments/ffn_trajectory/README.md) · [方法](docs/studies/ffn-trajectory/method.md)
 

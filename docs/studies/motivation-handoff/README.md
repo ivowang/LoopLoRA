@@ -1,6 +1,6 @@
 # Scaling Continual Learning on LoopLMs · 实验接手
 
-[原实验曲线](archive/README.md) · [接收端复跑记录](#接收端复跑记录) · [本机复现命令](../../../experiments/motivation_handoff/README.md) · [固定报告](https://github.com/ivowang/LoopLoRA/tree/b861352f560c14cd3a9341646d3663e24578ef7e/docs/motivation) · [源机交接](https://github.com/ivowang/LoopLoRA/blob/ff1e1cb73392d37a64e77f4d457a8f3601417de7/docs/motivation/handoff/README.md) · [资料索引](../../README.md)
+[原实验曲线](archive/README.md) · [换机复现结果](replication/README.md) · [接收端复跑记录](#接收端复跑记录) · [本机复现命令](../../../experiments/motivation_handoff/README.md) · [固定报告](https://github.com/ivowang/LoopLoRA/tree/b861352f560c14cd3a9341646d3663e24578ef7e/docs/motivation) · [源机交接](https://github.com/ivowang/LoopLoRA/blob/ff1e1cb73392d37a64e77f4d457a8f3601417de7/docs/motivation/handoff/README.md) · [资料索引](../../README.md)
 
 研究分两条线。第一条固定任务集合，比较相同监督样本暴露量下的批内混合与串行训练。第二条逐项增加已学习的任务，用相同任务前缀和相同累计暴露量的混合训练作对照。以下数据源自 `motivation` 的 `b861352`，训练种子 101，使用开发集、每个基准一种顺序。主分支此前的种子 11 测试集及其他 256k 研究另存。
 
@@ -53,36 +53,15 @@ Ouro × TRACE 的 InfLoRA 最终分由 64k 的 57.60 降到 256k 的 51.05，256
 
 ## 接收端复跑记录
 
-[八份预检摘要](replication/preflight.csv) · [InfLoRA 首次标定](replication/first-calibration.csv) · [核验命令](../../../experiments/motivation_handoff/README.md)
+[完整对照、问题定位与核验范围](replication/README.md) · [18 个终点](replication/endpoints.csv) · [164 行逐任务结果](replication/tasks.csv) · [训练排程](replication/plans.csv) · [复现命令](../../../experiments/motivation_handoff/README.md)
 
-在四组 1k InfLoRA 中，首任务第一次优化前的 144 个 Q/V 输入因子均与源机的对应张量有数值差异。用两组基的主夹角余弦平方的均值衡量子空间重叠，每组再对各投影等权平均，四组落在 0.99932–0.99998。该值对基向量换符号或在同一子空间内旋转不变。首批损失也有差异。这一检查定位了出现差异的时间，无法单独断定具体算子或各环节对终点的贡献。
+从原机 RTX 5090 迁至 A800 40 GB。源数据、权重、缓存、恢复件和原始回答均已在接收端核验。复跑无需连接原机。原机成绩保留在 [archive](archive/README.md)，接收端结果单列在 [replication](replication/README.md)。
 
-### 1k 从底座重训
+| 验收问题 | 接收端记录 |
+| --- | --- |
+| 能否重建原报告 | 四份清单中的 29,796 个文件通过 SHA-256 校验。对全部现行回答重新计分，重建的成绩、页面和 31 张图的三种格式与原提交一致 |
+| 原机的低秩因子到另一台机器上如何表现 | 1k、256k 各九组，重新生成并核对 39,064 条回答。相对原机，九组终点分数的平均绝对差分别为 0.327 和 0.203 分 |
+| 能否从底座重新训练 | 1k 的九组都跑通训练、主评与独立重放。五组串行训练另核对 46 对即时与最终分。七组终点与原机相差不到 0.55 分，Ouro × TRACE InfLoRA 高 5.39 分，Ouro × CRG 串行原始 LoRA 低 1.76 分 |
+| 同一台机器换卡能否重复 | 四组 1k InfLoRA 各在另一张 A800 上再训一次。逐步损失、梯度范数、最终因子和文件字节均一致 |
 
-接收端使用 A800 40 GB。九条[完整训练日志的配对摘要](replication/training.csv)覆盖 556 次更新和 327,266 个监督 token。逐步核对训练批次、微批数、监督 token 数和切换位置。下表是接收端通过主评与独立重放逐题核对后的终点均分。Inkling × TRACE InfLoRA 的中间阶段即时评测另行核验。差值按未舍入成绩计算。
-
-| 模型 × 基准 | 训练方式 | 原机 | 本机重训 | 重训减原机 |
-| --- | --- | ---: | ---: | ---: |
-| Ouro × CRG | 混合 LoRA | 18.438 | 18.164 | −0.273 |
-| Ouro × CRG | 串行原始 LoRA | 16.094 | 14.336 | −1.758 |
-| Ouro × CRG | InfLoRA | 15.273 | 15.742 | +0.469 |
-| Ouro × TRACE | 混合 LoRA | 47.019 | 46.663 | −0.357 |
-| Ouro × TRACE | InfLoRA | 36.994 | 42.387 | +5.393 |
-| Inkling × CRG | 混合 LoRA | 20.391 | 19.844 | −0.547 |
-| Inkling × CRG | InfLoRA | 14.219 | 14.688 | +0.469 |
-| Inkling × TRACE | 混合 LoRA | 52.806 | 52.940 | +0.134 |
-| Inkling × TRACE | InfLoRA | 26.390 | 26.375 | −0.015 |
-
-两组 TRACE 各用第二张 A800 从头复跑一次 InfLoRA。各自 64 步的训练数据、损失、梯度范数和最终因子张量逐项相同，最终因子文件也逐字节相同。该复跑不额外生成答案。
-
-### 原权重复评与逐题核查
-
-Inkling × TRACE 256k InfLoRA 使用原机保存的同一份低秩因子在本机重新合并并生成，八项平均由 64.68 变为 64.88，1,683 题中有 640 题的生成 token 序列改变。两台机器合并后的 Q/V 摘要不同。接收端另用 CPU 从原始底座和因子独立重建 Q/V，摘要与本机 GPU 合并一致。这个比较包含重新合并和解码两个环节。没有重新训练 256k。
-
-Ouro × TRACE 1k InfLoRA 的原权重在本机重新生成得到 36.83。两次推理的 Q/V 合并权重摘要相同，1,683 题中有 203 题生成 token 序列改变。改用本机重训模型，本机两组输出有 861 题的 token 序列不同。
-
-[C-STANCE 分布复核](replication/choices.csv)是在检查分差时选取的个例。原机训练刚学完和最终均有 256 题答 B，原权重本机复评也有 256 题答 B，均为 23.83 分。本机独立重训在刚学完时有 131 题答 B、125 题答 C，得 31.64 分。最终 27 题答 B、229 题答 C，得 39.45 分。原始计分保持不变。
-
-Inkling × TRACE 的 1k InfLoRA 在两台机器的终点评测均出现[源实验记录的空白现象](https://github.com/ivowang/LoopLoRA/blob/b861352f560c14cd3a9341646d3663e24578ef7e/docs/motivation/notes/trace.md)。ScienceQA 读取首字符，256 题的回答都以空白开头，因此命中数均为 0。只对同一批回答去掉开头空白后，原机命中 231 题，本机重训命中 229 题。混合 LoRA 两台机器在两种口径下均命中 232 题。表中保留原始计分。
-
-首批串行复跑期间更新了外围 Bash 启动文件，导致已启动的进程在原打包命令结束后可能额外读取文件尾部。两条 Ouro 训练和 Inkling × CRG 在输出两份压缩包后因此返回非零状态。三条均已用独立进程重新核验训练记录、权重、双遍逐题核算和压缩包。后续启动使用独立导出的固定版本，保留原始进程日志。
+本次从头训练的预算为 1k。256k 复评直接读取原机保存的因子。原机的 Inkling × TRACE 256k 混合 LoRA 比 InfLoRA 高 0.739 分，在本机复评时低 0.104 分。两次评测分别列出，不合并为一条曲线。

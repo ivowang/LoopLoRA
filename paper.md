@@ -1,6 +1,6 @@
 # 循环语言模型持续学习中的跨轮适配
 
-> **当前实证研究**　[训练量与任务数对照](docs/studies/motivation-handoff/archive/README.md) · [逐任务分数](docs/studies/motivation-handoff/archive/tasks.csv) · [逐阶段分数](docs/studies/motivation-handoff/archive/prefix-tasks.csv) · [协议与复现记录](docs/studies/motivation-handoff/README.md)
+> **当前实证研究**　[研究范围与协议](docs/studies/motivation-handoff/README.md) · [训练量与任务数对照](docs/studies/motivation-handoff/archive/README.md) · [逐任务分数](docs/studies/motivation-handoff/archive/tasks.csv) · [逐阶段分数](docs/studies/motivation-handoff/archive/prefix-tasks.csv) · [换机复现记录](docs/studies/motivation-handoff/replication/README.md)
 >
 > 实证研究采用种子 101、原生深度和开发集。下文为此前的方法稿，含种子 11 的测试集实验及单独的长程训练实验。各组数据分别报告。
 
