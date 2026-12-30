@@ -24,3 +24,24 @@
 - 对每个入口先用零输出重放原 Fisher，再用两种训练分支。原生 vLLM 四轮，沿用锁定的原任务顺序、提示、题序、长度上限、解码和判分。评测当期及全部已见任务。每次切换给出入口、两分支和原 Fisher 同阶段参照。记录原始答卷摘要、首步 EOS、达到上限及有效格式。
 - 每次切换比较相同入口下的新任务改善 $n$、旧任务平均变化 $o$、最差旧项以及 $(n+(k-1)o)/k$。报告逐题失分、回升和任务内提示簇配对区间，同一提示跨阶段沿用相同抽样权重。另做留一切换、去掉 NumGLUE-cm 的复核（排除该切换和后续评测中的该列）。主判据是 Trajectory 相对 Final 在两个基准分别提高新任务增益且不降低旧任务均分，并核对原 Fisher 的实际习得水平。仅在局部 CE 占优无法确认分支有效。
 - 本轮不检验完整串行终点。后续整体目标仍为同预算普通 Mixed LoRA 加 2 分，并报告同容量 Mixed。开发集与单种子限制保持不变。
+
+## 复核与日志
+
+原始网格计算后发现，若干扰动在最小正步（0.001）已经越过辅助对照的阈值。为检查从原点到首个点的插值误差，追加 0.00003、0.0001、0.0003、0.0006 和 −0.0003 五个预算。沿用原题、通道、方向和代价，并核对同一未扰动 CE。在结果中分开报告原始网格与加入补点后的网格。这是看到首轮结果后决定的诊断，两个训练分支保持原方案。
+
+每个基准有一条原网格、一条补点、一条生成汇总和每次切换一条成对训练记录。SwanLab 使用私有项目 `loora`，分组 `ffn-trajectory-ouro-101`。训练记录包括第 1 步、每 10 步和末步，本地密封日志保留逐步值。上传完成后通过 API 逐系列核对远端与本地记录。
+
+```bash
+# 在仓库根目录执行。例为第 2 项，替换标签与阶段即可。每次占用一张本地卡，进程结束释放。
+r=experiments/ffn_trajectory/run.sh
+bash "$r" 0 collect ouro-crg history 1
+bash "$r" 0 collect ouro-crg selection 2
+bash "$r" 0 probe ouro-crg 2
+bash "$r" 0 train ouro-crg 2
+bash "$r" 0 local ouro-crg 2
+# 单阶段在第一个 progress.json 出现后即可单独同步。整套 probe / local / eval 待对应阶段齐全。
+bash "$r" cpu tracking ouro-crg train 2
+bash "$r" cpu tracking ouro-crg train 2 --verify
+```
+
+环境与输入沿用 [depth_reuse 的 256k 训练与评测](../depth_reuse/README.md)，需要原 Multi-depth Fisher 出口和锁定的标定 ID。可通过 `LOOPLORA_DATA` 指定数据根目录、`TRAJECTORY_ROOT` 指定输出目录，路径与环境入口见 [run.sh](run.sh)。每个历史出口仅需收集一次。复现多个切换时请先生成所有更早的历史统计。
