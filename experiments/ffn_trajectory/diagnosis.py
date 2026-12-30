@@ -6,7 +6,7 @@ from pathlib import Path
 import os
 
 from experiments.long_training_retention.catalog import digest,require
-from . import records as a
+from . import records as a, positions
 from .metrics import trials
 from .probe_report import table,write_csv,avg
 
@@ -101,7 +101,10 @@ def report(publish=False):
            '「写」平均两种固定读出时的差。两者相加为 TT 减 MM。这一对称分配约定将交互项各分一半。'
            '交互等于 TT − TM − MT + MM。每项旧任务、每次切换等权。Δ新 CE 降为正表示改善增大，Δ旧 KL 为正表示漂移增大。','',
            '只写首位与只写其余位置成对，只写上下文与只写监督位置另成一对。位置限制不重标定，'
-           'RMS 仍对全部有效位置求均方，包括未写入的位置。分区之间的影响不可加。','']
+           'RMS 仍对全部有效位置求均方，包括未写入的位置。分区之间的影响不可加。','',
+           '![各预算下三种位置选择的预测漂移、即时学习与写入幅度](positions.png)','',
+           '下文的“去掉首位”只将第四轮 FFN 增量在首个有效位置清零。原有输入、底座计算、注意力和其他位置的更新都保留。'
+           'MM 和 TT 均使用 Trajectory 选择的通道。MM 与完整训练中单独选通道的 Final 不同。','']
     for tag in a.TAGS:
         groups=check(tag,publish)
         label=tag.split('-')[-1].upper()
@@ -137,10 +140,17 @@ def report(publish=False):
             for name,v in [('全部',''),('只写首位','_first'),('去掉首位','_rest'),('只写上下文','_context'),('只写监督位置','_label')]:
                 masks.append([name,*[f"{avg(arms[m+v],x):.6f}" for x in ('kl','old_rms','new') for m in ('MM','TT')]])
             lines+=table(['写入位置','MM 旧 KL','TT 旧 KL','MM 旧 RMS','TT 旧 RMS','MM 新 CE 降','TT 新 CE 降'],masks)
+            less,n=positions.counts(groups,rate,'TT')
+            drop=1-avg(arms['TT_rest'],'kl')/avg(arms['TT'],'kl')
+            kept=avg(arms['TT_rest'],'new')/avg(arms['TT'],'new')
+            lines+=[f'TT 去掉首位写入后，有 {less}/{n} 个旧任务单元的 KL 下降。'
+                    f'按旧任务再按切换等权，平均 KL 下降 {drop:.2%}，新 CE 降幅为全部位置写入时的 {kept:.2%}。'
+                    '这是两种干预均值的比较，不能解读为首位对总漂移的贡献份额。','']
     a.REPORT.mkdir(parents=True,exist_ok=True)
     (a.REPORT/'diagnosis.md').write_text('\n'.join(lines).rstrip()+'\n')
     for key,data in [('geometry',geom),('interventions',rows),('factorial',splits)]:
         write_csv(a.REPORT/f'{key}.csv',data)
+    positions.plot(rows,RATES)
 
 
 if __name__=='__main__':

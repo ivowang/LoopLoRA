@@ -75,7 +75,9 @@ CRG 的第 2 项 `binary_alternation` 有 256 题。下表只取这一列，列�
 
 [追加步长与插值结果](report/local.md) · [读写交换和位置诊断](report/diagnosis.md) · [干预设计](../../docs/studies/ffn-trajectory/diagnostics.md)　读写交换使用两个网格中的 0.001 与 0.0003。可在同一切换的补点完成后执行 `bash experiments/ffn_trajectory/run.sh 0 decompose ouro-crg 2`。切换齐全后使用 `tracking ouro-crg decompose` 上传并核验。
 
-每个基准有一条原网格、一条补点、一条读写与位置诊断、一条生成汇总和每次切换一条成对训练记录。SwanLab 使用私有项目 `loora`，分组 `ffn-trajectory-ouro-101`。训练记录包括第 1 步、每 10 步和末步，本地密封日志保留逐步值。上传完成后通过 API 逐系列核对远端与本地记录。同步进程中断时继续用原命令和原运行 ID，先逐点核对服务端已接收的值，只补发剩余指标。
+[首位写入对照图](report/positions.png)　两档预算下，关闭 Trajectory 的 BOS 写入均使 73/73 个旧任务单元的 KL 下降。原输入与底座计算保持不变。首位 ID 和目标范围可用 `bash experiments/ffn_trajectory/run.sh cpu positions` 核验。仅在固定真值前缀的局部试步中实施该干预。
+
+每个基准有一条原网格、一条补点、一条读写与位置诊断、一条生成汇总和每次切换一条成对训练记录。SwanLab 使用私有项目 `loora`，分组 `ffn-trajectory-ouro-101`。训练记录包括第 1 步、每 10 步和末步，本地密封日志保留逐步值。上传完成后通过 API 逐系列核对远端与本地记录。[全部 24 条记录](report/swanlab.csv)合计核对 56,788 个标量。同步进程中断时继续用原命令和原运行 ID，先逐点核对服务端已接收的值，只补发剩余指标。
 
 ```bash
 # 在仓库根目录执行。例为第 2 项，替换标签与阶段即可。每次占用一张本地卡，进程结束释放。
