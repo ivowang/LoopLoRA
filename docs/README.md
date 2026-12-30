@@ -4,6 +4,12 @@
 
 新的实验观察随复算脚本、数据和适用范围一起归档到远程 `main`，从本页链接到对应实验。论文中的结果和待验证的方案分开记录。
 
+## Scaling Continual Learning on LoopLMs · 实证研究
+
+[原始协议与接手进展](studies/motivation-handoff/README.md) · [本机复现手册](../experiments/motivation_handoff/README.md) · [九档预算](studies/motivation-handoff/archive/exposure.csv) · [即时与最终逐项分数](studies/motivation-handoff/archive/tasks.csv) · [增加任务数](studies/motivation-handoff/archive/task-count.csv)
+
+沿用 motivation 分支的种子 101 和开发集。训练预算按所有任务合计的监督样本暴露量计。以下此前的研究各自保留原协议。
+
 ## FFN 跨轮轨迹验证 · Ouro 256k
 
 [论文 §4.22](../paper.md#422-同一-ffn-通道的跨轮读出) · [方法与推导](studies/ffn-trajectory/method.md) · [实验协议](../experiments/ffn_trajectory/README.md) · [为什么要同时测试习得和保留](studies/depth-reuse/beyond-mixed.md)
