@@ -24,6 +24,8 @@
 
 ## 2　独立训练与原生生成
 
+[16 对完整训练曲线](report/training.md)　每个分支合计 28,272 次更新。末 100 步目标 token 加权 CE 在 Trajectory 上更低的次数为 CRG 3/9、TRACE 1/7。CRG 两分支都未触及 0.10 上限。TRACE 按切换等权的层更新缩放比例为 Final 9.96%、Trajectory 12.73%。
+
 [同一切换集合上的原 Multi-depth Fisher](report/reference.md)　CRG 每次切换的平均新题增益与旧题变化为 +51.693 和 −0.351。TRACE 对应为 +32.373 和 −0.571。旧题变化把同一任务里的失分和回升都计入，详见逐题分解。
 
 - Final 和 Trajectory 各 16 个独立分支。每层 4 个向量，第四轮归一化前写入，按 [方法文档](../../docs/studies/ffn-trajectory/method.md) 归一化并约束。AdamW，学习率 0.001，默认动量，权重衰减 0，梯度裁剪 1。只用 CE4，原批次的监督 token 数含 EOS。每次切换重置，训练到原阶段最后一步，无开发集早停。前三轮完全冻结，两臂可共用同一微批次的前三轮计算。额外记录分段损失、更新量和预算缩放。

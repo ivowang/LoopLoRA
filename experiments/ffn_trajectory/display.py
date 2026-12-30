@@ -90,7 +90,7 @@ def learning(rows):
         fig.legend(handles=labels,frameon=False,loc='upper right',ncol=2,bbox_to_anchor=(.975,.972))
         for i,((tag,k),ax) in enumerate(zip(stages,axes.flat,strict=True)):
             series=[]
-            title=tag.split('-')[-1].upper()+f" {k}  /  "+a.ledger.TASKS[tag][k-1]
+            title=tag.split('-')[-1].upper()+f" {k}  /  "+a.ledger.TASKS[tag][k-1].replace('_',' ')
             for m in arms:
                 r=lookup[tag,k,m]
                 values=[r[f'ce{j}'] for j in range(1,11)]
@@ -99,7 +99,7 @@ def learning(rows):
             if min(series)>0 and max(series)>min(series)*12:
                 ax.set_yscale('log')
                 title+='  (log)'
-            ax.set_title(title,loc='left',weight='bold',size=10)
+            ax.set_title(title,loc='left',weight='bold',size=9.3)
             ax.set_xlim(-2,102)
             ax.set_xticks([0,50,100])
             ax.grid(axis='y',alpha=.28)
@@ -116,7 +116,7 @@ def learning(rows):
 
 def training(rows):
     lines=['# 独立分支训练记录','',
-           '[结果汇总](README.md) · [实验协议](../README.md) · [全精度统计与十段曲线](training.csv) · [逐步原始摘要](../records)','',
+           '[实验协议](../README.md) · [全精度统计与十段曲线](training.csv) · [逐步原始摘要](../records)','',
            '每次切换从上一项 Fisher 检查点出发，前三轮相同，第四轮两条分支各自反传。每条分支固定 24 层各 4 个通道，'
            '仅训练 196,608 个输出参数。每项任务用各自的 AdamW，从全零输出开始，使用同一批训练 ID 和目标 token。'
            '表中每一步损失对应更新前的末轮 CE。两个分支的第 1 步损失逐切换完全相同。','',
