@@ -1,4 +1,56 @@
-# LoopLoRA 用多深度 Fisher 约束循环语言模型的持续更新
+# Scaling Continual Learning on Looped Transformers
+
+**在 Looped Transformer 上，什么条件下串行学习可以接近混合训练？**
+
+[实验协议](docs/motivation/protocol.md) · [训练量曲线](docs/motivation/exposure/README.md) · [任务数曲线](docs/motivation/task-count/README.md) · [逐任务查分](docs/motivation/README.md#按训练量查逐任务分数) · [各档分差](docs/empirical_study/serial-vs-mixed.md) · [复现记录](docs/studies/motivation-handoff/README.md)
+
+## 比较设置
+
+原实验使用 Ouro-1.4B Base 的四轮循环和 Inkling 2 Mini Base 的三轮循环。两者只在原生末轮计算答案交叉熵。CRG Algorithmic 的十项任务按发布顺序排列，TRACE 的八项任务采用顺序 1。下表使用原机开发集结果，训练种子为 101。CRG 统计各任务的 pass@1，TRACE 统计各任务的原始指标。均在基准内等权平均并换算为百分制。
+
+- **训练量。** 固定完整任务集合，总样本暴露量从 1k 到 256k 逐档翻倍。1k 表示参与监督更新的 1,000 条次，重复样本重复计数。CRG 的训练池共 16,000 条，TRACE 共 7,047 条。每档串行训练从底座独立开始，混合组取同一条全任务训练轨迹上的对应快照。
+- **已见任务数。** 在 Ouro × CRG 上，分别固定每项 400、1,600、6,400、12,800 和 25,600 条次，依次加入任务。第 $k$ 阶段只比较前 $k$ 项。混合对照仅用相同的 $k$ 项及相同的累计暴露量训练。
+- **训练方式。** 批内混合 LoRA 和串行原始 LoRA 全程训练同一组 rank-8 Q/V 因子，学习率 0.0003，AdamW 连续更新。串行原始 LoRA 只覆盖 Ouro × CRG。串行 InfLoRA 在四组上均有记录，每项每个投影的秩上限为 8，固定输入方向，训练输出因子，学习率 0.0005，每项重建 AdamW。标定前向单列。每组对照按任务匹配训练样本和重复次数，并匹配总更新步数和监督 token 总量。批内按监督 token 数归一化。
+
+## 即时成绩、最终成绩与混合对照
+
+令 $P_{j,i}$ 为串行训练学完第 $j$ 项后在任务 $i$ 上的分数。$M_i$ 为相同预算下混合模型的分数，$I_i=P_{i,i}$ 为刚学完该任务时的分数，$F_i=P_{T,i}$ 为学完全部 $T$ 项后的分数。用 $M,I,F$ 表示各自的任务均值。$I$ 汇总了不同阶段的检查点，$M$ 和 $F$ 各对应一个终点模型。
+
+$$
+F-M = (I-M) + (F-I).
+$$
+
+沿用原报告的串行减混合方向。$I-M$ 比较两个训练时点和数据历史不同的模型。$F-I$ 是同一串行轨迹上各项后续变化的均值，含末项的零变化。净变化允许得分与失分相抵。表中分差按未舍入值计算，单位为百分点。
+
+### 总暴露量 256k
+
+| 底座 × 基准 | 串行方法 | 混合 $M$ | 即时 $I$ | 最终 $F$ | $I-M$ | $F-I$ | $F-M$ |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Ouro × CRG | 原始 LoRA | 55.20 | 54.77 | 25.94 | −0.43 | −28.83 | −29.26 |
+| Ouro × CRG | InfLoRA | 55.20 | 55.00 | 54.88 | −0.20 | −0.12 | −0.31 |
+| Ouro × TRACE | InfLoRA | 57.30 | 52.94 | 51.05 | −4.36 | −1.90 | −6.26 |
+| Inkling × CRG | InfLoRA | 52.89 | 50.16 | 49.88 | −2.73 | −0.27 | −3.01 |
+| Inkling × TRACE | InfLoRA | 65.42 | 65.86 | 64.68 | +0.44 | −1.18 | −0.74 |
+
+[原机未舍入均分](docs/studies/motivation-handoff/archive/exposure.csv) · [逐项原始分数](docs/studies/motivation-handoff/archive/tasks.csv) · [逐题得失](docs/motivation/notes/plain.md)
+
+### 均分与逐任务分差
+
+四组共 36 个 InfLoRA 终点，其中 12 个的最终平均分与混合组相差不超过 1 分。这 12 个终点中有 9 个至少一项任务落后混合组超过 5 分。把均分范围扩至 2 分，对应计数为 24 和 19。以上是对原有曲线的事后计数。原实验未预设等效界限，同一组中的九个混合终点共享训练轨迹。[分档明细和计算口径](docs/empirical_study/serial-vs-mixed.md)
+
+在 [Ouro × CRG 16k](docs/motivation/notes/task-count.md#从九项到十项)，InfLoRA 与十任务混合模型相比，前九项共多答对 34 题。最后一项 `ab` 在两组中分别答对 131 和 197 题，各 256 题，分差为 −25.78 分。该项的即时检查点即最终检查点。十项合计少答对 32 题，均分相差 −1.25 分。
+
+在 [Ouro × TRACE](docs/motivation/exposure/ouro-trace/immediate.md)，64k 与 256k 两档的 $F-M$ 分别为 +0.40 和 −6.26 分。对应的 $I-M$ 分别为 +0.19 和 −4.36 分，$F-I$ 分别为 +0.21 和 −1.90 分。两档串行模型独立训练。
+
+### 计分与换机复现
+
+- [TRACE 格式复算](docs/motivation/notes/trace.md)保留原回答。Inkling × TRACE 2k 的 InfLoRA 与混合终点差值，按原指标为 −32.32 分，按五项任务的空白复算规则为 −10.84 分。原表保留原指标。
+- [固定权重复评](docs/studies/motivation-handoff/replication/README.md)在 A800 上重新合并原机因子并生成。Inkling × TRACE 256k 的 InfLoRA 与混合组分差在原机为 −0.739 分，在接收端为 +0.104 分。复评与重训数据单独保存。
+
+<details>
+<summary>历史稿件 · LoopLoRA 方法、seed 11 实验与原数据量曲线（第 4.9 节）</summary>
+
+## LoopLoRA 用多深度 Fisher 约束循环语言模型的持续更新
 
 ## 摘要
 
@@ -450,3 +502,5 @@ Ouro × CRG 的[五档任务数曲线](docs/motivation/task-count/README.md)显�
 所有复测进程中实测的 Q/V 投影都与从冻结权重及 LoRA 因子独立计算的权重逐位一致。Ouro 的两个基准还分别用另一个新进程生成末步结果，再评测倒数第二个检查点并切回末步。该进程的末步分数为 TRACE 56.78、CRG 46.825，切换前后的末步输出逐条相同。与表中复测 1 相比，TRACE 有 573 条、CRG 有 400 条文本不同。 [复测设置与检查点切换](experiments/mixed-lora-seed11/README.md#最后一步的重复生成)
 
 旧版 TRACE 辅助监督实验、早期硬谱分段、路由探索和多深度对照保存在独立实验归档。 [补充实验与历史记录](docs/archive.md)
+
+</details>

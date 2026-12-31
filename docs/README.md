@@ -1,8 +1,20 @@
-# LoopLoRA 文档
+# Scaling Continual Learning on Looped Transformers
 
-本分支的[动机实验报告总入口](motivation/README.md)按研究问题、模型与基准、训练量和串行方法组织。继续独立的 Scaling Continual Learning on LoopLMs 实证研究，请从[换机接手指南](motivation/handoff/README.md)开始。
+在 `empirical_study` 分支维护[论文与结果](../paper.md)。原实验使用开发集、seed 101 和原生循环深度。下表中的原机数据与换机复现结果分别统计。
 
-以 main 分支上的论文草稿为写作入口。本页索引完整分数、方法定义、复现实验和运行日志。 [paper.md](../paper.md) · [共享 LoRA 与多深度 Fisher](studies/shared-fisher-lora/method.md) · [指标定义](../paper.md#43-指标与矩阵)
+| 要查的内容 | 入口 |
+| --- | --- |
+| 研究范围、任务顺序与训练配方 | [原实验索引](motivation/README.md) · [协议](motivation/protocol.md) · [训练代码](../experiments/inflora_scaling/) |
+| 训练量变化与每项任务的表现 | [九档曲线](motivation/exposure/README.md) · [即时与最终分](motivation/README.md#按训练量查逐任务分数) · [指标表](motivation/tables/README.md) |
+| 串行减混合的均分差与逐任务差异 | [45 组终点分解](empirical_study/serial-vs-mixed.md) |
+| 每增加一项任务，旧任务的表现怎样变化 | [逐阶段矩阵](motivation/task-count/README.md) · [前缀比较](motivation/notes/task-count.md) |
+| 历史数据与换机复现 | [归档 CSV](studies/motivation-handoff/archive/README.md) · [复评和重训](studies/motivation-handoff/replication/README.md) · [本机命令](../experiments/motivation_handoff/README.md) · [源机交接](motivation/handoff/README.md) |
+| 其他历史实验 | [全参微调深度对照](motivation/archive/depth/extension/README.md) · [其他配方](motivation/archive/README.md) |
+
+<details>
+<summary>历史资料 · LoopLoRA 方法实验、指标与复现</summary>
+
+[历史论文内容](../paper.md#实验结果汇总) · [共享 LoRA 与多深度 Fisher](studies/shared-fisher-lora/method.md) · [指标定义](../paper.md#43-指标与矩阵)
 
 ## 论文与数据索引
 
@@ -81,3 +93,5 @@
 ## 补充实验与历史记录
 
 [历史研究线、配方和结果](archive.md)
+
+</details>

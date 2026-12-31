@@ -1,15 +1,21 @@
-# LoopLoRA · motivation
+# Scaling Continual Learning on Looped Transformers
 
-**[换机接手 Scaling Continual Learning on LoopLMs](docs/motivation/handoff/README.md)** · [内网迁移与环境](docs/motivation/handoff/environment.md) · [检查点与续接](docs/motivation/handoff/runs.md)
+**在 Looped Transformer 上，什么条件下串行学习可以接近混合训练？**
 
-## [动机实验报告总入口](docs/motivation/README.md)
+本文的写作、实验与复现工作在 `empirical_study` 分支进行。原实验来自 `motivation`，换机复现记录来自 `main`。两条历史分支保留原状。
 
-本分支比较批内混合 LoRA、串行原始 LoRA 和串行 InfLoRA。按[增加每项数据量](docs/motivation/exposure/README.md)或[增加已训练任务数](docs/motivation/task-count/README.md)查看曲线、即时成绩和最终成绩。[旧版实验](docs/motivation/archive/README.md)单独归档。
+| 入口 | 内容 |
+| --- | --- |
+| [论文与主要数据](paper.md) · [文档索引](docs/README.md) | 实验设定、即时分与最终分、逐任务差距 |
+| [原实验总览](docs/motivation/README.md) · [比较协议](docs/motivation/protocol.md) | 两个底座、两个基准、三种训练方式的覆盖范围 |
+| [训练量曲线](docs/motivation/exposure/README.md) · [逐任务查分](docs/motivation/README.md#按训练量查逐任务分数) | 固定任务集合，比较 1k 到 256k 的九档样本暴露量 |
+| [任务数曲线](docs/motivation/task-count/README.md) | Ouro × CRG 五档训练量，每个阶段只比较同一组已见任务 |
+| [历史数据与复现记录](docs/studies/motivation-handoff/README.md) · [本机复现命令](experiments/motivation_handoff/README.md) | 原机汇总、换机复评和重训分别保存 |
 
-[按模型、基准、方法和训练量查分](docs/motivation/README.md#按训练量查逐任务分数) · [结果解读](docs/motivation/notes/README.md) · [论文第 4.9 节](paper.md#49-混合训练与串行训练的数据量曲线)
+原实验使用 seed 101 和开发集。源机的[交接说明](docs/motivation/handoff/README.md)记录当时的分支、路径和环境。复现固定版本时请按本机复现命令操作。
 
 <details>
-<summary>主实验与论文资料（seed 11）</summary>
+<summary>历史资料 · LoopLoRA 方法实验（seed 11）</summary>
 
 LoopLoRA 在冻结循环核的各轮复用逐任务 LoRA 增量。它用多个读出标定共享权重的低秩 Fisher 摘要，并约束后续任务引入的历史权重位移。两档主实验秩为 8 和 32。 [论文草稿](paper.md) · [写作与结果索引](docs/README.md) · [方法推导](docs/studies/shared-fisher-lora/method.md)
 
