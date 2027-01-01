@@ -35,6 +35,7 @@ def normalize(row):
 
 
 def number(x):
+    x = re.sub(r"(?:\^\s*(?:\\circ|\{\\circ\})|°)$", "", x).rstrip()
     if re.fullmatch(r"[-+]?\d{1,3}(?:,\d{3})+(?:\.\d+)?", x):
         x = x.replace(",", "")
     if re.fullmatch(r"[-+]?(?:\d+(?:\.\d*)?|\.\d+)", x):
@@ -86,7 +87,8 @@ def equal(pred, gold):
     if (
         not eligible(pred)
         or not eligible(gold)
-        or (g is not None and ("," in pred or "=" in pred or " or " in pred))
+        or re.search(r"\\(?:approx|simeq|sim|to|Rightarrow|implies)\b|≈", pred)
+        or (g is not None and not arithmetic(pred))
     ):
         return False
     from math_verify import verify
@@ -95,8 +97,16 @@ def equal(pred, gold):
     return bool(lhs and rhs and verify(lhs, rhs, strict=True, timeout_seconds=1))
 
 
+def arithmetic(text):
+    """The fallback parser can otherwise discard an unrelated expression suffix."""
+    allowed = r"\\(?:frac|sqrt|left|right|cdot|times|div|pi|sin|cos|tan|log|ln|binom)\b"
+    rest = re.sub(allowed, "", text)
+    return re.fullmatch(r"[0-9.\s+*/^(){}\[\]|-]+", rest) is not None
+
+
 def evaluate(answer, truth):
-    value = boxed(answer.split("</think>")[-1])
+    final = answer.rsplit("</think>", 1)[-1]
+    value = None if "<think>" in final else boxed(final)
     if not value:
         return {"score": False, "status": "invalid_answer"}
     ok = equal(clean(value), truth["gold"])

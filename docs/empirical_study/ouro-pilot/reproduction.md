@@ -64,3 +64,14 @@ CUDA_VISIBLE_DEVICES=0 "$vp" -m experiments.posttraining.evaluate --points "${en
 ```
 
 开发面板中的 ARC 与外部选择题使用 vLLM 的 `allowed_token_ids`，将单步贪心选择限制在原题有效选项。代码与数学文本最多生成 1,024 token。外部代码套件使用完整函数或标准输入输出协议，评测时同训练阶段一样通过隔离判题器。保留的 32 道检查题不参与学习或报告均分。
+
+## 训练日志
+
+每步原始记录先在本机封存。核验后，用已登录 SwanLab 的独立环境同步白名单中的数值并从服务端逐步回读。运行时使用 SwanLab 0.10.7，实验组为 `ouro-continual-posttraining-101`。凭证、程序、题面、回答、逐题奖励和模型权重不上传。
+
+```bash
+for arm in warm seq-sft mixed-sft seq-rl mixed-rl; do
+    "$track" -m experiments.posttraining.tracking "$arm"
+    "$track" -m experiments.posttraining.tracking "$arm" --verify
+done
+```

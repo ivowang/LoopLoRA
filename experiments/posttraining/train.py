@@ -282,6 +282,7 @@ def execute(arm):
         settings=conf,
         corpus=digest(manifest()),
         model=receipt["base_weights"],
+        verifier=receipt["verifier"],
         order=order,
         warm=None if warm else sha(parent),
         initial=fingerprint(policy),

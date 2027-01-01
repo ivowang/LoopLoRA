@@ -1,4 +1,5 @@
 from collections import Counter
+from .data import CodeIndex
 import pytest
 
 from .data import fingerprint, Similarity, turns, split_verified, schedule_hashes, prepared_prompt
@@ -16,6 +17,27 @@ def test_visible_input_drops_assistant():
     row["messages"].append({"role": "user", "content": "More"})
     with pytest.raises(ValueError):
         turns(row)
+
+
+def test_code_semantics_conservative_exclusion():
+    index = CodeIndex(["goHome"])
+    assert index.match_or_add(dict(function="Go_home", inputs=[[]], outputs=[2])) == "public/function"
+    assert index.match_or_add(dict(function="add", inputs=["1", "2"], outputs=["3", "4"])) is None
+    assert index.match_or_add(dict(function="add", inputs=["5"], outputs=["4"])) == "pilot/function"
+    assert (
+        index.match_or_add(dict(function="different", inputs=["2", "1"], outputs=["4", "3"]))
+        == "pilot/tests"
+    )
+    assert index.match_or_add(dict(function=None, inputs=["1", "2"], outputs=["2", "3"])) is None
+    assert index.match_or_add(dict(function=None, inputs=["1", "2"], outputs=["3", "5"])) is None
+
+
+def test_multiple_different_tests_required():
+    index = CodeIndex([])
+    for inputs, outputs in [(["1"], ["2"]), (["1", "3"], ["2", "2"]), (["1", "3"], ["2", " 2\n"])]:
+        assert (
+            index.match_or_add(dict(function=None, inputs=inputs, outputs=outputs)) == "constant_tests"
+        )
 
 
 def test_exclusion_ignores_presentation_and_overlap():

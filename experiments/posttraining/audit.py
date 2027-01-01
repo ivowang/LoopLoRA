@@ -8,8 +8,8 @@ import math
 import os
 from statistics import mean
 
-from .common import digest, manifest, root, sha, subset, write
-from .data import exclusions, fingerprint, prepared_prompt, SPLITS, turns
+from .common import digest, manifest, root, sha, subset, write, verifier_hash
+from .data import CodeIndex, exclusions, fingerprint, prepared_prompt, SPLITS, turns
 from .decode import prompt_ids, seed_for
 from .policy import DOMAINS
 from .scoring import score
@@ -47,6 +47,7 @@ def verify_data():
         "Seed collision",
     )
     checks = {}
+    code_index = CodeIndex.from_public()
     for domain in DOMAINS:
         ref = report["domains"][domain]
         require(
@@ -60,6 +61,8 @@ def verify_data():
                 text[raw["custom_id"]] = raw
         group = [r for r in rows if r["domain"] == domain]
         for row in group:
+            if domain == "code":
+                require(code_index.match_or_add(row["truth"]) is None, "Overlapping function or cases")
             q = turns(text[row["key"]])
             require(digest(fingerprint(q)) == row["prompt_hash"], "Incorrect raw question")
             require(index.match(q) is None, "Duplicate or public question")
@@ -85,6 +88,7 @@ def verify_data():
     )
     out = dict(
         manifest=digest(report),
+        verifier=verifier_hash(),
         checks=checks,
         base_weights=model_sha,
         trainable_parameters=24 * 2 * 2 * 2048 * 8,
@@ -113,7 +117,18 @@ def confirm_batch(ids, replies, tokens, reward):
 def summary(rows):
     out = {
         key: sum(r[key] for r in rows)
-        for key in ("tokens", "inputs", "learn_s", "generate_s", "judge_s", "sync_s")
+        for key in (
+            "tokens",
+            "inputs",
+            "learn_s",
+            "generate_s",
+            "judge_s",
+            "sync_s",
+            "reference_s",
+            "forward_s",
+            "backward_s",
+            "optimizer_s",
+        )
         if key in rows[0]
     }
     out.update(

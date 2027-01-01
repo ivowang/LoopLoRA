@@ -33,3 +33,24 @@ def test_option():
     for output in ([34, 13], [14], []):
         with pytest.raises(ValueError):
             options_check(rows[0], {"ids": output})
+
+
+def test_scoring_requires_matching_frozen_inputs(tmp_path, monkeypatch):
+    from . import evaluate
+    from .common import digest
+
+    monkeypatch.setenv("PS_DATA", str(tmp_path))
+    folder = tmp_path / "external"
+    folder.mkdir()
+    (folder / "math500.jsonl").write_text("modified\n")
+    with pytest.raises(ValueError, match="suite"):
+        evaluate.label_hash("math500")
+    cfg = dict(weights={"adapter": "new"}, corpus=digest({"same": True}), labels="label")
+    monkeypatch.setattr(evaluate, "manifest", lambda: {"same": True})
+    monkeypatch.setattr(evaluate, "label_hash", lambda name: "label")
+    with pytest.raises(ValueError):
+        evaluate.validate_draw(cfg, {"adapter": "old"}, "math500")
+    evaluate.validate_draw(cfg, {"adapter": "new"}, "math500")
+    cfg["corpus"] = "different"
+    with pytest.raises(ValueError):
+        evaluate.validate_draw(cfg, {"adapter": "new"}, "math500")

@@ -5,9 +5,10 @@ import fcntl
 import gzip
 import json
 import os
+from pathlib import Path
 import time
 
-from .common import atomic, digest, encode, manifest, root, sha, subset, write
+from .common import atomic, data_root, digest, encode, manifest, root, sha, subset, write, verifier_hash
 from .decode import Decoder
 from .external import datasets, examples, DEV, MC
 from .policy import Policy, DOMAINS
@@ -104,7 +105,31 @@ def ensure_weights(arm, step):
             or record["checkpoint"] != sha(checkpoint(arm, step))
         ):
             raise ValueError("Checkpoint checksum mismatch")
-    return dict(warm=sha(warm), adapter=sha(checkpoint(arm, step)) if step else None)
+    return dict(
+        warm=sha(warm), adapter=sha(checkpoint(arm, step)) if step else None, verifier=verifier_hash()
+    )
+
+
+def label_hash(name):
+    if name in DOMAINS:
+        actual = sha(root() / "corpus" / "dev.jsonl")
+        expected = manifest()["splits"]["dev"]["sha256"]
+    else:
+        actual = sha(data_root() / "external" / (name + ".jsonl"))
+        public = json.loads((Path(__file__).parent / "public" / "manifest.json").read_text())
+        expected = public["suites"][name]["sha256"]
+    if actual != expected:
+        raise ValueError(f"Different evaluation suite {name}")
+    return actual
+
+
+def validate_draw(cfg, weights, name):
+    if (
+        cfg["weights"] != weights
+        or cfg["corpus"] != digest(manifest())
+        or cfg["labels"] != label_hash(name)
+    ):
+        raise ValueError("Predictions do not match the evaluation inputs")
 
 
 def draw_one(decoder, point, mode, depth, name, weights):
@@ -120,6 +145,7 @@ def draw_one(decoder, point, mode, depth, name, weights):
         mode=mode,
         suite=name,
         weights=weights,
+        labels=label_hash(name),
         n=len(rows),
         group=g,
         length=limit,
@@ -190,6 +216,7 @@ def grade_one(tok, point, mode, depth, name):
         if sha(file) != metadata["sha256"]:
             raise ValueError("Changed answers")
         cfg = metadata["settings"]
+        validate_draw(cfg, ensure_weights(*parse(point, mode, depth)), name)
         if (cfg["point"], cfg["mode"], cfg["depth"], cfg["suite"], cfg["group"]) != (
             point,
             mode,
@@ -203,7 +230,11 @@ def grade_one(tok, point, mode, depth, name):
         summary = folder / "complete.json"
         if summary.exists():
             prior = json.loads(summary.read_text())
-            if prior["draw"] != sha(file) or prior["scores"] != sha(folder / "scores.json.gz"):
+            if (
+                prior["draw"] != sha(file)
+                or prior["scores"] != sha(folder / "scores.json.gz")
+                or prior["inputs"] != digest(cfg)
+            ):
                 raise ValueError("Changed evaluation")
             return
         labels = panel(name, tok, True)
@@ -232,6 +263,7 @@ def grade_one(tok, point, mode, depth, name):
         gzip_write(score_file, outputs)
         result = dict(
             draw=sha(file),
+            inputs=digest(cfg),
             scores=sha(score_file),
             seconds=time.monotonic() - t0,
             n=len(outputs),

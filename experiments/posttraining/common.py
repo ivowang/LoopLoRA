@@ -64,6 +64,11 @@ def manifest():
     return json.loads((root() / "corpus" / "manifest.json").read_text())
 
 
+def verifier_hash():
+    sources = ("code_judge.py", "_code_worker.py", "instructions.py", "math_judge.py", "scoring.py")
+    return digest({name: sha(Path(__file__).parent / name) for name in sources})
+
+
 def verified_corpus():
     receipt = json.loads((root() / "corpus" / "audit.json").read_text())
     if receipt["manifest"] != digest(manifest()) or any(
@@ -72,6 +77,8 @@ def verified_corpus():
         raise ValueError("Unverified corpus")
     if receipt["base_weights"] != sha(Path(os.environ["BASE_MODEL"]) / "model.safetensors"):
         raise ValueError("Model checksum differs from the data audit")
+    if receipt["verifier"] != verifier_hash():
+        raise ValueError("Verifier changed after data audit")
     return receipt
 
 

@@ -74,6 +74,51 @@ class Similarity:
         return None
 
 
+class CodeIndex:
+    """Also exclude repeat code interfaces and identical suites of normalized cases."""
+
+    def __init__(self, public):
+        self.public = {self.key(s) for s in public}
+        self.functions = set()
+        self.tests = set()
+
+    @staticmethod
+    def key(name):
+        return (name or "").casefold().replace("_", "")
+
+    @classmethod
+    def from_public(cls):
+        names = []
+        for name in ("humanevalplus", "mbppplus", "livecodebench_v6_prompts"):
+            with (data_root() / "external" / (name + ".jsonl")).open() as f:
+                for line in f:
+                    row = json.loads(line)
+                    if name == "livecodebench_v6_prompts":
+                        names.extend(re.findall(r"\bdef\s+(\w+)\s*\(", row["starter_code"]))
+                    else:
+                        names.append(row["entry_point"])
+        return cls(names)
+
+    def match_or_add(self, truth):
+        name = self.key(truth["function"])
+        if name and name in self.public:
+            return "public/function"
+        if name and name in self.functions:
+            return "pilot/function"
+        outputs = truth["outputs"] if name else [s.strip() for s in truth["outputs"]]
+        if len(set(map(digest, truth["inputs"]))) < 2 or len(set(map(digest, outputs))) < 2:
+            return "constant_tests"
+        cases = digest(
+            sorted(digest(pair) for pair in zip(truth["inputs"], truth["outputs"], strict=True))
+        )
+        if cases in self.tests:
+            return "pilot/tests"
+        if name:
+            self.functions.add(name)
+        self.tests.add(cases)
+        return None
+
+
 def turns(row):
     ms = row["messages"]
     roles = [m["role"] for m in ms]
@@ -205,6 +250,7 @@ def make_domain(domain, tok, index):
     random.Random("pilot/101/select/" + domain).shuffle(raw)
     keep = []
     selected = set()
+    code_index = CodeIndex.from_public() if domain == "code" else None
     workers = 12 if domain == "code" else 1
     with ThreadPoolExecutor(workers) as pool:
         for i in range(0, len(raw), 64):
@@ -232,6 +278,8 @@ def make_domain(domain, tok, index):
                     counts[item] += 1
                 elif item["uid"] in selected:
                     counts["repeated_id"] += 1
+                elif code_index and (reason := code_index.match_or_add(item["truth"])):
+                    counts[reason] += 1
                 else:
                     selected.add(item["uid"])
                     index.add(turns(row), "pilot/" + domain)

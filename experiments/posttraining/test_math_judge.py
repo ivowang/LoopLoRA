@@ -37,3 +37,30 @@ def test_math(ans, ref, want):
 def test_no_empty_truth():
     with pytest.raises(ValueError):
         normalize({"ground_truth": ""})
+
+
+@pytest.mark.parametrize(
+    "bad",
+    [
+        r"<think>reason \boxed{2}",
+        r"\boxed{1+1\approx 20}",
+        r"\boxed{2\sim 5}",
+        r"\boxed{2 \ne 5}",
+        r"\boxed{2\unknown}",
+        r"\boxed{2<3}",
+        r"\boxed{2\approx 5}",
+        r"\boxed{1+1\quad \text{or }1}",
+    ],
+)
+def test_unfinished_and_partial_numeric(bad):
+    assert not evaluate(bad, {"gold": "2"})["score"]
+
+
+def test_finished_thinking_arithmetic():
+    assert evaluate(r"<think>inspect</think> answer \boxed{\sqrt{4}}", {"gold": "2"})["score"]
+
+
+def test_degree_suffix_on_scalar():
+    for s in (r"90^\circ", r"90^{\circ}", "90°"):
+        assert evaluate(r"\boxed{" + s + "}", {"gold": "90"})["score"]
+        assert not evaluate(r"\boxed{" + s + "}", {"gold": "9"})["score"]

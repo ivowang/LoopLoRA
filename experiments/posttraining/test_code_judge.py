@@ -8,6 +8,21 @@ import pytest
 
 from experiments.posttraining import code_judge as judge
 
+
+@pytest.mark.skipif(not hasattr(os,"memfd_create"), reason="Linux memfd required")
+@pytest.mark.parametrize("entered", [True, False])
+def test_classify_timeout_by_isolation_marker(monkeypatch, entered):
+    def hang(command, **kwargs):
+        if entered:
+            os.write(kwargs["stdout"].fileno(), b"!")
+        raise judge.subprocess.TimeoutExpired(command, 3)
+    monkeypatch.setattr(judge.subprocess, "run", hang)
+    if entered:
+        assert judge._run("pass", [""]) is None
+    else:
+        with pytest.raises(RuntimeError, match="isolation"):
+            judge._run("pass", [""])
+
 linux_root = pytest.mark.skipif(
     sys.platform != "linux" or os.geteuid() != 0,
     reason="worker requires Linux with chroot and privilege-drop capabilities",

@@ -47,13 +47,14 @@ def _run(code: str, inputs: list, *, function=None, comparison=None, timeout=Non
                 timeout=timeout if timeout is not None else (40 if comparison else 3),
             )
         except subprocess.TimeoutExpired:
-            return None
+            proc = None
         channel.seek(0)
         if channel.read(1) != b"!":
+            reason = "timeout" if proc is None else f"exit status {proc.returncode}"
             raise RuntimeError(
-                f"judge worker failed to enter isolation (exit status {proc.returncode})"
+                f"judge worker failed to enter isolation ({reason})"
             )
-        if proc.returncode != 0:
+        if proc is None or proc.returncode != 0:
             return None
         try:
             actual = json.load(channel)
