@@ -2,7 +2,6 @@
 
 from pathlib import Path
 import argparse
-import csv
 import numpy as np
 
 from .cohorts import cohort_rows
@@ -19,7 +18,8 @@ from .comparisons import (
     vs_start,
 )
 from .records import ARMS, DEV, PUBLIC, collect, aligned, stage_scores, read, ledger, blocks
-from .common import root, atomic, digest, subset
+from .common import root, digest, subset
+from .formatting import write_csv
 
 DOCS = Path(__file__).resolve().parents[2] / "docs" / "empirical_study" / "ouro-pilot"
 OUT = DOCS / "tables"
@@ -234,15 +234,7 @@ def instruction_metrics(panels, counts):
 
 
 def emit(name, records):
-    if not records:
-        return
-    keys = list(dict.fromkeys(k for record in records for k in record))
-    with atomic(OUT / (name + ".csv")) as tmp:
-        with tmp.open("w", newline="") as f:
-            writer = csv.DictWriter(f, fieldnames=keys, lineterminator="\n")
-            writer.writeheader()
-            for row in records:
-                writer.writerow({k: (round(v, 8) if type(v) is float else v) for k, v in row.items()})
+    write_csv(OUT / (name + ".csv"), records)
 
 
 def archives():

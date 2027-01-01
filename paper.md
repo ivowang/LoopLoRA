@@ -2,7 +2,7 @@
 
 **在 Looped Transformer 上，什么条件下串行学习可以接近混合训练？**
 
-[实验协议](docs/motivation/protocol.md) · [训练量曲线](docs/motivation/exposure/README.md) · [任务数曲线](docs/motivation/task-count/README.md) · [逐任务查分](docs/motivation/README.md#按训练量查逐任务分数) · [各档分差](docs/empirical_study/serial-vs-mixed.md) · [复现记录](docs/studies/motivation-handoff/README.md)
+[实验协议](docs/motivation/protocol.md) · [训练量曲线](docs/motivation/exposure/README.md) · [任务数曲线](docs/motivation/task-count/README.md) · [逐任务查分](docs/motivation/README.md#按训练量查逐任务分数) · [各档分差](docs/empirical_study/serial-vs-mixed.md) · [三领域 SFT 与 GRPO](docs/empirical_study/ouro-pilot/results.md) · [复现记录](docs/studies/motivation-handoff/README.md)
 
 ## 比较设置
 
@@ -158,6 +158,19 @@ MMLU-Pro 中，共同起点、串行 SFT、混合 SFT 依次答对 4,486、4,405
 MMLU-Pro 上 GRPO 串行和混合分别有 226 和 778 题仅本组答对。在共同起点答错的题中，分别有 64 和 569 题仅本组答对。在起点答对的题中，这两个计数为 162 和 209。两部分的净差为 −505、−47 题，合计 −552 题，分差 −4.59 个百分点，95% 区间 [−5.10, −4.07]。两组选择 A 的次数分别为 5,178 和 3,391。[按起点拆分的逐项计数](docs/empirical_study/ouro-pilot/tables/gap-sources.csv) · [选项顺序核验](docs/empirical_study/ouro-pilot/mmlu-check.md)
 
 IFEval 上 GRPO 的串行和混合分差为 −3.51 个百分点。两组因长度上限停止且通过全部约束的回答分别有 55 和 72 条。将这部分记零分，分差为 −0.37 个百分点。IFBench 上分别有 11 和 17 条，分差由 −2.67 变为 −0.67 个百分点。以上复算使用同一批回答。[截断敏感性](docs/empirical_study/ouro-pilot/tables/cap-sensitivity.csv)
+
+### MMLU-Pro 选项位置与起点拆分
+
+在外部首评之后增加选项顺序检查。每题有 $K$ 个选项，$3\leq K\leq10$。对同一道题的选项内容做 $K$ 次循环移位，含原序。字母固定，每个选项内容在各位置出现一次，金标随内容移动。对共同起点和四个终点共生成 569,950 个单字母选择。每一题在同一进程中评测全部权重和全部移位，固定六处归约分块为 1024。先在题内平均，再在 12,032 道题之间等权平均。区间按问题配对重采样。
+
+| 目标 | 同进程原序差 | 循环串行 | 循环混合 | 循环差与 95% 区间 | 循环差减原序差与 95% 区间 |
+| --- | ---: | ---: | ---: | --- | --- |
+| SFT | −0.17 | 36.92 | 36.58 | +0.34 [+0.20, +0.48] | +0.51 [+0.18, +0.86] |
+| GRPO | −4.76 | 36.43 | 40.99 | −4.56 [−4.79, −4.32] | +0.21 [−0.25, +0.65] |
+
+首评中，共同起点错选 A 的 3,718 道题里，串行 GRPO 和混合 GRPO 在终点分别答对 20 和 463 道。共同起点选其他错误字母的 3,828 道题里，分别答对 136 和 198 道。起点答对的 4,486 道题里，分别仍答对 4,209 和 4,256 道。三组净差依次为 −443、−62 和 −47 道。
+
+对循环移位的每个版本按对应的共同起点分组。三组对全体题的 GRPO 分差贡献依次为 −3.57、−0.58 和 −0.42 个百分点，使用未舍入值求和为 −4.56 个百分点。金标非 A 时的误选 A 比例先在题内计算再平均，串行和混合分别为 39.01% 和 23.27%。选项内容在每种字母位置下均有观察，字母和位置始终绑定。按文本规则筛选后保留 10,456 道题，GRPO 循环差为 −4.62 个百分点。按题干和选项多重集将全体题合并为 11,874 组后，等权分差为 −4.60 个百分点。[完整计数与复算口径](docs/empirical_study/ouro-pilot/mmlu-check.md) · [起点分差来源图](docs/empirical_study/ouro-pilot/figures/mmlu-origins.png) · [按位置的选择与正确率](docs/empirical_study/ouro-pilot/figures/mmlu-positions.png)
 
 ### 相同权重的重复解码
 

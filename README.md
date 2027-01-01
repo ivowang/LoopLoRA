@@ -12,6 +12,7 @@
 | [任务数曲线](docs/motivation/task-count/README.md) | Ouro × CRG 五档训练量，每个阶段只比较同一组已见任务 |
 | [后训练文献与数据核查](docs/empirical_study/post-training-evidence.md) | 持续 RLVR、跨领域评测及 Dolci 公开数据统计 |
 | [Ouro 三领域实验](docs/empirical_study/ouro-pilot.md) | [结果总览](docs/empirical_study/ouro-pilot/results.md) · [阶段矩阵](docs/empirical_study/ouro-pilot/stages.md) · [11 套外部评测](docs/empirical_study/ouro-pilot/external.md) · [逐项观察](docs/empirical_study/ouro-pilot/observations.md) · [数据表](docs/empirical_study/ouro-pilot/tables/README.md) |
+| [后训练诊断](docs/empirical_study/ouro-pilot/fixed-decode.md) | [指令组合](docs/empirical_study/ouro-pilot/rules.md) · [ARC 选项](docs/empirical_study/ouro-pilot/arc-check.md) · [MMLU-Pro 选项](docs/empirical_study/ouro-pilot/mmlu-check.md) · [无需 GPU 的图表核验](experiments/posttraining/README.md) |
 | [历史数据与复现记录](docs/studies/motivation-handoff/README.md) · [本机复现命令](experiments/motivation_handoff/README.md) | 原机汇总、换机复评和重训分别保存 |
 
 原实验使用 seed 101 和开发集。源机的[交接说明](docs/motivation/handoff/README.md)记录当时的分支、路径和环境。复现固定版本时请按本机复现命令操作。

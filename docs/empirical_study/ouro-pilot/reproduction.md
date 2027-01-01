@@ -2,7 +2,19 @@
 
 [协议与指标](../ouro-pilot.md) · [数据来源](../public-data.md) · [指令判分](../if-verification.md) · [代码隔离与测试](../code-judge.md) · [实现](../../../experiments/posttraining/)
 
-基于 `empirical_study` 的仓库根目录。示例使用 Bash。所有生成文件都写到 Git 之外。不要把未验证的模型回答、程序或序列化测试直接交给本机解释器执行。隔离判题仅支持具备相应内核能力和权限的 Linux 环境。运行前检查并确认隔离测试通过。
+## 只核验公开图表
+
+在 `empirical_study` 分支仓库根目录使用 Python、NumPy 和 Matplotlib 即可运行。详细版本、检查范围和源码索引见[代码入口](../../../experiments/posttraining/README.md)。
+
+```bash
+python -m experiments.posttraining.check_public
+```
+
+脚本在临时目录中重建数值表、匿名频数的配对统计、诊断页面的数值部分及所有图。页面的手写部分、原始生成和训练本身不在这项检查范围内。加 `--exact-images` 可要求渲染后的 PNG 也逐字节一致。
+
+## 从数据和权重复现
+
+以下示例使用 Bash。训练权重、题目和回答写到 Git 之外，汇总程序会更新分支内的统计表和结果页。不要把未验证的模型回答、程序或序列化测试直接交给本机解释器执行。隔离判题仅支持具备相应内核能力和权限的 Linux 环境。运行前检查并确认隔离测试通过。
 
 ## 环境
 
@@ -185,6 +197,8 @@ for gpu in 0 1 2 3; do
         "$vp" -m experiments.posttraining.mmlu_check "$gpu"
 done
 ```
+
+`mmlu_report` 在 CPU 上重新构造提示，核对轮换顺序、生成 token、金标、原始与固定设置的计分摘要，并校验分片和权重。`mmlu_publish` 从公开的匿名计数复算共同起点三类的分差贡献、核对总分和首评的新增通过与保留题数，然后绘图。固定设置和轮换的编译缓存均为一次性独立副本，四份进程回执封存后不需要保留这些副本。复跑时从原始预热缓存重新复制。
 
 ## 训练日志
 

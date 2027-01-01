@@ -2,7 +2,7 @@
 
 [结果总览](../results.md) · [实验方案](../../ouro-pilot.md) · [复现](../reproduction.md) · [逐项观察](../observations.md)
 
-在 `empirical_study` 上用 [report.py](../../../../experiments/posttraining/report.py) 从题目级私有证据生成。运行中只出现已封存的表和面板。`start` 表示共同热身结束。实验名后缀为正式训练更新次数。`seq` 表示串行，`mixed` 表示每批混合，`rl` 表示在线 GRPO。`if` 是约束遵循。`depth` 始终是推理时读出深度。
+主结果由 [report.py](../../../../experiments/posttraining/report.py) 从题目级私有记录生成。诊断另有独立的[数据核验与汇总程序](../../../../experiments/posttraining/README.md)。在 `empirical_study` 上运行 `python -m experiments.posttraining.check_public` 可用公开数据核对汇总和图表。`start` 表示共同热身结束。实验名后缀为正式训练更新次数。`seq` 表示串行，`mixed` 表示每批混合，`rl` 表示在线 GRPO。`if` 是约束遵循。`depth` 始终是推理时读出深度。
 
 | 文件 | 内容 |
 | --- | --- |
@@ -46,6 +46,14 @@
 | [rules-coverage.csv](rules-coverage.csv) | 三个指令题集与热身、正式训练及二者并集的规则和规则组合重合度。`all_known` 为每条规则标识符均见过的题数。`same` 要求训练题的整个标识符多重集相同 |
 | [rules-counts.csv](rules-counts.csv) | 约束数量和熟悉程度的分组计数。`one` 和 `multi` 按题区分，带后缀的行进一步拆分各数量组。`nontruncated_pass` 为排除截断后仍通过的题数。`partial` 至少通过一项且未全通过。`pair_seen` 和 `pair_new` 仅计两个不同且单项均已见的规则标识符，按该组合是否见过分列。`proper_subset` 与 `never_together` 将 `multi_recombined` 按是否曾在同一道含更多约束的训练题中整体出现过拆开。`pair_embedded` 与 `pair_separate` 对 `pair_new` 做同样拆分。`two`、`at_least_three`、`repeated_id` 分别是双项、三项及以上、含重复标识符的题数 |
 | [rules-effects.csv](rules-effects.csv) | 指令子组中各自的串行减混合，按原始题配对。`success` 为严格题目级通过率，`loose` 只用于外部评测，`nontruncated_pass` 为截断记零。首评和固定设置分别统计 |
+| [mmlu-original.csv](mmlu-original.csv) | 五个状态的首评、固定设置及轮换进程原序各自的正确数、选 A 数。`changed` 与 `binary_changed` 均与轮换进程原序对比，分别统计选项变动和正确性变动 |
+| [mmlu-split.csv](mmlu-split.csv) | 在上述三版原序中，按两组的预测是否为 A 拆成互斥四类，另按金标为 A 与否拆成两类。`win`、`loss` 为仅串行、仅混合答对的题数 |
+| [mmlu-summary.csv](mmlu-summary.csv) | 在所有题、十选一、文本筛选和相同内容分组这四种口径下分别汇总。`original` 为同进程原序，`accuracy` 为含原序的循环平均。`choose_A` 以所有排列为分母，`wrong_A` 仅以金标非 A 的排列为分母。先在每题内计算。`invariant` 和 `always_correct` 分别指所有排列选择同一原始索引和所有排列均答对的比例 |
+| [mmlu-effects.csv](mmlu-effects.csv) | 两个目标、四种口径的逐题或逐组配对差。`first`、`second` 为串行、混合。`gap_change` 行先在每个终点用循环平均减原序，再计算串行减混合。`win`、`loss` 只计前一方或后一方指标较大的比较单位，不能把选 A 比例的增加理解为表现提高 |
+| [mmlu-positions.csv](mmlu-positions.csv) | 9,981 道十选一题逐字母的正确次数、选中次数和错误选中次数。每个字母作为金标出现 `n` 次，作为非金标出现 `9n` 次 |
+| [mmlu-start-patterns.csv](mmlu-start-patterns.csv) | 逐题按起点类别汇总后再计匿名频数。`options` 为选项数，`views` 对原序取 1，对循环取选项数。`both`、`seq_only`、`mix_only`、`neither` 统计本题属于该类的版本中两端均对、仅串行对、仅混合对、均错的次数。`mix_wrong_a` 是仅串行答对且混合错选 A 的次数，`seq_wrong_a` 为反向。`questions` 是该计数模式的题数，包括全零模式。每个起点类别各自的频数和为 12,032 |
+| [mmlu-origins.csv](mmlu-origins.csv) | 由上表复算。每项以全部问题为分母。`share` 为起点类别的权重，`first` 和 `second` 是两个终点在该类中答对、占所有问题的百分数。`diff` 是该类对总分差的贡献，`wrong_a` 是其中答错一方选 A 的贡献。`seq_only` 和 `mix_only` 是两个方向的单独答对占比。同题多版本时先在题内平均 |
+| [mmlu-timing.csv](mmlu-timing.csv) | 按分片和权重统计原始问题数、含循环移位的总选择数、输入 token 和批量推理秒数，附 QKV 与回执摘要 |
 | [arc-check.csv](arc-check.csv) | 297 道开发选择题按原序再次解码，统计改选数、原序与轮换输入 token 数及耗时 |
 | [arc-recovery.csv](arc-recovery.csv) | 第 64 到 128 步有多少题改变选项、改到 D、失去或新增通过。再查第 192 步选项是否恢复。基于 297 题首评 |
 | [arc-rotation.csv](arc-rotation.csv) · [arc-time.csv](arc-time.csv) | 四选题在四种顺序下的表现与时间窗口配对差值。`all` 含全部 293 道四选题，`screened` 剔除 1 题。`wrong_D` 分母为正确选项非 D 的版本数 |

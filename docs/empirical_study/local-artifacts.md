@@ -14,3 +14,14 @@
 后者为旧 `depth_reuse` 实验在 `depth-reuse-rollovers` 目录暂存的文件。CRG 原生四组删除上一份 `moments-8.pt` 和 `restart-015600.pt`，TRACE 去填充三组删除上一份 `moments-6.pt` 和 `restart-016000.pt`。这些中途恢复点现已不可用，正式阶段权重、最后恢复点与原有评测保留。名称相近的 `loop_adam` 实验仍需第 15,600 步的状态复核相邻更新，保留该目录中的恢复文件。
 
 本轮保留原机交接数据、历史正式评测、模型底座、训练数据和正在进行的后训练实验。[本轮复现命令与本机路径配置](ouro-pilot/reproduction.md)
+
+## 2027-01-02
+
+本次诊断使用独立的 vLLM、Triton 和 TorchInductor 编译缓存副本。进程退出、回执和数值核验完成后，按相对路径核对各文件与原始缓存的 SHA-256，检查文件占用、文件映射、符号链接与硬链接，确认相同后清掉 8 份临时副本。共 2,736 个文件，按磁盘块计算 1.74 GiB。这些副本由本次核验创建，单列于历史清理的 41.03 GiB 之外。
+
+| 检查 | 释放的已分配字节 | 本机清单 SHA-256 |
+| --- | ---: | --- |
+| 固定归约设置 | 935,481,344 | `6e17f559a2d36465feb0e38dfadd5c6a16d74788ceac2b193416cb5fc03dbb72` |
+| MMLU-Pro 选项轮换 | 935,477,248 | `512d55550687334dac25be2d18d42eabcce5840b6c0008ef10a4dc0d404de621` |
+
+原始预热缓存、模型和训练权重、所有生成、首评、追加诊断及其复判回执均保留。两份清单位于 `$PS_ROOT/diagnostics/` 下的 `fixed-reduction-cache-copies.json` 与 `mmlu-check-cache-copies.json`。复跑命令会另行复制独立缓存。

@@ -2,7 +2,7 @@
 
 import numpy as np
 
-from .formatting import one, pick, pct, signed, table
+from .formatting import ROOT, one, pick, pct, signed, table, write_csv
 from .publish import bounds
 from .publish_checks import append
 from .figures import TEAL, ORANGE, GRAY, BLUE, canvas, legend, finish
@@ -373,13 +373,11 @@ def plot(position):
 
 
 def run():
-    from .report import emit
-
     rows, effects, pos, raw, split, timing = validate()
     origins = collect_origins(
         table("mmlu-start-patterns"), rows, raw, table("gap-sources")
     )
-    emit("mmlu-origins", origins)
+    write_csv(ROOT / "tables/mmlu-origins.csv", origins)
     origin_plot(origins, effects)
     plot(pos)
     out = [

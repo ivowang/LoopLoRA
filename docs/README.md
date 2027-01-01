@@ -9,6 +9,7 @@
 | 串行减混合的均分差与逐任务差异 | [45 组终点分解](empirical_study/serial-vs-mixed.md) |
 | SFT 与 RLVR 文献、训练数据和能力评测 | [外部证据与 Dolci 统计核查](empirical_study/post-training-evidence.md) |
 | Ouro 三领域持续后训练 | [实验协议](empirical_study/ouro-pilot.md) · [结果总览](empirical_study/ouro-pilot/results.md) · [训练阶段矩阵](empirical_study/ouro-pilot/stages.md) · [外部评测](empirical_study/ouro-pilot/external.md) · [逐项观察](empirical_study/ouro-pilot/observations.md) · [数据表](empirical_study/ouro-pilot/tables/README.md) |
+| 后训练的测量与复现 | [公开图表复算与代码](../experiments/posttraining/README.md) · [解码设置](empirical_study/ouro-pilot/fixed-decode.md) · [指令组合](empirical_study/ouro-pilot/rules.md) · [ARC 选项](empirical_study/ouro-pilot/arc-check.md) · [MMLU-Pro 选项](empirical_study/ouro-pilot/mmlu-check.md) |
 | 每增加一项任务，旧任务的表现怎样变化 | [逐阶段矩阵](motivation/task-count/README.md) · [前缀比较](motivation/notes/task-count.md) |
 | 历史数据与换机复现 | [归档 CSV](studies/motivation-handoff/archive/README.md) · [复评和重训](studies/motivation-handoff/replication/README.md) · [本机命令](../experiments/motivation_handoff/README.md) · [源机交接](motivation/handoff/README.md) |
 | 接手后的实验文件 | [本机保留的权重、恢复点和清理范围](empirical_study/local-artifacts.md) |
