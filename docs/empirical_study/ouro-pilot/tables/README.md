@@ -1,6 +1,6 @@
 # 结果表字段
 
-[实验方案](../../ouro-pilot.md) · [复现](../reproduction.md) · [逐项观察](../observations.md)
+[结果总览](../results.md) · [实验方案](../../ouro-pilot.md) · [复现](../reproduction.md) · [逐项观察](../observations.md)
 
 在 `empirical_study` 上用 [report.py](../../../../experiments/posttraining/report.py) 从题目级私有证据生成。运行中只出现已封存的表和面板。`start` 表示共同热身结束。实验名后缀为正式训练更新次数。`seq` 表示串行，`mixed` 表示每批混合，`rl` 表示在线 GRPO。`if` 是约束遵循。`depth` 始终是推理时读出深度。
 
@@ -28,6 +28,10 @@
 | [online-rewards.csv](online-rewards.csv) | 各优化步内按领域区分的训练奖励及全对、全错和有对有错的题目比例。`groups` 为该领域当步题数 |
 | [rl-groups.csv](rl-groups.csv) | 在原始训练回答上重建的奖励构成、长度上限和去掉截断通过后的计数。`all` 含领域内全部 768 题，`q1–q4` 和 `t1–t3` 分别是四等分、三等分 |
 | [rl-matched.csv](rl-matched.csv) | 按领域内题目对应，列出两组实际优化步范围、通过次数比较和只有一组拥有非零组内优势的题数 |
+| [regrade.csv](regrade.csv) | 从保存的生成重新判分。`questions` 是题数，`n` 是回答数，`changed_score` 与 `changed_any` 分别是主分数和任意判分字段有差异的回答数 |
+| [joint-counts.csv](joint-counts.csv) | 每个读出与任务的共同起点及四个终点五个二值通过标记，列全 32 种组合及频数。不能用来对齐不同读出深度的题 |
+| [gap-sources.csv](gap-sources.csv) | 按起点是否通过拆开终点分差。`new` 与 `kept` 对应起点未通过和已通过。`net` 为串行减混合的净题数。`different` 为两个终点主判分不同的题数 |
+| [folded-weights.csv](folded-weights.csv) | 从模型和适配器独立在 CPU 合并 QKV 的校验值。记录每个模型状态与配对解码和单独探针比对的次数 |
 | [replay-observations.csv](replay-observations.csv) | 严格复核报出过差异的面板记录。`changed_score` 只比较主分数，`changed_any` 包括辅助字段 |
 | [decode-repeats.csv](decode-repeats.csv) | 原生四轮的开发复跑。`tokens_changed` 为整条 token 序列不同的回答数。`gained` 和 `lost` 分别指相对首评新增通过和不再通过。`position` 为进程中的模型加载次序 |
 | [decode-gaps.csv](decode-gaps.csv) | 复跑版本内两种调度的净分差。`discordant_from_primary` 为两组共 576 条三领域回答中相对各自首评判分改变的条数 |
@@ -41,7 +45,7 @@
 
 测试面板按固定题集比较。`win`、`loss`、`tie` 分别表示第一组数值高于、低于、等于第二组的题数。对于无效或截断率，数值更高表示这种情况更多。`dev3` 为数学、代码、指令的等权均值。汇总时每个领域独立对题目配对重采样，再做三项平均。区间不覆盖训练种子等其他变异，也未做多重比较校正。
 
-`truncated_passes` 是触达生成上限但仍然通过的回答数。`without_truncated_passes` 将这部分回答的得分改记为 0，分母不变，供敏感性分析使用。初始深度图使用 `evaluations.csv` 的贪心单答和 `sample-depth.csv` 中 `upstream=all` 的分组统计。
+`truncated_passes` 是因长度上限停止生成（`end=length`）但仍然通过的回答数。恰好在第 1,024 个 token 自然停止的回答不计入截断。`without_truncated_passes` 将截断通过项的得分改记为 0，分母不变，供敏感性分析使用。初始深度图使用 `evaluations.csv` 的贪心单答和 `sample-depth.csv` 中 `upstream=all` 的分组统计。
 
 [时间和深度分差图](../figures/time-depth.png)使用 `evaluations.csv` 中的开发集成绩。每格在同一题集、同一累计优化步数和同一读出轮数下比较两种训练调度。数学、代码和指令都使用相同的颜色刻度。
 
