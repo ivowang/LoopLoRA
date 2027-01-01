@@ -1,0 +1,203 @@
+"""Numerators, denominators and measured cost, rebuilt from aggregate tables."""
+
+from .formatting import pick, pct, one, table
+from .records import ARMS, DEV
+
+
+def budget(row):
+    warm = row["arm"] == "warm"
+    rl = row["arm"].endswith("-rl")
+    n, prompt_tokens, targets = (1152, 211789, 442585) if warm else (2304, 424738, 883929)
+    g = 8 if rl else 1
+    if (
+        int(row["completed"]) * 12 != n
+        or int(row["inputs"]) != prompt_tokens * g + int(row["tokens"]) - n * g
+        or (not rl and int(row["tokens"]) != targets)
+    ):
+        raise ValueError("Training exposure or token accounting differs from frozen design")
+    return n, n * g, prompt_tokens * g
+
+
+def verify_groups(rows, training):
+    totals = pick(rows, window="all", arm=training["arm"])
+    if len(totals) != 3 or {r["domain"] for r in totals} != {"math", "code", "if"}:
+        raise ValueError("Missing domain")
+    for x in totals:
+        if (
+            int(x["prompts"]) != 768
+            or int(x["replies"]) != 6144
+            or int(x["variable_if_reject_cap"])
+            != int(x["variable"]) - int(x["lost_variable"]) + int(x["became_variable"])
+            or sum(int(x[k]) for k in ("variable", "all_one", "all_zero")) != 768
+            or int(x["capped_pass"]) > min(int(x["truncated"]), int(x["correct"]))
+        ):
+            raise ValueError("Inconsistent reward groups")
+    if sum(int(x["tokens"]) for x in totals) != int(training["tokens"]):
+        raise ValueError("Inconsistent answer tokens")
+    for metric, key, denominator in (
+        ("mixed", "variable", 2304),
+        ("all_right", "all_one", 2304),
+        ("all_wrong", "all_zero", 2304),
+        ("reward", "correct", 18432),
+        ("truncation", "truncated", 18432),
+        ("empty", "empty", 18432),
+        ("malformed", "malformed", 18432),
+    ):
+        if abs(sum(int(x[key]) for x in totals) / denominator - float(training[metric])) > 1e-7:
+            raise ValueError(f"Inconsistent {metric} in reward log")
+
+
+def eval_summary(rows):
+    result = {}
+    for mode in sorted({x["mode"] for x in rows}):
+        cells = pick(rows, mode=mode)
+        result[mode] = dict(
+            panels=len(cells),
+            **{k: sum(int(r[k]) for r in cells) for k in ("n", "tokens", "prompt_tokens")},
+            **{k: sum(float(r[k]) for r in cells) for k in ("generate_s", "judge_s")},
+        )
+    return result
+
+
+def page(training, groups, scores, tracking, checks):
+    names = {
+        "warm": "共同热身",
+        "seq-sft": "串行 SFT",
+        "mixed-sft": "混合 SFT",
+        "seq-rl": "串行 GRPO",
+        "mixed-rl": "混合 GRPO",
+    }
+    domains = {"math": "数学", "code": "代码", "if": "指令"}
+    if len(training) != 5 or len(tracking) != 5 or len(scores) != 275 or len(checks) != 275:
+        raise ValueError("Expected five training runs and 275 verified panels")
+
+    def seconds(row, key):
+        return f"{float(row.get(key) or 0):,.1f}" if row.get(key) else "—"
+
+    def display(x):
+        return f"{int(x):,}"
+
+    lines = [
+        "# 训练预算、在线奖励和核验",
+        "",
+        "[方案](../ouro-pilot.md) · [原始数据筛选](data.md) · [计分协议](reproduction.md) · [步骤日志](tables/steps.csv) · [在线奖励](tables/rl-groups.csv) · [按题匹配](tables/rl-matched.csv)",
+        "",
+        "## 训练量",
+        "",
+        "共同热身只做一次。各正式组独立训练，每步 12 个问题。SFT 对每题使用一条示范，GRPO 对每题采样八次。展开后的提示 token 包含同题八份输入。每条回答最后一个 token 只作预测目标，不作输入。表中因果位置数是训练前向的输入位置数，不含参考前向、反向重算和 vLLM 生成。",
+        "",
+        "| 训练 | 更新 | 提示数 | 回答数 | 展开后的提示 token | 回答 token | 因果位置数 |",
+        "| --- | ---: | ---: | ---: | ---: | ---: | ---: |",
+    ]
+    for a in ("warm", *ARMS):
+        x = one(training, arm=a)
+        prompts, replies, tokens = budget(x)
+        lines.append(
+            f"| {names[a]} | {x['completed']} | {prompts:,} | {replies:,} | {tokens:,} | {display(x['tokens'])} | {display(x['inputs'])} |"
+        )
+    lines.extend(
+        [
+            "",
+            "## 训练时间",
+            "",
+            "每条轨迹只用一张 A800。单位为秒。采样、判题、单步与墙钟均使用主机计时，分项前向和反向使用 CUDA 事件。反向含梯度检查点引入的重算。单步合计还包含同步、批构建、记录采样结果等开销。墙钟从首次更新开始计至最后一步记录，含中断和恢复间隔，不含首次引擎加载和离线复判。",
+            "",
+            "| 训练 | 采样 | 判题 | 参考前向 | 训练前向 | 反向 | 优化器 | 单步合计 | 墙钟 |",
+            "| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |",
+        ]
+    )
+    for a in ("warm", *ARMS):
+        x = one(training, arm=a)
+        fields = (
+            "generate_s",
+            "judge_s",
+            "reference_s",
+            "forward_s",
+            "backward_s",
+            "optimizer_s",
+            "active_s",
+            "seconds",
+        )
+        lines.append(f"| {names[a]} | " + " | ".join(seconds(x, k) for k in fields) + " |")
+
+    lines.extend(
+        [
+            "",
+            "## GRPO 的题内奖励",
+            "",
+            "每行对应 768 道训练题，每题 8 条在线回答。全错、有对有错和全对按题计数。只有中间一类能产生非零组内优势。列出的奖励和截断敏感性按回答计，分母为 6,144。最后一列将所有达到长度上限的回答改记为失败，只复算已保存的回答。",
+            "",
+            "| 调度 | 领域 | 全错 | 有对有错 | 全对 | 通过回答 | 通过率 % | 达上限 | 达上限仍通过 | 重算通过率 % |",
+            "| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |",
+        ]
+    )
+    for a, title in (("seq-rl", "串行"), ("mixed-rl", "混合")):
+        verify_groups(groups, one(training, arm=a))
+        for k in DEV[:3]:
+            r = one(groups, arm=a, domain=k, window="all")
+            v = pct(100 * int(r["correct"]) / 6144)
+            adjusted = pct(100 * (int(r["correct"]) - int(r["capped_pass"])) / 6144)
+            lines.append(
+                f"| {title} | {domains[k]} | {r['all_zero']} | {r['variable']} | {r['all_one']} | {display(r['correct'])} | {v} | {display(r['truncated'])} | {r['capped_pass']} | {adjusted} |"
+            )
+    lines.extend(
+        [
+            "",
+            "![按领域内的提示数量对齐的在线奖励和题内信号](figures/training-rewards.png)",
+            "",
+            "图中每柱为同领域顺序相同的 48 道题，曲线为该组回答的通过率。两个调度中相同的训练题位于不同的优化步，其他领域暴露量也不同。训练题的在线奖励不能替代留出题的评测结果。",
+            "",
+            "## 在线策略的数值核对",
+            "",
+            "生成与训练使用相同的合并权重。下表各列均先在单步的回答 token 上取均值，然后按更新步等权平均。绝对差是 vLLM 与可微前向在生成 token 上的对数概率差的绝对值。越界率指概率比落在 [0.8, 1.2] 外的比例。KL 使用本实验的逐 token 估计量。",
+            "",
+            "| 训练 | 对数概率绝对差 | 越界率 % | KL | 采样负对数概率 |",
+            "| --- | ---: | ---: | ---: | ---: |",
+        ]
+    )
+    for a in ("seq-rl", "mixed-rl"):
+        x = one(training, arm=a)
+        lines.append(
+            f"| {names[a]} | {float(x['behavior_mae']):.5f} | {100 * float(x['clipped']):.3f} | {float(x['kl']):.6f} | {float(x['sampled_entropy']):.4f} |"
+        )
+    lines.extend(
+        [
+            "",
+            "## 评测和复判",
+            "",
+            "按面板相加，多个进程可并行。生成时间不含引擎加载，判分时间包含对应标签和测试用例的处理，不含第二次复判。每道选择题计一个生成 token。",
+            "",
+            "| 面板类型 | 面板数 | 回答数 | 提示 token | 生成 token | 生成秒数 | 判分秒数 |",
+            "| --- | ---: | ---: | ---: | ---: | ---: | ---: |",
+        ]
+    )
+    summary = eval_summary(scores)
+    for mode, label, expected, n in (
+        ("sample", "起点八次采样", 12, 9216),
+        ("dev", "开发集", 208, 30420),
+        ("external", "外部评测", 55, 83240),
+    ):
+        r = summary[mode]
+        if (r["panels"], r["n"]) != (expected, n):
+            raise ValueError("Wrong evaluation budget")
+        lines.append(
+            f"| {label} | {expected} | {n:,} | {display(r['prompt_tokens'])} | {display(r['tokens'])} | {seconds(r, 'generate_s')} | {seconds(r, 'judge_s')} |"
+        )
+    if any(int(x["changed_any"]) or int(x["changed_score"]) for x in checks):
+        raise ValueError("Regrade differences")
+    if sum(int(x["n"]) for x in checks) != 122876:
+        raise ValueError("Partial regrade")
+    scalars = sum(int(x["scalars"]) for x in tracking)
+    lines.extend(
+        [
+            "",
+            f"逐题复判覆盖 122,876 条评测回答。五次训练的 SwanLab 私有日志共 {scalars:,} 个标量。在线奖励的复判由训练核验单独完成。",
+            "",
+            "[训练时间明细](tables/training.csv) · [逐面板生成和核验](tables/evaluations.csv) · [复判记录](tables/regrade.csv) · [逐组回执](tables/swanlab.csv)",
+        ]
+    )
+    return "\n".join(lines) + "\n"
+
+
+def cost_page():
+    return page(*(table(n) for n in ("training", "rl-groups", "evaluations", "swanlab", "regrade")))

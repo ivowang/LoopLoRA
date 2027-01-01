@@ -9,6 +9,7 @@
 | [evaluations.csv](evaluations.csv) | 各检查点、读出、协议与套件的逐题汇总、生成量、时长和核验哈希。`score` 为百分制，`success` 为通过条数。`length` 为平均 token 数，`truncated`、`invalid`、`empty` 是各自占比，原因可能重合 |
 | [changes.csv](changes.csv) | 固定题目在相邻深度、时间窗口或起终点的判分转换次数。`lost` 为对变错，`gained` 为错变对 |
 | [paired-effects.csv](paired-effects.csv) | 终点同题配对。`first` 为串行，`second` 为混合，`diff` 为前者减后者。目标字段为 `rl_gap_minus_sft_gap` 时，两列分别为 GRPO 和 SFT 的顺序分差 |
+| [versus-start.csv](versus-start.csv) | 各条轨迹的终点相对同一读出下的共同起点。`first` 为终点，`second` 为起点，`win` 和 `loss` 分别为新增通过和不再通过的题数。与两终点间的差分开统计 |
 | [stage-decomposition.csv](stage-decomposition.csv) | 进入对应窗口前、窗口结束和最终分数。`forward` 指起点到窗口前的变化，`gain` 是窗口内增量，`remaining` 是窗口结束后到终点的净变化。`forgotten` 只记对变错，`newly_correct` 只记错变对 |
 | [stage-interaction.csv](stage-interaction.csv) | 在同一条训练轨迹内配对比较相邻读出轮数。`first` 为较深读出在 `begin` 到 `end` 步内的分数变化，`second` 为较浅读出在同一时间段的变化。`net` 覆盖起点到终点。三领域汇总只列共同的起终点窗口 |
 | [depth-interaction.csv](depth-interaction.csv) | 配对比较相邻读出下的终点分差。`first`、`second` 为较深、较浅读出的串行减混合。目标交互行则比较两个深度的 GRPO 分差减 SFT 分差 |
@@ -23,9 +24,12 @@
 | [domain-order.csv](domain-order.csv) | 从每步记录读取已核验训练组的实际题目序列，逐领域比对题目集合、次数和次序，列出一致的领域序列摘要和组数 |
 | [steps.csv](steps.csv) · [blocks.csv](blocks.csv) | 逐步日志和连续 16 步的统计。训练奖励及比例用 0 到 1 表示。评测 CSV 用百分制。`token_ce` 为单步按 token 加权的负对数概率，`loss` 为实际按样本归一化的优化目标 |
 | [swanlab.csv](swanlab.csv) | 私有项目 `loora` 的回执摘要，逐标量与本地数据比对，只有完成且一致的记录才列出 |
+| [replay-observations.csv](replay-observations.csv) | 严格复核报出过差异的面板记录。`changed_score` 只比较主分数，`changed_any` 包括辅助字段 |
 
 测试面板按固定题集比较。`win`、`loss`、`tie` 分别表示第一组数值高于、低于、等于第二组的题数。对于无效或截断率，数值更高表示这种情况更多。`dev3` 为数学、代码、指令的等权均值。汇总时每个领域独立对题目配对重采样，再做三项平均。区间不覆盖训练种子等其他变异，也未做多重比较校正。
 
 `truncated_passes` 是触达生成上限但仍然通过的回答数。`without_truncated_passes` 将这部分回答的得分改记为 0，分母不变，供敏感性分析使用。初始深度图使用 `evaluations.csv` 的贪心单答和 `sample-depth.csv` 中 `upstream=all` 的分组统计。
 
 [时间和深度分差图](../figures/time-depth.png)使用 `evaluations.csv` 中的开发集成绩。每格在同一题集、同一累计优化步数和同一读出轮数下比较两种训练调度。数学、代码和指令都使用相同的颜色刻度。
+
+[相对起点变化图](../figures/versus-start.png)使用 `versus-start.csv` 中原生四轮下各终点与共同热身的逐项对照。每个领域单列，横线表示配对抽样区间。

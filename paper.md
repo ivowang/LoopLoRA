@@ -100,6 +100,12 @@ SFT 在三领域的 288 道题中有 19 题仅串行组通过、18 题仅混合�
 
 数学在串行 SFT 第 64 步到第 192 步之间，三轮读出由 37/96 变为 37/96，9 题新增通过、9 题不再通过。四轮由 31/96 变为 43/96，16 题新增通过、4 题不再通过。相同训练阶段内的净变化在两个读出轮数间相差 12.50 个百分点，同题重采样的 95% 区间为 [0.00, +25.00]。[读出轮数与阶段分差图](docs/empirical_study/ouro-pilot/figures/time-depth.png) · [逐阶段变化差](docs/empirical_study/ouro-pilot/tables/stage-interaction.csv)
 
+### 原生四轮外部评测
+
+共同起点和各终点分别评测 16,648 道外部题目。数学、编程和指令遵循使用贪心单答，生成上限为 1,024 token。MMLU-Pro 和 ARC-Challenge 在合法字母中选择。LiveCodeBench 使用 v6 中 2025 年 1–4 月的 182 道题。指令遵循使用严格题目通过率。[11 套外部评测、通过题数与配对区间](docs/empirical_study/ouro-pilot/external.md) · [各终点相对共同起点的变化](docs/empirical_study/ouro-pilot/figures/versus-start.png)
+
+MMLU-Pro 中，共同起点、串行 SFT、混合 SFT 依次答对 4,486、4,405、4,407 道，分母为 12,032。仅串行终点答对 259 道，仅混合终点答对 261 道。HumanEval+ 中，两个 SFT 终点均答对 119/164 道，各有 6 道仅本组答对。
+
 <details>
 <summary>历史稿件 · LoopLoRA 方法、seed 11 实验与原数据量曲线（第 4.9 节）</summary>
 

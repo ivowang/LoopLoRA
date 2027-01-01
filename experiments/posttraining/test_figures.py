@@ -76,3 +76,28 @@ def test_gaps_by_time_and_depth():
     assert a.tolist() == [[1, 2, 3], [2, 4, 6], [3, 6, 9], [4, 8, 12]]
     with pytest.raises(ValueError):
         gap_grid(rows[:-1], "math", "sft")
+
+
+def test_warm_start_intervals():
+    from .figures import gain_arrays
+    from .records import PUBLIC, DEV
+
+    rows = [
+        dict(
+            suite=k,
+            arm="seq-sft",
+            mode="dev" if k in DEV else "external",
+            depth=4,
+            first=51,
+            second=50,
+            diff=1,
+            low=-3,
+            high=6,
+        )
+        for k in (*DEV[:3], *PUBLIC)
+    ]
+    data = gain_arrays(rows, "seq-sft")
+    assert data.shape == (3, 14) and data[0, 0] == -3 and data[1, 5] == 1
+    rows[0]["first"] = 17
+    with pytest.raises(ValueError):
+        gain_arrays(rows, "seq-sft")

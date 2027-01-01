@@ -6,10 +6,17 @@ import csv
 import numpy as np
 
 from .cohorts import cohort_rows
+from .outcomes import joint_counts, sources, verify as verify_counts
 from .rollouts import summarize as recount_rollouts
 from .proofs import confirm_tracking, replay_proofs
 from .analytics import aggregate, group_metrics, paired, decompose, transfer, stage
-from .comparisons import terminal as paired_effects, depth_interaction, cap_sensitivity, compare_windows
+from .comparisons import (
+    terminal as paired_effects,
+    depth_interaction,
+    cap_sensitivity,
+    compare_windows,
+    vs_start,
+)
 from .records import ARMS, DEV, PUBLIC, collect, aligned, stage_scores, read, ledger, blocks
 from .common import root, atomic, digest, subset
 
@@ -314,6 +321,7 @@ def run(complete=False):
     emit("stage-decomposition", stages)
     emit("gap-decomposition", deltas)
     emit("paired-effects", paired_effects(panels))
+    emit("versus-start", vs_start(panels))
     emit("initial-cohorts", cohort_rows(panels))
     counts = {x["uid"]: len(x["truth"]["instruction_id"]) for x in subset("dev") if x["domain"] == "if"}
     emit("constraints", instruction_metrics(panels, counts))
@@ -323,6 +331,11 @@ def run(complete=False):
     emit("strata", subgroups(panels))
     emit("sample-depth", sampling_rows(panels))
     emit("sample-changes", depth_effects(panels))
+    if complete:
+        counts = joint_counts(panels)
+        emit("joint-counts", counts)
+        emit("gap-sources", sources(counts))
+        verify_counts()
 
 
 if __name__ == "__main__":

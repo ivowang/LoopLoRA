@@ -98,3 +98,73 @@ def test_external_requires_matched_suite_and_counts():
     effects[0]["loss"] = 2
     with pytest.raises(ValueError):
         external_page(scores, effects)
+
+
+def test_describe_matched_windows():
+    from .publish import windows
+
+    a = dict(
+        depth=4,
+        arm="seq-sft",
+        suite="math",
+        start=25,
+        pre=25,
+        immediate=30,
+        final=40,
+        forward=0,
+        gain=5,
+        remaining=10,
+        forgotten=1,
+        newly_correct=3,
+        retained=5,
+        both_wrong=11,
+    )
+    b = dict(
+        a,
+        arm="mixed-sft",
+        immediate=40,
+        gain=15,
+        remaining=0,
+        forgotten=3,
+        newly_correct=3,
+        both_wrong=9,
+    )
+    delta = dict(
+        depth=4,
+        objective="sft",
+        suite="math",
+        pre_diff=0,
+        gain_diff=-10,
+        remaining_diff=10,
+        final_diff=0,
+    )
+    rows = windows([a, b], [delta], "math", "sft")
+    assert len(rows) == 3 and "−10.00" in rows[-1] and "+10.00" in rows[-1]
+    with pytest.raises(ValueError):
+        windows([a, b], [dict(delta, remaining_diff=3)], "math", "sft")
+
+
+def test_sources_and_opposing_changes_counted_against_base():
+    from .publish import change_row
+
+    counts = dict(
+        n=10,
+        both_new=2,
+        seq_only_new=2,
+        mix_only_new=1,
+        neither_new=0,
+        both_kept=1,
+        seq_only_kept=1,
+        mix_only_kept=2,
+        both_lost=1,
+        net=0,
+        different=6,
+    )
+    effects = dict(n=10, first=60, second=60, diff=0, start=50, win=3, loss=3, tie=4)
+    row = change_row("sample", counts, effects)
+    assert row == "| sample | 10 | 5 | 4 / 3 | 3 / 2 | +1 | −1 | 0 | 6 |"
+    for k in ("net", "n", "seq_only_kept", "both_lost", "different"):
+        with pytest.raises(ValueError):
+            change_row("sample", {**counts, k: counts[k] + 1}, effects)
+    with pytest.raises(ValueError):
+        change_row("sample", counts, dict(effects, first=50))

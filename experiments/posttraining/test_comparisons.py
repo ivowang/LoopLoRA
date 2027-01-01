@@ -100,3 +100,18 @@ def test_average_change_across_depth_preserves_domain_strata():
     rows = [r for r in compare_windows(panels) if r["suite"] == "dev3"]
     assert len(rows) == 1 and rows[0]["quantity"] == "net"
     assert rows[0]["diff"] == 50 and rows[0]["n"] == 6 and rows[0]["win"] == 3
+
+
+def test_each_endpoint_against_common_start():
+    from .comparisons import vs_start
+
+    p = data()
+    results = vs_start(p)
+    assert len(results) == 40
+    by_key = {(x["arm"], x["depth"], x["suite"]): x for x in results}
+    item = by_key["seq-sft", 4, "dev3"]
+    assert item["win"] == 3 and item["loss"] == 0 and item["diff"] == 50
+    assert by_key["mixed-sft", 4, "math"]["diff"] == 0
+    del p["seq-sft-192", 4, "dev", "math"]
+    other = vs_start(p)
+    assert not any(x["arm"] == "seq-sft" and x["depth"] == 4 and x["suite"] == "dev3" for x in other)

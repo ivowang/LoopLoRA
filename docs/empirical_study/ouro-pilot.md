@@ -1,6 +1,6 @@
 # Ouro 三领域持续后训练 · 第一档实验
 
-[研究入口](../../README.md) · [阶段矩阵](ouro-pilot/stages.md) · [逐项观察](ouro-pilot/observations.md) · [结果数据](ouro-pilot/tables/README.md) · [封存数据与实际预算](ouro-pilot/data.md) · [复现命令](ouro-pilot/reproduction.md) · [原始数据核查](post-training-evidence.md) · [实施清单](../superpowers/plans/2027-01-01-ouro-post-training.md)
+[研究入口](../../README.md) · [阶段矩阵](ouro-pilot/stages.md) · [外部评测](ouro-pilot/external.md) · [逐项观察](ouro-pilot/observations.md) · [结果数据](ouro-pilot/tables/README.md) · [封存数据与实际预算](ouro-pilot/data.md) · [复现命令](ouro-pilot/reproduction.md) · [原始数据核查](post-training-evidence.md) · [实施清单](../superpowers/plans/2027-01-01-ouro-post-training.md)
 
 2027-01-01 登记。以下为开始优化前的实验方案。状态和偏离记录单列。研究问题是固定训练目标时，在什么条件下顺序训练接近混合训练，以及这种差距随监督方式和循环深度如何变化。
 

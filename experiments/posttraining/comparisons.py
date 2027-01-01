@@ -110,6 +110,26 @@ def terminal(panels):
     return summarize(panels)
 
 
+def vs_start(panels):
+    """Paired changes vs the shared frozen warm-up, including domain-level strata."""
+    grouped = {}
+    for (point, d, mode, k), start in sorted(panels.items()):
+        if point != "start" or mode == "sample":
+            continue
+        for arm in ARMS:
+            key = (arm + "-192", d, mode, k)
+            if key in panels:
+                grouped.setdefault((arm, d, mode), {})[k] = aligned(panels[key], start)
+    records = []
+    for (arm, d, mode), tasks in sorted(grouped.items()):
+        cells = {name: [value] for name, value in tasks.items()}
+        if mode == "dev" and all(k in tasks for k in DEV[:3]):
+            cells["dev3"] = [tasks[k] for k in DEV[:3]]
+        for name, values in cells.items():
+            records.append(dict(arm=arm, depth=d, mode=mode, suite=name, **mean_contrast(values)))
+    return records
+
+
 def cap_sensitivity(panels):
     return summarize(panels, reject_truncated=True)
 

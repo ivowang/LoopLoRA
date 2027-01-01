@@ -354,23 +354,26 @@ def decomposition():
     finish(fig, "gap-components")
 
 
+PUBLIC_LABELS = (
+    "MATH-500",
+    "GSM8K",
+    "AIME 2024",
+    "AIME 2025",
+    "HumanEval+",
+    "MBPP+",
+    "LCB 2025 slice",
+    "IFEval",
+    "IFBench",
+    "MMLU-Pro",
+    "ARC-Challenge",
+)
+
+
 def external():
     from .records import PUBLIC
 
     cells = table("paired-effects")
-    names = (
-        "MATH-500",
-        "GSM8K",
-        "AIME 2024",
-        "AIME 2025",
-        "HumanEval+",
-        "MBPP+",
-        "LCB 2025 slice",
-        "IFEval",
-        "IFBench",
-        "MMLU-Pro",
-        "ARC-Challenge",
-    )
+    names = PUBLIC_LABELS
     fig, axes = canvas(
         1,
         3,
@@ -405,6 +408,65 @@ def external():
     for ax in axes.flat:
         ax.set_xlim(-lim, lim)
     finish(fig, "external-gaps")
+
+
+def gain_arrays(rows, arm):
+    from .records import PUBLIC
+
+    out = []
+    for k in (*DOMAINS, *PUBLIC):
+        r = one(rows, arm=arm, depth=4, mode="dev" if k in DOMAINS else "external", suite=k)
+        if abs(float(r["first"]) - float(r["second"]) - float(r["diff"])) > 1e-6:
+            raise ValueError("Mismatch between scores and changes")
+        out.append([float(r[key]) for key in ("low", "diff", "high")])
+    return np.array(out).T
+
+
+def improvements():
+    from matplotlib.lines import Line2D
+
+    rows = table("versus-start")
+    labels = ("Math · dev", "Code · dev", "Instructions · dev", *PUBLIC_LABELS)
+    objectives = [("sft", "SFT")]
+    if any(x["arm"] == "mixed-rl" and x["mode"] == "external" for x in rows):
+        objectives.append(("rl", "GRPO"))
+    n = len(objectives)
+    fig, axes = canvas(
+        1,
+        n,
+        12.4 if n == 2 else 10.6,
+        8.6,
+        "How much changed from the common start?",
+        "Depth 4   /   Endpoint minus warm-up in percentage points   /   95% paired question bootstrap intervals",
+    )
+    fig.subplots_adjust(
+        left=0.192 if n == 2 else 0.214, right=0.96, bottom=0.085, top=0.745, wspace=0.12
+    )
+    bound = 0
+    y = np.arange(len(labels))
+    styles = (("seq", "Sequential", ORANGE, "o", -0.155), ("mixed", "Mixed", BLUE, "s", 0.155))
+    for i, (obj, title) in enumerate(objectives):
+        ax = axes[0, i]
+        ax.grid(False)
+        ax.axvline(0, lw=1.1, color=GRAY, ls="--")
+        ax.set_title(title, fontsize=12, pad=10)
+        for b, e in ((-0.5, 2.5), (6.5, 9.5), (11.5, 13.5)):
+            ax.axhspan(b, e, facecolor="#f0f4f9", zorder=-3)
+        for arm, _, color, marker, offset in styles:
+            lo, v, hi = gain_arrays(rows, arm + "-" + obj)
+            bound = max(bound, max(abs(lo)), max(abs(hi)))
+            ax.hlines(y + offset, lo, hi, color=color, lw=1.6)
+            ax.scatter(
+                v, y + offset, color=color, s=31, marker=marker, edgecolor="white", lw=0.6, zorder=4
+            )
+        ax.set_ylim(len(labels) - 0.5, -0.5)
+        ax.set_yticks(y, labels=labels if not i else [""] * len(labels))
+        ax.set_xlabel("Score change (pp)")
+    lim = 5 * np.ceil((bound + 0.5) / 5)
+    for ax in axes.flat:
+        ax.set_xlim(-lim, lim)
+    legend(fig, [Line2D([0], [0], color=c, marker=m, lw=1.6, label=t) for _, t, c, m, _ in styles])
+    finish(fig, "versus-start")
 
 
 def gap_grid(rows, suite, obj):
@@ -482,7 +544,7 @@ def time_depth():
 
 if __name__ == "__main__":
     p = argparse.ArgumentParser()
-    funcs = (depth, trajectories, online, depth_gaps, decomposition, external, time_depth)
+    funcs = (depth, trajectories, online, depth_gaps, decomposition, external, time_depth, improvements)
     options = {f.__name__: f for f in funcs}
     p.add_argument("names", nargs="+", choices=options)
     for name in p.parse_args().names:

@@ -92,6 +92,71 @@ def bounds(row):
     return f"[{signed(row['low'])}, {signed(row['high'])}]"
 
 
+def windows(stages, gaps, k, obj):
+    selected = [one(stages, suite=k, depth=4, arm=f"{a}-{obj}") for a in ORDERS]
+    delta = one(gaps, suite=k, depth=4, objective=obj)
+    fields = ("pre", "gain", "remaining", "final")
+    diff = [float(delta[s + "_diff"]) for s in fields]
+    for s, d in zip(fields, diff, strict=True):
+        if abs(float(selected[0][s]) - float(selected[1][s]) - d) > 1e-6:
+            raise ValueError(f"Inconsistent gap for {k}, {s}")
+    out = []
+    for x, label in zip(selected, ORDERS.values(), strict=True):
+        n = sum(int(x[q]) for q in ("retained", "forgotten", "newly_correct", "both_wrong"))
+        if (
+            n <= 0
+            or abs(float(x["pre"]) + float(x["gain"]) - float(x["immediate"])) > 1e-6
+            or abs(float(x["immediate"]) + float(x["remaining"]) - float(x["final"])) > 1e-6
+            or abs((int(x["forgotten"]) + int(x["retained"])) * 100 / n - float(x["immediate"])) > 1e-6
+            or abs((int(x["newly_correct"]) + int(x["retained"])) * 100 / n - float(x["final"])) > 1e-6
+        ):
+            raise ValueError("Invalid stage counts")
+        cells = [
+            NAMES[k],
+            label,
+            pct(x["pre"]),
+            signed(x["gain"]),
+            pct(x["immediate"]),
+            signed(x["remaining"]),
+            pct(x["final"]),
+        ]
+        cells += [x["forgotten"], x["newly_correct"]] if k != "if" else ["—", "—"]
+        out.append("| " + " | ".join(map(str, cells)) + " |")
+    out.append(
+        f"| {NAMES[k]} | 分差 | {signed(diff[0])} | {signed(diff[1])} | {signed(round(diff[0] + diff[1], 6))} | {signed(diff[2])} | {signed(diff[3])} | — | — |"
+    )
+    return out
+
+
+def describe_windows(stages, gaps, complete=False):
+    sections = []
+    for obj, display in OBJECTIVES.items():
+        if not all(
+            any(int(r["depth"]) == 4 and r["suite"] == k and r["objective"] == obj for r in gaps)
+            for k in DEV[:3]
+        ):
+            if complete:
+                raise ValueError("Incomplete windows")
+            continue
+        lines = [
+            f"### {display}",
+            "",
+            "| 领域 | 调度 | 窗口前 | 窗口内增益 | 窗口结束 | 后续净变化 | 终点 | 后续对→错 | 后续错→对 |",
+            "| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |",
+        ]
+        for k in DEV[:3]:
+            lines.extend(windows(stages, gaps, k, obj))
+        sections.append("\n".join(lines))
+    if not sections:
+        return ""
+    intro = """## 原生四轮的分差分解
+
+按串行组的任务窗口比较两组。数学窗口为第 1–64 步，代码为第 65–128 步，指令为第 129–192 步。混合组在窗口内只见到对应领域 256 题，串行组见到 768 题。分差均为串行减混合。窗口前分差、窗口内增益差和后续净变化差相加得到终点分差。计算使用未舍入分数。
+
+最后两列为比较窗口结束和终点时的题数。指令是最后一项，后续净变化恒为零，题数列留空。分数和分差分别为百分制和百分点。[逐组变化及区间](tables/stage-decomposition.csv) · [顺序分差及区间](tables/gap-decomposition.csv)"""
+    return "\n" + "\n\n".join([intro, *sections]) + "\n"
+
+
 def paired_line(name, start, a, b, effect):
     counts = [int(x["success"]) for x in (start, a, b)]
     n = int(start["n"])
@@ -118,6 +183,64 @@ def paired_line(name, start, a, b, effect):
         + " | ".join(scores)
         + f" | {signed(effect['diff'])} | {bounds(effect)} | {win} | {loss} |"
     )
+
+
+def change_row(label, counts, effect):
+    def count(*fields):
+        return sum(int(counts[key]) for key in fields)
+
+    def sign(n):
+        return f"{n:+d}".replace("-", "−") if n else "0"
+
+    n = count("n")
+    correct = count("both_kept", "seq_only_kept", "mix_only_kept", "both_lost")
+    missed = count("both_new", "seq_only_new", "mix_only_new", "neither_new")
+    gain_s, gain_m = (count("both_new", k + "_only_new") for k in ("seq", "mix"))
+    lost_s, lost_m = (count("both_lost", k + "_only_kept") for k in ("mix", "seq"))
+    win, loss = (count(k + "_only_new", k + "_only_kept") for k in ("seq", "mix"))
+    a = correct + gain_s - lost_s
+    b = correct + gain_m - lost_m
+    if (
+        n != correct + missed
+        or n != int(effect["n"])
+        or (win, loss, n - win - loss) != tuple(int(effect[k]) for k in ("win", "loss", "tie"))
+        or count("net") != a - b
+        or count("different") != win + loss
+        or any(
+            abs(100 * x / n - float(effect[k])) > 1e-7
+            for x, k in ((correct, "start"), (a, "first"), (b, "second"), (a - b, "diff"))
+        )
+    ):
+        raise ValueError(f"Inconsistent paired counts for {label}")
+    return (
+        f"| {label} | {n:,} | {correct:,} | {gain_s} / {lost_s} | {gain_m} / {lost_m} | "
+        f"{sign(gain_s - gain_m)} | {sign(lost_m - lost_s)} | {sign(a - b)} | {win + loss} |"
+    )
+
+
+def describe_changes(rows, effects):
+    lines = [
+        "## 将终点分差按起点的对错拆开",
+        "",
+        "以下均为题数。将每个原生四轮终点与共同热身逐题比较。新增为起点错、终点对，失去为起点对、终点错。新增差取串行新增减混合新增，保留差取混合失去减串行失去。两列相加为串行减混合的净答对题数。最后一列统计两个终点判分不同的题数。首四行为开发集。",
+        "",
+        "这是观察 SFT 结果后增加的分解。起点对错由单次贪心生成决定。此处的失去与某个串行训练阶段结束后发生的遗忘使用不同的参照点。[各轮计数](tables/gap-sources.csv) · [匿名联合频数](tables/joint-counts.csv)",
+    ]
+    for obj, title in OBJECTIVES.items():
+        lines.extend(
+            [
+                "",
+                f"### {title}",
+                "",
+                "| 题集 | 题数 | 起点对 | 串行新增 / 失去 | 混合新增 / 失去 | 新增差 | 保留差 | 净差 | 判分不同 |",
+                "| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |",
+            ]
+        )
+        for k in (*DEV, *PUBLIC):
+            key = dict(depth=4, objective=obj, suite=k, mode="dev" if k in DEV else "external")
+            label = NAMES[k] + " 开发" if k in DEV else BENCH[k]
+            lines.append(change_row(label, one(rows, **key), one(effects, **key)))
+    return "\n".join(lines) + "\n"
 
 
 def external_page(scores, effects, complete=False):
@@ -202,7 +325,18 @@ if __name__ == "__main__":
     p.add_argument("--complete", action="store_true")
     args = p.parse_args()
     scores = table("evaluations")
-    save("stages", stage_page(scores, args.complete))
+    stages = stage_page(scores, args.complete)
+    if args.complete or (ROOT / "tables" / "gap-decomposition.csv").is_file():
+        stages += describe_windows(
+            table("stage-decomposition"), table("gap-decomposition"), args.complete
+        )
+    save("stages", stages)
     if args.complete or (ROOT / "tables" / "paired-effects.csv").is_file():
         if text := external_page(scores, table("paired-effects"), args.complete):
+            if args.complete:
+                text += "\n" + describe_changes(table("gap-sources"), table("paired-effects"))
             save("external", text)
+    if args.complete:
+        from .costs import cost_page
+
+        save("costs", cost_page())

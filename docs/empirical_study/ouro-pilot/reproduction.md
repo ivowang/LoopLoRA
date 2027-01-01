@@ -65,6 +65,17 @@ CUDA_VISIBLE_DEVICES=0 "$vp" -m experiments.posttraining.evaluate --points "${en
 
 开发面板中的 ARC 与外部选择题使用 vLLM 的 `allowed_token_ids`，将单步贪心选择限制在原题有效选项。代码与数学文本最多生成 1,024 token。外部代码套件使用完整函数或标准输入输出协议，评测时同训练阶段一样通过隔离判题器。保留的 32 道检查题不参与学习或报告均分。
 
+### 原生读出的重复生成
+
+SFT 四轮开发集的两个终点只差 1 题。取得这一结果后增加了重复生成检查。使用相同的提示与适配器，在不同于首次生成的本机 A800 上重启 vLLM，改变检查点加载次序，再做四轮贪心单答和 ARC 单步选择。覆盖共同起点及四条训练轨迹的第 64、128、192 步。此检查单列，不改变主成绩。比较逐题 token 序列、停止方式、通过状态与错误类型，另报开销。检查从原始训练权重重新生成，不涉及重新训练。独立输出目录为 `$PS_ROOT/native-redecode/eval`，其中不复制权重。
+
+```bash
+CUDA_VISIBLE_DEVICES=0 "$vp" -m experiments.posttraining.replication --points seq-sft-192 seq-sft-128 seq-sft-064
+CUDA_VISIBLE_DEVICES=3 "$vp" -m experiments.posttraining.replication --points mixed-sft-192 mixed-sft-128 mixed-sft-064 start
+```
+
+其余 GRPO 检查点采用同样的命令并指定对应检查点和另外一张可用卡。`"$py" -m experiments.posttraining.replication` 按当前完成的面板比较。添加 `--complete` 后检查 52 个面板共 7,605 条回答，并生成重复生成表。
+
 ## 训练日志
 
 每步原始记录先在本机封存。核验后，用已登录 SwanLab 的独立环境同步白名单中的数值并从服务端逐步回读。运行时使用 SwanLab 0.10.7，实验组为 `ouro-continual-posttraining-101`。凭证、程序、题面、回答、逐题奖励和模型权重不上传。
@@ -87,6 +98,7 @@ done
 ```bash
 "$py" -m experiments.posttraining.records
 CUDA_VISIBLE_DEVICES="" "$vp" -m experiments.posttraining.regrade --complete
+"$py" -m experiments.posttraining.replication --complete
 "$py" -m experiments.posttraining.report --complete
 "$py" -m experiments.posttraining.publish --complete
 ```
@@ -94,5 +106,5 @@ CUDA_VISIBLE_DEVICES="" "$vp" -m experiments.posttraining.regrade --complete
 阶段矩阵和图可直接用本分支公开的 CSV 重建。复现环境为 NumPy 2.4.4、Matplotlib 3.10.9。各图的输入表见 [数据表索引](tables/README.md)。
 
 ```bash
-"$py" -m experiments.posttraining.figures depth time_depth
+"$py" -m experiments.posttraining.figures depth time_depth improvements
 ```
