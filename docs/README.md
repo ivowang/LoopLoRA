@@ -11,6 +11,7 @@
 | Ouro 三领域持续后训练 | [实验协议](empirical_study/ouro-pilot.md) · [训练阶段矩阵](empirical_study/ouro-pilot/stages.md) · [外部评测](empirical_study/ouro-pilot/external.md) · [逐项观察](empirical_study/ouro-pilot/observations.md) · [数据表](empirical_study/ouro-pilot/tables/README.md) |
 | 每增加一项任务，旧任务的表现怎样变化 | [逐阶段矩阵](motivation/task-count/README.md) · [前缀比较](motivation/notes/task-count.md) |
 | 历史数据与换机复现 | [归档 CSV](studies/motivation-handoff/archive/README.md) · [复评和重训](studies/motivation-handoff/replication/README.md) · [本机命令](../experiments/motivation_handoff/README.md) · [源机交接](motivation/handoff/README.md) |
+| 接手后的实验文件 | [本机保留的权重、恢复点和清理范围](empirical_study/local-artifacts.md) |
 | 其他历史实验 | [全参微调深度对照](motivation/archive/depth/extension/README.md) · [其他配方](motivation/archive/README.md) |
 
 <details>
