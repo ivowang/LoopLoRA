@@ -15,6 +15,7 @@ from .comparisons import (
     depth_interaction,
     cap_sensitivity,
     compare_windows,
+    interim,
     vs_start,
 )
 from .records import ARMS, DEV, PUBLIC, collect, aligned, stage_scores, read, ledger, blocks
@@ -321,6 +322,7 @@ def run(complete=False):
     emit("stage-decomposition", stages)
     emit("gap-decomposition", deltas)
     emit("paired-effects", paired_effects(panels))
+    emit("interim-effects", interim(panels))
     emit("versus-start", vs_start(panels))
     emit("initial-cohorts", cohort_rows(panels))
     counts = {x["uid"]: len(x["truth"]["instruction_id"]) for x in subset("dev") if x["domain"] == "if"}

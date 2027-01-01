@@ -9,6 +9,7 @@
 | [evaluations.csv](evaluations.csv) | 各检查点、读出、协议与套件的逐题汇总、生成量、时长和核验哈希。`score` 为百分制，`success` 为通过条数。`length` 为平均 token 数，`truncated`、`invalid`、`empty` 是各自占比，原因可能重合 |
 | [changes.csv](changes.csv) | 固定题目在相邻深度、时间窗口或起终点的判分转换次数。`lost` 为对变错，`gained` 为错变对 |
 | [paired-effects.csv](paired-effects.csv) | 终点同题配对。`first` 为串行，`second` 为混合，`diff` 为前者减后者。目标字段为 `rl_gap_minus_sft_gap` 时，两列分别为 GRPO 和 SFT 的顺序分差 |
+| [interim-effects.csv](interim-effects.csv) | 第 64、128 步的开发题比较。字段与终点配对相同。两组的累计更新步数和提示总量相同，题目组成与领域暴露量不同 |
 | [versus-start.csv](versus-start.csv) | 各条轨迹的终点相对同一读出下的共同起点。`first` 为终点，`second` 为起点，`win` 和 `loss` 分别为新增通过和不再通过的题数。与两终点间的差分开统计 |
 | [stage-decomposition.csv](stage-decomposition.csv) | 进入对应窗口前、窗口结束和最终分数。`forward` 指起点到窗口前的变化，`gain` 是窗口内增量，`remaining` 是窗口结束后到终点的净变化。`forgotten` 只记对变错，`newly_correct` 只记错变对 |
 | [stage-interaction.csv](stage-interaction.csv) | 在同一条训练轨迹内配对比较相邻读出轮数。`first` 为较深读出在 `begin` 到 `end` 步内的分数变化，`second` 为较浅读出在同一时间段的变化。`net` 覆盖起点到终点。三领域汇总只列共同的起终点窗口 |

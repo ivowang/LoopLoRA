@@ -45,14 +45,14 @@ def mean_contrast(pairs):
     )
 
 
-def contrasts(panels, d, mode, suite, *, reject_truncated=False):
+def contrasts(panels, d, mode, suite, *, reject_truncated=False, step=192):
     """Return first, second and shared start vectors for each available pair."""
     key = ("start", d, mode, suite)
     if key not in panels:
         return {}
     observed = {}
     for obj in ("sft", "rl"):
-        keys = [(f"{arm}-{obj}-192", d, mode, suite) for arm in ("seq", "mixed")]
+        keys = [(f"{arm}-{obj}-{step:03d}", d, mode, suite) for arm in ("seq", "mixed")]
         if not all(k in panels for k in keys):
             continue
         rows = [panels[k] for k in (*keys, key)]
@@ -67,18 +67,18 @@ def contrasts(panels, d, mode, suite, *, reject_truncated=False):
     return observed
 
 
-def summarize(panels, *, reject_truncated=False, by_depth=False):
+def summarize(panels, *, reject_truncated=False, by_depth=False, step=192):
     cells = {}
     for point, d, mode, suite in sorted(panels):
         if point != "start" or mode == "sample":
             continue
         if by_depth and (mode != "dev" or d <= 1 or ("start", d - 1, mode, suite) not in panels):
             continue
-        pairs = contrasts(panels, d, mode, suite, reject_truncated=reject_truncated)
+        pairs = contrasts(panels, d, mode, suite, reject_truncated=reject_truncated, step=step)
         if by_depth:
             # Same item and order must also hold between adjacent depths.
             aligned(panels[point, d, mode, suite], panels[point, d - 1, mode, suite])
-            prev = contrasts(panels, d - 1, mode, suite, reject_truncated=reject_truncated)
+            prev = contrasts(panels, d - 1, mode, suite, reject_truncated=reject_truncated, step=step)
             pairs = {
                 obj: (a - b, prev[obj][0] - prev[obj][1], None)
                 for obj, (a, b, _) in pairs.items()
@@ -108,6 +108,12 @@ def summarize(panels, *, reject_truncated=False, by_depth=False):
 
 def terminal(panels):
     return summarize(panels)
+
+
+def interim(panels):
+    """Match update count. The two schedules have different domain exposures at these checkpoints."""
+    dev = {key: value for key, value in panels.items() if key[2] == "dev"}
+    return [dict(step=t, **x) for t in (64, 128) for x in summarize(dev, step=t)]
 
 
 def vs_start(panels):

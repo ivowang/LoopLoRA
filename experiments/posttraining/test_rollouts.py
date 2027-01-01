@@ -73,3 +73,15 @@ def test_schedule():
         schedule_check([a, b[::-1]], domain)
     with pytest.raises(ValueError):
         schedule_check([a, b[0:1]], domain)
+
+
+def test_exposure_ranges_align_with_the_mixed_windows():
+    from .rollouts import exposure_ranges
+
+    spans = exposure_ranges()
+    assert spans[0] == ("all", 0, 768)
+    assert ("t1", 0, 256) in spans and ("t3", 512, 768) in spans
+    for prefix in ("t", "q"):
+        assert [
+            i for name, lo, hi in spans if name.startswith(prefix) for i in range(lo, hi)
+        ] == list(range(768))

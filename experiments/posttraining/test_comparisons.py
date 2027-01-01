@@ -115,3 +115,23 @@ def test_each_endpoint_against_common_start():
     del p["seq-sft-192", 4, "dev", "math"]
     other = vs_start(p)
     assert not any(x["arm"] == "seq-sft" and x["depth"] == 4 and x["suite"] == "dev3" for x in other)
+
+
+def test_interim_development_pairs_keep_time_and_order():
+    from .comparisons import interim
+
+    panels = data()
+    assert interim(panels) == []
+    for (p, d, m, k), rows in list(panels.items()):
+        if p != "start":
+            panels[p.replace("192", "064"), d, m, k] = rows
+            if p.endswith("sft-192"):
+                panels[p.replace("192", "128"), d, m, k] = rows
+    results = interim(panels)
+    first = [{k: v for k, v in r.items() if k != "step"} for r in results if r["step"] == 64]
+    assert first == terminal(panels)
+    assert len(results) == 40
+    assert all(x["objective"] == "sft" for x in results if x["step"] == 128)
+    panels["seq-rl-064", 3, "dev", "math"].reverse()
+    with pytest.raises(ValueError):
+        interim(panels)

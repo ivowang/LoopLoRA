@@ -141,6 +141,15 @@ def replay_steps(arm, steps, domain):
     return outputs
 
 
+def exposure_ranges():
+    """Thirds match mixed 64-step boundaries, quarters match whole batches in both schedules."""
+    return [
+        ("all", 0, 768),
+        *[(f"q{i + 1}", 192 * i, 192 * (i + 1)) for i in range(4)],
+        *[(f"t{i + 1}", 256 * i, 256 * (i + 1)) for i in range(3)],
+    ]
+
+
 def summarize(audits):
     train = subset("train")
     domain = {x["uid"]: x["domain"] for x in train}
@@ -167,7 +176,7 @@ def summarize(audits):
     ]
     totals, paired = [], []
     series = {a: replay_steps(a, v, domain) for a, v in all_runs.items() if a.endswith("-rl")}
-    ranges = [("all", 0, 768), *[(f"q{i + 1}", 192 * i, 192 * (i + 1)) for i in range(4)]]
+    ranges = exposure_ranges()
     for k in DEV[:3]:
         for label, start, end in ranges:
             data = {arm: tasks[k][start:end] for arm, tasks in series.items()}
