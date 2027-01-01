@@ -5,8 +5,9 @@ import argparse
 import csv
 import numpy as np
 
-
+from .cohorts import cohort_rows
 from .analytics import aggregate, group_metrics, paired, decompose, transfer, stage
+from .comparisons import terminal as paired_effects, depth_interaction, cap_sensitivity
 from .records import ARMS, DEV, PUBLIC, collect, aligned, stage_scores, read, ledger, blocks
 from .common import root, atomic, digest
 
@@ -93,44 +94,6 @@ def depth_effects(panels):
                 )
             )
     return output
-
-
-def paired_effects(panels):
-    records = []
-    for (point, d, mode, suite), before in sorted(panels.items()):
-        if point != "start" or mode == "sample":
-            continue
-        deltas = []
-        for obj in ("sft", "rl"):
-            pair = [(f"{order}-{obj}-192", d, mode, suite) for order in ("seq", "mixed")]
-            if all(k in panels for k in pair):
-                seq, mix, start = aligned(*(panels[k] for k in pair), before)
-                item = paired(seq, mix)
-                records.append(
-                    dict(
-                        depth=d,
-                        mode=mode,
-                        suite=suite,
-                        objective=obj,
-                        start=float(100 * start.mean()),
-                        seq_change=float(100 * (seq - start).mean()),
-                        mix_change=float(100 * (mix - start).mean()),
-                        **item,
-                    )
-                )
-                deltas.append(seq - mix)
-        if len(deltas) == 2:
-            # Difference of order effects. Same question indices in all four trajectories.
-            records.append(
-                dict(
-                    depth=d,
-                    mode=mode,
-                    suite=suite,
-                    objective="rl_gap_minus_sft_gap",
-                    **paired(deltas[1], deltas[0]),
-                )
-            )
-    return records
 
 
 def breakdown(panels):
@@ -302,6 +265,9 @@ def run(complete=False):
     emit("stage-decomposition", stages)
     emit("gap-decomposition", deltas)
     emit("paired-effects", paired_effects(panels))
+    emit("initial-cohorts", cohort_rows(panels))
+    emit("cap-sensitivity", cap_sensitivity(panels))
+    emit("depth-interaction", depth_interaction(panels))
     emit("strata", subgroups(panels))
     emit("sample-depth", sampling_rows(panels))
     emit("sample-changes", depth_effects(panels))

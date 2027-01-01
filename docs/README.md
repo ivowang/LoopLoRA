@@ -8,7 +8,7 @@
 | 训练量变化与每项任务的表现 | [九档曲线](motivation/exposure/README.md) · [即时与最终分](motivation/README.md#按训练量查逐任务分数) · [指标表](motivation/tables/README.md) |
 | 串行减混合的均分差与逐任务差异 | [45 组终点分解](empirical_study/serial-vs-mixed.md) |
 | SFT 与 RLVR 文献、训练数据和能力评测 | [外部证据与 Dolci 统计核查](empirical_study/post-training-evidence.md) |
-| Ouro 三领域持续后训练 | [SFT 与 GRPO 的顺序和混合对照](empirical_study/ouro-pilot.md) · [逐项观察](empirical_study/ouro-pilot/observations.md) |
+| Ouro 三领域持续后训练 | [实验协议](empirical_study/ouro-pilot.md) · [训练阶段矩阵](empirical_study/ouro-pilot/stages.md) · [逐项观察](empirical_study/ouro-pilot/observations.md) · [数据表](empirical_study/ouro-pilot/tables/README.md) |
 | 每增加一项任务，旧任务的表现怎样变化 | [逐阶段矩阵](motivation/task-count/README.md) · [前缀比较](motivation/notes/task-count.md) |
 | 历史数据与换机复现 | [归档 CSV](studies/motivation-handoff/archive/README.md) · [复评和重训](studies/motivation-handoff/replication/README.md) · [本机命令](../experiments/motivation_handoff/README.md) · [源机交接](motivation/handoff/README.md) |
 | 其他历史实验 | [全参微调深度对照](motivation/archive/depth/extension/README.md) · [其他配方](motivation/archive/README.md) |

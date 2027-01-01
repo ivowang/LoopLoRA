@@ -1,0 +1,71 @@
+import numpy as np
+import pytest
+
+from .comparisons import contrasts, mean_contrast, terminal, depth_interaction, cap_sensitivity
+from .records import DEV
+from .test_report import fake
+
+
+def data():
+    panels = {}
+    for d in (3, 4):
+        for k in DEV:
+            panels["start", d, "dev", k] = fake([1, 0])
+            for arm in ("seq-sft", "mixed-sft", "seq-rl", "mixed-rl"):
+                v = [1, 0] if d == 3 or arm != "seq-sft" else [1, 1]
+                items = fake(v)
+                if k == "if" and arm == "seq-sft":
+                    items[-1]["end"] = "length"
+                panels[arm + "-192", d, "dev", k] = items
+    return panels
+
+
+def test_average_stratified():
+    z = mean_contrast([(np.ones(3), np.zeros(3)), (np.zeros(6), np.zeros(6))])
+    assert z["first"] == z["diff"] == z["low"] == z["high"] == 50
+    assert z["n"] == 9 and z["win"] == 3 and z["tie"] == 6 and z["loss"] == 0
+    with pytest.raises(ValueError):
+        mean_contrast([])
+    with pytest.raises(ValueError):
+        mean_contrast([(np.ones(2), np.ones(3))])
+
+
+def test_interactions():
+    panels = data()
+    a = terminal(panels)
+    # 2 depths, 4 tasks + 1 equal-weight three-domain average, 2 objectives + 1 interaction
+    assert len(a) == 30
+    r = next(
+        z
+        for z in a
+        if z["suite"] == "dev3" and z["depth"] == 4 and z["objective"] == "rl_gap_minus_sft_gap"
+    )
+    assert r["diff"] == -50 and r["n"] == 6
+    matches = depth_interaction(panels)
+    assert len(matches) == 15
+    assert all(z["depth"] == 4 and z["reference"] == 3 for z in matches)
+    assert all(z["diff"] == 50 for z in matches if z["objective"] == "sft")
+    z = cap_sensitivity(panels)
+    assert all(r["diff"] == 0 for r in z if r["suite"] == "if")
+    assert next(
+        r["diff"] for r in z if r["suite"] == "dev3" and r["depth"] == 4 and r["objective"] == "sft"
+    ) == pytest.approx(100 / 3)
+    del panels["mixed-rl-192", 4, "dev", "if"]
+    assert {r["objective"] for r in terminal(panels) if r["suite"] == "dev3" and r["depth"] == 4} == {
+        "sft"
+    }
+
+
+def test_must_pair_even_if_scores_match():
+    panels = data()
+    panels["seq-rl-192", 4, "dev", "math"].reverse()
+    with pytest.raises(ValueError):
+        contrasts(panels, 4, "dev", "math")
+
+
+def test_skip_external_averages():
+    panels = data()
+    for (point, d, mode, suite), rows in list(panels.items()):
+        if suite == "math" and d == 4:
+            panels[point, d, "external", "math500"] = rows
+    assert sum(r["mode"] == "external" for r in terminal(panels)) == 3

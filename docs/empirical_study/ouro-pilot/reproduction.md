@@ -83,9 +83,10 @@ done
 ```bash
 "$py" -m experiments.posttraining.records
 "$py" -m experiments.posttraining.report --complete
+"$py" -m experiments.posttraining.publish --complete
 ```
 
-绘图可直接使用本分支公开的 CSV。复现环境为 NumPy 2.4.4、Matplotlib 3.10.9。各图的输入表见 [数据表索引](tables/README.md)。
+阶段矩阵和图可直接用本分支公开的 CSV 重建。复现环境为 NumPy 2.4.4、Matplotlib 3.10.9。各图的输入表见 [数据表索引](tables/README.md)。
 
 ```bash
 "$py" -m experiments.posttraining.figures depth

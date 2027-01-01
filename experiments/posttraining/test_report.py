@@ -61,7 +61,7 @@ def test_partial_reporting():
             for j in ("064", "128", "192"):
                 panels[(f"{arm}-{j}", 4, "dev", k)] = fake([1, 1 if arm == "mixed-sft" else 0])
     results = paired_effects(panels)
-    assert len(results) == 4 and all(r["diff"] == -50.0 for r in results)
+    assert len(results) == 5 and all(r["diff"] == -50.0 for r in results)
     stages, deltas = breakdown(panels)
     assert len(stages) == 6 and len(deltas) == 3
     assert all(r["final_diff"] == -50 for r in deltas)

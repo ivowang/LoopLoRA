@@ -1,0 +1,118 @@
+"""Paired order effects with equal-weight development strata and exploratory contrasts."""
+
+import numpy as np
+
+from .analytics import paired
+from .records import DEV, aligned
+
+INTERACTION = "rl_gap_minus_sft_gap"
+
+
+def mean_contrast(pairs):
+    """Resample questions within each domain, then average fixed domain means."""
+    if not pairs:
+        raise ValueError("No strata")
+    if len(pairs) == 1:
+        return paired(*pairs[0])
+    rng = np.random.default_rng(101)
+    samples = np.zeros(10000)
+    n = win = loss = 0
+    first, second = [], []
+    for a, b in pairs:
+        a, b = np.asarray(a, dtype=np.float64), np.asarray(b, dtype=np.float64)
+        if a.shape != b.shape or a.ndim != 1 or len(a) == 0:
+            raise ValueError("Incompatible strata")
+        diff = a - b
+        n += len(a)
+        win += int((diff > 0).sum())
+        loss += int((diff < 0).sum())
+        first.append(a.mean())
+        second.append(b.mean())
+        values, counts = np.unique(diff, return_counts=True)
+        samples += (rng.multinomial(len(a), counts / len(a), size=len(samples)) @ values) / len(a)
+    lo, hi = np.quantile(samples * (100 / len(pairs)), [0.025, 0.975])
+    x, y = float(100 * np.mean(first)), float(100 * np.mean(second))
+    return dict(
+        n=n,
+        first=x,
+        second=y,
+        diff=x - y,
+        low=float(lo),
+        high=float(hi),
+        win=win,
+        loss=loss,
+        tie=n - win - loss,
+    )
+
+
+def contrasts(panels, d, mode, suite, *, reject_truncated=False):
+    """Return first, second and shared start vectors for each available pair."""
+    key = ("start", d, mode, suite)
+    if key not in panels:
+        return {}
+    observed = {}
+    for obj in ("sft", "rl"):
+        keys = [(f"{arm}-{obj}-192", d, mode, suite) for arm in ("seq", "mixed")]
+        if not all(k in panels for k in keys):
+            continue
+        rows = [panels[k] for k in (*keys, key)]
+        scores = aligned(*rows)
+        if reject_truncated:
+            scores *= np.array([[r["end"] != "length" for r in row] for row in rows])
+        observed[obj] = tuple(scores)
+    if "sft" in observed and "rl" in observed:
+        a, b, _ = observed["sft"]
+        rl_seq, rl_mix, _ = observed["rl"]
+        observed[INTERACTION] = (rl_seq - rl_mix, a - b, None)
+    return observed
+
+
+def summarize(panels, *, reject_truncated=False, by_depth=False):
+    cells = {}
+    for point, d, mode, suite in sorted(panels):
+        if point != "start" or mode == "sample":
+            continue
+        if by_depth and (mode != "dev" or d <= 1 or ("start", d - 1, mode, suite) not in panels):
+            continue
+        pairs = contrasts(panels, d, mode, suite, reject_truncated=reject_truncated)
+        if by_depth:
+            # Same item and order must also hold between adjacent depths.
+            aligned(panels[point, d, mode, suite], panels[point, d - 1, mode, suite])
+            prev = contrasts(panels, d - 1, mode, suite, reject_truncated=reject_truncated)
+            pairs = {
+                obj: (a - b, prev[obj][0] - prev[obj][1], None)
+                for obj, (a, b, _) in pairs.items()
+                if obj in prev
+            }
+        for obj, vectors in pairs.items():
+            cells.setdefault((d, mode, obj), {})[suite] = vectors
+    output = []
+    for (d, mode, obj), tasks in sorted(cells.items()):
+        groups = {task: [vectors] for task, vectors in tasks.items()}
+        if mode == "dev" and all(k in tasks for k in DEV[:3]):
+            groups["dev3"] = [tasks[k] for k in DEV[:3]]
+        for suite, values in groups.items():
+            item = dict(depth=d, mode=mode, suite=suite, objective=obj)
+            if by_depth:
+                item.update(reference=d - 1)
+            if not by_depth and obj != INTERACTION:
+                start = float(100 * np.mean([v[2].mean() for v in values]))
+                item.update(
+                    start=start,
+                    seq_change=float(100 * np.mean([(v[0] - v[2]).mean() for v in values])),
+                    mix_change=float(100 * np.mean([(v[1] - v[2]).mean() for v in values])),
+                )
+            output.append(dict(**item, **mean_contrast([(a, b) for a, b, _ in values])))
+    return output
+
+
+def terminal(panels):
+    return summarize(panels)
+
+
+def cap_sensitivity(panels):
+    return summarize(panels, reject_truncated=True)
+
+
+def depth_interaction(panels):
+    return summarize(panels, by_depth=True)
