@@ -7,10 +7,11 @@ import numpy as np
 
 from .cohorts import cohort_rows
 from .rollouts import summarize as recount_rollouts
+from .proofs import confirm_tracking, replay_proofs
 from .analytics import aggregate, group_metrics, paired, decompose, transfer, stage
 from .comparisons import terminal as paired_effects, depth_interaction, cap_sensitivity, compare_windows
 from .records import ARMS, DEV, PUBLIC, collect, aligned, stage_scores, read, ledger, blocks
-from .common import root, atomic, digest
+from .common import root, atomic, digest, subset
 
 DOCS = Path(__file__).resolve().parents[2] / "docs" / "empirical_study" / "ouro-pilot"
 OUT = DOCS / "tables"
@@ -187,6 +188,43 @@ def subgroups(panels):
     return output
 
 
+def instruction_metrics(panels, counts):
+    result = []
+    for (point, d, mode, suite), rows in sorted(panels.items()):
+        if suite not in ("if", "ifeval", "ifbench"):
+            continue
+        total = passed = 0
+        for x in rows:
+            n = counts[x["uid"]] if suite == "if" else len(x["flags"])
+            value = n * x["fraction"]
+            k = round(value)
+            if (
+                not n
+                or not 0 <= k <= n
+                or abs(k - value) > 1e-7
+                or (k == n) != x["score"]
+                or ("flags" in x and sum(x["flags"]) != k)
+            ):
+                raise ValueError(f"Cannot reconstruct constraints for {point}, {suite}")
+            total += n
+            passed += k
+        result.append(
+            dict(
+                point=point,
+                depth=d,
+                mode=mode,
+                suite=suite,
+                n=len(rows),
+                all_pass=sum(x["score"] for x in rows),
+                constraint_count=total,
+                passed_constraints=passed,
+                per_question=100 * sum(x["fraction"] for x in rows) / len(rows),
+                pooled=100 * passed / total,
+            )
+        )
+    return result
+
+
 def emit(name, records):
     if not records:
         return
@@ -226,7 +264,9 @@ def archives():
         segments.extend(dict(arm=arm, **b) for b in blocks(series, 16))
         proof = root() / "swanlab" / arm / "verified.json"
         if proof.is_file():
-            receipts.append(read(proof))
+            receipt = read(proof)
+            confirm_tracking(receipt, arm, read(folder / "config.json"), series)
+            receipts.append(receipt)
     if (
         len({r["initial"] for r in runs if r["arm"] != "warm"}) > 1
         or len({r["common_start"] for r in runs if r["arm"] != "warm"}) > 1
@@ -263,8 +303,11 @@ def run(complete=False):
     print(
         f"Panels {len(expected) - len(missing)}/{len(expected)}. Audited runs {len(runs)}. SwanLab {len(receipts)}."
     )
-    if complete and (missing or len(runs) != 5 or len(receipts) != 5):
-        raise ValueError(f"Incomplete data: {len(missing)} panels missing")
+    if complete:
+        extra = set(panels) - expected
+        if missing or extra or len(runs) != 5 or len(receipts) != 5:
+            raise ValueError(f"Incomplete data: {len(missing)} missing and {len(extra)} extra panels")
+        emit("regrade", replay_proofs(all_scores))
     stages, deltas = breakdown(panels)
     emit("evaluations", all_scores)
     emit("changes", flips(panels))
@@ -272,6 +315,8 @@ def run(complete=False):
     emit("gap-decomposition", deltas)
     emit("paired-effects", paired_effects(panels))
     emit("initial-cohorts", cohort_rows(panels))
+    counts = {x["uid"]: len(x["truth"]["instruction_id"]) for x in subset("dev") if x["domain"] == "if"}
+    emit("constraints", instruction_metrics(panels, counts))
     emit("cap-sensitivity", cap_sensitivity(panels))
     emit("depth-interaction", depth_interaction(panels))
     emit("stage-interaction", compare_windows(panels))

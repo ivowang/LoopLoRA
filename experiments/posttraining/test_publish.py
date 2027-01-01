@@ -46,3 +46,55 @@ def test_stages_only_show_complete_pairs():
     assert "### " not in stage_page(rows[:-1])
     with pytest.raises(ValueError):
         stage_page(rows, complete=True)
+
+
+def test_external_requires_matched_suite_and_counts():
+    from .publish import external_page
+    from .records import PUBLIC
+
+    scores = []
+    effects = []
+    for k in PUBLIC:
+        for name, c in (("start", 1), ("seq-sft-192", 2), ("mixed-sft-192", 1)):
+            scores.append(
+                dict(
+                    mode="external",
+                    depth=4,
+                    suite=k,
+                    point=name,
+                    n=4,
+                    success=c,
+                    score=25 * c,
+                    truncated_passes=0,
+                    loose=75,
+                    strict_constraints=51.125,
+                    loose_constraints=78.5,
+                )
+            )
+        effects.append(
+            dict(
+                mode="external",
+                depth=4,
+                suite=k,
+                objective="sft",
+                n=4,
+                first=50.0,
+                second=25.0,
+                win=2,
+                loss=1,
+                tie=1,
+                diff=25.0,
+                low=-50.0,
+                high=75.0,
+            )
+        )
+    page = external_page(scores, effects)
+    assert "MATH-500 | 4 | 25.00 (1) | 50.00 (2) | 25.00 (1) | +25.00 |" in page
+    assert "51.13" in page and "78.50" in page
+    assert "串行" in page
+    with pytest.raises(ValueError):
+        external_page(scores, effects, complete=True)
+    assert external_page(scores[:-1], effects) is None
+    effects[0]["loss"] = 2
+    with pytest.raises(ValueError):
+        external_page(scores, effects)

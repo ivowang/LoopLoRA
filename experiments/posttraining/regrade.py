@@ -5,7 +5,7 @@ from itertools import islice
 from pathlib import Path
 import os
 
-from .common import digest, root, sha, write, verified_corpus
+from .common import digest, root, write, verified_corpus
 from .evaluate import (
     ensure_weights,
     parse,
@@ -21,6 +21,7 @@ from .external import DEV, MC
 from .records import DEV as INTERNAL
 from .records import read, uncompress, panel_scores
 from .report import coverage, emit
+from .proofs import confirm_replay, version_hash
 from .scoring import score
 
 
@@ -82,6 +83,7 @@ def replay(tok, key, counts, version, force):
     fingerprint = digest([version, cfg, totals["draw_sha"], totals["score_sha"]])
     out = root() / "regrade" / point / f"d{d}" / mode / (suite + ".json")
     if out.is_file() and not force and (saved := read(out))["signature"] == fingerprint:
+        confirm_replay(saved, cfg, totals, fingerprint)
         return saved
     draws = uncompress(folder / "generations.json.gz")
     g = cfg["group"]
@@ -128,22 +130,34 @@ def replay(tok, key, counts, version, force):
     )
     write(out, record)
     print(point, d, mode, suite, count, mismatches, changed, flush=True)
+    confirm_replay(record, cfg, totals, fingerprint)
     return record
 
 
-def main(force=False, complete=False):
+def selection(keys, points, only, complete):
+    if complete and (points or only):
+        raise ValueError("A partial check cannot publish a complete report")
+    selected = {k for k in keys if (not points or k[0] in points) and (not only or k[3] in only)}
+    if (
+        not selected
+        or set(points or ()).difference(x[0] for x in selected)
+        or set(only or ()).difference(x[3] for x in selected)
+    ):
+        raise ValueError("Unknown panel selection")
+    return selected
+
+
+def main(force=False, complete=False, points=None, only=None):
     from transformers import AutoTokenizer
 
     verified_corpus()
     package = Path(__file__).parent
-    version = digest(
-        [sha(package / s) for s in ("regrade.py", "evaluate.py", "external.py", "decode.py")]
-    )
+    version = version_hash()
     counts = {k: v["rows"] for k, v in read(package / "public/manifest.json")["suites"].items()}
     counts.update({k: 96 for k in INTERNAL[:3]})
     counts[DEV] = 297
     tok = AutoTokenizer.from_pretrained(os.environ["BASE_MODEL"], trust_remote_code=True)
-    required = coverage()
+    required = selection(coverage(), points, only, complete)
     keys = sorted(k for k in required if (path(k[0], k[2], k[1], k[3]) / "complete.json").is_file())
     if complete and set(keys) != required:
         raise ValueError("Missing evaluation panels")
@@ -167,4 +181,6 @@ if __name__ == "__main__":
     p = argparse.ArgumentParser()
     p.add_argument("--force", action="store_true")
     p.add_argument("--complete", action="store_true")
+    p.add_argument("--points", nargs="+")
+    p.add_argument("--only", nargs="+")
     main(**vars(p.parse_args()))

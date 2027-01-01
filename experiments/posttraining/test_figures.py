@@ -31,3 +31,48 @@ def test_equal_prompt_bins():
     assert (x[:, 0] == 0.5).all()
     with pytest.raises(ValueError):
         domain_curves(rows[:-1], "seq-rl", "code")
+
+
+def test_paired_intervals_and_decomposition():
+    from .figures import interval, contributions
+
+    cells = [dict(suite="if", objective="rl", mode="dev", depth=4, low=-3, high=5, diff=2)]
+    assert interval(cells, "if", "rl", "dev", 4) == (-3, 2, 5)
+    with pytest.raises(ValueError):
+        interval(cells, "if", "rl", "dev", 3)
+    cells[0]["diff"] = 7
+    with pytest.raises(ValueError):
+        interval(cells, "if", "rl", "dev", 4)
+    rows = [
+        dict(
+            suite="if", objective="rl", depth=4, pre_diff=2, gain_diff=3, remaining_diff=0, final_diff=5
+        )
+    ]
+    assert contributions(rows, "if", "rl") == [2, 3, 0, 5]
+    rows[0]["gain_diff"] = -2
+    with pytest.raises(ValueError):
+        contributions(rows, "if", "rl")
+
+
+def test_gaps_by_time_and_depth():
+    from .figures import gap_grid
+
+    rows = []
+    for d in range(1, 5):
+        rows.append(dict(point="start", depth=d, mode="dev", suite="math", score=20))
+        for i, j in enumerate(("064", "128", "192"), 1):
+            for order in ("seq", "mixed"):
+                rows.append(
+                    dict(
+                        point=f"{order}-sft-{j}",
+                        depth=d,
+                        mode="dev",
+                        suite="math",
+                        score=20 + (d * i if order == "seq" else 0),
+                    )
+                )
+    a = gap_grid(rows, "math", "sft")
+    assert a.shape == (4, 3)
+    assert a.tolist() == [[1, 2, 3], [2, 4, 6], [3, 6, 9], [4, 8, 12]]
+    with pytest.raises(ValueError):
+        gap_grid(rows[:-1], "math", "sft")

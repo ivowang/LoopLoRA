@@ -87,3 +87,16 @@ def test_compare_later_change_across_depth():
     panels["start", 4, "dev", "math"].reverse()
     with pytest.raises(ValueError):
         compare_windows(panels)
+
+
+def test_average_change_across_depth_preserves_domain_strata():
+    from .comparisons import compare_windows
+
+    panels = data()
+    for d in (3, 4):
+        for step in ("064", "128"):
+            for k in DEV[:3]:
+                panels[f"seq-sft-{step}", d, "dev", k] = fake([1, 0])
+    rows = [r for r in compare_windows(panels) if r["suite"] == "dev3"]
+    assert len(rows) == 1 and rows[0]["quantity"] == "net"
+    assert rows[0]["diff"] == 50 and rows[0]["n"] == 6 and rows[0]["win"] == 3

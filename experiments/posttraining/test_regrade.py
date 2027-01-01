@@ -62,3 +62,15 @@ def test_recount():
         recount(dict(row, n_tokens=2), raw, item)
     with pytest.raises(ValueError):
         recount(dict(row, uid="B"), raw, item)
+
+
+def test_partial_checks_cannot_report_completion():
+    from .regrade import selection
+
+    keys = {("start", 4, "dev", "code"), ("seq-rl-192", 4, "external", "mbppplus")}
+    assert selection(keys, None, None, True) == keys
+    assert selection(keys, ["start"], None, False) == {("start", 4, "dev", "code")}
+    with pytest.raises(ValueError):
+        selection(keys, None, ["code"], True)
+    with pytest.raises(ValueError):
+        selection(keys, ["typo"], None, False)

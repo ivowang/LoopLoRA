@@ -94,6 +94,12 @@ $$
 
 SFT 在三领域的 288 道题中有 19 题仅串行组通过、18 题仅混合组通过。按领域分层、按题配对重采样 10,000 次，均分差的 95% 百分位区间为 [−3.82, +4.51]。该区间的重采样单位为开发题，固定训练种子和顺序。指令题中分别有 4 条和 7 条回答在达到生成上限时仍通过约束核验。若对所有达到长度上限的回答记零分，两组指令均为 29/96。[各读出轮数和训练阶段](docs/empirical_study/ouro-pilot/stages.md) · [同题比较](docs/empirical_study/ouro-pilot/tables/paired-effects.csv) · [截断复算](docs/empirical_study/ouro-pilot/tables/cap-sensitivity.csv)
 
+### 读出轮数与训练阶段
+
+同一组四轮训练权重在 1、2、3、4 轮读出时，SFT 三领域终点均分差依次为 −1.39、−0.35、+0.35、+0.35 个百分点。三轮和四轮下，数学的终点分差分别为 +6.25、+4.17，代码均为 0.00，指令分别为 −5.21、−3.13。
+
+数学在串行 SFT 第 64 步到第 192 步之间，三轮读出由 37/96 变为 37/96，9 题新增通过、9 题不再通过。四轮由 31/96 变为 43/96，16 题新增通过、4 题不再通过。相同训练阶段内的净变化在两个读出轮数间相差 12.50 个百分点，同题重采样的 95% 区间为 [0.00, +25.00]。[读出轮数与阶段分差图](docs/empirical_study/ouro-pilot/figures/time-depth.png) · [逐阶段变化差](docs/empirical_study/ouro-pilot/tables/stage-interaction.csv)
+
 <details>
 <summary>历史稿件 · LoopLoRA 方法、seed 11 实验与原数据量曲线（第 4.9 节）</summary>
 

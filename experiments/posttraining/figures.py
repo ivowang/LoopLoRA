@@ -1,12 +1,11 @@
 """Reproducible figures; input is the public tables, no GPU or private data."""
 
 import argparse
-import csv
-from pathlib import Path
 
 import numpy as np
 
-ROOT = Path(__file__).resolve().parents[2] / "docs" / "empirical_study" / "ouro-pilot"
+from .formatting import ROOT, table, pick, one, signed
+
 FIG = ROOT / "figures"
 DOMAINS = ("math", "code", "if")
 LABEL = ("Math", "Code", "Instruction following", "ARC-Challenge")
@@ -16,22 +15,6 @@ BLUE = "#345eae"
 ORANGE = "#c55224"
 GRAY = "#64748b"
 FAINT = "#e9eef4"
-
-
-def table(name):
-    with (ROOT / "tables" / (name + ".csv")).open() as f:
-        return list(csv.DictReader(f))
-
-
-def pick(rows, **where):
-    return [x for x in rows if all(str(x[k]) == str(v) for k, v in where.items())]
-
-
-def one(rows, **where):
-    hits = pick(rows, **where)
-    if len(hits) != 1:
-        raise ValueError((where, len(hits)))
-    return hits[0]
 
 
 def coordinates(rows, arm, suite, depth=4):
@@ -53,6 +36,22 @@ def domain_curves(rows, arm, domain):
         raise ValueError("Need 768 prompts in order")
     # One row is the exact average of four or twelve groups, both divide 48.
     return np.array(bins).reshape(16, 48, 4).mean(1)
+
+
+def interval(cells, suite, obj, mode, d):
+    x = one(cells, suite=suite, objective=obj, mode=mode, depth=d)
+    lo, v, hi = (float(x[f]) for f in ("low", "diff", "high"))
+    if not lo - 1e-6 <= v <= hi + 1e-6:
+        raise ValueError("Point and interval disagree")
+    return lo, v, hi
+
+
+def contributions(rows, suite, obj):
+    x = one(rows, suite=suite, objective=obj, depth=4)
+    vs = [float(x[f + "_diff"]) for f in ("pre", "gain", "remaining", "final")]
+    if abs(sum(vs[:3]) - vs[-1]) > 1e-6:
+        raise ValueError("Nonadditive contributions")
+    return vs
 
 
 def canvas(r, c, w, h, title, subtitle):
@@ -121,7 +120,7 @@ def depth():
         3,
         12,
         7.9,
-        "How often does a prompt produce a learning signal?",
+        "How often do eight draws yield different rewards?",
         "Ouro-1.4B after the shared warm-up   /   96 held-out questions per domain   /   8 independent draws per question",
     )
     x = np.arange(1, 5)
@@ -256,8 +255,235 @@ def online():
     finish(fig, "training-rewards")
 
 
+def depth_gaps():
+    from matplotlib.lines import Line2D
+
+    fig, axes = canvas(
+        2,
+        3,
+        12.4,
+        8.2,
+        "Does the order gap change with readout depth?",
+        "End of training   /   Sequential minus mixed in percentage points   /   95% paired question bootstrap intervals",
+    )
+    cells = table("paired-effects")
+    handles = []
+    ds = np.arange(1, 5)
+    domains = ("dev3", *DOMAINS, "arc_challenge_dev")
+    colors = (BLUE, ORANGE)
+    titles = ("Three-domain mean", *LABEL)
+    for j, ax in enumerate(axes.flat):
+        if j == 5:
+            suite = "dev3"
+            ax.set_title("Mean order gap, GRPO − SFT", loc="left", pad=9, fontsize=11.5)
+            groups = [("rl_gap_minus_sft_gap", TEAL, "D", 0)]
+        else:
+            suite = domains[j]
+            ax.set_title(titles[j], loc="left", pad=9, fontsize=11.5)
+            groups = [("sft", colors[0], "o", -0.075), ("rl", colors[1], "s", 0.075)]
+        ax.axhline(0, color=GRAY, lw=1, ls=(0, (3, 3)))
+        for obj, color, marker, offset in groups:
+            lo, y, hi = np.array([interval(cells, suite, obj, "dev", d) for d in ds]).T
+            err = np.maximum(0, np.array([y - lo, hi - y]))
+            ax.errorbar(
+                ds + offset,
+                y,
+                yerr=err,
+                color=color,
+                elinewidth=1.1,
+                capsize=3,
+                marker=marker,
+                lw=1.75,
+                ms=5.4,
+            )
+        ax.set_xticks(ds)
+        ax.set_xlim(0.65, 4.35)
+        if j >= 3:
+            ax.set_xlabel("Readout depth")
+        if not j % 3:
+            ax.set_ylabel("Gap (pp)")
+    lo, hi = [min(a.get_ylim()[0] for a in axes.flat), max(a.get_ylim()[1] for a in axes.flat)]
+    lim = 5 * np.ceil(max(-lo, hi) / 5)
+    for ax in axes.flat:
+        ax.set_ylim(-lim, lim)
+    for color, name, marker in (
+        (BLUE, "SFT", "o"),
+        (ORANGE, "GRPO", "s"),
+        (TEAL, "Difference of gaps", "D"),
+    ):
+        handles.append(Line2D([0], [0], color=color, lw=2, marker=marker, label=name))
+    legend(fig, handles)
+    finish(fig, "depth-gaps")
+
+
+def decomposition():
+    from matplotlib.patches import Patch
+    from matplotlib.lines import Line2D
+
+    rows = table("gap-decomposition")
+    fig, axes = canvas(
+        1,
+        2,
+        11.6,
+        5.9,
+        "Where does the final order gap arise?",
+        "Depth 4   /   Each bar is a sequential-minus-mixed contrast in the same time window   /   Bars sum to the diamond",
+    )
+    fig.subplots_adjust(top=0.70, left=0.075, right=0.975, bottom=0.12, wspace=0.16)
+    palette = (BLUE, ORANGE, TEAL)
+    titles = ("Before window", "Gain in window", "Change afterwards")
+    x = np.arange(3)
+    for j, (obj, title) in enumerate((("sft", "SFT"), ("rl", "GRPO"))):
+        ax = axes[0, j]
+        values = np.array([contributions(rows, k, obj) for k in DOMAINS])
+        ax.set_title(title, loc="left", pad=9)
+        ax.axhline(0, color=GRAY, lw=0.9)
+        for i, color in enumerate(palette):
+            ax.bar(x + (i - 1) * 0.19, values[:, i], color=color, width=0.17)
+        ax.scatter(x, values[:, -1], marker="D", s=54, color=NAVY, edgecolor="white", lw=1, zorder=3)
+        ax.set_xticks(x, labels=["Math", "Code", "Instructions"])
+        ax.set_xlim(-0.53, 2.53)
+        if not j:
+            ax.set_ylabel("Gap (pp)")
+    lim = 5 * np.ceil(max(abs(v) for a in axes.flat for v in a.get_ylim()) / 5)
+    for ax in axes.flat:
+        ax.set_ylim(-lim, lim)
+    handles = [Patch(color=c, label=t) for c, t in zip(palette, titles, strict=True)]
+    handles.append(Line2D([0], [0], ls="", marker="D", color=NAVY, label="Final gap"))
+    legend(fig, handles)
+    finish(fig, "gap-components")
+
+
+def external():
+    from .records import PUBLIC
+
+    cells = table("paired-effects")
+    names = (
+        "MATH-500",
+        "GSM8K",
+        "AIME 2024",
+        "AIME 2025",
+        "HumanEval+",
+        "MBPP+",
+        "LCB 2025 slice",
+        "IFEval",
+        "IFBench",
+        "MMLU-Pro",
+        "ARC-Challenge",
+    )
+    fig, axes = canvas(
+        1,
+        3,
+        13.5,
+        7.3,
+        "How do the two schedules compare on held-out suites?",
+        "Sequential minus mixed in percentage points   /   Depth 4   /   95% paired question bootstrap intervals",
+    )
+    fig.subplots_adjust(left=0.155, right=0.965, bottom=0.105, top=0.775, wspace=0.22)
+    colors = (BLUE, ORANGE, TEAL)
+    y = np.arange(len(PUBLIC))
+    bound = 0
+    for j, (obj, title) in enumerate(
+        (("sft", "SFT"), ("rl", "GRPO"), ("rl_gap_minus_sft_gap", "GRPO gap − SFT gap"))
+    ):
+        ax = axes[0, j]
+        ax.grid(False)
+        ax.axvline(0, lw=1.2, color=GRAY, ls="--")
+        ax.set_title(title, pad=14, fontsize=12)
+        for b, e in ((-0.5, 3.5), (6.5, 8.5)):
+            ax.axhspan(b, e, facecolor="#f2f6fb", zorder=-3)
+        for h in (3.5, 6.5, 8.5):
+            ax.axhline(h, lw=0.8, color=FAINT)
+        lo, v, hi = np.array([interval(cells, k, obj, "external", 4) for k in PUBLIC]).T
+        ax.hlines(y, lo, hi, color=colors[j], lw=2)
+        ax.scatter(v, y, s=38, color=colors[j], edgecolor="white", lw=0.7, zorder=4)
+        bound = max(bound, max(abs(lo)), max(abs(hi)))
+        ax.set_yticks(y, labels=names if j == 0 else [""] * len(y))
+        ax.set_ylim(len(y) - 0.5, -0.5)
+        ax.set_xlabel("Difference (pp)" if j == 2 else "Order gap (pp)")
+    lim = 5 * np.ceil((bound + 1) / 5)
+    for ax in axes.flat:
+        ax.set_xlim(-lim, lim)
+    finish(fig, "external-gaps")
+
+
+def gap_grid(rows, suite, obj):
+    seq, mix = (
+        np.stack([coordinates(rows, o + "-" + obj, suite, d) for d in range(1, 5)])
+        for o in ("seq", "mixed")
+    )
+    if not np.array_equal(seq[:, 0], mix[:, 0]):
+        raise ValueError("Different starts")
+    return (seq - mix)[:, 1:]
+
+
+def time_depth():
+    from matplotlib.colors import LinearSegmentedColormap
+    from matplotlib.patches import Rectangle
+
+    rows = table("evaluations")
+    objectives = [("sft", "SFT")]
+    if any(x["point"] == "mixed-rl-192" for x in rows):
+        objectives.append(("rl", "GRPO"))
+    size = len(objectives)
+    grids = [[gap_grid(rows, suite, obj) for suite in DOMAINS] for obj, _ in objectives]
+    fig, axes = canvas(
+        size,
+        3,
+        12.2,
+        4.9 if size == 1 else 8.3,
+        "Sequential minus mixed across training and depth",
+        "Development scores in percentage points   /   Outlined column marks the end of the sequential task window",
+    )
+    fig.subplots_adjust(
+        left=0.074,
+        right=0.88,
+        bottom=0.155 if size == 1 else 0.1,
+        top=0.70 if size == 1 else 0.80,
+        hspace=0.32,
+        wspace=0.21,
+    )
+    palette = LinearSegmentedColormap.from_list("order", [BLUE, "#f8f9fc", ORANGE])
+    limit = max(1, np.ceil(np.max(np.abs(grids))))
+    for j, (_, label) in enumerate(objectives):
+        for i, suite in enumerate(DOMAINS):
+            ax = axes[j, i]
+            ax.grid(False)
+            ax.spines["bottom"].set_visible(False)
+            values = grids[j][i]
+            cmap = ax.imshow(
+                values, cmap=palette, vmin=-limit, vmax=limit, aspect="auto", interpolation="nearest"
+            )
+            for (r, c), value in np.ndenumerate(values):
+                ax.text(
+                    c,
+                    r,
+                    signed(round(float(value), 6)),
+                    ha="center",
+                    va="center",
+                    fontsize=11,
+                    color="white" if abs(value) > 0.64 * limit else NAVY,
+                )
+            ax.add_patch(Rectangle((i - 0.48, -0.475), 0.96, 3.95, fill=False, ec=NAVY, lw=1.45))
+            ax.set_xticks([0, 1, 2], labels=["64", "128", "192"])
+            ax.set_yticks(range(4), labels=["1", "2", "3", "4"])
+            if not j:
+                ax.set_title(LABEL[i], loc="left", pad=10)
+            if not i:
+                ax.set_ylabel(label + "   /   Readout depth")
+            if j == size - 1:
+                ax.set_xlabel("Updates")
+    cax = fig.add_axes([0.907, 0.19 if size == 1 else 0.165, 0.012, 0.465 if size == 1 else 0.56])
+    cbar = fig.colorbar(cmap, cax=cax)
+    cbar.outline.set_visible(False)
+    cax.set_title("Gap (pp)", fontsize=9.5, pad=10)
+    finish(fig, "time-depth")
+
+
 if __name__ == "__main__":
     p = argparse.ArgumentParser()
-    p.add_argument("names", nargs="+", choices=("depth", "trajectories", "online"))
+    funcs = (depth, trajectories, online, depth_gaps, decomposition, external, time_depth)
+    options = {f.__name__: f for f in funcs}
+    p.add_argument("names", nargs="+", choices=options)
     for name in p.parse_args().names:
-        {"depth": depth, "trajectories": trajectories, "online": online}[name]()
+        options[name]()

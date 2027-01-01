@@ -123,12 +123,14 @@ def compare_windows(panels):
     rows = []
     for arm in ARMS:
         for d in range(2, 5):
+            total_changes = []
             for suite in DEV[:3]:
                 try:
                     upper, lower = (stage_scores(panels, arm, v, suite) for v in (d, d - 1))
                 except KeyError:
                     continue
                 aligned(panels["start", d, "dev", suite], panels["start", d - 1, "dev", suite])
+                total_changes.append((upper[-1] - upper[0], lower[-1] - lower[0]))
                 k = stage(suite)
                 for name, i, j in (
                     ("forward", 0, k - 1),
@@ -151,4 +153,17 @@ def compare_windows(panels):
                             **effect,
                         )
                     )
+            if len(total_changes) == 3:
+                rows.append(
+                    dict(
+                        arm=arm,
+                        suite="dev3",
+                        depth=d,
+                        reference=d - 1,
+                        quantity="net",
+                        begin=0,
+                        end=192,
+                        **mean_contrast(total_changes),
+                    )
+                )
     return rows

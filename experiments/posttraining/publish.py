@@ -1,24 +1,33 @@
 """Generate typeset stage tables solely from public CSV files."""
 
 import argparse
-from decimal import Decimal, ROUND_HALF_UP
 from .common import atomic
-from .figures import ROOT, one, table
-from .records import DEV
+from .formatting import ROOT, one, table, pct, signed
+from .records import DEV, PUBLIC
 
 OBJECTIVES = {"sft": "SFT", "rl": "GRPO"}
 ORDERS = {"seq": "串行", "mixed": "混合"}
 NAMES = dict(zip(DEV, ("数学", "代码", "指令", "ARC-Challenge"), strict=True), dev3="三领域均分")
 TASKS = ("起点", "数学", "代码", "指令")
-
-
-def pct(x):
-    return str(Decimal(str(x)).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP))
-
-
-def signed(x):
-    v = pct(abs(float(x)))
-    return v if v == "0.00" else ("+" if float(x) > 0 else "−") + v
+BENCH = dict(
+    zip(
+        PUBLIC,
+        (
+            "MATH-500",
+            "GSM8K",
+            "AIME 2024",
+            "AIME 2025",
+            "HumanEval+",
+            "MBPP+",
+            "LiveCodeBench v6 子集",
+            "IFEval",
+            "IFBench",
+            "MMLU-Pro",
+            "ARC-Challenge",
+        ),
+        strict=True,
+    )
+)
 
 
 def points(arm):
@@ -79,8 +88,121 @@ def save(name, text):
         path.write_text(text)
 
 
+def bounds(row):
+    return f"[{signed(row['low'])}, {signed(row['high'])}]"
+
+
+def paired_line(name, start, a, b, effect):
+    counts = [int(x["success"]) for x in (start, a, b)]
+    n = int(start["n"])
+    win, loss, tie = [int(effect[k]) for k in ("win", "loss", "tie")]
+    if (
+        n <= 0
+        or {n} != {int(x["n"]) for x in (a, b, effect)}
+        or min(win, loss, tie) < 0
+        or win + loss + tie != n
+        or win - loss != counts[1] - counts[2]
+        or abs(float(effect["diff"]) - 100 * (win - loss) / n) > 1e-7
+        or any(
+            abs(float(effect[k]) - float(x["score"])) > 1e-7 for k, x in (("first", a), ("second", b))
+        )
+    ):
+        raise ValueError(f"Inconsistent paired data for {name}")
+    scores = []
+    for r, count in zip((start, a, b), counts, strict=True):
+        if not 0 <= count <= n or abs(float(r["score"]) - 100 * count / n) > 1e-7:
+            raise ValueError(f"Inconsistent numerator for {name}")
+        scores.append(f"{pct(100 * count / n)} ({count})")
+    return (
+        f"| {name} | {n:,} | "
+        + " | ".join(scores)
+        + f" | {signed(effect['diff'])} | {bounds(effect)} | {win} | {loss} |"
+    )
+
+
+def external_page(scores, effects, complete=False):
+    have = {(r["point"], r["suite"]) for r in scores if r["mode"] == "external" and int(r["depth"]) == 4}
+
+    def result(point, k):
+        return one(scores, point=point, suite=k, depth=4, mode="external")
+
+    def comp(obj, k):
+        return one(effects, objective=obj, suite=k, depth=4, mode="external")
+
+    parts = []
+    finished = {"start": "共同起点"}
+    for obj, display in OBJECTIVES.items():
+        seq, mix = f"seq-{obj}-192", f"mixed-{obj}-192"
+        if not all((p, k) in have for k in PUBLIC for p in ("start", seq, mix)):
+            if complete:
+                raise ValueError(f"Incomplete external results for {obj}")
+            continue
+        finished.update({seq: display + " 串行", mix: display + " 混合"})
+        lines = [
+            f"## {display} · 串行与混合终点",
+            "",
+            "| 测试集 | 题数 | 共同起点 | 串行 | 混合 | 分差 | 95% 区间 | 仅串行对 | 仅混合对 |",
+            "| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |",
+        ]
+        for k in PUBLIC:
+            lines.append(
+                paired_line(BENCH[k], result("start", k), result(seq, k), result(mix, k), comp(obj, k))
+            )
+        parts.append("\n".join(lines))
+    if not parts:
+        return None
+    if len(parts) == 2:
+        lines = [
+            "## 两个训练目标的顺序分差之差",
+            "",
+            "前两列为各自的串行减混合。第三列用 GRPO 的分差减去 SFT 的分差。同一道题的四次判分一起重采样。两种训练目标采用各自的学习率、采样协议和计算量。",
+            "",
+            "| 测试集 | GRPO 分差 | SFT 分差 | 分差之差 | 95% 区间 |",
+            "| --- | ---: | ---: | ---: | ---: |",
+        ]
+        for k in PUBLIC:
+            x = comp("rl_gap_minus_sft_gap", k)
+            if any(
+                abs(float(x[field]) - float(comp(obj, k)["diff"])) > 1e-7
+                for field, obj in (("first", "rl"), ("second", "sft"))
+            ):
+                raise ValueError("Order contrast inconsistency")
+            lines.append(
+                f"| {BENCH[k]} | {signed(x['first'])} | {signed(x['second'])} | {signed(x['diff'])} | {bounds(x)} |"
+            )
+        parts.append("\n".join(lines))
+    lines = [
+        "## 指令遵循的分项结果",
+        "",
+        "严格和宽松的题目通过率都要求该题全部约束通过。约束级通过率把整个测试集的约束合并计数。截断通过数只统计严格题目通过项。",
+        "",
+        "| 测试集 | 模型状态 | 严格题目 | 宽松题目 | 严格约束 | 宽松约束 | 截断通过数 |",
+        "| --- | --- | ---: | ---: | ---: | ---: | ---: |",
+    ]
+    for k in ("ifeval", "ifbench"):
+        for p, title in finished.items():
+            x = result(p, k)
+            cells = [pct(x[c]) for c in ("score", "loose", "strict_constraints", "loose_constraints")]
+            lines.append(
+                f"| {BENCH[k]} | {title} | " + " | ".join(cells) + f" | {x['truncated_passes']} |"
+            )
+    parts.append("\n".join(lines))
+    intro = """# Ouro 原生四轮外部评测
+
+[实验协议](../ouro-pilot.md) · [测试集版本与范围](../public-data.md) · [训练阶段矩阵](stages.md) · [计数和资源](tables/evaluations.csv) · [同题比较](tables/paired-effects.csv)
+
+每项分数为百分制，括号内为通过题数。比较第 192 步的串行和混合终点。分差为串行减混合，单位为百分点。区间来自同一测试集内的 10,000 次逐题配对 bootstrap。固定训练、评测和解码配置，区间不包括重新训练的随机性，未做多重比较校正。两个目标分别在所有套件完整计分后列出。
+
+数学使用答案框。编程要求所有指定测试均通过，LiveCodeBench 为 v6 中 2025 年 1–4 月的 182 题。指令遵循取严格题目级通过率。以上均使用贪心单答，生成上限 1,024 token。MMLU-Pro、ARC-Challenge 按零样本单步合法字母选择，ARC 用完整测试集。各项对应本地提示、解码及判分协议。"""
+    return "\n\n".join([intro, *parts]) + "\n"
+
+
 if __name__ == "__main__":
     p = argparse.ArgumentParser()
     p.add_argument("--complete", action="store_true")
     args = p.parse_args()
-    save("stages", stage_page(table("evaluations"), args.complete))
+    scores = table("evaluations")
+    save("stages", stage_page(scores, args.complete))
+    if args.complete or (ROOT / "tables" / "paired-effects.csv").is_file():
+        if text := external_page(scores, table("paired-effects"), args.complete):
+            save("external", text)

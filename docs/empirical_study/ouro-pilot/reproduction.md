@@ -80,7 +80,9 @@ done
 
 在私有原始记录所在的机器上，`records` 读取已完成的步骤。`report` 从采样记录和逐题评分重建匿名汇总。全部面板完成后，加 `--complete` 检查 275 个指定面板、五份训练核验和五份 SwanLab 回执。开发集 13 个模型状态 × 4 个深度 × 4 个任务共 208 个面板，起点随机采样有 12 个，外部 5 个模型状态 × 11 个任务共 55 个。配对均按题目顺序和相同 ID 进行。置信区间对同题分差的经验分布做 10,000 次有放回抽样，保留 2.5% 和 97.5% 分位数。对于 8 次随机生成，先在题内汇总，再按题抽样。
 
-`regrade` 重新加载标签、提示、保存的生成 token 和当时的计分结果，验证权重、生成上限、分组、停止符和逐题对应关系，再用固定的核验器在 CPU 上复判。原始得分文件不变。重用已有复判回执时检查代码与数据摘要。`--force` 可以强制全部重算。这项复核针对计分的一致性，无法校正同一个判分器的系统性偏差。
+`regrade` 重新加载标签、提示、保存的生成 token 和当时的计分结果，验证权重、生成上限、分组、停止符和逐题对应关系，再用固定的核验器在 CPU 上复判。原始得分文件不变。重用已有复判回执时检查代码、数据摘要、面板标识、题数、分数和各字段的一致性。`--points` 和 `--only` 可以分开处理已完成的部分，`--force` 可以强制重算。这项复核针对计分的一致性，无法校正同一个判分器的系统性偏差。
+
+`report --complete` 要求复判回执与各面板对应，所有主分数和辅助字段相同。它还用原始逐步日志重建本地标量流，比较每份 SwanLab 回执的运行 ID、签名、项目、完成状态、步数、指标数、标量数和数据摘要。重新向服务端核验请用上节的 `tracking --verify`。复判和汇总保留原始评分，发现差异会停止并提示检查。
 
 ```bash
 "$py" -m experiments.posttraining.records
@@ -92,5 +94,5 @@ CUDA_VISIBLE_DEVICES="" "$vp" -m experiments.posttraining.regrade --complete
 阶段矩阵和图可直接用本分支公开的 CSV 重建。复现环境为 NumPy 2.4.4、Matplotlib 3.10.9。各图的输入表见 [数据表索引](tables/README.md)。
 
 ```bash
-"$py" -m experiments.posttraining.figures depth
+"$py" -m experiments.posttraining.figures depth time_depth
 ```

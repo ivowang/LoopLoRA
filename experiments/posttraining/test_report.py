@@ -65,3 +65,21 @@ def test_partial_reporting():
     stages, deltas = breakdown(panels)
     assert len(stages) == 6 and len(deltas) == 3
     assert all(r["final_diff"] == -50 for r in deltas)
+
+
+def test_instruction_denominators():
+    import pytest
+    from .report import instruction_metrics
+
+    rows = fake([1, 0])
+    rows[0]["fraction"] = 1
+    rows[1]["fraction"] = 1 / 3
+    p = {("start", 4, "dev", "if"): rows}
+    a = instruction_metrics(p, {"0": 1, "1": 3})[0]
+    assert a["constraint_count"] == 4 and a["passed_constraints"] == 2
+    assert a["pooled"] == 50 and a["per_question"] == pytest.approx(100 * 2 / 3)
+    with pytest.raises(ValueError):
+        instruction_metrics(p, {"0": 1, "1": 2})
+    for x in rows:
+        x.update(flags=[bool(x["score"])], fraction=float(x["score"]))
+    assert instruction_metrics({("start", 4, "external", "ifbench"): rows}, {})[0]["pooled"] == 50

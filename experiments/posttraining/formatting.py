@@ -1,0 +1,32 @@
+"""Access and format the public aggregate tables used for figures and paper tables."""
+
+import csv
+from decimal import Decimal, ROUND_HALF_UP
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[2] / "docs" / "empirical_study" / "ouro-pilot"
+
+
+def table(name):
+    with (ROOT / "tables" / (name + ".csv")).open() as f:
+        return list(csv.DictReader(f))
+
+
+def pick(rows, **where):
+    return [x for x in rows if all(str(x[k]) == str(v) for k, v in where.items())]
+
+
+def one(rows, **where):
+    hits = pick(rows, **where)
+    if len(hits) != 1:
+        raise ValueError((where, len(hits)))
+    return hits[0]
+
+
+def pct(x):
+    return str(Decimal(str(x)).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP))
+
+
+def signed(x):
+    v = pct(abs(float(x)))
+    return v if v == "0.00" else ("+" if float(x) > 0 else "−") + v
