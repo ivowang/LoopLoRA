@@ -95,6 +95,8 @@ done
 
 `report --complete` 要求复判回执与各面板对应，所有主分数和辅助字段相同。它还用原始逐步日志重建本地标量流，比较每份 SwanLab 回执的运行 ID、签名、项目、完成状态、步数、指标数、标量数和数据摘要。重新向服务端核验请用上节的 `tracking --verify`。复判和汇总保留原始评分，发现差异会停止并提示检查。
 
+若严格复判发现差异，应先保存该轮回执。串行 SFT 的 LiveCodeBench 首轮复判中有一条辅助记录不同。保留回执后额外对完整面板执行一次 `regrade --force --points seq-sft-192 --only livecodebench_v6`，额外记录字段差异。此次结果逐字段一致。汇总使用追加的回执，两次结果单列在[差异记录](tables/replay-observations.csv)。该步骤不重新生成回答，也不适用于挑选分数更高的结果。
+
 ```bash
 "$py" -m experiments.posttraining.records
 CUDA_VISIBLE_DEVICES="" "$vp" -m experiments.posttraining.regrade --complete

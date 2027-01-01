@@ -199,5 +199,92 @@ def page(training, groups, scores, tracking, checks):
     return "\n".join(lines) + "\n"
 
 
+def by_window(rows, total):
+    arm = total["arm"]
+    series = pick(rows, arm=arm)
+    if [int(r["step"]) for r in series] != list(range(1, 193)):
+        raise ValueError("Missing or reordered updates")
+    out = []
+    for j in range(3):
+        block = series[j * 64 : (j + 1) * 64]
+        seq = tuple(12 if k == j else 0 for k in range(3))
+        expected = seq if arm.startswith("seq-") else (4, 4, 4)
+        if any(tuple(int(r[k]) for k in DEV[:3]) != expected for r in block):
+            raise ValueError("Batch allocation differs from schedule")
+        prompts = tuple(sum(int(r[k]) for r in block) for k in DEV[:3])
+        tokens, inputs = (sum(int(r[k]) for r in block) for k in ("tokens", "inputs"))
+        out.append((64 * (j + 1), prompts, tokens, inputs, sum(float(r["step_s"]) for r in block)))
+    for j, k in enumerate(("tokens", "inputs", "active_s"), start=2):
+        if abs(sum(x[j] for x in out) - float(total[k])) > 1e-5:
+            raise ValueError(f"Window totals do not match {k}")
+    return out
+
+
+def windows(steps, training):
+    lines = [
+        "## 各阶段的题量、token 和耗时",
+        "",
+        "每行仅统计本窗口的 64 次更新。前两列与开发集阶段表对齐。题量按数学、代码、指令排列，耗时为该窗口各步实际用时之和。两条轨迹的训练题集合在第 192 步才完全相同。",
+        "",
+        "| 训练 | 窗口结束步 | 数学 / 代码 / 指令 | 回答 token | 因果位置数 | 秒 |",
+        "| --- | ---: | ---: | ---: | ---: | ---: |",
+    ]
+    for arm, name in zip(ARMS, ("串行 SFT", "混合 SFT", "串行 GRPO", "混合 GRPO"), strict=True):
+        for end, counts, tokens, inputs, elapsed in by_window(steps, one(training, arm=arm)):
+            q = " / ".join(str(n) for n in counts)
+            lines.append(f"| {name} | {end} | {q} | {tokens:,} | {inputs:,} | {elapsed:,.1f} |")
+    return "\n".join(lines) + "\n"
+
+
+def repeated(rows):
+    labels = {
+        "start": "共同起点",
+        "seq-sft": "串行 SFT",
+        "mixed-sft": "混合 SFT",
+        "seq-rl": "串行 GRPO",
+        "mixed-rl": "混合 GRPO",
+    }
+    panels = {(r["point"], int(r["depth"]), r["mode"], r["suite"]) for r in rows}
+    points = ["start", *[f"{a}-{i:03d}" for a in ARMS for i in (64, 128, 192)]]
+    if len(rows) != 52 or panels != {(p, 4, "dev", k) for p in points for k in DEV}:
+        raise ValueError("Missing or duplicate native repeat")
+    counters = ("tokens_changed", "stops_changed", "statuses_changed", "scores_changed")
+    for r in rows:
+        n = int(r["n"])
+        if (
+            n != (297 if r["suite"] == DEV[-1] else 96)
+            or int(r["scores_changed"]) != int(r["gained"]) + int(r["lost"])
+            or int(r["scores_changed"]) > int(r["statuses_changed"])
+            or any(not 0 <= int(r[k]) <= n for k in (*counters, "gained", "lost"))
+        ):
+            raise ValueError("Repeat counts inconsistent")
+    tokens = sum(int(r["tokens"]) for r in rows)
+    gen, judge = (sum(float(r[k]) for r in rows) for k in ("generate_s", "judge_s"))
+    text = [
+        "## 原生四轮的重复生成",
+        "",
+        f"在另一张 A800 和独立 vLLM 进程中重复 52 个开发面板，共 7,605 条回答、{tokens:,} 个生成 token。面板生成合计 {gen:,.1f} 秒，判分 {judge:,.1f} 秒，均在上表之外。每种差异单独统计受影响的回答条数，几列可能重合。判分状态包括通过、答案无效、执行失败等。通过与否只比较二值分数。",
+        "",
+        "| 轨迹 | 回答数 | token 序列不同 | 停止方式不同 | 判分状态不同 | 通过与否不同 |",
+        "| --- | ---: | ---: | ---: | ---: | ---: |",
+    ]
+    for prefix, name in labels.items():
+        cells = [r for r in rows if r["point"] == prefix or r["point"].startswith(prefix + "-")]
+        text.append(
+            f"| {name} | "
+            + " | ".join(f"{sum(int(r[k]) for r in cells):,}" for k in ("n", *counters))
+            + " |"
+        )
+    text.extend(
+        [
+            "",
+            "初次计分、复判和重复生成采用同一判分规则。主指标来自首次生成与计分。复判和重复生成各有独立的核验目的。[重复生成明细](tables/native-redecode.csv) · [复判差异记录](observations.md#复判和运行记录)",
+        ]
+    )
+    return "\n".join(text) + "\n"
+
+
 def cost_page():
-    return page(*(table(n) for n in ("training", "rl-groups", "evaluations", "swanlab", "regrade")))
+    summary = page(*(table(n) for n in ("training", "rl-groups", "evaluations", "swanlab", "regrade")))
+    stages = windows(table("steps"), table("training"))
+    return summary + "\n" + repeated(table("native-redecode")) + "\n" + stages

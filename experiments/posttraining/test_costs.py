@@ -71,4 +71,62 @@ def test_cost_page_needs_all_evidence():
     from .costs import page
 
     with pytest.raises(ValueError):
-        page([],[],[],[],[])
+        page([], [], [], [], [])
+
+
+def test_repeat_counts_and_runtime():
+    from .costs import repeated
+    from .replication import expected
+
+    rows = [
+        dict(
+            point=p,
+            depth=d,
+            mode=m,
+            suite=k,
+            n=297 if k.startswith("arc") else 96,
+            tokens=100,
+            generate_s=1.5,
+            judge_s=0.5,
+            tokens_changed=0,
+            stops_changed=0,
+            scores_changed=0,
+            statuses_changed=0,
+            gained=0,
+            lost=0,
+        )
+        for p, d, m, k in sorted(expected())
+    ]
+    text = repeated(rows)
+    assert "7,605" in text and "5,200" in text and "78.0" in text and "26.0" in text
+    assert "串行 GRPO | 1,755 | 0 | 0 | 0 | 0 |" in text
+    with pytest.raises(ValueError):
+        repeated(rows[:-1])
+    with pytest.raises(ValueError):
+        repeated(rows[:-1] + [rows[0]])
+    rows[0]["scores_changed"] = 1
+    with pytest.raises(ValueError):
+        repeated(rows)
+    rows[0].update(gained=1, statuses_changed=1)
+    assert "混合 GRPO | 1,755 | 0 | 0 | 1 | 1 |" in repeated(rows)
+
+
+def test_stage_costs_are_measured_in_equal_update_windows():
+    from .costs import by_window
+
+    rows = []
+    for i in range(192):
+        counts = {k: int(i // 64 == j) * 12 for j, k in enumerate(("math", "code", "if"))}
+        rows.append(dict(arm="seq-rl", step=i + 1, tokens=10, inputs=30, step_s=2, **counts))
+    total = dict(arm="seq-rl", tokens=1920, inputs=5760, active_s=384)
+    windows = by_window(rows, total)
+    assert len(windows) == 3
+    assert windows[0] == (64, (768, 0, 0), 640, 1920, 128)
+    assert windows[-1] == (192, (0, 0, 768), 640, 1920, 128)
+    with pytest.raises(ValueError):
+        by_window(rows, dict(total, active_s=382))
+    with pytest.raises(ValueError):
+        by_window(rows[:-1], total)
+    rows[0]["math"] = 6
+    with pytest.raises(ValueError):
+        by_window(rows, total)
