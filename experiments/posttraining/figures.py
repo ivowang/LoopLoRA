@@ -725,6 +725,96 @@ def repeats():
     finish(fig, "decode-agreement")
 
 
+def gap_pair(rows, key, objective, mode):
+    r = one(rows, objective=objective, mode=mode, suite=key, step=192)
+    raw, fixed, delta = (float(r[k]) for k in ("second", "first", "diff"))
+    if abs(fixed - raw - delta) > 1e-7:
+        raise ValueError("Inconsistent shift in order gap")
+    return raw, fixed
+
+
+def fixed_gaps():
+    from .records import PUBLIC
+    from matplotlib.lines import Line2D
+
+    rows = table("fixed-pairs")
+    tasks = ("dev3", *DOMAINS, "arc_challenge_dev", *PUBLIC)
+    labels = (
+        "3-domain mean",
+        "Math",
+        "Code",
+        "Instructions",
+        "ARC dev",
+        "MATH-500",
+        "GSM8K",
+        "AIME 2024",
+        "AIME 2025",
+        "HumanEval+",
+        "MBPP+",
+        "LCB 2025 slice",
+        "IFEval",
+        "IFBench",
+        "MMLU-Pro",
+        "ARC test",
+    )
+    fig, axes = canvas(
+        1,
+        2,
+        12.4,
+        8.4,
+        "How sensitive is the order gap to numerical settings?",
+        "Sequential minus mixed accuracy (pp)   /   Same four-round checkpoints   /   Greedy decoding",
+    )
+    fig.subplots_adjust(left=0.155, top=0.792, bottom=0.08, wspace=0.13)
+    values = {
+        obj: [gap_pair(rows, k, obj, "dev" if j < 5 else "external") for j, k in enumerate(tasks)]
+        for obj in ("sft", "rl")
+    }
+    extent = max(5, 2 * np.ceil((np.max(np.abs(list(values.values()))) + 0.45) / 2))
+    for j, (obj, title) in enumerate((("sft", "SFT"), ("rl", "GRPO"))):
+        ax = axes[0, j]
+        ax.set_title(title, loc="left", fontsize=12, pad=8)
+        ax.grid(False, axis="y")
+        ax.grid(axis="x", color=FAINT)
+        ax.axvline(0, lw=1, color=GRAY)
+        ax.set_xlim(-extent, extent)
+        ax.set_ylim(len(tasks) - 0.5, -0.5)
+        ax.set_yticks(np.arange(len(tasks)), labels if not j else [""] * len(tasks))
+        ax.axhspan(-0.5, 4.5, color="#eff5fb", zorder=-3)
+        for y in (4.5, 8.5, 11.5, 13.5):
+            ax.axhline(y, color="#cbd5df", lw=0.9)
+        for y, (raw, control) in enumerate(values[obj]):
+            ax.plot([raw, control], [y, y], color="#8a9aaa", lw=2)
+            ax.scatter([raw], [y], s=32, color=BLUE, zorder=3)
+            ax.scatter(
+                [control],
+                [y],
+                s=86,
+                marker="s",
+                facecolor="none",
+                edgecolor=ORANGE,
+                lw=1.65,
+                zorder=4,
+            )
+        ax.set_xlabel("Order gap (pp)")
+    legend(
+        fig,
+        [
+            Line2D([], [], color=BLUE, marker="o", ls="", label="Primary decode"),
+            Line2D(
+                [],
+                [],
+                color=ORANGE,
+                marker="s",
+                markerfacecolor="none",
+                ls="",
+                label="Fixed reductions",
+            ),
+        ],
+    )
+    finish(fig, "fixed-gaps")
+
+
 if __name__ == "__main__":
     p = argparse.ArgumentParser()
     funcs = (
@@ -738,6 +828,7 @@ if __name__ == "__main__":
         improvements,
         arc_order,
         repeats,
+        fixed_gaps,
     )
     options = {f.__name__: f for f in funcs}
     p.add_argument("names", nargs="+", choices=options)

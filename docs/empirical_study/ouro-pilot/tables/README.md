@@ -39,6 +39,13 @@
 | [decode-history.csv](decode-history.csv) | GRPO 第 128 步的进程内 ARC 探针。`vs_first`、`vs_repeat` 为与首评、换卡结果选项不同的题数。`schedule` 包含空调度，`nonempty` 只计非空调度 |
 | [numeric-check.csv](numeric-check.csv) | 数值控制的六个归约事件与输出摘要。`primary`、`native`、`forward`、`reverse` 分别是与首评、换卡、正序和逆序的输出差异数。`change` 为空表示观察，0 表示全 1024，1–6 为单独改用 512 的事件编号 |
 | [native-redecode.csv](native-redecode.csv) | 从头重新生成的原生四轮开发集与首评的逐面板差异。对应复跑表中的 `native`，不重复计算 |
+| [fixed-decode.csv](fixed-decode.csv) | 107 个固定归约设置面板的成绩、用量、输入、输出和验证摘要。`primary` 为原始通过数。`control_match` 仅填三个独立控制有覆盖的面板 |
+| [fixed-human-audit.csv](fixed-human-audit.csv) | 固定版 HumanEval+ 的 12 份记录。`first` 和 `additional` 为初次和追加复判，`timing` 为单独计时，`serial` 为五组依次运行的统一复判。`receipt_sha` 来自各次本地回执，`signature` 标识相同输入和判分版本。计时记录沿用对应输入的签名，未作为标准复判回执 |
+| [fixed-effects.csv](fixed-effects.csv) | 固定设置下的各步调度差与两目标分差之差，附首评成绩。`gap_change` 为固定设置的分差减去首评分差 |
+| [fixed-pairs.csv](fixed-pairs.csv) | 令每题在某版的通过差为串行减混合。`first` 和 `second` 分别为固定版和首评的通过差。`win/loss/tie` 为此差上升、下降、持平的题数。`seq_stable` 与 `mix_stable` 为两版均仅该组通过。`reversal` 为仅一组通过变成仅另一组通过 |
+| [rules-coverage.csv](rules-coverage.csv) | 三个指令题集与热身、正式训练及二者并集的规则和规则组合重合度。`all_known` 为每条规则标识符均见过的题数。`same` 要求训练题的整个标识符多重集相同 |
+| [rules-counts.csv](rules-counts.csv) | 约束数量和熟悉程度的分组计数。`one` 和 `multi` 按题区分，带后缀的行进一步拆分各数量组。`nontruncated_pass` 为排除截断后仍通过的题数。`partial` 至少通过一项且未全通过。`pair_seen` 和 `pair_new` 仅计两个不同且单项均已见的规则标识符，按该组合是否见过分列。`proper_subset` 与 `never_together` 将 `multi_recombined` 按是否曾在同一道含更多约束的训练题中整体出现过拆开。`pair_embedded` 与 `pair_separate` 对 `pair_new` 做同样拆分。`two`、`at_least_three`、`repeated_id` 分别是双项、三项及以上、含重复标识符的题数 |
+| [rules-effects.csv](rules-effects.csv) | 指令子组中各自的串行减混合，按原始题配对。`success` 为严格题目级通过率，`loose` 只用于外部评测，`nontruncated_pass` 为截断记零。首评和固定设置分别统计 |
 | [arc-check.csv](arc-check.csv) | 297 道开发选择题按原序再次解码，统计改选数、原序与轮换输入 token 数及耗时 |
 | [arc-recovery.csv](arc-recovery.csv) | 第 64 到 128 步有多少题改变选项、改到 D、失去或新增通过。再查第 192 步选项是否恢复。基于 297 题首评 |
 | [arc-rotation.csv](arc-rotation.csv) · [arc-time.csv](arc-time.csv) | 四选题在四种顺序下的表现与时间窗口配对差值。`all` 含全部 293 道四选题，`screened` 剔除 1 题。`wrong_D` 分母为正确选项非 D 的版本数 |

@@ -3,12 +3,12 @@
 import os
 
 from .common import digest, root
-from .comparisons import interim, terminal
+from .comparisons import interim, terminal, mean_contrast, INTERACTION
 from .fixed_decode import jobs, validate_plan
 from .formatting import table
 from .numeric_report import verify_events
 from .proofs import replay_proofs
-from .records import DEV, read, collect, panel_scores, uncompress
+from .records import DEV, aligned, read, collect, panel_scores, uncompress
 from .replication import compare
 from .report import emit
 
@@ -52,6 +52,48 @@ def effects(base, other):
             out.append(dict(**row, **comparison(a, b)))
     if len(out) != 78:
         raise ValueError("Missing effects")
+    return out
+
+
+def paired_change(strata):
+    """Compare signed per-question order advantages in the two engine settings."""
+    pairs = []
+    stable_seq = stable_mix = reversal = 0
+    for rows in strata:
+        seq0, mix0, seq1, mix1 = aligned(*rows)
+        prior, now = seq0 - mix0, seq1 - mix1
+        pairs.append((now, prior))
+        stable_seq += int(((prior == 1) & (now == 1)).sum())
+        stable_mix += int(((prior == -1) & (now == -1)).sum())
+        reversal += int((prior * now == -1).sum())
+    return dict(
+        **mean_contrast(pairs), seq_stable=stable_seq, mix_stable=stable_mix, reversal=reversal
+    )
+
+
+def order_robustness(primary, panels, gaps):
+    out = []
+    for row in gaps:
+        s, m, k, obj = (row[z] for z in ("step", "mode", "suite", "objective"))
+        if obj == INTERACTION:
+            continue
+        groups = DEV[:3] if k == "dev3" else [k]
+        stats = paired_change(
+            [
+                [
+                    source[f"{arm}-{obj}-{int(s):03d}", 4, m, suite]
+                    for source in (primary, panels)
+                    for arm in ("seq", "mixed")
+                ]
+                for suite in groups
+            ]
+        )
+        for key, ref in (("first", "diff"), ("second", "primary_gap"), ("diff", "gap_change")):
+            if abs(stats[key] - row[ref]) > 1e-7:
+                raise ValueError("Recomputed gap change disagrees")
+        out.append(dict(step=s, mode=m, suite=k, objective=obj, **stats))
+    if len(out) != 52:
+        raise ValueError("Missing paired order comparisons")
     return out
 
 
@@ -128,8 +170,10 @@ def run():
             )
         )
     gaps = effects(primary, panels)
+    robustness = order_robustness(primary, panels, gaps)
     emit("fixed-decode", output)
     emit("fixed-effects", gaps)
+    emit("fixed-pairs", robustness)
     print(
         "panels",
         len(output),

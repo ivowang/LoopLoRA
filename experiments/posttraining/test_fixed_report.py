@@ -33,3 +33,23 @@ def test_delta_is_recomputed_from_complete_same_size_pairs():
     for variant in (dict(b, diff=2), dict(b, n=100)):
         with pytest.raises(ValueError):
             comparison(a, variant)
+
+
+def test_matched_gap_change_is_a_question_contrast():
+    from .fixed_report import paired_change
+
+    records = [
+        [dict(uid=i, score=int(x)) for i, x in enumerate(a)]
+        for a in ["10100", "01010", "11000", "00110"]
+    ]
+    r = paired_change([records])
+    assert (r["first"], r["second"], r["diff"]) == (0, 0, 0)
+    assert r["seq_stable"] == 1 and r["mix_stable"] == 1 and r["reversal"] == 2
+    assert r["win"] == r["loss"] == 1 and r["tie"] == 3
+    assert r["low"] < 0 < r["high"]
+    r = paired_change([records, records, records])
+    assert r["n"] == 15 and r["reversal"] == 6
+    with pytest.raises(ValueError):
+        paired_change([[*records[:3], records[3][::-1]]])
+    with pytest.raises(ValueError):
+        paired_change([[*records[:-1]]])

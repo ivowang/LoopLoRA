@@ -150,3 +150,12 @@ def test_show_actual_repeat_gaps_and_persistent_counts():
     summary[0]["max_net"] = 6
     with pytest.raises(ValueError):
         repeat_points(gaps, summary, "rl", 128)
+
+
+def test_fixed_gap_plot_checks_order():
+    from .figures import gap_pair
+
+    rows = [dict(mode="dev", suite="dev3", step=192, objective="rl", first=2, second=-1, diff=3)]
+    assert gap_pair(rows, "dev3", "rl", "dev") == (-1.0, 2.0)
+    with pytest.raises(ValueError):
+        gap_pair([dict(rows[0], diff=-3)], "dev3", "rl", "dev")

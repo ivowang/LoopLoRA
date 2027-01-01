@@ -163,6 +163,12 @@ PS_ROOT="$fixed" CUDA_VISIBLE_DEVICES="" "$vp" -m experiments.posttraining.regra
 
 生成时可对已写出的完整面板先用 `--only` 做 CPU 计分。该目录只包含原生四轮贪心评测，主实验的 `regrade --complete` 还要求非原生深度和随机采样，不能用于此处。在下方完成独立 CPU 权重验证后，用 `fixed_report` 核对 107 项单独的复判回执。
 
+本次固定归约设置的混合 GRPO HumanEval+ 有两次复判与原始通过数不同。保存全部回执后，按预先记录的顺序在无其他代码评测竞争的情况下对五组完整面板各复判一次。每次运行前后都另存 `$fixed/regrade/<point>/d4/external/humanevalplus.json`。命令为 `PS_ROOT="$fixed" CUDA_VISIBLE_DEVICES="" "$vp" -m experiments.posttraining.regrade --force --points "$point" --only humanevalplus`，`point` 依次取上方的 `ends` 数组各项。`fixed_report` 要求 107 份标准回执与原始计分逐字段一致。另行公开[本次计分差异及敏感性](fixed-decode.md#计分复查记录)，原始计分文件不变。历史复查记录只反映这些具体执行，重新运行时应另外保存。
+
+### 指令规则组合
+
+`rule_sets` 只读封存的训练与评测约束标识符、已有的判分和汇总摘要。核对原始 ID 顺序、标签摘要、判分摘要及实际题数。按规则标识符的多重集分组，计算三份指令评测的同题配对差及复算结果。需要固定设置的全部计分和权重复核结束。`publish_rules` 只读公开表。
+
 ### MMLU-Pro 选项顺序核验
 
 [诊断设计](mmlu-check.md)记录同一问题在一张卡上完成全部顺序和五组权重的检查。运行前需要首评的 MMLU-Pro、数值观察记录以及独立 CPU 权重摘要表。以下生成步骤可分别在指定卡上执行。私有数据目录和编译缓存与首评分开。下方汇总前还需完成 `fixed_report`，用于核对固定数值设置的未轮换成绩。
@@ -212,6 +218,8 @@ CUDA_VISIBLE_DEVICES="" "$vp" -m experiments.posttraining.arc_check --complete
 "$py" -m experiments.posttraining.repeat_report --complete
 "$py" -m experiments.posttraining.numeric_report
 "$py" -m experiments.posttraining.fixed_report
+"$py" -m experiments.posttraining.rule_sets
+"$py" -m experiments.posttraining.publish_rules
 CUDA_VISIBLE_DEVICES="" "$vp" -m experiments.posttraining.mmlu_report
 "$py" -m experiments.posttraining.mmlu_publish
 "$py" -m experiments.posttraining.publish_checks --complete --fixed
@@ -221,9 +229,10 @@ CUDA_VISIBLE_DEVICES="" "$vp" -m experiments.posttraining.mmlu_report
 
 ```bash
 "$py" -m experiments.posttraining.outcomes
+"$py" -m experiments.posttraining.publish_rules
 "$py" -m experiments.posttraining.mmlu_publish
 "$py" -m experiments.posttraining.publish --complete
 "$py" -m experiments.posttraining.publish_checks --complete --fixed
 "$py" -m experiments.posttraining.figures depth trajectories online depth_gaps decomposition \
-    external time_depth improvements arc_order repeats
+    external time_depth improvements arc_order repeats fixed_gaps
 ```
