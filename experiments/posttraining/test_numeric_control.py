@@ -39,3 +39,16 @@ def test_text_counts_are_by_question():
     assert compare_text(rows, replies, old) == 1
     with pytest.raises(ValueError):
         compare_text(rows, replies, old[::-1])
+
+
+def test_no_retuning_or_late_replacement():
+    target = [{"kernel": "triton_red_fused_rsqrt", "args": ["*bf16", "*fp32"]}] * 6
+    with pytest.raises(ValueError, match="retuning"), restrict(Tuner, target, 1):
+        t = tuner()
+        t.inductor_meta = {"coordinate_descent_tuning": True}
+        t.autotune_to_one_config()
+    with pytest.raises(ValueError, match="changed after"), restrict(Tuner, target, 1):
+        for i in range(6):
+            t = tuner()
+            t.autotune_to_one_config()
+        t.launchers = [mock_launcher(512)]

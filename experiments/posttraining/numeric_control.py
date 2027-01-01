@@ -22,11 +22,14 @@ def restrict(cls, expected, change):
     """Fix only the six reduction decisions, with no call to the autotuner cache writer."""
     previous = cls.autotune_to_one_config
     events = []
+    tuners = []
     if len(expected) != 6 or change not in range(7):
         raise ValueError("Expected six reductions and zero or one change")
 
     def choose(self, *args, **kwargs):
         k = len(events)
+        if getattr(self, "inductor_meta", {}).get("coordinate_descent_tuning", False):
+            raise ValueError("Coordinate descent retuning could replace the chosen launcher")
         record = info(self)
         if k >= 6 or any(record[key] != expected[k][key] for key in ("kernel", "args")):
             raise ValueError("Unexpected autotune sequence")
@@ -39,6 +42,7 @@ def restrict(cls, expected, change):
         ):
             raise ValueError("Unexpected reduction choices")
         self.launchers = [x for x in self.launchers if signature(x)["R0_BLOCK"] == target]
+        tuners.append(self)
         events.append(dict(**info(self), candidates=candidates))
 
     cls.autotune_to_one_config = choose
@@ -46,6 +50,10 @@ def restrict(cls, expected, change):
         yield events
         if len(events) != 6:
             raise ValueError("Missing a reduction")
+        for tuner, record in zip(tuners, events, strict=True):
+            if len(tuner.launchers) != 1 or signature(tuner.launchers[0]) != record["chosen"]:
+                raise ValueError("Kernel changed after selection")
+            record["verified_at_exit"] = True
     finally:
         cls.autotune_to_one_config = previous
 

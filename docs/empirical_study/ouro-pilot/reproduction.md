@@ -124,6 +124,12 @@ for rep in 1 2; do
         CUDA_VISIBLE_DEVICES="$gpu" "$vp" -m experiments.posttraining.numeric_probe "observe-g$gpu-$rep"
     done
 done
+for event in 0 1 3 5; do
+    CUDA_VISIBLE_DEVICES=0 "$vp" -m experiments.posttraining.numeric_control "$event"
+done
+for event in 0 2 4 6; do
+    CUDA_VISIBLE_DEVICES=3 "$vp" -m experiments.posttraining.numeric_control "$event"
+done
 for depth in 1 2 3 4; do
     CUDA_VISIBLE_DEVICES=0 "$vp" -m experiments.posttraining.arc_check --depth "$depth" --points "${early[@]}"
     CUDA_VISIBLE_DEVICES=0 "$vp" -m experiments.posttraining.arc_check --depth "$depth" --points "${last[@]}"
@@ -162,6 +168,7 @@ CUDA_VISIBLE_DEVICES="" "$vp" -m experiments.posttraining.regrade --complete
 CUDA_VISIBLE_DEVICES="" "$vp" -m experiments.posttraining.weight_receipt --complete
 CUDA_VISIBLE_DEVICES="" "$vp" -m experiments.posttraining.arc_check --complete
 "$py" -m experiments.posttraining.repeat_report --complete
+"$py" -m experiments.posttraining.numeric_report
 "$py" -m experiments.posttraining.publish_checks --complete
 ```
 
