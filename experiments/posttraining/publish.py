@@ -50,7 +50,11 @@ def matrix(rows, arm, depth):
             item = one(rows, point=p, depth=depth, mode="dev", suite=suite)
             n, success = int(item["n"]), int(item["success"])
             ref = 297 if suite == DEV[-1] else 96
-            if n != ref or not 0 <= success <= n or abs(100 * success / n - float(item["score"])) > 1e-7:
+            if (
+                n != ref
+                or not 0 <= success <= n
+                or abs(100 * success / n - float(item["score"])) > 1e-7
+            ):
                 raise ValueError(f"Wrong panel for {p}, {depth}, {suite}")
             if suite in DEV[:3]:
                 counts += success
@@ -107,8 +111,10 @@ def windows(stages, gaps, k, obj):
             n <= 0
             or abs(float(x["pre"]) + float(x["gain"]) - float(x["immediate"])) > 1e-6
             or abs(float(x["immediate"]) + float(x["remaining"]) - float(x["final"])) > 1e-6
-            or abs((int(x["forgotten"]) + int(x["retained"])) * 100 / n - float(x["immediate"])) > 1e-6
-            or abs((int(x["newly_correct"]) + int(x["retained"])) * 100 / n - float(x["final"])) > 1e-6
+            or abs((int(x["forgotten"]) + int(x["retained"])) * 100 / n - float(x["immediate"]))
+            > 1e-6
+            or abs((int(x["newly_correct"]) + int(x["retained"])) * 100 / n - float(x["final"]))
+            > 1e-6
         ):
             raise ValueError("Invalid stage counts")
         cells = [
@@ -169,7 +175,8 @@ def paired_line(name, start, a, b, effect):
         or win - loss != counts[1] - counts[2]
         or abs(float(effect["diff"]) - 100 * (win - loss) / n) > 1e-7
         or any(
-            abs(float(effect[k]) - float(x["score"])) > 1e-7 for k, x in (("first", a), ("second", b))
+            abs(float(effect[k]) - float(x["score"])) > 1e-7
+            for k, x in (("first", a), ("second", b))
         )
     ):
         raise ValueError(f"Inconsistent paired data for {name}")
@@ -243,8 +250,49 @@ def describe_changes(rows, effects):
     return "\n".join(lines) + "\n"
 
 
+def cap_line(label, a, b, adjusted):
+    n = int(a["n"])
+    if n <= 0 or n != int(b["n"]) or n != int(adjusted["n"]):
+        raise ValueError("Different panel sizes")
+    u, v = [int(x["success"]) for x in (a, b)]
+    i, j = [int(x["truncated_passes"]) for x in (a, b)]
+    if not (0 <= i <= u <= n and 0 <= j <= v <= n):
+        raise ValueError("Incorrect truncated counts")
+    raw, first, second = 100 * (u - v) / n, 100 * (u - i) / n, 100 * (v - j) / n
+    for name, val in (("first", first), ("second", second), ("diff", first - second)):
+        if abs(float(adjusted[name]) - val) > 1e-7:
+            raise ValueError("Recalculated success counts disagree")
+    return (
+        f"| {label} | {i} | {j} | {signed(raw)} | {pct(first)} | {pct(second)} | "
+        f"{signed(adjusted['diff'])} | {bounds(adjusted)} |"
+    )
+
+
+def cap_page(scores, sensitivity):
+    lines = [
+        "## 生成到长度上限时的计分",
+        "",
+        "首评按实际生成文本核验。下表将全部因长度上限停止生成（`end=length`）的回答改为失败，保留原分母。只列生成式测试。截断通过数按首评计。单步选项题没有长度截断。区间为同题配对的 95% 区间，零宽度表示该批题的分差在重采样中不变。",
+        "",
+        "| 目标与测试集 | 串行截断通过 | 混合截断通过 | 首评差 | 改判串行 | 改判混合 | 改判差 | 改判差区间 |",
+        "| --- | ---: | ---: | ---: | ---: | ---: | ---: | --- |",
+    ]
+    for obj, label in OBJECTIVES.items():
+        for k in PUBLIC:
+            if k in ("mmlu_pro", "arc_challenge_test"):
+                continue
+            key = dict(mode="external", depth=4, suite=k)
+            a, b = [one(scores, point=f"{q}-{obj}-192", **key) for q in ORDERS]
+            lines.append(
+                cap_line(label + " · " + BENCH[k], a, b, one(sensitivity, objective=obj, **key))
+            )
+    return "\n".join(lines) + "\n"
+
+
 def external_page(scores, effects, complete=False):
-    have = {(r["point"], r["suite"]) for r in scores if r["mode"] == "external" and int(r["depth"]) == 4}
+    have = {
+        (r["point"], r["suite"]) for r in scores if r["mode"] == "external" and int(r["depth"]) == 4
+    }
 
     def result(point, k):
         return one(scores, point=point, suite=k, depth=4, mode="external")
@@ -269,7 +317,9 @@ def external_page(scores, effects, complete=False):
         ]
         for k in PUBLIC:
             lines.append(
-                paired_line(BENCH[k], result("start", k), result(seq, k), result(mix, k), comp(obj, k))
+                paired_line(
+                    BENCH[k], result("start", k), result(seq, k), result(mix, k), comp(obj, k)
+                )
             )
         parts.append("\n".join(lines))
     if not parts:
@@ -305,7 +355,9 @@ def external_page(scores, effects, complete=False):
     for k in ("ifeval", "ifbench"):
         for p, title in finished.items():
             x = result(p, k)
-            cells = [pct(x[c]) for c in ("score", "loose", "strict_constraints", "loose_constraints")]
+            cells = [
+                pct(x[c]) for c in ("score", "loose", "strict_constraints", "loose_constraints")
+            ]
             lines.append(
                 f"| {BENCH[k]} | {title} | " + " | ".join(cells) + f" | {x['truncated_passes']} |"
             )
@@ -334,6 +386,7 @@ if __name__ == "__main__":
     if args.complete or (ROOT / "tables" / "paired-effects.csv").is_file():
         if text := external_page(scores, table("paired-effects"), args.complete):
             if args.complete:
+                text += "\n" + cap_page(scores, table("cap-sensitivity"))
                 text += "\n" + describe_changes(table("gap-sources"), table("paired-effects"))
             save("external", text)
     if args.complete:

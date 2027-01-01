@@ -95,3 +95,100 @@ def test_a_counts():
     assert out["both"]["n"] == out["neither"]["n"] == 1
     assert out["gold_A"]["net"] == 1 and out["gold_nonA"]["net"] == -1
     assert out["only_mixed"]["net"] == 1
+
+
+def test_validate_and_reject_incomplete_choices():
+    from .mmlu_report import verify_lengths, collect_shard
+
+    raw_items = [raw(4, 0), raw(3, 2)]
+    original = [[0, 1, 2, 3], [2, 0, 1]]
+    verify_lengths(raw_items, original)
+    for pred in ([[0, 1, 2], [2, 0, 1]], [[0, 1, 2, 3]], [[1, 2, 3, 4], [2, 0, 1]]):
+        with pytest.raises(ValueError):
+            verify_lengths(raw_items, pred)
+    choices = [[], []]
+    slots = [[0, 1], [0, 1], [0, 1], [0]]
+    parts = [[dict(allow=[5, 6, 7, 8], uid=str(i)) for i in active] for active in slots]
+    record = dict(
+        tokens=[[5, 7], [6, 5], [7, 6], [8]], elapsed=[1.0] * 4, point="start", qkv="ok"
+    )
+    collect_shard(choices, parts, slots, record, {"point": "start", "qkv": "ok"})
+    assert choices == original
+    with pytest.raises(ValueError):
+        collect_shard(choices, parts, slots, record, {"point": "start", "qkv": "ok"})
+    for bad in (
+        dict(record, qkv="other"),
+        dict(record, elapsed=[1.0, 0.0, 1.0, 1.0]),
+        dict(record, point="other"),
+        dict(record, tokens=record["tokens"][:-1]),
+    ):
+        with pytest.raises(ValueError):
+            collect_shard([[], []], parts, slots, bad, {"point": "start", "qkv": "ok"})
+
+
+def test_grouping_weights_and_matched_deltas():
+    from .mmlu_stats import grouping, average, contrasts
+
+    items = [raw(3, 0), rotate(raw(3, 0), 1), raw(4, 2)]
+    buckets = grouping(items, "grouped")
+    assert len(buckets) == 2
+    f = average({"x": [1.0, 0.0, 0.0]}, buckets)
+    assert list(f["x"]) == [0.5, 0.0]
+    a = measurements([0, 1, 2], [[0, 1, 2], [0, 0, 0], [2, 0, 1, 2]])
+    b = measurements([0, 1, 2], [[0, 1, 2], [1, 2, 0], [2, 0, 1, 2]])
+    effects = contrasts(average(a, buckets), average(b, buckets))
+    assert effects["original"]["diff"] == pytest.approx(-25)
+    assert effects["accuracy"]["diff"] == pytest.approx(-100 / 6)
+    assert effects["gap_change"]["diff"] == pytest.approx(100 / 12)
+    assert len(grouping(items, "all")) == 3
+    with pytest.raises(ValueError):
+        grouping(items, "unknown")
+
+
+def test_position_recovery():
+    from .mmlu_stats import positions
+
+    out = positions([1, 2], [[1, 2, 0], [0, 0, 0]], 3)
+    assert [(row["hit"], row["select"], row["wrong"]) for row in out] == [
+        (2, 4, 2),
+        (1, 1, 0),
+        (1, 1, 0),
+    ]
+    assert all(row["n"] == 2 for row in out)
+    with pytest.raises(ValueError):
+        positions([1, 2], [[1, 2, 0], [0, 0]], 3)
+
+
+def test_grouped_representation_does_not_create_win():
+    from .mmlu_stats import average, contrasts
+
+    grouped = [[0, 1]]
+    a = average(dict(original=[0, 0], accuracy=[0.1, 0.2]), grouped)
+    b = average(dict(original=[0, 0], accuracy=[0.3, 0]), grouped)
+    for x in contrasts(a, b).values():
+        assert x["win"] == x["loss"] == 0 and x["tie"] == 1
+
+
+def test_mmlu_plot_units_and_table_checks():
+    from .mmlu_publish import position_curves, contrasts_line
+
+    pop = [
+        {"letter": chr(65 + j), "n": 20, "hit": 10, "select": 20, "wrong": 10}
+        for j in range(10)
+    ]
+    c = position_curves(pop)
+    assert list(c[0]) == [50] * 10
+    assert list(c[1]) == pytest.approx([100 / 18] * 10)
+    with pytest.raises(ValueError):
+        position_curves(pop[:-1])
+    with pytest.raises(ValueError):
+        position_curves([dict(pop[0], select=25), *pop[1:]])
+    with pytest.raises(ValueError):
+        position_curves([pop[0], *pop[:-1]])
+    rows = [
+        dict(metric=k, diff=d, first=d + s, second=s, n=100, low=d - 2, high=d + 2)
+        for k, d, s in [("original", 1, 40), ("accuracy", 3, 38), ("gap_change", 2, -2)]
+    ]
+    assert "−1.00" in contrasts_line("例", rows)
+    with pytest.raises(ValueError):
+        contrasts_line("例", [*rows[:2], dict(rows[2], diff=4)])

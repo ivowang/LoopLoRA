@@ -168,3 +168,21 @@ def test_sources_and_opposing_changes_counted_against_base():
             change_row("sample", {**counts, k: counts[k] + 1}, effects)
     with pytest.raises(ValueError):
         change_row("sample", counts, dict(effects, first=50))
+
+
+def test_external_lengths_sum_to_adjusted_gap():
+    from .publish import cap_line
+
+    def item(n, success, truncated):
+        return dict(n=n, success=success, truncated_passes=truncated)
+
+    a, b = item(10, 7, 3), item(10, 6, 1)
+    adjusted = dict(first=40, second=50, diff=-10, n=10, low=-30, high=10)
+    row = cap_line("A", a, b, adjusted)
+    assert "| A | 3 | 1 | +10.00 | 40.00 | 50.00 | −10.00 | [−30.00, +10.00] |" == row
+    with pytest.raises(ValueError):
+        cap_line("A", a, b, dict(adjusted, first=41))
+    with pytest.raises(ValueError):
+        cap_line("A", item(10, 7, 8), b, adjusted)
+    with pytest.raises(ValueError):
+        cap_line("A", a, item(11, 6, 1), adjusted)

@@ -163,6 +163,23 @@ PS_ROOT="$fixed" CUDA_VISIBLE_DEVICES="" "$vp" -m experiments.posttraining.regra
 
 生成时可对已写出的完整面板先用 `--only` 做 CPU 计分。该目录只包含原生四轮贪心评测，主实验的 `regrade --complete` 还要求非原生深度和随机采样，不能用于此处。在下方完成独立 CPU 权重验证后，用 `fixed_report` 核对 107 项单独的复判回执。
 
+### MMLU-Pro 选项顺序核验
+
+[诊断设计](mmlu-check.md)记录同一问题在一张卡上完成全部顺序和五组权重的检查。运行前需要首评的 MMLU-Pro、数值观察记录以及独立 CPU 权重摘要表。以下生成步骤可分别在指定卡上执行。私有数据目录和编译缓存与首评分开。下方汇总前还需完成 `fixed_report`，用于核对固定数值设置的未轮换成绩。
+
+```bash
+CUDA_VISIBLE_DEVICES="" "$vp" -m experiments.posttraining.weight_receipt --complete
+for gpu in 0 1 2 3; do
+    cache="$PS_ROOT/mmlu-check/cache/$gpu"
+    mkdir -p "$PS_ROOT/mmlu-check/cache"
+    mkdir "$cache"
+    cp -a "$PS_ROOT/vllm-cache" "$PS_ROOT/triton" "$PS_ROOT/torchinductor" "$cache/"
+    CUDA_VISIBLE_DEVICES="$gpu" VLLM_CACHE_ROOT="$cache/vllm-cache" \
+        TRITON_CACHE_DIR="$cache/triton" TORCHINDUCTOR_CACHE_DIR="$cache/torchinductor" \
+        "$vp" -m experiments.posttraining.mmlu_check "$gpu"
+done
+```
+
 ## 训练日志
 
 每步原始记录先在本机封存。核验后，用已登录 SwanLab 的独立环境同步白名单中的数值并从服务端逐步回读。运行时使用 SwanLab 0.10.7，实验组为 `ouro-continual-posttraining-101`。凭证、程序、题面、回答、逐题奖励和模型权重不上传。
@@ -195,6 +212,8 @@ CUDA_VISIBLE_DEVICES="" "$vp" -m experiments.posttraining.arc_check --complete
 "$py" -m experiments.posttraining.repeat_report --complete
 "$py" -m experiments.posttraining.numeric_report
 "$py" -m experiments.posttraining.fixed_report
+CUDA_VISIBLE_DEVICES="" "$vp" -m experiments.posttraining.mmlu_report
+"$py" -m experiments.posttraining.mmlu_publish
 "$py" -m experiments.posttraining.publish_checks --complete --fixed
 ```
 
@@ -202,6 +221,7 @@ CUDA_VISIBLE_DEVICES="" "$vp" -m experiments.posttraining.arc_check --complete
 
 ```bash
 "$py" -m experiments.posttraining.outcomes
+"$py" -m experiments.posttraining.mmlu_publish
 "$py" -m experiments.posttraining.publish --complete
 "$py" -m experiments.posttraining.publish_checks --complete --fixed
 "$py" -m experiments.posttraining.figures depth trajectories online depth_gaps decomposition \
