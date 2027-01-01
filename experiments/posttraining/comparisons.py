@@ -2,8 +2,8 @@
 
 import numpy as np
 
-from .analytics import paired
-from .records import DEV, aligned
+from .analytics import paired, stage
+from .records import ARMS, DEV, aligned, stage_scores
 
 INTERACTION = "rl_gap_minus_sft_gap"
 
@@ -116,3 +116,39 @@ def cap_sensitivity(panels):
 
 def depth_interaction(panels):
     return summarize(panels, by_depth=True)
+
+
+def compare_windows(panels):
+    """Chronological score changes within one arm, read out at two adjacent depths."""
+    rows = []
+    for arm in ARMS:
+        for d in range(2, 5):
+            for suite in DEV[:3]:
+                try:
+                    upper, lower = (stage_scores(panels, arm, v, suite) for v in (d, d - 1))
+                except KeyError:
+                    continue
+                aligned(panels["start", d, "dev", suite], panels["start", d - 1, "dev", suite])
+                k = stage(suite)
+                for name, i, j in (
+                    ("forward", 0, k - 1),
+                    ("gain", k - 1, k),
+                    ("remaining", k, 3),
+                    ("net", 0, 3),
+                ):
+                    if i == j:
+                        continue
+                    effect = paired(upper[j] - upper[i], lower[j] - lower[i])
+                    rows.append(
+                        dict(
+                            arm=arm,
+                            suite=suite,
+                            depth=d,
+                            reference=d - 1,
+                            quantity=name,
+                            begin=64 * i,
+                            end=64 * j,
+                            **effect,
+                        )
+                    )
+    return rows

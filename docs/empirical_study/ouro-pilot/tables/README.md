@@ -10,6 +10,8 @@
 | [changes.csv](changes.csv) | 固定题目在相邻深度、时间窗口或起终点的判分转换次数。`lost` 为对变错，`gained` 为错变对 |
 | [paired-effects.csv](paired-effects.csv) | 终点同题配对。`first` 为串行，`second` 为混合，`diff` 为前者减后者。目标字段为 `rl_gap_minus_sft_gap` 时，两列分别为 GRPO 和 SFT 的顺序分差 |
 | [stage-decomposition.csv](stage-decomposition.csv) | 进入对应窗口前、窗口结束和最终分数。`forward` 指起点到窗口前的变化，`gain` 是窗口内增量，`remaining` 是窗口结束后到终点的净变化。`forgotten` 只记对变错，`newly_correct` 只记错变对 |
+| [stage-interaction.csv](stage-interaction.csv) | 在同一条训练轨迹内配对比较相邻读出轮数。`first` 为较深读出在 `begin` 到 `end` 步内的分数变化，`second` 为较浅读出在同一时间段的变化。`net` 覆盖起点到终点 |
+| [depth-interaction.csv](depth-interaction.csv) | 配对比较相邻读出下的终点分差。`first`、`second` 为较深、较浅读出的串行减混合。目标交互行则比较两个深度的 GRPO 分差减 SFT 分差 |
 | [gap-decomposition.csv](gap-decomposition.csv) | 串行和混合的窗口前分差、窗口内增益差、后续变化差，三项之和等于终点差。各区间按题直接计算，区间端点不可相加 |
 | [cap-sensitivity.csv](cap-sensitivity.csv) | 对 `paired-effects.csv` 做同题重算，将达到长度上限的通过项改为零分。单步选项不受影响 |
 | [initial-cohorts.csv](initial-cohorts.csv) | 原生四轮的开发题按共同起点八次随机采样中的通过次数分层。`none` 为 0，`variable` 为 1–7，`all` 为 8。分层后的起点和终点通过题数均用贪心单答计算 |
@@ -17,6 +19,7 @@
 | [sample-changes.csv](sample-changes.csv) | 相邻深度的题内统计差。`first` 为后一轮，`second` 为前一轮。`valid` 表示未被判为无效答案，仍可能答错或执行失败 |
 | [strata.csv](strata.csv) | 按来源、上游难度、类别或外部分组汇总。`low` 指发布方通过率不超过 0.625，`high` 表示超过该值 |
 | [training.csv](training.csv) | 已复核的完整训练轨迹。以 `_s` 结尾的时长用秒计。`seconds` 从第一步开始到最后一步记录，包含中间存盘和中断时间。`active_s` 为每步计时时长之和。`tokens` 是回答 token 数，`inputs` 为因果前向的输入位置数 |
+| [domain-order.csv](domain-order.csv) | 从每步记录读取已核验训练组的实际题目序列，逐领域比对题目集合、次数和次序，列出一致的领域序列摘要和组数 |
 | [steps.csv](steps.csv) · [blocks.csv](blocks.csv) | 逐步日志和连续 16 步的统计。训练奖励及比例用 0 到 1 表示。评测 CSV 用百分制。`token_ce` 为单步按 token 加权的负对数概率，`loss` 为实际按样本归一化的优化目标 |
 | [swanlab.csv](swanlab.csv) | 私有项目 `loora` 的回执摘要，逐标量与本地数据比对，只有完成且一致的记录才列出 |
 

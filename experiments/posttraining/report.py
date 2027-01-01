@@ -6,8 +6,9 @@ import csv
 import numpy as np
 
 from .cohorts import cohort_rows
+from .rollouts import summarize as recount_rollouts
 from .analytics import aggregate, group_metrics, paired, decompose, transfer, stage
-from .comparisons import terminal as paired_effects, depth_interaction, cap_sensitivity
+from .comparisons import terminal as paired_effects, depth_interaction, cap_sensitivity, compare_windows
 from .records import ARMS, DEV, PUBLIC, collect, aligned, stage_scores, read, ledger, blocks
 from .common import root, atomic, digest
 
@@ -236,6 +237,11 @@ def archives():
     emit("blocks", segments)
     emit("online-rewards", domain_curves)
     emit("swanlab", receipts)
+    if any(x["arm"] != "warm" for x in runs):
+        order, totals, pairs = recount_rollouts(runs)
+        emit("domain-order", order)
+        emit("rl-groups", totals)
+        emit("rl-matched", pairs)
     return runs, receipts
 
 
@@ -268,6 +274,7 @@ def run(complete=False):
     emit("initial-cohorts", cohort_rows(panels))
     emit("cap-sensitivity", cap_sensitivity(panels))
     emit("depth-interaction", depth_interaction(panels))
+    emit("stage-interaction", compare_windows(panels))
     emit("strata", subgroups(panels))
     emit("sample-depth", sampling_rows(panels))
     emit("sample-changes", depth_effects(panels))

@@ -69,3 +69,21 @@ def test_skip_external_averages():
         if suite == "math" and d == 4:
             panels[point, d, "external", "math500"] = rows
     assert sum(r["mode"] == "external" for r in terminal(panels)) == 3
+
+
+def test_compare_later_change_across_depth():
+    from .comparisons import compare_windows
+
+    panels = data()
+    for d in (3, 4):
+        for step in ("064", "128"):
+            panels[f"seq-sft-{step}", d, "dev", "math"] = fake([0, 1])
+    rows = compare_windows(panels)
+    assert len(rows) == 3
+    z = next(a for a in rows if a["quantity"] == "remaining")
+    assert z["depth"] == 4 and z["reference"] == 3
+    assert z["first"] == 50 and z["second"] == 0 and z["diff"] == 50
+    assert z["win"] == 1 and z["loss"] == 0
+    panels["start", 4, "dev", "math"].reverse()
+    with pytest.raises(ValueError):
+        compare_windows(panels)
