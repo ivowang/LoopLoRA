@@ -138,6 +138,31 @@ done
 
 [原生复跑检查](decode-check.md)使用完整开发题面和首评相同的采样参数。首次 `arc-history` 探针只存了 QKV 和调度摘要，当前版本同时记录全参数摘要。[选项轮换](arc-check.md)使用原版 297 道 ARC 开发题和 293 道四选题的 3 次循环移位。所有额外结果均与首评分开。命令给出等价计算次序，跨进程重启可能改变少量数值并影响长文本解码。
 
+### 固定归约配置的额外复核
+
+根据[分片清单](fixed-decode.md)，在完成原生贪心首评和数值控制后使用独立目录。依赖相同版本的 TorchInductor 和预热过的编译缓存。内核候选或事件顺序不符时会停止。可在每张指定卡上独立执行该片。四个进程均以原始 `PS_ROOT` 启动，程序在读取原始目录后切换到单独输出目录。
+
+```bash
+fixed="$PS_ROOT/fixed-reduction"
+for gpu in 0 1 2 3; do
+    cache="$fixed/cache/$gpu"
+    mkdir -p "$fixed/cache"
+    mkdir "$cache"
+    cp -a "$PS_ROOT/vllm-cache" "$PS_ROOT/triton" "$PS_ROOT/torchinductor" "$cache/"
+    CUDA_VISIBLE_DEVICES="$gpu" VLLM_CACHE_ROOT="$cache/vllm-cache" \
+        TRITON_CACHE_DIR="$cache/triton" TORCHINDUCTOR_CACHE_DIR="$cache/torchinductor" \
+        "$vp" -m experiments.posttraining.fixed_decode "$gpu"
+done
+PS_ROOT="$fixed" CUDA_VISIBLE_DEVICES="" "$vp" -m experiments.posttraining.evaluate \
+    --phase score --points "${points[@]}" --depth 4 --modes dev
+PS_ROOT="$fixed" CUDA_VISIBLE_DEVICES="" "$vp" -m experiments.posttraining.evaluate \
+    --phase score --points "${ends[@]}" --depth 4 --modes external
+PS_ROOT="$fixed" CUDA_VISIBLE_DEVICES="" "$vp" -m experiments.posttraining.regrade \
+    --points "${points[@]}"
+```
+
+生成时可对已写出的完整面板先用 `--only` 做 CPU 计分。该目录只包含原生四轮贪心评测，主实验的 `regrade --complete` 还要求非原生深度和随机采样，不能用于此处。在下方完成独立 CPU 权重验证后，用 `fixed_report` 核对 107 项单独的复判回执。
+
 ## 训练日志
 
 每步原始记录先在本机封存。核验后，用已登录 SwanLab 的独立环境同步白名单中的数值并从服务端逐步回读。运行时使用 SwanLab 0.10.7，实验组为 `ouro-continual-posttraining-101`。凭证、程序、题面、回答、逐题奖励和模型权重不上传。
@@ -169,7 +194,8 @@ CUDA_VISIBLE_DEVICES="" "$vp" -m experiments.posttraining.weight_receipt --compl
 CUDA_VISIBLE_DEVICES="" "$vp" -m experiments.posttraining.arc_check --complete
 "$py" -m experiments.posttraining.repeat_report --complete
 "$py" -m experiments.posttraining.numeric_report
-"$py" -m experiments.posttraining.publish_checks --complete
+"$py" -m experiments.posttraining.fixed_report
+"$py" -m experiments.posttraining.publish_checks --complete --fixed
 ```
 
 从外部或其他机器复算时，阶段矩阵、分差和图可以直接用本分支公开的 CSV 重建。无需下载训练权重和回答。`outcomes` 从匿名联合频数重建同一读出深度下的配对结果。复现环境为 NumPy 2.4.4、Matplotlib 3.10.9。各图的输入表见 [数据表索引](tables/README.md)。
@@ -177,7 +203,7 @@ CUDA_VISIBLE_DEVICES="" "$vp" -m experiments.posttraining.arc_check --complete
 ```bash
 "$py" -m experiments.posttraining.outcomes
 "$py" -m experiments.posttraining.publish --complete
-"$py" -m experiments.posttraining.publish_checks --complete
+"$py" -m experiments.posttraining.publish_checks --complete --fixed
 "$py" -m experiments.posttraining.figures depth trajectories online depth_gaps decomposition \
     external time_depth improvements arc_order repeats
 ```

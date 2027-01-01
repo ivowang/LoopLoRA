@@ -297,6 +297,94 @@ def arc_tables():
     return lines
 
 
+def fixed_line(name, x):
+    a, b, c, d, raw, now, change = (
+        float(x[k])
+        for k in (
+            "primary_first",
+            "primary_second",
+            "first",
+            "second",
+            "primary_gap",
+            "diff",
+            "gap_change",
+        )
+    )
+    if max(abs(a - b - raw), abs(c - d - now), abs(now - raw - change)) > 1e-7:
+        raise ValueError("Fixed and initial contrasts do not agree")
+    return (
+        f"| {name} | {pct(a)} | {pct(b)} | {signed(raw)} | {pct(c)} | {pct(d)} | "
+        f"{signed(now)} | {bounds(x)} | {signed(change)} |"
+    )
+
+
+def fixed_tables():
+    from .publish import NAMES, BENCH
+
+    data, gaps = table("fixed-decode"), table("fixed-effects")
+    if len(data) != 107 or len(gaps) != 78:
+        raise ValueError("Missing fixed results")
+    lines = [
+        "### 与首次解码的逐题比较",
+        "",
+        "主分数变化按通过或失败统计。两列差异数都以回答为单位。耗时是各评测面板的生成和判分秒数之和，不含初始化、重复核验、训练及空闲时间。",
+        "",
+        "| 面板 | 回答数 | token 序列不同 | 主分数不同 | 新增通过 | 不再通过 | 生成 token | 生成秒数 | 判分秒数 |",
+        "| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |",
+    ]
+    for mode, label, n in (("dev", "开发", 7605), ("external", "外部", 83240)):
+        part = pick(data, mode=mode)
+        totals = [
+            sum(int(r[k]) for r in part)
+            for k in ("n", "tokens_changed", "scores_changed", "gained", "lost", "tokens")
+        ]
+        if totals[0] != n or totals[2] != totals[3] + totals[4]:
+            raise ValueError("Different panel coverage")
+        seconds = [sum(float(r[k]) for r in part) for k in ("generate_s", "judge_s")]
+        values = [f"{v:,}" for v in totals] + [f"{s:,.1f}" for s in seconds]
+        lines.append(f"| {label} | " + " | ".join(values) + " |")
+    controls = [int(x["control_match"]) for x in data if x["control_match"]]
+    if len(controls) != 3:
+        raise ValueError("Missing direct probes")
+    lines.extend(
+        [
+            "",
+            f"串行 GRPO 第 128 步的数学和 ARC，以及混合 GRPO 第 128 步的 ARC，共 3 组输出摘要。其中 {sum(controls)} 组与两个独立全 1024 控制进程的摘要一致。",
+            "",
+            "下表各组均使用四轮读出。分数为百分比，分差为串行减混合，末列为固定设置的分差减首评分差。区间在固定解码结果内按题配对，与首评重采样方式相同，未纳入解码或重新训练的变异。",
+        ]
+    )
+    for objective, title in (("sft", "SFT"), ("rl", "GRPO")):
+        lines.extend(
+            [
+                "",
+                "### " + title,
+                "",
+                "| 评测 | 首评串行 | 首评混合 | 首评差 | 固定串行 | 固定混合 | 固定差 | 固定差 95% 区间 | 差值变化 |",
+                "| --- | ---: | ---: | ---: | ---: | ---: | ---: | --- | ---: |",
+            ]
+        )
+        for t in (64, 128, 192):
+            for k in ("dev3", *DEV):
+                lines.append(
+                    fixed_line(
+                        f"{t} 步 · {NAMES[k]} 开发",
+                        one(gaps, mode="dev", step=t, objective=objective, suite=k),
+                    )
+                )
+        for k, name in BENCH.items():
+            lines.append(
+                fixed_line(name, one(gaps, mode="external", step=192, objective=objective, suite=k))
+            )
+    lines.extend(
+        [
+            "",
+            "[全部面板核验、得分与生成成本](tables/fixed-decode.csv) · [分差、配对区间及两目标间的变化](tables/fixed-effects.csv)",
+        ]
+    )
+    return lines
+
+
 def append(stem, lines):
     marker = "## 数值结果"
     intro = (ROOT / (stem + ".md")).read_text().split("\n" + marker + "\n")[0]
@@ -306,7 +394,11 @@ def append(stem, lines):
 if __name__ == "__main__":
     p = argparse.ArgumentParser()
     p.add_argument("--complete", action="store_true")
+    p.add_argument("--fixed", action="store_true")
     args = p.parse_args()
-    append("decode-check", repeats(args.complete))
-    if args.complete:
-        append("arc-check", arc_tables())
+    if args.fixed:
+        append("fixed-decode", fixed_tables())
+    if args.complete or not args.fixed:
+        append("decode-check", repeats(args.complete))
+        if args.complete:
+            append("arc-check", arc_tables())

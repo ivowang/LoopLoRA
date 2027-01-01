@@ -25,6 +25,9 @@
 | [domain-order.csv](domain-order.csv) | 从每步记录读取已核验训练组的实际题目序列，逐领域比对题目集合、次数和次序，列出一致的领域序列摘要和组数 |
 | [steps.csv](steps.csv) · [blocks.csv](blocks.csv) | 逐步日志和连续 16 步的统计。训练奖励及比例用 0 到 1 表示。评测 CSV 用百分制。`token_ce` 为单步按 token 加权的负对数概率，`loss` 为实际按样本归一化的优化目标 |
 | [swanlab.csv](swanlab.csv) | 私有项目 `loora` 的回执摘要，逐标量与本地数据比对，只有完成且一致的记录才列出 |
+| [online-rewards.csv](online-rewards.csv) | 各优化步内按领域区分的训练奖励及全对、全错和有对有错的题目比例。`groups` 为该领域当步题数 |
+| [rl-groups.csv](rl-groups.csv) | 在原始训练回答上重建的奖励构成、长度上限和去掉截断通过后的计数。`all` 含领域内全部 768 题，`q1–q4` 和 `t1–t3` 分别是四等分、三等分 |
+| [rl-matched.csv](rl-matched.csv) | 按领域内题目对应，列出两组实际优化步范围、通过次数比较和只有一组拥有非零组内优势的题数 |
 | [replay-observations.csv](replay-observations.csv) | 严格复核报出过差异的面板记录。`changed_score` 只比较主分数，`changed_any` 包括辅助字段 |
 | [decode-repeats.csv](decode-repeats.csv) | 原生四轮的开发复跑。`tokens_changed` 为整条 token 序列不同的回答数。`gained` 和 `lost` 分别指相对首评新增通过和不再通过。`position` 为进程中的模型加载次序 |
 | [decode-gaps.csv](decode-gaps.csv) | 复跑版本内两种调度的净分差。`discordant_from_primary` 为两组共 576 条三领域回答中相对各自首评判分改变的条数 |

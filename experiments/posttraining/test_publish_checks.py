@@ -4,6 +4,30 @@ from .publish_checks import effective, repeat_line, arc_line
 from .records import DEV
 
 
+def test_fixed_readout_checks_both_sets_of_rounded_outputs():
+    from .publish_checks import fixed_line
+
+    sample = dict(
+        suite="code",
+        objective="sft",
+        step=192,
+        mode="dev",
+        primary_first=55,
+        primary_second=50,
+        primary_gap=5,
+        first=52,
+        second=54,
+        diff=-2,
+        gap_change=-7,
+        low=-5,
+        high=3,
+    )
+    assert "−7.00" in fixed_line("代码", sample)
+    for key in ("gap_change", "primary_second", "first", "diff", "primary_gap"):
+        with pytest.raises(ValueError):
+            fixed_line("代码", dict(sample, **{key: -100}))
+
+
 def test_gaps_recomputed_from_aggregate_counts():
     rows = [
         dict(version="primary", point=p, suite=k, success=n)
