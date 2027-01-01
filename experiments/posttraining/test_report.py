@@ -1,4 +1,5 @@
 from .report import flip_summary, sampling_rows, paired_effects, breakdown
+from .report import depth_effects
 from .records import DEV
 
 
@@ -41,6 +42,16 @@ def test_sampling():
     assert len(m) == 3
     assert m[0]["groups"] == 2 and m[0]["pass8"] == 50.0
     assert [r["groups"] for r in m[1:]] == [1, 1]
+    panels = {
+        ("start", 1, "sample", "math"): rows,
+        ("start", 2, "sample", "math"): [dict(z, score=True) for z in rows],
+    }
+    results = depth_effects(panels)
+    selected = {x["metric"]: x for x in results}
+    assert selected["pass1"]["n"] == 2
+    assert selected["pass1"]["diff"] == 93.75
+    assert selected["pass8"]["diff"] == 50.0
+    assert selected["variable"]["diff"] == -50.0
 
 
 def test_partial_reporting():

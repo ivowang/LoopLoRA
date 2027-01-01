@@ -79,11 +79,35 @@ def decompose(seq, mix, k):
     return out
 
 
+def product_terms(valid_before, correct_before, valid_after, correct_after, n):
+    """Exact symmetric expansion of a product difference; no causal interpretation."""
+    if not (
+        0 < valid_before <= n
+        and 0 < valid_after <= n
+        and 0 <= correct_before <= valid_before
+        and 0 <= correct_after <= valid_after
+    ):
+        raise ValueError("Need nonempty valid subsets with matching totals")
+    q0, q1 = valid_before / n, valid_after / n
+    p0, p1 = correct_before / valid_before, correct_after / valid_after
+    return dict(
+        frequency=100 * (q1 - q0) * (p1 + p0) / 2,
+        conditional=100 * (p1 - p0) * (q1 + q0) / 2,
+        net=100 * (correct_after - correct_before) / n,
+        valid_before=valid_before,
+        valid_after=valid_after,
+        correct_before=correct_before,
+        correct_after=correct_after,
+        n=n,
+    )
+
+
 def aggregate(rows):
     n = len(rows)
     count = sum(r["score"] for r in rows)
     if not n:
         raise ValueError("Empty score panel")
+    capped = sum(r["end"] == "length" and r["score"] for r in rows)
     result = dict(
         n=n,
         success=count,
@@ -91,6 +115,8 @@ def aggregate(rows):
         length=mean(r["n_tokens"] for r in rows),
         median=median(r["n_tokens"] for r in rows),
         truncated=100 * mean(r["end"] == "length" for r in rows),
+        truncated_passes=capped,
+        without_truncated_passes=100 * (count - capped) / n,
         empty=100 * mean(r["empty"] for r in rows),
         invalid=100 * mean(r["status"] == "invalid_answer" for r in rows),
         execution_failed=100 * mean(r["status"] == "execution_failed" for r in rows),

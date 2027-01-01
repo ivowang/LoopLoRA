@@ -3,8 +3,8 @@
 from pathlib import Path
 import argparse
 import csv
-
 import numpy as np
+
 
 from .analytics import aggregate, group_metrics, paired, decompose, transfer, stage
 from .records import ARMS, DEV, PUBLIC, collect, aligned, stage_scores, read, ledger, blocks
@@ -57,6 +57,42 @@ def sampling_rows(panels):
                 )
             )
     return rows
+
+
+def depth_effects(panels):
+    output = []
+    for (point, d, mode, suite), rows in sorted(panels.items()):
+        before = panels.get((point, d - 1, mode, suite))
+        if mode != "sample" or before is None:
+            continue
+        if [(x["uid"], x["sample"]) for x in rows] != [(x["uid"], x["sample"]) for x in before]:
+            raise ValueError("Different sample cohorts")
+
+        def vectors(records):
+            rewards = np.array([x["score"] for x in records]).reshape(-1, 8)
+            return dict(
+                pass1=rewards.mean(1),
+                pass8=rewards.any(1),
+                variable=rewards.any(1) & ~rewards.all(1),
+                valid=np.array([x["status"] != "invalid_answer" for x in records])
+                .reshape(-1, 8)
+                .mean(1),
+                truncated=np.array([x["end"] == "length" for x in records]).reshape(-1, 8).mean(1),
+            )
+
+        a, b = vectors(rows), vectors(before)
+        for metric in a:
+            output.append(
+                dict(
+                    point=point,
+                    suite=suite,
+                    depth=d,
+                    reference=d - 1,
+                    metric=metric,
+                    **paired(a[metric], b[metric]),
+                )
+            )
+    return output
 
 
 def paired_effects(panels):
@@ -268,6 +304,7 @@ def run(complete=False):
     emit("paired-effects", paired_effects(panels))
     emit("strata", subgroups(panels))
     emit("sample-depth", sampling_rows(panels))
+    emit("sample-changes", depth_effects(panels))
 
 
 if __name__ == "__main__":

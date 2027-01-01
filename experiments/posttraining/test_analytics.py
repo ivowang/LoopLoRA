@@ -56,3 +56,21 @@ def test_metrics():
     result = aggregate(rows)
     assert result["n"] == 2 and result["success"] == 1 and result["score"] == 50.0
     assert result["length"] == 8.5 and result["truncated"] == 50.0
+    assert result["without_truncated_passes"] == 50 and result["truncated_passes"] == 0
+    rows[1].update(score=True, status="pass")
+    trunc = aggregate(rows)
+    assert (
+        trunc["score"] == 100
+        and trunc["without_truncated_passes"] == 50
+        and trunc["truncated_passes"] == 1
+    )
+
+
+def test_product_terms():
+    from .analytics import product_terms
+
+    r = product_terms(620, 172, 689, 211, 768)
+    assert abs(r["frequency"] + r["conditional"] - 100 * 39 / 768) < 1.0e-9
+    assert r["frequency"] > 0 and r["conditional"] > 0
+    with pytest.raises(ValueError):
+        product_terms(0, 3, 50, 2, 100)
