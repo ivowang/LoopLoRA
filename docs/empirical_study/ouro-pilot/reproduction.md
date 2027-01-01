@@ -72,9 +72,65 @@ SFT 四轮开发集的两个终点只差 1 题。取得这一结果后增加了�
 ```bash
 CUDA_VISIBLE_DEVICES=0 "$vp" -m experiments.posttraining.replication --points seq-sft-192 seq-sft-128 seq-sft-064
 CUDA_VISIBLE_DEVICES=3 "$vp" -m experiments.posttraining.replication --points mixed-sft-192 mixed-sft-128 mixed-sft-064 start
+CUDA_VISIBLE_DEVICES=3 "$vp" -m experiments.posttraining.replication --points seq-rl-064
+CUDA_VISIBLE_DEVICES=0 "$vp" -m experiments.posttraining.replication --points mixed-rl-064
+CUDA_VISIBLE_DEVICES=3 "$vp" -m experiments.posttraining.replication --points mixed-rl-128 seq-rl-128
+CUDA_VISIBLE_DEVICES=2 "$vp" -m experiments.posttraining.replication --points mixed-rl-192 seq-rl-192
 ```
 
-其余 GRPO 检查点采用同样的命令并指定对应检查点和另外一张可用卡。`"$py" -m experiments.posttraining.replication` 按当前完成的面板比较。添加 `--complete` 后检查 52 个面板共 7,605 条回答，并生成重复生成表。
+上述 GPU 编号为单卡启动示例，复跑时分配不同于首评的卡。`"$py" -m experiments.posttraining.replication` 按当前完成的面板比较。添加 `--complete` 后检查 52 个面板共 7,605 条回答，并生成重复生成表。
+
+### 额外的评测稳定性检查
+
+在首评和换卡检查完成后按下列顺序复现。只用已经训练好的权重。工作目录必须与首评分开。`early` 覆盖共同起点及两组 SFT 全程和两组 GRPO 前两个阶段，`end` 为两个 GRPO 终点。GPU 命令每行各启新进程。下列 `replay_dev` 只复判已封存的四个开发面板。用于隔离生成的子目录经符号链接只读复用原来的训练目录及题集。
+
+```bash
+early=(start seq-sft-064 seq-sft-128 seq-sft-192 mixed-sft-064 mixed-sft-128 mixed-sft-192
+       seq-rl-064 seq-rl-128 mixed-rl-064 mixed-rl-128)
+last=(seq-rl-192 mixed-rl-192)
+replay_dev() {
+    local run_dir="$PS_ROOT/$1"
+    shift
+    PS_ROOT="$run_dir" CUDA_VISIBLE_DEVICES="" "$vp" -m experiments.posttraining.regrade \
+        --points "$@" --only math code if arc_challenge_dev
+}
+replay_dev native-redecode "${early[@]}" "${last[@]}"
+mkdir -p "$PS_ROOT/diagnostics"
+for tag in diag-single-g3 diag-pair-g0; do
+    out="$PS_ROOT/diagnostics/$tag"
+    mkdir "$out"
+    ln -s "$PS_ROOT/runs" "$out/runs"
+    ln -s "$PS_ROOT/corpus" "$out/corpus"
+done
+PS_ROOT="$PS_ROOT/diagnostics/diag-single-g3" CUDA_VISIBLE_DEVICES=3 "$vp" \
+    -m experiments.posttraining.evaluate --modes dev --depth 4 --points seq-rl-128
+PS_ROOT="$PS_ROOT/diagnostics/diag-pair-g0" CUDA_VISIBLE_DEVICES=0 "$vp" \
+    -m experiments.posttraining.evaluate --modes dev --depth 4 --points mixed-rl-128 seq-rl-128
+replay_dev diagnostics/diag-single-g3 seq-rl-128
+replay_dev diagnostics/diag-pair-g0 mixed-rl-128 seq-rl-128
+CUDA_VISIBLE_DEVICES=3 "$vp" -m experiments.posttraining.decode_check --tag arc-history
+CUDA_VISIBLE_DEVICES=0 "$vp" -m experiments.posttraining.decode_check --tag arc-history-g0
+CUDA_VISIBLE_DEVICES=3 "$vp" -m experiments.posttraining.decode_check --tag arc-history-g3
+for part in early end; do
+    CUDA_VISIBLE_DEVICES=0 "$vp" -m experiments.posttraining.paired_probe "$part" forward
+    CUDA_VISIBLE_DEVICES=3 "$vp" -m experiments.posttraining.paired_probe "$part" reverse
+done
+for direction in forward reverse; do
+    replay_dev "paired-early-$direction" "${early[@]}"
+    replay_dev "paired-end-$direction" "${last[@]}"
+done
+for rep in 1 2; do
+    for gpu in 0 3; do
+        CUDA_VISIBLE_DEVICES="$gpu" "$vp" -m experiments.posttraining.numeric_probe "observe-g$gpu-$rep"
+    done
+done
+for depth in 1 2 3 4; do
+    CUDA_VISIBLE_DEVICES=0 "$vp" -m experiments.posttraining.arc_check --depth "$depth" --points "${early[@]}"
+    CUDA_VISIBLE_DEVICES=0 "$vp" -m experiments.posttraining.arc_check --depth "$depth" --points "${last[@]}"
+done
+```
+
+[原生复跑检查](decode-check.md)使用完整开发题面和首评相同的采样参数。首次 `arc-history` 探针只存了 QKV 和调度摘要，当前版本同时记录全参数摘要。[选项轮换](arc-check.md)使用原版 297 道 ARC 开发题和 293 道四选题的 3 次循环移位。所有额外结果均与首评分开。命令给出等价计算次序，跨进程重启可能改变少量数值并影响长文本解码。
 
 ## 训练日志
 
@@ -103,10 +159,18 @@ CUDA_VISIBLE_DEVICES="" "$vp" -m experiments.posttraining.regrade --complete
 "$py" -m experiments.posttraining.replication --complete
 "$py" -m experiments.posttraining.report --complete
 "$py" -m experiments.posttraining.publish --complete
+CUDA_VISIBLE_DEVICES="" "$vp" -m experiments.posttraining.weight_receipt --complete
+CUDA_VISIBLE_DEVICES="" "$vp" -m experiments.posttraining.arc_check --complete
+"$py" -m experiments.posttraining.repeat_report --complete
+"$py" -m experiments.posttraining.publish_checks --complete
 ```
 
-阶段矩阵和图可直接用本分支公开的 CSV 重建。复现环境为 NumPy 2.4.4、Matplotlib 3.10.9。各图的输入表见 [数据表索引](tables/README.md)。
+从外部或其他机器复算时，阶段矩阵、分差和图可以直接用本分支公开的 CSV 重建。无需下载训练权重和回答。`outcomes` 从匿名联合频数重建同一读出深度下的配对结果。复现环境为 NumPy 2.4.4、Matplotlib 3.10.9。各图的输入表见 [数据表索引](tables/README.md)。
 
 ```bash
-"$py" -m experiments.posttraining.figures depth time_depth improvements
+"$py" -m experiments.posttraining.outcomes
+"$py" -m experiments.posttraining.publish --complete
+"$py" -m experiments.posttraining.publish_checks --complete
+"$py" -m experiments.posttraining.figures depth trajectories online depth_gaps decomposition \
+    external time_depth improvements arc_order
 ```

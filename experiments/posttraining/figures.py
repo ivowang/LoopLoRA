@@ -542,9 +542,88 @@ def time_depth():
     finish(fig, "time-depth")
 
 
+def arc_coordinates(rows, arm, depth, key):
+    states = ["start", *[f"{arm}-{i:03d}" for i in (64, 128, 192)]]
+    cells = [one(rows, point=p, depth=depth, subset="all") for p in states]
+    for v in cells:
+        if int(v["n"]) != 293 or abs(float(v["accuracy"]) - 100 * int(v["four_correct"]) / 1172) > 1e-6:
+            raise ValueError("Wrong ARC rotation panel")
+    return np.array([float(r[key]) for r in cells])
+
+
+def arc_order():
+    rows = table("arc-rotation")
+    fig, axes = canvas(
+        2,
+        3,
+        12.4,
+        7.8,
+        "How stable are choices when options move?",
+        "ARC development set   /   293 four-option questions   /   Four cyclic orders per question   /   Shading marks the code window",
+    )
+    x = np.arange(4)
+    for j, depth in enumerate((3, 4)):
+        for i, (key, title) in enumerate(
+            (
+                ("accuracy", "Accuracy across orders"),
+                ("wrong_D", "Chose D when D was wrong"),
+                ("invariant", "Same content in all orders"),
+            )
+        ):
+            ax = axes[j, i]
+            ax.axvspan(1, 2, facecolor="#f2ede5", zorder=-2)
+            handles = []
+            for arm, color, label, marker, style in (
+                ("seq-sft", ORANGE, "SFT sequential", "o", "-"),
+                ("mixed-sft", BLUE, "SFT mixed", "s", "-"),
+                ("seq-rl", TEAL, "GRPO sequential", "^", "--"),
+                ("mixed-rl", "#80449b", "GRPO mixed", "D", "--"),
+            ):
+                y = arc_coordinates(rows, arm, depth, key)
+                (line,) = ax.plot(
+                    x,
+                    y,
+                    color=color,
+                    marker=marker,
+                    linestyle=style,
+                    lw=1.9,
+                    ms=5.8,
+                    markeredgecolor="white",
+                    markeredgewidth=0.5,
+                    label=label,
+                )
+                handles.append(line)
+            if not j:
+                ax.set_title(title, loc="left", pad=10, fontsize=11.5)
+            if i == 0:
+                ax.set_ylabel(f"Depth {depth}    /    %")
+            if j:
+                ax.set_xlabel("Updates")
+            ax.set_xticks(x, labels=["0", "64", "128", "192"])
+            ax.set_xlim(-0.08, 3.08)
+    for col in axes.T:
+        v = np.concatenate([x.get_ydata() for a in col for x in a.lines])
+        low = max(0, 5 * np.floor((min(v) - 2) / 5))
+        high = min(100, 5 * np.ceil((max(v) + 2) / 5))
+        for a in col:
+            a.set_ylim(low, high)
+    legend(fig, handles)
+    finish(fig, "arc-order")
+
+
 if __name__ == "__main__":
     p = argparse.ArgumentParser()
-    funcs = (depth, trajectories, online, depth_gaps, decomposition, external, time_depth, improvements)
+    funcs = (
+        depth,
+        trajectories,
+        online,
+        depth_gaps,
+        decomposition,
+        external,
+        time_depth,
+        improvements,
+        arc_order,
+    )
     options = {f.__name__: f for f in funcs}
     p.add_argument("names", nargs="+", choices=options)
     for name in p.parse_args().names:

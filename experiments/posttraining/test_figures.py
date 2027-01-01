@@ -101,3 +101,18 @@ def test_warm_start_intervals():
     rows[0]["first"] = 17
     with pytest.raises(ValueError):
         gain_arrays(rows, "seq-sft")
+
+
+def test_arc_plot_uses_full_rotations_only():
+    from .figures import arc_coordinates
+
+    rows = [
+        dict(point=p, depth=d, subset=sub, n=n, accuracy=50.0, four_correct=n * 2)
+        for p in ("start", "seq-rl-064", "seq-rl-128", "seq-rl-192")
+        for d in (3, 4)
+        for sub, n in (("all", 293), ("screened", 292))
+    ]
+    assert arc_coordinates(rows, "seq-rl", 3, "accuracy").tolist() == [50.0] * 4
+    rows[0]["four_correct"] = 0
+    with pytest.raises(ValueError):
+        arc_coordinates(rows, "seq-rl", 3, "accuracy")
