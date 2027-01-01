@@ -97,6 +97,37 @@ def test_a_counts():
     assert out["only_mixed"]["net"] == 1
 
 
+def test_fixed_reference_checks_each_public_hash(tmp_path, monkeypatch):
+    from . import mmlu_report as report
+
+    expected = dict(
+        point="start",
+        suite="mmlu_pro",
+        mode="external",
+        depth="4",
+        draw_sha="fixed-generations",
+        score_sha="fixed-scores",
+    )
+    monkeypatch.setattr(report, "root", lambda: tmp_path)
+    monkeypatch.setattr(report, "read", lambda path: {"settings": {}})
+    monkeypatch.setattr(report, "uncompress", lambda path: [])
+    monkeypatch.setattr(
+        report,
+        "table",
+        lambda name: [
+            expected if name == "fixed-decode" else dict(expected, score_sha="primary")
+        ],
+    )
+    monkeypatch.setattr(report, "panel_scores", lambda path: ([], dict(expected)))
+    assert report.reference([], "start", "fixed") == []
+    for field in ("draw_sha", "score_sha"):
+        altered = dict(expected)
+        altered[field] = "other-file"
+        monkeypatch.setattr(report, "panel_scores", lambda path: ([], altered))
+        with pytest.raises(ValueError):
+            report.reference([], "start", "fixed")
+
+
 def test_validate_and_reject_incomplete_choices():
     from .mmlu_report import verify_lengths, collect_shard
 

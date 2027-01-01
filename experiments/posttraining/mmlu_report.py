@@ -27,6 +27,7 @@ from .mmlu_stats import (
     positions,
 )
 from .numeric_report import verify_events
+from .mmlu_origins import records
 from .report import emit
 
 
@@ -89,6 +90,8 @@ def load_shards(tok, raw, rows, config):
 
 
 def reference(rows, point, version):
+    if version not in ("primary", "fixed"):
+        raise ValueError("Unexpected reference")
     sub = root() if version == "primary" else root() / "fixed-reduction"
     p = sub / "eval" / point / "d4" / "external" / SUITE
     scores, info = panel_scores(p)
@@ -98,11 +101,10 @@ def reference(rows, point, version):
         != read(original / "generated.json")["settings"]
     ):
         raise ValueError("Settings mismatch")
-    key = one(table("evaluations"), point=point, suite=SUITE, depth=4, mode="external")
-    if version == "primary" and (
-        key["score_sha"] != info["score_sha"] or key["draw_sha"] != info["draw_sha"]
-    ):
-        raise ValueError("Primary reference changed")
+    source_table = "evaluations" if version == "primary" else "fixed-decode"
+    key = one(table(source_table), point=point, suite=SUITE, depth=4, mode="external")
+    if any(key[k] != info[k] for k in ("score_sha", "draw_sha")):
+        raise ValueError(f"{version} reference changed")
     result = []
     for x, y, z in zip(
         rows, scores, uncompress(p / "generations.json.gz"), strict=True
@@ -130,6 +132,8 @@ def run():
     rows, config = inputs(tok, raw)
     pred, timings = load_shards(tok, raw, rows, config)
     gold = [x["answer_index"] for x in raw]
+    sizes = [len(x["options"]) for x in raw]
+    origins = []
     ten = [i for i, x in enumerate(raw) if len(x["options"]) == 10]
     facts, angles, choices, descriptive, effects = [], [], [], [], []
     series = {}
@@ -157,10 +161,12 @@ def run():
                     ),
                 )
             )
+        origins.extend(records(version, gold, sizes, chosen))
         for obj in ("sft", "rl"):
             first, second = [chosen[f"{a}-{obj}-192"] for a in ("seq", "mixed")]
             for r in split_on_a(gold, first, second):
                 facts.append(dict(version=version, objective=obj, **r))
+    origins.extend(records("cyclic", gold, sizes, pred))
     for view, count in (
         ("all", N),
         ("ten", 9981),
@@ -191,6 +197,7 @@ def run():
         ("original", choices),
         ("summary", descriptive),
         ("effects", effects),
+        ("start-patterns", origins),
     ):
         emit("mmlu-" + tag, data)
         print(tag, len(data))

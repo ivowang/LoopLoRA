@@ -5,7 +5,8 @@ import numpy as np
 from .formatting import one, pick, pct, signed, table
 from .publish import bounds
 from .publish_checks import append
-from .figures import TEAL, ORANGE, GRAY, canvas, legend, finish
+from .figures import TEAL, ORANGE, GRAY, BLUE, canvas, legend, finish
+from .mmlu_origins import ORIGINS, VERSIONS, summarize, verify, check_primary
 
 NAMES = {
     "start": "共同起点",
@@ -144,6 +145,172 @@ def validate():
     return rows, effects, pos, raw, split, timing
 
 
+def collect_origins(patterns, rows, raw, sources, n=12032):
+    out = []
+    seen = set()
+    for row in patterns:
+        key = tuple(sorted((k, v) for k, v in row.items() if k != "questions"))
+        if key in seen or row["version"] not in VERSIONS or row["objective"] not in OBJ:
+            raise ValueError("Extra warm-start pattern")
+        seen.add(key)
+    for version in VERSIONS:
+        cyclic = version == "cyclic"
+        refs = {}
+        for p in NAMES:
+            if cyclic:
+                ref = one(rows, subset="all", point=p)
+                refs[p] = float(ref["accuracy"])
+            else:
+                ref = one(raw, version=version, point=p)
+                refs[p] = 100 * int(ref["correct"]) / n
+            if int(ref["n"]) != n:
+                raise ValueError("Mismatched question count")
+        start_share = None
+        for obj in OBJ:
+            selected = pick(patterns, version=version, objective=obj)
+            data = summarize(selected, n, cyclic)
+            verify(
+                data, refs["start"], refs[f"seq-{obj}-192"], refs[f"mixed-{obj}-192"]
+            )
+            share = [x["share"] for x in data.values()]
+            if start_share is not None and share != start_share:
+                raise ValueError("Expected one common start")
+            start_share = share
+            if version == "primary":
+                check_primary(data, one(sources, objective=obj, suite="mmlu_pro"))
+            for h, summary in data.items():
+                out.append(dict(version=version, objective=obj, start=h, **summary))
+    return out
+
+
+def origin_table(origins):
+    out = [
+        "",
+        "### 从共同起点到两个终点",
+        "",
+        "![首评、固定设置、轮换进程原序和循环均值的总分差与起点拆分](figures/mmlu-origins.png)",
+        "",
+        "上图每列第一行是总差，后三行按起点作答拆分。线段为各自的配对 95% 区间。首评计数如下。最后一列只加总一个终点答对、另一个终点错选 A 的题，符号为串行减混合。两端均答对或均答错时对净差贡献为零。",
+        "",
+        "| 目标 | 类别 | 题数 | 串行答对 | 混合答对 | 仅串行答对 | 仅混合答对 | 净差 | 其中一方错选 A 的净差 |",
+        "| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |",
+    ]
+    for r in pick(origins, version="primary"):
+        n, left, right, s, m, a = [
+            round(r[k] * r["n"] / 100)
+            for k in ("share", "first", "second", "seq_only", "mix_only", "wrong_a")
+        ]
+        out.append(
+            f"| {OBJ[r['objective']]} | {ORIGINS[r['start']]} | {n:,} | {left:,} | {right:,} | {s:,} | {m:,} | {s - m:+d} | {a:+d} |"
+        )
+    out.extend(
+        [
+            "",
+            "下表在同一进程内比较原序和循环均值。每道题先在本题所有循环移位中取平均，包含原序。占比是该起点类别在全体题中的平均权重。其余各列是该类对全体分差的贡献，单位为百分点。区间按题配对，包含该类贡献为零的题。各目标内三行相加可还原总分差，四舍五入可能影响末位。",
+            "",
+            "| 目标 | 类别 | 原序贡献 | 轮换占比 (%) | 轮换仅串行对 | 轮换仅混合对 | 轮换贡献和 95% 区间 | 其中一方错选 A 的贡献 |",
+            "| --- | --- | ---: | ---: | ---: | ---: | --- | ---: |",
+        ]
+    )
+    for r in pick(origins, version="cyclic"):
+        obj, h = r["objective"], r["start"]
+        ref = one(origins, version="unshifted", objective=obj, start=h)
+        out.append(
+            f"| {OBJ[obj]} | {ORIGINS[h]} | {signed(ref['diff'])} | {pct(r['share'])} | "
+            f"{pct(r['seq_only'])} | {pct(r['mix_only'])} | {signed(r['diff'])} {bounds(r)} | {signed(r['wrong_a'])} |"
+        )
+    out.extend(
+        [
+            "",
+            "起点错选 A 且只有混合答对时，若串行仍选 A，最后一列扣除相应权重。反方向同理。其他起点类别也可在终点出现错选 A。该列的子集按回答分组，正负贡献可以互相抵消。",
+            "",
+            "[四个版本的分差来源](tables/mmlu-origins.csv) · [各类的匿名频数](tables/mmlu-start-patterns.csv)",
+        ]
+    )
+    return out
+
+
+def origin_intervals(parts, total):
+    rows = [total, *[one(parts, start=h) for h in ORIGINS]]
+    low, x, high = np.asarray(
+        [[float(r[k]) for r in rows] for k in ("low", "diff", "high")]
+    )
+    if not (abs(x[0] - x[1:].sum()) < 1e-7 and (low <= x).all() and (x <= high).all()):
+        raise ValueError("Inconsistent warm-start decomposition")
+    return low, x, high
+
+
+def origin_plot(origins, effects):
+    from matplotlib.lines import Line2D
+
+    styles = {
+        "primary": ("Primary decode", BLUE, "o"),
+        "fixed": ("Fixed reductions", GRAY, "s"),
+        "unshifted": ("Rotation run, original order", ORANGE, "^"),
+        "cyclic": ("All cyclic shifts", TEAL, "D"),
+    }
+    totals = {
+        "primary": pick(table("paired-effects"), suite="mmlu_pro"),
+        "fixed": pick(table("fixed-effects"), suite="mmlu_pro"),
+        "unshifted": pick(effects, subset="all", metric="original"),
+        "cyclic": pick(effects, subset="all", metric="accuracy"),
+    }
+    fig, axes = canvas(
+        1,
+        2,
+        12.8,
+        7.1,
+        "Where does the MMLU-Pro gap come from?",
+        "Sequential minus mixed accuracy (pp)   /   Contributions to the total over 12,032 questions   /   Paired 95% intervals",
+    )
+    fig.subplots_adjust(left=0.209, right=0.962, top=0.763, bottom=0.114, wspace=0.108)
+    y = np.arange(4)
+    labels = [
+        "Total gap",
+        "Initially correct",
+        "Initially wrong, chose A",
+        "Initially wrong, other",
+    ]
+    limits = [0]
+    for j, (obj, title) in enumerate(OBJ.items()):
+        ax = axes[0, j]
+        ax.grid(False, axis="y")
+        ax.grid(axis="x", color="#e9eef4")
+        ax.axhspan(-0.46, 0.49, color="#eff5fb", zorder=-2)
+        ax.axvline(0, color=GRAY, lw=1.1)
+        for k in (0.5, 1.5, 2.5):
+            ax.axhline(k, color="#d6e0ea", lw=0.85)
+        for i, (version, (_, color, marker)) in enumerate(styles.items()):
+            low, d, high = origin_intervals(
+                pick(origins, version=version, objective=obj),
+                one(totals[version], objective=obj),
+            )
+            limits.extend([low.min(), high.max()])
+            ax.errorbar(
+                d,
+                y + (i - 1.5) * 0.174,
+                xerr=[d - low, high - d],
+                color=color,
+                marker=marker,
+                markeredgecolor="white",
+                markeredgewidth=0.65,
+                ms=7,
+                ls="",
+                elinewidth=1.9,
+                zorder=4,
+            )
+        ax.set_title(title, loc="left", fontsize=12, pad=10)
+        ax.set_ylim(3.5, -0.46)
+        ax.set_yticks(y, labels if j == 0 else [""] * 4)
+        ax.set_xlabel("Contribution (pp)")
+    for ax in axes.flat:
+        ax.set_xlim(np.floor(min(limits) - 0.15), np.ceil(max(limits) + 0.15))
+    legend(
+        fig, [Line2D([], [], marker=m, color=c, label=t) for t, c, m in styles.values()]
+    )
+    finish(fig, "mmlu-origins")
+
+
 def plot(position):
     from matplotlib.lines import Line2D
 
@@ -206,7 +373,14 @@ def plot(position):
 
 
 def run():
+    from .report import emit
+
     rows, effects, pos, raw, split, timing = validate()
+    origins = collect_origins(
+        table("mmlu-start-patterns"), rows, raw, table("gap-sources")
+    )
+    emit("mmlu-origins", origins)
+    origin_plot(origins, effects)
     plot(pos)
     out = [
         "### 字母及位置",
@@ -262,7 +436,7 @@ def run():
             "",
             "### 比较同一原序的三次解码",
             "",
-            "各列均为题数。改选和判分改变均以轮换引擎的未移动版本为参照。选同一错误类别但选择不同的选项时，仅计一次改选。",
+            "各列均为题数。改选和判分改变均以轮换引擎的未移动版本为参照。若两个版本选择了不同的错误选项，计一次改选，判分不变。",
             "",
             "| 权重 | 首评答对 | 固定设置答对 | 本次原序答对 | 首评改选 | 首评判分改变 | 固定设置改选 | 固定设置判分改变 |",
             "| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |",
@@ -297,6 +471,7 @@ def run():
             out.append(
                 f"| {title} | {name} | {int(r['n']):,} | {r['win']} | {r['loss']} | {int(r['net']):+d} |"
             )
+    out.extend(origin_table(origins))
     total = sum(float(r["seconds"]) for r in timing)
     tokens = sum(int(r["input_tokens"]) for r in timing)
     out.extend(
