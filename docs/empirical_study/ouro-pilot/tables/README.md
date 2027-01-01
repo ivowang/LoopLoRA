@@ -34,6 +34,10 @@
 | [decode-patterns.csv](decode-patterns.csv) | 每一组目标、步数和开发任务下，首评、换卡、正序和逆序解码的同题通过组合与题数。只列非零频数。可从中重算每一版的分数和跨版本的重复程度 |
 | [decode-history.csv](decode-history.csv) | GRPO 第 128 步的进程内 ARC 探针。`vs_first`、`vs_repeat` 为与首评、换卡结果选项不同的题数。`schedule` 包含空调度，`nonempty` 只计非空调度 |
 | [numeric-check.csv](numeric-check.csv) | 数值控制的六个归约事件与输出摘要。`primary`、`native`、`forward`、`reverse` 分别是与首评、换卡、正序和逆序的输出差异数。`change` 为空表示观察，0 表示全 1024，1–6 为单独改用 512 的事件编号 |
+| [native-redecode.csv](native-redecode.csv) | 从头重新生成的原生四轮开发集与首评的逐面板差异。对应复跑表中的 `native`，不重复计算 |
+| [arc-check.csv](arc-check.csv) | 297 道开发选择题按原序再次解码，统计改选数、原序与轮换输入 token 数及耗时 |
+| [arc-recovery.csv](arc-recovery.csv) | 第 64 到 128 步有多少题改变选项、改到 D、失去或新增通过。再查第 192 步选项是否恢复。基于 297 题首评 |
+| [arc-rotation.csv](arc-rotation.csv) · [arc-time.csv](arc-time.csv) | 四选题在四种顺序下的表现与时间窗口配对差值。`all` 含全部 293 道四选题，`screened` 剔除 1 题。`wrong_D` 分母为正确选项非 D 的版本数 |
 
 测试面板按固定题集比较。`win`、`loss`、`tie` 分别表示第一组数值高于、低于、等于第二组的题数。对于无效或截断率，数值更高表示这种情况更多。`dev3` 为数学、代码、指令的等权均值。汇总时每个领域独立对题目配对重采样，再做三项平均。区间不覆盖训练种子等其他变异，也未做多重比较校正。
 

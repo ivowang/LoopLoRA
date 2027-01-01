@@ -108,8 +108,6 @@ def draw(shard):
     plan = {i: jobs(i) for i in range(4)}
     validate_plan(plan)
     for p, mode, suite in plan[shard]:
-        if not (base / "eval" / p / "d4" / mode / suite / "generated.json").is_file():
-            raise ValueError("Primary evaluation not yet generated")
         if (
             receipt.exists()
             or (dest / "eval" / p / "d4" / mode / suite / "generated.json").exists()
@@ -125,6 +123,9 @@ def draw(shard):
         initial = {k: v.detach().clone() for k, v in policy.state_dict().items()}
         prior = None
         for p, mode, suite in plan[shard]:
+            path = Path("eval") / p / "d4" / mode / suite / "generated.json"
+            if not (base / path).is_file():
+                raise ValueError("Primary evaluation not yet generated")
             arm, t = parse(p, mode, 4)
             if p != prior:
                 policy.restore(read_state(checkpoint(arm, t)) if t else initial)
@@ -140,7 +141,6 @@ def draw(shard):
             if decoder.llm.apply_model(installed) != [qkv]:
                 raise ValueError("Incorrect QKV before panel")
             draw_one(decoder, p, mode, 4, suite, ensure_weights(arm, t))
-            path = Path("eval") / p / "d4" / mode / suite / "generated.json"
             generated = read(dest / path)
             if read(base / path)["settings"] != generated["settings"] or decoder.llm.apply_model(
                 installed
