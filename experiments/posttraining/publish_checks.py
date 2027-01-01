@@ -3,6 +3,7 @@
 import argparse
 
 from .formatting import one, pick, table, ROOT, pct, signed
+from .agreement import decompose, persistence
 from .publish import bounds, save
 from .records import DEV, ARMS
 
@@ -33,7 +34,9 @@ def repeat_line(row, scores):
     a, b = (100 * sum(x[:3]) / 288 for x in (seq, mixed))
     gaps = [100 * (u - v) / n for u, v, n in zip(seq, mixed, (96, 96, 96, 297), strict=True)]
     fields = ["seq", "mixed", "gap", "math_gap", "code_gap", "if_gap", "arc_gap"]
-    if any(abs(float(row[k]) - z) > 1e-7 for k, z in zip(fields, [a, b, a - b, *gaps], strict=True)):
+    if any(
+        abs(float(row[k]) - z) > 1e-7 for k, z in zip(fields, [a, b, a - b, *gaps], strict=True)
+    ):
         raise ValueError("Score does not match correct answers")
     name = "SFT" if obj == "sft" else "GRPO"
     return (
@@ -85,7 +88,9 @@ def repeats(complete):
         ]
         secs = [f"{sum(float(x[k]) for x in r):,.1f}" for k in ("seconds", "judge_s")]
         lines.append(f"| {name} | " + " | ".join([*nums, *secs]) + " |")
-    if len(history) != 21 or any(int(r["batches"]) != 14 or int(r["tokens"]) != 27874 for r in history):
+    if len(history) != 21 or any(
+        int(r["batches"]) != 14 or int(r["tokens"]) != 27874 for r in history
+    ):
         raise ValueError("Check probe scheduling")
     elapsed = sum(float(r["seconds"]) for r in history)
     lines.extend(
@@ -96,7 +101,78 @@ def repeats(complete):
             "[逐面板复跑](tables/decode-repeats.csv) · [同一版本分差](tables/decode-gaps.csv) · [ARC 进程探针](tables/decode-history.csv)",
         ]
     )
+    lines.extend(agreement_tables(complete))
     return lines
+
+
+def agreement_tables(complete):
+    summary = persistence(complete)
+    out = [
+        "",
+        "### 每次都由同一组答对的题有多少",
+        "",
+        "事后按同一题对齐首评、换卡、正序与逆序共四版。排查用的两个进程只包含部分状态，未计入本表。各行均有 288 道开发题。仅串行和仅混合指该组独自答对。反转指某一版仅串行答对且另一版仅混合答对。净差范围用四版各自的串行通过数减混合通过数，单位为题，未做重采样。",
+        "",
+        "| 目标 | 步 | 首评仅串行 | 首评仅混合 | 四次均仅串行 | 四次均仅混合 | 至少一次两组判分不同 | 反转 | 净差范围 |",
+        "| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |",
+    ]
+    for row in pick(summary, suite="dev3"):
+        name = "SFT" if row["objective"] == "sft" else "GRPO"
+        cols = [
+            str(row[k])
+            for k in (
+                "step",
+                "primary_seq",
+                "primary_mixed",
+                "stable_seq",
+                "stable_mixed",
+                "ever_different",
+                "opposite",
+            )
+        ]
+        out.append(
+            f"| {name} | " + " | ".join(cols) + f" | [{row['min_net']:+d}, {row['max_net']:+d}] |"
+        )
+    out.extend(
+        [
+            "",
+            "[同题四版配对频数](tables/decode-patterns.csv)中，`seq`、`mixed`、`both`、`neither` 依次表示该题仅串行答对、仅混合答对、都答对、都答错。未出现的组合计数为零。相同模型在不同进程可能得到相同回答，四次相同不表示独立复现了四次训练。",
+        ]
+    )
+    if not complete:
+        return out
+    out.extend(
+        [
+            "",
+            "### 首评的净差和逐题差异",
+            "",
+            "以下均以题为单位。每个读出 288 题，三个领域各 96 题。令 $w_i,l_i$ 为领域 $i$ 中分别只有串行、只有混合通过的题数。设 $G=\\sum_i(w_i-l_i)$，$A=\\sum_i|w_i-l_i|$，$D=\\sum_i(w_i+l_i)$。两组判分不同的 $D$ 题可写成 $|G|+(A-|G|)+(D-A)$。后两项分别数出跨领域、同一领域内正负分差相互抵消的题数，抵消一对计两题。所有计数只涉及首次解码和计分。",
+            "",
+            "| 目标 | 读出 | 净差 G | 各领域绝对差之和 A | 判分不同 D | 跨领域抵消 | 领域内抵消 |",
+            "| --- | ---: | ---: | ---: | ---: | ---: | ---: |",
+        ]
+    )
+    out[3:3] = [
+        "![首评和复跑的净差与各自独自答对的题数](figures/decode-agreement.png)",
+        "",
+        "图左每个点代表两组的净差，图右深色为四次均由该组独自答对的题，浅色加深色为首评中该组独自答对的题。左侧蓝条是仅混合通过，右侧绿条是仅串行通过。",
+        "",
+    ]
+    pairs = table("paired-effects")
+    for key, name in (("sft", "SFT"), ("rl", "GRPO")):
+        for d in range(1, 5):
+            rows = pick(pairs, objective=key, depth=d, mode="dev")
+            cells = [one(rows, suite=k) for k in DEV[:3]]
+            x = decompose([(int(z["win"]), int(z["loss"])) for z in cells])
+            all_three = one(rows, suite="dev3")
+            if x["disagreements"] != int(all_three["win"]) + int(all_three["loss"]) or x[
+                "net"
+            ] != int(all_three["win"]) - int(all_three["loss"]):
+                raise ValueError("Totals differ across three domains")
+            out.append(
+                f"| {name} | {d} | {x['net']:+d} | {x['abs_by_domain']} | {x['disagreements']} | {x['across']} | {x['within']} |"
+            )
+    return out
 
 
 def effective(r):

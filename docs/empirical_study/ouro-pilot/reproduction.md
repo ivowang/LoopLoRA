@@ -172,5 +172,5 @@ CUDA_VISIBLE_DEVICES="" "$vp" -m experiments.posttraining.arc_check --complete
 "$py" -m experiments.posttraining.publish --complete
 "$py" -m experiments.posttraining.publish_checks --complete
 "$py" -m experiments.posttraining.figures depth trajectories online depth_gaps decomposition \
-    external time_depth improvements arc_order
+    external time_depth improvements arc_order repeats
 ```

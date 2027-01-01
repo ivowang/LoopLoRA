@@ -45,7 +45,13 @@ def test_paired_intervals_and_decomposition():
         interval(cells, "if", "rl", "dev", 4)
     rows = [
         dict(
-            suite="if", objective="rl", depth=4, pre_diff=2, gain_diff=3, remaining_diff=0, final_diff=5
+            suite="if",
+            objective="rl",
+            depth=4,
+            pre_diff=2,
+            gain_diff=3,
+            remaining_diff=0,
+            final_diff=5,
         )
     ]
     assert contributions(rows, "if", "rl") == [2, 3, 0, 5]
@@ -116,3 +122,31 @@ def test_arc_plot_uses_full_rotations_only():
     rows[0]["four_correct"] = 0
     with pytest.raises(ValueError):
         arc_coordinates(rows, "seq-rl", 3, "accuracy")
+
+
+def test_show_actual_repeat_gaps_and_persistent_counts():
+    from .figures import repeat_points
+    from .agreement import VERSIONS
+
+    gaps = [
+        dict(objective="rl", step=128, version=v, gap=n * 100 / 288)
+        for v, n in zip(VERSIONS, (2, -1, 4, 2), strict=True)
+    ]
+    summary = [
+        dict(
+            suite="dev3",
+            objective="rl",
+            step=128,
+            primary_seq=12,
+            primary_mixed=10,
+            stable_seq=4,
+            stable_mixed=1,
+            min_net=-1,
+            max_net=4,
+        )
+    ]
+    nets, counts = repeat_points(gaps, summary, "rl", 128)
+    assert nets == [2, -1, 4, 2] and counts == [(12, 4), (10, 1)]
+    summary[0]["max_net"] = 6
+    with pytest.raises(ValueError):
+        repeat_points(gaps, summary, "rl", 128)

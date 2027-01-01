@@ -5,6 +5,7 @@ from collections import defaultdict
 import os
 
 from .common import root
+from .agreement import build
 from .paired_probe import order, compare_panel, inspect
 from .proofs import replay_proofs
 from .records import DEV, read
@@ -163,6 +164,7 @@ def run(complete):
         ("decode-history", probes),
     ):
         emit(name, records)
+    build(complete)
 
 
 if __name__ == "__main__":

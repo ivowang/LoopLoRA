@@ -126,7 +126,9 @@ def depth():
     x = np.arange(1, 5)
     for i, name in enumerate(DOMAINS):
         rows = [one(sampled, suite=name, point="start", depth=d, upstream="all") for d in x]
-        greedy = [float(one(scores, suite=name, mode="dev", depth=d, point="start")["score"]) for d in x]
+        greedy = [
+            float(one(scores, suite=name, mode="dev", depth=d, point="start")["score"]) for d in x
+        ]
         ax, bx = axes[:, i]
         ax.set_title(LABEL[i], loc="left", pad=11)
         handles = []
@@ -135,7 +137,9 @@ def depth():
             ([float(r["pass1"]) for r in rows], TEAL, "Sampled pass@1", "-", "s"),
             ([float(r["pass8"]) for r in rows], NAVY, "Sampled pass@8", "--", "^"),
         ):
-            (line,) = ax.plot(x, data, color=color, ls=style, marker=marker, lw=2.1, ms=5.2, label=label)
+            (line,) = ax.plot(
+                x, data, color=color, ls=style, marker=marker, lw=2.1, ms=5.2, label=label
+            )
             handles.append(line)
         offset = np.zeros(4)
         for key, color, label in (
@@ -340,7 +344,9 @@ def decomposition():
         ax.axhline(0, color=GRAY, lw=0.9)
         for i, color in enumerate(palette):
             ax.bar(x + (i - 1) * 0.19, values[:, i], color=color, width=0.17)
-        ax.scatter(x, values[:, -1], marker="D", s=54, color=NAVY, edgecolor="white", lw=1, zorder=3)
+        ax.scatter(
+            x, values[:, -1], marker="D", s=54, color=NAVY, edgecolor="white", lw=1, zorder=3
+        )
         ax.set_xticks(x, labels=["Math", "Code", "Instructions"])
         ax.set_xlim(-0.53, 2.53)
         if not j:
@@ -514,7 +520,12 @@ def time_depth():
             ax.spines["bottom"].set_visible(False)
             values = grids[j][i]
             cmap = ax.imshow(
-                values, cmap=palette, vmin=-limit, vmax=limit, aspect="auto", interpolation="nearest"
+                values,
+                cmap=palette,
+                vmin=-limit,
+                vmax=limit,
+                aspect="auto",
+                interpolation="nearest",
             )
             for (r, c), value in np.ndenumerate(values):
                 ax.text(
@@ -546,7 +557,10 @@ def arc_coordinates(rows, arm, depth, key):
     states = ["start", *[f"{arm}-{i:03d}" for i in (64, 128, 192)]]
     cells = [one(rows, point=p, depth=depth, subset="all") for p in states]
     for v in cells:
-        if int(v["n"]) != 293 or abs(float(v["accuracy"]) - 100 * int(v["four_correct"]) / 1172) > 1e-6:
+        if (
+            int(v["n"]) != 293
+            or abs(float(v["accuracy"]) - 100 * int(v["four_correct"]) / 1172) > 1e-6
+        ):
             raise ValueError("Wrong ARC rotation panel")
     return np.array([float(r[key]) for r in cells])
 
@@ -611,6 +625,106 @@ def arc_order():
     finish(fig, "arc-order")
 
 
+def repeat_points(gaps, summary, obj, t):
+    from .agreement import VERSIONS
+
+    info = one(summary, objective=obj, step=t, suite="dev3")
+    counts = [(info["primary_" + k], info["stable_" + k]) for k in ("seq", "mixed")]
+    exact = [
+        float(one(gaps, version=v, step=t, objective=obj)["gap"]) * 288 / 100 for v in VERSIONS
+    ]
+    net = [round(x) for x in exact]
+    if (
+        not np.allclose(net, exact, rtol=0, atol=1e-6)
+        or (min(net), max(net)) != (info["min_net"], info["max_net"])
+        or net[0] != counts[0][0] - counts[1][0]
+        or any(not 0 <= stable <= initial for initial, stable in counts)
+    ):
+        raise ValueError("Inconsistent paired counts")
+    return net, counts
+
+
+def repeats():
+    from matplotlib.lines import Line2D
+    from matplotlib.patches import Patch
+    from .agreement import persistence
+
+    gaps = table("decode-gaps")
+    summary = persistence(True)
+    fig, axes = canvas(
+        1,
+        2,
+        12.1,
+        6.3,
+        "Which differences persist across decodes?",
+        "Same weights and 288 development questions   /   Depth 4   /   Each point is a pair of decodes with the same training objective",
+    )
+    fig.subplots_adjust(left=0.12, right=0.95, bottom=0.12, top=0.71, wspace=0.23)
+    a, b = axes[0]
+    a.set_title("Net questions correct", loc="left", pad=10)
+    b.set_title("Correct on one schedule only", loc="left", pad=10)
+    names = []
+    bound = total = 0
+    pairs = [(k, t) for k in ("sft", "rl") for t in (64, 128, 192)]
+    yy = [0, 1, 2, 3.4, 4.4, 5.4]
+    marks = [
+        ("o", NAVY, "Primary"),
+        ("s", BLUE, "New GPU"),
+        ("D", ORANGE, "Forward order"),
+        ("^", TEAL, "Reverse order"),
+    ]
+    for y, (key, t) in zip(yy, pairs, strict=True):
+        net, counts = repeat_points(gaps, summary, key, t)
+        names.append(("SFT" if key == "sft" else "GRPO") + f"    {t:>3d}")
+        bound = max(bound, *map(abs, net))
+        for i, (marker, c, _) in enumerate(marks):
+            a.scatter(
+                net[i],
+                y + (i - 1.5) * 0.175,
+                marker=marker,
+                s=42,
+                c=c,
+                edgecolor="white",
+                lw=0.6,
+                zorder=5,
+            )
+        for direction, (primary, stable), c in zip((1, -1), counts, (TEAL, BLUE), strict=True):
+            total = max(total, primary)
+            b.barh(y, direction * primary, color=c, alpha=0.22, height=0.52)
+            b.barh(y, direction * stable, color=c, height=0.52)
+            b.text(
+                direction * (primary + 0.7),
+                y,
+                f"{stable}/{primary}",
+                ha="left" if direction == 1 else "right",
+                va="center",
+                fontsize=9,
+                color=NAVY,
+            )
+    for ax in (a, b):
+        ax.set_ylim(6, -0.6)
+        ax.grid(False)
+        ax.grid(axis="x", color=FAINT, lw=0.9)
+        ax.axvline(0, color=GRAY, lw=0.8, zorder=1)
+        ax.axhline(2.7, color="#ccd7e0", lw=0.85)
+    a.set_yticks(yy, labels=names)
+    b.set_yticks([])
+    a.set_xlim(-bound - 1, bound + 1)
+    b.set_xlim(-total - 8, total + 8)
+    b.xaxis.set_major_formatter(lambda v, pos: str(abs(int(v))))
+    a.set_xlabel("Sequential minus mixed (questions)")
+    b.set_xlabel("Mixed only     /     Sequential only")
+    handles = [Line2D([], [], ls="", marker=m, color=c, label=label) for m, c, label in marks]
+    handles.extend(
+        [
+            Patch(color=GRAY, label="All four decodes"),
+            Patch(color=GRAY, alpha=0.22, label="Primary total"),
+        ]
+    )
+    legend(fig, handles)
+    finish(fig, "decode-agreement")
+
+
 if __name__ == "__main__":
     p = argparse.ArgumentParser()
     funcs = (
@@ -623,6 +737,7 @@ if __name__ == "__main__":
         time_depth,
         improvements,
         arc_order,
+        repeats,
     )
     options = {f.__name__: f for f in funcs}
     p.add_argument("names", nargs="+", choices=options)

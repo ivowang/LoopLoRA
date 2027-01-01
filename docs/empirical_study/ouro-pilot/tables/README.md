@@ -26,6 +26,10 @@
 | [steps.csv](steps.csv) · [blocks.csv](blocks.csv) | 逐步日志和连续 16 步的统计。训练奖励及比例用 0 到 1 表示。评测 CSV 用百分制。`token_ce` 为单步按 token 加权的负对数概率，`loss` 为实际按样本归一化的优化目标 |
 | [swanlab.csv](swanlab.csv) | 私有项目 `loora` 的回执摘要，逐标量与本地数据比对，只有完成且一致的记录才列出 |
 | [replay-observations.csv](replay-observations.csv) | 严格复核报出过差异的面板记录。`changed_score` 只比较主分数，`changed_any` 包括辅助字段 |
+| [decode-repeats.csv](decode-repeats.csv) | 原生四轮的开发复跑。`tokens_changed` 为整条 token 序列不同的回答数。`gained` 和 `lost` 分别指相对首评新增通过和不再通过。`position` 为进程中的模型加载次序 |
+| [decode-gaps.csv](decode-gaps.csv) | 复跑版本内两种调度的净分差。`discordant_from_primary` 为两组共 576 条三领域回答中相对各自首评判分改变的条数 |
+| [decode-patterns.csv](decode-patterns.csv) | 每一组目标、步数和开发任务下，首评、换卡、正序和逆序解码的同题通过组合与题数。只列非零频数。可从中重算每一版的分数和跨版本的重复程度 |
+| [decode-history.csv](decode-history.csv) | GRPO 第 128 步的进程内 ARC 探针。`vs_first`、`vs_repeat` 为与首评、换卡结果选项不同的题数。`schedule` 包含空调度，`nonempty` 只计非空调度 |
 
 测试面板按固定题集比较。`win`、`loss`、`tie` 分别表示第一组数值高于、低于、等于第二组的题数。对于无效或截断率，数值更高表示这种情况更多。`dev3` 为数学、代码、指令的等权均值。汇总时每个领域独立对题目配对重采样，再做三项平均。区间不覆盖训练种子等其他变异，也未做多重比较校正。
 
