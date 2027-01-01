@@ -1,0 +1,66 @@
+# Ouro 三领域后训练的复现步骤
+
+[协议与指标](../ouro-pilot.md) · [数据来源](../public-data.md) · [指令判分](../if-verification.md) · [代码隔离与测试](../code-judge.md) · [实现](../../../experiments/posttraining/)
+
+基于 `empirical_study` 的仓库根目录。示例使用 Bash。所有生成文件都写到 Git 之外。不要把未验证的模型回答、程序或序列化测试直接交给本机解释器执行。隔离判题仅支持具备相应内核能力和权限的 Linux 环境。运行前检查并确认隔离测试通过。
+
+## 环境
+
+- 底座为 [ByteDance/Ouro-1.4B](https://huggingface.co/ByteDance/Ouro-1.4B/tree/574fa66cb8bf5abdc979642d01cf2b79b16bfab1)，模型张量文件 SHA-256 为 `58872a72616c736595b8b7662079c5b12c5a162ec16eae94f21c348dfa9885af`。`BASE_MODEL` 指向带 tokenizer 和模型代码的本地目录。
+- 生成和训练使用单卡 A800 40 GiB、Python 3.11、PyTorch 2.10.0 CUDA 12.8、Triton 3.6.0、vLLM 0.18.0、Transformers 4.57.6、Tokenizers 0.22.2、Safetensors 0.7.0、PyArrow 23.0.1、NumPy 2.2.6、pytest 9.0.2、SymPy 1.14.0 和 antlr4-python3-runtime 4.9.3。独立的数据下载环境用 Python 3.13、PyArrow 24.0.0、Requests 2.32.5。
+- 按[指令核验说明](../if-verification.md)准备 `$PS_DATA/if_sources`。代码评分使用系统 `/usr/bin/python3` 和 libseccomp。单独的 SwanLab 环境使用私有项目 `loora`。默认路径在 [env.sh](../../../experiments/posttraining/env.sh)。可在 source 之前设置 `DATA_PYTHON`、`TRAIN_PYTHON`、`TRACK_PYTHON`、`PS_ROOT`、`PS_DATA`、`BASE_MODEL`。复跑用独立且空的 `PS_ROOT`。
+- 系统环境提前下载模型和依赖。以下命令使用本机模型文件，公开数据由固定版本 URL 获取。不同算子或硬件可以改变 BF16 舍入、采样和长程训练结果。
+
+```bash
+source experiments/posttraining/env.sh
+"$vp" -m pip install --target "$PS_ROOT/metrics" --no-deps math-verify==0.8.0 latex2sympy2-extended==1.10.2
+"$py" -m experiments.posttraining.public --fetch --workers 6
+"$py" -m experiments.posttraining.public --verify
+"$py" -m experiments.posttraining.sources
+CUDA_VISIBLE_DEVICES="" "$vp" -m pytest -q experiments/posttraining
+CUDA_VISIBLE_DEVICES="" "$vp" -m experiments.posttraining.external
+CUDA_VISIBLE_DEVICES="" "$vp" -m experiments.posttraining.data
+CUDA_VISIBLE_DEVICES="" "$vp" -m experiments.posttraining.audit data
+for depth in 1 2 3 4; do
+    CUDA_VISIBLE_DEVICES=0 "$vp" -m experiments.posttraining.preflight --depth "$depth"
+done
+```
+
+预检对六个合成提示各采样两次。比较冷启动、合成扰动和恢复权重时的概率，核对原版 HF 前向，检查梯度重算的一致性。第一次尝试仅用加法题和标准差 0.04 的扰动，四轮平均扰动信号 0.035，未达 0.10 的检查线。改用多种题型和标准差 0.12 的合成扰动。未改变检查线，未使用正式训练题。每个深度的原始统计保存在 [preflight.json](preflight.json)。
+
+`corpus/manifest.json` 包含来源、筛选损失、问题次序、token 和四份数据校验值。`audit data` 再次比较题面、分割和训练示范，重新判分后写出 `corpus/audit.json`。训练检查该文件。若数据准备中断，`data --resume` 可以复用之前完整的领域文件。修改预处理后请指定新工作目录。训练和评测阶段不会重新抽题。
+
+## 训练与独立核验
+
+以下为按依赖关系顺序执行的等价命令。实际可在共同起点完成后，使用 0–3 号卡并行跑四个独立进程。每条轨迹仍然是单 GPU。启动前完成独立审查。
+
+```bash
+CUDA_VISIBLE_DEVICES=0 "$vp" -m experiments.posttraining.train warm
+CUDA_VISIBLE_DEVICES="" "$vp" -m experiments.posttraining.audit warm
+for arm in seq-sft mixed-sft seq-rl mixed-rl; do
+    CUDA_VISIBLE_DEVICES=0 "$vp" -m experiments.posttraining.train "$arm"
+    CUDA_VISIBLE_DEVICES="" "$vp" -m experiments.posttraining.audit "$arm"
+done
+```
+
+每步在 `runs/<arm>/steps` 记录实际问题 ID 和关键指标。RL 的 `replies` 对每个生成 token 保存 ID 与采样对数概率。`latest.pt` 是原子写入的最近一次优化器与 LoRA 状态。用相同命令可从该状态继续。`step-*.pt` 只保存适配器，正式四组都还需要 `runs/warm/step-096.pt`。`audit` 验证实际问题与预定次序、步数、检查点、即时奖励、停止符和所有采样回答的复判。
+
+## 评测
+
+所有轮数的训练权重相同，读出轮数在构造推理引擎时固定。`dev` 用贪心解码，`sample` 用 8 次独立抽样，`external` 用贪心与字母选择。只对共同起点和正式训练末端做外部评测。可按面板、检查点或任务拆分命令。`--phase draw` 与 `--phase score` 可以分别运行，默认依序执行。`--only` 可指定部分任务。所有任务的权重、提示哈希和生成内容摘要都写入 `eval/<point>/d<depth>/<mode>/<suite>`。
+
+```bash
+points=(start)
+ends=(start)
+for arm in seq-sft mixed-sft seq-rl mixed-rl; do
+    points+=("$arm-064" "$arm-128" "$arm-192")
+    ends+=("$arm-192")
+done
+for depth in 1 2 3 4; do
+    CUDA_VISIBLE_DEVICES=0 "$vp" -m experiments.posttraining.evaluate --points start --depth "$depth" --modes sample
+    CUDA_VISIBLE_DEVICES=0 "$vp" -m experiments.posttraining.evaluate --points "${points[@]}" --depth "$depth" --modes dev
+done
+CUDA_VISIBLE_DEVICES=0 "$vp" -m experiments.posttraining.evaluate --points "${ends[@]}" --depth 4 --modes external
+```
+
+开发面板中的 ARC 与外部选择题使用 vLLM 的 `allowed_token_ids`，将单步贪心选择限制在原题有效选项。代码与数学文本最多生成 1,024 token。外部代码套件使用完整函数或标准输入输出协议，评测时同训练阶段一样通过隔离判题器。保留的 32 道检查题不参与学习或报告均分。

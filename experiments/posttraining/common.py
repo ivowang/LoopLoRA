@@ -1,4 +1,5 @@
 """Split-independent IO. Dictionary insertion order is significant for some code tests."""
+
 from contextlib import contextmanager
 from hashlib import sha256
 import json
@@ -44,14 +45,14 @@ def atomic(path):
 
 def write(path, obj):
     with atomic(path) as p:
-        p.write_text(encode(obj)+"\n")
+        p.write_text(encode(obj) + "\n")
 
 
 def dump(path, rows):
     with atomic(path) as p:
         with p.open("w") as f:
             for r in rows:
-                f.write(encode(r)+"\n")
+                f.write(encode(r) + "\n")
 
 
 def load(path):
@@ -60,12 +61,23 @@ def load(path):
 
 
 def manifest():
-    return json.loads((root()/"corpus"/"manifest.json").read_text())
+    return json.loads((root() / "corpus" / "manifest.json").read_text())
+
+
+def verified_corpus():
+    receipt = json.loads((root() / "corpus" / "audit.json").read_text())
+    if receipt["manifest"] != digest(manifest()) or any(
+        x["failures"] for x in receipt["checks"].values()
+    ):
+        raise ValueError("Unverified corpus")
+    if receipt["base_weights"] != sha(Path(os.environ["BASE_MODEL"]) / "model.safetensors"):
+        raise ValueError("Model checksum differs from the data audit")
+    return receipt
 
 
 def subset(split):
     sel = manifest()["splits"][split]
-    path = root()/"corpus"/f"{split}.jsonl"
+    path = root() / "corpus" / f"{split}.jsonl"
     if sha(path) != sel["sha256"]:
         raise ValueError(f"Changed data {split}")
     return load(path)
