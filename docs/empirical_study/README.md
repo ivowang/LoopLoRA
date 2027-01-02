@@ -8,10 +8,14 @@
 | --- | --- | --- |
 | 训练量增加后，差距来自刚学完时还是后续训练？ | Ouro、Inkling，CRG 与 TRACE。串行即时减混合，加上串行从即时到最终的变化 | [两底座的 45 组分解](serial-vs-mixed.md) · [Ouro 在 CRG 上的逐题跟踪](exposure-dynamics/README.md) |
 | 接近的均分下，两组答对的是同样的问题吗？ | Ouro。比较 SFT、在线 GRPO 在数学、代码、指令上的学习和迁移 | [第一阶段结果](ouro-pilot/results.md) · [训练各窗口](ouro-pilot/stages.md) · [11 项外部评测](ouro-pilot/external.md) |
-| 串行与混合之间，学习顺序、间隔和训练量各自起什么作用？ | 两种目标、三个训练种子。完整预算覆盖六种分块顺序、逐步轮换、同批混合 | [第二阶段设计](order-scale/protocol.md) · [题目间重现](order-scale/reproducibility.md) · [奖励与实际开销](order-scale/training-signals.md) · [外部验证](order-scale/transfer.md) |
+| 串行与混合之间，学习顺序、间隔和训练量各自起什么作用？ | 两种目标、三个训练种子。完整预算覆盖六种分块顺序、逐步轮换、同批混合 | [第二阶段设计](order-scale/protocol.md) · [新种子首组](order-scale/review-211/README.md) · [题目间重现](order-scale/reproducibility.md) · [奖励与实际开销](order-scale/training-signals.md) · [外部验证](order-scale/transfer.md) |
 | 变化与循环计算的哪一部分相关？ | 把不同训练阶段的投影放入不同轮次。另在选择题中逐轮读出，改变选项与字母的对应关系 | [逐轮换权重](recurrent-switch/README.md) · [实际生成与同题错误](recurrent-switch/generation.md) · [回答偏好和区分度](recurrent-switch/binary.md) · [字母偏好的解释边界](loop-readout/label-bound.md) · [逐轮纠错与保留](loop-readout/README.md) · [新排列对照](loop-readout/permutation-protocol.md) |
 
 ## 先看哪几张图
+
+**三领域均分只差一道题，两个模型在其他评测上也接近吗。** 新种子 211 中，分块减混合的三领域合计在 SFT 为 +1 题，GRPO 为 −1 题。在 MMLU-Pro 上为 +165 和 −340 题。[原始计数与同题拆分](order-scale/review-211/README.md)
+
+![三领域与选择题的双向得失](order-scale/review-211/figures/letter-parts.png)
 
 **差距的组成随训练量怎样变。** 在《原始训练量实验》的 Ouro × CRG 中，先排除最后一项，因为它没有后续训练。在混合终点独对的题中，普通串行 LoRA 刚学完该项时答对的比例从 4k 的 131/411 变为 256k 的 673/789。两档的分母分别选取，不能据此判断同一批题更容易遗忘。[两档都刚学会的同题比较](exposure-dynamics/README.md)单独报告。
 
@@ -47,4 +51,4 @@
 
 [原机权重与迁移核验](../studies/motivation-handoff/README.md) · [逐题暴露量](../../experiments/exposure_dynamics/README.md) · [共同热身与第一阶段](ouro-pilot/reproduction.md) · [第二阶段运行命令](order-scale/runbook.md) · [结果表复算](../../experiments/order_scale/README.md) · [训练信号](../../experiments/feedback_signal/README.md) · [读出诊断](../../experiments/loop_readout/README.md) · [权重替换](../../experiments/recurrent_switch/README.md)
 
-以上各图使用原机数据、第一阶段模型及其冻结权重对照。第二阶段结果使用不同的训练种子，分开汇总。
+以上各图按原机数据、第一阶段和第二阶段种子分开标记。单种子观察只用于形成假设，完整三种子比较单列。

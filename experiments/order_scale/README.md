@@ -67,3 +67,26 @@ python -m experiments.order_scale.answer_budget --check --cross-check
 `answer-budget/tables/patterns.csv` 的 18 个字符按种子（211、307、401）、目标（sft、rl）、调度（MCI、RR、MIX）依次排列，调度变化最快。`pqrst` 表示首次进入 128、256、512、768、1,024 生成量档位的最终通过回答。`i e w` 分别是无效答案、执行失败、正常提交但错误。大写表示解码原因为长度上限。每行保留匿名联合频数，不发布题面、ID 与回答。
 
 `rates` 是预算内通过比例，`verdicts` 是终止方式和原始判决的交叉表，`contrasts` 是配对分差与得失。`change` 为对所有种子、问题等权的百分数或百分点，`count` 为有符号或无符号配对计数，`n` 统计训练种子和题的组合。`both_512` 表示最终都通过且仅单侧生成长度不超过 512 时的净差，`short_minus_final` 为 512 档相对末档的分差变化。`win`、`loss` 是左侧独对与右侧独对，失败类型来自另一侧的原始记录。开发均值按三域分别重采样后等权汇总。
+
+## 选择 A 与跨学科预测
+
+[计算方案](../../docs/empirical_study/order-scale/letter-calibration.md)与[首先得到的单种子结果](../../docs/empirical_study/order-scale/review-211/README.md)分别记录。已发布的单种子表图用下列命令复算。
+
+```bash
+export OPENBLAS_NUM_THREADS=1 MPLBACKEND=Agg
+python -m experiments.order_scale.letter_calibration --review --check
+python -m experiments.order_scale.letter_figures --review --check
+```
+
+完整 163 个状态齐备后，去掉 `--review` 即可复核全部调度和跨学科预测。首轮生成表图去掉 `--check`。单种子输入用 `extract.export` 导出，顺序为 `start`、种子 211 的 SFT 三种终点、GRPO 三种终点。各自按 MCI、RR、MIX 顺序。和主结果复用相同权重、相同答题文件，无新增观测。私有核查在 `env.sh` 环境下执行。
+
+```bash
+CUDA_VISIBLE_DEVICES='' "$vp" - <<'PY'
+from experiments.order_scale.extract import export
+from experiments.order_scale.letter_calibration import REVIEW
+from experiments.order_scale.transfer import endpoint_keys
+export(endpoint_keys()[:7], REVIEW, True)
+PY
+```
+
+`letter-parts.csv` 中的 `gold_A`、`error_A`、`other` 是三类互斥的独对。`either_A` 为前两类合计。`won`、`lost` 是左侧、右侧独对题数，`net` 为两者之差。完整表中 `letter-predictions.csv` 保留 14 学科的留出值，`input` 为校准学科选 A 频率的相对值，`observed` 为目标学科的相对正确率。`zero`、`history`、`frequency`、`labelled` 分别为零、历史同调度、校准学科选 A 频率和校准学科实际相对正确率四种预测。`letter-errors.csv` 中 `topic_rmse` 先按学科平方再加权，`pooled_rmse` 先合并各学科差值再平方。`letter-contrasts.csv` 记录三项调度差的留出预测和实测。

@@ -323,6 +323,10 @@ IFBench 的 58 种标识符与参考集合无交集。其 44 道双约束题在�
 
 在每个预算上计算 $S_{\mathrm{MCI}}-S_{\mathrm{MIX}}=(S_{\mathrm{MCI}}-S_{\mathrm{RR}})+(S_{\mathrm{RR}}-S_{\mathrm{MIX}})$。MCI 与 RR 使用相同的单领域批次，批次之间的次序不同。RR 与 MIX 每连续三个对齐步骤使用相同的题，单步的领域构成不同。完整预算另报各分块次序与六序等权平均。外部评测按任务单列。逐题预测的变化保留同种子及跨种子配对。[调度与预算](docs/empirical_study/order-scale/protocol.md) · [逐题重现](docs/empirical_study/order-scale/reproducibility.md) · [外部任务](docs/empirical_study/order-scale/transfer.md)
 
+### 首个配对种子 211 的完整预算读出
+
+SFT 下，三领域开发集共 288 题，仅 MCI 正确 15 题，仅 MIX 正确 14 题。GRPO 下分别为 12 和 13 题。MMLU-Pro 的 12,032 题中，SFT 由两组分别独对 308 与 143 题，GRPO 分别独对 145 与 485 题。拆成正确项为 A、答错一端选择 A、双方都未选 A 三组，SFT 的净差依次为 −57、+198、+24 题，GRPO 依次为 +68、−386、−22 题。[单种子分项、回执与图](docs/empirical_study/order-scale/review-211/README.md) · [跨学科预测设计](docs/empirical_study/order-scale/letter-calibration.md)
+
 <details>
 <summary>历史稿件 · LoopLoRA 方法、seed 11 实验与原数据量曲线（第 4.9 节）</summary>
 
