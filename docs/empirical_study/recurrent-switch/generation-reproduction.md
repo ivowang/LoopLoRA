@@ -1,5 +1,7 @@
 # 自由生成的执行与核验
 
+> **执行记录**　下文保留首次跨机验收的原设置。16k 字符串同构的终点在本机有 2 / 256 题与原机不同，首次验收已停止。后续数字使用[本机三路核对](local-protocol.md)，同一对照中的所有掩码都在 A800 上生成。
+
 [生成协议](generation-protocol.md) · [历史原件](../../../experiments/motivation_handoff/README.md) · [条件概率诊断](../../../experiments/recurrent_switch/README.md) · [执行代码](../../../experiments/recurrent_switch/free_run.py)
 
 ## 命令

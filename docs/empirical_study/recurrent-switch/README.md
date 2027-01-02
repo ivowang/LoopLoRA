@@ -1,6 +1,6 @@
 # 同样的更新放在不同轮次，会改变哪些题
 
-[实验设计](protocol.md) · [逐轮对比量](contrasts.md) · [学习本项时的对照](acquisition-protocol.md) · [自由生成的跨机复核](local-protocol.md) · [非线性分解](path-protocol.md) · [研究首页](../README.md)
+[实验设计](protocol.md) · [逐轮对比量](contrasts.md) · [学习本项时的对照](acquisition-protocol.md) · [自由生成的跨机复核](local-protocol.md) · [非线性分解](path-protocol.md) · [四轮加性分数的检验](threshold-protocol.md) · [研究首页](../README.md)
 
 Ouro × CRG，串行 LoRA。每个单元取相邻两阶段的实际检查点。所有输入都算四轮，始终在第 4 轮读出。掩码按第 1 至 4 轮排列，1 表示该轮的 24 层 Q/V 换用下一阶段权重。`1100` 与 `0011` 都换两轮。训练量是整条轨迹的总样本数。四个任务、三个预算各有 256 题，预算间复用题目。
 
