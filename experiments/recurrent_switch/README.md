@@ -145,3 +145,16 @@ python -m experiments.recurrent_switch.frontier_plot --check
 - `$OS_ROOT/frontier/<budget>/<task>/<policy>` 仅存补充条件。标识 `u1` 到 `u7` 对应系数 1/8 到 7/8。沿用空切换的 `1010` 缓存轨迹，两个槽中放完全相同的投影。与真实 `1010` 切换有不同的目录、条件标识和投影摘要。不能只看文件名推断更新方式。
 - `frontier_report --from-files` 调用 `frontier --verify` 从生成令牌复核再导出。已发布后加 `--check` 逐字节比对。公开复算只需最后三条命令。`frontier-patterns.csv` 每行一个任务的联合对错频数。按照 16k、128k、256k 顺序，每档前 16 位为 `0000` 至 `1111`，其后是 `u1` 至 `u7`。题目间的映射保持在同一任务内部。
 - `frontier-masks.csv` 的 `weight_old` 是最大加权优势处的旧任务权重。`mix_a` 和 `mix_b` 是只使用统一系数时使两轴中较大差距最小的随机组合，前者概率为 `probability_a`。两种算法逐行独立求解并核对。收益和损失是题数，分差是百分点。`frontier-projections.csv` 中的 `projected`、`off_axis` 和 `relative_norm` 分别为实际位移在两端连线上的系数、正交残差和总长度。后两者都除以两端差的范数。
+
+## 逐题判定能否由统一系数复现
+
+[分析约定](../../docs/empirical_study/recurrent-switch/equivalence-protocol.md)。在九档统一权重的公开表已通过核验后运行。无需额外推理。首次生成省略 `--check`。
+
+```bash
+python -m experiments.recurrent_switch.equivalence --check
+python -m experiments.recurrent_switch.equivalence_plot --check
+```
+
+程序从 `frontier-patterns.csv` 读取匿名同题对错。`equivalence-full` 对每档 16 个位置组合使用九个候选系数。`equivalence-grid` 留出一个内部系数，对照 14 个按轮切换与 7 个统一系数本身。`equivalence-pairs` 给出每个可用系数相对目标的逐任务判定四格表。`gain` 表示目标独对，`loss` 表示统一系数独对。系数和 `omitted` 都以 1/8 为单位。
+
+`fixed`、`task`、`item` 是每 512 题中最小的不一致数，分别允许全局、分任务和逐题挑选。`none_correct` 是所有候选都错但目标答对，`all_correct` 则相反。`best_fixed` 在并列系数中取最小值。`best_score` 先最小化两项正确数的绝对差之和，再最小化逐题不一致，最后取最小系数。`cancelled` 为该系数下对错相抵的题数，一对相反方向的差异计两题。
