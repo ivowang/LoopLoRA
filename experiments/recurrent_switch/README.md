@@ -126,3 +126,22 @@ python -m experiments.recurrent_switch.binary_figure --check
 ```
 
 加 `--from-files --check` 从配对分数重算全部区间和四折读出。公开结果用第二到四条命令检查两类召回、整体得分、并列、方向、区间顺序与变换参数的关系。分折固定为 `switch/iso/v1/` 拼接原提示的 SHA256 摘要升序，每四道题一轮。原始分数留在本机。表中的正例打分以 `True` 为正。两类分别按题有放回抽样，每次重抽同样数量的正负例。
+
+## 同一更新的九档统一系数对照
+
+[探索性方案](../../docs/empirical_study/recurrent-switch/frontier-protocol.md)固定第 2 → 3 项。先完成上述 `local_run` 两组对照与 `roles` 的复核。沿用开头的交接环境，`$py` 为原机 Python，`python` 为公开复算环境。将 `GPU` 设为与原实验同一张卡的编号。程序还会核对物理卡 UUID。
+
+```bash
+export CUDA_VISIBLE_DEVICES='' OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=6 MKL_NUM_THREADS=6
+"$py" -B -m experiments.recurrent_switch.frontier --check-inputs
+CUDA_VISIBLE_DEVICES="$GPU" "$py" -B -m experiments.recurrent_switch.frontier
+"$py" -B -m experiments.recurrent_switch.frontier_report --from-files
+python -m experiments.recurrent_switch.frontier_report
+python -m experiments.recurrent_switch.frontier_plot
+python -m experiments.recurrent_switch.frontier_plot --check
+```
+
+- `frontier --check-inputs` 先对原始权重、提示顺序、原机评价、本机三类控制及已生成结果逐一复核。按每个投影先在 CPU 还原两次 FP32 矩阵乘积，合并取整后在 CPU 核对两端，再对设备上实际装入的每种投影核对字节摘要。三个描述性浮点统计量统一到小数点后 11 位。原始投影不做容差比较。
+- `$OS_ROOT/frontier/<budget>/<task>/<policy>` 仅存补充条件。标识 `u1` 到 `u7` 对应系数 1/8 到 7/8。沿用空切换的 `1010` 缓存轨迹，两个槽中放完全相同的投影。与真实 `1010` 切换有不同的目录、条件标识和投影摘要。不能只看文件名推断更新方式。
+- `frontier_report --from-files` 调用 `frontier --verify` 从生成令牌复核再导出。已发布后加 `--check` 逐字节比对。公开复算只需最后三条命令。`frontier-patterns.csv` 每行一个任务的联合对错频数。按照 16k、128k、256k 顺序，每档前 16 位为 `0000` 至 `1111`，其后是 `u1` 至 `u7`。题目间的映射保持在同一任务内部。
+- `frontier-masks.csv` 的 `weight_old` 是最大加权优势处的旧任务权重。`mix_a` 和 `mix_b` 是只使用统一系数时使两轴中较大差距最小的随机组合，前者概率为 `probability_a`。两种算法逐行独立求解并核对。收益和损失是题数，分差是百分点。`frontier-projections.csv` 中的 `projected`、`off_axis` 和 `relative_norm` 分别为实际位移在两端连线上的系数、正交残差和总长度。后两者都除以两端差的范数。
