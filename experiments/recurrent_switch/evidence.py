@@ -11,7 +11,7 @@ import numpy as np
 from experiments.order_scale.panels import emit, read_csv
 from experiments.ouro_crg_full_sft.common import digest, read, sha
 from . import BUDGETS, TASKS, MASKS, ROWS, MATRICES
-from . import results, free_results
+from . import results, free_results, local_controls
 from .effects import by_mask, contrasts, digit_comparison, rounded
 
 DOC = Path(__file__).resolve().parents[2] / "docs/empirical_study/recurrent-switch"
@@ -97,7 +97,7 @@ def table_check(effects, means):
         raise ValueError("Unpaired cell")
 
 
-def files(n, task, include_free):
+def files(n, task, include_free, *, local_device=False):
     base = Path(os.environ["OS_ROOT"])
     d = base / "switch" / str(n) / task
     t = results.read_cell(d)
@@ -122,9 +122,26 @@ def files(n, task, include_free):
     )
     f = None
     if include_free:
-        g = base / "switch-generation" / str(n) / task
+        g = (
+            local_controls.location(base, "later", n, task)
+            if local_device
+            else base / "switch-generation" / str(n) / task
+        )
         f = free_results.read_cell(g)
         spec = read(g / "mask-0000.json")["spec"]
+        if local_device:
+            if spec["phase"] != "later":
+                raise ValueError("Wrong role")
+            local_controls.audit(g, spec)
+            for m in MASKS:
+                local_controls.check_device(
+                    spec, read(g / f"mask-{m}.json")["report"]["stats"]
+                )
+            paired = dict(spec, checkpoints=local_controls.historical(spec))
+        else:
+            if "protocol" in spec or "historical_checkpoints" in spec:
+                raise ValueError("Different generation experiment")
+            paired = spec
         keys = (
             "task",
             "budget",
@@ -135,27 +152,34 @@ def files(n, task, include_free):
             "torch",
             "transformers",
         )
-        if any(rec[0]["spec"][k] != spec[k] for k in keys) or not np.array_equal(
+        if any(rec[0]["spec"][k] != paired[k] for k in keys) or not np.array_equal(
             t["index"], f["index"]
         ):
             raise ValueError("Different ground truth or checkpoints")
         proof.update(
+            endpoints="local_A800" if local_device else "archived_5090",
             free_spec=digest(spec),
             free_receipts=digest([sha(g / f"mask-{m}.json") for m in MASKS]),
         )
     return t, f, proof
 
 
-def reduce(folder, include_free, check):
+def reduce(folder, include_free, check, *, local_device=False):
     if os.environ.get("CUDA_VISIBLE_DEVICES") != "":
         raise ValueError("Reverify on CPU")
-    for job in ("run", "free_run") if include_free else ("run",):
+    if local_device and not include_free:
+        raise ValueError("Device control applies to generation only")
+    jobs = [("run",)]
+    if include_free:
+        jobs.append(("local_run", "later") if local_device else ("free_run",))
+    for job, *args in jobs:
         subprocess.run(
             [
                 sys.executable,
                 "-B",
                 "-m",
                 f"experiments.recurrent_switch.{job}",
+                *args,
                 "--verify",
             ],
             check=True,
@@ -165,7 +189,7 @@ def reduce(folder, include_free, check):
         output.update({"free": [], "cells": [], "patterns": []})
     for task in TASKS:
         for budget in BUDGETS:
-            d, f, proof = files(budget, task, include_free)
+            d, f, proof = files(budget, task, include_free, local_device=local_device)
             output["proofs"].append(proof)
             meta = dict(budget=budget, task=task)
             for k, z in moments(d, f).items():
@@ -195,6 +219,11 @@ def audit(folder, include_free):
     proof = tables["proofs"]
     if len(proof) != len(cells) or {(r["budget"], r["task"]) for r in proof} != cells:
         raise ValueError("Incomplete provenance")
+    if include_free and {r.get("endpoints") for r in proof} not in (
+        {"local_A800"},
+        {"archived_5090"},
+    ):
+        raise ValueError("Missing or mixed endpoint populations")
     expected = set()
     seen = set()
     for n, t in cells:
@@ -247,11 +276,12 @@ if __name__ == "__main__":
     p.add_argument("--folder", type=Path, default=TABLES)
     p.add_argument("--teacher-only", action="store_true")
     p.add_argument("--from-files", action="store_true")
+    p.add_argument("--local-device", action="store_true")
     p.add_argument("--check", action="store_true")
     a = p.parse_args()
     if a.teacher_only and a.folder.resolve() == TABLES.resolve():
         raise ValueError("Use an independent folder for the partial result")
     if a.from_files:
-        reduce(a.folder, not a.teacher_only, a.check)
+        reduce(a.folder, not a.teacher_only, a.check, local_device=a.local_device)
     else:
         audit(a.folder, not a.teacher_only)

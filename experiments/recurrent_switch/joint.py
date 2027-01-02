@@ -99,8 +99,9 @@ def validate(task, rows, raw, means, answers=None):
             raise ValueError("Unbalanced conditional means")
 
 
-def run(folder, local, check):
+def run(folder, local, check, *, local_device=False):
     audit(folder, True)
+    proofs = {(r["budget"], r["task"]): r for r in read_csv(folder, "proofs")}
     f = read_csv(folder, "free")
     pats = read_csv(folder, "patterns")
     t = read_csv(folder, "all-masks")
@@ -112,7 +113,9 @@ def run(folder, local, check):
                 return [r for r in table if r["task"] == task and int(r["budget"]) == n]
 
             if local:
-                d, g, _ = files(n, task, True)
+                d, g, proof = files(n, task, True, local_device=local_device)
+                if {k: str(v) for k, v in proof.items()} != proofs[str(n), task]:
+                    raise ValueError("Cannot pair data from a different intervention")
                 out.extend(
                     dict(budget=n, task=task, **x)
                     for x in summarize(d["answer_logp"], g)
@@ -138,8 +141,9 @@ if __name__ == "__main__":
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("--folder", type=Path, default=TABLES)
     p.add_argument("--from-files", action="store_true")
+    p.add_argument("--local-device", action="store_true")
     p.add_argument("--check", action="store_true")
     a = p.parse_args()
     if a.from_files and os.environ.get("CUDA_VISIBLE_DEVICES") != "":
         raise ValueError("CPU only")
-    run(a.folder, a.from_files, a.check)
+    run(a.folder, a.from_files, a.check, local_device=a.local_device)
