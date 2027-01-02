@@ -48,3 +48,5 @@ done
 ```
 
 按新标签优先级破并列时，内容聚合 `aligned` 使用新排列中字母最靠前的候选。`canonical_hit` 按原选项顺序。均分并列版本 `aligned_tied` 和 `canonical_tied` 应给出相同结果。三个新排列对每题正确选项未必位置均衡。`perm-hist` 发布按题平均后的主要对比频数，复算时保持重排提示与训练种子的题内配对。`mse_gain`、其余连续指标和次要并列结果的完整核验需另行访问原始预测并加 `--from-files --check`。
+
+只使用公开表格时，可在带中文字体的环境运行 `python -m experiments.loop_readout.perm_visuals pilot` 或 `python -m experiments.loop_readout.perm_visuals main`。它会先验证按题频数、同种子分差和四项分解，再绘制绝对分、相对 MIX 的分差和分项图。加 `--check` 可比对同环境的图像。
