@@ -7,6 +7,9 @@
 | 研究范围、任务顺序与训练配方 | [原实验索引](motivation/README.md) · [协议](motivation/protocol.md) · [训练代码](../experiments/inflora_scaling/) |
 | 训练量变化与每项任务的表现 | [九档曲线](motivation/exposure/README.md) · [即时与最终分](motivation/README.md#按训练量查逐任务分数) · [指标表](motivation/tables/README.md) |
 | 串行减混合的均分差与逐任务差异 | [45 组终点分解](empirical_study/serial-vs-mixed.md) |
+| 训练量增加后，哪些题从对变错 | [同题比较、逐项剔除和中途恢复](empirical_study/exposure-dynamics/README.md) · [三图八表复算](../experiments/exposure_dynamics/README.md) |
+| 不同训练顺序与更新频率 | [第二阶段设计](empirical_study/order-scale/protocol.md) · [训练信号](empirical_study/order-scale/training-signals.md) · [实验复现](empirical_study/order-scale/runbook.md) |
+| 选择题的内容、槽位与字母效应 | [逐轮读出与交叉替换](empirical_study/loop-readout/protocol.md) |
 | SFT 与 RLVR 文献、训练数据和能力评测 | [外部证据与 Dolci 统计核查](empirical_study/post-training-evidence.md) |
 | Ouro 三领域持续后训练 | [实验协议](empirical_study/ouro-pilot.md) · [结果总览](empirical_study/ouro-pilot/results.md) · [训练阶段矩阵](empirical_study/ouro-pilot/stages.md) · [外部评测](empirical_study/ouro-pilot/external.md) · [逐项观察](empirical_study/ouro-pilot/observations.md) · [数据表](empirical_study/ouro-pilot/tables/README.md) |
 | 后训练的测量与复现 | [公开图表复算与代码](../experiments/posttraining/README.md) · [解码设置](empirical_study/ouro-pilot/fixed-decode.md) · [指令组合](empirical_study/ouro-pilot/rules.md) · [ARC 选项](empirical_study/ouro-pilot/arc-check.md) · [MMLU-Pro 选项](empirical_study/ouro-pilot/mmlu-check.md) |

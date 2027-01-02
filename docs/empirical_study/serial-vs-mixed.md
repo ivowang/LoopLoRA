@@ -2,7 +2,7 @@
 
 [论文](../../paper.md) · [文档索引](../README.md) · [协议](../motivation/protocol.md) · [原始曲线](../motivation/exposure/README.md) · [换机复现](../studies/motivation-handoff/replication/README.md)
 
-在相同预算下，最终均分相近的两种训练方式，各项任务的分数相差多少？
+在相同预算下，最终均分相近的两种训练方式，各项任务的分数相差多少？按原始问题跟踪即时和最终结果见[暴露量与逐题得失](exposure-dynamics/README.md)。
 
 ## 统计口径
 

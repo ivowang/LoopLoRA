@@ -7,6 +7,8 @@
 | 入口 | 内容 |
 | --- | --- |
 | [论文与主要数据](paper.md) · [文档索引](docs/README.md) | 实验设定、即时分与最终分、逐任务差距 |
+| [同一道题在不同训练量下的表现](docs/empirical_study/exposure-dynamics/README.md) | 九档预算的得分与丢题分解、五档逐阶段变化、三幅图 |
+| [分块、轮换和混合](docs/empirical_study/order-scale/protocol.md) · [循环读出](docs/empirical_study/loop-readout/protocol.md) | 三个配对种子、六种顺序、三个预算，区分选项内容、位置与字母 |
 | [原实验总览](docs/motivation/README.md) · [比较协议](docs/motivation/protocol.md) | 两个底座、两个基准、三种训练方式的覆盖范围 |
 | [训练量曲线](docs/motivation/exposure/README.md) · [逐任务查分](docs/motivation/README.md#按训练量查逐任务分数) | 固定任务集合，比较 1k 到 256k 的九档样本暴露量 |
 | [任务数曲线](docs/motivation/task-count/README.md) | Ouro × CRG 五档训练量，每个阶段只比较同一组已见任务 |
