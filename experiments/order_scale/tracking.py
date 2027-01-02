@@ -4,6 +4,7 @@ import argparse
 from experiments.posttraining.common import digest
 from experiments.posttraining.tracking import read, series, publish
 from .design import Run, path, out
+from .replay_review import confirm_replay
 
 
 def metrics(run, rows):
@@ -24,11 +25,10 @@ def scope(replica):
 def send(run, verify, replica=False):
     prefix = scope(replica)
     folder = run.folder
-    if any((folder / "replay-variance").glob("*.json")):
-        raise ValueError("Reward replay mismatch")
     cfg = read(folder / "config.json")
     proof = read(folder / "audit.json")
     end = read(folder / "complete.json")
+    confirm_replay(run, end, proof)
     rows = [read(path(run, s)) for s in range(1, run.steps + 1)]
     if not (
         digest(rows) == proof["trajectory"] == end["steps"]

@@ -19,6 +19,14 @@ from experiments.posttraining.records import read
 from experiments.posttraining.scoring import score
 from .design import Run, path, batches, prompt_order, DOMAINS, fork_at, timeline
 from .train import require_sealed, read_journal, verify_rows, signature, check_state
+from .replay_review import (
+    confirm_prior,
+    confirm_replay,
+    equal_advantages,
+    match_group,
+    replay_receipts,
+    regrade_difference,
+)
 
 
 def snapshot(state):
@@ -146,12 +154,9 @@ def labels(replies):
 
 
 def verify_parent(r):
-    require(
-        not any((r.folder / "replay-variance").glob("*.json")),
-        "Unresolved parent reward mismatch",
-    )
     end = require_sealed(r)
     audit = read(r.folder / "audit.json")
+    confirm_replay(r, end, audit)
     require(
         audit["trajectory"] == end["steps"]
         and audit["signature"] == digest(end["signature"]),
@@ -167,12 +172,13 @@ def verify_parent(r):
 
 
 def audit(r, receipt, corpus, tok):
-    require(
-        not any((r.folder / "replay-variance").glob("*.json")),
-        "Unresolved reward mismatch",
-    )
     end = require_sealed(r)
     folder = r.folder
+    reviews = replay_receipts(r, end)
+    if (folder / "audit.json").exists():
+        confirm_prior(r, end, read(folder / "audit.json"))
+    verified_groups = 0
+    repeated = 0
     cfg = end["signature"]
     schedule = batches(r, corpus)
     ids = prompt_order(schedule)
@@ -244,8 +250,10 @@ def audit(r, receipt, corpus, tok):
         require(sha(data) == step["rollout"], "Rollout changed")
         with gzip.open(data, "rt") as f:
             outs = json.load(f)
-        groups += summarize_groups(block, outs, step)
+        current_groups = summarize_groups(block, outs, step)
+        groups += current_groups
         original = labels(outs)
+        match_group(r, t, reviews, current_groups, original)
         score(block, outs, tok, GROUP)
         again = labels(outs)
         if again != original:
@@ -254,8 +262,13 @@ def audit(r, receipt, corpus, tok):
                 for i, (x, y) in enumerate(zip(original, again, strict=True))
                 if x != y
             ]
-            write(folder / "replay-variance" / f"{t:03d}-{digest(diff)}.json", diff)
-            raise ValueError(f"Regrading mismatch {r.key} step {t}")
+            regrade_difference(r, diff, reviews)
+            repeated += len(diff)
+        require(
+            equal_advantages([x[0] for x in original], [y[0] for y in again]),
+            "Ordered rewards or group advantages changed",
+        )
+        verified_groups += len(original) // GROUP
     totals = summary(rows)
     totals.pop(
         "seconds"
@@ -273,6 +286,14 @@ def audit(r, receipt, corpus, tok):
     )
     if r.rl:
         require([g["uid"] for g in groups] == sum(ids, []), "Group order")
+        require(verified_groups == len(private) * 12, "Incomplete advantage check")
+        if reviews:
+            report.update(
+                status_reviews=reviews,
+                verified_advantage_groups=verified_groups,
+                repeated_status_differences=repeated,
+            )
+        confirm_replay(r, end, report)
         write(folder / "groups.json", groups)
         report.update(groups=sha(folder / "groups.json"), replayed=GROUP * len(groups))
     write(folder / "audit.json", report)

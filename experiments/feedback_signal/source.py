@@ -6,6 +6,7 @@ import json
 from math import fsum, isclose
 
 from experiments.order_scale.design import batches, path, prompt_order, sampling, step_owner
+from experiments.order_scale.replay_review import confirm_replay
 from experiments.posttraining.common import digest
 
 from .metrics import DRAWS, LIMIT, histogram, joint, require, signal
@@ -23,10 +24,10 @@ class Evidence:
 
 def read(run):
     root = run.folder
-    require(not any((root / "replay-variance").glob("*.json")), "Unresolved replay variance")
     config, seal, audit = (
         json.loads((root / f"{key}.json").read_bytes()) for key in ("config", "complete", "audit")
     )
+    confirm_replay(run, seal, audit)
     rows = [json.loads(path(run, i).read_bytes()) for i in range(1, run.steps + 1)]
     groups = []
     if run.rl:

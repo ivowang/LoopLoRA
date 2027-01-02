@@ -12,6 +12,7 @@ from experiments.posttraining.common import digest, sha
 from experiments.posttraining.audit import require, tokenizer
 from .design import out, Run, path
 from .audit import validate_sessions
+from .replay_review import confirm_replay
 from .evaluate import training_proof, panels, folder
 from .extract import export, scored, descriptors
 from .panels import emit, encode, QuestionPanel, read_csv, SUITES
@@ -88,9 +89,13 @@ def training_state(root, r):
         p = r.folder
         rows = [read(path(r, t)) for t in range(1, 193)]
         report = read(p / "audit.json")
+        seal = read(p / "complete.json")
+        confirm_replay(r, seal, report)
         cfg = read(p / "config.json")
         require(
-            report["trajectory"] == digest(rows) and report["signature"] == digest(cfg),
+            report["trajectory"] == seal["steps"] == digest(rows)
+            and report["signature"] == digest(cfg)
+            and seal["signature"] == cfg,
             "Bad audit",
         )
         sessions = {
