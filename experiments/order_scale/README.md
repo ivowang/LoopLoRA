@@ -44,3 +44,5 @@ export CUDA_VISIBLE_DEVICES=''
 ## 不确定性
 
 `inference.py` 先在同一题上计算相应调度、种子和顺序的配对差，再在题目维度重采样 10,000 次。三领域均分按域分别采样再等权，MMLU-Pro 主结果按独立 ID 计数，`mmlu_grouped` 先在重复组内平均。使用 NumPy 默认随机数生成器，种子 20270102，按离散差值的直方图做多项抽样，取 2.5% 和 97.5% 线性分位数。三个训练种子的数值另列。训练顺序和种子不在此次抽样中变化，区间按每项比较分别计算。全部分解先用未舍入数据进行，再写入表格。
+
+[调度差的同时区间](../../docs/empirical_study/order-scale/closeness.md)可从完整公开面板复核。运行 `OPENBLAS_NUM_THREADS=1 python -m experiments.order_scale.closeness --check`。每种目标、每个读出以题为单位共同抽样，生成 `closeness.csv`。`deficit` 是所有指定条件中最大的落后分数，若全部领先则为零。`absolute` 为最大绝对差。`worst_seed_mean` 是先逐个训练种子求最大落后再平均的描述值。`boundary_order` 和 `boundary_task` 保留最小差对应的第一个调度或任务，即使所有差为正也记录。
