@@ -14,6 +14,7 @@ source experiments/order_scale/env.sh
 export CUDA_VISIBLE_DEVICES=''
 "$vp" -m experiments.order_scale.extract --check
 "$py" -m experiments.order_scale.rebuild --check
+"$py" -m experiments.order_scale.order_variance --check
 "$vp" -m experiments.order_scale.transfer_source --check
 "$py" -m experiments.order_scale.transfer --check
 "$py" -m experiments.order_scale.reproducibility --check
@@ -31,6 +32,8 @@ export CUDA_VISIBLE_DEVICES=''
 - `warm-change` 是从同一热身状态到某状态的得失。`warm-outcomes` 以热身对错和选择题的误选类型划分，在各组内统计串行或轮换与混合各自独对的数量。`wins`、`losses` 和 `difference` 用完整面板作分母，故可相加。`first-choice` 用相应金标条件作分母，记录选 A 的比例。`subgroups` 分列指令约束数量及 14 个 MMLU-Pro 学科。指令四约束组只有 4 题。
 
 ## 外部任务和种子间差异
+
+[留一训练种子预测](../../docs/empirical_study/order-scale/ordervariance.md)只依赖主评测匿名表。`order-prediction` 给出未知顺序、只知首域、只知末域和已知完整顺序的均方根误差。`order-covariance` 给出六个排列的方差和跨训练种子协方差。两种分组各自分解为组间和组内。只有训练随机性被留出。
 
 `transfer_source` 仅在持有完整本地结果时需要。`transfer` 仅用已发布的 `tables` 和 `external` 中的两套原始计数重建。先核对两个目录共有的 19 个模型摘要。在 `external` 中，十项任务的 `anonymous-items` 每行给出同类跨训练结果的计数，位序遵循该目录自己的 `states`，`aux` 表示 ARC 测试集是否选 A 或其他任务是否达到长度上限。第十一项 MMLU-Pro 引用主比较。`accuracy` 记录热身、各训练和相对热身的对错变化，`effects` 按题统计两组的单侧正确数，`seed=all` 行的 `n` 计种子和题的组合，`questions` 为不同题数。`reordered` 单独看 MMLU-Pro 的 158 个双题组。
 

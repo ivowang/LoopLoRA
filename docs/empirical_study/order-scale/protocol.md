@@ -1,6 +1,6 @@
 # 顺序、训练量与循环读出
 
-[训练和评测命令](runbook.md) · [区分性反馈](training-signals.md) · [外部任务](transfer.md) · [跨种子逐题重现](reproducibility.md)
+[训练和评测命令](runbook.md) · [区分性反馈](training-signals.md) · [外部任务](transfer.md) · [跨种子逐题重现](reproducibility.md) · [留一训练种子预测顺序差](ordervariance.md)
 
 2027-01-02，第二阶段正式训练前登记。基于[第一阶段结果](../ouro-pilot/results.md)提出问题。旧种子 101 属于发现数据，单列。以下训练方案在看到新结果前固定。
 

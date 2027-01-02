@@ -1,6 +1,6 @@
 # Ouro 相邻权重逐轮切换
 
-公开表图复算用 `python -m experiments.recurrent_switch.evidence` 和 `python -m experiments.recurrent_switch.figures --check`。第二条需要 NumPy、Matplotlib 和中文字体。生成图时去掉 `--check`。具体统计口径见[比较量与区间](../../docs/empirical_study/recurrent-switch/contrasts.md)。
+公开表图复算用 `python -m experiments.recurrent_switch.evidence`、`python -m experiments.recurrent_switch.joint` 和 `python -m experiments.recurrent_switch.figures --check`。前两条需要 NumPy，最后一条还需要 Matplotlib 和中文字体。生成图时去掉 `--check`。具体统计口径见[比较量与区间](../../docs/empirical_study/recurrent-switch/contrasts.md)。
 
 [事先固定的诊断协议](../../docs/empirical_study/recurrent-switch/protocol.md) · [历史环境与原件](../motivation_handoff/README.md)
 
@@ -19,11 +19,12 @@ export OMP_NUM_THREADS=2 MKL_NUM_THREADS=2
 py="$WORK/venv-ouro/bin/python"
 job=experiments.recurrent_switch.run
 
-CUDA_VISIBLE_DEVICES='' SWITCH_AUDIT_WEIGHTS=1 "$py" -B -m unittest discover -s experiments/recurrent_switch -t .
+CUDA_VISIBLE_DEVICES='' SWITCH_AUDIT_WEIGHTS=1 "$py" -B -m unittest \
+  experiments.recurrent_switch.test_{archive,examples,intervention,results,run,free_data,free_decode,free_results,free_run}
 CUDA_VISIBLE_DEVICES='' "$py" -B -m "$job" --check-inputs
 ```
 
-反复调试可省略 `SWITCH_AUDIT_WEIGHTS=1`。这项可选检查用交接代码中的 `projections.merged` 直接在 CPU 读取底座张量，独立重建三个预算共 15 套 Q/V，每套 48 个投影，逐套与原机合并摘要核对。
+反复调试可省略 `SWITCH_AUDIT_WEIGHTS=1`。这项可选检查用交接代码中的 `projections.merged` 直接在 CPU 读取底座张量，独立重建三个预算共 15 套 Q/V，每套 48 个投影，逐套与原机合并摘要核对。统计和绘图另用装有 pytest、NumPy、Matplotlib 的分析环境运行 `python -m pytest -q experiments/recurrent_switch/test_{effects,evidence,joint,figures}.py`。
 
 选择已分配的空卡。以下用卡 0 举例。可先试跑一个分块并核验，再按同一配置接着计算其余分块。
 

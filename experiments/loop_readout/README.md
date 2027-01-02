@@ -18,6 +18,7 @@ export CUDA_VISIBLE_DEVICES=''
 for group in pilot main; do
   "$vp" -m experiments.loop_readout.report "$group" --from-files --check
   "$py" -m experiments.loop_readout.report "$group"
+  "$py" -m experiments.loop_readout.figures "$group" --check
 done
 ```
 
