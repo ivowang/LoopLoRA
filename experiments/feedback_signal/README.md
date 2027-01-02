@@ -28,7 +28,7 @@ export CUDA_VISIBLE_DEVICES=''
 "$py" -m experiments.feedback_signal extract
 ```
 
-提取程序核对配置、封存摘要、重判覆盖、组文件哈希、逐步日志及共享前缀。用首条 GRPO 轨迹中的题目标识与领域重建登记的洗牌，逐步核对所有调度和目标。存在未解决的重判差异时停止。权重和原始采样由上游审计核验。此处不读取题面、示范或回答，不导出题目标识、路径或逐题记录。
+提取程序核对配置、封存摘要、重判覆盖、组文件哈希、逐步日志及共享前缀。用首条 GRPO 轨迹中的题目标识与领域重建登记的洗牌，逐步核对所有调度和目标。存在未解决的重判差异时停止。权重和原始采样由上游审计核验。上述三张表的提取器不读取题面、示范或回答，不导出题目标识、路径或逐题记录。
 
 ## 数据口径
 
@@ -45,3 +45,22 @@ export CUDA_VISIBLE_DEVICES=''
 - `quarters.csv` 的 `first`、`last` 是各领域内从 1 开始的题序，含两端。每档预算各自四等分。`positions.csv` 在完整实验中将六种分块顺序按领域所在首、中、末段分组。完整预算分块组学完该域的开发集读出位于 `64 × position` 步，终点在 192 步。每位置两序等权，首段共享前缀出现两次，`distinct_groups` 对这两份引用去重。
 - `pairs.csv` 以全部配对为分母。`only_left_mix0` 与 `only_left_mix8` 表示仅左侧有信号时 MIX 全错或全对，反向同理。`changed_pct` 为两种单侧比例之和，`net_pp` 为仅左侧减仅 MIX。复算同时核对两侧三类边际数。
 - `workloads.csv` 逐轨迹列逻辑全程和去除共享前缀的实际新增工作量，另按种子、顺序和目标汇总。RR 和 MIX 的小、中预算快照不重复计入工作量。`answers` 在 SFT 中计示范，在 GRPO 中计生成。`active_s` 只累计已封存的步骤时间，不含排队、启动、重试或独立审计。
+
+## 采样拆半与换训练种子
+
+[检验设计](../../docs/empirical_study/order-scale/signal-replication.md)。这项补充另用 9 条正式 GRPO 轨迹与 211 的 MCI 同配置重训。`repeat_report --from-files` 在本机额外读取压缩的训练采样，核对封存、调度、采样序号、胜次、长度和文件摘要，组合时只用按题匹配的二元分向量。未解决的重判差异会阻断提取。
+
+```bash
+source experiments/order_scale/env.sh
+export CUDA_VISIBLE_DEVICES=''
+"$py" -m experiments.feedback_signal.repeat_report --from-files
+"$py" -m experiments.feedback_signal.repeat_report --check
+```
+
+[汇总目录](../../docs/empirical_study/order-scale/signal-replication.md)位于 `docs/empirical_study/feedback-signal/replication`。公开复算只用末行。第二张表中种子按数值从小到大配对。
+
+- `counts/paired-draws.csv` 按种子、领域和调度对提供题数。`x,y,both` 依次是同一题 8 对采样中左独对、右独对、两侧都对的次数。其余是两侧都错。完整画面可由这个直方图枚举 56 种单次配对和 70 种拆半。
+- `counts/paired-seeds.csv` 在两个训练种子间按题匹配。`delta` 记左对次数减右对次数，`varied` 记左侧是否有组内差异减右侧是否有组内差异。两种计数表核对边际分布。另按各调度检查它在不同对照中的 0 到 8 次胜次分布是否相同。匿名表支持逐对分解，不能独立验证题目标识的绑定，也不支持推断三个种子同时朝同方向变化的题数。
+- `tables/full.csv` 列每种子的真实 8 次组内差异。`k1` 表示单侧变化中只有一次成功或一次失败的数目。`tables/seed_pairs.csv` 的每个种子对按每题一次计。`first_only` 和 `second_only` 分别为前、后一个种子才有单侧变化的题数。`tables/directions.csv` 的 `pairs` 为有序比较次数。`single` 列两次单独采样的正确性差别，`half` 列互补的四次采样组各自的区分信号，`eight` 列相同训练题在两个不同种子下的八次采样组。无条件同向减反向为 `net_pp`。条件列用 `changed` 为分母。各域、每个种子或种子对内先算边际概率的乘积后平均，得到 `marginal_pp`。
+- `tables/margin.csv` 按第一组有区分信号的一侧至少要去掉多少次采样才会失去这种性质分组，换种子后同向、反向、无单侧变化的比例以 `trials` 为分母。对任一侧全对或全错而另一侧有变化的组，`min(abs(delta),8-abs(delta))` 等于这个次数。双向计数覆盖 6 种种子有序配对。分母为 0 的条件概率留空。
+- `tables/success.csv` 的 `mean_gap` 和 `single_change` 以百分制显示。`mean_square`、`between_draws`、`diagonal` 与 `tables/cross_success.csv` 中的乘积均为概率的二阶量乘 100，未转换成百分点平方。`repeat` 是同配置重训，只有一个种子，无跨种子列。
