@@ -1,6 +1,6 @@
 # Ouro × CRG 的暴露量与逐题得失
 
-[论文](../../../paper.md) · [串行与混合的逐项分差](../serial-vs-mixed.md) · [原实验方案](../../motivation/protocol.md) · [数据与复算](../../../experiments/exposure_dynamics/README.md)
+[论文](../../../paper.md) · [同进度混合对照与同题分歧来源](prefix-results.md) · [串行与混合的逐项分差](../serial-vs-mixed.md) · [原实验方案](../../motivation/protocol.md) · [数据与复算](../../../experiments/exposure_dynamics/README.md)
 
 普通串行 LoRA 与混合 LoRA 在 4k 和 256k 都有明显的终点分差，但落后的题目构成不同。**4k 时，混合独对的 411 题中，串行曾在刚学完该项时答对 131 题（31.9%）。256k 时，这个比例为 673/789（85.3%）。** 这两个比例的分母只含混合独对的题，不能解读为占净分差的比例。以 16k 为起点看丢题数的增加，还需要分清两件事。即时答对的题目变了，两档共同即时答对的题在终点也有得失。
 

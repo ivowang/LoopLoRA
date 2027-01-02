@@ -50,3 +50,19 @@ python -m pytest -q -p no:cacheprovider experiments/exposure_dynamics
 [区间程序](analysis.py)对每个比较用独立初始化的 NumPy 随机数生成器，固定种子 20270102。每项保留题数和配对，将逐题差值归为 +1、−1、0 三类，按观测频率作多项抽样。这与在任务内成对有放回抽题、再统计各类题数等价。每次合并分子后除以总题数，重复 10,000 次，取升序第 250 和 9,750 个值。终点差用全部题，丢题率差用共同即时正确题。区间按比较单列，不构成同时区间。
 
 [绘图程序](figures.py)直接使用重建后的派生表。[合成计数测试](test_analysis.py) · [归档与边际测试](test_source.py) · [公开表图重建测试](test_public.py)
+
+## 配对到同一任务集合
+
+[假设与口径](../../docs/empirical_study/exposure-dynamics/prefix-protocol.md) · [五档结果](../../docs/empirical_study/exposure-dynamics/prefix-results.md)。沿用原有五档、前九项和十项的定义。`prefix_source` 从仓库归档中核对另 45 个混合前缀的训练记录、摘要、开发题排列、原判与重放。所有检查均只读 CPU。输出到同一个 `tables` 和 `figures` 下，文件均以 `prefix-` 开头。
+
+```bash
+python -m experiments.exposure_dynamics.prefix --from-files --check
+python -m experiments.exposure_dynamics.prefix --check
+python -m experiments.exposure_dynamics.prefix_figure --check
+```
+
+第一行从归档逐题复核，第二行使用 `prefix-paths.csv`、`prefix-triples.csv` 和同目录已发布的逐题频数，第三行重画三幅图。去掉 `--check` 生成相应输出。
+
+- `prefix-paths` 的二元串从本项学完的阶段开始，依次写到第十项。串行是同一训练轨迹，混合每项数对应独立训练。`prefix-triples` 为同一题普通串行、InfLoRA、混合在对角线和终点的六个二元判定。两张计数表均按相同状态聚合，不含题目或 ID。
+- `prefix-gap` 的 `first_gap` 为同进度差。`final_gap = first_gap + serial_change - mixed_change`。`serial_via_mixed` 表示只有混合侧改变，终点串行独对。`via_both` 表示双方由相反的判定换为相反方向。`prefix-cells` 逐项列出全部 16 种状态。`prefix-stages` 把终点替换为第 k 阶段，分别计已见的前 k 项和前 k−1 项。`prefix-omissions` 删去一个旧任务后复算。
+- `prefix-agreement` 按三组起点都对或都错分层，终点组合 `final_xyz` 的顺序为普通串行、InfLoRA、混合。`_change` 允许其他组也改变，`_alone` 限定只有该组改变。

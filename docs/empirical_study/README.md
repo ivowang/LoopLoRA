@@ -17,6 +17,10 @@
 
 ![三领域与选择题的双向得失](order-scale/review-211/figures/letter-parts.png)
 
+**换一个混合对照，串行的相对名次会变吗。** Ouro × CRG 的 128k 档，第二项 InfLoRA 即时答对 105 题。两任务混合答对 174 题，十任务混合答对 91 题。[固定任务训练量的参照变化](exposure-dynamics/prefix-results.md)
+
+![不同任务集合下，第二项在独立混合模型与串行轨迹上的正确数](exposure-dynamics/figures/prefix-control.png)
+
 **差距的组成随训练量怎样变。** 在《原始训练量实验》的 Ouro × CRG 中，先排除最后一项，因为它没有后续训练。在混合终点独对的题中，普通串行 LoRA 刚学完该项时答对的比例从 4k 的 131/411 变为 256k 的 673/789。两档的分母分别选取，不能据此判断同一批题更容易遗忘。[两档都刚学会的同题比较](exposure-dynamics/README.md)单独报告。
 
 ![混合和串行独对的题由哪些部分组成](exposure-dynamics/figures/disagreements.png)
