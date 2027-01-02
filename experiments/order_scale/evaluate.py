@@ -4,6 +4,7 @@ import argparse
 from contextlib import ExitStack, contextmanager
 import fcntl
 from functools import lru_cache
+from itertools import islice
 import os
 from pathlib import Path
 import time
@@ -39,7 +40,19 @@ from .train import engine, reference_events, warm_path, require_sealed, signatur
 from .audit import start_hash
 
 N = dict(math=96, code=96, **{"if": 96}, arc_challenge_dev=297, mmlu_pro=12032)
-CHOICE = ("arc_challenge_dev", "mmlu_pro")
+OTHER = dict(
+    math500=500,
+    gsm8k=1319,
+    aime2024=30,
+    aime2025=30,
+    humanevalplus=164,
+    mbppplus=378,
+    ifeval=541,
+    ifbench=300,
+    arc_challenge_test=1172,
+    livecodebench_v6=182,
+)
+CHOICE = ("arc_challenge_dev", "mmlu_pro", "arc_challenge_test")
 
 
 def alias(r, t):
@@ -78,19 +91,30 @@ def points(keys):
     return list(dict.fromkeys(items))
 
 
+def transfer_points(keys):
+    names = points([x if x == "start" or "@" in x else x + "@192" for x in keys])
+    for p in names:
+        r, t = parse(p)
+        if r and (r.order not in ("MCI", "MIX", "RR") or t != 192):
+            raise ValueError("Unregistered downstream endpoint")
+    return names
+
+
 def mode(name):
-    if name not in N:
+    if name not in N and name not in OTHER:
         raise ValueError(name)
     return "dev" if name in DEV else "external"
 
 
-def home(point):
+def home(point, extra=False):
     parse(point)
-    return out() / "eval" / point
+    if extra:
+        transfer_points([point])
+    return out() / ("transfer" if extra else "eval") / point
 
 
 def folder(point, name):
-    return home(point) / "d4" / mode(name) / name
+    return home(point, name in OTHER) / "d4" / mode(name) / name
 
 
 def reference(name):
@@ -108,9 +132,9 @@ def panel_identity(rows):
     return digest([[x["uid"], x["p"], x.get("allow")] for x in rows])
 
 
-def panels(tok, labels):
+def panels(tok, labels, extra=False):
     base = {}
-    for name, n in N.items():
+    for name, n in (OTHER if extra else N).items():
         rows = list(panel(name, tok, labels))
         anchor = read(reference(name) / "generated.json")["settings"]
         require(
@@ -189,7 +213,7 @@ def collect_draw(dec, name, rows):
     for i in range(0, len(rows), batch):
         part = rows[i : i + batch]
         if choice:
-            replies = dec.choose(part)
+            replies = dec.choose([{"p": r["p"], "allow": r["allow"]} for r in part])
         else:
             replies = dec.generate(
                 [(r["uid"], r["p"]) for r in part],
@@ -230,6 +254,23 @@ def grade_samples(tok, name, rows, answers):
         )
         require(x["score"] == (x["status"] == "pass"), "Invalid verdict")
     return g
+
+
+def stream_grades(tok, name, rows, answers):
+    """Rebuild the labelled inputs in pilot-sized chunks, never keep all code tests in memory."""
+    verify_order(rows, answers, 1)
+    labels = iter(panel(name, tok, True))
+    take = 4 if name == "livecodebench_v6" else 96
+    graded = []
+    while batch := list(islice(labels, take)):
+        i, j = len(graded), len(graded) + len(batch)
+        require(
+            panel_identity(batch) == panel_identity(rows[i:j]),
+            "Incorrect scoring prompts",
+        )
+        graded.extend(grade_samples(tok, name, batch, answers[i:j]))
+    require(len(graded) == len(rows), "Missing score records")
+    return graded
 
 
 def compare_reference(answers, ref):
@@ -322,24 +363,28 @@ def draw_one(dec, point, policy, initial, session, panels):
 
 
 @contextmanager
-def locked(point):
-    d = home(point)
+def locked(point, extra=False):
+    d = home(point, extra)
     d.mkdir(exist_ok=True, parents=True)
     with (d / "point.lock").open("a") as f:
         fcntl.flock(f, fcntl.LOCK_EX | fcntl.LOCK_NB)
         yield
 
 
-def verified_draw(point):
+def verified_draw(point, extra=False):
     require(
-        not any(home(point).rglob("difference-*.json")),
+        not any(home(point, extra).rglob("difference-*.json")),
         "Unresolved score replay mismatch",
     )
-    proof = read(home(point) / "done.json")
+    proof = read(home(point, extra) / "done.json")
     log = read(out() / "engines" / (proof["session"] + ".json"))
     review_engine(log, point, digest(proof), proof)
-    require(set(proof["panels"]) == set(N), "Incomplete readout")
-    for name in N:
+    names = OTHER if extra else N
+    require(
+        log["request"]["extra"] == extra and set(proof["panels"]) == set(names),
+        "Incomplete readout",
+    )
+    for name in names:
         d = folder(point, name)
         meta = read(d / "generated.json")
         require(
@@ -350,15 +395,15 @@ def verified_draw(point):
     return proof
 
 
-def draw(requested):
+def draw(requested, extra=False):
     import torch.distributed as dist
 
     with ExitStack() as stack:
         pending = []
         for p in requested:
-            stack.enter_context(locked(p))
-            if (home(p) / "done.json").exists():
-                verified_draw(p)
+            stack.enter_context(locked(p, extra))
+            if (home(p, extra) / "done.json").exists():
+                verified_draw(p, extra)
             else:
                 pending.append(p)
         if not pending:
@@ -367,6 +412,7 @@ def draw(requested):
         request = dict(
             device=device,
             points=pending,
+            extra=extra,
             time_ns=time.time_ns(),
             version=version(),
         )
@@ -376,7 +422,7 @@ def draw(requested):
                 os.environ["BASE_MODEL"], warm=read_state(warm_path()), seed=102
             )
             initial = {k: v.detach().clone() for k, v in policy.state_dict().items()}
-            data = panels(dec.tok, False)
+            data = panels(dec.tok, False, extra)
             records = {
                 p: draw_one(dec, p, policy, initial, session, data) for p in pending
             }
@@ -385,13 +431,14 @@ def draw(requested):
         write(out() / "engines" / (session + ".json"), log)
         for p, r in records.items():
             review_engine(log, p, receipts[p], r)
-            write(home(p) / "done.json", r)
+            write(home(p, extra) / "done.json", r)
     if dist.is_initialized():
         dist.destroy_process_group()
 
 
-def grade_one(tok, p, data, replay):
-    receipt = verified_draw(p)
+def grade_one(tok, p, data, replay, extra=False):
+    receipt = verified_draw(p, extra)
+    require(set(data) == set(receipt["panels"]), "Incomplete scoring request")
     w = model_settings(p)
     output = {}
     for name, (rows, cfg) in data.items():
@@ -401,7 +448,7 @@ def grade_one(tok, p, data, replay):
         settings = dict(cfg, weights=w, point=p)
         require(meta["settings"] == settings, "Mismatch in model or inputs")
         if replay or not (d / "complete.json").exists():
-            grades = grade_samples(
+            grades = (stream_grades if extra else grade_samples)(
                 tok, name, rows, uncompress(d / "generations.json.gz")
             )
             if replay:
@@ -437,7 +484,7 @@ def grade_one(tok, p, data, replay):
         )
     if replay:
         write(
-            home(p) / "checked.json",
+            home(p, extra) / "checked.json",
             dict(
                 draw=digest(receipt),
                 panels=output,
@@ -455,19 +502,24 @@ def grade_one(tok, p, data, replay):
 
 def main():
     ap = argparse.ArgumentParser()
+    ap.add_argument(
+        "--extra",
+        action="store_true",
+        help="Ten external panels in a separate directory",
+    )
     ap.add_argument("phase", choices=("draw", "score", "replay"))
     ap.add_argument("keys", nargs="+")
     args = ap.parse_args()
-    plan = points(args.keys)
+    plan = (transfer_points if args.extra else points)(args.keys)
     verified_corpus()
     if args.phase == "draw":
-        draw(plan)
+        draw(plan, args.extra)
     else:
         tok = tokenizer()
-        data = panels(tok, True)
+        data = panels(tok, not args.extra, args.extra)
         for point in plan:
-            with locked(point):
-                grade_one(tok, point, data, args.phase == "replay")
+            with locked(point, args.extra):
+                grade_one(tok, point, data, args.phase == "replay", args.extra)
 
 
 if __name__ == "__main__":

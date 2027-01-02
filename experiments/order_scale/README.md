@@ -1,0 +1,32 @@
+# 顺序、更新频率和训练量
+
+[实验登记](../../docs/empirical_study/order-scale/protocol.md) · [训练和评测命令](../../docs/empirical_study/order-scale/runbook.md) · [训练反馈](../../docs/empirical_study/order-scale/training-signals.md) · [第一阶段](../posttraining/README.md)
+
+这个目录沿用热身、训练池和判分程序，在独立输出目录内比较第二阶段的 60 条训练轨迹。`design.py` 给出学哪些题和共享哪些前缀。`train.py` 写入每步记录，`audit.py` 在 CPU 上检查并重判采样，`tracking.py` 只处理训练标量。`evaluate.py` 生成和独立评分，主分析只使用原生四轮的贪心预测。
+
+## 两种核查
+
+1. 有原始本地结果时，使用训练环境从头核验来源并重新提取匿名计数。每个出现的训练组都必须完成训练审查，生成与评分须有原始文件、版本、引擎、权重和重判回执。首个热身状态与第一阶段的固定设置解码逐 token 对照。
+2. 在只有 Git 仓库的机器上，用 Python 3.11 以上和 NumPy，根据配对计数重新构建比较表。这个核查无需模型、GPU、SwanLab 或用户目录。它只核对已发布数据间的关系。
+
+```bash
+source experiments/order_scale/env.sh
+export CUDA_VISIBLE_DEVICES=''
+"$vp" -m experiments.order_scale.extract --check
+"$py" -m experiments.order_scale.rebuild --check
+```
+
+发布后可在普通机器上直接运行 `python -m experiments.order_scale.rebuild --check`。在封存前查看完整子集，可在提取时指定 `--seeds 211 --targets sft --output "$OS_ROOT/audits/211-sft"`，重算时使用相同种子和目标并将 `--output` 改为 `--folder`。单一目标和单一种子的结果不覆盖主发布目录。
+
+## 表和计数口径
+
+- `states.csv` 每行对应一个独立读出状态，`index` 从零开始。`scores.csv` 含各面板的正确数、辅助计数、输出成本和归档摘要。`anonymous-items.csv` 以题干及选项多重集为单位，合并相同的判分轨迹。`n` 是这种轨迹对应的组数。每个组通常只有一道题，双题组中每个字段内的两项用竖线分隔。`score` 和 `aux` 是十六进制字符串，按字节解码，每字节的最低位在前。每位对应 `states.csv` 的同一行。选择题的辅助位是是否选择 A，`first_gold` 标记正确答案是否为 A。开放生成的辅助位是是否达到长度上限，`first_gold` 设为 −1。没有原始提示、回答文本或问题标识。MMLU-Pro 有 11,716 个单题组和 158 个双题组。
+- `paths`、`endpoints`、`means` 分别为每个完整调度按 0、64、128、192 步的读出，每个种子和预算的结果，以及各配对种子的等权结果。`mean` 列是数学、代码、指令等权的百分数。`blocked` 为六序等权，`last_X` 为最后学习 X 的两序等权。每个实际终点等权参与自己所属的逻辑对比。
+- `effects` 记录百分点差和区间。`budget` 表示正式更新次数，乘 12 得独立问题数。`192-48` 是两个配对差相减。`order-range` 的极值针对本次六种顺序，末项跨度比较三个末项各自的均值。`within_last_mean` 为各末项两序的绝对差再取平均。`shared-first` 比较共享首段的两种次序，记录第二段结束时的差及最后一段中差值的变化。
+- `own-stage`、`adjusted-stage` 保留分块各域及三域合计的正确数。`relative_pre` 是本域开始前相对同一步混合的差，`relative_gain` 是训练本域期间相对混合的净变化，`relative_later` 是之后相对混合的净变化。三者相加得到最终差。相同步数下两组见过的每域题数可能不同。`positions` 和 `position-effects` 在某域排第 1、2、3 时分别汇总。`trajectories` 计逻辑轨迹。每个种子的两个同首域排列在首域结束时只有一份实际权重。`final_order_diff` 始终是两个顺序的最终分差。
+- `tradeoffs` 将本域刚学完和完整混合终点相减，随后加上串行在该域刚学完到最终状态的变化。即时分由三个不同时间的检查点组成。只在第三个领域，刚学完即最终。
+- `warm-change` 是从同一热身状态到某状态的得失。`warm-outcomes` 以热身对错和选择题的误选类型划分，在各组内统计串行或轮换与混合各自独对的数量。`wins`、`losses` 和 `difference` 用完整面板作分母，故可相加。`first-choice` 用相应金标条件作分母，记录选 A 的比例。`subgroups` 分列指令约束数量及 14 个 MMLU-Pro 学科。指令四约束组只有 4 题。
+
+## 不确定性
+
+`inference.py` 先在同一题上计算相应调度、种子和顺序的配对差，再在题目维度重采样 10,000 次。三领域均分按域分别采样再等权，MMLU-Pro 主结果按独立 ID 计数，`mmlu_grouped` 先在重复组内平均。使用 NumPy 默认随机数生成器，种子 20270102，按离散差值的直方图做多项抽样，取 2.5% 和 97.5% 线性分位数。三个训练种子的数值另列。训练顺序和种子不在此次抽样中变化，区间按每项比较分别计算。全部分解先用未舍入数据进行，再写入表格。

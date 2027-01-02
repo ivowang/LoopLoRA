@@ -1,6 +1,6 @@
 # 第二阶段的复现与核验
 
-[设计](protocol.md) · [环境与原始语料](../ouro-pilot/reproduction.md) · [源代码](../../../experiments/order_scale/)
+[设计](protocol.md) · [环境与原始语料](../ouro-pilot/reproduction.md) · [结果字段与表格复算](../../../experiments/order_scale/README.md)
 
 ## 准备
 
@@ -67,5 +67,24 @@ export CUDA_VISIBLE_DEVICES=''
 ```
 
 vLLM 主测固定 4 轮，温度 0，无前缀缓存，输入加回答的窗口上限 4,096。三个开发领域各 96 题，回答最长 1,024 token。ARC-Challenge 开发集 297 题和 MMLU-Pro 12,032 题，对合法的下一字母取 argmax，每次向引擎提交至多 512 题。逐面板核对 QKV 和实际归约选择。所有题的提示词摘要与第一阶段固定设置一致，热身基点还要求每个生成 token、结束原因和评分全部一致。输出位于 `$OS_ROOT/eval/<状态>/d4/<dev 或 external>/<题集>`。首次计分保存原始记录，另起进程复算并核对逐题字段。更改模型、面板、评测版本和未经处置的重判差异会阻断核验。
+
+## 补充外部评测
+
+另对热身与 18 个主调度终点执行[其余十项外部任务](transfer.md)。单独存储在 `$OS_ROOT/transfer/<状态>/d4/external/<题集>`。选项题只向解码器发送提示和合法 token 列表。评分与重判在 CPU 上独立读取标签和留存输出，代码题逐批装载测试。MMLU-Pro 仍用主评测的同一次读出。
+
+```bash
+source experiments/order_scale/env.sh
+order_scale_device 0
+endpoints=(start)
+for s in 211 307 401; do
+  for obj in sft rl; do
+    for order in MCI RR MIX; do endpoints+=("$s-$obj-$order"); done
+  done
+done
+"$vp" -m experiments.order_scale.evaluate --extra draw "${endpoints[@]}"
+export CUDA_VISIBLE_DEVICES=''
+"$vp" -m experiments.order_scale.evaluate --extra score "${endpoints[@]}"
+"$vp" -m experiments.order_scale.evaluate --extra replay "${endpoints[@]}"
+```
 
 [训练信号诊断](training-signals.md) · [循环读出干预](../loop-readout/protocol.md)
