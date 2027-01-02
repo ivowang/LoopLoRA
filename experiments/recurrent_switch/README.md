@@ -77,3 +77,22 @@ CUDA_VISIBLE_DEVICES=3 "$py" -B -m experiments.recurrent_switch.acquire teacher
 CUDA_VISIBLE_DEVICES=3 "$py" -B -m experiments.recurrent_switch.acquire free
 CUDA_VISIBLE_DEVICES='' "$py" -B -m experiments.recurrent_switch.acquire both --verify
 ```
+
+## 同一张卡上的自由生成、学习与后续更新对照
+
+第一组自由生成的跨机核验触发停机。按[本机复验协议](../../docs/empirical_study/recurrent-switch/local-protocol.md)另起同设备对照并保留原件。两种角色的教师强制读数在 `switch` 和 `acquisition/switch`。本机生成记录位于 `local-generation`，原评历史未改写。以下在对应的正确前缀测量完成后运行。沿用本页的原生环境和权限设置。先完成前述静态、相同权重切换和真实端点的本机核验。
+
+```bash
+for phase in later acquisition; do
+  CUDA_VISIBLE_DEVICES='' "$py" -B -m experiments.recurrent_switch.path_probe "$phase" --check-inputs
+  CUDA_VISIBLE_DEVICES=3 "$py" -B -m experiments.recurrent_switch.path_probe "$phase"
+done
+for analysis in evidence joint; do
+  CUDA_VISIBLE_DEVICES='' "$py" -B -m "experiments.recurrent_switch.$analysis" --from-files --local-device
+done
+for analysis in roles path_tables; do
+  CUDA_VISIBLE_DEVICES='' "$py" -B -m "experiments.recurrent_switch.$analysis" --from-files
+done
+```
+
+`--from-files --check` 重新核验私有材料后与已导出的表格逐字节比对。已有公开表格时，使用带 NumPy 的 Python 去掉 `--from-files` 和 `--local-device` 复核代数和覆盖。`role-patterns.csv` 的前四位表示学习本项，后四位表示后续更新，各按 `0000 1100 0011 1111` 记录逐题正确性。`roles.csv` 的 `placement` 是 `0011 − 1100`，和 `contrasts.csv` 的 `early_late` 反号。`device.csv` 包含跨机变更和两端点均一致题目的敏感性分析。`path.csv` 记录[非线性分解](../../docs/empirical_study/recurrent-switch/path-protocol.md)。实值区间的精确重算需要本机逐题数组。
