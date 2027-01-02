@@ -19,7 +19,7 @@ py=/root/miniconda3/bin/python
 
 ## 从审计回执提取
 
-先完成上游封存和独立重判。第一条提取命令仅检查种子 211 的 MCI、RR、MIX 完整终点，可加 `--with-sft` 读取配对的三条 SFT 轨迹。第二条需要全部 60 条轨迹。
+先完成上游封存和独立重判。第一条提取命令仅检查种子 211 的 MCI、RR、MIX 完整终点，可加 `--with-sft` 读取配对的三条 SFT 轨迹。第二条需要全部 60 条轨迹。已公开的 211 号种子核对目录可运行 `"$py" -m experiments.feedback_signal rebuild --input docs/empirical_study/feedback-signal/review-211 --check`。
 
 ```bash
 source experiments/order_scale/env.sh
