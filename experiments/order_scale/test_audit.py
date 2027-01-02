@@ -6,6 +6,19 @@ from .audit import summarize_groups, validate_sessions, start_hash, snapshot
 from .tracking import metrics
 
 
+def test_replica_scope(tmp_path, monkeypatch):
+    from .tracking import scope
+
+    monkeypatch.setenv("OS_ROOT", str(tmp_path))
+    assert scope(False) == "ouro-order-scale"
+    with pytest.raises(ValueError):
+        scope(True)
+    monkeypatch.setenv("OS_ROOT", str(tmp_path / "technical-repeat"))
+    assert scope(True) == "ouro-order-repeat"
+    with pytest.raises(ValueError):
+        scope(False)
+
+
 def test_reconstruct():
     prompts = [
         {"uid": "x", "domain": "math", "p": [42]},

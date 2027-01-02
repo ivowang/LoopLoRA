@@ -5,8 +5,9 @@ from itertools import product
 DRAWS = 8
 LIMIT = 1024
 WINS = tuple(f"c{i}" for i in range(DRAWS + 1))
-HIST = (*WINS, "limit", "tokens")
 STATES = ("zero", "varied", "full")
+MASS = tuple(f"{a}_{b}" for a, b in product(STATES, ("tokens", "limit", "any")))
+HIST = (*WINS, "limit", "tokens", *MASS)
 CELLS = tuple(f"{a}_{b}" for a, b in product(STATES, repeat=2))
 
 
@@ -35,7 +36,27 @@ def histogram(groups):
         counts[WINS[w]] += 1
         counts["tokens"] += g["tokens"]
         counts["limit"] += g["limit"]
+        condition = {0: "zero", DRAWS: "full"}.get(w, "varied")
+        counts[condition + "_tokens"] += g["tokens"]
+        counts[condition + "_limit"] += g["limit"]
+        counts[condition + "_any"] += int(g["limit"] > 0)
+    validate_mass(counts)
     return counts
+
+
+def validate_mass(counts):
+    size = (counts["c0"], sum(counts[k] for k in WINS[1:-1]), counts["c8"])
+    for k, n in zip(STATES, size, strict=True):
+        a, limit, tokens = (counts[k + "_" + field] for field in ("any", "limit", "tokens"))
+        require(
+            0 <= a <= n and a <= limit <= a * DRAWS and valid_amounts(n * DRAWS, limit, tokens),
+            "Invalid cap or token distribution",
+        )
+    for field in ("tokens", "limit"):
+        require(
+            sum(counts[k + "_" + field] for k in STATES) == counts[field],
+            "Signal groups have unequal total cost",
+        )
 
 
 def signal(counts):
@@ -54,6 +75,8 @@ def signal(counts):
         success_pct=100 * successes / total,
         limit_pct=100 * counts["limit"] / total,
         mean_tokens=counts["tokens"] / total,
+        zero_no_cap=counts["c0"] - counts["zero_any"],
+        **{k + "_token_pct": 100 * counts[k + "_tokens"] / counts["tokens"] for k in STATES},
     )
 
 

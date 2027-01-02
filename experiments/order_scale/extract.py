@@ -1,6 +1,7 @@
 """Release verified paired outcomes only. No item keys, question text or model responses."""
 
 import argparse
+from collections import defaultdict
 import os
 from pathlib import Path
 import numpy as np
@@ -59,6 +60,30 @@ def proof_check(p, name, w, check, checksum, meta, hits):
     return True
 
 
+def verify_reorders(raw, pairs=158, with_a=27):
+    groups = [(r["question"].strip(), tuple(sorted(r["options"]))) for r in raw]
+    cells = defaultdict(list)
+    for k, v in zip(groups, raw, strict=True):
+        cells[k].append(v)
+    count = first = 0
+    for group in cells.values():
+        if len(group) == 1:
+            continue
+        require(len(group) == 2, "Unexpected family multiplicity")
+        a, b = group
+        u, v = a["answer_index"], b["answer_index"]
+        require(
+            a["options"] != b["options"]
+            and u != v
+            and a["options"][u] == b["options"][v],
+            "Gold text or reorder changed",
+        )
+        count += 1
+        first += int(0 in (u, v))
+    require((count, first) == (pairs, with_a), "Different repeated-question panel")
+    return groups
+
+
 def descriptors(data):
     raw = source()
     out = {}
@@ -71,7 +96,7 @@ def descriptors(data):
                 ids == ["mmlu_pro/" + str(r["question_id"]) for r in raw],
                 "Wrong MMLU-Pro reference",
             )
-            groups = [(r["question"].strip(), tuple(sorted(r["options"]))) for r in raw]
+            groups = verify_reorders(raw)
             categories = [r["category"] for r in raw]
         if name == "if":
             categories = [f"rules-{len(r['truth']['instruction_id'])}" for r in rows]

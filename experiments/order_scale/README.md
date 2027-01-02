@@ -37,7 +37,7 @@ export CUDA_VISIBLE_DEVICES=''
 
 `transfer_source` 仅在持有完整本地结果时需要。`transfer` 仅用已发布的 `tables` 和 `external` 中的两套原始计数重建。先核对两个目录共有的 19 个模型摘要。在 `external` 中，十项任务的 `anonymous-items` 每行给出同类跨训练结果的计数，位序遵循该目录自己的 `states`，`aux` 表示 ARC 测试集是否选 A 或其他任务是否达到长度上限。第十一项 MMLU-Pro 引用主比较。`accuracy` 记录热身、各训练和相对热身的对错变化，`effects` 按题统计两组的单侧正确数，`seed=all` 行的 `n` 计种子和题的组合，`questions` 为不同题数。`reordered` 单独看 MMLU-Pro 的 158 个双题组。
 
-`reproducibility` 也只依赖公开计数，输出 `tables/seed-replication.csv`。每个对比 4 行，先列 3 个种子对，再列平均。`u` 有两种相等的算法，分别为同向改判比例 `same` 减反向 `opposite`，以及不同种子跨调度对错不同率 `between` 减同调度不同率 `within`。`matched` 指同一种子两种调度的对错不同率。`mean_shift` 和 `heterogeneity` 之和为 `u`。`readout=A` 仅在选择题中把对错换成选 A 与否。
+`reproducibility` 也只依赖公开计数。`tables/seed-rates.csv` 逐个种子列出各侧独对数、净差与对错不同率。`tables/seed-replication.csv` 每个对比 4 行，先列 3 个种子对，再列平均。`u` 有两种相等的算法，分别为同向改判比例 `same` 减反向 `opposite`，以及不同种子跨调度对错不同率 `between` 减同调度不同率 `within`。后一张表的 `matched` 对一对种子内的两个同种子调度差异率取平均。`mean_shift` 和 `heterogeneity` 之和为 `u`。`readout=A` 仅在选择题中把对错换成选 A 与否。
 
 ## 不确定性
 

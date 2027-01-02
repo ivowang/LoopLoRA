@@ -40,6 +40,25 @@ def test_pairing_counts_opposite_disappearance_mechanisms_even_at_zero_net_gap()
     assert comparison(joint(groups([1, 0]), groups([0, 0])))["net_pp"] == 50
 
 
+def test_compute_mass_and_limits_do_not_use_groups_as_tokens():
+    from .metrics import histogram, signal, validate_mass
+    data = groups([0, 0, 5, 8])
+    data[0].update(limit=2, tokens=2110)
+    data[2].update(limit=1, tokens=1050)
+    h = histogram(data)
+    assert h["zero_limit"] == 2
+    assert h["zero_any"] == h["varied_any"] == 1
+    assert h["full_any"] == 0
+    s = signal(h)
+    assert s["zero_token_pct"] == pytest.approx(100 * 2151 / (2151 + 1050 + 43))
+    assert s["zero_token_pct"] + s["varied_token_pct"] + s["full_token_pct"] == pytest.approx(100)
+    assert s["zero_no_cap"] == 1
+    validate_mass(h)
+    for bad in (dict(h, zero_any=0), dict(h, zero_tokens=80), dict(h, full_any=1)):
+        with pytest.raises(ValueError):
+            validate_mass(bad)
+
+
 @pytest.mark.parametrize("field", ["uid", "domain"])
 def test_exact_pair_membership_and_order_required(field):
     from experiments.feedback_signal.metrics import joint

@@ -15,7 +15,14 @@ def metrics(run, rows):
     return stream
 
 
-def send(run, verify):
+def scope(replica):
+    if (out().name == "technical-repeat") != replica:
+        raise ValueError("Tracking scope does not match output root")
+    return "ouro-order-repeat" if replica else "ouro-order-scale"
+
+
+def send(run, verify, replica=False):
+    prefix = scope(replica)
     folder = run.folder
     if any((folder / "replay-variance").glob("*.json")):
         raise ValueError("Reward replay mismatch")
@@ -34,10 +41,10 @@ def send(run, verify):
         run.key,
         verify,
         metrics(run, rows),
-        f"ouro-order-scale-{run.key}",
+        f"{prefix}-{run.key}",
         cfg,
         out() / "swanlab" / run.key,
-        "ouro-order-scale-" + run.objective,
+        prefix + "-" + run.objective,
     )
 
 
@@ -45,6 +52,7 @@ if __name__ == "__main__":
     p = argparse.ArgumentParser()
     p.add_argument("runs", nargs="+", type=Run.parse)
     p.add_argument("--verify", action="store_true")
+    p.add_argument("--replica", action="store_true")
     args = p.parse_args()
     for run in args.runs:
-        send(run, args.verify)
+        send(run, args.verify, args.replica)

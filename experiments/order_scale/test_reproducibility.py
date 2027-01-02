@@ -64,6 +64,16 @@ def test_input_guards():
             estimates(x, y)
 
 
+def test_raw_seed_net_and_matching():
+    from .reproducibility import seed_rates
+
+    a = np.array([[1, 1, 1, 1], [1, 1, 1, 1], [1, 0, 0, 1]])
+    b = np.array([[0, 0, 0, 0], [1, 1, 1, 1], [1, 1, 1, 1]])
+    results = seed_rates(a, b)
+    assert [row["matched"] for row in results] == [100, 0, 50]
+    assert [row["net"] for row in results] == [100, 0, -50]
+
+
 def test_coverage_and_matched_seeds():
     from .panels import registry, QuestionPanel, SUITES
     from .transfer import endpoint_keys, SIZES

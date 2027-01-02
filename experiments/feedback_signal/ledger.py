@@ -1,7 +1,7 @@
 """Reconstruct registered logical trajectories from anonymous, non-overlapping counts."""
 
 from experiments.order_scale.design import DOMAINS, SEEDS, Run, budgets, step_owner
-from .metrics import CELLS, DRAWS, STATES, WINS, require, valid_amounts
+from .metrics import CELLS, DRAWS, STATES, WINS, require, valid_amounts, validate_mass
 from .schema import BATCH, BLOCK, DOM, FIELDS, MAIN, QUARTERS, WINDOW, scope
 
 TEXT = ("objective", "order", "domain", "left")
@@ -107,6 +107,7 @@ class Ledger:
                 and valid_amounts(BLOCK * DRAWS, row["limit"], row["tokens"]),
                 "Impossible histogram",
             )
+            validate_mass(row)
 
         self.windows, self.blocks = {}, {}
         for r in self.runs:

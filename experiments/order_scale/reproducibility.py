@@ -83,7 +83,30 @@ def estimates(a, b):
     return rows
 
 
-def reproducibility_tables(panels, y, z):
+def seed_rates(a, b):
+    if (
+        a.shape != b.shape
+        or len(a) != len(SEEDS)
+        or not a.size
+        or not all(np.isin(x, [0, 1]).all() for x in (a, b))
+    ):
+        raise ValueError("Seed rate panel")
+    out = []
+    for s, d in zip(SEEDS, a.astype(np.int16) - b.astype(np.int16), strict=True):
+        out.append(
+            dict(
+                seed=s,
+                n=d.size,
+                left_only=int((d == 1).sum()),
+                right_only=int((d == -1).sum()),
+                net=pct(d.mean()),
+                matched=pct((d != 0).mean()),
+            )
+        )
+    return out
+
+
+def reproducibility_tables(panels, y, z, raw=False):
     full = registry()
     end = endpoint_keys()
     sets = [(full, k, "score", panels[k].success) for k in SUITES]
@@ -105,7 +128,7 @@ def reproducibility_tables(panels, y, z):
                 [keys.index(ref(s, obj, arm, n)) for s in SEEDS]
                 for arm in (left, right)
             )
-            for row in estimates(data[a], data[b]):
+            for row in (seed_rates if raw else estimates)(data[a], data[b]):
                 rows.append(
                     dict(
                         target=obj,
@@ -128,6 +151,12 @@ def main():
     _, y, z, panels = load(args.folder, args.main)
     rows = reproducibility_tables(panels, y, z)
     emit(args.main, "seed-replication", rows, args.check)
+    emit(
+        args.main,
+        "seed-rates",
+        reproducibility_tables(panels, y, z, raw=True),
+        args.check,
+    )
     print("verified", len(rows), "contrasts across seeds")
 
 

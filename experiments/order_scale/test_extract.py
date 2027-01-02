@@ -3,6 +3,25 @@ from .extract import scored, proof_check
 from .panels import MMLU
 
 
+def test_duplicate_family_certification():
+    from .extract import verify_reorders
+
+    a = dict(question="  abc", options=["foo", "bar", "baz"], answer_index=0)
+    b = dict(question="abc", options=["baz", "foo", "bar"], answer_index=1)
+    c = dict(question="abc", options=["bar", "foo"], answer_index=0)
+    assert verify_reorders([a, b, c], 1, 1)[0] == verify_reorders([a, b, c], 1, 1)[1]
+    for wrong in (
+        a,
+        dict(b, answer_index=0),
+        dict(b, answer_index=2),
+        dict(b, options=["bar", "baz", "hey"]),
+    ):
+        with pytest.raises(ValueError):
+            verify_reorders([a, wrong, c], 1, 1)
+    with pytest.raises(ValueError):
+        verify_reorders([a, b, b, c], 1, 1)
+
+
 def test_select():
     z = [
         dict(

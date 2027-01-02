@@ -87,4 +87,4 @@ export CUDA_VISIBLE_DEVICES=''
 "$vp" -m experiments.order_scale.evaluate --extra replay "${endpoints[@]}"
 ```
 
-[训练信号诊断](training-signals.md) · [循环读出干预](../loop-readout/protocol.md)
+[训练信号诊断](training-signals.md) · [循环读出干预](../loop-readout/protocol.md) · [同种子重训](retrain.md)
