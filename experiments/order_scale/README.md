@@ -18,9 +18,11 @@ export CUDA_VISIBLE_DEVICES=''
 "$vp" -m experiments.order_scale.transfer_source --check
 "$py" -m experiments.order_scale.transfer --check
 "$py" -m experiments.order_scale.reproducibility --check
+"$py" -m experiments.order_scale.retrain --check
+"$py" -m experiments.order_scale.figures --check
 ```
 
-发布后可在普通机器上直接运行 `python -m experiments.order_scale.rebuild --check`。在封存前查看完整子集，可在提取时指定 `--seeds 211 --targets sft --output "$OS_ROOT/audits/211-sft"`，重算时使用相同种子和目标并将 `--output` 改为 `--folder`。单一目标和单一种子的结果不覆盖主发布目录。
+发布后可在普通机器上直接运行 `python -m experiments.order_scale.rebuild --check`。另报[技术重复](../../docs/empirical_study/order-scale/retrain.md)。`figures` 需要 Matplotlib 和中文字体，版本与字体不同时去掉 `--check` 重新绘图。在封存前查看完整子集，可在提取时指定 `--seeds 211 --targets sft --output "$OS_ROOT/audits/211-sft"`，重算时使用相同种子和目标并将 `--output` 改为 `--folder`。单一目标和单一种子的结果不覆盖主发布目录。
 
 ## 表和计数口径
 

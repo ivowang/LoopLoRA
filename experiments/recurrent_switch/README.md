@@ -1,6 +1,6 @@
 # Ouro 相邻权重逐轮切换
 
-公开表图复算用 `python -m experiments.recurrent_switch.evidence`、`python -m experiments.recurrent_switch.joint` 和 `python -m experiments.recurrent_switch.figures --check`。前两条需要 NumPy，最后一条还需要 Matplotlib 和中文字体。生成图时去掉 `--check`。具体统计口径见[比较量与区间](../../docs/empirical_study/recurrent-switch/contrasts.md)。
+公开表图复算用 `python -m experiments.recurrent_switch.evidence`、`python -m experiments.recurrent_switch.joint`、`python -m experiments.recurrent_switch.figures --check` 和 `python -m experiments.recurrent_switch.dose --check`。前两条需要 NumPy，后两条还需要 Matplotlib 和中文字体。生成图时去掉 `--check`。具体统计口径见[比较量与区间](../../docs/empirical_study/recurrent-switch/contrasts.md)。
 
 [事先固定的诊断协议](../../docs/empirical_study/recurrent-switch/protocol.md) · [历史环境与原件](../motivation_handoff/README.md)
 
@@ -20,7 +20,7 @@ py="$WORK/venv-ouro/bin/python"
 job=experiments.recurrent_switch.run
 
 CUDA_VISIBLE_DEVICES='' SWITCH_AUDIT_WEIGHTS=1 "$py" -B -m unittest \
-  experiments.recurrent_switch.test_{archive,examples,intervention,results,run,free_data,free_decode,free_results,free_run}
+  experiments.recurrent_switch.test_{archive,examples,intervention,results,run,free_data,free_decode,free_results,free_run,acquire}
 CUDA_VISIBLE_DEVICES='' "$py" -B -m "$job" --check-inputs
 ```
 
@@ -66,3 +66,14 @@ early_minus_late = y[:, 12] - y[:, 3]
 | `margin`、`choice_correct`、`choice_tie` | 256 × 16 | 分类正确项减另一项的 logit 差、严格命中和平局布尔值 |
 
 第 2 维的列号是四位掩码对应的二进制整数，最左位为第 1 轮。JSON 中的 `spec.ids_sha256` 是完整开发集原始 ID 列表按历史 `common.digest` 计算的摘要。两个 `spec.checkpoints` 条目中的 `rows_sha256` 可用于核对原机封存的逐题预测。各分块耗时包括首次用到该对权重时的合并，显存字段为进程启动以来的峰值。
+
+## 学习该任务时的对照
+
+[学习与后续训练的配对规则](../../docs/empirical_study/recurrent-switch/acquisition-protocol.md)。沿用上面的交接环境，从主实验的 `OS_ROOT` 执行，代码将补充结果隔离在 `acquisition` 子目录。选定同一张可用卡时也可以将 `teacher` 与 `free` 合成一次 `both` 调用。条件分数测全部 16 个掩码，实际生成只测 `0000`、`1111` 和 `1100`、`0011`。两边都严格复核历史起止权重。
+
+```bash
+CUDA_VISIBLE_DEVICES='' "$py" -B -m experiments.recurrent_switch.acquire both --check-inputs
+CUDA_VISIBLE_DEVICES=3 "$py" -B -m experiments.recurrent_switch.acquire teacher
+CUDA_VISIBLE_DEVICES=3 "$py" -B -m experiments.recurrent_switch.acquire free
+CUDA_VISIBLE_DEVICES='' "$py" -B -m experiments.recurrent_switch.acquire both --verify
+```
