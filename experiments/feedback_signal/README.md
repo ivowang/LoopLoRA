@@ -65,3 +65,21 @@ export CUDA_VISIBLE_DEVICES=''
 - `tables/full.csv` 列每种子的真实 8 次组内差异。`k1` 表示单侧变化中只有一次成功或一次失败的数目。`tables/seed_pairs.csv` 的每个种子对按每题一次计。`first_only` 和 `second_only` 分别为前、后一个种子才有单侧变化的题数。`tables/directions.csv` 的 `pairs` 为有序比较次数。`single` 列两次单独采样的正确性差别，`half` 列互补的四次采样组各自的区分信号，`eight` 列相同训练题在两个不同种子下的八次采样组。无条件同向减反向为 `net_pp`。条件列用 `changed` 为分母。各域、每个种子或种子对内先算边际概率的乘积后平均，得到 `marginal_pp`。
 - `tables/margin.csv` 按第一组有区分信号的一侧至少要去掉多少次采样才会失去这种性质分组，换种子后同向、反向、无单侧变化的比例以 `trials` 为分母。对任一侧全对或全错而另一侧有变化的组，`min(abs(delta),8-abs(delta))` 等于这个次数。双向计数覆盖 6 种种子有序配对。分母为 0 的条件概率留空。
 - `tables/success.csv` 的 `mean_gap` 和 `single_change` 以百分制显示。`mean_square`、`between_draws`、`diagonal` 与 `tables/cross_success.csv` 中的乘积均为概率的二阶量乘 100，未转换成百分点平方。`repeat` 是同配置重训，只有一个种子，无跨种子列。
+
+## 二元奖励与组内优势
+
+[动机与定义](../../docs/empirical_study/order-scale/advantage.md)。在前述 `repeat_report` 的两张配对计数表生成后执行。另需 `211-rl-MCI` 两次训练各自的完整封存、核验及原始采样。命令里的 `--from-files` 会重新提取 10 条训练轨迹的配对奖励，核对 165 种两组二元奖励联合计数与实际优势函数，然后以 CPU 对每对重复训练的回答计算首次不同位置。
+
+```bash
+source experiments/order_scale/env.sh
+export CUDA_VISIBLE_DEVICES=''
+"$vp" -m experiments.feedback_signal.advantage_report --from-files
+"$py" -m experiments.feedback_signal.advantage_figure
+"$py" -m experiments.feedback_signal.advantage_figure --check
+```
+
+只有公开表时，使用 `python -m experiments.feedback_signal.advantage_report --check` 和最后一条绘图检查。完成 10 个终点重训的读出和核查后，另执行 `"$vp" -m experiments.feedback_signal.advantage_report --check --from-files --cross-check`，对照 `technical-repeat` 下的权重摘要、配置和逐步采样统计。`--cross-check` 单用时仅验证公开读出表、训练计数、一致的逐步 token 差异数、停止原因差异数和奖励差异数。
+
+- `counts/repeat-steps.csv` 按训练步聚合，每步 96 个配对。程序核验每步三项计数可由 12 个 8 次采样组产生。`by_n` 表示前 n 个生成 token 内已不同的配对数，若某个序列是另一条序列的严格前缀，首个缺少的位置算作不同。`diff_ids` 逐串检查，`diff_stop` 单列停止原因。
+- `tables/repeat-stages.csv` 的 `same_output` 要求 token 和停止原因都相同。`same_output_adv_only` 进一步要求奖励也相同但优势改变。`unchanged_output_pct` 的分母为全部相同回答，`all_pct` 用全部配对。首两步与其余数学步分列，`math` 仍为前 64 步整体。
+- `tables/advantage.csv` 的 `only_adv` 只要求奖励不变，不要求回答相同。`count_share_pct` 计仅优势变化在所有优势变化中所占比例。`energy_share_pct` 按两组优势差的平方和计。零分母留空。`acquired`、`dropped`、`rescaled` 把奖励不变而优势变化的配对分成由零变非零、非零变零和非零但大小改变。
