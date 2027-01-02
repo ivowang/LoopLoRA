@@ -1,0 +1,65 @@
+# Ouro 相邻权重逐轮切换
+
+[事先固定的诊断协议](../../docs/empirical_study/recurrent-switch/protocol.md) · [历史环境与原件](../motivation_handoff/README.md)
+
+在仓库根目录用 Bash 运行。需要原交接环境 `venv-ouro` 和 `source/{audit,series,ouro}`。只读四项开发集，核对每项全部 256 个 ID 的摘要与原开发集过滤后的清单相同。单独定位各预算封存的串行普通 LoRA。这里沿用历史加载器中单支 LoRA 的 `mixed=True` 文件格式参数，逐个验证轨迹的 `method=sequential_lora`、`order=serial` 和连续优化器标记。三个预算对应三条独立轨迹。
+
+## 输入检查和执行
+
+```bash
+set -euo pipefail
+umask 077
+export WORK="${WORK:-$HOME/looplm-scaling}"
+export OS_ROOT="${OS_ROOT:-/data0/ziyi/looplora/order-scale-ouro}"
+export HF_HUB_OFFLINE=1 PYTHONDONTWRITEBYTECODE=1 TOKENIZERS_PARALLELISM=false
+export CUDA_DEVICE_ORDER=PCI_BUS_ID CUBLAS_WORKSPACE_CONFIG=:4096:8
+export OMP_NUM_THREADS=2 MKL_NUM_THREADS=2
+py="$WORK/venv-ouro/bin/python"
+job=experiments.recurrent_switch.run
+
+CUDA_VISIBLE_DEVICES='' SWITCH_AUDIT_WEIGHTS=1 "$py" -B -m unittest discover -s experiments/recurrent_switch -t .
+CUDA_VISIBLE_DEVICES='' "$py" -B -m "$job" --check-inputs
+```
+
+反复调试可省略 `SWITCH_AUDIT_WEIGHTS=1`。这项可选检查用交接代码中的 `projections.merged` 直接在 CPU 读取底座张量，独立重建三个预算共 15 套 Q/V，每套 48 个投影，逐套与原机合并摘要核对。
+
+选择已分配的空卡。以下用卡 0 举例。可先试跑一个分块并核验，再按同一配置接着计算其余分块。
+
+```bash
+CUDA_VISIBLE_DEVICES=0 "$py" -B -m "$job" --task binary_matrix --budget 16000 --chunk 0
+CUDA_VISIBLE_DEVICES='' "$py" -B -m "$job" --verify --task binary_matrix --budget 16000 --chunk 0
+CUDA_VISIBLE_DEVICES=0 "$py" -B -m "$job"
+CUDA_VISIBLE_DEVICES='' "$py" -B -m "$job" --verify
+```
+
+- 可独立指定 `--budget`、`--task` 和从 0 到 3 的 `--chunk`。省略即取该维度全部。按总长度稳定排序，每块 64 题，分两批各 32 题。一次批前向涵盖四轮全部 24 层。每批有 16 个掩码、两次原生合并对照和一次同权重切换。全量共 1,824 次批前向，含填充共 8,423,232 个输入 token。
+- 两套权重和空检验副本常驻同一设备。使用 `OuroBackend.hidden_at_depths` 的无缓存原生路径。每个物理层进入前读取 `current_ut`，替换该层 Q/V 模块引用，逐层记录顺序并核对位置，结束或抛错时撤销钩子并恢复底座。仅向词表投影答案及末尾 EOS 的预测位置。两个端点和空检验均逐批比较所有这些位置的完整词表 logits，要求逐值一致。
+- 每块先原子保存数值数组，再发布 JSON 回执。已有回执必须通过代码、输入、检查点、题序和数值校验才可跳过。中断后未发布回执的分块可重跑。复核模式只读取文件。输入检查核对底座、分词器、题序、提示边界、训练记录、因子、主评和重放摘要，首次 GPU 实算另核对实际合并投影。
+
+## 按历史原题序读取
+
+本机的 `$OS_ROOT/switch/<budget>/<task>/` 包含 `chunk-0` 至 `chunk-3` 的 NPZ 与 JSON，另有互斥锁文件。数据不含文本或逐题标签。完整读回需要四个分块且索引恰好覆盖 0 至 255。输出各题等权，分数越高越好。
+
+```python
+import os
+from pathlib import Path
+from experiments.recurrent_switch.results import read_cell
+
+cell = Path(os.environ["OS_ROOT"]) / "switch/16000/binary_matrix"
+data = read_cell(cell)
+y = data["answer_logp"]
+after_minus_before = y[:, 15] - y[:, 0]
+early_minus_late = y[:, 12] - y[:, 3]
+```
+
+| 字段 | 形状 | 含义 |
+| --- | --- | --- |
+| `index` | 256 | 原始开发题顺序，从零开始 |
+| `n_answer` | 256 | 正文 token 数 |
+| `answer_logp` | 256 × 16 | 正文平均自然对数概率 |
+| `target_logp`、`eos_logp` | 256 × 16 | 包含 EOS 的监督目标均值、仅 EOS |
+| `n_digit`、`n_syntax` | 256 | 矩阵的数字及格式符 token 数 |
+| `digit_logp`、`syntax_logp` | 256 × 16 | 矩阵数字、空格及换行的分组均值 |
+| `margin`、`choice_correct`、`choice_tie` | 256 × 16 | 分类正确项减另一项的 logit 差、严格命中和平局布尔值 |
+
+第 2 维的列号是四位掩码对应的二进制整数，最左位为第 1 轮。JSON 中的 `spec.ids_sha256` 是完整开发集原始 ID 列表按历史 `common.digest` 计算的摘要。两个 `spec.checkpoints` 条目中的 `rows_sha256` 可用于核对原机封存的逐题预测。各分块耗时包括首次用到该对权重时的合并，显存字段为进程启动以来的峰值。
