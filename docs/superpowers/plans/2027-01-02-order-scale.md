@@ -1,0 +1,15 @@
+# Order, scale and recurrent readout implementation plan
+
+> Use superpowers:subagent-driven-development for independent work packages, with fresh spec and implementation review before launching formal jobs. Work in the existing empirical_study checkout. Keep main and motivation unchanged.
+
+**Question** At a fixed number of updates and exposure to identical prompts, when do sequential and mixed training behave similarly, and which decisions account for differences?
+
+**Architecture** Preserve the frozen posttraining pilot and the original motivation archive. Write new run state beneath OS_ROOT. Use the existing policy, optimizer and answer verifiers, with fresh schedule generation, prefix checkpoints, replay checks, and public aggregate-only publication. Match each independent training seed within every contrast.
+
+**Stack** Python, NumPy, PyTorch and vLLM using the audited posttraining environments. A800 devices 0–3 only. No new dependency on private machine paths in public plots.
+
+1. [ ] Historical exposure analysis. Test per-question identities with synthetic examples. In `experiments/exposure_dynamics/` reconstruct Ouro CRG sequential LoRA, InfLoRA and mixed from local handoff data. For all nine budgets report losses, recoveries, never-observed-correct and same-question changes. Include adjacent windows and task-specific results. Reconcile to independent official tables and render from anonymous frequency tables. Write `docs/empirical_study/exposure-dynamics/`.
+2. [ ] Training. In `experiments/order_scale/` test schedule identity, prefix checkpoints, independent random streams, group count and transactional resume. Verify the kernel settings and exact behavior on synthetic data before formal launch. Independently review the protocol and code. Launch both objectives under three new seeds, all orders, a blocked-vs-alternating-vs-mixed contrast and matched budgets. Verify sampled log probabilities, IDs and rewards, disclosing deviations.
+3. [ ] Matched outcomes. Test schedule comparisons and scoring. Evaluate native terminal development tasks and MMLU-Pro with identical settings, separate raw answers and replay evidence. Audit the sealed training runs and upload scalar records only to the private SwanLab project loora. Publish all prespecified decisions and intervals by seed, order, task and budget.
+4. [ ] Recurrent diagnostics. Write a prospective analysis note before reading the interventions. Test label mapping, independent assignment, within-question averaging and score exchanges. Compare readouts at frozen training checkpoints, separate changing output preferences from content decisions, and intervene on Q/V by loop for large-budget interference. Verify all-before and all-after anchors. Keep control analyses separate from primary measurements.
+5. [ ] Publication. In `docs/empirical_study/` and `paper.md` keep estimates, limitations and provenance together. Regenerate figures and tables from clean public data, verify every comparison, and push to empirical_study throughout.
