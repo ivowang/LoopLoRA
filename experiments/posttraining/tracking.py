@@ -80,8 +80,6 @@ def read(path):
 
 
 def send(arm, verify):
-    import swanlab
-
     data = root() / "runs" / arm
     proof = read(data / "audit.json")
     cfg = read(data / "config.json")
@@ -90,8 +88,14 @@ def send(arm, verify):
         raise ValueError("Run not sealed")
     stream = series(rows)
     name = f"ouro-posttraining-101-{arm}"
-    signature = digest([name, cfg, stream])
     dest = root() / "swanlab" / arm
+    publish(arm, verify, stream, name, cfg, dest, "ouro-continual-posttraining-101")
+
+
+def publish(arm, verify, stream, name, cfg, dest, group):
+    import swanlab
+
+    signature = digest([name, cfg, stream])
     dest.mkdir(exist_ok=True, parents=True)
     with (dest / "lock").open("a") as lock:
         fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
@@ -110,7 +114,7 @@ def send(arm, verify):
                         project="loora",
                         run_id=prior["id"],
                         signature=signature,
-                        steps=len(rows),
+                        steps=len(stream),
                         metrics=count,
                         scalars=points,
                         data=digest(stream),
@@ -140,7 +144,7 @@ def send(arm, verify):
         rid = "looplora_" + hashlib.sha256(signature.encode()).hexdigest()[:20]
         run = swanlab.init(
             project="loora",
-            group="ouro-continual-posttraining-101",
+            group=group,
             experiment_name=name,
             mode="online",
             public=False,
@@ -162,7 +166,7 @@ def send(arm, verify):
             raise
         run.finish(state="success")
         write(dest / "complete.json", dict(row, data=digest(stream)))
-        print(name, len(rows), "logged", flush=True)
+        print(name, len(stream), "logged", flush=True)
 
 
 if __name__ == "__main__":

@@ -36,3 +36,36 @@ done
 - `runs/<seed>-<obj>-<order>/` 的配置和逐步日志保留实际顺序、学习率、回答成本和权重摘要。按更新原子写入 `latest.pt`。分叉时使用预先保存的 `branch-*.pt`，各自包含从第一步开始的更新记录摘要、适配器和完整 AdamW 状态。父组核验完成后才允许分叉。共享的早期步骤直接引用父组记录，后续训练产生自己的日志和权重。
 - GRPO 逐次更新核对六处实际归约配置。每次启动有独立会话记录。最后一步先写临时状态，核验进程退出时的设置后，封存引擎回执与最终恢复点。若训练中断，再次加载核验过的恢复点，临时结果不计入已完成更新。
 - 独立 CPU 预审覆盖了 60 条轨迹、30 处分叉和 84 个调度与预算组合，核对每域的题目与顺序、每批组成、随机数分离及完整 AdamW 的续训。去除共享前缀后的计划工作量为每个目标 4,320 步，共 51,840 条 SFT 示范和 414,720 条在线回答。逻辑轨迹中的暴露量保留共享前缀。
+
+## 核查实际训练
+
+在 CPU 进程中按父组在前的顺序重建全部逻辑步。用相同种子在 CPU 重建初始权重，核对每一份参数快照和分叉优化器状态。GRPO 的每次原始采样均检查题目、请求序号、行为对数概率、停止符、总长度和全组奖励。以相同判题器从原始 token 独立重判，共用前缀仅重判一次。保留独立程序回执。重判不一致会在本机留下差异并阻断核验。
+
+```bash
+export CUDA_VISIBLE_DEVICES=''
+keys=("$seed-$obj-MCI" "$seed-$obj-MIX" "$seed-$obj-RR")
+"$vp" -m experiments.order_scale.audit "${keys[@]}"
+```
+
+对训练日志的远程同步只适用于本项目已获授权的账户。每条逻辑轨迹独立记录到私有项目 `loora`，共享前缀记录 `schedule/shared=1`。仅上传白名单标量及配置，结束后从服务端逐点核对。离线复算表图不依赖此步骤。
+
+```bash
+for k in "${keys[@]}"; do "$track" -m experiments.order_scale.tracking "$k"; done
+"$track" -m experiments.order_scale.tracking --verify "${keys[@]}"
+```
+
+## 生成和重判
+
+每个种子与目标各 27 个不同的权重状态。八条完整轨迹各取 64、128、192 步，共享 3 个首段读出。MCI16 与 MCI32 各取最后一步。RR 和 MIX 各增加 48、96 步。六组共 162 个状态，再加全局共用的热身，合计 **163 个状态、815 个评测面板**。共用模型仅生成一次，结果按逻辑分组重复引用。举例如下。批次只包括已封存的训练。逐个训练标识执行或按同设备分组均可，生成进程退出并验证完六处归约后封存。如果一个进程中断，重新执行该批。可用 `211-sft-MCI@192` 精确指定某个状态。
+
+```bash
+order_scale_device 0
+"$vp" -m experiments.order_scale.evaluate draw start "${keys[@]}"
+export CUDA_VISIBLE_DEVICES=''
+"$vp" -m experiments.order_scale.evaluate score start "${keys[@]}"
+"$vp" -m experiments.order_scale.evaluate replay start "${keys[@]}"
+```
+
+vLLM 主测固定 4 轮，温度 0，无前缀缓存，输入加回答的窗口上限 4,096。三个开发领域各 96 题，回答最长 1,024 token。ARC-Challenge 开发集 297 题和 MMLU-Pro 12,032 题，对合法的下一字母取 argmax，每次向引擎提交至多 512 题。逐面板核对 QKV 和实际归约选择。所有题的提示词摘要与第一阶段固定设置一致，热身基点还要求每个生成 token、结束原因和评分全部一致。输出位于 `$OS_ROOT/eval/<状态>/d4/<dev 或 external>/<题集>`。首次计分保存原始记录，另起进程复算并核对逐题字段。更改模型、面板、评测版本和未经处置的重判差异会阻断核验。
+
+[训练信号诊断](training-signals.md) · [循环读出干预](../loop-readout/protocol.md)
