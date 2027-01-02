@@ -536,6 +536,160 @@ def replication(rows):
     return fig
 
 
+def branch_arrays(history, directions):
+    h = index(history, ("objective", "first", "seed", "start"))
+    d = index(directions, ("objective", "first", "task", "readout", "pairs"))
+    cells, values = [], []
+    for obj in OBJECTIVES:
+        for letter, task in zip("MCI", INTERNAL, strict=True):
+            r = get(h, (obj, letter, "pooled", 1))
+            counts = columns(
+                r, "mid1_final1", "mid0_final1", "mid1_final0", "mid0_final0"
+            )
+            if (
+                counts.min() < 0
+                or counts.sum() != int(r["n_paths"])
+                or counts.sum() != 2 * int(r["n"])
+                or counts[1] != int(r["recovered"])
+            ):
+                raise ValueError("Changed path counts")
+            cells.append(counts)
+            values.append(
+                [
+                    columns(
+                        get(d, (obj, letter, task, "score", kind)), "net", "lo", "hi"
+                    )
+                    for kind in ("same", "cross")
+                ]
+            )
+    return np.array(cells), np.array(values)
+
+
+def branches(history, directions):
+    counts, z = branch_arrays(history, directions)
+    fig = plt.figure(figsize=(15, 8))
+    fig.text(
+        0.035, 0.92, "首个领域不再训练后，中途丢掉的正确答案还会回来吗？", fontsize=19
+    )
+    fig.text(
+        0.035,
+        0.856,
+        "同一首域训练 64 步后分叉，后两域的顺序对调。两条路径各再训练 128 步。每一行只看首个领域的开发题。",
+        color=MUTED,
+        fontsize=11.4,
+    )
+    left = fig.add_axes([0.143, 0.218, 0.34, 0.495])
+    right = fig.add_axes([0.638, 0.218, 0.32, 0.495])
+    palettes = [BLUE, TEAL, "#DA933E", "#993E59"]
+    for x, name, c in zip(
+        (0.035, 0.139, 0.245, 0.353),
+        ("两次都对", "错后恢复", "最后才错", "两次都错"),
+        palettes,
+        strict=True,
+    ):
+        fig.text(x, 0.788, "■  " + name, fontsize=10.8, color=c)
+    fig.text(0.636, 0.788, "●  同一训练种子", color=BLUE, fontsize=10.8)
+    fig.text(0.804, 0.788, "◆  中间和终点换种子", color=BROWN, fontsize=10.8)
+    left.set_title("刚学完时答对的路径（%）", loc="left", fontsize=12.5, pad=9)
+    left.text(
+        1.036,
+        1.046,
+        "恢复 / 中途错",
+        transform=left.transAxes,
+        fontsize=10.5,
+        color=MUTED,
+    )
+    right.set_title(
+        "全部题上，反超次数减持续领先次数（每百题）", loc="left", fontsize=12.5, pad=9
+    )
+    left.set(xlim=(0, 100), ylim=(5.5, -0.5), yticks=[], xticks=[0, 25, 50, 75, 100])
+    lim = max(1.0, 1.18 * np.abs(z).max())
+    right.set(xlim=(-lim, lim), ylim=(5.5, -0.5), yticks=[])
+    for ax in (left, right):
+        ax.spines[:].set_visible(False)
+        ax.grid(axis="x", color=GRID, lw=0.8)
+        ax.axhline(2.5, color=GRID, lw=1)
+        ax.set_axisbelow(True)
+        ax.tick_params(labelsize=10.2)
+    right.axvline(0, color="#7D8E96", lw=1.2)
+    for y, (count, vals) in enumerate(zip(counts, z, strict=True)):
+        left.text(
+            -0.05,
+            y,
+            TARGET[OBJECTIVES[y // 3]] + "   " + TXT[INTERNAL[y % 3]],
+            ha="right",
+            va="center",
+            transform=left.get_yaxis_transform(),
+            fontsize=11.5,
+        )
+        total = count.sum()
+        if total:
+            start = 0.0
+            for v, c in zip(count * 100 / total, palettes, strict=True):
+                left.barh(
+                    y,
+                    v,
+                    height=0.62,
+                    left=start,
+                    color=c,
+                    edgecolor="white",
+                    linewidth=0.7,
+                )
+                if v >= 10.8:
+                    left.text(
+                        start + v / 2,
+                        y,
+                        f"{v:.1f}",
+                        color="white" if c != "#DA933E" else INK,
+                        va="center",
+                        ha="center",
+                        fontsize=10,
+                    )
+                start += v
+        else:
+            left.text(50, y, "无起点答对的路径", va="center", ha="center", color=MUTED)
+        left.text(
+            1.038,
+            y,
+            f"{count[1]:.0f} / {count[1] + count[3]:.0f}",
+            transform=left.get_yaxis_transform(),
+            ha="left",
+            va="center",
+            fontsize=11.3,
+            color=TEAL,
+        )
+        for (point, lo, hi), off, color, marker in zip(
+            vals, (-0.155, 0.155), (BLUE, BROWN), ("o", "D"), strict=True
+        ):
+            right.plot(
+                [lo, hi], [y + off] * 2, color=color, lw=1.8, solid_capstyle="round"
+            )
+            right.scatter(
+                [point],
+                [y + off],
+                marker=marker,
+                s=44,
+                color=color,
+                edgecolor="white",
+                linewidth=0.6,
+                zorder=3,
+            )
+    fig.text(
+        0.035,
+        0.105,
+        "左图合并三个种子，每道起始答对的题各有两条路径。中间和终点分别是第 128、192 步。恢复指中间错、终点重新答对。",
+        fontsize=10.7,
+    )
+    fig.text(
+        0.035,
+        0.049,
+        "右图包括起始答错的题。正值表示两次判断中仅一条路径答对且领先方互换的情况更多。平手计零。线段为按题配对的 95% 区间。",
+        fontsize=10.3,
+        color=MUTED,
+    )
+    return fig
+
+
 def make(folder, extra):
     fx = read_csv(folder, "effects")
     yield "order", order_table(read_csv(folder, "means"), fx)
@@ -543,6 +697,12 @@ def make(folder, extra):
     yield "position", timing(read_csv(folder, "position-effects"))
     yield "order-prediction", order_prediction(read_csv(folder, "order-prediction"))
     yield "replication", replication(read_csv(folder, "seed-replication"))
+    yield (
+        "branches",
+        branches(
+            read_csv(folder, "branch-history"), read_csv(folder, "branch-directions")
+        ),
+    )
     yield "external", transfer(read_csv(extra, "effects"))
 
 

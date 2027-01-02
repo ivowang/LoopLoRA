@@ -111,3 +111,30 @@ def test_figure_ready():
         fig = order_table(means, effects)
         assert len(fig.axes) >= 2
         plt.close(fig)
+
+
+def test_branch_plot_input_guard():
+    from .figures import branch_arrays
+    from .branches import tables
+    from .test_compare import example
+    from .compare import Study
+    from .panels import registry, QuestionPanel
+
+    s = example()
+    keys = registry()
+
+    def f(x):
+        return np.repeat(x[:1], len(keys), 0)
+
+    p = {
+        k: QuestionPanel(k, z.categories, z.ids, f(z.success), f(z.aux), z.first_gold)
+        for k, z in s.panels.items()
+    }
+    _, hist, d = tables(Study(keys, p))
+    z, v = branch_arrays(hist, d)
+    assert z.shape == (6, 4) and v.shape == (6, 2, 3)
+    assert not v.any()
+    for r in hist:
+        r["n_paths"] += 1
+    with pytest.raises(ValueError):
+        branch_arrays(hist, d)
