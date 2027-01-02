@@ -4,6 +4,7 @@
 
 | 要查的内容 | 入口 |
 | --- | --- |
+| 实证研究的问题、图和评测口径 | [按问题查证据](empirical_study/README.md) |
 | 研究范围、任务顺序与训练配方 | [原实验索引](motivation/README.md) · [协议](motivation/protocol.md) · [训练代码](../experiments/inflora_scaling/) |
 | 训练量变化与每项任务的表现 | [九档曲线](motivation/exposure/README.md) · [即时与最终分](motivation/README.md#按训练量查逐任务分数) · [指标表](motivation/tables/README.md) |
 | 串行减混合的均分差与逐任务差异 | [45 组终点分解](empirical_study/serial-vs-mixed.md) |

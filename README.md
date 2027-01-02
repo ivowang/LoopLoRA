@@ -6,6 +6,7 @@
 
 | 入口 | 内容 |
 | --- | --- |
+| [研究问题与分解图](docs/empirical_study/README.md) | 从均分、逐题得失、训练顺序到循环轮次，按问题查证据 |
 | [论文与主要数据](paper.md) · [文档索引](docs/README.md) | 实验设定、即时分与最终分、逐任务差距 |
 | [同一道题在不同训练量下的表现](docs/empirical_study/exposure-dynamics/README.md) | 九档预算的得分与丢题分解、五档逐阶段变化、三幅图 |
 | [分块、轮换和混合](docs/empirical_study/order-scale/protocol.md) · [循环读出](docs/empirical_study/loop-readout/protocol.md) | 三个配对种子、六种顺序、三个预算，区分选项内容、位置与字母 |

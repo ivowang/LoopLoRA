@@ -2,6 +2,8 @@
 
 **在 Looped Transformer 上，什么条件下串行学习可以接近混合训练？**
 
+[问题与分解图](docs/empirical_study/README.md) · [逐题训练量分析](docs/empirical_study/exposure-dynamics/README.md) · [逐轮权重干预](docs/empirical_study/recurrent-switch/protocol.md) · [逐轮读出](docs/empirical_study/loop-readout/protocol.md)
+
 [实验协议](docs/motivation/protocol.md) · [训练量曲线](docs/motivation/exposure/README.md) · [任务数曲线](docs/motivation/task-count/README.md) · [逐任务查分](docs/motivation/README.md#按训练量查逐任务分数) · [各档分差](docs/empirical_study/serial-vs-mixed.md) · [三领域 SFT 与 GRPO](docs/empirical_study/ouro-pilot/results.md) · [复现记录](docs/studies/motivation-handoff/README.md)
 
 ## 比较设置
@@ -226,6 +228,12 @@ GRPO 终点在首评中，串行和混合分别通过 147 和 145 题，在逆�
 50 道训练中出现过的组合均有两个不同标识符。163 道单项已见且组合未见的题目中，111 道有两项，52 道有三项，17 道含重复标识符。在这 163 道题中，只保留包含两个不同标识符且各出现一次的 104 道题，串行和混合首评分别通过 40、50 道，固定设置分别为 39、47 道。其中 79 道题的两项标识符在更长的训练组合中共现过，两个版本的净差分别为 −9、−8 题。其余 25 道题的两项标识符没有共现过，净差分别为 −1、0 题。在全部 IFEval 题目上，固定设置下将所有因长度上限停止的回答记零，串行和混合分别通过 235、250 题，分差 −2.77 个百分点。
 
 IFBench 的 58 种标识符与参考集合无交集。其 44 道双约束题在两版生成的五个权重状态上均无严格整题通过。首评中两组 GRPO 分别有 12 和 14 题满足其中一项，按宽松标准分别有 2 和 2 题整题通过。标识符相等不要求参数和实现相同，标识符不同的约束也可能相近。[两种训练目标的全部子组和配对区间](docs/empirical_study/ouro-pilot/rules.md)
+
+## 调度与训练量的配对比较
+
+第二阶段沿用共同热身、训练池和评测，正式训练使用 211、307、401 三个种子。每个种子内，正式适配器的初值、领域内题序和逐题在线采样的随机源配对。热身后正式使用 576、1,152 和 2,304 题，分别更新 48、96 和 192 步。三档分别比较数学 → 代码 → 指令的分块训练（MCI）、每步单领域的循环轮换（RR）和每步三个领域各 4 题的混合训练（MIX）。完整预算覆盖全部六种分块顺序。分块的共享首段从相同的适配器和 AdamW 状态分叉。RR 和 MIX 的低预算取长轨迹的相应快照。
+
+在每个预算上计算 $S_{\mathrm{MCI}}-S_{\mathrm{MIX}}=(S_{\mathrm{MCI}}-S_{\mathrm{RR}})+(S_{\mathrm{RR}}-S_{\mathrm{MIX}})$。MCI 与 RR 使用相同的单领域批次，批次之间的次序不同。RR 与 MIX 每连续三个对齐步骤使用相同的题，单步的领域构成不同。完整预算另报各分块次序与六序等权平均。外部评测按任务单列。逐题预测的变化保留同种子及跨种子配对。[调度与预算](docs/empirical_study/order-scale/protocol.md) · [逐题重现](docs/empirical_study/order-scale/reproducibility.md) · [外部任务](docs/empirical_study/order-scale/transfer.md)
 
 <details>
 <summary>历史稿件 · LoopLoRA 方法、seed 11 实验与原数据量曲线（第 4.9 节）</summary>

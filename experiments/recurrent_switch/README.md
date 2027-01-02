@@ -1,5 +1,7 @@
 # Ouro 相邻权重逐轮切换
 
+公开表图复算用 `python -m experiments.recurrent_switch.evidence` 和 `python -m experiments.recurrent_switch.figures --check`。第二条需要 NumPy、Matplotlib 和中文字体。生成图时去掉 `--check`。具体统计口径见[比较量与区间](../../docs/empirical_study/recurrent-switch/contrasts.md)。
+
 [事先固定的诊断协议](../../docs/empirical_study/recurrent-switch/protocol.md) · [历史环境与原件](../motivation_handoff/README.md)
 
 在仓库根目录用 Bash 运行。需要原交接环境 `venv-ouro` 和 `source/{audit,series,ouro}`。只读四项开发集，核对每项全部 256 个 ID 的摘要与原开发集过滤后的清单相同。单独定位各预算封存的串行普通 LoRA。这里沿用历史加载器中单支 LoRA 的 `mixed=True` 文件格式参数，逐个验证轨迹的 `method=sequential_lora`、`order=serial` 和连续优化器标记。三个预算对应三条独立轨迹。
