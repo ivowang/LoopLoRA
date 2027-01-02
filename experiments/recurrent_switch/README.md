@@ -24,7 +24,7 @@ CUDA_VISIBLE_DEVICES='' SWITCH_AUDIT_WEIGHTS=1 "$py" -B -m unittest \
 CUDA_VISIBLE_DEVICES='' "$py" -B -m "$job" --check-inputs
 ```
 
-反复调试可省略 `SWITCH_AUDIT_WEIGHTS=1`。这项可选检查用交接代码中的 `projections.merged` 直接在 CPU 读取底座张量，独立重建三个预算共 15 套 Q/V，每套 48 个投影，逐套与原机合并摘要核对。统计和绘图另用装有 pytest、NumPy、Matplotlib 的分析环境运行 `python -m pytest -q experiments/recurrent_switch/test_{effects,evidence,joint,figures}.py`。
+反复调试可省略 `SWITCH_AUDIT_WEIGHTS=1`。这项可选检查用交接代码中的 `projections.merged` 直接在 CPU 读取底座张量，独立重建三个预算共 15 套 Q/V，每套 48 个投影，逐套与原机合并摘要核对。原始分词与回放在 `tokenizers 0.22.2` 和 `transformers 4.57.6` 的环境执行。本机默认的绘图环境（`tokenizers 0.15.2`）不能解析该分词器。统计和绘图使用装有 pytest、NumPy、Matplotlib 的分析环境运行 `python -m pytest -q experiments/recurrent_switch/test_{effects,evidence,joint,figures,dose,roles,role_figures,threshold}.py`。
 
 选择已分配的空卡。以下用卡 0 举例。可先试跑一个分块并核验，再按同一配置接着计算其余分块。
 
@@ -98,3 +98,17 @@ done
 `--from-files --check` 重新核验私有材料后与已导出的表格逐字节比对。已有公开表格时，使用带 NumPy 的 Python 去掉 `--from-files` 和 `--local-device` 复核代数和覆盖。`role-patterns.csv` 的前四位表示学习本项，后四位表示后续更新，各按 `0000 1100 0011 1111` 记录逐题正确性。`roles.csv` 的 `placement` 是 `0011 − 1100`，和 `contrasts.csv` 的 `early_late` 反号。`device.csv` 包含跨机变更和两端点均一致题目的敏感性分析。`path.csv` 记录[非线性分解](../../docs/empirical_study/recurrent-switch/path-protocol.md)。实值区间的精确重算需要本机逐题数组。
 
 完成汇总后，用安装了 Matplotlib 与中文字体的 Python 依次执行 `python -m experiments.recurrent_switch.figures`、`python -m experiments.recurrent_switch.dose`、`python -m experiments.recurrent_switch.role_figures`。添加 `--check` 可在相同环境下核对图像。后者从 `roles.csv` 和 `path.csv` 读取同题前后变化、共用更新的两项成绩与计分分解。
+
+## 检验逐题阈值能否拟合四轮结果
+
+运行[逐题检验](../../docs/empirical_study/recurrent-switch/threshold-protocol.md)前完成两组本机复核、`evidence` 和 `roles`。自由生成使用已公开的 `patterns.csv`，二分类第一步的偏好用经过文件摘要核验的六组匿名频数。在 `choice-signs.csv` 中，`P`、`p`、`T`、`n`、`N` 分别表示正确词比另一个合法词的分数高至少 0.5、高但不足 0.5、相同、低但不足 0.5、低至少 0.5。16 个字符按 `0000` 到 `1111` 排列，题序不公开。
+
+```bash
+export CUDA_VISIBLE_DEVICES='' OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=2
+"$py" -B -m experiments.recurrent_switch.threshold --from-files
+python -m experiments.recurrent_switch.threshold --check
+python -m experiments.recurrent_switch.threshold_figure
+python -m experiments.recurrent_switch.threshold_figure --check
+```
+
+仅从公开表格复核时去掉第一条 Python 命令。首轮重建时可把 `threshold --check` 换成 `threshold`。`threshold.csv` 对完整表报告整题对错，对非并列和绝对分差至少 0.5 的子集分别重算。`impossible` 是至少无法解释一个选择的题数。`errors` 的分母是 `scored`，只包含保留的选择。`count_errors_two` 使用 `scored_two` 作分母。`joint_only` 只涉及 `0000`、`1100`、`0011`、`1111` 四种掩码。
