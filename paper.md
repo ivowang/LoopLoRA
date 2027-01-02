@@ -2,7 +2,7 @@
 
 **在 Looped Transformer 上，什么条件下串行学习可以接近混合训练？**
 
-[问题与分解图](docs/empirical_study/README.md) · [逐题训练量分析](docs/empirical_study/exposure-dynamics/README.md) · [逐轮权重干预](docs/empirical_study/recurrent-switch/protocol.md) · [逐轮读出](docs/empirical_study/loop-readout/protocol.md)
+[问题与分解图](docs/empirical_study/README.md) · [逐题训练量分析](docs/empirical_study/exposure-dynamics/README.md) · [逐轮权重干预](docs/empirical_study/recurrent-switch/README.md) · [逐轮读出](docs/empirical_study/loop-readout/protocol.md)
 
 [实验协议](docs/motivation/protocol.md) · [训练量曲线](docs/motivation/exposure/README.md) · [任务数曲线](docs/motivation/task-count/README.md) · [逐任务查分](docs/motivation/README.md#按训练量查逐任务分数) · [各档分差](docs/empirical_study/serial-vs-mixed.md) · [三领域 SFT 与 GRPO](docs/empirical_study/ouro-pilot/results.md) · [复现记录](docs/studies/motivation-handoff/README.md)
 
@@ -65,6 +65,12 @@ Ouro × CRG 的前九项共 2,304 题。第十项学完时即为最终模型，�
 
 - [TRACE 格式复算](docs/motivation/notes/trace.md)保留原回答。Inkling × TRACE 2k 的 InfLoRA 与混合终点差值，按原指标为 −32.32 分，按五项任务的空白复算规则为 −10.84 分。原表保留原指标。
 - [固定权重复评](docs/studies/motivation-handoff/replication/README.md)在 A800 上重新合并原机因子并生成。Inkling × TRACE 256k 的 InfLoRA 与混合组分差在原机为 −0.739 分，在接收端为 +0.104 分。复评与重训数据单独保存。
+
+## 固定相邻检查点，改变四轮中使用新权重的位置
+
+Ouro × CRG 串行 LoRA 在四项开发任务和 16k、128k、256k 三档上逐题替换各轮的 Q/V。每项 256 题。固定四轮总计算，末轮读出。以给定正确前缀的答案正文平均对数概率计，更新前两轮减更新后两轮在 12 组中有 10 组为正。使用同一对 128k 的第 8、9 阶段权重时，字符串同构为 −0.621，矩阵旋转为 +0.024 nat/token。逐题配对 95% 区间分别为 [−0.884, −0.377] 和 [0.009, 0.039]。四项任务按已有阶段变化选取，使用单种子单顺序。
+
+在 256k，二进制矩阵分别更新前半与后半的对数概率变化之和为 −0.171，四轮一起更新为 −0.586。矩阵旋转的相应变化为 −0.158 与 −0.539。[16 种轮次组合、逐题区间与分项](docs/empirical_study/recurrent-switch/README.md)
 
 ## 三领域持续后训练
 

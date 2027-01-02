@@ -9,7 +9,7 @@
 | 训练量增加后，差距来自刚学完时还是后续训练？ | Ouro、Inkling，CRG 与 TRACE。串行即时减混合，加上串行从即时到最终的变化 | [两底座的 45 组分解](serial-vs-mixed.md) · [Ouro 在 CRG 上的逐题跟踪](exposure-dynamics/README.md) |
 | 接近的均分下，两组答对的是同样的问题吗？ | Ouro。比较 SFT、在线 GRPO 在数学、代码、指令上的学习和迁移 | [第一阶段结果](ouro-pilot/results.md) · [训练各窗口](ouro-pilot/stages.md) · [11 项外部评测](ouro-pilot/external.md) |
 | 串行与混合之间，学习顺序、间隔和训练量各自起什么作用？ | 两种目标、三个训练种子。完整预算覆盖六种分块顺序、逐步轮换、同批混合 | [第二阶段设计](order-scale/protocol.md) · [题目间重现](order-scale/reproducibility.md) · [奖励与实际开销](order-scale/training-signals.md) · [外部验证](order-scale/transfer.md) |
-| 变化与循环计算的哪一部分相关？ | 把不同训练阶段的投影放入不同轮次。另在选择题中逐轮读出，改变选项与字母的对应关系 | [逐轮换权重](recurrent-switch/protocol.md) · [实际生成](recurrent-switch/generation-protocol.md) · [字母偏好的解释边界](loop-readout/label-bound.md) · [逐轮读出](loop-readout/protocol.md) |
+| 变化与循环计算的哪一部分相关？ | 把不同训练阶段的投影放入不同轮次。另在选择题中逐轮读出，改变选项与字母的对应关系 | [逐轮换权重](recurrent-switch/README.md) · [实际生成](recurrent-switch/generation-protocol.md) · [字母偏好的解释边界](loop-readout/label-bound.md) · [逐轮读出](loop-readout/protocol.md) |
 
 ## 先看哪几张图
 
