@@ -1,6 +1,6 @@
 # 顺序、更新频率和训练量
 
-[实验登记](../../docs/empirical_study/order-scale/protocol.md) · [训练和评测命令](../../docs/empirical_study/order-scale/runbook.md) · [训练反馈](../../docs/empirical_study/order-scale/training-signals.md) · [第一阶段](../posttraining/README.md)
+[实验登记](../../docs/empirical_study/order-scale/protocol.md) · [训练和评测命令](../../docs/empirical_study/order-scale/runbook.md) · [训练反馈](../../docs/empirical_study/order-scale/training-signals.md) · [外部任务](../../docs/empirical_study/order-scale/transfer.md) · [逐题复现](../../docs/empirical_study/order-scale/reproducibility.md) · [第一阶段](../posttraining/README.md)
 
 这个目录沿用热身、训练池和判分程序，在独立输出目录内比较第二阶段的 60 条训练轨迹。`design.py` 给出学哪些题和共享哪些前缀。`train.py` 写入每步记录，`audit.py` 在 CPU 上检查并重判采样，`tracking.py` 只处理训练标量。`evaluate.py` 生成和独立评分，主分析只使用原生四轮的贪心预测。
 
@@ -14,6 +14,9 @@ source experiments/order_scale/env.sh
 export CUDA_VISIBLE_DEVICES=''
 "$vp" -m experiments.order_scale.extract --check
 "$py" -m experiments.order_scale.rebuild --check
+"$vp" -m experiments.order_scale.transfer_source --check
+"$py" -m experiments.order_scale.transfer --check
+"$py" -m experiments.order_scale.reproducibility --check
 ```
 
 发布后可在普通机器上直接运行 `python -m experiments.order_scale.rebuild --check`。在封存前查看完整子集，可在提取时指定 `--seeds 211 --targets sft --output "$OS_ROOT/audits/211-sft"`，重算时使用相同种子和目标并将 `--output` 改为 `--folder`。单一目标和单一种子的结果不覆盖主发布目录。
@@ -26,6 +29,12 @@ export CUDA_VISIBLE_DEVICES=''
 - `own-stage`、`adjusted-stage` 保留分块各域及三域合计的正确数。`relative_pre` 是本域开始前相对同一步混合的差，`relative_gain` 是训练本域期间相对混合的净变化，`relative_later` 是之后相对混合的净变化。三者相加得到最终差。相同步数下两组见过的每域题数可能不同。`positions` 和 `position-effects` 在某域排第 1、2、3 时分别汇总。`trajectories` 计逻辑轨迹。每个种子的两个同首域排列在首域结束时只有一份实际权重。`final_order_diff` 始终是两个顺序的最终分差。
 - `tradeoffs` 将本域刚学完和完整混合终点相减，随后加上串行在该域刚学完到最终状态的变化。即时分由三个不同时间的检查点组成。只在第三个领域，刚学完即最终。
 - `warm-change` 是从同一热身状态到某状态的得失。`warm-outcomes` 以热身对错和选择题的误选类型划分，在各组内统计串行或轮换与混合各自独对的数量。`wins`、`losses` 和 `difference` 用完整面板作分母，故可相加。`first-choice` 用相应金标条件作分母，记录选 A 的比例。`subgroups` 分列指令约束数量及 14 个 MMLU-Pro 学科。指令四约束组只有 4 题。
+
+## 外部任务和种子间差异
+
+`transfer_source` 仅在持有完整本地结果时需要。`transfer` 仅用已发布的 `tables` 和 `external` 中的两套原始计数重建。先核对两个目录共有的 19 个模型摘要。在 `external` 中，十项任务的 `anonymous-items` 每行给出同类跨训练结果的计数，位序遵循该目录自己的 `states`，`aux` 表示 ARC 测试集是否选 A 或其他任务是否达到长度上限。第十一项 MMLU-Pro 引用主比较。`accuracy` 记录热身、各训练和相对热身的对错变化，`effects` 按题统计两组的单侧正确数，`seed=all` 行的 `n` 计种子和题的组合，`questions` 为不同题数。`reordered` 单独看 MMLU-Pro 的 158 个双题组。
+
+`reproducibility` 也只依赖公开计数，输出 `tables/seed-replication.csv`。每个对比 4 行，先列 3 个种子对，再列平均。`u` 有两种相等的算法，分别为同向改判比例 `same` 减反向 `opposite`，以及不同种子跨调度对错不同率 `between` 减同调度不同率 `within`。`matched` 指同一种子两种调度的对错不同率。`mean_shift` 和 `heterogeneity` 之和为 `u`。`readout=A` 仅在选择题中把对错换成选 A 与否。
 
 ## 不确定性
 
