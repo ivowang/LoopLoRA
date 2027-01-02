@@ -28,3 +28,23 @@ done
 - `anchors` 比较各状态第四轮分数最大值与已核验的 vLLM 选择。`not_maximum` 表示 vLLM 所选字母在该次前向中严格低于最高分。`letter-slot` 只用于额外变动字母的诊断，`usual_` 指字母从 A 顺排的情况，`odd_` 指其他九种字母次序。`slot` 与 `letter` 分别计第一个物理位置和字母 A。`overlap_` 字段核对同一提示在两个不同批次布局中的选择和分数。
 
 有完整原始输入和读出时，去掉 `--check` 重新写入汇总。仅用公开表格时，执行 `python -m experiments.loop_readout.report pilot` 或 `python -m experiments.loop_readout.report main` 可核验成对效应、频数和区间。公开表没有词表分数向量、原始题干或题目编号。
+
+## 三个新排列
+
+[新排列协议](../../docs/empirical_study/loop-readout/permutation-protocol.md)在 101 的原始循环移位读出后登记。原始提示与新排列分目录保存。输入检查分别重新分词并对比原始换位组及新排列的摘要。新排列的 GPU 探针需先核对本组所有对应的 `shift` 文件。每题 3 个新提示，总共 4,608 个。首次构造输入共 1,030,610 个 token，最长 846 个。十个旧版本与三个新版本在每个问题内部按 token 逐串核对互异。
+
+```bash
+source experiments/order_scale/env.sh
+export CUDA_VISIBLE_DEVICES=''
+"$vp" -m experiments.loop_readout.inputs
+"$vp" -m experiments.loop_readout.permute_probe build
+for group in pilot main; do
+  order_scale_device 3
+  "$vp" -m experiments.loop_readout.permute_probe "$group"
+  export CUDA_VISIBLE_DEVICES='' OPENBLAS_NUM_THREADS=1
+  "$vp" -m experiments.loop_readout.permute_report "$group" --from-files
+  "$py" -m experiments.loop_readout.permute_report "$group"
+done
+```
+
+按新标签优先级破并列时，内容聚合 `aligned` 使用新排列中字母最靠前的候选。`canonical_hit` 按原选项顺序。均分并列版本 `aligned_tied` 和 `canonical_tied` 应给出相同结果。三个新排列对每题正确选项未必位置均衡。`perm-hist` 发布按题平均后的主要对比频数，复算时保持重排提示与训练种子的题内配对。`mse_gain`、其余连续指标和次要并列结果的完整核验需另行访问原始预测并加 `--from-files --check`。
