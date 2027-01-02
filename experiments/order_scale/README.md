@@ -49,3 +49,21 @@ export CUDA_VISIBLE_DEVICES=''
 [调度差的同时区间](../../docs/empirical_study/order-scale/closeness.md)可从完整公开面板复核。运行 `OPENBLAS_NUM_THREADS=1 python -m experiments.order_scale.closeness --check`。每种目标、每个读出以题为单位共同抽样，生成 `closeness.csv`。`deficit` 是所有指定条件中最大的落后分数，若全部领先则为零。`absolute` 为最大绝对差。`worst_seed_mean` 是先逐个训练种子求最大落后再平均的描述值。`boundary_order` 和 `boundary_task` 保留最小差对应的第一个调度或任务，即使所有差为正也记录。
 
 [同首域后续顺序对照](../../docs/empirical_study/order-scale/branches.md)从 `states.csv` 和 `anonymous-items.csv` 重建。绘图前先运行 `python -m experiments.order_scale.branches`。`branch-cells` 记录每种组合，`branch-history` 分层合计并核验路径计数，`branch-directions` 对所有题重建同一分支领先和交替领先的方向。`pooled` 合计三种子计数。`same` 与 `cross` 分别等权平均三对同种子、六对异种子。
+
+## 输出预算、同题得失与判题类型
+
+[预先定义的计算](../../docs/empirical_study/order-scale/answer-budget.md)只需要已有的 18 个正式终点及其重判回执，分别抽取三项开发和九项开放外部任务。与 `extract`、`transfer_source` 一样，提取时使用 `env.sh` 及 vLLM 训练环境 Python。重算仅需要 NumPy。
+
+```bash
+source experiments/order_scale/env.sh
+export CUDA_VISIBLE_DEVICES='' OPENBLAS_NUM_THREADS=1
+"$vp" -m experiments.order_scale.answer_budget_source
+python -m experiments.order_scale.answer_budget
+python -m experiments.order_scale.answer_budget --check --cross-check
+```
+
+已有结果时，第一条 Python 命令加 `--check` 进行私有记录核验。公开表复算只需最后一条。`--cross-check` 在主结果与外部成绩全部发布后核对双向结果、触顶的联合频数、题面摘要与重判回执。
+
+`answer-budget/tables/patterns.csv` 的 18 个字符按种子（211、307、401）、目标（sft、rl）、调度（MCI、RR、MIX）依次排列，调度变化最快。`pqrst` 表示首次进入 128、256、512、768、1,024 生成量档位的最终通过回答。`i e w` 分别是无效答案、执行失败、正常提交但错误。大写表示解码原因为长度上限。每行保留匿名联合频数，不发布题面、ID 与回答。
+
+`rates` 是预算内通过比例，`verdicts` 是终止方式和原始判决的交叉表，`contrasts` 是配对分差与得失。`change` 为对所有种子、问题等权的百分数或百分点，`count` 为有符号或无符号配对计数，`n` 统计训练种子和题的组合。`both_512` 表示最终都通过且仅单侧生成长度不超过 512 时的净差，`short_minus_final` 为 512 档相对末档的分差变化。`win`、`loss` 是左侧独对与右侧独对，失败类型来自另一侧的原始记录。开发均值按三域分别重采样后等权汇总。
