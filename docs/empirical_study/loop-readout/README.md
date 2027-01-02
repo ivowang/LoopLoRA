@@ -1,6 +1,6 @@
 # 同一检查点多算一轮，串行与混合的差距如何变化
 
-[逐轮读出设计](protocol.md) · [原始选择改动](label-bound.md) · [未见排列检验](permutation-protocol.md) · [复现](../../../experiments/loop_readout/README.md) · [研究首页](../README.md)
+[逐轮读出设计](protocol.md) · [原始选择改动](label-bound.md) · [未见排列检验](permutation-protocol.md) · [固定共同作答的复验](matched-protocol.md) · [复现](../../../experiments/loop_readout/README.md) · [研究首页](../README.md)
 
 ## 第 4 轮的净变化从哪里来
 
@@ -43,7 +43,7 @@ GRPO 两组从第 3 到第 4 轮的点估计都增加，增量相差 −1.93 个
 | 对齐十次内容分数后再选 | 48.89 | 48.57 | 50.33 | 50.52 |
 | 正确答案不在 A 时仍选择 A | 40.52 | 43.56 | 44.33 | 25.67 |
 
-GRPO 的直接差为 −5.61 [−6.33, −4.92]，内容聚合后的差为 −0.20 [−1.30, +0.91]。这不构成内容知识等价的证明。相同位次的模型读出与固定归约 vLLM 有 1.63% 至 2.94% 的逐次选择不一致，净正确率变化不超过 0.23 个百分点。vLLM 的单次原序全量主分[单列](../ouro-pilot/external.md)。
+GRPO 的直接差为 −5.61 [−6.33, −4.92]，内容聚合后的差为 −0.20 [−1.30, +0.91]。这不构成内容知识等价的证明。对五个权重状态分别汇总（含热身起点），末轮打分与固定归约 vLLM 在全部移位上有 1.63% 至 2.94% 的逐次选择不一致，每个状态的净正确率变化不超过 0.23 个百分点。逐轮读出在同一张卡执行，vLLM 依据题目分配到四张卡，同一道题的各权重在同一卡。这一比较同时包含后端、批布局、设备和并列处理差异。vLLM 的单次原序全量主分[单列](../ouro-pilot/external.md)。
 
 [四轮权重与字母分量](tables/pilot-levels.csv) · [vLLM 改选](tables/pilot-anchors.csv) · [判分转移](tables/pilot-backend-change.csv)
 
