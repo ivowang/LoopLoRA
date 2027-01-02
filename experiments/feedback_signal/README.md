@@ -55,9 +55,10 @@ source experiments/order_scale/env.sh
 export CUDA_VISIBLE_DEVICES=''
 "$py" -m experiments.feedback_signal.repeat_report --from-files
 "$py" -m experiments.feedback_signal.repeat_report --check
+"$py" -m experiments.feedback_signal.repeat_figure --check
 ```
 
-[汇总目录](../../docs/empirical_study/order-scale/signal-replication.md)位于 `docs/empirical_study/feedback-signal/replication`。公开复算只用末行。第二张表中种子按数值从小到大配对。
+[汇总目录](../../docs/empirical_study/order-scale/signal-replication.md)位于 `docs/empirical_study/feedback-signal/replication`。公开复算只用最后两行。省略 `--check` 生成新表或图。第二张表中种子按数值从小到大配对。
 
 - `counts/paired-draws.csv` 按种子、领域和调度对提供题数。`x,y,both` 依次是同一题 8 对采样中左独对、右独对、两侧都对的次数。其余是两侧都错。完整画面可由这个直方图枚举 56 种单次配对和 70 种拆半。
 - `counts/paired-seeds.csv` 在两个训练种子间按题匹配。`delta` 记左对次数减右对次数，`varied` 记左侧是否有组内差异减右侧是否有组内差异。两种计数表核对边际分布。另按各调度检查它在不同对照中的 0 到 8 次胜次分布是否相同。匿名表支持逐对分解，不能独立验证题目标识的绑定，也不支持推断三个种子同时朝同方向变化的题数。
