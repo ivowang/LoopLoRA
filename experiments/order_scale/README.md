@@ -92,3 +92,7 @@ PY
 ```
 
 `letter-parts.csv` 中的 `gold_A`、`error_A`、`other` 是三类互斥的独对。`either_A` 为前两类合计。`won`、`lost` 是左侧、右侧独对题数，`net` 为两者之差。完整表中 `letter-predictions.csv` 保留 14 学科的留出值，`input` 为校准学科选 A 频率的相对值，`observed` 为目标学科的相对正确率。`zero`、`history`、`frequency`、`labelled` 分别为零、历史同调度、校准学科选 A 频率和校准学科实际相对正确率四种预测。`letter-errors.csv` 中 `topic_rmse` 先按学科平方再加权，`pooled_rmse` 先合并各学科差值再平方。`letter-contrasts.csv` 记录三项调度差的留出预测和实测。
+
+## 任意单个训练种子与三种子合计的对照
+
+`python -m experiments.order_scale.outcome_view --output "$OS_ROOT/audits/paired-full.json"` 从完整匿名面板生成 88 组调度与 MIX 的配对统计。程序按训练目标、步数、策略和种子索引。各项依次为三领域合并、数学、代码、指令、ARC 开发集、MMLU-Pro，每项保留总题次、左侧独对、MIX 独对、共同答对、分差的 95% 区间两端。末项单列 MMLU-Pro 的三类净题次（正确项为 A、错选 A、其他）。三领域在每域独立抽样，合计时同题的三个训练种子一并抽取。所有合计差值和区间与 `effects.csv` 逐点比较。加 `--review` 可只复核 211 的四个比较。
