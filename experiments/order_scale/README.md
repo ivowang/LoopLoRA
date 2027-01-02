@@ -60,9 +60,11 @@ export CUDA_VISIBLE_DEVICES='' OPENBLAS_NUM_THREADS=1
 "$vp" -m experiments.order_scale.answer_budget_source
 python -m experiments.order_scale.answer_budget
 python -m experiments.order_scale.answer_budget --check --cross-check
+python -m experiments.order_scale.answer_budget_figures
+python -m experiments.order_scale.answer_budget_figures --check
 ```
 
-已有结果时，第一条 Python 命令加 `--check` 进行私有记录核验。公开表复算只需最后一条。`--cross-check` 在主结果与外部成绩全部发布后核对双向结果、触顶的联合频数、题面摘要与重判回执。
+已有结果时，第一条 Python 命令加 `--check` 进行私有记录核验。公开表图复算使用两条带 `--check` 的命令。`--cross-check` 在主结果与外部成绩全部发布后核对双向结果、触顶的联合频数、题面摘要与重判回执。
 
 `answer-budget/tables/patterns.csv` 的 18 个字符按种子（211、307、401）、目标（sft、rl）、调度（MCI、RR、MIX）依次排列，调度变化最快。`pqrst` 表示首次进入 128、256、512、768、1,024 生成量档位的最终通过回答。`i e w` 分别是无效答案、执行失败、正常提交但错误。大写表示解码原因为长度上限。每行保留匿名联合频数，不发布题面、ID 与回答。
 
