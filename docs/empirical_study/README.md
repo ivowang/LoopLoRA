@@ -29,6 +29,10 @@
 
 ![同题位置偏好对三种新排列的预测能力](loop-readout/figures/pilot-perm-correction.png)
 
+**同样的均分可以隐藏多大的学习与保留差距。** 256k 的第 2 → 3 项，在前两轮和后两轮之间移动同样的权重，二进制矩阵多答对 78 题，二进制交替少答对 83 题。两任务平均只差 0.98 分。[同一更新与同任务两种对照](recurrent-switch/roles.md) · [加性阈值能解释到哪一步](recurrent-switch/threshold.md)
+
+![同样更换两轮，同一更新对学习和保留有不同影响](recurrent-switch/figures/new-and-old.png)
+
 **替换同一更新的两轮，位置有影响吗。** 在 128k 串行 LoRA 的阶段 8 到 9，同一对 Q/V 在矩阵旋转与字符串同构上给出相反方向。[全掩码条件概率](recurrent-switch/README.md)
 
 ![对照替换次数和位置的十二组结果](recurrent-switch/figures/assignments-answer_logp.png)
