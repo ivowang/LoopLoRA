@@ -30,10 +30,12 @@ def need(ok, reason):
 
 def cohorts(x, y, g):
     need(
-        x.shape == y.shape == (2, len(g), K)
-        and g.shape == (len(g), K)
+        g.ndim == 2
+        and g.shape[1] in (3, K)
+        and x.shape == y.shape == (2, *g.shape)
         and np.isin(x, range(K)).all()
-        and np.isin(y, range(K)).all(),
+        and np.isin(y, range(K)).all()
+        and np.isin(g, range(K)).all(),
         "Different question order",
     )
     a, b = x[0] == g, y[0] == g

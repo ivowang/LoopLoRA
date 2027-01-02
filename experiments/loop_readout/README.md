@@ -52,3 +52,5 @@ done
 只使用公开表格时，可在带中文字体的环境运行 `python -m experiments.loop_readout.perm_visuals pilot` 或 `python -m experiments.loop_readout.perm_visuals main`。它会先验证按题频数、同种子分差和四项分解，再绘制绝对分、相对 MIX 的分差和分项图。加 `--check` 可比对同环境的图像。
 
 对第 3 轮到第 4 轮逐题变化，先运行 `CUDA_VISIBLE_DEVICES='' "$vp" -m experiments.loop_readout.movement pilot --from-files` 和 `CUDA_VISIBLE_DEVICES='' "$vp" -m experiments.loop_readout.corrections pilot --from-files`。将 `pilot` 换成 `main` 即复核第二阶段。添加 `--check` 验证本地原始读数与表格。公开表格可去掉 `--from-files` 比较加和、分母、条件分差与总分差，再运行 `"$py" -m experiments.loop_readout.movement_figure pilot`。联合组按所有种子的题目与排列组合统计条件率，按题抽样，同一题的多个版本、轮次和种子保持在一起。
+
+固定第 3 轮分组并检验字母与位置时，需要先完成十个移位、内容与编号交叉、三个新排列以及上面的逐题统计。运行 `CUDA_VISIBLE_DEVICES='' OPENBLAS_NUM_THREADS=1 "$vp" -m experiments.loop_readout.matched pilot --from-files` 生成 `held-strata` 和 `numbering` 表，加 `--check` 核对源文件。公开核验命令 `"$py" -m experiments.loop_readout.matched pilot` 检查四个互斥组与原始总分差的一致性。`"$py" -m experiments.loop_readout.matched_figure pilot` 重绘分组贡献图。三个命令中的 `pilot` 均可换为 `main`。
