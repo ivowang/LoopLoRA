@@ -96,3 +96,5 @@ done
 ```
 
 `--from-files --check` 重新核验私有材料后与已导出的表格逐字节比对。已有公开表格时，使用带 NumPy 的 Python 去掉 `--from-files` 和 `--local-device` 复核代数和覆盖。`role-patterns.csv` 的前四位表示学习本项，后四位表示后续更新，各按 `0000 1100 0011 1111` 记录逐题正确性。`roles.csv` 的 `placement` 是 `0011 − 1100`，和 `contrasts.csv` 的 `early_late` 反号。`device.csv` 包含跨机变更和两端点均一致题目的敏感性分析。`path.csv` 记录[非线性分解](../../docs/empirical_study/recurrent-switch/path-protocol.md)。实值区间的精确重算需要本机逐题数组。
+
+完成汇总后，用安装了 Matplotlib 与中文字体的 Python 依次执行 `python -m experiments.recurrent_switch.figures`、`python -m experiments.recurrent_switch.dose`、`python -m experiments.recurrent_switch.role_figures`。添加 `--check` 可在相同环境下核对图像。后者从 `roles.csv` 和 `path.csv` 读取同题前后变化、共用更新的两项成绩与计分分解。
