@@ -112,3 +112,17 @@ python -m experiments.recurrent_switch.threshold_figure --check
 ```
 
 仅从公开表格复核时去掉第一条 Python 命令。首轮重建时可把 `threshold --check` 换成 `threshold`。`threshold.csv` 对完整表报告整题对错，对非并列和绝对分差至少 0.5 的子集分别重算。`impossible` 是至少无法解释一个选择的题数。`errors` 的分母是 `scored`，只包含保留的选择。`count_errors_two` 使用 `scored_two` 作分母。`joint_only` 只涉及 `0000`、`1100`、`0011`、`1111` 四种掩码。
+
+## 字符串同构的排序与校正
+
+完成后续学习的 `evidence --from-files --local-device` 后，以下命令按交接原件抽取两类分数与类别。`$py` 仍指历史环境，`python` 为绘图环境。
+
+```bash
+export CUDA_VISIBLE_DEVICES='' OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=2
+"$py" -B -m experiments.recurrent_switch.binary --from-files
+python -m experiments.recurrent_switch.binary
+python -m experiments.recurrent_switch.binary_figure
+python -m experiments.recurrent_switch.binary_figure --check
+```
+
+加 `--from-files --check` 从配对分数重算全部区间和四折读出。公开结果用第二到四条命令检查两类召回、整体得分、并列、方向、区间顺序与变换参数的关系。分折固定为 `switch/iso/v1/` 拼接原提示的 SHA256 摘要升序，每四道题一轮。原始分数留在本机。表中的正例打分以 `True` 为正。两类分别按题有放回抽样，每次重抽同样数量的正负例。
