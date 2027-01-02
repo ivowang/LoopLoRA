@@ -15,3 +15,25 @@
 ## 复现
 
 在[主实验环境](runbook.md)下执行。为避免覆盖主结果，令 `OS_ROOT` 指向原根目录下的 `technical-repeat`。物理 GPU 3 的 SFT 固定顺序为每个种子依次运行 MCI、MIX、RR，种子按 211、307、401 排列。GPU 0 单独运行 `211-rl-MCI`。各组从共同热身开始重训，不复用主实验中的正式更新。生成时取相应的 `@192`，评分和重判使用同一映射。训练标量的记录和远程验收在 `tracking` 命令上增加 `--replica`。
+
+在物理卡空闲时，从仓库根目录分开执行。先获取主目录对应设备的锁。会话记录保存的是当前主机可见的设备序号，未保存设备的序列号。比较时也核对两组引擎的实际归约记录。评测采用同型号 GPU，可在允许的空闲设备间分配。
+
+```bash
+source experiments/order_scale/env.sh
+(
+  exec 8>"$OS_ROOT/cache/gpu-3.lock"
+  flock -n 8 || exit 1
+  export OS_ROOT="$OS_ROOT/technical-repeat"
+  bash experiments/order_scale/batch.sh 3 {211,307,401}-sft-{MCI,MIX,RR}
+)
+(
+  exec 8>"$OS_ROOT/cache/gpu-0.lock"
+  flock -n 8 || exit 1
+  export OS_ROOT="$OS_ROOT/technical-repeat"
+  bash experiments/order_scale/batch.sh 0 211-rl-MCI
+)
+```
+
+训练审查、远程标量核对、五项评测与重判都需在重复实验的根目录执行。最后回到主实验的根目录运行 `"$vp" -m experiments.order_scale.retrain_source`。从公开计数复算使用 `python -m experiments.order_scale.retrain --check`，同时核对主表的原训练和原评分摘要。`training` 的首次差异步为 0 表示这项统计量在 192 步都没有发生差异。`rollouts` 中 `logp` 是行为对数概率序列不一致的回答数，包含因 token 已不同而无法逐位对应的序列，`any` 为四项检查的并集。
+
+`schedule-shift` 中 `same_direction` 和 `opposite_direction` 要求两次都有单侧正确，`both_zero` 指两次的调度差都为零，`one_zero` 指只有一次有单侧正确。`matched_pct` 计入同方向和两次差都为零的题。`sft-mismatches` 的三列分别在种子与调度相同的 9 对训练、相同调度不同种子的 18 对和相同种子不同调度的 18 对上平均。后两类比较各自在原训练和重训内部配对。
