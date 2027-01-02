@@ -2,7 +2,7 @@
 
 **在 Looped Transformer 上，什么条件下串行学习可以接近混合训练？**
 
-[问题与分解图](docs/empirical_study/README.md) · [逐题训练量分析](docs/empirical_study/exposure-dynamics/README.md) · [逐轮权重干预](docs/empirical_study/recurrent-switch/README.md) · [逐轮读出](docs/empirical_study/loop-readout/protocol.md)
+[问题与分解图](docs/empirical_study/README.md) · [逐题训练量分析](docs/empirical_study/exposure-dynamics/README.md) · [逐轮权重干预](docs/empirical_study/recurrent-switch/README.md) · [逐轮读出](docs/empirical_study/loop-readout/README.md)
 
 [实验协议](docs/motivation/protocol.md) · [训练量曲线](docs/motivation/exposure/README.md) · [任务数曲线](docs/motivation/task-count/README.md) · [逐任务查分](docs/motivation/README.md#按训练量查逐任务分数) · [各档分差](docs/empirical_study/serial-vs-mixed.md) · [三领域 SFT 与 GRPO](docs/empirical_study/ouro-pilot/results.md) · [复现记录](docs/studies/motivation-handoff/README.md)
 
@@ -202,6 +202,34 @@ IFEval 上 GRPO 的串行和混合分差为 −3.51 个百分点。两组因长�
 在固定归约、原始题序的 12,032 题中，SFT 串行与混合选择不同字母的有 1,110 题，其中 249 题仅串行正确、270 题仅混合正确。GRPO 有 2,351 题选择不同字母，206 题仅串行正确、779 题仅混合正确。GRPO 混合选其他字母、串行选 A 的 1,882 题中，有 648 题仅混合正确、124 题仅串行正确、1,110 题均错。
 
 设串行只在混合的合法选项分数上增加一组与题目无关的字母常数 $b$，两个模型采用相同的固定字母优先级来处理平局。若从混合的 $i$ 换到串行的 $j$，必有 $b_j>b_i$。在每个选项数内，按所有可能的偏好顺序求最少的逆向改选数，再对选项数求和。SFT 至少 254 次改选、GRPO 至少 204 次改选无法用上述固定偏好复现。若仅在两个模型对错不同的题上单独计算，不能复现串行所选具体字母的下界分别为 122 / 519 和 80 / 985。进一步放宽为只复现正确与否，允许答错时改选任一错误字母，下界分别为 45 / 519 和 50 / 985。[计算与方向分解图](docs/empirical_study/loop-readout/label-bound.md)
+
+### 同一检查点的第 3 轮与第 4 轮
+
+种子 101，MMLU-Pro 的 1,536 道十选一题，每题作十个循环移位。末轮固定权重的 vLLM 结果和逐轮合法字母打分分列。下表按题和排列的 15,360 个组合统计。第 3、4 轮之间没有训练。百分比按未舍入计数计算。
+
+| 目标 | 调度 | 第 3 轮 | 第 4 轮 | 双方第 3 轮均错后纠正率 | 双方第 3 轮均对后保留率 | 所有对转错次数 |
+|---|---|---:|---:|---:|---:|---:|
+| SFT | MCI | 34.96 | 35.23 | 5.73 | 90.22 | 642 |
+| SFT | MIX | 35.19 | 34.80 | 5.30 | 90.08 | 711 |
+| GRPO | MCI | 34.21 | 34.51 | 4.87 | 90.51 | 560 |
+| GRPO | MIX | 37.88 | 40.12 | 8.09 | 94.56 | 564 |
+
+GRPO 的串行减混合从 −3.68 变为 −5.61 个百分点，差值变化为 −1.93，95% 逐题配对区间为 [−2.52, −1.35]。第 3 轮共同错误的 9,176 次中，第 4 轮有 108 次仅串行答对、403 次仅混合答对。共同正确的 4,889 次中，串行改错 464 次、混合改错 266 次。第 3 轮仅各自答对的组合又分别贡献了 96 和 298 次改错。这一条件分组在观察逐轮分差后补充。[按题分组、计数与区间](docs/empirical_study/loop-readout/README.md)
+
+![同一检查点的两次读出](docs/empirical_study/loop-readout/figures/pilot-moves-MCI.png)
+
+### 同一题的新排列
+
+从十个循环移位中估计每道题各位置的平均分，另在三个从未出现的排列上读出。每个排列都对十个合法字母的分数做中心化。全局偏好来自独立 512 道校准题。错配对照使用同类别其他 8 道题，各自校正后对正确率取平均。下表为第 4 轮，所有偏好估计均不使用正确答案。本题校正需要该题原十次额外前向。
+
+| 读出 | SFT · MCI | SFT · MIX | GRPO · MCI | GRPO · MIX | GRPO 差 |
+|---|---:|---:|---:|---:|---:|
+| 原始读出 | 35.05 | 34.35 | 34.27 | 39.78 | −5.51 |
+| 减全局偏好 | 38.67 | 38.93 | 38.85 | 42.51 | −3.67 |
+| 减同领域其他题的偏好 | 37.87 | 37.93 | 38.53 | 41.25 | −2.72 |
+| 减本题偏好 | 41.17 | 40.86 | 41.78 | 42.86 | −1.09 |
+
+GRPO 串行与混合相对各自原始读出分别增加 7.51 和 3.08 分。分差变化为 +4.43 [3.21, 5.66]，相对去全局偏好的分差变化为 +2.58 [1.50, 3.65]。SFT 分差相对原始读出变化为 −0.39 [−1.28, +0.48]。区间以同一道题的全部排列为抽样单位。[新排列协议](docs/empirical_study/loop-readout/permutation-protocol.md) · [全部读出与分解](docs/empirical_study/loop-readout/README.md)
 
 ### 相同权重的重复解码
 

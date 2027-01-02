@@ -9,7 +9,7 @@
 | 训练量增加后，差距来自刚学完时还是后续训练？ | Ouro、Inkling，CRG 与 TRACE。串行即时减混合，加上串行从即时到最终的变化 | [两底座的 45 组分解](serial-vs-mixed.md) · [Ouro 在 CRG 上的逐题跟踪](exposure-dynamics/README.md) |
 | 接近的均分下，两组答对的是同样的问题吗？ | Ouro。比较 SFT、在线 GRPO 在数学、代码、指令上的学习和迁移 | [第一阶段结果](ouro-pilot/results.md) · [训练各窗口](ouro-pilot/stages.md) · [11 项外部评测](ouro-pilot/external.md) |
 | 串行与混合之间，学习顺序、间隔和训练量各自起什么作用？ | 两种目标、三个训练种子。完整预算覆盖六种分块顺序、逐步轮换、同批混合 | [第二阶段设计](order-scale/protocol.md) · [题目间重现](order-scale/reproducibility.md) · [奖励与实际开销](order-scale/training-signals.md) · [外部验证](order-scale/transfer.md) |
-| 变化与循环计算的哪一部分相关？ | 把不同训练阶段的投影放入不同轮次。另在选择题中逐轮读出，改变选项与字母的对应关系 | [逐轮换权重](recurrent-switch/README.md) · [实际生成](recurrent-switch/generation-protocol.md) · [字母偏好的解释边界](loop-readout/label-bound.md) · [逐轮读出](loop-readout/protocol.md) |
+| 变化与循环计算的哪一部分相关？ | 把不同训练阶段的投影放入不同轮次。另在选择题中逐轮读出，改变选项与字母的对应关系 | [逐轮换权重](recurrent-switch/README.md) · [实际生成](recurrent-switch/generation-protocol.md) · [字母偏好的解释边界](loop-readout/label-bound.md) · [逐轮纠错与保留](loop-readout/README.md) · [新排列对照](loop-readout/permutation-protocol.md) |
 
 ## 先看哪几张图
 
@@ -21,6 +21,18 @@
 
 ![字母改选方向和加性偏好的下界](loop-readout/figures/pilot-directions.png)
 
+**第 4 轮为什么拉开差距。** 101 号种子的 GRPO 组中，原先两边都答对的 4,889 次，串行改错 464 次，混合改错 266 次。算入原先各自独对的作答，全部改错次数变成 560 和 564。[按第 3 轮作答分组](loop-readout/README.md)
+
+![同题纠错与总改错的来源](loop-readout/figures/pilot-moves-MCI.png)
+
+**一种能部分预测新排列的读出偏好。** 用每题十个旧排列估计位置偏好，再从三个新排列的分数中减去。101 号种子的 GRPO 串行相对混合从 −5.51 分变为 −1.09 分。两组绝对分都提高。这里只改读出并用了同题额外计算。[同领域错配与分解](loop-readout/README.md#用十个旧排列估计偏好在三个新排列上复验)
+
+![同题位置偏好对三种新排列的预测能力](loop-readout/figures/pilot-perm-correction.png)
+
+**替换同一更新的两轮，位置有影响吗。** 在 128k 串行 LoRA 的阶段 8 到 9，同一对 Q/V 在矩阵旋转与字符串同构上给出相反方向。[全掩码条件概率](recurrent-switch/README.md)
+
+![对照替换次数和位置的十二组结果](recurrent-switch/figures/assignments-answer_logp.png)
+
 ## 对照口径
 
 - 原始 CRG 与 TRACE 的 1k 表示 1,000 次监督样本暴露，同一训练题可重复出现。正式三领域实验每个训练组在热身后最多使用 2,304 个不同提示，每题只训练一次。在线 GRPO 每题采 8 次，8 次采样不能折成 8 道独立训练题。
@@ -31,4 +43,4 @@
 
 [原机权重与迁移核验](../studies/motivation-handoff/README.md) · [逐题暴露量](../../experiments/exposure_dynamics/README.md) · [共同热身与第一阶段](ouro-pilot/reproduction.md) · [第二阶段运行命令](order-scale/runbook.md) · [结果表复算](../../experiments/order_scale/README.md) · [训练信号](../../experiments/feedback_signal/README.md) · [读出诊断](../../experiments/loop_readout/README.md) · [权重替换](../../experiments/recurrent_switch/README.md)
 
-第二阶段的新模型结果和两组逐轮干预在核验后单列。上面两幅图仅使用已有原机数据与第一阶段结果。
+以上各图使用原机数据、第一阶段模型及其冻结权重对照。第二阶段结果使用不同的训练种子，分开汇总。

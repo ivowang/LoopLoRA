@@ -50,3 +50,5 @@ done
 按新标签优先级破并列时，内容聚合 `aligned` 使用新排列中字母最靠前的候选。`canonical_hit` 按原选项顺序。均分并列版本 `aligned_tied` 和 `canonical_tied` 应给出相同结果。三个新排列对每题正确选项未必位置均衡。`perm-hist` 发布按题平均后的主要对比频数，复算时保持重排提示与训练种子的题内配对。`mse_gain`、其余连续指标和次要并列结果的完整核验需另行访问原始预测并加 `--from-files --check`。
 
 只使用公开表格时，可在带中文字体的环境运行 `python -m experiments.loop_readout.perm_visuals pilot` 或 `python -m experiments.loop_readout.perm_visuals main`。它会先验证按题频数、同种子分差和四项分解，再绘制绝对分、相对 MIX 的分差和分项图。加 `--check` 可比对同环境的图像。
+
+对第 3 轮到第 4 轮逐题变化，先运行 `CUDA_VISIBLE_DEVICES='' "$vp" -m experiments.loop_readout.movement pilot --from-files` 和 `CUDA_VISIBLE_DEVICES='' "$vp" -m experiments.loop_readout.corrections pilot --from-files`。将 `pilot` 换成 `main` 即复核第二阶段。添加 `--check` 验证本地原始读数与表格。公开表格可去掉 `--from-files` 比较加和、分母、条件分差与总分差，再运行 `"$py" -m experiments.loop_readout.movement_figure pilot`。联合组按所有种子的题目与排列组合统计条件率，按题抽样，同一题的多个版本、轮次和种子保持在一起。
